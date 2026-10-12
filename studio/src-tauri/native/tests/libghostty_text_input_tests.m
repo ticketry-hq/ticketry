@@ -25,13 +25,17 @@ void ghostty_surface_preedit(ghostty_surface_t surface, const char *text,
   last_preedit[length] = '\0';
 }
 
-void ghostty_surface_text(ghostty_surface_t surface, const char *text,
-                          uintptr_t length) {
+// Commits arrive as unmodified key input: ghostty_surface_text is a paste.
+bool ghostty_surface_key(ghostty_surface_t surface, ghostty_input_key_s key) {
   (void)surface;
+  if (key.action != GHOSTTY_ACTION_PRESS || key.mods != GHOSTTY_MODS_NONE ||
+      key.text == NULL)
+    return true;
   text_count++;
-  last_text_length = length;
-  memcpy(last_text, text, length);
-  last_text[length] = '\0';
+  last_text_length = strlen(key.text);
+  memcpy(last_text, key.text, last_text_length);
+  last_text[last_text_length] = '\0';
+  return true;
 }
 
 void ghostty_surface_ime_point(ghostty_surface_t surface, double *x, double *y,

@@ -149,6 +149,7 @@ muxed_ghostty_scroll_mods(NSEvent *event) {
 }
 
 - (BOOL)resignFirstResponder {
+  [self discardComposition];
   BOOL resigned = [super resignFirstResponder];
   if (resigned && _surface != NULL) ghostty_surface_set_focus(_surface, false);
   muxed_focus_trace(self, "resignFirstResponder", _acceptsInput);

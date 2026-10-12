@@ -3,11 +3,13 @@
   BOOL markedBefore = [self hasMarkedText];
   ghostty_input_key_s key = muxed_ghostty_key_event(
       event, event.isARepeat ? GHOSTTY_ACTION_REPEAT : GHOSTTY_ACTION_PRESS);
-  // Preserve ordinary terminal control/Command protocols. During composition,
-  // the input method still gets first refusal over those keys.
+  // Preserve ordinary terminal control/Command protocols and held-key repeat
+  // (Press-and-Hold would otherwise turn a repeat into an accent menu).
+  // During composition, the input method still gets first refusal.
   if (!markedBefore &&
-      (event.modifierFlags &
-       (NSEventModifierFlagControl | NSEventModifierFlagCommand))) {
+      (event.isARepeat ||
+       (event.modifierFlags &
+        (NSEventModifierFlagControl | NSEventModifierFlagCommand)))) {
     ghostty_surface_key(_surface, key);
     return;
   }
@@ -24,9 +26,14 @@
     // Ownership is sticky for this key, including commit/cancel callbacks that
     // clear marked text. The pinned core dispatches bindings before checking
     // `composing`, so an IME-owned key must never reach its binding lookup.
-    if (text.length > 0)
-      ghostty_surface_text(_surface, text.UTF8String,
-          [text lengthOfBytesUsingEncoding:NSUTF8StringEncoding]);
+    if (text.length > 0) muxed_ghostty_commit_text(_surface, text);
+    // An input method that ends composition and then requests the key's own
+    // command (Korean Enter, dead key + Return) has handed the key back. Its
+    // event characters can repeat the committed text, so it carries none.
+    if (_keyCommandRequested && ![self hasMarkedText]) {
+      key.text = NULL;
+      ghostty_surface_key(_surface, key);
+    }
   } else {
     if (text.length > 0) key.text = text.UTF8String;
     ghostty_surface_key(_surface, key);

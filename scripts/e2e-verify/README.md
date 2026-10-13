@@ -5,6 +5,14 @@ map entry and corresponding suite in place. Repeat `--feature` for multiple
 areas. Omit `--feature` for a full sweep, including new unmapped folders and
 orphan suites discovered by the delivered contract checks.
 
+Each sweep covers the compiled edition: Pocock by default, or core with
+`TICKETRY_EDITION=core bun run e2e:verify`. Full sweeps list unavailable areas
+under **Skipped by edition**; explicitly selecting one fails before any agent
+starts. Stack builds, exploration, setup and suite verification use the same
+edition. Manual and desktop-only excluded entries receive source/map comparison
+without an impossible browser-suite command or claimed live proof. Run both
+editions separately for evidence across the complete product.
+
 Flags: `--concurrency` (default 3), `--model`, `--effort`, and
 `--agent-timeout` in minutes (default 45). There is no dry-run or report-only
 mode. Paid calls start only after prerequisite checks and write-set validation.

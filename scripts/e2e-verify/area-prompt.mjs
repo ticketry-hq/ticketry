@@ -4,7 +4,9 @@ const quote = value => `'${String(value).replaceAll("'", "'\\''")}'`;
 /** Render the complete area-agent task without inventing another feature registry. */
 export function renderAreaPrompt({ area, writeSet, changeSignal, web, desktop, env = {}, preexisting = [], scratchDir }) {
   const command = area.suiteCommand ?? area.command ?? `node studio/scripts/run-feature-e2e.mjs --feature ${quote(area.id)}`;
-  const invocation = Object.entries(env).map(([key, value]) => `${key}=${quote(value)}`).concat(command).join(' ');
+  const invocation = area.manual
+    ? `No runnable browser suite: ${area.suite?.reason ?? area.exclusion ?? 'manual comparison'}. Compare source and map; report suiteRun.outcome as not-run and claim no live proof.`
+    : Object.entries(env).map(([key, value]) => `${key}=${quote(value)}`).concat(command).join(' ');
   return `Sweep feature area ${area.id}. Update its feature-map entry and runnable suite in place, uncommitted.
 Entry: ${area.entryPath}
 Suite paths: ${describe(area.suitePaths)}
@@ -28,7 +30,7 @@ Agent rules:
 - For browser exploration, use the target repository's Playwright module and connect with chromium.connect(web.browserEndpoint), using the browserEndpoint shown in the assigned Web stack above. Do not launch Chromium inside the sandbox. Create a fresh context for your exploration, navigate to the assigned web URL, and close your context and disconnect when finished. If the assigned browser endpoint is missing or unreachable, record that limitation rather than launch a replacement browser.
 - Only claim proof from the current run against the current source and assigned stack. Earlier runs and stale screenshots or reports are background context, never current verification. A sourceChanged result invalidates browser acceptance provenance; report affected paths as unverified and rerun on current source before claiming verification.
 - Decide discrepancies using code, tests and history. If the product changed intentionally, update the entry and suite to match. If it looks broken, never encode a defect as expected behavior and never add skipped or fixme tests. Record suspected defects with evidence and mark affected sub-features in the entry's Verifying section as lacking runnable proof, with the reason.
-- Your suite must pass on your stack before finishing, except for cases blocked by a recorded suspected defect, which you must not add.
+- For runnable areas, your suite must pass on your stack before finishing, except for cases blocked by a recorded suspected defect, which you must not add. Manual or desktop-only excluded areas compare code and map without running a browser suite.
 - Do not delete any file with pre-existing uncommitted changes. Report needed deletions instead.
 - Area-local helpers belong in the area's suite files. Request changes to shared helpers, fixtures, index, exclusions or registry using requestedSharedFileChanges; do not edit them.
 - If the desktop slot is unavailable, still verify web behavior and report each desktop sub-feature as unreachable/unverified with the slot's reason. Never claim desktop verification without its assigned slot.

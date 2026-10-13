@@ -1,7 +1,10 @@
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useOnboardingTourStore } from "../app/onboarding/onboardingTourStore";
 import { initializeStudioRuntime, studioRuntime } from "../runtime";
+import type { GlobalMcpSetupResult } from "../runtime";
+import ToastHost from "../app/shell/ToastHost";
+import { useToastStore } from "../app/shell/toastStore";
 import { studioApolloClient } from "../shared/apollo/client";
 import {
   DurableOnboardingBoundary, installBoundary, mountApplication, resetClientRuntime,
@@ -12,6 +15,48 @@ beforeEach(async () => {
   localStorage.clear();
   await studioApolloClient().clearStore();
   resetClientRuntime();
+  useToastStore.setState({ toasts: [] });
+});
+
+it("[overhaul-868] reports mixed configured MCP results after onboarding has continued", async () => {
+  const boundary = new DurableOnboardingBoundary();
+  installBoundary(boundary);
+  let finish!: (result: GlobalMcpSetupResult) => void;
+  initializeStudioRuntime({
+    ...studioRuntime(),
+    applyGlobalMcpSetup: () => new Promise((resolve) => { finish = resolve; }),
+  });
+  mountApplication();
+  render(<ToastHost />);
+  fireEvent.click(await screen.findByRole("button", { name: "Get started" }));
+  await waitFor(() => expect(useOnboardingTourStore.getState().step).toBe("module-create"));
+  finish({ providers: [
+    { provider: "claude", outcome: "unchanged", reason: null, connection: { outcome: "connected", reason: null } },
+    { provider: "codex", outcome: "unchanged", reason: null, connection: { outcome: "failed", reason: "timeout" } },
+  ] });
+  const feedback = await screen.findByTestId("toast-error");
+  expect(feedback).toHaveTextContent("Claude Code: Connected");
+  expect(feedback).toHaveTextContent("Codex: Failed");
+  expect(feedback).toHaveTextContent("timed out");
+  expect(feedback).toHaveTextContent("Settings → Global MCP");
+  expect(boundary.globalMcpSetupDecision).toBe("accepted");
+});
+
+it("[overhaul-869] reports an onboarding MCP check rejection without exposing provider output", async () => {
+  const boundary = new DurableOnboardingBoundary();
+  installBoundary(boundary);
+  initializeStudioRuntime({
+    ...studioRuntime(),
+    applyGlobalMcpSetup: async () => { throw new Error("private provider output"); },
+  });
+  mountApplication();
+  render(<ToastHost />);
+  fireEvent.click(await screen.findByRole("button", { name: "Get started" }));
+  await waitFor(() => expect(useOnboardingTourStore.getState().step).toBe("module-create"));
+  expect(await screen.findByTestId("toast-error")).toHaveTextContent("Global MCP setup could not be checked");
+  expect(screen.getByTestId("toast-error")).toHaveTextContent("Settings → Global MCP");
+  expect(screen.queryByText(/private provider output/)).not.toBeInTheDocument();
+  expect(boundary.globalMcpSetupDecision).toBe("accepted");
 });
 afterEach(cleanup);
 

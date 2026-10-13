@@ -29,7 +29,7 @@ export async function loadInventory(repoDir) {
       ...feature, entryPath: feature.path, suitePaths, surfaces, relevantCode,
       selection: { specFiles: suitePaths, tags: suitePaths.length ? [`@feature-${feature.id}`] : [] },
       exclusion: feature.suite?.exclusion ?? null,
-      manual: surfaces.every(surface => surface === 'manual') || feature.suite?.exclusion === 'manual',
+      manual: surfaces.every(surface => surface === 'manual') || Boolean(feature.suite?.exclusion),
     };
   }));
 }
@@ -40,6 +40,21 @@ export function selectAreas(inventory, features) {
     if (!area) throw new Error(`Unknown area id: ${id}`);
     return area;
   });
+}
+
+/** Consume I3's edition metadata; a full sweep describes one compiled edition. */
+export function selectSweepInventory(inventory, { edition, features = [] }) {
+  const selected = features.length ? selectAreas(inventory, features) : inventory;
+  const areas = [], skipped = [];
+  for (const area of selected) {
+    if (area.editions?.length && !area.editions.includes(edition)) {
+      if (features.length) throw new Error(`Area ${area.id} is not in ${edition}; rerun with TICKETRY_EDITION=${area.editions.join(' or ')}.`);
+      skipped.push({ id: area.id, editions: area.editions, reason: `Not available in ${edition}` });
+    } else {
+      areas.push(area);
+    }
+  }
+  return { areas, skipped };
 }
 
 /** Full sweeps alone turn delivered I2 coverage findings into area assignments. */

@@ -53,6 +53,8 @@ export async function writeReport({ runDir, report }) {
   const markdownPath = path.join(runDir, 'report.md');
   let markdown = `# Feature sweep report\n\nScope: ${value(report.scope)}\n\nModel: ${report.model ?? 'default'}; concurrency: ${report.concurrency}; duration: ${report.durationMs ?? 0} ms; exit code: ${report.exitCode ?? determineExitCode(report)}.\n`;
   if (report.scope?.kind === 'filtered') markdown += '\nFiltered run did not run the full suite.\n';
+  if (report.edition) markdown += `\nCompiled edition: ${report.edition}. Verification covers this edition only.\n`;
+  markdown += rows('Skipped by edition', report.skippedByEdition);
   if (report.abortReason) markdown += `\nAborted: ${report.abortReason}\n`;
   markdown += '\n## Files changed\n';
   markdown += has(report.changedFiles) ? `\n${report.changedFiles.map(file => `- ${file.path} (${file.change ?? 'changed'}${file.preexisting ? '; pre-existing edits' : ''})${file.backupPath ? `; backup: [${file.backupPath}](${file.backupPath})` : ''}`).join('\n')}\n` : '\nNone.\n';

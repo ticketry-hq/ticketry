@@ -23,3 +23,12 @@ test('browser exploration connects to the assigned external browser and requires
   });
   for (const instruction of ['chromium.connect', 'ws://127.0.0.1:45113/browser/assigned', "target repository's Playwright", 'Do not launch Chromium inside the sandbox', 'sourceChanged', 'Earlier runs', 'current run']) assert.ok(prompt.includes(instruction), instruction);
 });
+
+test('desktop-only exclusions receive comparison instructions without an impossible browser command', () => {
+  const prompt = renderAreaPrompt({
+    area: { id: 'voice-transcription', entryPath: 'docs/feature-map/voice-transcription.md', suitePaths: [], surfaces: ['desktop'], manual: true, suite: { exclusion: 'desktop-only', reason: 'Handy hardware integration' } },
+    writeSet: ['docs/feature-map/voice-transcription.md'], scratchDir: '/tmp/voice',
+  });
+  assert.ok(prompt.includes('No runnable browser suite: Handy hardware integration'));
+  assert.ok(!prompt.includes('--feature voice-transcription'));
+});

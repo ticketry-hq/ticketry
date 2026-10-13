@@ -118,3 +118,20 @@ test('full sweep assigns named orphan suites to the area and unknown suites to t
   assert.equal(await readFile(path.join(f.repoDir, unknown), 'utf8'), 'repaired unknown suite\n');
   assert.deepEqual(out.report.guard.violations, []);
 });
+
+test('full sweep excludes unavailable editions before starting agents and records the omission', async t => {
+  const f = await fullSweepFixture(t, { count: 2 });
+  const original = f.services.loadInventory;
+  f.services.loadInventory = async () => (await original()).map((area, index) => ({
+    ...area, editions: index === 0 ? ['core'] : ['pocock', 'core'],
+  }));
+  f.services.environment = { ...f.services.environment, TICKETRY_EDITION: 'pocock' };
+  const out = await runSweep(['--concurrency', '1'], f);
+  assert.equal(out.exitCode, 0, JSON.stringify(out.report));
+  assert.equal(out.report.edition, 'pocock');
+  assert.deepEqual(out.report.areas.map(area => area.id), ['area-1']);
+  assert.equal(out.report.skippedByEdition[0].id, 'area-0');
+  const starts = (await f.events()).filter(event => event.kind === 'agent-start');
+  assert.ok(!starts.some(event => event.id === 'area-0'));
+  assert.match(starts.find(event => event.id === 'area-1').prompt, /TICKETRY_EDITION='pocock'/);
+});

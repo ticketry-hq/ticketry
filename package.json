@@ -51,6 +51,6 @@
     "perf:test": "bun run --cwd studio perf:test",
     "perf:typecheck": "bun run --cwd studio perf:typecheck",
     "e2e:verify": "node scripts/e2e-verify/cli.mjs",
-    "e2e:verify:test": "node --test scripts/e2e-verify/*.test.mjs"
+    "e2e:verify:test": "node --test --test-concurrency=2 scripts/e2e-verify/*.test.mjs"
   }
 }

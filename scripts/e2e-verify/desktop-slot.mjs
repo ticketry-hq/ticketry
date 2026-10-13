@@ -9,23 +9,23 @@ import { createDesktopInstallation, findTmux } from './desktop-installation.mjs'
 
 const studioRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../studio');
 const targetDirectory = process.env.CARGO_TARGET_DIR ?? path.join(studioRoot, 'src-tauri/target');
-async function build({ signal } = {}) {
-  await buildDesktopAcceptance({ signal });
+async function build({ signal, environment } = {}) {
+  await buildDesktopAcceptance({ signal, environment });
   await runDesktopBuildCommand('cargo', ['build', '--locked', '--manifest-path', path.join(studioRoot, 'src-tauri/Cargo.toml'),
-    '-p', 'ticketry-hook', '--bin', 'ticketry-hook'], { signal });
+    '-p', 'ticketry-hook', '--bin', 'ticketry-hook'], { signal, environment });
 }
 
 /** Warm one debug build, lease one isolated instance, release on timeout/signal/close. */
 export function createDesktopSlot(options = {}) {
   const { platform = process.platform, build: buildApp = build, binary = path.join(targetDirectory, 'debug/ticketry'),
-    hookBinary = path.join(targetDirectory, 'debug/ticketry-hook'), tmux = findTmux(), timeoutMs = 300_000 } = options;
+    hookBinary = path.join(targetDirectory, 'debug/ticketry-hook'), tmux = findTmux(), timeoutMs = 300_000, environment = process.env } = options;
   const buildController = new AbortController();
   let warm, active, closed = false, launching = false;
   const waiters = [];
   async function warmUp() {
     return warm ??= (async () => {
       if (platform !== 'darwin') return { status: 'unavailable', reason: `Desktop acceptance requires macOS (received ${platform})` };
-      try { await buildApp({ signal: buildController.signal }); return { status: 'available' }; }
+      try { await buildApp({ signal: buildController.signal, environment }); return { status: 'available' }; }
       catch (error) { return { status: 'unavailable', reason: `Desktop build failed: ${error.message}` }; }
     })();
   }
@@ -57,7 +57,7 @@ export function createDesktopSlot(options = {}) {
       installation = createDesktopInstallation({ ...options, binary, hookBinary, tmux });
       const port = await selectAvailablePort();
       if (closed) throw new Error('Desktop slot is closed');
-      child = spawnTicketry(installation.binary, { ...installation.environment, TAURI_WEBDRIVER_PORT: String(port) }, stdout, stderr);
+      child = spawnTicketry(installation.binary, { ...environment, ...installation.environment, TAURI_WEBDRIVER_PORT: String(port) }, stdout, stderr);
       child.once('error', () => void release());
       child.once('exit', () => void release());
       timer = setTimeout(() => void release(), timeoutMs);

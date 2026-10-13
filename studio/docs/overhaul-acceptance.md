@@ -874,6 +874,8 @@ named gate before the full Studio suite, typecheck, and build.
 | 865 | An out-of-order sprint start fact repairs retained lifecycle controls and planned choices before reopening the cached workspace. |
 | 866 | The ended-today count reports a conversation once when both the ended-run and resumable-session reads return it. |
 | 867 | Conversations that ended before today's window are left out of the ended-today count. |
+| 868 | Onboarding continues while MCP checks run, then displays both provider outcomes and recovery guidance when one configured heartbeat fails. |
+| 869 | A rejected onboarding MCP check retains accepted intent and reports Settings recovery without exposing provider output. |
 
 
 Each executable case carries one stable `[overhaul-NN]` marker. The gate has a

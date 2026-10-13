@@ -81,3 +81,17 @@ test('unmapped folders with a conflicting area id fail before overlapping assign
     { code: 'coverage', path: 'studio/src-tauri/src/terminal' },
   ], counterpartGaps: [] }), /Conflicting new area id: terminal/);
 });
+
+test('the actual map schedules only the requested edition and keeps excluded areas manual', async () => {
+  const { fileURLToPath } = await import('node:url');
+  const repo = fileURLToPath(new URL('../../', import.meta.url));
+  const { selectSweepInventory } = await import('./inventory.mjs');
+  const inventory = await loadInventory(repo);
+  const pocock = selectSweepInventory(inventory, { edition: 'pocock' });
+  assert.ok(pocock.skipped.some(area => area.id === 'epic-planning'));
+  assert.ok(!pocock.areas.some(area => area.id === 'epic-planning'));
+  assert.throws(() => selectSweepInventory(inventory, { edition: 'pocock', features: ['epic-planning'] }), /core/);
+  const core = selectSweepInventory(inventory, { edition: 'core' });
+  assert.ok(core.areas.some(area => area.id === 'epic-planning' && !area.manual));
+  assert.ok(core.areas.some(area => area.id === 'voice-transcription' && area.manual));
+});

@@ -2,6 +2,7 @@ import { useQuery } from "@apollo/client/react";
 import { studioRuntime } from "../../runtime";
 import type { GlobalMcpSetupResult } from "../../runtime";
 import { studioApolloClient } from "../../shared/apollo/client";
+import { reportGlobalMcpOnboardingFailure, reportGlobalMcpOnboardingResult } from "./globalMcpOnboardingFeedback";
 import {
   LoadGlobalMcpSetupSettingDocument,
   UpdateGlobalMcpSetupSettingDocument,
@@ -84,7 +85,5 @@ export async function saveGlobalMcpSetupDecision(
   if (decision !== "accepted") return;
   // Persisted acceptance is the readiness boundary; the bounded desktop probe
   // continues independently so an offline provider cannot hold Welcome open.
-  void applyGlobalMcpSetup().catch(() => {
-    console.warn("[global-mcp] setup will apply on the next start");
-  });
+  void applyGlobalMcpSetup().then(reportGlobalMcpOnboardingResult).catch(reportGlobalMcpOnboardingFailure);
 }

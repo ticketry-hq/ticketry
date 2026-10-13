@@ -9,19 +9,23 @@ import { loadWebDevDefaults } from '../web-dev-defaults.mjs';
 import { selectAvailablePort } from './ports.mjs';
 import { completeWebOnboarding } from './web-onboarding.mjs';
 import { runCommand, startCommand, stopCommand, waitForWeb } from './web-process.mjs';
+import { resolveEditionBuild } from '../../studio/scripts/edition-build-policy.mjs';
 
 /** Own disposable web stacks; every acquired lease must be released or pool closed. */
 export function createWebStackPool({ repoDir, temporaryRoot = tmpdir(), environment = process.env,
   startupTimeoutMs = 180_000, lifetimeMs, stackCommand, warmUpCommands,
   onboard = completeWebOnboarding } = {}) {
   if (!repoDir) throw new Error('repoDir is required');
+  const editionBuild = resolveEditionBuild(environment);
+  environment = editionBuild.environment;
   const leases = new Set();
   const pending = new Set();
   const controller = new AbortController();
   let warming, closing, closed = false;
   const hook = buildWebHookRunnerCommand({ cwd: repoDir });
   const commands = warmUpCommands ?? [[hook.command, ...hook.args], ['cargo', 'build', '--locked',
-    '--manifest-path', path.join(repoDir, 'studio/src-tauri/Cargo.toml'), '-p', 'ticketry-dev-tools', '--bin', 'ticketry_graphql_adapter']];
+    '--manifest-path', path.join(repoDir, 'studio/src-tauri/Cargo.toml'), '-p', 'ticketry-dev-tools', '--bin', 'ticketry_graphql_adapter',
+    ...(editionBuild.cargoFeatures.length ? ['--features', editionBuild.cargoFeatures.join(',')] : [])]];
   function warmUp() {
     controller.signal.throwIfAborted();
     return warming ??= (async () => {
@@ -101,7 +105,7 @@ export function createWebStackPool({ repoDir, temporaryRoot = tmpdir(), environm
       if (lifetimeMs !== undefined) timer = setTimeout(() => { void lease.release(); }, lifetimeMs);
       await waitForWeb(lease.url, child, startupTimeoutMs);
       stackController.signal.throwIfAborted();
-      onboarding = onboard(lease, { repoDir, signal: stackController.signal });
+      onboarding = onboard(lease, { repoDir, signal: stackController.signal, environment: env });
       await onboarding;
       controller.signal.throwIfAborted();
       stackController.signal.throwIfAborted();

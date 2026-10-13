@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { createBrowserBridge } from './browser-bridge.mjs';
 import { randomUUID } from 'node:crypto';
 import { parseArguments } from './arguments.mjs';
-import { loadInventory, selectAreas, expandFullInventory } from './inventory.mjs';
+import { loadInventory, selectSweepInventory, expandFullInventory } from './inventory.mjs';
+import { resolveEditionBuild } from '../../studio/scripts/edition-build-policy.mjs';
 import { computeWriteSets } from './write-sets.mjs';
 import { computeChangeSignal } from './change-signal.mjs';
 import { preflight, checkContracts } from './preflight.mjs';
@@ -43,7 +44,7 @@ export async function runSweep(argv, { repoDir = process.cwd(), services = {} } 
     suitePorts.add(frontend);
     const adapter = await selectAvailablePort({ excludedPorts: [...suitePorts] });
     suitePorts.add(adapter);
-    return { TICKETRY_E2E_FRONTEND_PORT: String(frontend), TICKETRY_E2E_ADAPTER_PORT: String(adapter), TICKETRY_E2E_ARTIFACT_DIR: artifactDir };
+    return { TICKETRY_EDITION: report.edition, TICKETRY_E2E_FRONTEND_PORT: String(frontend), TICKETRY_E2E_ADAPTER_PORT: String(adapter), TICKETRY_E2E_ARTIFACT_DIR: artifactDir };
   }
   const progress = services.progress ?? (line => console.log(`[e2e:verify] ${line}`));
   async function guard() {
@@ -56,6 +57,10 @@ export async function runSweep(argv, { repoDir = process.cwd(), services = {} } 
   }
   try {
     options = parseArguments(argv);
+    const editionBuild = resolveEditionBuild(api.environment);
+    api.environment = editionBuild.environment;
+    report.edition = editionBuild.edition;
+    progress(editionBuild.description);
     Object.assign(report, { model: options.model ?? report.model, concurrency: options.concurrency });
     report.scope.areas = options.features;
     const full = options.features.length === 0;
@@ -65,11 +70,13 @@ export async function runSweep(argv, { repoDir = process.cwd(), services = {} } 
       if (error.code === 'ERR_MODULE_NOT_FOUND') throw new Error(`Preflight: missing delivered feature-map/suite interfaces; integrate CODING-2679 and CODING-2685 into this checkout. ${error.message}`);
       throw error;
     });
-    let areas = full ? inventory : selectAreas(inventory, options.features);
+    let { areas } = selectSweepInventory(inventory, { edition: report.edition, features: options.features });
     progress('Preflight');
     report.baseline = { ...await api.preflight({ repoDir }), status: 'checked' };
     const expanded = full ? await expandFullInventory(repoDir, inventory, report.baseline) : { areas, orphanSuites: [], newAreas: [] };
-    areas = expanded.areas;
+    const selection = selectSweepInventory(expanded.areas, { edition: report.edition });
+    areas = selection.areas;
+    report.skippedByEdition = selection.skipped;
     report.inventory = expanded;
     progress(`Scope: ${areas.map(area => area.id).join(', ')}; planned agents: ${areas.length + (full ? 1 : 0)}; model: ${report.model}; concurrency: ${options.concurrency}`);
     report.scope.areas = areas.map(area => area.id);
@@ -79,8 +86,8 @@ export async function runSweep(argv, { repoDir = process.cwd(), services = {} } 
     await mkdir(runDir, { recursive: true });
     await writeFile(path.join(runDir, 'checkout-snapshot.json'), JSON.stringify(snapshot, null, 2));
     const live = planned.some(area => !area.manual);
-    if (live) pool = api.createWebStackPool({ repoDir });
-    if (planned.some(area => !area.manual && area.surfaces.includes('desktop'))) slot = api.createDesktopSlot({ timeoutMs: Math.min(2_147_483_647, options.agentTimeoutMs + 90_000) });
+    if (live) pool = api.createWebStackPool({ repoDir, environment: api.environment });
+    if (planned.some(area => !area.manual && area.surfaces.includes('desktop'))) slot = api.createDesktopSlot({ environment: api.environment, timeoutMs: Math.min(2_147_483_647, options.agentTimeoutMs + 90_000) });
     progress('Warm disposable stacks');
     await Promise.all([pool?.warmUp(), slot?.warmUp()]);
     let next = 0;
@@ -103,7 +110,7 @@ export async function runSweep(argv, { repoDir = process.cwd(), services = {} } 
           row.desktop = { status: desktop.status, reason: desktop.reason };
           if (desktop.status === 'unavailable') report.unverifiedDesktop.push({ id: area.id, reason: desktop.reason, subFeatures: area.subFeatures });
         }
-        if (area.manual) report.manualAreas.push({ id: area.id, reason: 'Manual by design: code-and-map comparison' });
+        if (area.manual) report.manualAreas.push({ id: area.id, reason: area.suite?.reason ?? 'Manual by design: code-and-map comparison' });
         // Suite ports are independent from exploration leases.
         const env = await privateEnvironment(path.join(areaDir, 'suite-artifacts'));
         if (browser) env.PW_TEST_CONNECT_WS_ENDPOINT = browser.browserEndpoint;
@@ -163,7 +170,7 @@ export async function runSweep(argv, { repoDir = process.cwd(), services = {} } 
     }
     let verificationAreas = planned;
     if (full && !aborted) {
-      try { verificationAreas = await api.loadInventory(repoDir); }
+      try { verificationAreas = selectSweepInventory(await api.loadInventory(repoDir), { edition: report.edition }).areas; }
       catch (error) { report.verification.push({ status: 'failed', error: error.message, counts: {}, artifacts: [] }); }
     }
     if (!aborted) for (const area of verificationAreas) {

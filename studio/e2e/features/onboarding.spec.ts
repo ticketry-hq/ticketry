@@ -218,6 +218,10 @@ featureSuite("onboarding", { profile: "first-run", isolation: "case" }, () => {
     await page.getByRole("button", { name: "Get started", exact: true }).click();
     await expect(page.getByRole("dialog", { name: "Add your first module" })).toBeVisible();
     expect(await globalMcpSetupDecision(request)).toBe("accepted");
+    // Development skips registration and probing; accepting must not fabricate
+    // a connected outcome or report a failed installed-provider check.
+    await expect(page.getByTestId("toast-error")).toHaveCount(0);
+    await expect(page.getByText(/heartbeat was verified/i)).toHaveCount(0);
   });
 
   test("records a skipped global MCP setup, retries a failed save and restores the skip after a restart", { tag: "@case-onboarding-global-mcp-skip-restart" }, async ({ page, request }) => {

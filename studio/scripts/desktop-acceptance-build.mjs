@@ -4,14 +4,15 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { captureProcessTree, signalProcessTree, waitProcessTree } from "../../scripts/e2e-verify/process-tree.mjs";
+import { resolveEditionBuild, editionFeatureArguments } from "./edition-build-policy.mjs";
 
 const studioRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 /** Run an acceptance build command with a cancellable process tree. */
-export async function runDesktopBuildCommand(command, args, { signal } = {}) {
+export async function runDesktopBuildCommand(command, args, { signal, environment = process.env } = {}) {
   if (signal?.aborted) throw new Error("Desktop build cancelled");
   await new Promise((resolve, reject) => {
-    const child = spawn(command, args, { cwd: studioRoot, stdio: "inherit", detached: true });
+    const child = spawn(command, args, { cwd: studioRoot, env: environment, stdio: "inherit", detached: true });
     let stopPromise;
     const stop = () => stopPromise ??= (async () => {
       const tree = await captureProcessTree(child.pid);
@@ -36,16 +37,18 @@ export async function runDesktopBuildCommand(command, args, { signal } = {}) {
 }
 
 /** Shared debug acceptance build; callers decide when to warm it up. */
-export async function buildDesktopAcceptance({ signal } = {}) {
+export async function buildDesktopAcceptance({ signal, environment = process.env } = {}) {
+  const edition = resolveEditionBuild(environment);
+  environment = edition.environment;
   // Native libghostty ships as a default Cargo feature.
-  await runDesktopBuildCommand("npm", ["run", "libghostty:prepare"], { signal });
+  await runDesktopBuildCommand("npm", ["run", "libghostty:prepare"], { signal, environment });
   // Tauri's externalBin resource must exist in a fresh checkout.
   // Run the existing synchronous preparer in a cancellable subprocess.
   await runDesktopBuildCommand(process.execPath, ["--input-type=module", "-e",
     'import { prepareDesktopHookRunner } from "./scripts/desktop-hook-runner.mjs"; '
-      + `prepareDesktopHookRunner({ root: ${JSON.stringify(path.resolve(studioRoot, ".."))} });`], { signal });
+      + `prepareDesktopHookRunner({ root: ${JSON.stringify(path.resolve(studioRoot, ".."))} });`], { signal, environment });
   await runDesktopBuildCommand("npm", ["exec", "tauri", "build", "--", "--debug",
-    "--no-bundle", "--features", "desktop-acceptance"], { signal });
+    "--no-bundle", ...editionFeatureArguments(edition, ["desktop-acceptance"])], { signal, environment });
 }
 
 export function stageNativeGhosttyResources(applicationDirectory) {

@@ -30,7 +30,7 @@ pub(super) fn typed_tools() -> TypedTools {
             "Create an Implementation finding under a Story in Review (#905).\n\nThe dedicated review-finding surface: one call creates a direct\nImplementation child, parented to a Story currently in ``Review``, born\ndirectly in the Implementation workflow's start stage, with a fixed\nevidence-block description — ``Path`` (repo-relative), inclusive\n``Lines`` (``line_start``..``line_end``), and an optional ``Note``. Findings\nunder one Story form a serial chain: each new finding is blocked by the\nlatest preceding Implementation child when one exists.\n\nReturns ``{\"ok\": True, \"task_id\", \"key\"}`` on success. On rejection it\nreturns ``{\"ok\": False, ...}`` with a machine-readable reason instead of\nraising: malformed evidence locally (implausible path, or a\nnon-inclusive / non-positive line range), and — from the backend gate — a\nparent that is not a Story, a parent not in ``Review``, or a\nforeign-project parent (``detail``/``code``/``from``/``to``).\n\nIt never launches an agent, moves the parent's state, or touches the scheduler.",
             create_review_finding,
         ))
-        .with(TypedTool::new("add_task_tags", "Add tags to a task. Existing tags are preserved and duplicate tags are returned once.", add_task_tags))
+        .with(TypedTool::with_own_results("add_task_tags", "Add tags to a task. Existing tags are preserved and duplicate tags are returned once.", refuse_work_item_arguments, |call, addition: TagAddition| async move { add_task_tags(call, addition).await.unwrap_or_else(|error| rejection(&error)) }))
         .with(TypedTool::with_own_results("update_task", "Replace a task's supplied title and/or full description.", refuse_work_item_arguments,
             |call, update: TaskUpdate| async move { update_task(call, update).await.unwrap_or_else(|error| rejection(&error)) }).sprint_argument("Replace a task's supplied title and/or full description, or change its sprint. Sprint accepts current, next, or a UUID (with or without hyphens); null returns to backlog and omitted leaves membership unchanged. Sprint is an exclusive patch: do not supply name or description with sprint. The result returns the assigned sprint or null."))
         .with(TypedTool::new(
@@ -67,7 +67,12 @@ async fn add_task_tags(call: ToolCall, addition: TagAddition) -> Result<Value, C
 // main. Preserve it while the other typed fields use the shared parser code.
 fn refuse_work_item_arguments(error: ArgumentError) -> Value {
     if error.field == "sprint" {
-        rejection(&CommandError::field("sprint", "Submit current, next, a sprint UUID, or null."))
+        rejection(&CommandError::field(
+            "sprint",
+            "Submit current, next, a sprint UUID, or null.",
+        ))
+    } else if error.field == "tags" {
+        rejection(&CommandError::field("tags", error.detail))
     } else {
         error.into_rejection()
     }

@@ -327,7 +327,7 @@ async fn add_task_tags_rejects_non_string_values_at_the_public_tool_boundary() {
         .await;
 
     assert_eq!(rejected["ok"], false, "{rejected:#}");
-    assert_eq!(rejected["code"], "validation", "{rejected:#}");
+    assert_eq!(rejected["code"], "field_validation", "{rejected:#}");
     assert_eq!(rejected["field"], "tags", "{rejected:#}");
     runtime.shutdown().await;
 }

@@ -49,7 +49,7 @@ Browser cases live in `studio/e2e/features/review-findings.spec.ts`. Browser res
 
 | Sub-feature | Success | Cancel | Error | Empty | Entry points | Persistence |
 | --- | --- | --- | --- | --- | --- | --- |
-| review-findings-panel | @case-review-findings-stream | n/a: panel selection is immediate | @case-review-findings-refusal | @case-review-findings-refusal | @case-review-findings-stream @case-review-findings-location-empty | @case-review-findings-stream |
+| review-findings-panel | @case-review-findings-stream @case-review-findings-scope | n/a: panel selection is immediate | @case-review-findings-refusal | @case-review-findings-refusal @case-review-findings-scope | @case-review-findings-stream @case-review-findings-location-empty @case-review-findings-scope | @case-review-findings-stream @case-review-findings-scope |
 | review-findings-queued-count | @case-review-findings-stream | n/a: read-only count | @case-review-findings-stream | @case-review-findings-refusal | @case-review-findings-stream | @case-review-findings-stream |
 | review-findings-location | @case-review-findings-stream | n/a: read-only label | n/a: parsing a read-only label has no failure operation | @case-review-findings-location-empty | @case-review-findings-stream @case-review-findings-location-empty | @case-review-findings-stream @case-review-findings-location-empty |
 | review-findings-state | @case-review-findings-stream @case-review-findings-location-empty | n/a: opening a finding selects it immediately | @case-review-findings-stream | @case-review-findings-refusal | @case-review-findings-stream @case-review-findings-location-empty | @case-review-findings-stream @case-review-findings-location-empty |

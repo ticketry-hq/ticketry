@@ -15,7 +15,8 @@ dist/
 /host/staticfiles/
 
 # Node / Studio
-node_modules/
+node_modules
+
 .pnpm-store/
 studio/dist/
 studio/dist-performance/
@@ -36,7 +37,7 @@ studio/src-tauri/binaries/
 .env
 .env.*
 !.env.example
-/.ticketry-dev/
+.ticketry-dev/
 /spec/
 
 # Editor / OS

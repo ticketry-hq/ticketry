@@ -153,7 +153,7 @@ parallel campaign in core. The case list is fixed per edition:
 CI (`.github/workflows/ci.yml`, job `desktop-subtree`) gates every push to
 `main` and every same-repository pull request on both legs, in parallel with
 the `desktop` job and with `fail-fast: false`. A failing leg uploads
-`studio/test-results/` (screenshots, DOM, Rust logs, tmux inventory, pane
+studio/test-results/ (generated screenshots, DOM, Rust logs, tmux inventory, pane
 output and the `subtree-stub/` records) as `desktop-subtree-diagnostics-<edition>`.
 `studio/scripts/desktop-subtree-acceptance/ci-gate.test.mjs` in `test:e2e:desktop:subtree:checks` keeps that job's matrix
 equal to the journey's editions. The browser feature suite is not run in CI.

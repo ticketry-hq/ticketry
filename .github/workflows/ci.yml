@@ -42,6 +42,24 @@ jobs:
           bun run logs:test
           bun run e2e:verify:test
 
+      - name: Install generated-contract prerequisite
+        run: |
+          seaorm_version=$(awk '/^name = "sea-orm-cli"$/ { found=1; next } found && /^version = / { gsub(/"/, "", $3); print $3; exit }' studio/src-tauri/Cargo.lock)
+          if [[ $(sea-orm-cli --version 2>/dev/null || true) != "sea-orm-cli $seaorm_version" ]]; then
+            cargo install sea-orm-cli --version "$seaorm_version" --locked \
+              --no-default-features --features codegen,sqlx-sqlite,runtime-tokio-rustls
+          fi
+
+      - name: Reuse and boundary gates
+        run: |
+          bun run reuse:check
+          bun run reuse:test
+          bun run lld:check:test
+          bun run boundary:check
+          bun run caller:check
+          bun run caller:check:test
+          bun run --cwd studio graphql:drift
+
       # Desktop acceptance runs agent terminals under tmux.
       - name: Install terminal prerequisite
         run: |

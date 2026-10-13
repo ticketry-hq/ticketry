@@ -59,7 +59,7 @@ renderer defect.
 | `studio/scripts/desktop-dev.mjs` | Temporary profile and tmux ownership helpers already used by web development. Preserve their ownership and cleanup rules. |
 | `studio/vite.config.ts`, `studio/vite.proxy.ts` | Existing frontend and GraphQL/SSE/document/terminal proxy configuration. Reuse the proxy table for the profiling preview. |
 | `studio/e2e/support.ts` | Generated-operation GraphQL helpers, onboarding acknowledgement, project/module/work-item creation and accessible UI navigation. Reuse or extract narrowly; avoid duplicating generated operations. |
-| `studio/e2e/web-app.spec.ts` | Examples of realistic fixture folders and UI journeys. Do not import its suite or trigger all its setup. |
+| `studio/e2e/features/` | Feature suites with realistic fixture folders and UI journeys. Do not import a suite or trigger all its setup. |
 | `studio/scripts/selection-browser-profile.mjs` | Existing Chromium microbenchmark. Keep it working, but it is not an app-wide profiling suite. |
 | `studio/e2e-desktop/README.md`, `studio/scripts/desktop-agent-acceptance.mjs` | Actual WKWebView automation with test-only WebDriver and a deterministic disposable provider. Extract lifecycle reuse without rerunning the entire agent acceptance scenario. |
 | `studio/src/features/agents/terminal/internal/rendererMeasurement.ts` | Existing `window.__ticketryRendererMeasurements()` snapshot: attach latency, frames, bytes and paint times. Capture before/after values; verify counter semantics before calculating deltas. |

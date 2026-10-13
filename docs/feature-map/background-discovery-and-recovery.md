@@ -85,8 +85,8 @@ helper also checks removal of the disposable execution directory.
 Feature runner: `bun run --cwd studio test:e2e:feature background-discovery-and-recovery`.
 Use `--case <id>` for partial evidence. The migrated `agent-recovery` retains
 its exact title and assertions in
-`studio/e2e/features/background-discovery-and-recovery.spec.ts`; the legacy
-`studio/e2e/sprint-planning.spec.ts` remains until the final migration gate.
+`studio/e2e/features/background-discovery-and-recovery.spec.ts` as
+`@case-agent-recovery`; CODING-2720 retired the legacy sprint-planning spec.
 Independent publication cases prove typed host execution, empty goals,
 existing/proposed/ungrouped results, real zero-result output, keyboard launch
 and review, transport retries and persistence within this feature's suite.

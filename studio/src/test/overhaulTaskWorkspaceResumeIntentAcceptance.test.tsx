@@ -1,9 +1,12 @@
 import { installWorkspaceViewerTransport } from "./renderedTaskWorkspaceTerminalFixture";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { invoke } from "@tauri-apps/api/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TaskWorkspace } from "../features/task-workspace";
 import { readStudioWorkspaceTarget, rememberStudioWorkspaceTarget } from "../features/workspace-state/studioWorkspaceTarget";
 import { useTerminalStore } from "../features/agents/terminal";
+import { useAgentStatusStore } from "../features/agents/status/testStore";
+import { AGENT_RUN_ACTIONS, dispatchAgentRunAction } from "../features/agents/actions/agentRunActions";
 import ToastHost from "../app/shell/ToastHost";
 import { useToastStore } from "../app/shell/toastStore";
 import { FoundationGraphQlError } from "../shared/apollo/errorLink";
@@ -32,6 +35,59 @@ describe("overhaul acceptance — async resume remains local to its originating 
     cleanup();
     useTerminalStore.setState({ sessions: {}, sessionByRun: {} });
     vi.unstubAllGlobals();
+  });
+
+  it("[overhaul-849] preserves an externally focused run when an older same-bucket resume completes and after navigation away and back", async () => {
+    vi.mocked(invoke).mockImplementation(async (command, args) => {
+      if (command === "viewer_attach") {
+        const runId = (args as { runId: string }).runId;
+        return { viewerHandle: `session-${runId}`, runId, lifecycle: "attached" } as never;
+      }
+      return undefined as never;
+    });
+    useAgentStatusStore.setState({ runs: { "run-explicit": {
+      agent_run_id: "run-explicit", project_id: "project-1", task_id: "story-a", module_id: "module-1",
+      agent: "claude", scope: "task", state: "working", launch_state: "Implement", launch_model: null,
+      started_at: "2026-10-09T08:00:00Z", updated_at: "2026-10-09T08:00:00Z",
+    } } });
+    useTerminalStore.setState({ sessions: { "session-run-explicit": {
+      sessionId: "session-run-explicit", agentRunId: "run-explicit", taskId: "story-a", projectId: "project-1",
+      moduleId: "module-1", agent: "claude", status: "ready", transport: "ready", isPlanning: false,
+      isInstant: false, initialPrompt: null,
+    } }, sessionByRun: { "run-explicit": "session-run-explicit" } });
+    rememberStudioWorkspaceTarget("story-a", { kind: "terminal", agentRunId: "run-explicit" });
+    const { rerender } = render(workspace());
+    await waitFor(() => expect(screen.getByRole("tab", { name: "Implement claude terminal" })).toHaveAttribute("aria-selected", "true"));
+    await startResume();
+    await resumes.request();
+    await act(async () => {
+      expect(await dispatchAgentRunAction(AGENT_RUN_ACTIONS.focusAgentRun, { runId: "run-explicit" })).toBe(true);
+    });
+    const chosenTab = await screen.findByRole("tab", { name: "Implement claude terminal" });
+    expect(chosenTab).toHaveAttribute("aria-selected", "true");
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Terminal input" })).toHaveFocus());
+    const chosenInput = document.activeElement;
+    await resumes.complete();
+    expect(chosenTab).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "codex terminal" })).toHaveAttribute("aria-selected", "false");
+    expect(document.activeElement).toBe(chosenInput);
+    expect(readStudioWorkspaceTarget("story-a")).toEqual({ kind: "terminal", agentRunId: "run-explicit" });
+    expect(useTerminalStore.getState().sessionByRun).toEqual({
+      "run-explicit": "session-run-explicit", "successor-a": expect.any(String),
+    });
+    expect(useTerminalStore.getState().sessions[expectRetainedRun("successor-a")]).toMatchObject({
+      agentRunId: "successor-a", taskId: "story-a", projectId: "project-1", moduleId: "module-1", agent: "codex",
+    });
+    rerender(workspace("story-b"));
+    expect(screen.getByText("story-b details")).toBeVisible();
+    rerender(workspace());
+    await waitFor(() => expect(screen.getByRole("tab", { name: "Implement claude terminal" })).toHaveAttribute("aria-selected", "true"));
+    expect(readStudioWorkspaceTarget("story-a")).toEqual({ kind: "terminal", agentRunId: "run-explicit" });
+    expect(useTerminalStore.getState().sessions["session-run-explicit"]).toMatchObject({
+      sessionId: "session-run-explicit", agentRunId: "run-explicit", taskId: "story-a", agent: "claude",
+    });
+    expect(Object.values(useTerminalStore.getState().sessions)).toHaveLength(2);
+    expect(resumes.operations.filter((entry) => entry.operationName === "UpdateTerminalSession")).toEqual([]);
   });
 
   it("[overhaul-701] retains a completed resume after A to B without changing selection, focus or either remembered target", async () => {

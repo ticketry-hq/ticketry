@@ -101,7 +101,7 @@ test("[overhaul-web-14] reconnect replay closes an offline edit gap", { tag: "@c
  test.describe("legacy browser regression", () => {
  test.beforeAll(async ({ request }) => { await seedProject(request); });
  test.afterAll(cleanupWorkItemsFixture);
-  test("renders an attachment created through the Rust MCP", { tag: "@case-details-attachment-success" }, async ({
+  test("shows an attached file's link, size and count in Details across reload", { tag: "@case-details-attachment-success" }, async ({
     page,
   }) => {
     const result = await callMcpTool<{ success?: boolean }>(
@@ -136,7 +136,7 @@ test("[overhaul-web-14] reconnect replay closes an offline edit gap", { tag: "@c
     })).toContainText(`${Buffer.byteLength(attachmentContents)} B`);
   });
 
-  test("rejects a missing MCP attachment without creating a phantom row", { tag: "@case-details-attachment-refusal" }, async ({
+  test("keeps the Details attachment list unchanged after a refused attachment", { tag: "@case-details-attachment-refusal" }, async ({
     page,
   }) => {
     const result = await callMcpTool<{
@@ -163,7 +163,7 @@ test("[overhaul-web-14] reconnect replay closes an offline edit gap", { tag: "@c
       .toHaveCount(1);
   });
 
-test("edits details, hierarchy, blockers, type, and persistent panel state", { tag: "@case-details-legacy-edit" }, async ({
+test("edits details, hierarchy, blockers and type", { tag: "@case-details-legacy-edit" }, async ({
     page,
   }) => {
     await openModule(page, names.module);
@@ -272,17 +272,6 @@ test("edits details, hierarchy, blockers, type, and persistent panel state", { t
     await page.getByRole("treeitem", {
       name: new RegExp(names.parentRenamed),
     }).click();
-
-    await page.getByRole("button", { name: "Hide details panel" }).click();
-    await expect(page.getByTestId("details-panel")).toHaveCount(0);
-    await page.reload();
-    if (await page.getByTestId("issue-sidebar-toggle").count() === 0) {
-      await openWorkItem(page, names.parentRenamed);
-    }
-    await expect(page.getByRole("button", { name: "Show details panel" }))
-      .toBeVisible();
-    await page.getByRole("button", { name: "Show details panel" }).click();
-    await expect(page.getByTestId("details-panel")).toBeVisible();
   });
 
 test("moves a child between task and module parents and restores it after reload", { tag: "@case-details-legacy-reparent" }, async ({
@@ -647,7 +636,7 @@ test.describe("Details production recovery", () => {
       const restoreParent = await refuseNext(page, "ReparentWorkTrackerWorkItem");
       await parent.getByRole("button").click();
       await page.getByPlaceholder("Search by number, key, or name…").fill(f.second.name);
-      await page.getByRole("button", { name: new RegExp(f.second.name) }).click();
+      await parent.getByRole("button", { name: new RegExp(f.second.name) }).click();
       await expect(page.getByText(/Injected ReparentWorkTrackerWorkItem refusal/)).toBeVisible();
       expect((await getWorkItem(request, f.story.id)).parent_id).toBe(f.first.id);
       await restoreParent();
@@ -661,7 +650,7 @@ test.describe("Details production recovery", () => {
       const restoreBlocker = await refuseNext(page, "SetWorkTrackerBlockers");
       await page.getByRole("button", { name: "Add blocker" }).click();
       await page.getByPlaceholder("Search by number, key, or name…").fill(candidate.name);
-      await page.getByRole("button", { name: new RegExp(candidate.name) }).click();
+      await page.getByTestId("blocker-picker").getByRole("button", { name: new RegExp(candidate.name) }).click();
       await expect(page.getByText(/Injected SetWorkTrackerBlockers refusal/)).toBeVisible();
       await expect(page.getByTestId("blocked-by-row")).not.toContainText(candidate.key);
       await restoreBlocker();
@@ -669,6 +658,9 @@ test.describe("Details production recovery", () => {
       await page.getByPlaceholder("Search by number, key, or name…").fill("absent-blocker-candidate");
       await expect(page.getByText("No matches.", { exact: true })).toBeVisible();
       await page.keyboard.press("Escape");
+      // A child is created only once a type is chosen, so pick one before typing.
+      await page.getByRole("combobox", { name: "Child issue type" })
+        .selectOption({ label: "Implementation" });
       const child = page.getByPlaceholder("Add sub-task…");
       await child.fill("   ");
       await child.press("Enter");

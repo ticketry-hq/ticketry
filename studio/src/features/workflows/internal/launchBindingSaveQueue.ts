@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import type { LaunchBindingInput } from "../../../shared/api/types";
 
 type SaveLaunchBinding = (binding: LaunchBindingInput) => Promise<unknown>;
+type PrepareLaunchBinding = (binding: LaunchBindingInput) => Promise<LaunchBindingInput>;
 
 interface PendingSave {
   input: LaunchBindingInput;
-  markSaved: (input: LaunchBindingInput) => void;
+  markSaved: (input: LaunchBindingInput, submitted: LaunchBindingInput) => void;
+  prepare?: PrepareLaunchBinding;
   save: SaveLaunchBinding;
 }
 
@@ -22,8 +24,8 @@ interface BindingSaveQueue {
 export function useLaunchBindingSaveQueue(
   identity: string,
   save: SaveLaunchBinding,
-  markSaved: (input: LaunchBindingInput) => void,
-): readonly [(input: LaunchBindingInput) => Promise<void>, boolean] {
+  markSaved: (input: LaunchBindingInput, submitted: LaunchBindingInput) => void,
+): readonly [(input: LaunchBindingInput, prepare?: PrepareLaunchBinding) => Promise<void>, boolean] {
   const queues = useRef(new Map<string, BindingSaveQueue>());
   const currentIdentity = useRef(identity);
   const mounted = useRef(false);
@@ -38,14 +40,14 @@ export function useLaunchBindingSaveQueue(
     };
   }, [identity]);
 
-  const apply = (input: LaunchBindingInput): Promise<void> => {
+  const apply = (input: LaunchBindingInput, prepare?: PrepareLaunchBinding): Promise<void> => {
     const scope = identity;
     let queue = queues.current.get(scope);
     if (!queue) {
       queue = { pending: null, running: null };
       queues.current.set(scope, queue);
     }
-    queue.pending = { input, markSaved, save };
+    queue.pending = { input, markSaved, save, prepare };
     if (queue.running) return queue.running;
 
     if (mounted.current && currentIdentity.current === scope) setApplying(true);
@@ -56,10 +58,13 @@ export function useLaunchBindingSaveQueue(
           const pending = queue.pending;
           queue.pending = null;
           try {
+            const prepared = pending.prepare
+              ? await pending.prepare(pending.input)
+              : pending.input;
             const saved = await Promise.resolve().then(() =>
-              pending.save(pending.input));
+              pending.save(prepared));
             if (saved !== null && currentIdentity.current === scope) {
-              pending.markSaved(pending.input);
+              pending.markSaved(prepared, pending.input);
             }
           } catch (error) {
             firstError ??= error;

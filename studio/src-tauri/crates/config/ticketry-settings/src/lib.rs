@@ -13,6 +13,7 @@ mod app_settings;
 mod atomic_json;
 mod error;
 mod global_launch_default;
+mod global_mcp_setup;
 mod instant_launch;
 mod keybindings;
 mod legacy_profile_files;
@@ -35,6 +36,7 @@ pub use error::SettingsPersistenceError;
 pub use global_launch_default::{
     parse_global_launch_default, read_global_launch_default, GlobalLaunchDefault,
 };
+pub use global_mcp_setup::{load as load_global_mcp_setup, GlobalMcpSetupDecision};
 pub use instant_launch::{
     load as load_instant_launch_settings, read as read_instant_launch_setting,
     InstantLaunchSettings, MAX_INITIAL_PROMPT_CHARACTERS,

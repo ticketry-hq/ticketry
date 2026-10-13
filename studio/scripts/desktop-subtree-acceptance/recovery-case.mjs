@@ -116,6 +116,8 @@ export async function runRecoveryCase({ installation, stubs, fixture, campaign }
     && agentSessionEnded(parseTmuxAgentSessions(installation.tmuxInventory()), secondStart.agent_run_id),
   `${second.name}'s stub, bridge and tmux pane to end while Ticketry is down`);
   await installation.restart();
+  // The downtime exception: child 2's dead pane and unfinished run pass only
+  // as an exit in flight (its stub completed), and only until reconciled.
   await observer.expectConsistent();
   await waitForChildFinished(second, secondStart);
   const thirdStart = await waitForStart(third, 2);

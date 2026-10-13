@@ -798,6 +798,7 @@ export type Mutation = {
   terminal_session_create: AgentTerminalSessions;
   terminal_session_update: AgentTerminalSessions;
   update_agent_run: AgentRuns;
+  update_global_mcp_setup_setting: KeybindingSetting;
   update_instant_launch_setting: KeybindingSetting;
   update_issue_type: WorktrackerIssuetype;
   update_issue_type_transition: WorktrackerIssuetypetransition;
@@ -1122,6 +1123,11 @@ export type MutationUpdate_Agent_RunArgs = {
 };
 
 
+export type MutationUpdate_Global_Mcp_Setup_SettingArgs = {
+  decision: Scalars['String']['input'];
+};
+
+
 export type MutationUpdate_Instant_Launch_SettingArgs = {
   auto_close: Scalars['Boolean']['input'];
   initial_prompt: Scalars['String']['input'];
@@ -1416,6 +1422,7 @@ export type Query = {
   automation_attempts: Array<AutomationAttemptProjection>;
   designDocuments: DesignDocumentsConnection;
   directory_completions: Array<Scalars['String']['output']>;
+  global_mcp_setup_setting?: Maybe<KeybindingSetting>;
   graphRuns: GraphRunsConnection;
   instant_launch_setting?: Maybe<KeybindingSetting>;
   instant_run_ticket_title?: Maybe<Scalars['String']['output']>;

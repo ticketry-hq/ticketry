@@ -76,14 +76,42 @@ describe("overhaul acceptance — terminal restoration intent", () => {
     rememberStudioWorkspaceTarget("story-1", { kind: "details" });
     const view = render(terminalWorkspace("story-1", "run-first"));
     await waitFor(() => expect(screen.getByRole("tab", { name: "run-first codex terminal" })).toHaveAttribute("aria-selected", "true"));
+    const firstViewer = await screen.findByTestId("retained-terminal-viewer");
+    expect(firstViewer).toHaveAttribute("data-terminal-run-id", "run-first");
+    expect(firstViewer).not.toHaveClass("invisible");
     view.rerender(terminalWorkspace("story-1", "run-second"));
     expect(screen.queryByRole("tab", { name: "run-first codex terminal" })).not.toBeInTheDocument();
     publishLiveRuns(["run-first", "run-second"]);
     await waitFor(() => expect(screen.getByRole("tab", { name: "run-second codex terminal" })).toHaveAttribute("aria-selected", "true"));
+    await waitFor(() => expect(screen.getAllByTestId("retained-terminal-viewer")
+      .filter((viewer) => !viewer.classList.contains("invisible")))
+      .toEqual([expect.objectContaining({ dataset: expect.objectContaining({ terminalRunId: "run-second" }) })]));
+    expect(firstViewer).toBeInTheDocument();
+    expect(firstViewer).toHaveClass("invisible");
     await act(async () => ended.resolve([]));
     expect(screen.getByRole("tab", { name: "run-second codex terminal" })).toHaveAttribute("aria-selected", "true");
     expect(screen.queryByRole("tab", { name: "run-first codex terminal" })).not.toBeInTheDocument();
     expect(readStudioWorkspaceTarget("story-1")).toEqual({ kind: "terminal", agentRunId: "run-second" });
+    const secondViewer = screen.getAllByTestId("retained-terminal-viewer")
+      .find((viewer) => viewer.dataset.terminalRunId === "run-second")!;
+    view.rerender(terminalWorkspace("story-1", "run-first"));
+    await waitFor(() => expect(firstViewer).not.toHaveClass("invisible"));
+    expect(secondViewer).toHaveClass("invisible");
+    view.rerender(terminalWorkspace("story-1", "run-second"));
+    await waitFor(() => expect(secondViewer).not.toHaveClass("invisible"));
+    expect(firstViewer).toHaveClass("invisible");
+    // Older reads are now resolved, but a fresh explicit identity may still
+    // arrive before its live session projection.
+    view.rerender(terminalWorkspace("story-1", "run-late"));
+    await act(async () => {});
+    expect(secondViewer).toHaveClass("invisible");
+    expect(readStudioWorkspaceTarget("story-1")).toEqual({ kind: "terminal", agentRunId: "run-late" });
+    publishLiveRuns(["run-first", "run-second", "run-late"]);
+    await waitFor(() => expect(screen.getAllByTestId("retained-terminal-viewer")
+      .filter((viewer) => !viewer.classList.contains("invisible")))
+      .toEqual([expect.objectContaining({ dataset: expect.objectContaining({ terminalRunId: "run-late" }) })]));
+    expect(firstViewer).toBeInTheDocument();
+    expect(secondViewer).toBeInTheDocument();
   });
 
   it("[overhaul-689] rejects a durable remembered terminal belonging to another workspace and repairs its target", async () => {

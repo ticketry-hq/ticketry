@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { rmSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { checkFeatureSuites } from "./feature-map/checkFeatureSuites.mjs";
 import { suiteEntry, suiteFixture, suiteSource } from "./feature-map/featureSuiteFixtures";
 
@@ -13,6 +13,10 @@ function check(files: Record<string, string> = {}, removed: string[] = []) {
 }
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }); });
 describe("feature suite drift contract", () => {
+  it("reports zero drift violations on the real map and suites", () => {
+    const root = resolve(__dirname, "../../..");
+    expect(checkFeatureSuites(resolve(root, "docs/feature-map"), resolve(root, "studio/e2e"), root)).toEqual([]);
+  });
   it("accepts a complete minimal map and suite", () => { expect(check()).toEqual([]); });
   it("accepts a reasoned manual exclusion without a suite or table", () => {
     const excluded = suiteEntry.replace(/Suite:[^]*?(?=## Relevant code)/, "Suite: excluded (manual): Requires hardware\n\n");

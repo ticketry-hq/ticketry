@@ -93,15 +93,7 @@ pub(super) async fn execute_launch_decision(
     let Some(service) = service else {
         return Err("terminal_launch_unavailable".to_owned());
     };
-    ticketry_agent_execution::execute_launch_delivery(database, service, cleanup, decision)
-        .await
-        .map_err(|error| {
-            eprintln!(
-                "Ticketry could not execute Rust launch policy decision {}: {error}",
-                decision.decision_id,
-            );
-            error
-        })
+    ticketry_agent_execution::execute_launch_delivery(database, service, cleanup, decision).await
 }
 
 impl ServerHandler for WorktrackerMcpService {

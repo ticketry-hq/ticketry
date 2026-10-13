@@ -50,6 +50,22 @@ so a WebKit run cannot fail halfway through for want of a download.
 of a debug one; the choice is recorded and runs across the two are refused as
 incomparable.
 
+Every profiling command builds and measures one edition, resolved by the
+shared `TICKETRY_EDITION` policy before anything compiles (Pocock when unset;
+an invalid value fails before Cargo or Vite starts).
+`TICKETRY_EDITION=core bun run perf:prepare` builds the frontend and the
+`edition-core` Rust adapter together and records the edition in
+`dist-performance/preparation.json`. `perf:run` treats a preparation for the
+other edition as stale, `perf:desktop` refuses to build or reuse a desktop host
+over one, and `perf:compare` refuses to compare runs across editions. Run every
+command of one profiling session with the same `TICKETRY_EDITION`.
+`perf:desktop -- --skip-build` reuses a host only when
+`studio/test-results/performance/desktop-build.json` records the same edition
+and preparation and the binary has not been rebuilt since. `perf:desktop` also
+refuses to seed through a prepared adapter that was rebuilt in place (for
+example by `bun run web`). A run started with `--allow-stale-build` records the
+edition it actually measured.
+
 `--frontend-port`, `--adapter-port` and `--mcp-port` name a port explicitly. A
 named port that is occupied fails the run; it is never reused, because a run
 that attached to somebody else's development server would be measuring the
@@ -59,8 +75,8 @@ the next free port after each.
 ## What a run does, in order
 
 1. **Refuses a stale build.** `perf:run` compares the working tree's frontend
-   fingerprint against the one `perf:prepare` recorded and stops if they
-   differ. `--allow-stale-build` proceeds and stamps the report accordingly.
+   fingerprint and the resolved edition against the ones `perf:prepare`
+   recorded and stops if they differ. `--allow-stale-build` proceeds and stamps the report accordingly.
 2. **Takes the checkout's run lock**, so two runs cannot share the ports, the
    bundle, or the machine whose CPU they are measuring.
 3. **Opens an isolated runtime**: a fresh temporary SQLite profile, a private

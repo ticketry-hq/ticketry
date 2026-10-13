@@ -81,7 +81,10 @@ async fn accepted_and_skipped_decisions_round_trip_and_reach_startup() {
     let setting = &skipped["data"]["update_global_mcp_setup_setting"];
     assert_eq!(setting["scope"], "host");
     assert_eq!(setting["key"], "global_mcp_setup");
-    assert_eq!(setting["value"], serde_json::json!({ "decision": "skipped" }));
+    assert_eq!(
+        setting["value"],
+        serde_json::json!({ "decision": "skipped" })
+    );
     assert_eq!(
         load_global_mcp_setup(&database).await.unwrap(),
         Some(GlobalMcpSetupDecision::Skipped)
@@ -89,7 +92,10 @@ async fn accepted_and_skipped_decisions_round_trip_and_reach_startup() {
 
     let accepted = execute(&api, SAVE, serde_json::json!({ "decision": "accepted" })).await;
     let setting = &accepted["data"]["update_global_mcp_setup_setting"];
-    assert_eq!(setting["value"], serde_json::json!({ "decision": "accepted" }));
+    assert_eq!(
+        setting["value"],
+        serde_json::json!({ "decision": "accepted" })
+    );
     let loaded = execute(
         &api,
         "query Setup { global_mcp_setup_setting { scope key value updated_at } }",
@@ -137,7 +143,5 @@ async fn global_mcp_setup_contract_allowlists_only_the_decision() {
         .unwrap();
 
     assert!(sdl.contains("global_mcp_setup_setting: KeybindingSetting"));
-    assert!(sdl.contains(
-        "update_global_mcp_setup_setting(decision: String!): KeybindingSetting!"
-    ));
+    assert!(sdl.contains("update_global_mcp_setup_setting(decision: String!): KeybindingSetting!"));
 }

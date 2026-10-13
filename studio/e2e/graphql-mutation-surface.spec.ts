@@ -85,6 +85,7 @@ const SANCTIONED_MUTATIONS = [
   // Settings and documents.
   "update_provider_catalog",
   "update_instant_launch_setting",
+  "update_global_mcp_setup_setting",
   "update_keybinding_setting",
   "refresh_task_document_registry",
   "refresh_scratch_document_registry",

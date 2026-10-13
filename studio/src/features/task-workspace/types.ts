@@ -42,7 +42,7 @@ export interface TaskWorkspaceProps {
   onBeforeFirstTab?: () => void;
   /** True only for an issue-drawer workspace. Defaults to false. */
   modal?: boolean;
-  /** Restricts a Conversations row to its existing run. */
+  /** Enters the existing conversation and selects its session when projected. */
   conversationRunId?: string | null;
   conversationTitle?: string | null;
 }

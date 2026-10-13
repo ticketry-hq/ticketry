@@ -5,6 +5,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import os from "node:os";
@@ -31,6 +32,8 @@ import { summarizeScenario } from "../../performance/report/summarize.mjs";
 import { desktopUsage, parsePerformanceDesktopOptions } from "./options.mjs";
 import { sampleHostLoad } from "./host-load.mjs";
 import {
+  adapterBinaryPath,
+  desktopBuildRecordPath,
   newRunIdentifier,
   performanceBuildDirectory,
   runDirectory,
@@ -42,7 +45,19 @@ import {
   listWebviewPids,
   resolveWebviewProcess,
 } from "./process-metrics.mjs";
-import { computeSourceFingerprint } from "./provenance.mjs";
+import {
+  assertPreparedEdition,
+  assessDesktopBuild,
+  editionProvenance,
+  planDesktopArtifactBuild,
+  resolveProfilingEdition,
+} from "./profiling-edition.mjs";
+import {
+  computeSourceFingerprint,
+  preparedAdapterReasons,
+  readPreparationRecord,
+  stalePreparationMessage,
+} from "./provenance.mjs";
 import { startProfilingAdapter } from "./server.mjs";
 import { desktopProbeSource, DESKTOP_SCENARIO_SCRIPTS } from "./desktop-scenarios.mjs";
 import { prepareChangesFixture, removeChangesFixture } from "./changes-fixture.mjs";
@@ -67,40 +82,79 @@ import { prepareChangesFixture, removeChangesFixture } from "./changes-fixture.m
  */
 const SETTLE_MS = 3_000;
 
-function run(command, arguments_, { cwd = studioRoot, label }) {
+function run(command, arguments_, { cwd = studioRoot, env = process.env, label }) {
   const startedAt = Date.now();
-  const result = spawnSync(command, arguments_, { cwd, stdio: "inherit" });
+  const result = spawnSync(command, arguments_, { cwd, env, stdio: "inherit" });
   if (result.error) throw new Error(`${label} could not start: ${result.error.message}`);
   if (result.status !== 0) throw new Error(`${label} failed with exit code ${result.status}`);
   return Date.now() - startedAt;
 }
 
 /**
- * Build the test-only desktop artifact against the already-prepared,
- * source-mapped frontend. `beforeBuildCommand` is cleared so this never
- * rebuilds and overwrites `studio/dist`, which another workflow may own.
+ * Refuse a preparation from another edition, or one whose shared debug or
+ * release adapter was rebuilt in place since (for example by `bun run web`):
+ * that adapter seeds the desktop profile.
  */
-export function buildDesktopArtifact() {
+function assertUsablePreparation(editionBuild, preparation) {
+  assertPreparedEdition(editionBuild, preparation);
+  const reasons = preparedAdapterReasons(preparation, {
+    adapterBinary: adapterBinaryPath(preparation.adapter.profile),
+  });
+  if (reasons.length > 0) throw new Error(stalePreparationMessage(reasons));
+}
+
+/**
+ * Build the test-only desktop host in the prepared frontend's edition and
+ * record that edition, so a later `--skip-build` cannot reuse a host built for
+ * the other edition, over an earlier preparation, or rebuilt by another
+ * workflow.
+ */
+export function buildDesktopArtifact(editionBuild, preparation) {
   if (!existsSync(path.join(performanceBuildDirectory, "index.html"))) {
     throw new Error(
       "the profiling frontend bundle is missing. Run "
       + "bun run --cwd studio perf:prepare first.",
     );
   }
+  const build = planDesktopArtifactBuild(editionBuild, preparation);
   prepareDesktopHookRunner({ root: path.resolve(studioRoot, "..") });
-  return run("bun", [
-    "run",
-    "tauri",
-    "build",
-    "--debug",
-    "--no-bundle",
-    "--features",
-    "desktop-acceptance",
-    "--config",
-    JSON.stringify({
-      build: { beforeBuildCommand: "", frontendDist: "../dist-performance" },
-    }),
-  ], { label: "tauri build (desktop-acceptance)" });
+  const durationMs = run(build.command, build.args, {
+    env: build.environment,
+    label: `tauri build (desktop-acceptance, ${editionBuild.edition})`,
+  });
+  mkdirSync(path.dirname(desktopBuildRecordPath), { recursive: true });
+  writeFileSync(desktopBuildRecordPath, `${JSON.stringify({
+    ...editionProvenance(editionBuild),
+    buildMode: build.description,
+    preparedAt: preparation.preparedAt,
+    builtAtMs: statSync(defaultDesktopBinary()).mtimeMs,
+  }, null, 2)}\n`);
+  return { durationMs, buildMode: build.description };
+}
+
+function readDesktopBuildRecord() {
+  if (!existsSync(desktopBuildRecordPath)) return null;
+  return JSON.parse(readFileSync(desktopBuildRecordPath, "utf8"));
+}
+
+/** `--skip-build` reuses the recorded host only when it is still that host. */
+export function reuseDesktopArtifact(editionBuild, preparation) {
+  const record = readDesktopBuildRecord();
+  const assessment = assessDesktopBuild(record, {
+    edition: editionBuild.edition,
+    preparedAt: preparation.preparedAt,
+    binary: defaultDesktopBinary(),
+    exists: existsSync,
+    stat: statSync,
+  });
+  if (!assessment.current) {
+    throw new Error([
+      "--skip-build cannot reuse the desktop profiling host:",
+      ...assessment.reasons.map((reason) => `  - ${reason}`),
+      "rerun without --skip-build (with the same TICKETRY_EDITION as perf:prepare)",
+    ].join("\n"));
+  }
+  return { durationMs: null, buildMode: record.buildMode };
 }
 
 function seedThroughAdapter({ adapterOrigin, directory, dataset }) {
@@ -146,11 +200,18 @@ export async function main(argv = process.argv.slice(2)) {
     );
   }
   const options = parsePerformanceDesktopOptions(argv);
+  const editionBuild = resolveProfilingEdition();
+  console.log(`[performance] ${editionBuild.description}`);
   const runIdentifier = options.runIdentifier ?? newRunIdentifier();
   const directory = runDirectory(runIdentifier);
   mkdirSync(directory, { recursive: true });
 
-  const buildMs = options.skipBuild ? null : buildDesktopArtifact();
+  const preparation = readPreparationRecord();
+  assertUsablePreparation(editionBuild, preparation);
+  const desktopBuild = options.skipBuild
+    ? reuseDesktopArtifact(editionBuild, preparation)
+    : buildDesktopArtifact(editionBuild, preparation);
+  const buildMs = desktopBuild.durationMs;
   const dataDirectory = createTemporarySqliteProfile();
   const tmuxSocket = resolveDevelopmentTmuxSocket(dataDirectory);
   const applicationDirectory = path.join(dataDirectory, "app");
@@ -185,7 +246,11 @@ export async function main(argv = process.argv.slice(2)) {
     // Seed over HTTP first: the desktop shell speaks Tauri IPC, so the same
     // generated operations reach this profile through the adapter, and the
     // application then opens the database the seed left behind.
-    adapter = await startProfilingAdapter({ dataDirectory, tmuxSocket });
+    adapter = await startProfilingAdapter({
+      dataDirectory,
+      tmuxSocket,
+      adapterProfile: preparation.adapter.profile,
+    });
     seedThroughAdapter({
       adapterOrigin: adapter.origin,
       directory,
@@ -272,7 +337,8 @@ export async function main(argv = process.argv.slice(2)) {
       startedAt: new Date().toISOString(),
       engine: "webkit-desktop",
       surface: "macOS WKWebView through the test-only embedded WebDriver",
-      buildMode: "tauri --debug --features desktop-acceptance over dist-performance",
+      buildMode: desktopBuild.buildMode,
+      edition: editionBuild.edition,
       buildMs,
       dataDirectory,
       tmuxSocket,

@@ -13,7 +13,9 @@ import { preparationRecordPath, repositoryRoot } from "./paths.mjs";
  * tree. The fingerprint covers committed blob identities *and* the contents of
  * uncommitted edits, because this repository is routinely profiled dirty.
  */
-export const PREPARATION_SCHEMA_VERSION = 1;
+// Version 2 records the compiled edition; earlier records cannot say which
+// edition they hold and are therefore stale.
+export const PREPARATION_SCHEMA_VERSION = 2;
 
 /** Frontend inputs whose change invalidates the recorded bundle. */
 export const FINGERPRINTED_PATHS = [
@@ -99,6 +101,7 @@ export function readPreparationRecord({ recordPath = preparationRecordPath } = {
  */
 export function assessPreparation(record, {
   fingerprint,
+  edition,
   adapterProfile,
   adapterBinary,
   buildDirectory,
@@ -118,30 +121,47 @@ export function assessPreparation(record, {
   if (record.source?.sourceFingerprint !== fingerprint.sourceFingerprint) {
     reasons.push("the frontend source fingerprint changed since the bundle was built");
   }
+  if (record.edition?.edition !== edition) {
+    reasons.push(
+      `the artifacts were prepared for the ${record.edition?.edition} edition, not ${edition}`,
+    );
+  }
   if (record.adapter?.profile !== adapterProfile) {
     reasons.push(
       `the adapter was prepared in the ${record.adapter?.profile} profile, not ${adapterProfile}`,
     );
   }
-  if (!exists(adapterBinary)) {
-    reasons.push(`the prepared adapter binary ${adapterBinary} is missing`);
-  } else if (record.adapter?.builtAtMs !== undefined) {
-    const mtime = stat(adapterBinary).mtimeMs;
-    if (mtime > record.adapter.builtAtMs + 1) {
-      reasons.push("the adapter binary was rebuilt after preparation recorded it");
-    }
-  }
+  reasons.push(...preparedAdapterReasons(record, { adapterBinary, exists, stat }));
   if (!exists(path.join(buildDirectory, "index.html"))) {
     reasons.push(`the prepared bundle ${buildDirectory} is missing index.html`);
   }
   return { current: reasons.length === 0, reasons };
 }
 
+/**
+ * The adapter binary path is shared with `bun run web`, so a binary rebuilt
+ * in place after preparation may hold another edition or source.
+ */
+export function preparedAdapterReasons(record, {
+  adapterBinary,
+  exists = existsSync,
+  stat = statSync,
+}) {
+  if (!exists(adapterBinary)) {
+    return [`the prepared adapter binary ${adapterBinary} is missing`];
+  }
+  if (record?.adapter?.builtAtMs !== undefined
+    && stat(adapterBinary).mtimeMs > record.adapter.builtAtMs + 1) {
+    return ["the adapter binary was rebuilt after preparation recorded it"];
+  }
+  return [];
+}
+
 export function stalePreparationMessage(reasons) {
   return [
     "the prepared profiling artifacts are stale or missing:",
     ...reasons.map((reason) => `  - ${reason}`),
-    "run: bun run --cwd studio perf:prepare",
+    "run: bun run --cwd studio perf:prepare (with the same TICKETRY_EDITION)",
     "or rerun with --allow-stale-build to profile the recorded bundle anyway",
   ].join("\n");
 }

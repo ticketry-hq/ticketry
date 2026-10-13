@@ -1,0 +1,27 @@
+---
+id: build-editions-are-compile-time
+name: Build editions are compile-time, schema-identical and data-preserving
+version: 1.0.0
+status: accepted
+date: "2026-10-12"
+summary: Pocock (default) and Core are chosen by TICKETRY_EDITION at build time; changing edition means rebuilding.
+owners:
+  - ticketry
+appliesTo:
+  - type: system
+    id: studio-webview
+  - type: system
+    id: desktop-application
+---
+
+Each Ticketry binary is compiled as exactly one Build edition. Pocock is the
+default, and Core adds the capabilities listed in `config/editions.json`. The
+edition is a compile-time constant, not a feature flag, profile or mode toggle,
+so changing it means rebuilding.
+
+Both editions publish the same GraphQL schema and keep the same data. A
+database moves between editions untouched. The edition replaces the retired
+Roadmap availability switch, and source guards keep it from becoming a runtime
+toggle.
+
+**Canonical source:** `studio/docs/adr/0014-build-editions-are-compile-time.md`

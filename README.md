@@ -110,8 +110,8 @@ intentional tmux sessions.
 
 Every build compiles exactly one edition, chosen by `TICKETRY_EDITION`. It
 accepts exactly `pocock` (the default when unset, including for signed
-releases) or `core`; any other value fails the command before Cargo, Tauri, or
-Vite starts. Core adds the capabilities listed in
+releases) or `core`; any other value fails the command before native libghostty
+preparation, Cargo, Tauri, or Vite starts. Core adds the capabilities listed in
 [`config/editions.json`](config/editions.json), such as the Plan tab and sprint
 planning. `bun run dev`, `bun run desktop:dev`, `bun run web`, and the release
 build give the Rust host and the frontend the same edition and log
@@ -149,9 +149,12 @@ module refresh.
 
 ## Global MCP for Claude and Codex
 
-On startup, installed, packaged Ticketry registers a user-level `ticketry`
-stdio server for Claude Code and Codex, using its packaged `ticketry-hook` and
-product data directory. Plain `claude` and `codex` sessions started afterwards
+Welcome to Ticketry offers **Set up Ticketry MCP for Claude Code and Codex**,
+checked by default. Once you accept, installed, packaged Ticketry registers a
+user-level `ticketry` stdio server for Claude Code and Codex, using its packaged
+`ticketry-hook` and product data directory, and repairs it on each start. If
+you skip it, Ticketry leaves `~/.claude.json` and `~/.codex/config.toml`
+untouched on this and every later start. Plain `claude` and `codex` sessions started afterwards
 can access WorkTracker from any folder. Global authority covers all projects:
 agents can read and update work items, manage dependencies, and launch work. Workflow gates and agent-allowed transition permissions still apply;
 `terminate_current_run` and other run-only controls are refused.
@@ -195,6 +198,38 @@ bun run --cwd studio test
 bun run --cwd studio build
 cargo check --locked --manifest-path studio/src-tauri/Cargo.toml
 ```
+
+CI's `editions` job runs these checks once per edition, as separate
+`Edition checks (pocock)` and `Edition checks (core)` legs. A failure in one
+edition does not cancel the other. Each leg sets `TICKETRY_EDITION` and runs:
+
+```bash
+# Pocock leg (TICKETRY_EDITION=pocock)
+bun run typecheck
+bun run --cwd studio test:pocock
+TICKETRY_EDITION=pocock bun run --cwd studio build
+cargo test --manifest-path studio/src-tauri/Cargo.toml \
+  -p ticketry -p ticketry-edition -p ticketry-mcp -p ticketry-desktop -p ticketry-dev-tools -p ticketry-agent-execution \
+  --features native-libghostty --no-fail-fast
+TICKETRY_EDITION=pocock bun run --cwd studio release:test
+TICKETRY_EDITION=pocock bun run --cwd studio release:validate
+
+# Core leg (TICKETRY_EDITION=core)
+bun run typecheck
+bun run --cwd studio test
+TICKETRY_EDITION=core bun run --cwd studio build
+cargo test --manifest-path studio/src-tauri/Cargo.toml \
+  -p ticketry -p ticketry-edition -p ticketry-mcp -p ticketry-desktop -p ticketry-dev-tools -p ticketry-agent-execution \
+  --features native-libghostty,edition-core --no-fail-fast
+TICKETRY_EDITION=core bun run --cwd studio release:test
+TICKETRY_EDITION=core bun run --cwd studio release:validate
+```
+
+The default Vitest config pins core and `test:pocock` runs the Pocock suite.
+A bare `cargo test` at the workspace root runs only the root package, so each
+leg names the crates that own edition suites alongside it.
+`studio/scripts/ci-edition-checks.test.mjs`, part of `release:test`, keeps
+this matrix wiring tied to `config/editions.json` and the edition build policy.
 
 See [`studio/release/OPERATIONS.md`](studio/release/OPERATIONS.md) for build,
 signing, notarization, installation, and recovery procedures.

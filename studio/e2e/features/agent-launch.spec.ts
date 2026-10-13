@@ -8,6 +8,7 @@ import { CreateWorkTrackerTransitionDocument, UpdateWorkTrackerTransitionDocumen
 import { WorktreeStatusDocument } from "../../src/features/agents/worktrees/generated/worktreeStatus.documents";
 import { UpdateProviderCatalogDocument } from "../../src/features/settings/generated/providerCatalog.documents";
 import { ScratchTerminalSessionsDocument, TaskTerminalSessionsDocument } from "../../src/features/agents/terminal/generated/terminalSessions.documents";
+import { WorkItemEndedRunsDocument } from "../../src/features/agents/terminal/generated/workItemRunRestoration.documents";
 
 import { openSettings, clearModuleLinkEventually, prepareLaunch, observeLaunch, completeFixture, assertTaskLaunch, configureStageSkill, stageSkillReport, installStageSkill, stageSkillTrees, fixtureLaunchEvidence } from "../agent-launch-support";
 
@@ -295,11 +296,20 @@ featureSuite("agent-launch", { isolation: "case" }, () => {
     expect(launched.request().postDataJSON().variables.kind).toBe("instant");
     const envelope = await launched.json();
     expect(envelope.errors).toBeUndefined();
-    await completeFixture(envelope.data.terminal_session.agent_run_id);
-    await expect.poll(async () => (await graphql(request, ScratchTerminalSessionsDocument, { projectId: fixture.project.id, moduleId: fixture.module.id, limit: 25 })).terminal_sessions.sessions.length).toBeGreaterThan(0);
+    const runId = envelope.data.terminal_session.agent_run_id;
+    const liveScratchRuns = async () => (await graphql(request, ScratchTerminalSessionsDocument, { projectId: fixture.project.id, moduleId: fixture.module.id, limit: 25 })).terminal_sessions.sessions.map(row => row.agent_run_id);
+    const conversation = page.getByRole("button", { name: "Rename conversation: Fixture conversation title" });
+    await expect(conversation).toBeVisible();
+    // The scratch read lists live sessions only, so prove the reload round-trip
+    // before the provider exits and its session is terminated.
+    await expect.poll(liveScratchRuns).toContain(runId);
     await page.reload();
-    await expect(page.getByRole("button", { name: "Rename conversation: Fixture conversation title" })).toBeVisible();
-    expect((await graphql(request, ScratchTerminalSessionsDocument, { projectId: fixture.project.id, moduleId: fixture.module.id, limit: 25 })).terminal_sessions.sessions.map(row => row.agent_run_id)).toContain(envelope.data.terminal_session.agent_run_id);
+    await expect(conversation).toBeVisible();
+    await completeFixture(runId);
+    // A completed conversation collapses into the ended count once its run records an end.
+    await expect.poll(async () => (await graphql(request, WorkItemEndedRunsDocument, { issueId: fixture.module.id, issueType: "module", scopes: ["instant"], limit: 25 })).work_item.nodes[0]?.ended_runs.nodes.map(run => run.agent_run_id), { timeout: 25_000 }).toContain(runId);
+    await page.reload();
+    await expect(page.getByRole("button", { name: "1 ended today", exact: true })).toBeVisible();
     for (const chord of ["Meta+i", "i"]) {
       await page.getByRole("button", { name: "Open Settings" }).focus();
       const keyboardResponse = observeLaunch(page);

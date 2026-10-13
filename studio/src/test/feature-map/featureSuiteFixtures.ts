@@ -1,10 +1,10 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { entry } from "./fixtures";
+import { bareEntry } from "./fixtures";
 
 export const columns = "Sub-feature | Success | Cancel | Error | Empty | Entry points | Persistence";
-export const suiteEntry = entry.replace("## Relevant code", `## End-to-end suite
+export const suiteEntry = bareEntry.replace("## Relevant code", `## End-to-end suite
 Suite: studio/e2e/features/startup.spec.ts
 
 | ${columns} |

@@ -23,7 +23,7 @@ it("routes only declared first-run features away from onboarding setup", () => {
   expect(chromium.dependencies).toEqual(["setup"]);
   expect(firstRun.name).toBe("first-run");
   expect(firstRun.dependencies).toBeUndefined();
-  for (const file of ["features/onboarding.spec.ts", "features/stories.spec.ts", "features/settings.spec.ts", "web-app.spec.ts", "onboarding.setup.ts"]) {
+  for (const file of ["features/onboarding.spec.ts", "features/stories.spec.ts", "features/settings.spec.ts", "graphql-mutation-surface.spec.ts", "onboarding.setup.ts"]) {
     const first = file === "features/onboarding.spec.ts";
     const path = join(directory, file);
     expect(firstRun.testMatch.test(path)).toBe(first);

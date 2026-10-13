@@ -20,6 +20,8 @@ fn main() {
             "desktop_retry_services",
             "desktop_pick_folder",
             "desktop_prepare_directory_trust",
+            "desktop_apply_global_mcp_setup",
+            "desktop_check_global_mcp_connections",
             "desktop_validate_module_folder",
             "desktop_preflight_report",
             "desktop_approve_executable_path",

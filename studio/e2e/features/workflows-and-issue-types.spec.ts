@@ -1,6 +1,11 @@
-import { expect, test, type Locator } from "@playwright/test";
+import { expect, test, type Locator, type Route } from "@playwright/test";
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { resolveEdition } from "../../scripts/edition-build-policy.mjs";
 import { featureSuite } from "./featureSuite";
+import { completeFixture, fixtureLaunchEvidence, observeLaunch, prepareLaunch } from "../agent-launch-support";
 import { proveTourWorkflowGuide } from "../workflow-onboarding-support";
+import { proveCombinedSkillConfiguration } from "../workflow-combined-skills-support";
 import {
   CreateWorkTrackerWorkItemDocument,
   DeleteWorkTrackerWorkItemDocument,
@@ -61,6 +66,8 @@ import {
   seedProject,
   selectState,
 } from "../work-items-migration-support";
+
+const parallelSubtreeRuns = resolveEdition().edition === "core";
 
 featureSuite("workflows-and-issue-types", { profile: "first-run", isolation: "case" }, () => {
   let legacyProductApiRequests: string[] = [];
@@ -1529,13 +1536,14 @@ featureSuite("workflows-and-issue-types", { profile: "first-run", isolation: "ca
     await expect(chip("e2e-visible-skill")).toContainText("Available to codex");
     await expect(status).toHaveText("All skills are available to codex in the searched locations.");
     await add("E2E-Case-Skill");
-    await expect(chip("E2E-Case-Skill")).toContainText("Available to codex as e2e-case-skill");
+    await expect(chip("e2e-case-skill")).toContainText("Available to codex");
+    await expect.poll(stageSkills).toEqual(["e2e-visible-skill", "e2e-case-skill"]);
     await add("e2e-missing-skill");
     await expect(chip("e2e-missing-skill")).toContainText("Missing for codex");
     await expect(status).toContainText("codex cannot see e2e-missing-skill.");
     await expect(status).toContainText(codexRoot);
     await expect(status).toContainText("Saving is still allowed");
-    // The missing name was saved, and this edit stored the installed spelling.
+    // Missing names remain saveable alongside installed canonical names.
     await expect.poll(stageSkills)
       .toEqual(["e2e-visible-skill", "e2e-case-skill", "e2e-missing-skill"]);
 
@@ -1573,6 +1581,121 @@ featureSuite("workflows-and-issue-types", { profile: "first-run", isolation: "ca
       panel = await openStatePolicy(page, grill.name);
       await expect(panel.getByRole("listitem", { name: "Skill e2e-visible-skill", exact: true }))
         .toContainText("Available to codex");
+    }
+  });
+
+  test("saves installed stage skill spelling on first addition and while an old check is pending before launch", { tag: "@case-workflow-stage-skill-canonical-launch" }, async ({ page, request }) => {
+    test.setTimeout(90_000);
+    // Released launches finish through the fixture's Stop hook.
+    await writeFile(join(process.env.TICKETRY_E2E_PROVIDER_DIR!, "agent-control.json"), JSON.stringify({ mode: "success" }));
+    const item = await prepareLaunch(page, request, "canonical stage skills");
+    const state = fixture.states.find((candidate) => candidate.id === item.state_id)!;
+    const installed = "e2e-canonical-skill";
+    const entered = "E2E-Canonical-Skill";
+    const missing = "e2e-uninstalled-skill";
+    await installSkill(`${fixture.folder}/.agents/skills`, installed);
+    const binding = () => launchBinding(request, fixture.storyType.id, state.id);
+    const stageSkills = async () => (await binding())?.stage_skills;
+    const seedSkills = async (skills: string[]) => {
+      const original = (await binding())!;
+      await graphql(request, UpsertWorkTrackerLaunchBindingDocument, {
+        issueTypeId: fixture.storyType.id,
+        stateId: state.id,
+        workflowRevision: (await issueTypeNode(request, fixture.storyType.id)).workflow_revision,
+        prompt: original.prompt,
+        // Inherit the disposable Codex default, rather than the reviewed
+        // stage's production model/reasoning combination.
+        modelId: null,
+        reasoningId: null,
+        profile: null,
+        autoStart: false,
+        subtreeRunEnabled: original.subtree_run_enabled,
+        stageSkills: skills,
+        requiredSkills: original.required_skills,
+      });
+      await page.reload();
+      await openWorkItem(page, item.name);
+    };
+    const launchAndVerify = async (skills: string[]) => {
+      const launched = observeLaunch(page);
+      await page.getByRole("button", { name: "Run item", exact: true }).click();
+      const envelope = await (await launched).json();
+      expect(envelope.errors).toBeUndefined();
+      const runId = envelope.data.terminal_session.agent_run_id;
+      try {
+        const provider = await fixtureLaunchEvidence(runId);
+        expect(provider.args.join("\n")).toContain(`Stage skills:\nUse these skills for this stage: ${JSON.stringify(skills)}`);
+        expect(provider.args.join("\n")).not.toContain(entered);
+      } finally {
+        await completeFixture(runId);
+      }
+    };
+
+    // The edited name has never appeared in an earlier availability result.
+    await seedSkills([]);
+    let panel = await openStatePolicy(page, state.name);
+    const provider = panel.getByRole("combobox", { name: "Agent/provider" });
+    if (await provider.inputValue() !== "codex") {
+      const saved = workflowWrite(page, "UpsertWorkTrackerLaunchBinding");
+      await provider.selectOption("codex");
+      await saved;
+    }
+    for (const [field, value] of [["Model", CODEX_TEST_MODEL], ["Reasoning", CODEX_TEST_REASONING]]) {
+      const picker = panel.getByRole("combobox", { name: field, exact: true });
+      if (await picker.inputValue() === value) continue;
+      const configured = workflowWrite(page, "UpsertWorkTrackerLaunchBinding");
+      await picker.selectOption(value);
+      await configured;
+    }
+    let saved = workflowWrite(page, "UpsertWorkTrackerLaunchBinding");
+    await panel.getByRole("textbox", { name: "Skills", exact: true }).fill(entered);
+    await panel.getByRole("textbox", { name: "Skills", exact: true }).press("Enter");
+    await saved;
+    await expect.poll(stageSkills).toEqual([installed]);
+    await closeStatePolicy(page, state.name);
+    await launchAndVerify([installed]);
+
+    // Hold only the opening check. The new edited-list check must proceed and
+    // canonicalize both names without relying on the older response.
+    await seedSkills([entered]);
+    let markHeld!: () => void;
+    const held = new Promise<void>((resolve) => { markHeld = resolve; });
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    let markSent!: () => void;
+    const sent = new Promise<void>((resolve) => { markSent = resolve; });
+    const handler = async (route: Route) => {
+      const body = route.request().postDataJSON();
+      if (body?.operationName !== "LaunchSkillAvailability"
+        || JSON.stringify(body.variables.names) !== JSON.stringify([entered])) return route.fallback();
+      markHeld();
+      await gate;
+      await route.continue();
+      markSent();
+    };
+    await page.route("**/graphql", handler);
+    try {
+      panel = await openStatePolicy(page, state.name);
+      await held;
+      await expect(panel.getByRole("listitem", { name: `Skill ${entered}`, exact: true })).toContainText("Checking");
+      saved = workflowWrite(page, "UpsertWorkTrackerLaunchBinding");
+      await panel.getByRole("textbox", { name: "Skills", exact: true }).fill(missing);
+      await panel.getByRole("textbox", { name: "Skills", exact: true }).press("Enter");
+      await saved;
+      await expect.poll(stageSkills).toEqual([installed, missing]);
+      release();
+      await sent;
+      await closeStatePolicy(page, state.name);
+      await page.reload();
+      await openWorkItem(page, item.name);
+      panel = await openStatePolicy(page, state.name);
+      await expect(panel.getByRole("listitem", { name: `Skill ${installed}`, exact: true })).toContainText("Available to codex");
+      await expect(panel.getByRole("listitem", { name: `Skill ${missing}`, exact: true })).toContainText("Missing for codex");
+      await closeStatePolicy(page, state.name);
+      await launchAndVerify([installed, missing]);
+    } finally {
+      release();
+      await page.unroute("**/graphql", handler);
     }
   });
 
@@ -1644,6 +1767,8 @@ featureSuite("workflows-and-issue-types", { profile: "first-run", isolation: "ca
     expect((await binding())?.stage_skills).toEqual(stageSkills);
   });
 
+  test("checks, saves and preserves Stage and Required skills together across provider change and reload", { tag: "@case-workflow-combined-skills" }, proveCombinedSkillConfiguration);
+
   test("explains the selected Story's configured stages without starting work", { tag: "@case-workflow-story-guide" }, async ({
     page,
     request,
@@ -1706,6 +1831,15 @@ featureSuite("workflows-and-issue-types", { profile: "first-run", isolation: "ca
     await expect(emptyStage).toContainText("No agent instructions configured.");
     await expect(guide.getByText("No outgoing transitions configured.").first()).toBeVisible();
     await expect(guide).toContainText("This guide does not start work.");
+    // CODING-2939: name the subtree action this edition actually offers.
+    const subtreeGuidance = guide.getByRole("listitem").filter({ hasText: "Run item starts" });
+    if (parallelSubtreeRuns) {
+      await expect(subtreeGuidance).toContainText("Run subtree is a separate action for a Story and its descendants.");
+      await expect(subtreeGuidance).not.toContainText("Run subtree serially");
+    } else {
+      await expect(subtreeGuidance).toContainText("Run subtree serially is a separate action for a Story and its descendants.");
+      await expect(subtreeGuidance).toContainText("one at a time");
+    }
     await guide.getByRole("button", { name: "Close", exact: true }).click();
     await expect(guide).toHaveCount(0);
     await expect(trigger).toBeFocused();

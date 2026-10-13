@@ -45,7 +45,7 @@ The browser feature suite is `studio/e2e/features/shell-layout-and-footer.spec.t
 - Terminal pointer toggle, bounded resize, and module persistence: `studio/src/test/overhaulTerminalPanelFurnitureAcceptance.test.tsx` (`overhaul-102`, `overhaul-119`, `overhaul-121`) and `studio/src/test/overhaulTerminalPanelModuleScopeAcceptance.test.tsx` (`overhaul-120`); run `bun run --cwd studio test src/test/overhaulTerminalPanelFurnitureAcceptance.test.tsx src/test/overhaulTerminalPanelModuleScopeAcceptance.test.tsx`.
 - Modal singleton, loading/failure recovery, and dialog confirm/cancel: `studio/src/test/singleModalHost.test.tsx`, `studio/src/test/overhaulModalLoadFailureAcceptance.test.tsx` (`overhaul-220`–`overhaul-224` and `overhaul-825`; `overhaul-825` keeps the failed chunk import rejected, as browsers cache it, and requires Retry to request a fresh chunk URL), and `studio/src/test/overhaulDialogAcceptance.test.tsx` (`overhaul-20`); run `bun run --cwd studio test src/test/singleModalHost.test.tsx src/test/overhaulModalLoadFailureAcceptance.test.tsx src/test/overhaulDialogAcceptance.test.tsx`.
 - Toast expiry and native-placement integration: `studio/src/test/toastStore.test.ts` and `studio/src/test/overhaulToastNativeOcclusionAcceptance.test.tsx` (`overhaul-236`); run `bun run --cwd studio test src/test/toastStore.test.ts src/test/overhaulToastNativeOcclusionAcceptance.test.tsx`. Native views are mocked in Vitest; this is not installed-desktop proof.
-- Browser split persistence and shell visibility: `studio/e2e/web-app.spec.ts`, cases **resizes adjacent panes and persists the split** and **opens, hides, restores, and closes a Rust-backed module shell**; run `bun run --cwd studio test:e2e e2e/web-app.spec.ts --grep 'resizes adjacent panes and persists the split|opens, hides, restores, and closes a Rust-backed module shell'`. Observe separator `aria-valuenow` before/after reload and toggle labels/panel presence, rather than just a screenshot.
+- Browser split persistence and shell visibility: **resizes adjacent panes and persists the split** in `studio/e2e/features/shell-layout-and-footer.spec.ts` (`@case-shell-split-persistence`) and **opens, hides, restores, and closes a Rust-backed module shell** in `studio/e2e/features/module-terminal-panel.spec.ts` (`@case-module-shell-open-hide-restore`); run `bun run --cwd studio test:e2e:feature shell-layout-and-footer,module-terminal-panel`. Observe separator `aria-valuenow` before/after reload and toggle labels/panel presence, rather than just a screenshot.
 
 ## End-to-end suite
 
@@ -62,11 +62,9 @@ Suite: studio/e2e/features/shell-layout-and-footer.spec.ts
 | shell-dialog-host | @case-shell-confirmation | @case-shell-confirmation | n/a: choices resolve synchronously; mutation errors belong to the invoking feature | @case-shell-confirmation | @case-shell-confirmation | @case-shell-confirmation |
 | shell-toasts | @case-shell-toast-error | @case-shell-toast-error | @case-shell-toast-error | @case-shell-toast-error | @case-shell-toast-error | n/a: transient announcements do not survive reload |
 
-The two legacy titles are retained in `studio/e2e/web-app.spec.ts`. Their
-Module Manager selectors follow the intentional CODING-2643 replacement.
-CODING-2708 recorded these cases as setup-blocked, with their own outcomes
-unknown; this suite supplies current browser evidence rather than treating
-those skipped baseline cases as passes.
+The two legacy titles moved into feature suites when CODING-2720 retired
+the web-app browser spec; their Module Manager selectors follow the intentional
+CODING-2643 replacement.
 
 ## Relevant code
 
@@ -83,7 +81,6 @@ those skipped baseline cases as passes.
 - Browsers cache a failed dynamic import by URL, so a fresh `React.lazy` wrapper alone cannot recover a network-aborted modal chunk (CODING-2749). `studio/src/app/modal/recoverableChunkImport.ts` reads the failed URL from the import error and, on **Retry**, imports it again with a unique `chunk-retry` query, without a page reload. Chromium and Firefox name the URL in the error; WebKit's `Importing a module script failed.` does not, so WebKit falls back to the plain re-import. A failure in a nested static dependency of the modal chunk stays cached under the dependency's URL. `@case-shell-modal-recovery` passes in full-suite run `2026-10-11T20-26-31-575Z-a3d6437d` (the earlier failure is in `2026-10-10T15-50-36-796Z-03ac9f09`).
 
 - CODING-2711 updates the shared onboarded setup to the CODING-2643 Module Manager path; legacy specs retain their old steps until the final migration ticket.
-- Historical Modules-pane cases in `studio/e2e/web-app.spec.ts` still request the removed `pane-modules` selector. Current shell source uses the Module Manager; those cases are not evidence for the current manager or layout.
 - The reassignment descriptor has no production caller (only store and test references); its candidate and empty-candidate paths cannot be exercised through the browser UI. Footer hint browser coverage is in the feature suite.
 - A hidden or covered workspace can remain mounted. Assert user reachability and focus, not mere DOM existence. JSDOM separator tests cannot prove actual pointer geometry, native stacking, or persisted installed-app behavior.
 - Success/info severity announcements and native placement are supplementary source/unit coverage, not established by the browser error-delivery case.

@@ -73,5 +73,8 @@ export {
   NO_WORKFLOW_MESSAGE,
   useProjectWorkflowPresence,
 } from "./queries/projectWorkflowPresence";
-export type { ProjectWorkflowPresence } from "./queries/projectWorkflowPresence";
+export type {
+  ProjectWorkflowAvailability,
+  ProjectWorkflowPresence,
+} from "./queries/projectWorkflowPresence";
 export type { SkillAvailabilityResult } from "./skillAvailability";

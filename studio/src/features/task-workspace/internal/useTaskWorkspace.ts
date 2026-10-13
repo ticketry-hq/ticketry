@@ -213,6 +213,7 @@ export function useTaskWorkspace({
     restoreTerminalTarget(bucket, restoreGenerationRef.current, runsResolved);
   }, [
     bucket,
+    restorationEntry,
     restorationExcludedRunIds,
     restoreTerminalTarget,
     workspaceRuns,
@@ -242,7 +243,7 @@ export function useTaskWorkspace({
     // Resolve terminals only after live-session reattachment.
 
     restoreTerminalTarget(bucket, request.generation, false);
-  }, [bucket, owner, sessionByRun, restoreTerminalTarget]);
+  }, [bucket, owner, restorationEntry, sessionByRun, restoreTerminalTarget]);
 
   const activeTermId = activeTermIdOrNull;
   useRekeyedTerminalFocus({
@@ -307,6 +308,10 @@ export function useTaskWorkspace({
   useWorkspacePresentationReturnFocus({
     enabled: owner === "studio" && sidebarVisible,
     focusAuthorized,
+    // Stories keyboard selection presents a conversation without entering its
+    // input. Pointer entry and already-engaged navigation retain focus policy.
+    conversationEntry: Boolean(conversationRunId) &&
+      (navigationModality !== "keyboard" || editViewZone !== "stories" || editViewBodyEngaged),
     activeTab,
     requestTerminalFocus,
   });

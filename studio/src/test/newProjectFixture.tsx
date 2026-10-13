@@ -22,7 +22,15 @@ const REVIEWED_TASK_TYPES: IssueType[] = ([
 export const NEW_PROJECT_CATALOGS = {
   empty: { states: [] as State[], issueTypes: [MODULE_TYPE] },
   reviewed: { states: REVIEWED_STATES, issueTypes: [MODULE_TYPE, ...REVIEWED_TASK_TYPES] },
+  /** A core workflow authored before its Story type: states and task types, but no `Story`. */
+  withoutStory: {
+    states: REVIEWED_STATES,
+    issueTypes: [MODULE_TYPE, ...REVIEWED_TASK_TYPES.filter(({ name }) => name !== "Story")],
+  },
 };
+
+/** The reviewed catalogue's `Story` type, for journeys that add it after authoring. */
+export const STORY_TYPE = REVIEWED_TASK_TYPES.find(({ name }) => name === "Story")!;
 
 const createdAt = "2026-10-12T00:00:00Z";
 const stateRow = (state: State) => ({
@@ -39,7 +47,8 @@ const issueTypeRow = (type: IssueType) => ({
 
 /** A freshly created project: modules, but no stories and no sprints yet. */
 export function newProjectFixture(workflow: keyof typeof NEW_PROJECT_CATALOGS) {
-  const catalog = NEW_PROJECT_CATALOGS[workflow];
+  const seeded = NEW_PROJECT_CATALOGS[workflow];
+  const catalog = { states: seeded.states, issueTypes: [...seeded.issueTypes] };
   const f = editionAcceptanceFixture();
   f.http.storySprints([]);
   f.modules.forEach((module) => f.http.tree(module.id, { rootIds: [], children: {}, order: [] }));
@@ -79,8 +88,13 @@ export function newProjectFixture(workflow: keyof typeof NEW_PROJECT_CATALOGS) {
     if (operation === "WorkTrackerProjectOpen") return { ...data, states, issue_types: issueTypes } as never;
     return data;
   };
+  /** The server gains an issue type, as if another surface authored it. */
+  function serveIssueType(type: IssueType) {
+    catalog.issueTypes.push(type);
+    issueTypes.nodes.push(issueTypeRow(type));
+  }
   function mount() {
     return f.mount({ selectedTaskId: null, graphQlExecute: execute, children: <ModalHost /> });
   }
-  return { ...f, execute, mount, writes };
+  return { ...f, execute, mount, serveIssueType, writes };
 }

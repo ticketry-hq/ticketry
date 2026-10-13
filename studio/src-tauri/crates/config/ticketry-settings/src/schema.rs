@@ -6,9 +6,9 @@ use seaography::{
 };
 
 use super::{
-    app_setting, instant_launch, keybindings, AppSettingRepository, GlobalLaunchDefault,
-    ProviderCatalog, ProviderCatalogError, ProviderCatalogService, ProviderCatalogUpdate,
-    SettingsPersistenceError,
+    app_setting, global_mcp_setup, instant_launch, keybindings, AppSettingRepository,
+    GlobalLaunchDefault, ProviderCatalog, ProviderCatalogError, ProviderCatalogService,
+    ProviderCatalogUpdate, SettingsPersistenceError,
 };
 use ticketry_entities::StringList;
 
@@ -30,6 +30,14 @@ impl SettingsQueries {
         instant_launch::read(repository(ctx)?)
             .await
             .map_err(|error| settings_error(error, "Instant settings could not be loaded."))
+    }
+
+    async fn global_mcp_setup_setting(
+        ctx: &Context<'_>,
+    ) -> Result<Option<super::entities::app_settings::Model>> {
+        global_mcp_setup::read(repository(ctx)?)
+            .await
+            .map_err(|error| settings_error(error, "Global MCP setup could not be loaded."))
     }
 
     async fn provider_catalog(ctx: &Context<'_>) -> Result<ProviderCatalog> {

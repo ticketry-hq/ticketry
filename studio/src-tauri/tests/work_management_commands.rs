@@ -8,6 +8,7 @@ use sea_orm::{
     QueryFilter, QueryOrder, Set,
 };
 use tauri_graphql::{TransportApi, TransportApiImpl};
+use ticketry_edition::{has, EditionCapability};
 use ticketry_entities::{
     attachment, design_document, issue, issue_type, issue_type_transition, launch_binding,
     module_presentation, project, state, worktree,
@@ -1966,21 +1967,22 @@ async fn graphql_exposes_only_authored_mutations_and_structured_errors() {
     let command_database = open_for_commands(&directory.path().join("state.db"))
         .await
         .unwrap();
+    // CODING-2860: the created project holds its edition's catalogue. Pocock
+    // seeds the reviewed catalogue; core seeds only the structural `Module`
+    // type. The workflow writes above already ran against authored rows.
+    let (states, issue_types, launch_bindings, transitions) =
+        if has(EditionCapability::ReviewedWorkflowDefaults) {
+            (8, 4, 15, 23)
+        } else {
+            (0, 1, 0, 0)
+        };
     assert_eq!(
         state::Entity::find()
             .filter(state::Column::ProjectId.eq(&new_project_id))
             .count(&command_database)
             .await
             .unwrap(),
-        8
-    );
-    assert_eq!(
-        issue_type::Entity::find()
-            .filter(issue_type::Column::ProjectId.eq(&new_project_id))
-            .count(&command_database)
-            .await
-            .unwrap(),
-        4
+        states
     );
     let seeded_types = issue_type::Entity::find()
         .filter(issue_type::Column::ProjectId.eq(&new_project_id))
@@ -1990,20 +1992,22 @@ async fn graphql_exposes_only_authored_mutations_and_structured_errors() {
         .into_iter()
         .map(|row| row.id)
         .collect::<Vec<_>>();
+    assert_eq!(seeded_types.len(), issue_types);
     assert_eq!(
         launch_binding::Entity::find()
-            .filter(launch_binding::Column::IssueTypeId.is_in(seeded_types))
+            .filter(launch_binding::Column::IssueTypeId.is_in(seeded_types.clone()))
             .count(&command_database)
             .await
             .unwrap(),
-        15
+        launch_bindings
     );
-    assert!(
+    assert_eq!(
         issue_type_transition::Entity::find()
+            .filter(issue_type_transition::Column::IssueTypeId.is_in(seeded_types))
             .count(&command_database)
             .await
-            .unwrap()
-            > 0
+            .unwrap(),
+        transitions
     );
 
     let created_module: serde_json::Value = serde_json::from_str(

@@ -398,11 +398,22 @@ highlight on it.
 _Avoid_: Current tab, default tab, open tab
 
 **Installation feature flag**:
-A capability switch declared in the installation's own local configuration file
-rather than in tracker data, answering whether a product surface exists for this
-installation at all. It is answerable before any planning data exists, it is read
-once when the application starts, and the application never writes it.
+Retired by CODING-1230. It was a capability switch declared in the installation's
+own local configuration file (`features.json`) rather than in tracker data,
+answering whether a product surface existed for this installation at all. A
+leftover `features.json` is now read-only history. Which capabilities a build
+offers is decided by its **Build edition**; see
+[ADR 0014](docs/adr/0014-build-editions-are-compile-time.md).
 _Avoid_: user preference, workspace setting, per-profile toggle, remote flag, A/B flag
+
+**Build edition**:
+The product variant one Ticketry binary is compiled as, chosen by
+`TICKETRY_EDITION` when it is built: Pocock, the default, or Core, which adds the
+capabilities listed in `config/editions.json`. It is a compile-time constant: no
+setting, URL parameter, stored value or environment read at runtime can change
+it, and changing it means rebuilding. Every edition publishes the same GraphQL
+schema and keeps the same data, so a database moves between editions untouched.
+_Avoid_: feature flag, profile, mode toggle
 
 **First-run onboarding**:
 The welcome-screen-then-guided-tour sequence shown in place of the ordinary

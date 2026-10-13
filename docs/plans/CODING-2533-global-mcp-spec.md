@@ -12,7 +12,11 @@ The user wants the server everywhere: "All claude and codex instances should be 
 
 ## Solution
 
-When the installed Ticketry desktop app starts, it registers a `ticketry` MCP server in the user-level configuration of Claude Code and Codex. The registered server is the packaged `ticketry-hook` stdio bridge in a new explicit **global** mode, pointing at the product data directory. Any Claude or Codex session started afterwards loads it, wherever it was started.
+Initial setup offers to register a `ticketry` MCP server in the user-level configuration of Claude Code and Codex. Setup is offered opt-out and recorded either way; only after the user accepts does the installed Ticketry desktop app register the server, at once and again (as repair) on every later start. A skipped or undecided installation never writes either file (scope amendment, 2026-10-10; CODING-2892). The registered server is the packaged `ticketry-hook` stdio bridge in a new explicit **global** mode, pointing at the product data directory. Any Claude or Codex session started afterwards loads it, wherever it was started.
+
+Settings also offers **Global MCP** → **Set up global MCP** after a skipped or undecided setup. This explicitly records acceptance before using the same installation capability. After acceptance, **Retry global MCP setup** repeats registration immediately and reports the current result for each provider (2026-10-10 scope amendment; CODING-2893).
+
+Accepted setup and Settings installation also validate each provider's configured connection once the listener is ready. Settings exposes **Check global MCP connections** to repeat validation without rewriting provider files. Registration and connection outcomes remain separate (CODING-2895 amendment, 2026-10-12).
 
 While Ticketry is running, a global session can use the WorkTracker tools across all projects. Workflow gates still apply, as do agent-origin transition permissions, and run-only controls stay unavailable. While Ticketry is not running, the server stays registered and its calls fail promptly with the bridge's existing `service_unavailable` error. Nothing crashes, and the session itself keeps working.
 
@@ -22,7 +26,7 @@ Ticketry-launched agents are unchanged. They keep their run-scoped, credentialed
 
 1. As a user running `claude` in any terminal and folder, I want the WorkTracker tools available, so that I can read and update tickets without launching the agent from Ticketry.
 2. As a user running `codex` in any terminal and folder, I want the same WorkTracker tools, so that both of my coding agents behave alike.
-3. As a user, I want the server set up for me when Ticketry starts, so that I never edit `~/.claude.json` or `~/.codex/config.toml` by hand.
+3. As a user, I want initial setup to offer the server and set it up for me when I accept, so that I never edit `~/.claude.json` or `~/.codex/config.toml` by hand.
 4. As a user, I want my other MCP servers and settings in those files left untouched, so that registering Ticketry never breaks my setup.
 5. As a user, I want the registration to happen only once and to be idempotent, so that restarting Ticketry does not churn or reformat my configuration files.
 6. As a user who moves or reinstalls Ticketry.app, I want the next start to repair the registered command path, so that the server keeps working.
@@ -45,6 +49,9 @@ Ticketry-launched agents are unchanged. They keep their run-scoped, credentialed
 23. As a security-conscious user, I want the socket to remain accessible only to my user account and no secret to be written into any provider configuration file, so that global registration adds no new exposure.
 24. As a maintainer, I want the bridge's help text and CLI to document global mode, so that people can register it by hand when needed.
 25. As a maintainer, I want registration failures and outcomes traced at startup, so that support can see why a session lacks the server.
+26. As a user who skips global MCP setup, I want Ticketry to leave both provider configuration files untouched on this and every later start, so that declining is honoured.
+27. As a user who skipped setup, installed a provider later, or needs to repair registration, I want to enable or retry it from Settings and see a separate result for Claude Code and Codex, so that I can complete setup without restarting Ticketry or editing provider files blindly.
+28. As a user, I want an automatic heartbeat after accepted installation and an explicit Settings connection check for each provider, so that configured but broken connections are detected with recovery guidance.
 
 ## Implementation decisions
 
@@ -66,9 +73,29 @@ Ticketry-launched agents are unchanged. They keep their run-scoped, credentialed
 
 ### Desktop startup integration
 
-- The desktop app runs registration for Claude and Codex once per start, as a non-blocking background step after the data directory and the hook-runner path are resolved. Registration failure never delays readiness, the MCP listener, or launches. Each outcome is emitted as a startup trace event without secrets.
-- Register only from the installed, packaged app using the product data directory. Development builds and any process with a data-directory override environment variable (`TICKETRY_DATA_DIR`, `TICKETRY_PRODUCT_DATA_DIR`, `MUXED_DATA_DIR`, `TICKETRY_DATA_DIR_NAME`) skip registration with reason `development_instance`. The GraphQL development adapter never registers.
-- There is no unregistration on quit. The entry is harmless while Ticketry is down. A moved app is repaired on its next start.
+- The setup decision is a host app setting (`app_settings` scope `host`, key `global_mcp_setup`, value `{"decision":"accepted"|"skipped"}`), written only through the restricted `update_global_mcp_setup_setting(decision)` mutation and read through `global_mcp_setup_setting`. An absent or unreadable row is undecided.
+- Onboarding's Your agents step offers the choice as the **Set up Ticketry MCP for Claude Code and Codex** checkbox, checked by default. Get started records `accepted` or `skipped`; a restarted welcome restores a recorded skip. Accepting calls the main-window-only `desktop_apply_global_mcp_setup` command, which takes no argument, re-reads the persisted decision, awaits registration in the running process and returns per-provider outcomes. Browser development has no such command.
+- The desktop app reads the decision after the composed runtime opens the database and runs registration for Claude and Codex once per process, as a non-blocking background step, only when the decision is `accepted`. Undecided and skipped starts report `skipped` with reason `setup_not_accepted`, write neither file, and leave the once-per-process start available for a later acceptance. Registration failure never delays readiness, the MCP listener, or launches. Each outcome is emitted as a startup trace event without secrets.
+- Register only from the installed, packaged app using the product data directory. Development builds and any process with a data-directory override environment variable (`TICKETRY_DATA_DIR`, `TICKETRY_PRODUCT_DATA_DIR`, `MUXED_DATA_DIR`, `TICKETRY_DATA_DIR_NAME`) skip registration with reason `development_instance`, even after an acceptance. The GraphQL development adapter never registers.
+- There is no unregistration on quit. The entry is harmless while Ticketry is down. A moved app is repaired on its next accepted start. An entry written before this amendment stays in place until the user removes it; Ticketry no longer repairs it without a recorded acceptance.
+
+### Settings installation and retry (CODING-2893)
+
+- The **Global MCP** Settings tab exposes keyboard-accessible **Set up global MCP** for a skipped or undecided installation. It saves `accepted` through the existing restricted app-setting write before invoking the shared desktop installation command. A failed decision save invokes no installation, retains the choice and exposes retry.
+- Accepted installations expose **Retry global MCP setup**, including after reopening Settings or restarting. Explicit installation bypasses the automatic startup once-per-process guard and awaits the existing provider registrars; it does not duplicate their configuration writers or reset the guard. It rechecks persisted acceptance and development/product-data eligibility on every request.
+- While saving or installing, show immediate progress and disable duplicate actions. When complete, report Claude Code and Codex separately as `registered`, `updated`, `unchanged`, `skipped` or `failed`, including reason/diagnostic and actionable guidance. One provider's failure must not hide the other's outcome or revoke accepted intent; retry reruns both idempotent registrars after the user resolves the problem.
+- Foreign `ticketry` entries remain untouched. Guidance asks the user to inspect the existing entry before changing it. Missing providers, locked files, malformed/unsupported configuration and unavailable packaged hooks explain the next action without changing unrelated settings or exposing secrets.
+- Browser development persists acceptance but reports both providers as `skipped` / `development_instance`, with guidance to use installed Ticketry. Desktop development and every data-directory override enforce the same exclusion. A visible successful decision save is not evidence that global provider configuration was installed.
+- Registration outcomes establish configuration installation. Current connectivity is established only by the separate live validation below. Run-scoped precedence and global authority are unchanged.
+
+### Configured connection validation (CODING-2895)
+
+- After accepted onboarding setup, explicit Settings installation and accepted-start repair, validate Claude Code and Codex independently after listener startup is ready. Run this bounded work off the readiness path; one failed provider must not block the app, erase acceptance or hide the other provider's result.
+- Resolve the actual user-level `ticketry` entry from the same provider configuration location used for installation, then launch its configured command and arguments with supported connection settings. Do not substitute the canonical packaged command, an assumed socket ping or registration success for this connection. Reject unsupported or invalid connection settings with a clear result rather than silently ignoring them.
+- Initialize the configured stdio peer, send `notifications/initialized`, request `tools/call` for `mcp_ping`, and require the heartbeat's `status: "ok"` and `server: "ticketry"`. Bound initialization and heartbeat, cap protocol input and clean up the probe process on success, refusal, invalid response, early exit or timeout. Probe diagnostics never include configured environment values, credentials, raw stderr or protocol payloads.
+- The stdio exchange has a 15-second total deadline and 64 KiB message limit; provider configuration reads are capped at 1 MiB and run off the async executor. Claude resolves command/argument/environment substitutions and its configured tool timeout plus `MCP_TIMEOUT`/`MCP_TOOL_TIMEOUT`. Codex applies command, arguments, environment overrides/forwarding, working directory, enabled/tool filters and startup/tool timeouts. Unsupported transports or settings, including selected-profile MCP overrides whose merge behavior cannot be reproduced, produce a refusal instead of a check of the base connection. On Unix, cleanup terminates the disposable process group and reaps its direct child, including on cancellation.
+- Keep per-provider registration (`registered`, `updated`, `unchanged`, `skipped`, `failed`) and connection (`checking`, `connected`, `failed`, `skipped`) separate. A missing executable, offline listener, timeout, invalid response, missing provider/configuration or refused registration must explain recovery without claiming connected. Development and data-directory overrides remain excluded from global writes and live provider probes.
+- An accepted installation exposes keyboard-accessible **Check global MCP connections** in Settings. It checks current configuration without accepting a skipped setup or rewriting registration. Show immediate **Checking connection…** for each provider, disable duplicate setup/check actions while pending, then show each outcome and actionable guidance. Connection feedback is transient; accepted intent remains persisted. Existing CLI sessions may still require their provider's MCP reconnect control.
 
 ### Run-scoped launches keep precedence
 
@@ -83,7 +110,7 @@ Ticketry-launched agents are unchanged. They keep their run-scoped, credentialed
 
 ### Contracts and data
 
-- No database migration, GraphQL change, or MCP tool-contract change. The socket handshake protocol is unchanged; global mode already exists in version 1.
+- No database migration or MCP tool-contract change. GraphQL gains the `global_mcp_setup_setting` query and the restricted `update_global_mcp_setup_setting` app-setting write, both over the existing `app_settings` model. The socket handshake protocol is unchanged; global mode already exists in version 1.
 - Documentation: update the root and agent guidance where they describe provider MCP, and the bridge help text, to say that installed Ticketry registers a global `ticketry` server for Claude and Codex.
 
 ## Testing decisions
@@ -107,14 +134,46 @@ Good tests here assert externally observable behaviour: the bytes written to a c
    - Quit Ticketry and confirm `service_unavailable` while the session keeps running.
    - Restart Ticketry, then reconnect (Claude `/mcp`) and confirm the calls succeed.
    - Launch an agent from Ticketry and confirm it reports run-scoped behaviour: a project-scoped `list_tasks`, and a working `terminate_current_run`.
+5. **Settings UI and persisted decision.** Drive the production Settings tab and install/retry controls. Use public GraphQL read-back and reload to prove skipped → accepted intent; inject save/read failures only at the GraphQL network boundary in browser cases. Numbered Studio acceptance cases cover awaited progress, per-provider partial failure/retry and preserved acceptance through the runtime boundary. Browser cases use real development exclusions rather than mocked successful provider installation. The desktop shared installation seam uses temporary provider files to prove explicit retry after startup, foreign-entry preservation, idempotence and every development-data exclusion. Installed CLI discovery remains separate evidence under item 4.
+6. **Configured connection and UI (CODING-2895).** Public probe tests use temporary provider configuration and real stdio peers to prove command/argument/settings resolution, initialize-before-heartbeat, strict response verification, bounded failures and process cleanup; they never invoke the developer's provider files. Numbered Studio acceptance drives checking, mixed success/failure, recovery guidance and explicit rerun through the runtime boundary. `@case-settings-global-mcp-connection-check` drives the real browser Settings action by keyboard, observes separate development exclusions, reloads and reruns while reading accepted intent back through GraphQL. `@case-mcp-bridge-authority-modes` initializes a real packaged bridge and verifies its heartbeat; this proves the bridge transport, not provider configuration discovery. Installed provider acceptance remains item 4; historical CODING-2684 CLI evidence does not prove the new automatic validation.
 
 ## Out of scope
 
 - Gemini and Agy registration. Agy cannot expand environment secrets in its global config (CODING-1561 evidence); a global Gemini entry can follow later.
-- A Settings toggle, an opt-out UI, or unregistration on uninstall.
+- Unregistration on uninstall or after a later skip. Settings installation/registration retry (CODING-2893) and the live heartbeat/check rerun (CODING-2895) are in scope.
 - Read-only or working-directory-scoped global authority. Global sessions get full global access, as the user decided.
 - Changing the handshake protocol, adding a TCP or HTTP transport, or a per-session credential for global sessions.
 - Making Claude or Codex automatically re-initialize a server that failed while Ticketry was offline, beyond the CLIs' own reconnect controls.
+
+## Setup opt-out acceptance (CODING-2892)
+
+The 2026-10-10 scope amendment supersedes unconditional startup registration. These criteria are numbered as their tests are tagged.
+
+1. **A1.** A fresh installation reads no setup decision through GraphQL or the startup reader (`studio/src-tauri/tests/global_mcp_setup_settings_graphql.rs`).
+2. **A2.** `accepted` and `skipped` round-trip through the restricted write and are the values desktop startup reads (same file).
+3. **A3.** Any other decision is rejected with `global_mcp_setup_setting_invalid` before a row is written (same file).
+4. **A4.** An undecided or skipped packaged start reports `setup_not_accepted` for both providers and leaves both provider files byte-identical (`studio/src-tauri/crates/app/ticketry-desktop/src/desktop/global_mcp_registration_tests.rs`).
+5. **A5.** A skipped start does not consume the once-per-process registration; a later acceptance registers both providers with the canonical global entry (same file).
+6. **A6.** Development builds, unpackaged runs and every data-directory override still skip with `development_instance` when setup was accepted (same file, `overhaul-792`).
+7. **A7.** Onboarding offers the setup checked; Get started records `accepted` and applies it once before the tour (`studio/src/test/globalMcpSetupOnboardingAcceptance.test.tsx`).
+8. **A8.** Unchecking records `skipped` and never asks the desktop to register (same file).
+9. **A9.** A failed save keeps Welcome with an alert, applies nothing, and a retry saves the same choice (same file).
+10. **A10.** After a restart, a recorded skip is restored and stays skipped (same file).
+11. **A11.** In the browser, accept, skip and reload persist the decision readable through GraphQL (`studio/e2e/features/onboarding.spec.ts`, `@case-onboarding-global-mcp-accept` and `@case-onboarding-global-mcp-skip-restart`).
+
+Run-scoped precedence, global authority and the registrar's entry shape are unchanged; their seams above still apply to an accepted registration.
+
+## Settings acceptance (CODING-2893)
+
+- **Enable after skip:** open Settings from its production footer/keymap entry, select Global MCP and activate Set up global MCP by keyboard. Await progress, persist `accepted` through the restricted GraphQL write, and retain accepted intent after reload (`@case-settings-global-mcp-install`).
+- **Failure and retry:** a failed decision read/save is visible and retryable; failed save leaves the prior decision unchanged. After restoring the real GraphQL boundary, retry accepts and survives reload. Desktop partial provider failure retains acceptance, displays each outcome and permits another explicit registration attempt in the same process (`studio/src-tauri/crates/app/ticketry-desktop/src/desktop/global_mcp_installation_tests.rs`).
+- **Safety and evidence:** browser results are real development skips for both providers, never fabricated installation success. Numbered Studio acceptance establishes runtime/UI behavior; Rust temporary-file tests establish shared installer safety and retries. Neither establishes installed CLI discovery or live heartbeat success.
+
+## Heartbeat acceptance (CODING-2895)
+
+- **Actual configured connection:** resolve both providers' configured `ticketry` command, arguments and supported settings; initialize and verify `mcp_ping` through that connection. Unchanged registration is not connected. Missing configuration/provider, registration refusal, invalid configuration, unavailable executable, offline listener, timeout and invalid response produce distinct safe guidance and clean up the probe.
+- **Automatic and explicit paths:** accepted setup/Settings installation and accepted startup repair perform bounded validation when the listener is ready. Settings repeats a check independently of registration and shows separate Claude Code/Codex checking and final results; mixed outcomes retain acceptance and allow rerun after recovery.
+- **Evidence limits:** focused real-stdio transport tests prove the probe; runtime-boundary numbered acceptance proves UI behavior; browser cases prove production Settings action, development exclusion and persisted intent. None alone establishes installed Claude/Codex discovery, login or paid-provider launch. Historical manual CLI success is supplementary evidence only.
 
 ## Further notes
 

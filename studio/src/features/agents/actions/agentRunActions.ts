@@ -10,6 +10,7 @@ import {
 } from "../terminal/appNavigation";
 import { TEMP_TASK_ID } from "../types";
 import { studioRuntime } from "../../../runtime";
+import { editionHas } from "../../../shared/config/edition";
 import { useClientStore } from "../../../state/clientStore";
 import { revealRunStory } from "./revealRunStory";
 import { selectedRunSession } from "./selectedAgentRun";
@@ -41,8 +42,10 @@ async function focusAgentRun(payload?: unknown): Promise<boolean> {
   prepareExplicitStoryReveal(selectedProjectId, run.module_id, taskId);
   useClientStore.getState().setStorySearchQuery("");
   const generation = getStorySprintFilterGeneration(selectedProjectId);
+  // Sprint intent is hidden and unchangeable without sprint planning, so it
+  // cannot invalidate an explicit reveal there.
   const isCurrent = () => useStudioStore.getState().selectedProjectId === selectedProjectId
-    && getStorySprintFilterGeneration(selectedProjectId) === generation;
+    && (!editionHas("sprintPlanning") || getStorySprintFilterGeneration(selectedProjectId) === generation);
   if (!getEffectiveModuleTabsSnapshot(selectedProjectId).restricted
     && hiddenModuleIds(getModulePresentationsSnapshot(selectedProjectId)).has(run.module_id)) {
     try { await setModuleTabHidden(selectedProjectId, run.module_id, false); }
@@ -73,6 +76,7 @@ async function focusAgentRun(payload?: unknown): Promise<boolean> {
   workspace = useClientStore.getState();
   // Commit the explicit destination before selecting the Story mounts its
   // workspace and restores the previously remembered surface.
+  workspace.invalidateWorkspaceIntent(bucket);
   rememberStudioWorkspaceTarget(bucket, { kind: "terminal", agentRunId: runId });
   workspace.setActive(bucket, "terminal");
   workspace.selectTask(taskId ?? TEMP_TASK_ID);

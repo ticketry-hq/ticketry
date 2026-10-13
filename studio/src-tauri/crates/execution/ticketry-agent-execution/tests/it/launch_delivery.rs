@@ -104,6 +104,7 @@ async fn count(database: &sea_orm::DatabaseConnection, sql: &str) -> i64 {
 #[tokio::test]
 async fn a_rejected_preparation_leaves_the_live_agent_alone() {
     let directory = tempfile::tempdir().unwrap();
+    let log = ticketry_diagnostics::configure_process_file_log(true, directory.path(), None);
     execution_legacy_fixture::provision_current(directory.path()).await;
     ticketry_runs::adopt(directory.path()).await.unwrap();
     ticketry_terminal::adopt_terminal_persistence(directory.path())
@@ -169,6 +170,15 @@ async fn a_rejected_preparation_leaves_the_live_agent_alone() {
         .unwrap_err();
 
     assert_eq!(failure, "module_folder_unusable");
+    let diagnostics = std::fs::read_to_string(log.path().unwrap()).unwrap();
+    assert!(
+        diagnostics.lines().any(|line| {
+            line.contains("decision-1843")
+                && line.contains("module_folder_unusable")
+                && line.contains("the module folder disappeared since the decision")
+        }),
+        "the decision failure must log its specific reason: {diagnostics}"
+    );
     // The live agent is still here: its session is open, its run is running,
     // and no cleanup effect was ever minted for it.
     assert_eq!(

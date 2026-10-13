@@ -30,12 +30,11 @@ export function useWorkspaceTerminalSessions(
     ? bucketTabs.filter((tab) => tab.meta.agentRunId === conversationRunId)
     : bucketTabs;
   const bucketActiveTerminalId = useActiveSession(bucket);
-  const conversationSessionId = useTerminalStore((state) =>
-    conversationRunId ? state.sessionByRun[conversationRunId] ?? null : null
-  );
-  const activeTerminalId = conversationRunId
-    ? conversationSessionId
-    : bucketActiveTerminalId;
+  // Tabs and retained viewers share Apollo's selected session. While an
+  // explicit conversation hydrates, do not present the previous selection.
+  const activeTerminalId = !conversationRunId ||
+    tabs.some((tab) => tab.id === bucketActiveTerminalId)
+    ? bucketActiveTerminalId : null;
   const scratch = isScratchBucket(bucket);
   const resumableRead = useResumableTerminalSessionRead(
     bucket && !scratch ? bucket : null,

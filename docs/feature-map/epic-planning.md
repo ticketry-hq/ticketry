@@ -37,7 +37,7 @@ Browser suite: `studio/e2e/features/epic-planning.spec.ts`.
 
 Run `bun run --cwd studio test:e2e:feature epic-planning`. Each case owns a fresh browser profile and canonical onboarding. Cases drive production browser controls, inject only network failures, and read public GraphQL or reload for persisted writes. The generic runner's run summary records passing evidence; a source citation alone is not passing proof.
 
-Supplementary browser provenance remains in `studio/e2e/planning-module-manual.spec.ts` and `studio/e2e/planning-module-recovery.spec.ts`; those legacy files stay unchanged until the final migration ticket. Their cross-feature cases do not fill this entry's cells.
+CODING-2720 retired the legacy planning-module manual and recovery specs; their cases live in their owning suites: `@case-workspace-create` in `studio/e2e/features/plan-workspace-navigation.spec.ts`, `@case-manual-moves` in `studio/e2e/features/story-moves.spec.ts`, `@case-story-recovery` in `studio/e2e/features/inline-story-creation-in-plan.spec.ts` and `@case-identity-recovery` in `studio/e2e/features/epic-planning.spec.ts`. Run them together with `bun run --cwd studio test:e2e:planning`. Cases from another suite do not fill this entry's cells.
 
 Supplementary Pocock-edition coverage is `studio/src/test/overhaulPocockEditionAcceptance.test.tsx` via `bun run --cwd studio test:pocock`. Browser screenshots cannot prove native rendering or paid-model behavior.
 

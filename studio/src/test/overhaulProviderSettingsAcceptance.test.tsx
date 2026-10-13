@@ -24,6 +24,11 @@ const providerApi = vi.hoisted(() => ({
   capabilitiesError: null as Error | null,
 }));
 
+vi.mock("../features/global-mcp", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../features/global-mcp")>()),
+  useGlobalMcpSetupDecisionQuery: () => ({ data: null, error: null, isPending: false }),
+  saveGlobalMcpSetupDecision: vi.fn(async () => undefined),
+}));
 vi.mock("../features/workflows/providerQueries", () => ({
   ...providerApi,
   useProviderCatalogQuery: () => ({

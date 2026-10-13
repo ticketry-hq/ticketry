@@ -15,10 +15,13 @@ use ticketry_work_management::{open_for_commands, CommandDatabase};
 mod support;
 
 const PROJECTS: &str = include_str!("../../src/features/projects/operations/projects.graphql");
+const WORKFLOWS: &str = include_str!("../../src/features/workflows/operations/workflows.graphql");
 const CREATE_WORK_ITEM: &str = "mutation CreateWorkTrackerWorkItem(
-    $projectId: String!, $name: String!, $issueTypeId: String!
+    $projectId: String!, $name: String!, $issueTypeId: String!, $parentId: String
 ) {
-    create_work_item(project_id: $projectId, name: $name, issue_type_id: $issueTypeId) { id }
+    create_work_item(
+        project_id: $projectId, name: $name, issue_type_id: $issueTypeId, parent_id: $parentId
+    ) { id }
 }";
 /// The fixture's preserved project, which must survive another project's delete.
 const SURVIVOR: &str = "00000000000000000000000000001001";
@@ -83,8 +86,13 @@ async fn data(installed: &Installed, document: &str, operation: &str, variables:
     response.data.into_json().unwrap()
 }
 
-/// Create a project with its provisioned catalogue and one module in it.
-async fn project_with_module(installed: &Installed) -> String {
+/// Create a project holding one module and a task in an authored workflow.
+///
+/// CODING-2860: the seeded catalogue depends on the edition (core seeds only
+/// the `Module` type), so the fixture authors its own states, task type,
+/// transition and launch binding through the public workflow operations. The
+/// cascade then covers populated workflow tables in every edition.
+async fn project_with_workflow(installed: &Installed) -> String {
     let project = data(
         installed,
         PROJECTS,
@@ -104,14 +112,92 @@ async fn project_with_module(installed: &Installed) -> String {
         ),
     )
     .await;
+    let module = id_of(
+        data(
+            installed,
+            CREATE_WORK_ITEM,
+            "CreateWorkTrackerWorkItem",
+            json!({"projectId": project, "name": "Cascade Module", "issueTypeId": module_type}),
+        )
+        .await["create_work_item"]
+            .clone(),
+    );
+
+    let state = |name: &'static str, group: &'static str| {
+        let project = project.clone();
+        async move {
+            id_of(
+                data(
+                    installed,
+                    WORKFLOWS,
+                    "CreateWorkTrackerState",
+                    json!({"projectId": project, "name": name, "group": group}),
+                )
+                .await["create_state"]
+                    .clone(),
+            )
+        }
+    };
+    let todo = state("Cascade Todo", "unstarted").await;
+    let doing = state("Cascade Doing", "started").await;
+    let task_type = data(
+        installed,
+        WORKFLOWS,
+        "CreateWorkTrackerIssueType",
+        json!({"projectId": project, "name": "Cascade Task", "level": "task"}),
+    )
+    .await["create_issue_type"]
+        .clone();
+    let revision = data(
+        installed,
+        WORKFLOWS,
+        "SetWorkTrackerStartState",
+        json!({
+            "id": task_type["id"], "startStateId": todo,
+            "workflowRevision": task_type["workflow_revision"],
+        }),
+    )
+    .await["update_issue_type"]["workflow_revision"]
+        .as_i64()
+        .unwrap();
+    let task_type = id_of(task_type);
+    data(
+        installed,
+        WORKFLOWS,
+        "CreateWorkTrackerTransition",
+        json!({
+            "issueTypeId": task_type, "fromStateId": todo, "toStateId": doing,
+            "agentAllowed": true, "handoff": false, "workflowRevision": revision,
+        }),
+    )
+    .await;
+    data(
+        installed,
+        WORKFLOWS,
+        "UpsertWorkTrackerLaunchBinding",
+        json!({
+            "issueTypeId": task_type, "stateId": doing,
+            "workflowRevision": revision + 1, "prompt": "Implement it.",
+            "requiredSkills": [], "stageSkills": [],
+            "autoStart": false, "subtreeRunEnabled": false,
+        }),
+    )
+    .await;
     data(
         installed,
         CREATE_WORK_ITEM,
         "CreateWorkTrackerWorkItem",
-        json!({"projectId": project, "name": "Cascade Module", "issueTypeId": module_type}),
+        json!({
+            "projectId": project, "name": "Cascade Task",
+            "issueTypeId": task_type, "parentId": module,
+        }),
     )
     .await;
     project
+}
+
+fn id_of(row: Value) -> String {
+    row["id"].as_str().expect("created row id").to_owned()
 }
 
 async fn scalar(installed: &Installed, sql: &str) -> String {
@@ -174,7 +260,7 @@ fn nonzero(counts: &[(String, i64)]) -> Vec<&str> {
 async fn deleting_a_provisioned_project_removes_its_whole_aggregate_only() {
     let installed = installed().await;
     let survivor_before = aggregate_rows(&installed, SURVIVOR).await;
-    let project = project_with_module(&installed).await;
+    let project = project_with_workflow(&installed).await;
     let before = aggregate_rows(&installed, &project).await;
     for table in [
         "worktracker_state",
@@ -210,7 +296,7 @@ async fn deleting_a_provisioned_project_removes_its_whole_aggregate_only() {
 #[tokio::test]
 async fn a_failed_project_delete_rolls_back_every_aggregate_row() {
     let installed = installed().await;
-    let project = project_with_module(&installed).await;
+    let project = project_with_workflow(&installed).await;
     let before = aggregate_rows(&installed, &project).await;
     // The project row is removed last; refusing it proves earlier teardown
     // steps are undone with it.

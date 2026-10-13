@@ -62,6 +62,7 @@ export interface ClientState {
 
   resetWorkspaces: () => void;
   ensureWorkspace: (bucket: string) => void;
+  invalidateWorkspaceIntent: (bucket: string) => void;
   setActive: (bucket: string, active: TabKind) => void;
   setActiveDoc: (bucket: string, docId: string) => void;
   openDoc: (bucket: string, docId: string, select?: boolean) => void;
@@ -117,6 +118,8 @@ export interface ClientState {
 }
 
 export interface TicketWorkspaceViewState {
+  /** Explicit navigation from outside the mounted workspace invalidates its permits. */
+  explicitIntentRevision?: number;
   active: TabKind;
   activeDocId: string | null;
   closedDocIds: string[];

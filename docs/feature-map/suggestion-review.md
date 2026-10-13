@@ -90,9 +90,8 @@ waiting counts and authoritative GraphQL readback rather than only row removal.
 Feature runner: `bun run --cwd studio test:e2e:feature suggestion-review`.
 Use `--case <id>` for partial evidence. The migrated `agent-review`,
 `bulk-review` and `suggestion-undo` retain their original titles and assertions
-in `studio/e2e/features/suggestion-review.spec.ts`; the legacy
-`studio/e2e/sprint-planning.spec.ts` and
-`studio/e2e/planning-module-review.spec.ts` remain until the final migration gate.
+in `studio/e2e/features/suggestion-review.spec.ts`; CODING-2720 retired the
+legacy sprint-planning and planning-module review specs.
 New cases cover keyboard/detail cancellation, empty review, committed-response
 inspection, failed refresh, dismissal/Undo retries and stale rerun recovery.
 Only browser cases in this feature's suite fill its coverage cells.

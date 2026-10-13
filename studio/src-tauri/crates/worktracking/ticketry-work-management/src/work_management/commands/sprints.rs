@@ -12,7 +12,10 @@ use super::{
     identifiers::database_uuid,
     sprint_selector::{self, SprintSelector},
     sprint_sequence,
-    status_facts::{record_work_item, stamp, WorkFactRecorder, WorkItemChange, WorkItemIdentity},
+    status_facts::{
+        record_sprint_reorder, record_work_item, stamp, WorkFactRecorder, WorkItemChange,
+        WorkItemIdentity,
+    },
     timestamp,
     work_items::next_revision,
     workflow::PatchValue,
@@ -148,7 +151,8 @@ pub(crate) async fn prepare_sprint_update(
             "Carry-over applies only when completing a sprint.",
         ));
     }
-    let sequence = sprint_sequence::ordered(transaction, &current.project_id).await?;
+    let (sequence, ranks_repaired) =
+        sprint_sequence::ordered_with_repair(transaction, &current.project_id).await?;
     let current = sequence
         .iter()
         .find(|row| row.id == id)
@@ -184,8 +188,22 @@ pub(crate) async fn prepare_sprint_update(
         match (current.status.as_str(), status.as_str()) {
             (ticketry_entities::SPRINT_PLANNED, ticketry_entities::SPRINT_ACTIVE) => {
                 lifecycle::start(transaction, current).await?;
-                if let Some(rank) = sprint_sequence::rank_for_start(&sequence, current)? {
-                    active.rank = Set(rank);
+                let rank = sprint_sequence::rank_for_start(&sequence, current)?;
+                if rank.is_some() || ranks_repaired {
+                    let revision = next_revision(transaction, &current.project_id).await?;
+                    let mut reordered = current.clone();
+                    if let Some(rank) = rank {
+                        reordered.rank = rank.clone();
+                        active.rank = Set(rank);
+                    }
+                    record_sprint_reorder(
+                        facts,
+                        transaction,
+                        &reordered,
+                        revision,
+                        &stamp(timestamp::now()),
+                    )
+                    .await?;
                 }
             }
             (ticketry_entities::SPRINT_ACTIVE, ticketry_entities::SPRINT_COMPLETED) => {

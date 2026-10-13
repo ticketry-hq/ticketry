@@ -30,7 +30,7 @@ Browser suite: `studio/e2e/features/inline-story-creation-in-plan.spec.ts`.
 
 Run `bun run --cwd studio test:e2e:feature inline-story-creation-in-plan`. Each case owns a fresh browser profile and canonical onboarding. Cases drive production browser controls, inject only network failures, and read public GraphQL or reload for persisted writes. The generic runner's run summary records passing evidence; a source citation alone is not passing proof.
 
-Supplementary browser provenance remains in `studio/e2e/planning-module-manual.spec.ts` and `studio/e2e/planning-module-recovery.spec.ts`; those legacy files stay unchanged until the final migration ticket. Their cross-feature cases do not fill this entry's cells.
+CODING-2720 retired the legacy planning-module manual and recovery specs; their cases live in their owning suites: `@case-workspace-create` in `studio/e2e/features/plan-workspace-navigation.spec.ts`, `@case-manual-moves` in `studio/e2e/features/story-moves.spec.ts`, `@case-story-recovery` in `studio/e2e/features/inline-story-creation-in-plan.spec.ts` and `@case-identity-recovery` in `studio/e2e/features/epic-planning.spec.ts`. Run them together with `bun run --cwd studio test:e2e:planning`. Cases from another suite do not fill this entry's cells.
 
 Supplementary focus acceptance: `studio/src/test/overhaulPlanStoryCreationFocusAcceptance.test.tsx` (`overhaul-809`, `overhaul-810`) covers submitting-pane focus and intentional focus retention during fact-driven collection invalidation. These acceptance cases supplement the browser suite rather than fill its cells.
 

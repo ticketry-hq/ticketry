@@ -176,7 +176,9 @@ featureSuite("dependency-graph-runs", { isolation: "case" }, () => {
     await details.getByRole("button", { name: "Open subtree run" }).click();
     await expect(page.getByTestId("terminal-host-wrapper")).toBeVisible();
     await expect(page.getByTestId("issue-name")).toContainText(child.name);
-    await openWorkItem(page, root.name);
+    // The opened run expands the root, so its child row also matches the root's name.
+    await page.getByRole("treeitem", { name: new RegExp(`· ${root.name}$`) }).click();
+    await expect(page.getByTestId("issue-name")).toHaveText(root.name);
     await page.getByRole("tablist", { name: "Workspace tabs" }).getByRole("tab", { name: "Details", exact: true }).click();
     await releaseConversation(first.agent_run_id);
     await waitForAgentExit(request, child.id, first.agent_run_id);
@@ -280,12 +282,14 @@ featureSuite("dependency-graph-runs", { isolation: "case" }, () => {
   });
 
   test("reports the browser adapter's MCP execution and reset refusal without changing a campaign", { tag: "@case-graph-mcp-reset" }, async ({ page, request }) => {
+    // The adapter's MCP runtime reaches the real campaign service, so leave the
+    // Story binding's subtree-run door closed: both presses must stop there.
     await openFeatureModule(page, names.module);
     const before = await graphql(request, ExecutionGraphRunHoldingDocument, { rootId: fixture.hierarchyParent.id });
     const first = await callMcpTool<{ error: string }>("execute_dependency_graph", { root_task_id: fixture.hierarchyParent.id });
-    expect(first.error).toBe("execution_reconciliation_unavailable");
+    expect(first.error).toBe("subtree_run_not_enabled");
     const reset = await callMcpTool<{ error: string }>("execute_dependency_graph", { root_task_id: fixture.hierarchyParent.id, reset: true });
-    expect(reset.error).toBe("execution_reconciliation_unavailable");
+    expect(reset.error).toBe("subtree_run_not_enabled");
     await page.reload();
     expect(await graphql(request, ExecutionGraphRunHoldingDocument, { rootId: fixture.hierarchyParent.id })).toEqual(before);
   });

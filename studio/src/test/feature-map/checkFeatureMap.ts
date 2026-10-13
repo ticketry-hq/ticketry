@@ -39,7 +39,7 @@ export function checkFeatureMap(mapDirectory: string, repositoryRoot: string): F
       }
     }
     if (!validStructure(source)) {
-      violations.push({ code: "structure", path: file, message: "Expected H1, valid Surfaces, and seven nonempty sections in order" });
+      violations.push({ code: "structure", path: file, message: "Expected H1, valid Surfaces, and eight nonempty sections in order" });
     }
     for (const problem of entryEditions(source).problems) violations.push({ code: "editions", path: file, message: problem });
     const bullets = (sectionBodies(source).get("Sub-features") ?? "").split("\n").filter((line) => /^\s*[-*+] /.test(line));

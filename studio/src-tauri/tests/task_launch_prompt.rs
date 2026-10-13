@@ -8,8 +8,7 @@ use common::terminal_lifecycle_harness::{TerminalLifecycleHarness, MODULE_ID, TA
 use common::terminal_reconciliation_runtime::ScriptedRuntime;
 use sea_orm::{ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter};
 use ticketry_agent_execution::{
-    reconciliation::ExecutionReconciliationService,
-    run_now::{RunNowCaller, RunNowRequest, RunNowService},
+    ExecutionReconciliationService, RunNowCaller, RunNowRequest, RunNowService,
 };
 use ticketry_entities::launch_material;
 use ticketry_terminal::TerminalCleanupService;

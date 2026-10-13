@@ -6,6 +6,10 @@ tauri-graphql|TransportApi
 tauri-graphql|TransportApiImpl
 tauri-graphql|export_bindings
 tauri-graphql|valid_subscription_id
+ticketry|file_logging_requested
+ticketry|run
+ticketry|run_with_file_logging
+ticketry|start_app
 ticketry-agent-execution|AdoptionEvidence
 ticketry-agent-execution|ChildSchedulingFacts
 ticketry-agent-execution|DeletedGraphRunResult
@@ -77,7 +81,9 @@ ticketry-desktop|SCROLL_DIRECTION_NONE
 ticketry-desktop|SCROLL_DIRECTION_UP
 ticketry-desktop|ScrollGestureSink
 ticketry-desktop|__cmd__desktop_append_frontend_log
+ticketry-desktop|__cmd__desktop_apply_global_mcp_setup
 ticketry-desktop|__cmd__desktop_approve_executable_path
+ticketry-desktop|__cmd__desktop_check_global_mcp_connections
 ticketry-desktop|__cmd__desktop_file_logging_enabled
 ticketry-desktop|__cmd__desktop_latest_crash_collection_outcome
 ticketry-desktop|__cmd__desktop_launch_default_coding_agent
@@ -111,7 +117,9 @@ ticketry-desktop|__cmd__viewer_resize
 ticketry-desktop|__cmd__viewer_scroll
 ticketry-desktop|__cmd__viewer_status
 ticketry-desktop|__tauri_command_name_desktop_append_frontend_log
+ticketry-desktop|__tauri_command_name_desktop_apply_global_mcp_setup
 ticketry-desktop|__tauri_command_name_desktop_approve_executable_path
+ticketry-desktop|__tauri_command_name_desktop_check_global_mcp_connections
 ticketry-desktop|__tauri_command_name_desktop_file_logging_enabled
 ticketry-desktop|__tauri_command_name_desktop_latest_crash_collection_outcome
 ticketry-desktop|__tauri_command_name_desktop_launch_default_coding_agent
@@ -485,6 +493,7 @@ ticketry-provider|DirectoryTrustPreparation
 ticketry-provider|ExecConstructionRequest
 ticketry-provider|GlobalMcpRegistrationContext
 ticketry-provider|GlobalMcpRegistrationOutcome
+ticketry-provider|GlobalMcpValidationOutcome
 ticketry-provider|InstallationCatalog
 ticketry-provider|LaunchConstructionRequest
 ticketry-provider|ModelDefinition
@@ -513,6 +522,8 @@ ticketry-provider|prepare_codex_run_mcp_profile
 ticketry-provider|provider_contract
 ticketry-provider|register_claude_global_mcp
 ticketry-provider|register_codex_global_mcp
+ticketry-provider|validate_claude_global_mcp
+ticketry-provider|validate_codex_global_mcp
 ticketry-runs|ADOPTED_TABLES
 ticketry-runs|ATTEMPT_COLUMNS
 ticketry-runs|AUTHORED_TABLES
@@ -656,6 +667,7 @@ ticketry-settings|CODEX_SPARK_LEDGER
 ticketry-settings|CODEX_SPARK_MIGRATION_ID
 ticketry-settings|DJANGO_COMPATIBILITY_PORTS
 ticketry-settings|GlobalLaunchDefault
+ticketry-settings|GlobalMcpSetupDecision
 ticketry-settings|InstantLaunchSettings
 ticketry-settings|JsonSourceClassification
 ticketry-settings|LAUNCH_BINDING_ENTRY_SKILL_LEDGER
@@ -686,6 +698,7 @@ ticketry-settings|install_codex_6_sol_luna
 ticketry-settings|install_codex_astra
 ticketry-settings|install_codex_glm_5_3_flash
 ticketry-settings|install_codex_spark
+ticketry-settings|load_global_mcp_setup
 ticketry-settings|load_instant_launch_settings
 ticketry-settings|parse_global_launch_default
 ticketry-settings|preflight
@@ -1216,7 +1229,3 @@ ticketry-workspace-runtime|staging_file_name
 ticketry-workspace-runtime|validate_schema
 ticketry-workspace-runtime|verify_workspace_operations
 ticketry-workspace-runtime|worktrees_adopted
-ticketry|file_logging_requested
-ticketry|run
-ticketry|run_with_file_logging
-ticketry|start_app

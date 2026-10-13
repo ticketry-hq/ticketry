@@ -25,7 +25,10 @@ it("[overhaul-365] initializes the workspace store in the production bundle befo
     .find((output) => output.type === "chunk" && output.isEntry);
   if (chunk?.type !== "chunk") throw new Error("Production entry chunk is missing");
   process.stdout.write(chunk.code);
-  `], { maxBuffer: 10 * 1024 * 1024 });
+  `], {
+    // Inlined dynamic imports (diff viewer, Shiki grammars) exceed 10 MiB.
+    maxBuffer: 64 * 1024 * 1024,
+  });
   // Execute Rollup's output, rather than Vitest's unbundled module graph.
   // Eager namespace objects can expose circular imports only after bundling.
   const store = new Function(`${stdout}; return TicketryStartup.useClientStore;`)();

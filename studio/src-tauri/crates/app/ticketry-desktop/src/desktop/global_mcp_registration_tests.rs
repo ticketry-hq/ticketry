@@ -1,8 +1,9 @@
 use super::*;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
+use ticketry_settings::GlobalMcpSetupDecision;
 
-fn packaged_context(directory: &std::path::Path) -> GlobalMcpStartupContext {
+pub(super) fn packaged_context(directory: &std::path::Path) -> GlobalMcpStartupContext {
     GlobalMcpStartupContext {
         hook_runner: directory.join("ticketry-hook"),
         data_directory: directory.join("product"),
@@ -13,7 +14,90 @@ fn packaged_context(directory: &std::path::Path) -> GlobalMcpStartupContext {
         packaged_app: true,
         development_build: false,
         data_directory_overrides: [false; 4],
+        setup_decision: Some(GlobalMcpSetupDecision::Accepted),
     }
+}
+
+pub(super) fn existing_provider_files(context: &GlobalMcpStartupContext) -> (PathBuf, PathBuf) {
+    let claude = context.claude_config_file.clone().unwrap();
+    let codex = context.codex_config_file.clone().unwrap();
+    std::fs::write(&claude, b"{\"existing\":true}").unwrap();
+    std::fs::write(&codex, b"# existing Codex settings\n").unwrap();
+    (claude, codex)
+}
+
+pub(super) fn assert_untouched(claude: &std::path::Path, codex: &std::path::Path) {
+    assert_eq!(std::fs::read(claude).unwrap(), b"{\"existing\":true}");
+    assert_eq!(
+        std::fs::read(codex).unwrap(),
+        b"# existing Codex settings\n"
+    );
+}
+
+#[test]
+fn startup_without_an_accepted_setup_leaves_both_provider_files_untouched() {
+    // [CODING-2892 A4] Undecided and skipped installations never register or repair.
+    for decision in [None, Some(GlobalMcpSetupDecision::Skipped)] {
+        let directory = tempfile::tempdir().unwrap();
+        let mut context = packaged_context(directory.path());
+        context.setup_decision = decision;
+        let (claude, codex) = existing_provider_files(&context);
+        let (tx, rx) = mpsc::channel();
+        GlobalMcpStartupRegistration::default().start(context, move |event| {
+            tx.send(event).unwrap();
+        });
+        for provider in ["claude", "codex"] {
+            assert_eq!(
+                rx.recv_timeout(Duration::from_secs(5)).unwrap(),
+                GlobalMcpStartupEvent {
+                    provider,
+                    outcome: "skipped",
+                    reason: Some("setup_not_accepted"),
+                }
+            );
+        }
+        assert_untouched(&claude, &codex);
+    }
+}
+
+#[test]
+fn a_skipped_start_leaves_registration_available_for_a_later_acceptance() {
+    // [CODING-2892 A5] Accepting after a skipped startup registers in the same process.
+    let directory = tempfile::tempdir().unwrap();
+    let mut skipped = packaged_context(directory.path());
+    skipped.setup_decision = Some(GlobalMcpSetupDecision::Skipped);
+    let accepted = packaged_context(directory.path());
+    let startup = GlobalMcpStartupRegistration::default();
+    let (tx, rx) = mpsc::channel();
+    let skipped_tx = tx.clone();
+    startup.start(skipped, move |event| skipped_tx.send(event).unwrap());
+    assert_eq!(
+        rx.recv_timeout(Duration::from_secs(5)).unwrap().outcome,
+        "skipped"
+    );
+    assert_eq!(
+        rx.recv_timeout(Duration::from_secs(5)).unwrap().outcome,
+        "skipped"
+    );
+
+    startup.start(accepted, move |event| tx.send(event).unwrap());
+
+    for provider in ["claude", "codex"] {
+        assert_eq!(
+            rx.recv_timeout(Duration::from_secs(5)).unwrap(),
+            GlobalMcpStartupEvent {
+                provider,
+                outcome: "registered",
+                reason: None,
+            }
+        );
+    }
+    let claude = std::fs::read(directory.path().join(".claude.json")).unwrap();
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&claude).unwrap()["mcpServers"]["ticketry"]
+            ["args"][3],
+        "--global"
+    );
 }
 
 #[test]
@@ -108,6 +192,7 @@ fn global_mcp_registration_runs_once_without_waiting_for_worker_completion() {
 #[test]
 fn global_mcp_registration_skips_debug_and_every_data_directory_override() {
     // [overhaul-792] Development startup never edits the user's provider configuration.
+    // [CODING-2892 A6] The exclusions apply even when setup was accepted.
     for mode in 0..6 {
         let directory = tempfile::tempdir().unwrap();
         let mut context = packaged_context(directory.path());

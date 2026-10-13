@@ -590,6 +590,8 @@ featureSuite("mcp-server-and-tools", { isolation: "case" }, () => {
     const refused = await callMcpTool<{ target_id: string; error: string }>("launch_default_coding_agent", { id_or_key: unlinked.id });
     expect(compactId(refused.target_id)).toBe(compactId(unlinked.id));
     expect(refused.error).toBe("module_folder_unusable");
+    expect(refused).not.toHaveProperty("agent");
+    expect(refused).not.toHaveProperty("agent_run_id");
     await page.waitForTimeout(8_000);
     expect((await agentStatus(request, fixture.project.id)).agent_run_holdings).toEqual([]);
     expect((await graphql(request, TaskTerminalSessionsDocument, { taskId: unlinked.id, limit: 25 })).terminal_sessions.sessions).toEqual([]);
@@ -681,6 +683,10 @@ featureSuite("mcp-server-and-tools", { isolation: "case" }, () => {
 
     let projects: Array<{ identifier: string }> | undefined;
     await withProviderMcp(executable, ["mcp", "--data-dir", dataDirectory, "--global"], async (send: (method: string, params: unknown) => Promise<{ result?: { structuredContent?: { result: Array<{ identifier: string }> } } }>) => {
+      // This fixture initializes the real stdio bridge before the heartbeat.
+      // It does not exercise installed provider configuration resolution.
+      expect((await send("tools/call", { name: "mcp_ping", arguments: {} })).result?.structuredContent)
+        .toEqual({ status: "ok", server: "ticketry" });
       projects = (await send("tools/call", { name: "list_projects", arguments: {} })).result?.structuredContent?.result;
     });
     expect(projects?.map(project => project.identifier)).toEqual(["CDN"]);
@@ -773,30 +779,34 @@ featureSuite("mcp-server-and-tools", { isolation: "case" }, () => {
   test("launches the default coding agent through MCP into one live run on the Story", { tag: "@case-mcp-default-agent-launch" }, async ({ page, request }) => {
     test.setTimeout(120_000);
     await writeFixtureControl({ mode: "success" });
-    const story = await createWorkItem(request, fixture.project.id, {
-      name: "MCP default-agent launch", parent_id: fixture.module.id, issue_type_id: fixture.storyType.id,
-    });
-    await openModule(page, names.module);
-    await openWorkItem(page, story.name);
-    const launched = await callMcpTool<{ target_id: string; agent: string; agent_run_id: string }>("launch_default_coding_agent", { id_or_key: story.id });
-    expect(compactId(launched.target_id)).toBe(compactId(story.id));
-    expect(launched.agent).toBe("codex");
-    const runId = launched.agent_run_id;
-    expect((await fixtureLaunchEvidence(runId)).runId).toBe(runId);
-    await expect(rowBadge(page, story.name).getByLabel(lifecycleChip.working, { exact: true })).toBeVisible();
-    await expect.poll(async () => (await runHolding(request, fixture.project.id, runId))?.state).toBe("working");
-    // The launch does not move the Story, and nothing launches it a second time.
-    await expect(page.getByTestId("status-row")).toContainText("Ideas");
-    await page.reload();
-    await expect(rowBadge(page, story.name).getByLabel(lifecycleChip.working, { exact: true })).toBeVisible();
-    const sessions = async () => (await graphql(request, TaskTerminalSessionsDocument, { taskId: story.id, limit: 25 })).terminal_sessions.sessions.map(row => row.agent_run_id);
-    expect(await sessions()).toEqual([runId]);
+    for (const name of ["MCP default-agent launch 1", "MCP default-agent launch 2", "MCP default-agent launch 3"]) {
+      const story = await createWorkItem(request, fixture.project.id, {
+        name, parent_id: fixture.module.id, issue_type_id: fixture.storyType.id,
+      });
+      await openModule(page, names.module);
+      await openWorkItem(page, story.name);
+      const launched = await callMcpTool<{ target_id: string; agent?: string; agent_run_id: string; error?: string }>("launch_default_coding_agent", { id_or_key: story.id });
+      expect(launched.error, JSON.stringify(launched)).toBeUndefined();
+      expect(compactId(launched.target_id)).toBe(compactId(story.id));
+      expect(launched.agent).toBe("codex");
+      const runId = launched.agent_run_id;
+      expect(runId, JSON.stringify(launched)).toEqual(expect.any(String));
+      expect((await fixtureLaunchEvidence(runId)).runId).toBe(runId);
+      await expect(rowBadge(page, story.name).getByLabel(lifecycleChip.working, { exact: true })).toBeVisible();
+      await expect.poll(async () => (await runHolding(request, fixture.project.id, runId))?.state).toBe("working");
+      // The launch does not move the Story, and nothing launches it a second time.
+      await expect(page.getByTestId("status-row")).toContainText("Ideas");
+      await page.reload();
+      await expect(rowBadge(page, story.name).getByLabel(lifecycleChip.working, { exact: true })).toBeVisible();
+      const sessions = async () => (await graphql(request, TaskTerminalSessionsDocument, { taskId: story.id, limit: 25 })).terminal_sessions.sessions.map(row => row.agent_run_id);
+      expect(await sessions()).toEqual([runId]);
 
-    await releaseConversation(runId);
-    await waitForAgentExit(request, story.id, runId);
-    await expect(rowBadge(page, story.name)).toHaveCount(0);
-    const ended = await graphql(request, TaskResumableTerminalSessionsDocument, { taskId: story.id });
-    expect(ended.resumable_sessions.map(row => row.agent_run_id)).toEqual([runId]);
+      await releaseConversation(runId);
+      await waitForAgentExit(request, story.id, runId);
+      await expect(rowBadge(page, story.name)).toHaveCount(0);
+      const ended = await graphql(request, TaskResumableTerminalSessionsDocument, { taskId: story.id });
+      expect(ended.resumable_sessions.map(row => row.agent_run_id)).toEqual([runId]);
+    }
   });
 
   test("converts an eligible Story and launches it through MCP Run Now", { tag: "@case-mcp-run-now" }, async ({ page, request }) => {

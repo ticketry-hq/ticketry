@@ -7,6 +7,7 @@ import { WorkTrackerProjectOpenDocument } from "../features/projects";
 import { LoadProviderCatalogDocument } from "../features/settings/generated/providerCatalog.documents";
 import { documentOperationName } from "../graphql-foundation/typedDocument";
 import { studioApolloClient } from "../shared/apollo/client";
+import { editionHas } from "../shared/config/edition";
 import { FoundationGraphQlError } from "../shared/apollo/errorLink";
 import { useClientStore } from "../state/clientStore";
 import { TEMP_TASK_ID } from "../features/agents/types";
@@ -343,6 +344,18 @@ describe("overhaul acceptance — Story workflow guide", () => {
     expect(dialog).toHaveTextContent("Changes");
     expect(within(dialog).queryByRole("button", { name: "Run item" })).toBeNull();
     expect(within(dialog).queryByRole("button", { name: "Run now" })).toBeNull();
+  });
+
+  it("[CODING-2939] core names the parallel Run subtree as the branch action", async () => {
+    expect(editionHas("parallelSubtreeRuns")).toBe(true);
+    const { mount } = storyFixture();
+    mount();
+    const { dialog } = await openGuide();
+
+    const controls = within(dialog).getByRole("region", { name: "Launch controls" });
+    const runItem = within(controls).getByText("Run item").closest("li")!;
+    expect(runItem).toHaveTextContent("Run subtree is a separate action for a Story and its descendants.");
+    expect(controls).not.toHaveTextContent("Run subtree serially");
   });
 
   it("[overhaul-378] gives a planning-only next step with no provider or launch requirement", async () => {

@@ -1,4 +1,4 @@
-export const sections = ["Sub-features", "How to get to it", "Prerequisites", "Expected behavior", "Verifying it", "Relevant code", "Gotchas"];
+export const sections = ["Sub-features", "How to get to it", "Prerequisites", "Expected behavior", "Verifying it", "End-to-end suite", "Relevant code", "Gotchas"];
 
 export function linkPath(link) {
   try { return decodeURIComponent(link.split("#")[0]); } catch { return null; }
@@ -41,6 +41,6 @@ export function validStructure(source) {
     && surfaces.length === 1 && values.length > 0
     && new Set(values).size === values.length
     && values.every((value) => ["browser", "desktop", "manual"].includes(value))
-    && (JSON.stringify(headings) === JSON.stringify(sections) || JSON.stringify(headings) === JSON.stringify([...sections.slice(0, 5), "End-to-end suite", ...sections.slice(5)]))
+    && JSON.stringify(headings) === JSON.stringify(sections)
     && [...sectionBodies(source).values()].every((body) => body.replace(/<!--[^]*?-->/g, "").trim().length > 0);
 }

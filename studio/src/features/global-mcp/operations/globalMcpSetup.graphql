@@ -1,0 +1,17 @@
+query LoadGlobalMcpSetupSetting {
+  global_mcp_setup_setting {
+    scope
+    key
+    value
+    updated_at
+  }
+}
+
+mutation UpdateGlobalMcpSetupSetting($decision: String!) {
+  update_global_mcp_setup_setting(decision: $decision) {
+    scope
+    key
+    value
+    updated_at
+  }
+}

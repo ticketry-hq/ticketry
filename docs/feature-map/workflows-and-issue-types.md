@@ -110,9 +110,10 @@ plus `.system`, or `~/.agy/skills`; Gemini `.gemini/skills` and
 `$GEMINI_CLI_HOME/.gemini/skills` or `~/.gemini/skills`); only a directory
 (or directory symlink) containing a SKILL.md file counts, and exact names win over
 case-only matches. A check never writes to a skill directory or the binding.
-The next Stage skills edit saves case-only matches under the installed spelling
-and collapses names that differ only in case; a missing skill never blocks the
-save. Required skills retain their configured spelling, including case-only
+Each Stage skills edit checks the complete edited list before saving case-only
+matches under the installed spelling, including the first addition and edits
+while an older check is pending, and collapses names that differ only in case; a missing skill never blocks the
+save, and a failed check or one still running after five seconds saves the names as entered. Required skills retain their configured spelling, including case-only
 matches, and existing bindings are inspected without migration or automatic
 rewrite. Editing either list preserves the other and unrelated binding fields.
 The pinned `studio/src-tauri/resources/launch/skills.lock.json` allow-list remains
@@ -142,7 +143,11 @@ that saving a Story does not launch an agent and that provider activation or a
 binding does not guarantee launch readiness. Loading, unavailable workflow
 and provider errors are visible with Retry. It follows authoritative changes,
 dismisses on selection switch/deletion/retyping and restores the surviving
-trigger on user close. Opening it starts no work.
+trigger on user close. Opening it starts no work. Its Launch controls name the
+subtree action the build offers, read from the `parallelSubtreeRuns` edition
+capability (CODING-2939): core names the parallel **Run subtree**; Pocock,
+which has no parallel action, names **Run subtree serially** and says it starts
+eligible direct children one at a time, waiting for each to settle.
 
 ## Verifying it
 
@@ -157,22 +162,23 @@ and authoritative WorkItem state after a move. Catalog component selectors
 include `State catalog`, `State name`, `State group`, `State color for <name>`,
 `Move <name> earlier`, `Move <name> later`, `Delete <name>` and `Start State`.
 
-- `studio/e2e/web-app.spec.ts` covers persisted Grill prompt/options,
-  permissions, handoff, auto-start and subtree flags with reload and invalid
-  model refusal. Run `bun run --cwd studio test:e2e -- e2e/web-app.spec.ts -g "persists the Story Grill policy through Rust"`.
-  Its `refuses a Story move outside the published workflow until an edge exists`,
-  `reorders issue types through Rust and reorders the visible type picker`,
-  `renames and recolours a state through Rust and converges the open tree`,
-  `creates an issue type, moves its start state, and deletes it by reassigning`,
-  `guards State deletion and converges the removal into the open tree` and
-  `prunes a disposable workflow when its only reachable edge is deleted` test
-  GraphQL/catalog convergence, not a catalog editor reached from Settings.
-  Select an individual title with the same command's `-g`.
-- The same spec's MCP convergence and `keeps a human-only workflow edge closed to the Rust MCP agent`
-  cases cover agent-origin permission refusal and UI state convergence. Run
-  `bun run --cwd studio test:e2e -- e2e/web-app.spec.ts -g "human-only workflow edge"`.
-  `studio/e2e/work-management-guards.spec.ts` covers State validation and
-  exact-project-set state/type reorder refusals: `bun run --cwd studio test:e2e -- e2e/work-management-guards.spec.ts`.
+- `studio/e2e/features/workflows-and-issue-types.spec.ts` covers persisted
+  Grill prompt/options, permissions, handoff, auto-start and subtree flags with
+  reload and invalid model refusal (`@case-workflow-grill-policy`). Its
+  `@case-workflow-move-outside-published-edges`,
+  `@case-workflow-issue-type-reorder`, `@case-workflow-state-rename-recolour`,
+  `@case-workflow-issue-type-lifecycle`, `@case-workflow-state-delete-guard`
+  and `@case-workflow-prune-unreachable-edge` cases test GraphQL/catalog
+  convergence, not a catalog editor reached from Settings. The same suite's
+  State validation and exact-project-set reorder refusals are
+  `@case-workflow-state-name-guard`, `@case-workflow-state-group-guard`,
+  `@case-workflow-state-reorder-guard`, `@case-workflow-issue-type-reorder-guard`
+  and `@case-workflow-missing-identity-guard`. Run
+  `bun run --cwd studio test:e2e:feature workflows-and-issue-types`.
+- `studio/e2e/features/mcp-server-and-tools.spec.ts` covers agent-origin
+  permission refusal and UI state convergence through
+  `@case-mcp-human-only-edge` and its other MCP convergence cases. Run
+  `bun run --cwd studio test:e2e:feature mcp-server-and-tools`.
 - `studio/src/test/overhaulWorkflowSettingsAcceptance.test.tsx` has
   overhaul-19 (state-delete blockers) and overhaul-244 (incoming/outgoing
   handoff controls), plus catalog loading cases. Run
@@ -187,6 +193,34 @@ include `State catalog`, `State name`, `State group`, `State color for <name>`,
   and save errors. `studio/src/test/overhaulWorkflowStageSkillSerializationAcceptance.test.tsx`
   covers overhaul-328/329 (rapid additions/removal use refreshed revisions).
   Run `bun run --cwd studio test -- src/test/overhaulWorkflowStageSkillsAcceptance.test.tsx src/test/overhaulWorkflowStageSkillSerializationAcceptance.test.tsx`.
+- `studio/src/test/overhaulWorkflowStageSkillCanonicalSaveAcceptance.test.tsx`
+  covers overhaul-845/846: first addition from an empty list and an edit while
+  the old list check is pending resolve the edited list before saving, preserving
+  missing names and Required-skill spelling.
+  `studio/src/features/workflows/internal/resolveStageSkillSave.test.ts` covers
+  failed, stalled and module-less save checks. Run
+  `bun run --cwd studio test -- src/test/overhaulWorkflowStageSkillCanonicalSaveAcceptance.test.tsx src/features/workflows/internal/resolveStageSkillSave.test.ts`.
+- Browser `@case-workflow-stage-skill-canonical-launch` starts with no Stage
+  skills, adds a case-only installed match, then edits a legacy mixed-case list
+  while its opening check is held at the network boundary. Both saves are read
+  back through GraphQL and launched through the real disposable Codex fixture;
+  provider arguments must contain the installed spelling. The second save
+  also retains a missing name and survives reload.
+- Browser `@case-workflow-combined-skills` seeds one stage with existing Stage
+  skills (a case-only installed match and a missing name) and Required skills
+  (an installed allowed name and an allowed name Codex's user roots lack) in
+  real disposable module skill directories. Opening checks both fields for
+  the stage provider without writing. A new Stage skill saves the installed
+  spelling while Required skills keep their pinned spelling beside a
+  case-only directory; a new allowed Required skill saves whether or not it is
+  visible. `Recheck required skills` and `Recheck skills` refresh after a
+  manual install without writes. A disk-visible name outside the pinned
+  catalog is refused with neither list changed, and a Codex → Claude provider
+  change re-checks both fields against Claude's roots. Every save is read
+  back through GraphQL with the prompt preserved and survives reload. Launch
+  use of these lists is covered by `@case-workflow-stage-skill-canonical-launch`
+  here and by [agent-launch](agent-launch.md) (`agent-launch-workflow-defaults`,
+  `agent-launch-stage-skill-warning`).
 - `studio/src/test/overhaulWorkflowStageSkillAvailabilityAcceptance.test.tsx`
   covers overhaul-793–801: Review-stage names on open (`Interaction-design`
   available as `interaction-design`, `structure-review` missing with searched
@@ -203,8 +237,14 @@ include `State catalog`, `State name`, `State group`, `State color for <name>`,
 - `studio/src/test/overhaulStoryWorkflowGuideAcceptance.test.tsx` covers
   overhaul-373–385: Details entry, actual/custom/branching stages, outside
   state, provider/binding distinctions, selection guards, focus/Escape,
-  retry, reactive changes and loading. Run
+  retry, reactive changes and loading, plus CODING-2939's core **Run subtree**
+  naming. Run
   `bun run --cwd studio test -- src/test/overhaulStoryWorkflowGuideAcceptance.test.tsx`.
+  Its Pocock counterpart,
+  `studio/src/test/overhaulPocockStoryWorkflowGuideAcceptance.test.tsx`, proves
+  the guide names **Run subtree serially** with its one-at-a-time order and never
+  the parallel **Run subtree**; run
+  `bun run --cwd studio test:pocock src/test/overhaulPocockStoryWorkflowGuideAcceptance.test.tsx`.
   `studio/src/test/overhaulOnboardingCompletionAcceptance.test.tsx` covers
   overhaul-386/389/390 for tour entry, optional help failure and current-stage
   guidance; run `bun run --cwd studio test -- src/test/overhaulOnboardingCompletionAcceptance.test.tsx`.
@@ -240,13 +280,16 @@ include `State catalog`, `State name`, `State group`, `State color for <name>`,
   Regenerate the recorded schema with `TICKETRY_BLESS_FINAL_SCHEMA=1` only when
   a chain step deliberately changes it.
 - `studio/src/test/overhaulCoreEmptyWorkflowAcceptance.test.tsx` covers the core
-  `No workflow yet` Stories state; run `bun run --cwd studio test -- src/test/overhaulCoreEmptyWorkflowAcceptance.test.tsx`.
+  `No workflow yet` Stories state and idea capture staying disabled for states
+  plus task types without `Story` until `Story` is added (CODING-2932); run `bun run --cwd studio test -- src/test/overhaulCoreEmptyWorkflowAcceptance.test.tsx`.
 - `studio/e2e-desktop/README.md` documents the disposable provider's MCP
   Implement → Review → Done moves, visible UI observation, reload and process
   restart persistence. Run `bun run --cwd studio test:e2e:desktop` on macOS;
   this is the authored fixture-execution path, not paid-provider proof.
 
-The feature suite authors browser journeys for the Details guide, Stage and
+The feature suite authors browser journeys for the Details guide (whose
+`@case-workflow-story-guide` asserts the built edition's subtree action wording,
+CODING-2939), Stage and
 Required skills, real disposable module skill directories, revision conflicts
 and guarded policy writes. Retained catalog/topology editors remain unmounted;
 the migrated catalog cases exercise public GraphQL and visible convergence.
@@ -270,8 +313,8 @@ Suite: studio/e2e/features/workflows-and-issue-types.spec.ts
 | `workflow-map-launch-bindings` | @case-workflow-grill-policy @case-workflow-launch-profile | n/a: picker changes and blurred prompt edits apply immediately; closing does not roll them back | @case-workflow-grill-policy @case-workflow-binding-prompt-guard @case-workflow-launch-binding-conflict | @case-workflow-binding-prompt-guard | @case-workflow-grill-policy @case-workflow-binding-prompt-guard | @case-workflow-grill-policy @case-workflow-launch-profile @case-workflow-launch-binding-conflict |
 | `workflow-map-entry-automation` | @case-workflow-grill-policy @case-workflow-binding-prompt-guard | n/a: automation flags apply immediately, without a cancelable draft | @case-workflow-binding-prompt-guard @case-workflow-automation-provider-guard | @case-workflow-binding-prompt-guard | @case-workflow-grill-policy @case-workflow-binding-prompt-guard | @case-workflow-grill-policy @case-workflow-binding-prompt-guard |
 | `workflow-map-stage-skills` | @case-workflow-stage-skills | n/a: Enter or blur commits a tag and removal applies immediately | @case-workflow-stage-skills | @case-workflow-stage-skills | @case-workflow-stage-skills | @case-workflow-stage-skills |
-| `workflow-map-stage-skill-availability` | @case-workflow-skill-availability | n/a: read-only checks have no cancel action | @case-workflow-skill-availability | @case-workflow-stage-skills | @case-workflow-skill-availability | @case-workflow-skill-availability |
-| `workflow-map-required-skills` | @case-workflow-required-skills | n/a: Enter or blur commits a tag and removal applies immediately | @case-workflow-required-skills | @case-workflow-required-skills | @case-workflow-required-skills | @case-workflow-required-skills |
+| `workflow-map-stage-skill-availability` | @case-workflow-skill-availability @case-workflow-stage-skill-canonical-launch @case-workflow-combined-skills | n/a: read-only checks have no cancel action | @case-workflow-skill-availability @case-workflow-combined-skills | @case-workflow-stage-skills | @case-workflow-skill-availability @case-workflow-stage-skill-canonical-launch @case-workflow-combined-skills | @case-workflow-skill-availability @case-workflow-stage-skill-canonical-launch @case-workflow-combined-skills |
+| `workflow-map-required-skills` | @case-workflow-required-skills @case-workflow-combined-skills | n/a: Enter or blur commits a tag and removal applies immediately | @case-workflow-required-skills @case-workflow-combined-skills | @case-workflow-required-skills | @case-workflow-required-skills @case-workflow-combined-skills | @case-workflow-required-skills @case-workflow-combined-skills |
 | `workflow-map-story-guide` | @case-workflow-story-guide @case-workflow-tour-guide | @case-workflow-story-guide @case-workflow-tour-guide | @case-workflow-story-guide | @case-workflow-story-guide | @case-workflow-story-guide @case-workflow-tour-guide | @case-workflow-story-guide @case-workflow-tour-guide |
 
 ## Relevant code

@@ -1,5 +1,5 @@
 import { useQuery } from "@apollo/client/react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Module, Project, ProjectCreate, ProjectPatch } from "../../../shared/api/types";
 import { compactWorktrackerId, publicWorktrackerId } from "../../../shared/api/generatedWorktracker";
 import { studioApolloClient } from "../../../shared/apollo/client";
@@ -93,9 +93,17 @@ export function useProjectsQuery() {
   };
 }
 
+/** A failed read and its retry belong to one project; neither carries across a project switch. */
+interface ProjectReadFailure { readonly projectId: string; readonly error: Error }
+interface ProjectReadRetry { readonly projectId: string; readonly attempt: number }
+
 export function useModulesQuery(projectId: string | null) {
   const [loading, setLoading] = useState(Boolean(projectId));
-  const [error, setError] = useState<Error>();
+  const [failure, setFailure] = useState<ProjectReadFailure>();
+  const [retryRequest, setRetryRequest] = useState<ProjectReadRetry>();
+  const currentProjectId = useRef(projectId);
+  currentProjectId.current = projectId;
+  const attempt = projectId && retryRequest?.projectId === projectId ? retryRequest.attempt : 0;
   const query = useQuery(
     WorkTrackerProjectOpenDocument,
     projectId
@@ -117,14 +125,21 @@ export function useModulesQuery(projectId: string | null) {
     }
     let active = true;
     setLoading(true);
+    setFailure((current) => current?.projectId === projectId ? undefined : current);
     void loadModules(projectId).then(
-      () => { if (active) setError(undefined); },
+      () => { if (active) setFailure(undefined); },
       (cause: unknown) => {
-        if (active) setError(cause instanceof Error ? cause : new Error(String(cause)));
+        if (active) setFailure({ projectId, error: cause instanceof Error ? cause : new Error(String(cause)) });
       },
     ).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [projectId, query.data]);
+  }, [projectId, query.data, attempt]);
+  /** Re-reads this render's project only; a retry issued after a project switch is ignored. */
+  const retry = useCallback(() => {
+    if (!projectId || currentProjectId.current !== projectId) return;
+    setRetryRequest((current) => ({ projectId,
+      attempt: (current?.projectId === projectId ? current.attempt : 0) + 1 }));
+  }, [projectId]);
   // `loading` starts true and is only cleared by the effect above, which runs
   // after the first paint. Bootstrap has usually already loaded this project,
   // so the cache can answer on that first render — reporting "pending" anyway
@@ -136,9 +151,10 @@ export function useModulesQuery(projectId: string | null) {
     data: projectId && query.data
       ? modulesFromProjectOpen(query.data)
       : undefined,
-    error: error ?? query.error,
+    error: (failure?.projectId === projectId ? failure.error : undefined) ?? query.error,
     loading: pending,
     isPending: pending,
+    retry,
   };
 }
 

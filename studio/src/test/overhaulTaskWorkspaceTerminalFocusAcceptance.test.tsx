@@ -1,5 +1,5 @@
 import "./renderedTaskWorkspaceTerminalFixture";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TaskWorkspace } from "../features/task-workspace";
 import { useModalStore } from "../app/modal/modalStore";
@@ -15,9 +15,9 @@ function workspace(active = true, conversationRunId?: string) {
     details={<div>Issue details</div>} /></>;
 }
 
-function KeyboardWorkspace() {
+function KeyboardWorkspace({ active = true, conversationRunId }: { active?: boolean; conversationRunId?: string } = {}) {
   useGlobalKeymap();
-  return workspace();
+  return workspace(active, conversationRunId);
 }
 
 describe("overhaul acceptance — rendered workspace terminal focus", () => {
@@ -261,23 +261,27 @@ describe("overhaul acceptance — rendered workspace terminal focus", () => {
     expect(useTerminalStore.getState().sessionByRun).toEqual({ "run-delayed-fallback": "session-run-delayed-fallback" });
   });
 
-  it.each(["native", "fallback"])("[overhaul-735] restores authorized full-sidebar %s input after conversation configuration returns the same retained workspace", async (renderer) => {
+  it.each(["native", "fallback"])("[overhaul-735] restores authorized full-sidebar %s input and follows same-bucket conversation intent without engaging navigation input", async (renderer) => {
     const runId = `run-sidebar-return-${renderer}`;
     const session = seedWorkspaceNativeRun(runId);
+    const secondRunId = `run-sidebar-second-${renderer}`;
+    const secondSession = { ...session, sessionId: `session-${secondRunId}`, agentRunId: secondRunId };
     if (renderer === "fallback") native.failAttachment();
-    const view = render(workspace(true, runId));
+    const view = render(<KeyboardWorkspace conversationRunId={runId} />);
     fireEvent.click(await screen.findByRole("tab", { name: "codex terminal" }));
+    const firstViewer = await screen.findByTestId("retained-terminal-viewer");
+    expect(firstViewer).toHaveAttribute("data-terminal-run-id", runId);
     const input = renderer === "fallback"
       ? await screen.findByRole("textbox", { name: "Terminal input" }) : null;
     await waitFor(() => expect(input ? document.activeElement === input : native.nativeOwnsKeyboard()).toBe(true));
     const focusCount = native.calls("native_terminal_focus").length;
     await act(async () => useClientStore.getState().toggleConversationConfiguration("project-1", "module-1"));
-    view.rerender(workspace(false, runId));
+    view.rerender(<KeyboardWorkspace active={false} conversationRunId={runId} />);
     const other = screen.getByRole("button", { name: "Other control" });
     other.focus();
     expect(other).toHaveFocus();
     await act(async () => useClientStore.getState().dismissConversationConfiguration());
-    view.rerender(workspace(true, runId));
+    view.rerender(<KeyboardWorkspace conversationRunId={runId} />);
     await waitFor(() => expect(input ? document.activeElement === input : native.calls("native_terminal_focus").length > focusCount).toBe(true));
     expect(screen.getByRole("tab", { name: "codex terminal" })).toHaveAttribute("aria-selected", "true");
     expect(useClientStore.getState().sidebarVisible).toBe(true);
@@ -285,5 +289,79 @@ describe("overhaul acceptance — rendered workspace terminal focus", () => {
     expect(Object.keys(useTerminalStore.getState().sessions)).toEqual([session.sessionId]);
     expect(native.calls(renderer === "native" ? "native_terminal_attach" : "viewer_attach")).toHaveLength(1);
     expect(native.calls("native_terminal_detach")).toHaveLength(0);
+    const engagementBeforeConversationChange = useClientStore.getState().editViewBodyEngaged;
+
+    await act(async () => useTerminalStore.setState({
+      sessions: { [session.sessionId]: session, [secondSession.sessionId]: secondSession },
+      sessionByRun: { [runId]: session.sessionId, [secondRunId]: secondSession.sessionId },
+    }));
+    view.rerender(<KeyboardWorkspace conversationRunId={secondRunId} />);
+    await waitFor(() => {
+      expect(document.querySelector(`[data-terminal-run-id="${secondRunId}"]`)).not.toBeNull();
+    });
+    const secondViewer = document.querySelector<HTMLElement>(`[data-terminal-run-id="${secondRunId}"]`)!;
+    expect(secondViewer).not.toHaveClass("invisible");
+    expect(firstViewer).toHaveClass("invisible");
+    expect(firstViewer).toBeInTheDocument();
+    const secondInput = renderer === "fallback"
+      ? await within(secondViewer).findByRole("textbox", { name: "Terminal input" }) : null;
+    await waitFor(() => {
+      if (secondInput) expect(secondInput).toHaveFocus();
+      else expect(native.calls("native_terminal_focus").at(-1)).toEqual([
+        "native_terminal_focus", { handle: `native-${secondRunId}` },
+      ]);
+    });
+    expect(screen.getByRole("tab", { name: "codex terminal" })).toHaveAttribute("aria-selected", "true");
+    expect(useClientStore.getState().editViewBodyEngaged).toBe(engagementBeforeConversationChange);
+
+    await act(async () => useClientStore.setState({ sidebarVisible: false }));
+    fireEvent.click(screen.getByRole("tab", { name: "codex terminal" }));
+    expect(useClientStore.getState().editViewBodyEngaged).toBe(true);
+    fireEvent.keyDown(window, { key: "Escape", metaKey: true });
+    expect(useClientStore.getState().editViewBodyEngaged).toBe(false);
+    const disengagedFocusCount = native.calls("native_terminal_focus").length;
+    view.rerender(<KeyboardWorkspace conversationRunId={runId} />);
+    await waitFor(() => expect(firstViewer).not.toHaveClass("invisible"));
+    expect(secondViewer).toHaveClass("invisible");
+    expect(secondViewer).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "codex terminal" })).toHaveAttribute("aria-selected", "true");
+    expect(useClientStore.getState().editViewBodyEngaged).toBe(false);
+    const body = document.querySelector('[data-navigation-zone="active-tab-body"]')!;
+    expect(body).toHaveFocus();
+    if (input) expect(input).not.toHaveFocus();
+    expect(native.calls("native_terminal_focus")).toHaveLength(disengagedFocusCount);
+    fireEvent.keyDown(body, { key: "Enter" });
+    await waitFor(() => {
+      if (input) expect(input).toHaveFocus();
+      else expect(native.calls("native_terminal_focus").at(-1)).toEqual([
+        "native_terminal_focus", { handle: `native-${runId}` },
+      ]);
+    });
+    expect(useClientStore.getState().editViewBodyEngaged).toBe(true);
+    expect(useTerminalStore.getState().sessionByRun).toEqual({
+      [runId]: session.sessionId, [secondRunId]: secondSession.sessionId,
+    });
+    expect(Object.keys(useTerminalStore.getState().sessions).sort()).toEqual([session.sessionId, secondSession.sessionId].sort());
+    expect(native.calls(renderer === "native" ? "native_terminal_attach" : "viewer_attach")).toHaveLength(2);
+    expect(native.calls("native_terminal_detach")).toHaveLength(0);
+
+    // Full-sidebar Stories navigation selects its conversation without
+    // transferring input ownership; public identity must preserve that intent.
+    await act(async () => {
+      useClientStore.setState({ sidebarVisible: true });
+      useClientStore.getState().setEditViewZone("stories");
+      useClientStore.getState().setNavigationModality("keyboard");
+    });
+    other.focus();
+    const storiesFocusCount = native.calls("native_terminal_focus").length;
+    view.rerender(<KeyboardWorkspace conversationRunId={secondRunId} />);
+    await waitFor(() => expect(secondViewer).not.toHaveClass("invisible"));
+    expect(firstViewer).toHaveClass("invisible");
+    expect(screen.getByRole("tab", { name: "codex terminal" })).toHaveAttribute("aria-selected", "true");
+    expect(useClientStore.getState().editViewZone).toBe("stories");
+    expect(useClientStore.getState().editViewBodyEngaged).toBe(false);
+    expect(native.calls("native_terminal_focus")).toHaveLength(storiesFocusCount);
+    if (secondInput) expect(secondInput).not.toHaveFocus();
+    expect(other).toHaveFocus();
   });
 });

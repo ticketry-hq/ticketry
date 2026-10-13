@@ -2,6 +2,7 @@ import { TaskTerminalSessionsDocument } from "../../src/features/agents/terminal
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { openFeatureModule as openModule } from "../work-items-migration-support";
+import { resolveEdition } from "../../scripts/edition-build-policy.mjs";
 import {
   mkdir,
   mkdtemp,
@@ -39,6 +40,9 @@ type WorkItemRow = {
   name: string;
   sequence_id: number;
 };
+
+/** Only core renders the Sprint filter and its "N of M stories" status. */
+const sprintFilterCounts = resolveEdition().edition === "core";
 
 featureSuite("ticket-workspace-tabs", () => {
   let legacyProductApiRequests: string[] = [];
@@ -477,12 +481,15 @@ featureSuite("ticket-workspace-tabs", () => {
     await expect(tabs.getByRole("tab", { name: "Details", exact: true })).toHaveAttribute("aria-selected", "true");
   });
 
-  test("resumes a real provider conversation after refusal without duplicating the successor", { tag: "@case-ticket-tabs-resume" }, async ({ page }) => {
+  test("resumes a real provider conversation after refusal without duplicating the successor", { tag: "@case-ticket-tabs-resume" }, async ({ page, request }) => {
     await openModule(page, moduleRow.name);
     await openWorkItem(page, workItem.name);
     const tabs = page.getByRole("tablist", { name: "Workspace tabs" });
+    const originalCreated = page.waitForResponse(response => response.url().endsWith("/graphql")
+      && response.request().postDataJSON()?.operationName === "CreateTerminalSession");
     await page.getByRole("button", { name: "＋ Agent", exact: true }).click();
     await page.getByRole("dialog", { name: "Select Agent" }).getByText("codex", { exact: true }).click();
+    const originalRunId = (await (await originalCreated).json()).data.terminal_session.agent_run_id as string;
     const terminal = tabs.getByRole("tab", { name: /codex terminal/ }).last();
     await expect(terminal).toBeVisible();
     await expect.poll(async () => {
@@ -543,11 +550,20 @@ featureSuite("ticket-workspace-tabs", () => {
       await route.continue();
     };
     await page.route("**/graphql", delay);
+    const resumed = page.waitForResponse(response => response.url().endsWith("/graphql")
+      && response.request().postDataJSON()?.operationName === "ResumeTerminalSession");
     await resume.click();
     await expect.poll(() => requests).toBe(1);
     await expect(resume).toBeDisabled();
     await tabs.getByRole("tab", { name: "Details", exact: true }).click();
+    await openWorkItem(page, isolationWorkItem.name);
+    await openWorkItem(page, workItem.name);
+    await expect(tabs.getByRole("tab", { name: "Details", exact: true })).toHaveAttribute("aria-selected", "true");
     release();
+    const resumedResponse = await resumed;
+    const successorRunId = (await resumedResponse.json()).data.terminal_session.agent_run_id as string;
+    expect(resumedResponse.request().postDataJSON().variables.resumeFromAgentRunId).toBe(originalRunId);
+    expect(successorRunId).not.toBe(originalRunId);
     await expect(tabs.getByRole("tab", { name: /codex terminal/ })).toHaveCount(1);
     await expect(tabs.getByRole("tab", { name: "Details", exact: true })).toHaveAttribute("aria-selected", "true");
     expect(requests).toBe(1);
@@ -560,10 +576,15 @@ featureSuite("ticket-workspace-tabs", () => {
     const files = (await fs.readdir(process.env.TICKETRY_E2E_PROVIDER_DIR!)).filter(file => file.endsWith(".interactive.json"));
     const providers = await Promise.all(files.map(async file => JSON.parse(await fs.readFile(join(process.env.TICKETRY_E2E_PROVIDER_DIR!, file), "utf8"))));
     expect(new Set(providers.map(provider => provider.sessionId)).size).toBe(1);
+    expect(providers.map(provider => provider.runId).sort()).toEqual([originalRunId, successorRunId].sort());
     expect(providers.some(provider => provider.args.includes("resume"))).toBe(true);
     await page.unroute("**/graphql", delay);
     await page.reload();
     await expect(tabs.getByRole("tab", { name: /codex terminal/ })).toHaveCount(1);
+    await expect(tabs.getByRole("tab", { name: "Details", exact: true })).toHaveAttribute("aria-selected", "true");
+    const authoritativeSessions = await graphql(request, TaskTerminalSessionsDocument, { taskId: workItem.id, limit: 25 });
+    expect(authoritativeSessions.terminal_sessions.sessions.filter(row => row.agent_run?.agent === "codex")
+      .map(row => row.agent_run_id)).toEqual([successorRunId]);
     await tabs.getByRole("tab", { name: /codex terminal/ }).getByRole("button", { name: /^Close / }).click();
   });
 
@@ -611,7 +632,13 @@ featureSuite("ticket-workspace-tabs", () => {
     });
     await selectModuleForProfile(request, project.id, empty.id, moduleFolder);
     await openModule(page, empty.name);
-    await expect(page.getByRole("status")).toContainText("0 of 0 stories");
+    if (sprintFilterCounts) {
+      await expect(page.getByRole("status")).toContainText("0 of 0 stories");
+    } else {
+      const buckets = page.getByRole("tree").getByRole("button", { name: /^Collapse / });
+      await expect(buckets.first()).toBeVisible();
+      for (const text of await buckets.allTextContents()) expect(text).toMatch(/\D0$/);
+    }
     await expect(page.getByRole("treeitem", { name: /^T-/ })).toHaveCount(0);
     await expect(page.getByRole("tablist", { name: "Workspace tabs" })).toHaveCount(0);
     await expect(page.getByTestId("dormant-tabs-trigger")).toHaveCount(0);

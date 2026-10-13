@@ -54,3 +54,25 @@ export async function readManagerModule(request: APIRequestContext, projectId: s
   expect(archived).toBeTruthy();
   return archived!;
 }
+
+/** Serve one authoritative status snapshot holding `count` live agents on the module. */
+export async function streamLiveAgents(page: Page, moduleId: string, taskId: string, count: number) {
+  const names = Array.from({ length: count }, (_, index) => `Overflow agent ${index + 1}`);
+  await page.route("**/graphql/subscribe", async (route) => {
+    const request = JSON.parse(route.request().postDataJSON()?.request ?? "{}");
+    if (request.operationName !== "RunStatusStream") return route.fallback();
+    const projectId: string = request.variables.projectId;
+    const now = new Date().toISOString();
+    const runs = names.map((agent) => ({
+      agent_run_id: crypto.randomUUID(), project_id: projectId, task_id: taskId, module_id: moduleId, agent, scope: "task",
+      launch_state: null, launch_model: null, stage_skill_availability: null, started_at: now, state: "working",
+      effective_state: "working", attention_reason: null, updated_at: now, provider_session_id: null, output_sequence: 0, last_output_at: null,
+    }));
+    const frames = [
+      { __typename: "RunStatusSnapshot", project_id: projectId, cursor: 0, at: now, runs, automation_attempts: [] },
+      { __typename: "RunStatusCaughtUp", project_id: projectId, cursor: 0 },
+    ].map((frame) => `data: ${JSON.stringify({ type: "next", payload: { data: { run_status_stream: frame } } })}\n\n`);
+    await route.fulfill({ status: 200, contentType: "text/event-stream", body: frames.join("") });
+  });
+  return names;
+}

@@ -170,25 +170,45 @@ featureSuite("conversations", { isolation: "case" }, () => {
     await page.reload();
     await firstRow.click();
     await expect(firstRow).toContainText("Untitled instant chat");
+    const viewers = page.getByTestId("retained-terminal-viewer");
+    const presentedViewer = viewers.filter({ visible: true });
+    const expectPresentedRun = async (runId: string) => {
+      await expect(presentedViewer).toHaveCount(1);
+      await expect(presentedViewer).toHaveAttribute("data-terminal-run-id", runId);
+      const tabs = page.getByRole("tablist", { name: "Workspace tabs" }).getByRole("tab");
+      await expect(tabs).toHaveCount(1);
+      await expect(tabs).toHaveAttribute("aria-selected", "true");
+    };
+    await expectPresentedRun(first.runId);
+    const firstViewer = await presentedViewer.elementHandle();
+    expect(firstViewer).toBeTruthy();
     await writeFile(join(process.env.TICKETRY_E2E_PROVIDER_DIR!, "title-control.json"), JSON.stringify({ title: "Fixture conversation title" }));
     const second = await observeConversationLaunch(page, () => page.getByRole("treeitem", { name: /^New conversation/ }).click());
-    await expect(page.locator(`[data-terminal-run-id="${second.runId}"]`)).toBeVisible();
+    await expect.poll(() => fixtureConversation(second.runId)).toMatchObject({ runId: second.runId });
+    await expectPresentedRun(second.runId);
+    const secondViewer = await presentedViewer.elementHandle();
+    expect(secondViewer).toBeTruthy();
     await firstRow.click();
     await expect(firstRow).toHaveAttribute("aria-selected", "true");
     await expect(firstRow).toContainText("Fixture conversation title");
-    await expect(page.locator(`[data-terminal-run-id="${first.runId}"]`)).toBeVisible();
+    await expectPresentedRun(first.runId);
     await expect(page.locator(`[data-terminal-run-id="${second.runId}"]`)).toBeHidden();
     await page.locator("[data-conversation-rename]").click();
     await page.getByRole("textbox", { name: "Conversation title", exact: true }).fill("Manual title wins");
     await page.getByRole("textbox", { name: "Conversation title", exact: true }).press("Enter");
     await expect(firstRow).toContainText("Manual title wins");
     await page.locator(`[data-task-id="__instant_run__:${second.runId}"]`).click();
+    await expectPresentedRun(second.runId);
     await firstRow.click();
+    await expectPresentedRun(first.runId);
+    for (const [viewer, runId] of [[firstViewer!, first.runId], [secondViewer!, second.runId]] as const) {
+      expect(await viewer.evaluate((node, id) => node === document.querySelector(`[data-testid="retained-terminal-viewer"][data-terminal-run-id="${id}"]`), runId)).toBe(true);
+    }
     await expect(firstRow).toContainText("Manual title wins");
     await page.reload();
     await expect(firstRow).toContainText("Manual title wins");
     await firstRow.click();
-    await expect(page.locator(`[data-terminal-run-id="${first.runId}"]`)).toBeVisible();
+    await expectPresentedRun(first.runId);
     await expect.poll(() => conversationRows(request, context.project.id, context.module.id)).toEqual(expect.arrayContaining([expect.objectContaining({ agent_run_id: first.runId, user_title: "Manual title wins" })]));
     await releaseConversation(first.runId);
     await releaseConversation(second.runId);

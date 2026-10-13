@@ -10,6 +10,7 @@ mod contract;
 mod error;
 mod exec;
 mod global_mcp;
+mod global_mcp_validation;
 pub use exec::{construct_exec, ExecConstructionRequest};
 mod launch;
 mod profile;
@@ -24,6 +25,9 @@ pub use contract::{provider_contract, Provider, ProviderContract, ProviderMetada
 pub use error::{ProviderError, ProviderErrorCode};
 pub use global_mcp::{
     register_claude_global_mcp, GlobalMcpRegistrationContext, GlobalMcpRegistrationOutcome,
+};
+pub use global_mcp_validation::{
+    validate_claude_global_mcp, validate_codex_global_mcp, GlobalMcpValidationOutcome,
 };
 pub use launch::{
     LaunchConstructionRequest, ProviderLaunch, ProviderLaunchKind, ProviderLaunchMetadata,

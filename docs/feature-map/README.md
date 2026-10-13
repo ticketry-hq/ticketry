@@ -135,18 +135,16 @@ Empty leftover folders are ignored; they do not represent a product area.
 Each purpose-named kebab-case Markdown file has one H1, a one-sentence summary,
 a `Surfaces:` line listing `browser`, `desktop` and/or `manual`, and directly
 after it an `Editions:` line (see [Editions](#editions)), followed by these
-seven required non-empty H2 sections in order. The optional
-**End-to-end suite** H2 belongs directly after **Verifying it** and before
-**Relevant code**; the structural checker accepts it now, and the final
-feature-suite migration gate will require it:
+eight required non-empty H2 sections in order:
 
 1. **Sub-features:** bullets beginning with stable, globally unique kebab-case IDs.
 2. **How to get to it:** production user entry points; name keymap actions and default chords.
 3. **Prerequisites:** state required beyond the baseline above.
 4. **Expected behavior:** applicable success, cancel, error, empty and persistence paths.
 5. **Verifying it:** observable selectors/state, existing automated coverage and narrow commands; identify source-only or absent coverage.
-6. **Relevant code:** repository-relative source paths; prefer folders when the whole folder is relevant.
-7. **Gotchas:** timing, gating, focus, surface limitations and stale references.
+6. **End-to-end suite:** the entry's `Suite:` line and coverage table (see [End-to-end suite contract](#end-to-end-suite-contract)).
+7. **Relevant code:** repository-relative source paths; prefer folders when the whole folder is relevant.
+8. **Gotchas:** timing, gating, focus, surface limitations and stale references.
 
 Every behavior claim must be grounded in source or an existing test. Record
 ungrounded claims as unverified in Gotchas. Put repository-relative source and
@@ -281,16 +279,14 @@ A feature change updates its map entry and its suite together: new or changed
 sub-features, coverage cells and `@case-` cases land in the same change, and
 `--check` reports any mismatch between them.
 
-During migration the drift check is a non-gating report and is not part of
-`bun run --cwd studio test`; existing browser specs remain in place. The
-zero-drift Vitest gate lands with CODING-2720 once every entry has a suite or a
-reasoned exclusion and the legacy specs are retired.
+The drift check gates CI: `studio/src/test/featureSuiteContract.test.ts`
+asserts zero violations on the real map and suites, so `bun run --cwd studio
+test` fails on any drift.
 
 ## Non-feature browser specs
 
-Browser specs outside `features/` must be listed here with a reason. The final
-migration gate enforces this table; other existing specs are expected drift
-until migration completes.
+Browser specs outside `features/` must be listed here with a reason; the drift
+check rejects any other spec outside `features/`.
 
 | Spec | Reason |
 | --- | --- |

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { getModules, getWorkItem } from "../support";
 import { featureSuite } from "./featureSuite";
-import { managerFixture, refuseNext, visitManager, readManagerModule } from "../module-manager-support";
+import { managerFixture, refuseNext, visitManager, readManagerModule, streamLiveAgents } from "../module-manager-support";
 
 featureSuite("module-manager", { isolation: "case" }, () => {
   test("creates, switches, and searches the visible module workspace", { tag: "@case-manager-workspace" }, async ({ page, request }) => {
@@ -281,6 +281,36 @@ featureSuite("module-manager", { isolation: "case" }, () => {
       await manager.getByRole("button", { name: `Expand ${fixture.second.name} stories`, exact: true }).click();
       await expect(manager.locator(`[data-module-manager-stories="${fixture.second.id}"]`)).toContainText("No top-level stories");
       await expect(manager.getByRole("region", { name: "Hidden", exact: true })).toContainText("No modules");
+
+      // A fresh page has no cached active collection, so the manager's own project-open read is the only source.
+      const activeRefusal = await refuseNext(page, "WorkTrackerProjectOpen", true);
+      const archiveAgain = await refuseNext(page, "ModuleManagerArchivedModules", true);
+      await page.goto("/");
+      await page.getByRole("button", { name: "Open Module Manager", exact: true }).click();
+      await expect(manager).toBeVisible();
+      const retryActive = manager.getByRole("button", { name: "Retry active modules", exact: true });
+      const activeAlert = manager.getByRole("alert").filter({ has: page.getByRole("button", { name: "Retry active modules", exact: true }) });
+      const inspectFirst = manager.getByRole("button", { name: `Inspect ${fixture.first.name}`, exact: true });
+      await expect(activeAlert).toContainText("Injected WorkTrackerProjectOpen refusal");
+      for (const group of ["Open", "Hidden"]) {
+        const region = manager.getByRole("region", { name: group, exact: true });
+        await expect(region).toContainText("Active modules unavailable");
+        await expect(region).not.toContainText("No modules");
+      }
+      await expect(manager.getByRole("status").filter({ hasText: "Loading module eligibility" })).toHaveCount(0);
+      await expect(inspectFirst).toHaveCount(0);
+      // Archived recovery succeeds on its own and does not stand in for the active collection read.
+      await activeRefusal();
+      await archiveAgain();
+      await manager.getByRole("button", { name: "Retry archived modules", exact: true }).click();
+      await expect(manager.getByRole("button", { name: "Retry archived modules", exact: true })).toHaveCount(0);
+      await expect(retryActive).toBeVisible();
+      await expect(inspectFirst).toHaveCount(0);
+      await retryActive.click();
+      await expect(activeAlert).toHaveCount(0);
+      await expect(inspectFirst).toBeVisible();
+      await expect(manager.getByRole("button", { name: `Inspect ${fixture.second.name}`, exact: true })).toBeVisible();
+      await expect(manager.getByRole("region", { name: "Open", exact: true })).not.toContainText("Active modules unavailable");
     } finally { await fixture.cleanup(); }
   });
 
@@ -300,6 +330,36 @@ featureSuite("module-manager", { isolation: "case" }, () => {
       await page.keyboard.press("Escape");
       await expect(manager).toHaveCount(0);
       await expect(page.getByRole("tab", { name: fixture.first.name, exact: true })).toHaveAttribute("aria-selected", "true");
+    } finally { await fixture.cleanup(); }
+  });
+
+  test("scrolls long details to the last agent and bottom recovery in short wide and narrow windows", { tag: "@case-manager-detail-overflow" }, async ({ page, request }) => {
+    const fixture = await managerFixture(request, "overflow");
+    try {
+      const agents = await streamLiveAgents(page, fixture.first.id, fixture.story.id, 30);
+      for (const viewport of [{ width: 1100, height: 520 }, { width: 700, height: 520 }]) {
+        await page.setViewportSize(viewport);
+        const metadataRefusal = await refuseNext(page, "ModuleManagerInspectionStories", true);
+        const manager = await visitManager(page, fixture.first.name);
+        await manager.getByRole("button", { name: `Inspect ${fixture.first.name}`, exact: true }).click();
+        const details = manager.getByRole("region", { name: `Module details: ${fixture.first.name}`, exact: true });
+        const lastAgent = details.getByText(agents.at(-1)!, { exact: true });
+        const retry = details.getByRole("button", { name: "Retry module details", exact: true });
+        await expect(details.getByText(/^Overflow agent \d+$/)).toHaveCount(agents.length);
+        await expect(retry).toBeVisible();
+        const bounds = (await details.boundingBox())!;
+        expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewport.height);
+        for (const control of [lastAgent, retry]) {
+          await control.scrollIntoViewIfNeeded();
+          await expect(control).toBeInViewport();
+          const box = (await control.boundingBox())!;
+          expect(box.y + box.height).toBeLessThanOrEqual(bounds.y + bounds.height);
+        }
+        await metadataRefusal();
+        await retry.click();
+        await expect(retry).toHaveCount(0);
+        await expect(lastAgent).toBeAttached();
+      }
     } finally { await fixture.cleanup(); }
   });
   test("opens empty-workspace recovery and restores an explicitly hidden module", { tag: "@case-manager-empty-entry" }, async ({ page, request }) => {

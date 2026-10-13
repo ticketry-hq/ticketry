@@ -44,10 +44,12 @@ export async function assertTaskLaunch(page: Page, request: APIRequestContext, t
   await expect.poll(async () => (await graphql(request, TaskTerminalSessionsDocument, { taskId, limit: 25 })).terminal_sessions.sessions.length).toBeGreaterThan(0);
   const session = (await graphql(request, TaskTerminalSessionsDocument, { taskId, limit: 25 })).terminal_sessions.sessions[0]!;
   expect(session.agent_run?.agent).toBe("codex");
-  await completeFixture(session.agent_run_id);
+  // The task read lists live sessions only, so prove the reload round-trip
+  // before the provider exits and its session is terminated.
   await page.reload();
   await expect(page.getByTestId("module-workspace-region")).toBeVisible();
   expect((await graphql(request, TaskTerminalSessionsDocument, { taskId, limit: 25 })).terminal_sessions.sessions.map(row => row.agent_run_id)).toContain(session.agent_run_id);
+  await completeFixture(session.agent_run_id);
 }
 
 

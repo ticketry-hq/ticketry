@@ -64,8 +64,9 @@ function TasksPaneContent() {
   const selectedRowId = useSelectedPlanningRowId();
   const selectedModuleId = useClientStore((s) => s.selectedModuleId);
   const states = useCachedStates(selectedProjectId);
-  const workflowMissing =
-    useProjectWorkflowPresence(selectedProjectId) === "missing";
+  const presence = useProjectWorkflowPresence(selectedProjectId);
+  const workflowMissing = presence.workflow === "missing";
+  const storyCaptureMissing = presence.storyCapture === "missing";
   const toggleExpanded = useClientStore((s) => s.toggleExpanded);
   const collapsedStateIds = useClientStore((s) => s.collapsedStateIds);
   const toggleStateCollapsed = useClientStore((s) => s.toggleStateCollapsed);
@@ -161,7 +162,7 @@ function TasksPaneContent() {
     <PaneShell pane="tasks">
       <StoriesSearchInput />
       <StorySprintFilter matchingRootCount={matchingRootCount} totalRootCount={totalRootCount} storiesLoading={loadingTasks} />
-      <IdeaEntry unavailableReason={workflowMissing ? NO_WORKFLOW_MESSAGE : null} />
+      <IdeaEntry unavailableReason={storyCaptureMissing ? NO_WORKFLOW_MESSAGE : null} />
       {workflowMissing ? (
         <NoWorkflowNotice />
       ) : noStoryMatches ? (

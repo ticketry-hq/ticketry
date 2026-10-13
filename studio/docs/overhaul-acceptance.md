@@ -694,7 +694,7 @@ named gate before the full Studio suite, typecheck, and build.
 | 685 | Repairs an existing remembered terminal when authoritative resumability makes it ineligible. |
 | 686 | Waits for the authoritative live snapshot before restoring a delayed remembered projection. |
 | 687 | Keeps explicit conversation entry ahead of delayed remembered terminal resolution. |
-| 688 | Follows a newer conversation within the same bucket when the older read finishes later. |
+| 688 | Converges the selected tab and presented retained viewer on a newer same-bucket conversation after delayed projection and an older read, retaining both viewer identities on return. |
 | 689 | Rejects a durable remembered terminal belonging to another workspace and repairs its target. |
 | 690 | Preserves remembered terminal intent after an ended-run read error. |
 | 691 | Ignores an old run read and projection after switching from A to B. |
@@ -741,7 +741,7 @@ named gate before the full Studio suite, typecheck, and build.
 | 732 | Drops delayed native ownership focus after Cmd+Esc disengages the still-presented terminal. |
 | 733 | Protects a newly focused editor from delayed native input ownership completion. |
 | 734 | Drops stale first-press fallback focus when native failure arrives after Cmd+Esc. |
-| 735 | Restores authorized full-sidebar native and fallback input after conversation configuration returns the same retained workspace. |
+| 735 | Restores authorized full-sidebar native and fallback input on return and follows same-bucket conversation selection, retaining both viewers and requiring Enter to engage navigation input. |
 | 736 | Actual bootstrap preserves the remembered document until rendered workspace hydration restores its authoritative path without engaging content. |
 | 737 | A successfully created epic remains selected while graph refresh still lacks its identity, then converges without another creation. |
 | 738 | Inactive epic closure preserves focus; tab closure and Done share next, previous and final Add epic focus. |
@@ -829,6 +829,7 @@ named gate before the full Studio suite, typecheck, and build.
 | 820 | A late historical run read preserves an already visible persisted Stage skill warning on the acknowledged terminal. |
 | 821 | A compact launch run ID reads its public GraphQL UUID warning without losing the terminal lifecycle presentation. |
 | 822 | Keeps the Name editor focused after its single-click entry engages the Details surface. |
+| 823 | The Conversations heading counts a completed conversation that is resumable after reload as **1 ended today**. |
 | 824 | Keeps a Details control focused when a modal it opened closes over the engaged surface. |
 | 825 | Retrying a modal chunk whose failed import the browser keeps cached requests a fresh chunk URL and opens the requested dialog without a page reload. |
 | 826 | The production native AppKit host keeps marked/consumed IME keys out of the real libghostty PTY while ordinary Shift+Enter remains ESC CR, Enter remains CR, Ctrl/Alt/Cmd retain their behavior and UTF-8 composition commits exactly once. |
@@ -846,7 +847,33 @@ named gate before the full Studio suite, typecheck, and build.
 | 838 | The keyboard live-terminal cycle leaves an agent terminal that owns typing for the next ticket's live terminal. |
 | 839 | The keyboard live-terminal cycle presents the target ticket's agent terminal even when that ticket last remembered Details. |
 | 840 | Cold Settings reads the real provider catalog rather than a store-initialized empty one, reports a failed read and recovers on reopen without changing the saved default. |
+| 841 | OFF Module Manager shows only Open, Hidden and Archived groups, and its archive confirmation is sprint-free and cancels without a write. |
+| 842 | OFF module creation completes folder setup and selection when hidden sprint intent changes during the create. |
+| 843 | OFF module creation preserves retained hidden sprint intent. |
 | 844 | Keeps a hydrated remembered document selected and focused in its retained frame when a retained workspace is covered by configuration and returns. |
+| 845 | The first case-only Stage-skill addition saves installed spelling and reopens without a repair edit; Required skills retain catalog spelling and Recheck stays read-only. |
+| 846 | An edit before the old check completes resolves the edited list, serializes a following prompt save, retains missing names and ignores late stale observations. |
+| 847 | OFF explicit run reveal completes when hidden sprint intent changes during the run module's cold read, selecting its Story and retained terminal session. |
+| 848 | OFF explicit run reveal restores a hidden tab and completes when hidden sprint intent changes during that write, keeping run and terminal identity. |
+| 849 | Same-bucket public run focus preserves selection, focus and its remembered exact run after an older resume completes and after navigation away and back; the legitimate successor remains retained. |
+| 850 | Same-bucket public run focus defeats deferred launch remembering/focus through durable rekey and navigation away and back, retaining exact explicit and launched run/viewer identities. |
+| 851 | A failed active module read in Module Manager shows its error and **Retry active modules** instead of loading or empty groups; archive and eligibility Retry do not re-read it, and its Retry recovers the project's modules. |
+| 852 | A project's active module Retry that fails after switching to another uncached project never reaches that project, and the first project reads afresh on return. |
+| 853 | Settings installs global MCP after onboarding skipped it, shows immediate progress and provider outcomes, and reopens onto accepted intent after clearing Apollo and reading the persisted GraphQL setting. |
+| 854 | Settings shows partial provider failure with lock guidance, then retries registration and reports unchanged and registered provider outcomes. |
+| 855 | Browser development persists global MCP acceptance while explicitly reporting both providers skipped; reopening reads accepted intent without claiming registration. |
+| 856 | Settings retries failed setup reads and saves, reports safe installer failure guidance, and explains preserved foreign entries and missing providers after retry. |
+| 857 | Settings separates registration from per-provider live checking, shows mixed heartbeat outcomes, and reruns configured connections without reinstalling. |
+| 858 | Settings reports failed connection checks without exposing provider output, shows per-provider failure, and recovers through the same rerun action. |
+| 859 | Browser development explicitly skips each provider's connection check through Settings rerun without rewriting accepted setup intent or claiming connectivity. |
+| 860 | Accepted onboarding persists intent and reaches the tour while the desktop MCP registration and heartbeat attempt is pending. |
+| 861 | Reconnect catch-up retries a failed external sprint refresh and repairs the visible Sprints order without another fact or manual reload. |
+| 862 | Reconnect catch-up repairs a failed graph refresh while Sprints is closed, so reopening its retained cache shows the committed order. |
+| 863 | An authoritative reset cancels old sprint refresh debt; a late failure cannot restore it, and subsequent sprint facts still converge. |
+| 864 | An out-of-order sprint start fact updates visible lifecycle controls and planned choices to the committed sequence. |
+| 865 | An out-of-order sprint start fact repairs retained lifecycle controls and planned choices before reopening the cached workspace. |
+| 866 | The ended-today count reports a conversation once when both the ended-run and resumable-session reads return it. |
+| 867 | Conversations that ended before today's window are left out of the ended-today count. |
 
 
 Each executable case carries one stable `[overhaul-NN]` marker. The gate has a
@@ -914,14 +941,12 @@ desktop session or a real external coding-agent run.
 
 `bun run --cwd studio test:e2e:overhaul` starts the browser
 development stack with a temporary SQLite profile and drives Chromium through
-the visible Studio UI. The Playwright cases live in `studio/e2e/overhaul.spec.ts`.
-The temporary profile and its tmux socket are removed when the run exits.
-
-Cases that require a real coding-agent process, a tmux session killed from
-outside Studio, or repository-backed documents remain explicitly skipped in
-the web suite. They must not be counted as automated until the harness has safe
-fixture support for those boundaries; their existing Vitest cases are not a
-substitute for running-application verification.
+the visible Studio UI. Its `[overhaul-web-NN]` cases now live in the feature
+suites under `studio/e2e/features/` (CODING-2720 retired `overhaul.spec.ts`);
+the script selects them by title prefix. The temporary profile and its tmux
+socket are removed when the run exits. Feature evidence comes from
+`bun run --cwd studio test:e2e:feature <feature-id>`, not from this script; see
+[`docs/feature-map/README.md`](../../docs/feature-map/README.md).
 
 ## Stage skill availability (CODING-2722, 2026-10-10)
 

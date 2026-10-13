@@ -40,7 +40,6 @@ featureSuite("review-findings", () => {
     fixture.project = (await getProjects(request)).find(row => row.slug === "CDN")!;
     const catalog = await getWorkflowCatalog(request, fixture.project.id);
     const moduleType = catalog.issue_types.nodes.find(row => row.name === "Module")!;
-    const storyType = catalog.issue_types.nodes.find(row => row.name === "Story")!;
     const module = await createModule(request, fixture.project.id, { name: names.module, issue_type_id: moduleType.id });
     fixture.module = module;
     await selectModuleForProfile(request, fixture.project.id, module.id, fixture.folder);
@@ -54,6 +53,51 @@ featureSuite("review-findings", () => {
     });
   });
   test.afterAll(async () => { if (fixture.folder) await rm(fixture.folder, { recursive: true, force: true }); });
+  test("gates the panel and counts only direct Implementation children", { tag: "@case-review-findings-scope" }, async ({ page, request }) => {
+    const catalog = await getWorkflowCatalog(request, fixture.project.id);
+    await openModule(page, names.module);
+    await openWorkItem(page, names.parent);
+    for (const state of ["Grill", "Spec", "Tickets", "Implement", "Review"]) await selectState(page, state);
+    await expect(page.getByTestId("findings-panel")).toHaveCount(0);
+    const other = await createWorkItem(request, fixture.project.id, {
+      name: "Non-finding Story child", parent_id: fixture.parent.id,
+      issue_type_id: catalog.issue_types.nodes.find(row => row.name === "Story")!.id,
+    });
+    await createWorkItem(request, fixture.project.id, {
+      name: "Nested Implementation excluded", parent_id: other.id,
+      issue_type_id: catalog.issue_types.nodes.find(row => row.name === "Implementation")!.id,
+    });
+    await page.reload();
+    await expect(page.getByTestId("child-issues")).toContainText(other.name);
+    await expect(page.getByTestId("findings-panel")).toHaveCount(0);
+    for (const name of ["Direct finding one", "Direct finding two"]) {
+      await callMcpTool("create_review_finding", {
+        project_id: fixture.project.id, parent_id: fixture.parent.id, name,
+        path: "studio/src/features/work-items/findingLocation.ts", line_start: 1, line_end: 1,
+      });
+    }
+    const panel = page.getByTestId("findings-panel");
+    await expect(panel.getByTestId("finding-row")).toHaveCount(2);
+    await expect(panel.getByTestId("findings-queued-count")).toHaveText("2 fixes queued");
+    await expect(panel).not.toContainText("Non-finding Story child");
+    await expect(panel).not.toContainText("Nested Implementation excluded");
+    await panel.getByTestId("finding-row").filter({ hasText: "Direct finding one" }).getByTestId("finding-cancel").click();
+    await expect(panel.getByTestId("findings-queued-count")).toHaveText("1 fix queued");
+    await panel.getByTestId("finding-row").filter({ hasText: "Direct finding two" }).getByRole("button").first().click();
+    await expect(page.getByTestId("issue-name")).toContainText("Direct finding two");
+    await expect(page.getByTestId("findings-panel")).toHaveCount(0);
+    await selectState(page, "Review");
+    await expect(page.getByTestId("findings-panel")).toHaveCount(0);
+    await selectState(page, "Done");
+    await openWorkItem(page, names.parent);
+    await expect(panel.getByTestId("findings-queued-count")).toHaveText("0 fixes queued");
+    await expect(panel.getByTestId("finding-cancel")).toHaveCount(0);
+    await expect(panel.getByTestId("finding-state")).toHaveText(["Cancelled", "Done"]);
+    await page.reload();
+    await expect(panel.getByTestId("finding-row")).toHaveCount(2);
+    await expect(panel.getByTestId("finding-state")).toHaveText(["Cancelled", "Done"]);
+    await expect(panel.getByTestId("findings-queued-count")).toHaveText("0 fixes queued");
+  });
   test("rejects malformed and out-of-phase MCP review findings without creating children", { tag: "@case-review-findings-refusal" }, async ({
     page,
   }) => {

@@ -1,4 +1,5 @@
 import { installWorkspaceViewerTransport } from "./renderedTaskWorkspaceTerminalFixture";
+import { invoke } from "@tauri-apps/api/core";
 import { act } from "@testing-library/react";
 import { vi } from "vitest";
 import { TaskWorkspace } from "../features/task-workspace";
@@ -19,6 +20,14 @@ export function deferred<T>() {
 
 export function terminalIntentFixture() {
   installWorkspaceViewerTransport();
+  const transport = vi.mocked(invoke).getMockImplementation()!;
+  vi.mocked(invoke).mockImplementation(async (command, args) => {
+    if (command === "viewer_attach") {
+      const runId = (args as { runId: string }).runId;
+      return { viewerHandle: `session-${runId}`, runId, lifecycle: "attached" } as never;
+    }
+    return transport(command, args);
+  });
   const ended = vi.fn<(task: string) => Promise<WorkItemEndedRunFixture[]>>().mockResolvedValue([]);
   const resumable = vi.fn<(task: string) => Promise<ResumableTerminalSession[]>>().mockResolvedValue([]);
   const terminalReads = terminalSessionReadExecutor({

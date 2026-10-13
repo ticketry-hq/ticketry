@@ -23,6 +23,14 @@ export const performanceResultsRoot = path.join(
   "performance",
 );
 export const runLockPath = path.join(performanceResultsRoot, "run.lock");
+/**
+ * Edition, build time and embedded preparation of the desktop profiling host.
+ * Kept outside `dist-performance`, which Tauri embeds as frontend assets.
+ */
+export const desktopBuildRecordPath = path.join(
+  performanceResultsRoot,
+  "desktop-build.json",
+);
 
 export function runDirectory(runIdentifier) {
   return path.join(performanceResultsRoot, runIdentifier);

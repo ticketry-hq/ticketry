@@ -25,7 +25,7 @@ export function ModuleManagerDetail({ entry, folder, onBack, loading = false }: 
   const backRef = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (onBack) backRef.current?.focus(); }, [!!onBack, module.id]);
   return <section role="region" aria-label={"Module details: " + module.name}
-    className="min-h-0 min-w-0 overflow-y-auto overflow-x-hidden p-5 text-xs">
+    className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-5 text-xs">
     {onBack ? <button ref={backRef} type="button" onClick={onBack} className="mb-4 px-2 py-1 text-text-muted hover:bg-pane-title focus-visible:outline focus-visible:outline-focus-accent">Back to modules</button> : null}
     <header className="mb-5 min-w-0">
       <p className="font-mono text-text-muted">{module.key}</p>

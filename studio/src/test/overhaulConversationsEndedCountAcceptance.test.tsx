@@ -126,7 +126,7 @@ describe("overhaul acceptance — Conversations ended-today count", () => {
     ).toBeInTheDocument();
   });
 
-  it("[overhaul-823] counts one conversation once when both reads report it", async () => {
+  it("[overhaul-866] counts one conversation once when both reads report it", async () => {
     const reattachable: WorkItemEndedRunFixture = {
       agent_run_id: "instant-run-1",
       agent: "claude",
@@ -149,7 +149,7 @@ describe("overhaul acceptance — Conversations ended-today count", () => {
     ).toBeInTheDocument();
   });
 
-  it("[overhaul-823] leaves out conversations that ended before today's window", async () => {
+  it("[overhaul-867] leaves out conversations that ended before today's window", async () => {
     const old = completedConversation("instant-run-1", hoursAgo(25));
     let resumableRead = false;
     installReads({

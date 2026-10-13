@@ -1,12 +1,13 @@
 import { useEffect, useRef } from "react";
 import type { TaskWorkspaceTabIdentity } from "./useTaskWorkspaceTabNavigation";
 
-/** Full-sidebar return restores the current terminal without a shell RAF. */
+/** Full-sidebar conversation entry and return focus the current terminal. */
 export function useWorkspacePresentationReturnFocus({
-  enabled, focusAuthorized, activeTab, requestTerminalFocus,
+  enabled, focusAuthorized, conversationEntry, activeTab, requestTerminalFocus,
 }: {
   enabled: boolean;
   focusAuthorized: boolean;
+  conversationEntry: boolean;
   activeTab: TaskWorkspaceTabIdentity;
   requestTerminalFocus: (tab: TaskWorkspaceTabIdentity) => void;
 }) {
@@ -14,10 +15,10 @@ export function useWorkspacePresentationReturnFocus({
   useEffect(() => {
     const returned = focusAuthorized && !wasAuthorizedRef.current;
     wasAuthorizedRef.current = focusAuthorized;
-    if (!returned || !enabled || activeTab.kind !== "terminal") return;
+    if ((!returned && !conversationEntry) || !enabled || !focusAuthorized || activeTab.kind !== "terminal") return;
     // The request binds this current target to its entry/intent before the
     // terminal adapter waits for reveal or native input ownership.
     requestTerminalFocus(activeTab);
   }, [activeTab.kind, activeTab.kind === "terminal" ? activeTab.id : null,
-    enabled, focusAuthorized, requestTerminalFocus]);
+    enabled, focusAuthorized, conversationEntry, requestTerminalFocus]);
 }

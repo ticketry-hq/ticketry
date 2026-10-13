@@ -46,14 +46,16 @@ describe("native libghostty shipping contract", () => {
   it("prepares the pinned library before every desktop and release build", async () => {
     const studioPackage = await json("../../package.json");
 
+    // CODING-2933 — each hook refuses an invalid TICKETRY_EDITION before the
+    // preparation can download toolchains or compile.
     expect(studioPackage.scripts).toMatchObject({
       "libghostty:prepare": "sh scripts/prepare-libghostty.sh",
-      "predesktop:build": "bun run libghostty:prepare",
-      "predesktop:dev": "bun run libghostty:prepare",
-      "prerelease:build": "bun run libghostty:prepare",
+      "predesktop:build": "node scripts/edition-preflight.mjs && bun run libghostty:prepare",
+      "predesktop:dev": "node scripts/edition-preflight.mjs && bun run libghostty:prepare",
+      "prerelease:build": "node scripts/edition-preflight.mjs && bun run libghostty:prepare",
       // Every `bun run tauri -- build` path, including the packaged update
       // build, prepares the pinned library before cargo links it.
-      pretauri: "bun run libghostty:prepare",
+      pretauri: "node scripts/edition-preflight.mjs && bun run libghostty:prepare",
     });
     // CODING-1487 — the retired WASM renderer left no preparation step behind,
     // so a fresh clone can build the desktop app and the web bundle without

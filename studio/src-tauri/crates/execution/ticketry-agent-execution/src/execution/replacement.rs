@@ -21,8 +21,9 @@ pub(super) async fn end_live_agents(
     cleanup: &TerminalCleanupService,
     decision: &LaunchPolicyDecision,
     automation_attempt_id: Option<&str>,
+    destination_run_id: &str,
 ) -> Result<(), String> {
-    if let Err(error) = end_previous_agents(database, cleanup, decision).await {
+    if let Err(error) = end_previous_agents(database, cleanup, decision, destination_run_id).await {
         mark_delivered(database, &decision.decision_id)
             .await
             .map_err(|error| error.code().to_owned())?;
@@ -42,12 +43,19 @@ async fn end_previous_agents(
     database: &DatabaseConnection,
     cleanup: &TerminalCleanupService,
     decision: &LaunchPolicyDecision,
+    destination_run_id: &str,
 ) -> Result<(), String> {
     let replacement_id = format!("replacement:{}", decision.task_id);
     for session in replacement_sessions(database, &decision.task_id)
         .await
         .map_err(|error| error.to_string())?
     {
+        // A reconciler may have read this decision before another caller
+        // delivered it. Its destination is the same launch, never a previous
+        // agent to replace.
+        if session.agent_run_id == destination_run_id {
+            continue;
+        }
         cleanup
             .cleanup(
                 &session.agent_run_id,

@@ -1,10 +1,11 @@
 import { test, expect } from "../planning-module-test";
 import { cardNamed, createSprint, graph, moduleFixture, openSprint, selectEpic, stateFixture, storyNamed, storyRow } from "../planning-module-support";
 import { addGoal, reopenSprints, sprintState, sprintThroughUi } from "../sprint-planning-support";
-import { getWorkItem, graphql } from "../support";
+import { getWorkItem, getWorkspace, graphql } from "../support";
 import { PlanWorkItemDocument } from "../../src/features/work-items/generated/workItems.documents";
 
 import { goals } from "../sprint-planning-support";
+import { callMcpTool } from "../work-items-migration-support";
 import { featureSuite } from "./featureSuite";
 
 featureSuite("sprint-lifecycle-and-goals", { test, isolation: "case" }, () => {
@@ -258,6 +259,112 @@ test("planned sprint reorder persists and completion failure keeps membership re
   await expect(dialog).toHaveCount(0);
   await expect.poll(async () => (await sprintState(request, first.id))?.status).toBe("completed");
   expect((await storyNamed(request, fixture.projectId, story.name))?.sprintId).toBe(second.id);
+});
+
+test("starting a later sprint updates another visible and inactive Plan plus MCP discovery", { tag: "@case-sprint-out-of-order-start" }, async ({ page, browser, request }) => {
+  const project = await getWorkspace(request);
+  await page.goto("/");
+  await page.getByTestId("workspace-tab-plan").click();
+  const first = await createSprint(page, "Sequence first");
+  const later = await createSprint(page, "Sequence later");
+  const third = await createSprint(page, "Sequence third");
+  // Independent Studio instances have their own caches and subscription pools.
+  const visibleContext = await browser.newContext({ baseURL: page.url() });
+  const retainedContext = await browser.newContext({ baseURL: page.url() });
+  const visible = await visibleContext.newPage();
+  const retained = await retainedContext.newPage();
+  for (const observer of [visible, retained]) {
+    await observer.routeWebSocket((url) => url.pathname === "/" && url.searchParams.has("token"), () => {});
+    await observer.goto("/");
+    await observer.getByTestId("workspace-tab-plan").click();
+    await expect(observer.getByTestId("plan-sprint").or(observer.getByTestId("sprints-list"))).toBeVisible();
+    const back = observer.getByRole("button", { name: "Back to sprints" });
+    if (await back.count()) await back.click();
+    await expect(observer.getByTestId("sprints-list").locator('[data-testid^="sprint-card-"] h2'))
+      .toHaveText(["Sequence first", "Sequence later", "Sequence third"]);
+  }
+  await retained.keyboard.press("Escape");
+  await expect(retained.getByTestId("workspace-tab-plan")).toHaveAttribute("aria-selected", "false");
+  await expect(retained.getByTestId("sprints-list")).toHaveCount(0);
+  await later.card.getByRole("button", { name: "Start", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Start sprint", exact: true }).click();
+  await expect.poll(async () => (await graph(request, project.id)).sprints.nodes.map((row) => ({ id: row.id, status: row.status })))
+    .toEqual([{ id: later.id, status: "active" }, { id: first.id, status: "planned" }, { id: third.id, status: "planned" }]);
+  expect(await callMcpTool("list_sprints", { project_id: project.id })).toEqual({ sprints: [
+    { id: later.id, name: "Sequence later", status: "active", is_current: true, is_next: false },
+    { id: first.id, name: "Sequence first", status: "planned", is_current: false, is_next: true },
+    { id: third.id, name: "Sequence third", status: "planned", is_current: false, is_next: false },
+  ] });
+  await expect(cardNamed(visible, "Sequence later").getByRole("button", { name: "Complete", exact: true })).toBeVisible();
+  await expect(visible.getByTestId("sprints-list").locator('[data-testid^="sprint-card-"] h2'))
+    .toHaveText(["Sequence later", "Sequence first", "Sequence third"]);
+  await expect(cardNamed(visible, "Sequence first").getByRole("button", { name: "Start", exact: true })).toBeDisabled();
+  await retained.getByTestId("workspace-tab-plan").click();
+  const back = retained.getByRole("button", { name: "Back to sprints" });
+  if (await back.count()) await back.click();
+  await expect(retained.getByTestId("sprints-list").locator('[data-testid^="sprint-card-"] h2'))
+    .toHaveText(["Sequence later", "Sequence first", "Sequence third"]);
+  await expect(cardNamed(retained, "Sequence later").getByRole("button", { name: "Complete", exact: true })).toBeVisible();
+  await visibleContext.close();
+  await retainedContext.close();
+});
+
+test("failed external sprint refresh retries on reconnect without another sprint change", { tag: "@case-sprint-reconnect-recovery" }, async ({ page, context, request }) => {
+  const project = await getWorkspace(request);
+  await page.goto("/");
+  await page.getByTestId("workspace-tab-plan").click();
+  await expect(page.getByTestId("sprints-list")).toBeVisible();
+  const first = await createSprint(page, "Reconnect first");
+  const second = await createSprint(page, "Reconnect second");
+  const other = await context.newPage();
+  await other.routeWebSocket((url) => url.pathname === "/" && url.searchParams.has("token"), () => {});
+  await other.goto("/");
+  await other.getByTestId("workspace-tab-plan").click();
+  await expect(other.getByTestId("plan-sprint").or(other.getByTestId("sprints-list"))).toBeVisible();
+  if (await other.getByRole("button", { name: "Back to sprints" }).count()) await other.getByRole("button", { name: "Back to sprints" }).click();
+  await expect(cardNamed(other, "Reconnect second")).toBeVisible();
+  let caughtUpGeneration = 0;
+  page.on("console", async (message) => {
+    if (message.args()[0] && await message.args()[0].jsonValue() === "[launch-discovery]") {
+      const record = await message.args()[1]?.jsonValue();
+      if (record?.event === "caught-up") caughtUpGeneration = record.connectionGeneration;
+    }
+  });
+  // Start observing after both creates: only the external reorder can owe a refresh.
+  await reopenSprints(page);
+  await expect.poll(() => caughtUpGeneration).toBeGreaterThan(0);
+  const generationBeforeReconnect = caughtUpGeneration;
+  const cards = page.getByTestId("sprints-list").locator('[data-testid^="sprint-card-"] h2');
+  await expect(cards).toHaveText(["Reconnect first", "Reconnect second"]);
+  let failedReads = 0;
+  await page.route("**/graphql", async (route) => {
+    if (route.request().postDataJSON()?.operationName === "PlanningGraph" && failedReads === 0) {
+      failedReads++;
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ errors: [{ message: "Injected sprint refresh failure" }] }) });
+    }
+    return route.continue();
+  });
+  const failedRefresh = page.waitForResponse((response) => response.url().endsWith("/graphql") && response.request().postDataJSON()?.operationName === "PlanningGraph");
+  await cardNamed(other, "Reconnect second").getByRole("button", { name: "Move sprint earlier", exact: true }).click();
+  const response = await failedRefresh;
+  expect(await response.json()).toMatchObject({ errors: [{ message: "Injected sprint refresh failure" }] });
+  await response.finished();
+  const authoritativeOrder = async () => (await graph(request, project.id)).sprints.nodes.map((row) => row.id);
+  await expect.poll(authoritativeOrder).toEqual([second.id, first.id]);
+  await expect(cards).toHaveText(["Reconnect first", "Reconnect second"]);
+  const reconnect = page.waitForRequest((request) => {
+    if (!request.url().endsWith("/graphql/subscribe")) return false;
+    return JSON.parse(request.postDataJSON().request).operationName === "RunStatusStream";
+  });
+  await context.setOffline(true);
+  await context.setOffline(false);
+  const resumed = JSON.parse((await reconnect).postDataJSON().request);
+  expect(resumed.variables.afterCursor).toBeGreaterThan(0);
+  await expect.poll(() => caughtUpGeneration).toBeGreaterThan(generationBeforeReconnect);
+  await expect(cards).toHaveText(["Reconnect second", "Reconnect first"]);
+  expect(failedReads).toBe(1);
+  expect(await authoritativeOrder()).toEqual([second.id, first.id]);
+  await other.close();
 });
 
 test("empty sprint collection creation cancels and recovers a failed collection read", { tag: "@case-sprint-collection-recovery" }, async ({ page, request }) => {

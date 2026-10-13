@@ -15,7 +15,11 @@ use ticketry_runs::{AttemptOutcome, DeliveryMode, RunsServices};
 use ticketry_terminal::{TerminalCleanupService, TerminalLaunchService};
 use ticketry_work_management::{mark_delivered, CallerScope, LaunchPolicyDecision};
 
-use super::{handoff, replacement};
+use super::{
+    handoff,
+    launch_delivery_failure::{log_failure, DeliveryFailure},
+    replacement,
+};
 
 /// Prepare one durable policy decision through the Rust Terminal owner, then
 /// mark it delivered before attempting the recoverable external effect.
@@ -30,6 +34,7 @@ pub async fn execute(
         execute_traced(database, service, cleanup, decision),
     )
     .await
+    .map_err(|error| log_failure(decision, error))
 }
 
 async fn execute_traced(
@@ -37,7 +42,7 @@ async fn execute_traced(
     service: &TerminalLaunchService,
     cleanup: &TerminalCleanupService,
     decision: &LaunchPolicyDecision,
-) -> Result<ticketry_entities::session::Model, String> {
+) -> Result<ticketry_entities::session::Model, DeliveryFailure> {
     if let Some(attempt) = ticketry_diagnostics::current() {
         attempt.note(|facts| {
             facts.work_item_id = Some(decision.task_id.clone());
@@ -152,7 +157,9 @@ async fn execute_traced(
             )
             .await?;
             delivered?;
-            return session_of(database, &live.agent_run_id).await;
+            return session_of(database, &live.agent_run_id)
+                .await
+                .map_err(Into::into);
         }
     }
     let accepted = service
@@ -161,12 +168,13 @@ async fn execute_traced(
             decision.state_name.clone(),
         )
         .await
-        .map_err(|error| error.code_str().to_owned())?;
+        .map_err(DeliveryFailure::from)?;
     replacement::end_live_agents(
         database,
         cleanup,
         decision,
         automation_attempt_id.as_deref(),
+        &accepted.agent_run_id,
     )
     .await?;
     mark_delivered(database, &decision.decision_id)
@@ -175,7 +183,7 @@ async fn execute_traced(
     let session = service
         .execute_accepted(accepted)
         .await
-        .map_err(|error| error.code_str().to_owned())?;
+        .map_err(DeliveryFailure::from)?;
     record_delivery_mode(
         database,
         automation_attempt_id.as_deref(),

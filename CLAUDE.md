@@ -123,9 +123,12 @@ The MCP listener binds `<data-directory>/mcp.sock` under the data-directory
 ownership guard. Provider MCP uses the packaged `ticketry-hook mcp` stdio bridge;
 there is no MCP TCP port or port override.
 
-On startup, installed, packaged Ticketry registers a user-level global
+First-run onboarding offers global MCP setup (checked by default). Once the
+user accepts, installed, packaged Ticketry registers a user-level global
 `ticketry` stdio server for Claude Code and Codex against the product data
-directory. Plain CLI sessions can read and update work across all projects,
+directory, then repairs it on each start. A skipped or undecided setup writes
+neither provider file (CODING-2892); adding it later from Settings is
+CODING-2893. Plain CLI sessions can read and update work across all projects,
 manage dependencies, and launch work from any folder. Workflow gates
 and agent-allowed transition permissions still apply; `terminate_current_run`
 and other run-only controls are refused. Ticketry-launched agents use their
@@ -159,10 +162,10 @@ tmux owns durable terminal sessions under every renderer.
 Each build compiles exactly one edition, chosen at build time by
 `TICKETRY_EDITION`: `pocock` is the default when unset (signed releases
 included) and `core` is the only alternative; any other value fails before
-Cargo, Tauri, or Vite starts. Core enables the Rust `edition-core` Cargo
-feature and adds the capabilities in `config/editions.json`, such as Plan and
-sprint planning. Every launcher and `release:build` logs
-`Edition: <edition> (default|explicit)` once. Example:
+native libghostty preparation, Cargo, Tauri, or Vite starts. Core enables the
+Rust `edition-core` Cargo feature and adds the capabilities in
+`config/editions.json`, such as Plan and sprint planning. Every launcher and
+`release:build` logs `Edition: <edition> (default|explicit)` once. Example:
 `TICKETRY_EDITION=core bun run web`.
 
 Install from the repository root, then run:

@@ -62,11 +62,10 @@ Suite: studio/e2e/features/module-folders-and-trust.spec.ts
 | module-folder-retry-safety | @case-folder-creation-retry @case-folder-network-retry @case-folder-pending-cancel-safety | @case-folder-validation-cancel @case-folder-guarded-selection @case-folder-pending-cancel-safety | @case-folder-creation-retry @case-folder-network-retry @case-folder-required-recovery @case-folder-pending-cancel-safety | @case-folder-guarded-selection | @case-folder-network-retry @case-folder-creation-retry @case-folder-required-recovery @case-folder-guarded-selection @case-folder-pending-cancel-safety | @case-folder-creation-retry @case-folder-network-retry @case-folder-pending-cancel-safety |
 
 Browser cases drive typed paths against the real Rust adapter and read authoritative
-links through public GraphQL. The picker creation case proves the separate Add Module dialog; delayed-save cancellation waits at the real SetModuleLink network boundary, hides the created tab, then releases the real write and proves that late completion does not reopen or select it. The two migrated titles remain verbatim in
-`studio/e2e/web-app.spec.ts` until the final migration cleanup. The invalid-folder
+links through public GraphQL. The picker creation case proves the separate Add Module dialog; delayed-save cancellation waits at the real SetModuleLink network boundary, hides the created tab, then releases the real write and proves that late completion does not reopen or select it. The two migrated titles (`@case-folder-creation-retry`, `@case-folder-disappeared-repair`)
+keep their legacy wording; CODING-2720 deleted the legacy copies. The invalid-folder
 case uses Module Manager's inline form because CODING-2643 retired the Modules
-pane entry; the picker still opens the Add Module dialog. CODING-2708's baseline recorded that stale setup
-blocker, not a passing or failing outcome for the individual cases.
+pane entry; the picker still opens the Add Module dialog.
 Native host preflight and provider trust remain desktop evidence; browser writes
 still exercise Rust directory validation. The typed-path case additionally checks
 that the browser exposes no picker or trust dialog.

@@ -81,7 +81,9 @@ which any further desktop scenario reuses instead of copying it:
   the same data directory. The first start holds the obsolete MCP ports and
   waits for the MCP socket to answer `mcp_ping`.
 - `installation.tmuxInventory()`, `tmuxCapture()` and `waitForTmuxEmpty()`
-  read the private tmux server.
+  read the private tmux server. `tmuxCapture()` captures every pane on that
+  server by explicit pane id, each under a `session=… run=… pane=…` label, so
+  concurrent campaign runs all keep their terminal output.
 - `installation.trackHelperProcesses()` registers provider and bridge PIDs.
   Cleanup on success, failure, SIGINT or SIGTERM stops Ticketry, the private
   tmux server and those helpers, then removes the temporary profile. It signals
@@ -91,8 +93,8 @@ which any further desktop scenario reuses instead of copying it:
 
 The focused modules live under `scripts/desktop-installation/`. Run
 `bun run --cwd studio test:e2e:desktop:installation` to prove provider
-registration, interrupt cleanup and the PID-reuse guard without building the
-application.
+registration, interrupt cleanup, the PID-reuse guard and all-pane diagnostic
+capture against a real private tmux server without building the application.
 
 ## Subtree stub agent
 
@@ -204,7 +206,20 @@ At every sample, duplicate and orphan checks use only existing reads:
 - live and ended agent runs;
 - the private tmux inventory;
 - `get_dependency_graph`;
-- the stubs' records.
+- the stubs' records and process liveness.
+
+Every polling, settle and consistency wait in a case samples through the shared
+`campaign-observer`. A duplicate, or an orphan the facts cannot explain, fails
+the case at the sample that saw it and on every later sample, even if it then
+disappears. A live agent is a live pane and a live stub process: a dead pane or
+dead stub for an unfinished run whose stub never completed is an orphan. The
+reads are not atomic, so the observer reads start records first, the tmux
+inventory before and after the run read, and completion and `Stop` records
+last. Only two transitions are explained, each for at most 10 seconds from the
+sample that first saw it: a **launch** (Ticketry commits a run before it
+creates the session, so an unstarted run may lack its session) and an **exit**
+(the stub stopped or completed and Ticketry has yet to end its run or remove
+its session; a hosted exit ends the run before killing the session).
 
 The core `parallel` case presses **Run subtree** with every stub held and
 expects **Subtree run started.** and a `parallel` graph-run holding. Before any
@@ -232,7 +247,10 @@ restarts over the same data directory:
 3. Child 3 finishes, and the shared ordering and final duplicate/orphan checks
    run.
 
-The in-flight orphan check runs after each restart. The case reads
+The in-flight orphan check runs after each restart. The dead pane child 2
+leaves while Ticketry is down is the one explicit downtime exception: an
+unfinished run with a dead pane passes only as an exit in flight because its
+stub's completion record exists, and only until the restart reconciles it. The case reads
 `installation.browser` afresh because every restart opens a new WebDriver
 session.
 
@@ -244,7 +262,8 @@ On failure the journey copies its evidence to
 `studio/test-results/desktop-subtree-acceptance-<timestamp>/` and prints that
 path: `failure.png`, `frontend-diagnostic.json` (DOM, URL and console errors),
 `ticketry.stdout.log`/`ticketry.stderr.log` (Rust logs), `tmux-inventory.txt`,
-`provider-output.log` (pane output) and the whole `subtree-stub/` record
+`provider-output.log` (every private pane's output, labeled by session, run
+and pane) and the whole `subtree-stub/` record
 directory (start, move and completion records, MCP responses and hook events).
 
 CI runs the journey as the `desktop-subtree` job in `.github/workflows/ci.yml`:

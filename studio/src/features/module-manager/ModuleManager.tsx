@@ -18,6 +18,8 @@ function ModuleManagerContents() {
   const links = useModuleLinks();
   const project = useQuery(WorkTrackerProjectOpenDocument, { client: studioApolloClient(), fetchPolicy: "cache-only",
     skip: !projectId, variables: { projectId: projectId ? compactWorktrackerId(projectId) : "" } });
+  // A cached collection outlives a failed refresh; only a missing one is unavailable.
+  const activeError = modules.data ? undefined : modules.error;
   const entries = new Map<string, ModuleTabEntry>();
   for (const entry of projection.entries) entries.set(entry.module.id, entry);
   for (const module of archived.modules) {
@@ -31,8 +33,9 @@ function ModuleManagerContents() {
     accents[module.id] = project.data?.issue_types.nodes.find((type) => publicWorktrackerId(type.id) === module.issue_type)?.color ?? null;
   }
   return <ModuleManagerView key={projectId + ":" + projection.projectGeneration} projectId={projectId} projectName={project.data?.project.nodes.find(({ id }) => publicWorktrackerId(id) === projectId)?.name ?? ""}
-    entries={[...entries.values()]} folders={folders} accents={accents} loading={modules.loading || projection.loading}
+    entries={[...entries.values()]} folders={folders} accents={accents} loading={!activeError && (modules.loading || projection.loading)}
     reorderEnabled={!modules.loading && projection.complete && !projection.restricted}
+    activeError={activeError} onRetryActive={modules.retry}
     eligibilityError={projection.restricted ? eligibility.error : undefined} onRetryEligibility={() => { void eligibility.retry().catch(() => {}); }}
     archivedLoading={archived.loading} archivedError={archived.error} onRetryArchived={() => { void archived.retry(); }} />;
 }

@@ -12,6 +12,12 @@ import {
   studioRoot,
 } from "./paths.mjs";
 import {
+  editionProvenance,
+  planAdapterBuild,
+  planFrontendBuild,
+  resolveProfilingEdition,
+} from "./profiling-edition.mjs";
+import {
   computeSourceFingerprint,
   PREPARATION_SCHEMA_VERSION,
   writePreparationRecord,
@@ -27,9 +33,9 @@ import {
  * The frontend is a real optimized build with source maps, written to
  * `dist-performance` so it can never overwrite a `dist` another workflow owns.
  */
-function run(command, arguments_, { cwd = studioRoot, label } = {}) {
+function run(command, arguments_, { cwd = studioRoot, env = process.env, label } = {}) {
   const startedAt = Date.now();
-  const result = spawnSync(command, arguments_, { cwd, stdio: "inherit" });
+  const result = spawnSync(command, arguments_, { cwd, env, stdio: "inherit" });
   if (result.error) {
     throw new Error(`${label} could not start: ${result.error.message}`);
   }
@@ -49,32 +55,23 @@ export function prepareHookRunner() {
   return { path: build.output, durationMs };
 }
 
-export function prepareAdapter(profile) {
-  const arguments_ = [
-    "build",
-    "--locked",
-    "--manifest-path",
-    path.join("studio", "src-tauri", "Cargo.toml"),
-    "-p",
-    "ticketry-dev-tools",
-    "--bin",
-    "ticketry_graphql_adapter",
-  ];
-  if (profile === "release") arguments_.push("--release");
-  const durationMs = run("cargo", arguments_, {
+export function prepareAdapter(editionBuild, profile) {
+  const build = planAdapterBuild(editionBuild, profile);
+  const durationMs = run(build.command, build.args, {
     cwd: repositoryRoot,
-    label: `cargo build (${profile})`,
+    env: build.environment,
+    label: `cargo build (${profile}, ${editionBuild.edition})`,
   });
   const binary = adapterBinaryPath(profile);
   return { profile, path: binary, builtAtMs: statSync(binary).mtimeMs, durationMs };
 }
 
-export function prepareFrontend() {
-  const durationMs = run(
-    "bun",
-    ["run", "vite", "build", "--config", "vite.performance.config.ts"],
-    { label: "vite build (performance)" },
-  );
+export function prepareFrontend(editionBuild) {
+  const build = planFrontendBuild(editionBuild);
+  const durationMs = run(build.command, build.args, {
+    env: build.environment,
+    label: `vite build (performance, ${editionBuild.edition})`,
+  });
   return { outDir: performanceBuildDirectory, sourcemap: true, durationMs };
 }
 
@@ -95,10 +92,14 @@ export function prepareEngines() {
 
 export async function main(argv = process.argv.slice(2)) {
   const options = parsePerformancePrepareOptions(argv);
+  // Resolved before anything compiles: an invalid edition fails here, and the
+  // adapter and frontend below are built from the same resolved edition.
+  const editionBuild = resolveProfilingEdition();
+  console.log(`[performance] ${editionBuild.description}`);
   const startedAt = new Date().toISOString();
   const hook = prepareHookRunner();
-  const adapter = prepareAdapter(options.adapterProfile);
-  const frontend = prepareFrontend();
+  const adapter = prepareAdapter(editionBuild, options.adapterProfile);
+  const frontend = prepareFrontend(editionBuild);
   const engines = prepareEngines();
   // The fingerprint is taken after the build so it describes the source the
   // bundle was produced from, not the source as it stood before compilation.
@@ -107,6 +108,7 @@ export async function main(argv = process.argv.slice(2)) {
     schemaVersion: PREPARATION_SCHEMA_VERSION,
     preparedAt: startedAt,
     completedAt: new Date().toISOString(),
+    edition: editionProvenance(editionBuild),
     source,
     adapter,
     hookRunner: hook,
@@ -116,7 +118,7 @@ export async function main(argv = process.argv.slice(2)) {
   };
   const recordPath = writePreparationRecord(record);
   console.log(
-    `[performance] prepared bundle=${performanceBuildDirectory} `
+    `[performance] prepared edition=${editionBuild.edition} bundle=${performanceBuildDirectory} `
     + `adapter=${adapter.path} fingerprint=${source.sourceFingerprint.slice(0, 12)}`
     + `${source.dirty ? ` (dirty worktree, ${source.dirtyFileCount} files)` : ""}`,
   );

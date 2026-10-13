@@ -5,11 +5,31 @@
  *
  * - `runs`: `{ workItemId, agentRunId, unfinished }` for the root and every
  *   child, from the live run holdings plus each work item's ended runs.
- * - `tmuxSessions`: `parseTmuxAgentSessions(installation.tmuxInventory())`.
+ * - `tmuxSessions`: `parseTmuxAgentSessions(installation.tmuxInventory())`,
+ *   read after `runs`; `tmuxSessionsBeforeRuns` is the same read made before
+ *   `runs` (defaults to `tmuxSessions`).
+ * - `completedRunIds`: runs whose agent wrote its completion record, read
+ *   after both inventories. `stoppedRunIds`: runs whose agent emitted `Stop`
+ *   (it does so just before completing). `deadAgentRunIds`: started runs
+ *   whose agent process was found dead, checked before the completion read.
  *
- * A `duplicate` violation is never transient and fails at once; `orphan` and
- * `count` violations may be a reconciliation in flight, so callers retry them
- * before failing.
+ * A `duplicate` violation is never transient and fails at once. `count`
+ * violations may be a start record not yet written, so callers retry them.
+ * An `orphan` fails at once unless the facts prove a reconciliation in
+ * flight, which `transition` names:
+ *
+ * - `launch`: Ticketry commits a run before it creates the run's session,
+ *   with the run id labelled atomically, so an unfinished run whose agent has
+ *   not started may have no session yet, and a session that appeared after
+ *   the run read may name a run that read could not see.
+ * - `exit`: the agent stopped or completed, and Ticketry has yet to end its
+ *   run or remove its session. A hosted exit ends the run before killing the
+ *   session, so an ended run's dead pane is also this. A dead pane for an unfinished run is only this
+ *   when the agent completed — the recovery case's downtime exception, where
+ *   an agent exits while Ticketry is down and its `remain-on-exit` pane waits
+ *   for the next start's reconciliation.
+ *
+ * Callers bound how long a transition may last; it is never a pass.
  */
 export function campaignIntegrityViolations({
   rootId,
@@ -17,11 +37,15 @@ export function campaignIntegrityViolations({
   startRecords,
   runs,
   tmuxSessions,
+  tmuxSessionsBeforeRuns = tmuxSessions,
+  completedRunIds = [],
+  stoppedRunIds = [],
+  deadAgentRunIds = [],
   final = false,
   liveHelperPids = [],
 }) {
   const violations = [];
-  const report = (kind, message) => violations.push({ kind, message });
+  const report = (kind, message, transition) => violations.push(transition ? { kind, message, transition } : { kind, message });
   const children = new Set(childIds);
 
   for (const run of runs.filter((candidate) => candidate.workItemId === rootId)) {
@@ -51,15 +75,57 @@ export function campaignIntegrityViolations({
     for (const pid of liveHelperPids) report("orphan", `stub or bridge process ${pid} is still alive at case end`);
     return violations;
   }
+
+  const started = new Set(startRecords.map((record) => record.agent_run_id));
+  const completed = new Set(completedRunIds);
+  const stopped = new Set([...stoppedRunIds, ...completedRunIds]);
+  const dead = new Set(deadAgentRunIds);
+  const known = new Set(runs.map((run) => run.agentRunId));
+  const isUnfinished = (agentRunId) => unfinishedRuns.some((run) => run.agentRunId === agentRunId);
+
+  // A session in either read existed while the runs were read or just around it.
+  const sessions = [...tmuxSessionsBeforeRuns];
   for (const session of tmuxSessions) {
-    if (!unfinishedRuns.some((run) => run.agentRunId === session.agentRunId)) {
-      report("orphan", `private tmux session ${session.session} (run ${session.agentRunId ?? "none"}) has no unfinished claimed run`);
+    const index = sessions.findIndex((candidate) => candidate.session === session.session);
+    if (index === -1) sessions.push({ ...session, appearedAfterRuns: true });
+    else sessions[index] = session;
+  }
+  for (const session of sessions) {
+    if (isUnfinished(session.agentRunId)) continue;
+    const label = `private tmux session ${session.session} (run ${session.agentRunId ?? "none"})`;
+    if (session.agentRunId && known.has(session.agentRunId) && (session.paneDead || stopped.has(session.agentRunId))) {
+      // Ticketry ends a hosted exit's run before it kills the session.
+      report("orphan", `${label} outlives its ended run after its agent exited`, "exit");
+    } else if (session.appearedAfterRuns && session.agentRunId && !known.has(session.agentRunId) && !started.has(session.agentRunId)) {
+      report("orphan", `${label} appeared after the run read, which could not see its run yet`, "launch");
+    } else {
+      report("orphan", `${label} has no unfinished claimed run`);
     }
   }
+
   for (const run of unfinishedRuns) {
-    if (!tmuxSessions.some((session) => session.agentRunId === run.agentRunId)) {
-      report("orphan", `unfinished run ${run.agentRunId} for ${run.workItemId} has no live private tmux session`);
+    const label = `unfinished run ${run.agentRunId} for ${run.workItemId}`;
+    const session = sessions.find((candidate) => candidate.agentRunId === run.agentRunId);
+    if (!session) {
+      if (!started.has(run.agentRunId)) report("orphan", `${label} has no private tmux session yet; its agent has not started`, "launch");
+      else if (completed.has(run.agentRunId)) report("orphan", `${label} lost its session after its agent completed; reconciliation must end it`, "exit");
+      else report("orphan", `${label} has no live private tmux session`);
+    } else if (session.paneDead) {
+      if (completed.has(run.agentRunId)) {
+        report("orphan", `${label} has a dead pane in ${session.session}; its agent completed and reconciliation must end it`, "exit");
+      } else {
+        report("orphan", `${label} has a dead pane in ${session.session}, but its agent never completed`);
+      }
+    } else if (dead.has(run.agentRunId) && !completed.has(run.agentRunId)) {
+      report("orphan", `${label} has a live pane, but its agent process is dead and never completed`);
     }
+  }
+
+  const childStarts = startRecords.filter((record) => children.has(record.work_item_id)).map((record) => record.agent_run_id);
+  for (const agentRunId of childStarts) {
+    if (dead.has(agentRunId) || isUnfinished(agentRunId)) continue;
+    if (stopped.has(agentRunId)) report("orphan", `agent process for ${agentRunId} outlives its ended run after it stopped`, "exit");
+    else report("orphan", `agent process for ${agentRunId} is alive with no unfinished claimed run`);
   }
   return violations;
 }

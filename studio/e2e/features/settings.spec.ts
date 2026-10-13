@@ -8,6 +8,10 @@ import {
 } from "../support";
 import { LoadInstantLaunchSettingDocument } from "../../src/features/settings/generated/instantLaunch.documents";
 import {
+  LoadGlobalMcpSetupSettingDocument,
+  UpdateGlobalMcpSetupSettingDocument,
+} from "../../src/features/global-mcp/generated/globalMcpSetup.documents";
+import {
   cleanupWorkItemsFixture,
   names,
   openFeatureModule as openModule,
@@ -20,6 +24,12 @@ const CHANGED_PROVIDER = "claude";
 const CHANGED_MODEL = "opus";
 const CHANGED_REASONING = "high";
 const onOff = (active: boolean) => active ? "On" : "Off";
+
+async function globalMcpSetupDecision(request: Parameters<typeof graphql>[0]) {
+  const setting = (await graphql(request, LoadGlobalMcpSetupSettingDocument, {}))
+    .global_mcp_setup_setting;
+  return (setting?.value as { decision?: string } | null)?.decision ?? null;
+}
 
 featureSuite("settings", { isolation: "case" }, () => {
   let legacyProductApiRequests: string[] = [];
@@ -36,6 +46,147 @@ featureSuite("settings", { isolation: "case" }, () => {
 
   test.afterEach(async () => {
     expect(legacyProductApiRequests).toEqual([]);
+  });
+
+  test("enables skipped global MCP setup from Settings and preserves acceptance after reload", { tag: "@case-settings-global-mcp-install" }, async ({
+    page,
+    request,
+  }) => {
+    // Onboarding's skip case proves the first-run choice; seed that same
+    // persisted decision through its restricted public write in this profile.
+    await graphql(request, UpdateGlobalMcpSetupSettingDocument, { decision: "skipped" });
+    await openModule(page, names.module);
+    let dialog = await openSettings(page);
+    const tab = dialog.getByRole("tab", { name: "Global MCP", exact: true });
+    await tab.focus();
+    await page.keyboard.press("Enter");
+    let panel = dialog.getByRole("region", { name: "Global MCP setup", exact: true });
+    await expect(panel).toBeVisible();
+    let install = panel.getByRole("button", { name: "Set up global MCP", exact: true });
+    await expect(install).toBeEnabled();
+    expect(await globalMcpSetupDecision(request)).toBe("skipped");
+
+    // Visiting and dismissing the panel does not accept the setup choice.
+    await dialog.getByRole("button", { name: "Close dialog" }).click();
+    expect(await globalMcpSetupDecision(request)).toBe("skipped");
+    dialog = await openSettings(page);
+    await dialog.getByRole("tab", { name: "Global MCP", exact: true }).click();
+    panel = dialog.getByRole("region", { name: "Global MCP setup", exact: true });
+    install = panel.getByRole("button", { name: "Set up global MCP", exact: true });
+    await expect(install).toBeEnabled();
+
+    const pending = await holdGraphqlOperation(page, "UpdateGlobalMcpSetupSetting");
+    await install.focus();
+    await page.keyboard.press("Enter");
+    await pending.held;
+    await expect(panel.getByRole("status")).toContainText("Setting up global MCP…");
+    await expect(panel.getByRole("button", { name: "Setting up global MCP…", exact: true }))
+      .toBeDisabled();
+    expect(await globalMcpSetupDecision(request)).toBe("skipped");
+    await pending.release();
+    await expect(panel).toContainText("Global MCP setup is enabled.");
+    await expect.poll(() => globalMcpSetupDecision(request)).toBe("accepted");
+
+    // Browser development records intent but cannot touch real provider files.
+    for (const provider of ["Claude Code", "Codex"]) {
+      const result = panel.getByRole("region", { name: `${provider} registration`, exact: true });
+      await expect(result).toContainText("Skipped");
+      await expect(result).toContainText("Global registration is unavailable in development. Use installed Ticketry to register this provider.");
+    }
+    await expect(panel.getByRole("button", { name: "Retry global MCP setup", exact: true }))
+      .toBeEnabled();
+
+    await page.reload();
+    dialog = await openSettings(page);
+    await dialog.getByRole("tab", { name: "Global MCP", exact: true }).click();
+    await expect(dialog.getByRole("region", { name: "Global MCP setup", exact: true }))
+      .toContainText("Global MCP setup is enabled.");
+    await expect(dialog.getByRole("button", { name: "Retry global MCP setup", exact: true }))
+      .toBeEnabled();
+    expect(await globalMcpSetupDecision(request)).toBe("accepted");
+  });
+
+  test("recovers a failed global MCP decision read and save without losing the previous choice", { tag: "@case-settings-global-mcp-retry" }, async ({
+    page,
+    request,
+  }) => {
+    await graphql(request, UpdateGlobalMcpSetupSettingDocument, { decision: "skipped" });
+    await openModule(page, names.module);
+    const releaseRead = await failGraphqlOperation(page, "LoadGlobalMcpSetupSetting");
+    const dialog = await openSettings(page);
+    await dialog.getByRole("tab", { name: "Global MCP", exact: true }).click();
+    const panel = dialog.getByRole("region", { name: "Global MCP setup", exact: true });
+    await expect(panel).toContainText("Global MCP setup could not be loaded.");
+    expect(await globalMcpSetupDecision(request)).toBe("skipped");
+    await releaseRead();
+    await panel.getByRole("button", { name: "Retry loading global MCP setup", exact: true }).click();
+    const install = panel.getByRole("button", { name: "Set up global MCP", exact: true });
+    await expect(install).toBeEnabled();
+
+    const releaseSave = await failGraphqlOperation(page, "UpdateGlobalMcpSetupSetting");
+    await install.click();
+    await expect(panel).toContainText("Global MCP setup could not be completed.");
+    await expect(install).toBeEnabled();
+    expect(await globalMcpSetupDecision(request)).toBe("skipped");
+    await expect(panel.getByRole("region", { name: "Claude Code registration", exact: true }))
+      .toHaveCount(0);
+    await expect(panel.getByRole("region", { name: "Codex registration", exact: true }))
+      .toHaveCount(0);
+
+    await releaseSave();
+    await install.click();
+    await expect(panel).toContainText("Global MCP setup is enabled.");
+    await expect.poll(() => globalMcpSetupDecision(request)).toBe("accepted");
+    const retry = panel.getByRole("button", { name: "Retry global MCP setup", exact: true });
+    await expect(retry).toBeEnabled();
+    await retry.click();
+    for (const provider of ["Claude Code", "Codex"]) {
+      const result = panel.getByRole("region", { name: `${provider} registration`, exact: true });
+      await expect(result).toContainText("Skipped");
+      await expect(result).toContainText("Global registration is unavailable in development. Use installed Ticketry to register this provider.");
+    }
+    expect(await globalMcpSetupDecision(request)).toBe("accepted");
+    await page.reload();
+    const reopened = await openSettings(page);
+    await reopened.getByRole("tab", { name: "Global MCP", exact: true }).click();
+    await expect(reopened).toContainText("Global MCP setup is enabled.");
+    await expect(reopened.getByRole("button", { name: "Retry global MCP setup", exact: true }))
+      .toBeEnabled();
+    expect(await globalMcpSetupDecision(request)).toBe("accepted");
+  });
+
+  test("reruns global MCP connection checks from Settings and reports development exclusions separately", { tag: "@case-settings-global-mcp-connection-check" }, async ({ page, request }) => {
+    await graphql(request, UpdateGlobalMcpSetupSettingDocument, { decision: "accepted" });
+    await openModule(page, names.module);
+    let dialog = await openSettings(page);
+    await dialog.getByRole("tab", { name: "Global MCP", exact: true }).click();
+    let panel = dialog.getByRole("region", { name: "Global MCP setup", exact: true });
+    let check = panel.getByRole("button", { name: "Check global MCP connections", exact: true });
+    await expect(check).toBeEnabled();
+    await check.focus();
+    await page.keyboard.press("Enter");
+    for (const provider of ["Claude Code", "Codex"]) {
+      const connection = panel.getByRole("region", { name: `${provider} connection`, exact: true });
+      await expect(connection).toContainText("Connection check skipped");
+      await expect(connection).toContainText("Live connection checks are unavailable in development. Use installed Ticketry to check this provider.");
+      await expect(connection).not.toContainText("Connected");
+    }
+    await expect(check).toBeEnabled();
+    expect(await globalMcpSetupDecision(request)).toBe("accepted");
+
+    // A connection check is transient feedback, while accepted intent persists.
+    await page.reload();
+    dialog = await openSettings(page);
+    await dialog.getByRole("tab", { name: "Global MCP", exact: true }).click();
+    panel = dialog.getByRole("region", { name: "Global MCP setup", exact: true });
+    check = panel.getByRole("button", { name: "Check global MCP connections", exact: true });
+    await expect(check).toBeEnabled();
+    await check.click();
+    await expect(panel.getByRole("region", { name: "Claude Code connection", exact: true }))
+      .toContainText("Connection check skipped");
+    await expect(panel.getByRole("region", { name: "Codex connection", exact: true }))
+      .toContainText("Connection check skipped");
+    expect(await globalMcpSetupDecision(request)).toBe("accepted");
   });
 
   test("persists a Models settings change into the state database", { tag: "@case-settings-models-database" }, async ({
@@ -147,7 +298,7 @@ featureSuite("settings", { isolation: "case" }, () => {
     await expect(dialog).toBeVisible();
     await expect(sections.getByRole("tab", { name: "Models" }))
       .toHaveAttribute("aria-selected", "true");
-    for (const section of ["Conversations", "Keyboard shortcuts", "App updates", "Models"]) {
+    for (const section of ["Conversations", "Keyboard shortcuts", "App updates", "Global MCP", "Models"]) {
       await sections.getByRole("tab", { name: section }).click();
       await expect(sections.getByRole("tab", { name: section }))
         .toHaveAttribute("aria-selected", "true");

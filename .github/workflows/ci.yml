@@ -7,7 +7,7 @@ on:
 
 jobs:
   desktop:
-    name: Rust desktop
+    name: Desktop acceptance
     # macOS runners are expensive: run only on push to main or on pull
     # requests whose head branch lives in this repository (not forks).
     if: >-
@@ -37,23 +37,16 @@ jobs:
       - name: Install JavaScript packages
         run: bun install --frozen-lockfile
 
-      # Rust terminal tests need tmux before desktop acceptance runs.
+      # Desktop acceptance runs agent terminals under tmux.
       - name: Install terminal prerequisite
         run: |
           command -v tmux || brew install tmux
           tmux -V
 
-      # Studio acceptance tests compile native code against the prepared
-      # libghostty headers, so preparation must come first.
+      # The desktop app links the prepared libghostty, so preparation must
+      # come before the acceptance build.
       - name: Prepare native terminal renderer
         run: bun run --cwd studio libghostty:prepare
-
-      - name: Studio typecheck, tests, and build
-        run: |
-          bun run typecheck
-          bun run --cwd studio test:overhaul
-          bun run --cwd studio test
-          bun run build
 
       # tauri-build requires the externalBin sidecar to exist; stage it the
       # same way desktop:dev does.
@@ -63,26 +56,9 @@ jobs:
           "./studio/scripts/desktop-hook-runner.mjs";
           prepareDesktopHookRunner({ root: process.cwd() });'
 
-      - name: Desktop Rust tests
-        run: cargo test --manifest-path studio/src-tauri/Cargo.toml --features native-libghostty --no-fail-fast
-
-      # Pocock refuses parallel presses (CODING-2865), so the parallel Graph
-      # Run proofs are core-edition tests; run their suites in core too.
-      - name: Core-edition Graph Run tests
-        run: >-
-          cargo test --manifest-path studio/src-tauri/Cargo.toml
-          --features native-libghostty,edition-core --no-fail-fast
-          --test graph_run_service --test slice6_execution_proof
-          --test slice6_execution_recovery --test mcp_graph_run_mode
-
       - name: Frontend-to-agent desktop acceptance
         timeout-minutes: 30
         run: bun run --cwd studio test:e2e:desktop
-
-      - name: Release contract tests
-        run: |
-          bun run --cwd studio release:test
-          bun run --cwd studio release:validate
 
       - name: Preserve desktop acceptance diagnostics
         if: failure()
@@ -92,6 +68,93 @@ jobs:
           path: studio/test-results/
           if-no-files-found: ignore
           retention-days: 7
+
+  editions:
+    name: Edition checks (${{ matrix.edition }})
+    # Same repository-only guard as the desktop job: macOS runners are
+    # expensive, so forks never start them.
+    if: >-
+      github.event_name == 'push' ||
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: macos-26
+    strategy:
+      # A Pocock-only or core-only breakage fails only its own leg; the other
+      # leg still reports.
+      fail-fast: false
+      matrix:
+        include:
+          # The default Vitest config pins core; vitest.pocock.config.ts runs
+          # the Pocock suite. Pocock is the absence of the edition-core feature.
+          - edition: pocock
+            vitest: test:pocock
+            cargo-features: native-libghostty
+          - edition: core
+            vitest: test
+            cargo-features: native-libghostty,edition-core
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.1.1.app/Contents/Developer
+      CARGO_INCREMENTAL: "0"
+      TICKETRY_EDITION: ${{ matrix.edition }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.2"
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install JavaScript packages
+        run: bun install --frozen-lockfile
+
+      # Rust terminal tests need tmux.
+      - name: Install terminal prerequisite
+        run: |
+          command -v tmux || brew install tmux
+          tmux -V
+
+      # Studio tests and the Rust host compile native code against the
+      # prepared libghostty headers, so preparation must come first.
+      - name: Prepare native terminal renderer
+        run: bun run --cwd studio libghostty:prepare
+
+      - name: Typecheck (${{ matrix.edition }})
+        run: bun run typecheck
+
+      - name: Vitest (${{ matrix.edition }})
+        run: bun run --cwd studio ${{ matrix.vitest }}
+
+      - name: Frontend build (${{ matrix.edition }})
+        run: bun run --cwd studio build
+
+      # tauri-build requires the externalBin sidecar to exist; stage it the
+      # same way desktop:dev does.
+      - name: Stage ticketry-hook sidecar
+        run: >-
+          node --input-type=module -e 'import { prepareDesktopHookRunner } from
+          "./studio/scripts/desktop-hook-runner.mjs";
+          prepareDesktopHookRunner({ root: process.cwd() });'
+
+      # The workspace's only default member is the root package, so a bare
+      # `cargo test` compiles the slice crates without running their tests.
+      # Name the root integration package and every crate that owns an
+      # edition suite; unqualified features reach each selected package that
+      # declares them and unify across the one build.
+      - name: Rust tests (${{ matrix.edition }})
+        run: >-
+          cargo test --manifest-path studio/src-tauri/Cargo.toml
+          -p ticketry -p ticketry-edition -p ticketry-mcp -p ticketry-desktop
+          -p ticketry-dev-tools -p ticketry-agent-execution
+          --features ${{ matrix.cargo-features }} --no-fail-fast
+
+      - name: Release contract tests (${{ matrix.edition }})
+        run: |
+          bun run --cwd studio release:test
+          bun run --cwd studio release:validate
 
   desktop-subtree:
     name: Desktop subtree journey (${{ matrix.edition }})

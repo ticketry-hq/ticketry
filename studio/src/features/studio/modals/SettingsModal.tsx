@@ -28,6 +28,7 @@ import {
 } from "../../settings/changeLedger";
 import { KeybindingSettings } from "./KeybindingSettings";
 import { InstantSettingsPanel } from "../../settings";
+import { GlobalMcpSettingsPanel } from "../../global-mcp";
 import {
   AppUpdateAvailabilityIndicator,
   AppUpdatesSection,
@@ -46,6 +47,7 @@ type SettingsSection =
   | "models"
   | "instant"
   | "keyboard-shortcuts"
+  | "global-mcp"
   | "app-updates";
 
 type SettingsStatus = {
@@ -122,6 +124,11 @@ export function SettingsModal() {
                 onClick={() => setActiveSection("keyboard-shortcuts")}
               />
               <RailItem
+                active={activeSection === "global-mcp"}
+                label="Global MCP"
+                onClick={() => setActiveSection("global-mcp")}
+              />
+              <RailItem
                 active={activeSection === "app-updates"}
                 label="App updates"
                 onClick={() => setActiveSection("app-updates")}
@@ -183,6 +190,12 @@ export function SettingsModal() {
           {activeSection === "app-updates" ? (
             <div className="row-start-2 min-h-0 min-w-0 overflow-x-hidden overflow-y-auto px-5 py-4">
               <AppUpdatesSection />
+            </div>
+          ) : null}
+
+          {activeSection === "global-mcp" ? (
+            <div className="row-start-2 min-h-0 min-w-0 overflow-x-hidden overflow-y-auto px-5 py-4">
+              <GlobalMcpSettingsPanel />
             </div>
           ) : null}
 

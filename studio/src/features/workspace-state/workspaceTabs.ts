@@ -12,6 +12,7 @@ export const DEFAULT_WORKSPACE: TicketWorkspaceViewState = {
 export function workspaceTabActions(set: SetWorkspaceState, get: GetWorkspaceState): Pick<ClientState,
   | "resetWorkspaces"
   | "ensureWorkspace"
+  | "invalidateWorkspaceIntent"
   | "setActive"
   | "setActiveDoc"
   | "openDoc"
@@ -32,6 +33,15 @@ export function workspaceTabActions(set: SetWorkspaceState, get: GetWorkspaceSta
       set((state) => ({
         workspaces: { ...state.workspaces, [bucket]: { ...DEFAULT_WORKSPACE } },
       }));
+    },
+
+    invalidateWorkspaceIntent(bucket) {
+      set((state) => {
+        const current = state.workspaces[bucket] ?? DEFAULT_WORKSPACE;
+        return { workspaces: { ...state.workspaces, [bucket]: {
+          ...current, explicitIntentRevision: (current.explicitIntentRevision ?? 0) + 1,
+        } } };
+      });
     },
 
     setActive(bucket, active) {

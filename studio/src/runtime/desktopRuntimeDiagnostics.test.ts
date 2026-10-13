@@ -6,6 +6,53 @@ import {
 } from "./desktopRuntime";
 
 describe("desktop runtime diagnostics", () => {
+  it("returns each provider installation outcome and allows an explicit retry", async () => {
+    const first = {
+      providers: [
+        { provider: "claude", outcome: "failed", reason: "locked" },
+        { provider: "codex", outcome: "registered", reason: null },
+      ],
+    };
+    const retried = {
+      providers: [
+        { provider: "claude", outcome: "registered", reason: null },
+        { provider: "codex", outcome: "unchanged", reason: null },
+      ],
+    };
+    const invoke = vi.fn()
+      .mockResolvedValueOnce({
+        serviceHealth: {
+          state: "ready",
+          service: null,
+          message: null,
+          logPointer: null,
+        },
+        initialNotices: [],
+      })
+      .mockResolvedValueOnce(first)
+      .mockResolvedValueOnce(retried);
+    const runtime = await createDesktopRuntime({ invoke });
+
+    await expect(runtime.applyGlobalMcpSetup?.()).resolves.toEqual(first);
+    await expect(runtime.applyGlobalMcpSetup?.()).resolves.toEqual(retried);
+  });
+
+  it("checks configured connections through the read-only desktop command and preserves mixed outcomes", async () => {
+    const result = { providers: [
+      { provider: "claude", outcome: "unchanged", reason: null,
+        connection: { outcome: "connected", reason: null } },
+      { provider: "codex", outcome: "unchanged", reason: null,
+        connection: { outcome: "failed", reason: "connection_closed" } },
+    ] };
+    const invoke = vi.fn()
+      .mockResolvedValueOnce({ serviceHealth: { state: "ready", service: null,
+        message: null, logPointer: null }, initialNotices: [] })
+      .mockResolvedValueOnce(result);
+    const runtime = await createDesktopRuntime({ invoke });
+    await expect(runtime.checkGlobalMcpConnections?.()).resolves.toEqual(result);
+    expect(invoke).toHaveBeenLastCalledWith("desktop_check_global_mcp_connections");
+  });
+
   it("publishes the Rust runtime instance to the renderer", async () => {
     const configuration = {
       runtimeInstance: "runtime-1",

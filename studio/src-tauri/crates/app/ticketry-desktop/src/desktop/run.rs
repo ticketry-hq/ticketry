@@ -35,6 +35,8 @@ macro_rules! native_invoke_handler {
             commands::desktop_retry_services,
             commands::desktop_pick_folder,
             commands::directory_trust::desktop_prepare_directory_trust,
+            commands::global_mcp_setup::desktop_apply_global_mcp_setup,
+            commands::global_mcp_setup::desktop_check_global_mcp_connections,
             commands::desktop_validate_module_folder,
             commands::desktop_preflight_report,
             commands::desktop_approve_executable_path,

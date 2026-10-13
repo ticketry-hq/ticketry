@@ -87,13 +87,16 @@ mod tests {
             "the failure pointer is the real filesystem path"
         );
         assert!(log_path.is_absolute());
+        // Key order follows whether serde_json's `preserve_order` is unified
+        // into the build, so compare the field set rather than its order.
         assert_eq!(
             value
                 .as_object()
                 .expect("service health object")
                 .keys()
-                .collect::<Vec<_>>(),
-            vec!["logPointer", "message", "service", "state"]
+                .map(String::as_str)
+                .collect::<std::collections::BTreeSet<_>>(),
+            ["logPointer", "message", "service", "state"].into()
         );
         assert!(value.get("port").is_none());
         assert!(value.get("exitCode").is_none());

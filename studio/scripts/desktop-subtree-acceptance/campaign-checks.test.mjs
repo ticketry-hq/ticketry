@@ -120,6 +120,7 @@ test("sessions without unfinished runs and unfinished runs without sessions are 
     ["orphan", "private tmux session s-a (run run-a) has no unfinished claimed run"],
     ["orphan", "private tmux session s-anon (run none) has no unfinished claimed run"],
     ["orphan", "unfinished run run-b for b has no live private tmux session"],
+    ["orphan", "agent process for run-a is alive with no unfinished claimed run"],
   ]);
 });
 
@@ -224,4 +225,73 @@ test("children sharing one run or one tmux session are not distinct agents", () 
   });
   assert.ok(violations.some((message) => /2 children share 1 agent run id/.test(message)), violations.join("; "));
   assert.ok(violations.some((message) => /1 distinct live private tmux session/.test(message)), violations.join("; "));
+});
+
+const held = {
+  rootId: "root",
+  childIds: ["a"],
+  startRecords: [start("a", "run-a")],
+  runs: [{ workItemId: "a", agentRunId: "run-a", unfinished: true }],
+  tmuxSessions: [{ session: "s-a", agentRunId: "run-a", paneDead: false }],
+};
+const orphans = (facts) => campaignIntegrityViolations(facts)
+  .filter((violation) => violation.kind === "orphan")
+  .map((violation) => [violation.transition ?? "fail", violation.message]);
+
+test("a dead pane for a held run is an orphan, not a live session", () => {
+  assert.deepEqual(orphans({ ...held, tmuxSessions: [{ session: "s-a", agentRunId: "run-a", paneDead: true }] }), [
+    ["fail", "unfinished run run-a for a has a dead pane in s-a, but its agent never completed"],
+  ]);
+});
+
+test("a dead pane after the agent completed is the exit awaiting reconciliation", () => {
+  assert.deepEqual(orphans({
+    ...held,
+    tmuxSessions: [{ session: "s-a", agentRunId: "run-a", paneDead: true }],
+    completedRunIds: ["run-a"],
+  }), [["exit", "unfinished run run-a for a has a dead pane in s-a; its agent completed and reconciliation must end it"]]);
+});
+
+test("a held run whose agent process died while its pane lives is an orphan", () => {
+  assert.deepEqual(orphans({ ...held, deadAgentRunIds: ["run-a"] }), [
+    ["fail", "unfinished run run-a for a has a live pane, but its agent process is dead and never completed"],
+  ]);
+});
+
+test("an unfinished run without a session is a launch before its agent starts, an exit after it completes, and otherwise an orphan", () => {
+  const sessionless = { ...held, tmuxSessions: [] };
+  assert.deepEqual(orphans({ ...sessionless, startRecords: [] }), [
+    ["launch", "unfinished run run-a for a has no private tmux session yet; its agent has not started"],
+  ]);
+  assert.deepEqual(orphans({ ...sessionless, completedRunIds: ["run-a"] }), [
+    ["exit", "unfinished run run-a for a lost its session after its agent completed; reconciliation must end it"],
+  ]);
+  assert.deepEqual(orphans(sessionless), [["fail", "unfinished run run-a for a has no live private tmux session"]]);
+});
+
+test("a session or process outliving its ended run is an exit only once its agent stopped", () => {
+  const endedRun = { ...held, runs: [{ workItemId: "a", agentRunId: "run-a", unfinished: false }] };
+  assert.deepEqual(orphans(endedRun), [
+    ["fail", "private tmux session s-a (run run-a) has no unfinished claimed run"],
+    ["fail", "agent process for run-a is alive with no unfinished claimed run"],
+  ]);
+  assert.deepEqual(orphans({ ...endedRun, stoppedRunIds: ["run-a"] }), [
+    ["exit", "private tmux session s-a (run run-a) outlives its ended run after its agent exited"],
+    ["exit", "agent process for run-a outlives its ended run after it stopped"],
+  ]);
+  assert.deepEqual(orphans({ ...endedRun, tmuxSessions: [], deadAgentRunIds: ["run-a"] }), []);
+  assert.deepEqual(orphans({
+    ...endedRun,
+    tmuxSessions: [{ session: "s-a", agentRunId: "run-a", paneDead: true }],
+    deadAgentRunIds: ["run-a"],
+  }), [["exit", "private tmux session s-a (run run-a) outlives its ended run after its agent exited"]]);
+});
+
+test("a session read only before or only after the run read is judged by what each read can prove", () => {
+  const live = held.tmuxSessions[0];
+  assert.deepEqual(orphans({ ...held, tmuxSessions: [], tmuxSessionsBeforeRuns: [live] }), []);
+  const stray = { session: "stray", agentRunId: "unknown-run", paneDead: false };
+  assert.deepEqual(orphans({ ...held, tmuxSessions: [live], tmuxSessionsBeforeRuns: [live, stray] }), [
+    ["fail", "private tmux session stray (run unknown-run) has no unfinished claimed run"],
+  ]);
 });

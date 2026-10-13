@@ -13,6 +13,11 @@ import {
   validateLaunchBindingOptions,
 } from "../../features/workflows";
 import {
+  GlobalMcpSetupChoice,
+  saveGlobalMcpSetupDecision,
+  useGlobalMcpSetupDecisionQuery,
+} from "../../features/global-mcp";
+import {
   useConfigurableProviderCapabilitiesQuery,
   useProviderCatalogQuery,
   updateProviderCatalog,
@@ -46,15 +51,19 @@ export function OnboardingProviders({ continueLabel, onContinue }: Props) {
   const [activated, setActivated] = useState<ConfigurableProvider[]>([]);
   const [launchDefault, setLaunchDefault] =
     useState<LaunchDefaultPickerValue>(EMPTY_DEFAULT);
+  const [globalMcpAccepted, setGlobalMcpAccepted] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const hydratedCatalog = useRef(false);
   const catalogQuery = useProviderCatalogQuery();
   const configurableCapabilitiesQuery =
     useConfigurableProviderCapabilitiesQuery();
+  const globalMcpSetupQuery = useGlobalMcpSetupDecisionQuery();
+  const hydratedGlobalMcpSetup = useRef(false);
   const capabilities = configurableCapabilitiesQuery.data ?? [];
   const loading = catalogQuery.isPending
-    || configurableCapabilitiesQuery.isPending;
+    || configurableCapabilitiesQuery.isPending
+    || globalMcpSetupQuery.isPending;
 
   useEffect(() => {
     const value = catalogQuery.data;
@@ -79,7 +88,18 @@ export function OnboardingProviders({ continueLabel, onContinue }: Props) {
     }
   }, [catalogQuery.data, catalogQuery.error, catalogQuery.isPending]);
 
-  const loadError = catalogQuery.error ?? configurableCapabilitiesQuery.error;
+  useEffect(() => {
+    // Setup is offered opt-out, but a restart must not turn a recorded skip
+    // back into an acceptance.
+    const decision = globalMcpSetupQuery.data;
+    if (decision === undefined || hydratedGlobalMcpSetup.current) return;
+    hydratedGlobalMcpSetup.current = true;
+    if (decision === "skipped") setGlobalMcpAccepted(false);
+  }, [globalMcpSetupQuery.data]);
+
+  const loadError = catalogQuery.error
+    ?? configurableCapabilitiesQuery.error
+    ?? globalMcpSetupQuery.error;
 
   const pickerCapabilities = useMemo(
     () =>
@@ -166,6 +186,9 @@ export function OnboardingProviders({ continueLabel, onContinue }: Props) {
     try {
       const value = await updateProviderCatalog(draft);
       setActivated(value.activated_providers);
+      await saveGlobalMcpSetupDecision(
+        globalMcpAccepted ? "accepted" : "skipped",
+      );
       await onContinue();
     } catch (cause) {
       setError(apiErrorMessage(cause));
@@ -236,6 +259,15 @@ export function OnboardingProviders({ continueLabel, onContinue }: Props) {
               </div>
             </div>
           ) : null}
+
+          <GlobalMcpSetupChoice
+            accepted={globalMcpAccepted}
+            disabled={saving}
+            onChange={(accepted) => {
+              setError(null);
+              setGlobalMcpAccepted(accepted);
+            }}
+          />
         </div>
       )}
 

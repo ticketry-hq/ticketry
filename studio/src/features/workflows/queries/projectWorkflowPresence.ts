@@ -13,13 +13,23 @@ import {
  */
 export type ProjectWorkflowPresence = "unknown" | "present" | "missing";
 
+/**
+ * `workflow` governs the Stories list. `storyCapture` additionally needs the
+ * task-level `Story` type that idea capture creates, which an authored core
+ * workflow may not have yet.
+ */
+export interface ProjectWorkflowAvailability {
+  workflow: ProjectWorkflowPresence;
+  storyCapture: ProjectWorkflowPresence;
+}
+
 /** Text shown wherever story work is unavailable because no workflow exists. */
 export const NO_WORKFLOW_MESSAGE = "No workflow yet";
 
 /** Reads the cached project catalog only; it never issues a request. */
 export function useProjectWorkflowPresence(
   projectId: string | null,
-): ProjectWorkflowPresence {
+): ProjectWorkflowAvailability {
   const options = projectId
     ? {
         variables: { projectId: compactWorktrackerId(projectId) },
@@ -32,10 +42,17 @@ export function useProjectWorkflowPresence(
     WorkTrackerProjectIssueTypeMetadataDocument,
     options,
   );
-  if (!states.data || !issueTypes.data) return "unknown";
+  if (!states.data || !issueTypes.data) {
+    return { workflow: "unknown", storyCapture: "unknown" };
+  }
   const hasStates = states.data.states.nodes.length > 0;
-  const hasTaskTypes = issueTypes.data.issue_types.nodes.some(
+  const taskTypes = issueTypes.data.issue_types.nodes.filter(
     (type) => type.level === "task",
   );
-  return hasStates && hasTaskTypes ? "present" : "missing";
+  const workflow = hasStates && taskTypes.length > 0 ? "present" : "missing";
+  const hasStory = taskTypes.some((type) => type.name === "Story");
+  return {
+    workflow,
+    storyCapture: workflow === "present" && hasStory ? "present" : "missing",
+  };
 }

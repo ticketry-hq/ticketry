@@ -5,10 +5,18 @@ import { useWorkItem } from "../work-items";
 import { useClientStore } from "../../state/clientStore";
 import { compactWorktrackerId, publicWorktrackerId } from "../../shared/api/generatedWorktracker";
 import { studioApolloClient } from "../../shared/apollo/client";
+import { editionHas } from "../../shared/config/edition";
 import { useProviderCatalogQuery } from "./providerQueries";
 import { normalizedCatalog } from "./queries/projectCatalog";
 import { workflowSettingsFromCatalog } from "./queries/readTransport";
 import { StoryWorkflowGuideStages } from "./StoryWorkflowGuideStages";
+
+/** Pocock offers only the serial subtree action; core keeps the parallel Run subtree. */
+const SUBTREE_ACTION_GUIDANCE = editionHas("parallelSubtreeRuns") ? (
+  <><strong>Run subtree</strong> is a separate action for a Story and its descendants.</>
+) : (
+  <><strong>Run subtree serially</strong> is a separate action for a Story and its descendants. It starts eligible direct children one at a time, waiting for each to settle before starting the next.</>
+);
 
 /** Guide body; the app modal host supplies the shell and close behaviour. */
 export function StoryWorkflowGuideDialog({
@@ -139,7 +147,7 @@ export function StoryWorkflowGuideDialog({
         <p>Availability depends on the selected Story and its configuration. This guide does not start work.</p>
         <ul className="list-disc space-y-2 pl-5">
           <li><strong>Run now</strong> preflights an eligible Story, then converts it to Implementation in Implement and launches an agent with Implementation settings. This skips the usual planning stages and may be unavailable or fail checks.</li>
-          <li><strong>Run item</strong> starts a new task-scoped agent run with the current stage&apos;s configured instructions and launch policy. It does not itself choose a new stage; an agent may later make permitted transitions. <strong>Run subtree</strong> is a separate action for a Story and its descendants.</li>
+          <li><strong>Run item</strong> starts a new task-scoped agent run with the current stage&apos;s configured instructions and launch policy. It does not itself choose a new stage; an agent may later make permitted transitions. {SUBTREE_ACTION_GUIDANCE}</li>
           <li><strong>+ Agent</strong> opens a chooser without launching. Choosing a provider starts an agent session. Choosing <strong>Terminal</strong> opens a shell in the module context, not a coding agent.</li>
         </ul>
       </section>

@@ -776,8 +776,8 @@ featureSuite("descriptions-and-documents", () => {
     await actions.getByRole("button", { name: "Save document" }).click();
     await expect.poll(() => readFile(emptyPath, "utf8"))
       .toContain("Persisted formerly empty document");
-    const registry = await graphql(request, TaskDocumentRegistryDocument, { taskId: workItem.id });
-    const emptyRow = registry.document_registry.nodes.find((row) => row.relPath === "EMPTY.md");
+    const registry = await refreshTaskDocuments(request, workItem.id, projectId, moduleRow.id);
+    const emptyRow = registry.find((row) => row.relPath === "EMPTY.md");
     expect(emptyRow).toBeTruthy();
     const served = await request.get(`/documents/${emptyRow!.id}/EMPTY.md`);
     expect(served.ok()).toBe(true);

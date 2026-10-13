@@ -26,6 +26,7 @@ import {
   readPreparationRecord,
   stalePreparationMessage,
 } from "./provenance.mjs";
+import { measuredEdition, resolveProfilingEdition } from "./profiling-edition.mjs";
 import { acquireRunLock } from "./run-lock.mjs";
 import { startPerformanceRuntime } from "./server.mjs";
 
@@ -127,6 +128,7 @@ function buildReport({ metadata, options }) {
 
 export async function main(argv = process.argv.slice(2)) {
   const options = parsePerformanceRunOptions(argv);
+  const { edition } = resolveProfilingEdition();
   const runIdentifier = options.runIdentifier ?? newRunIdentifier();
   const directory = runDirectory(runIdentifier);
   mkdirSync(directory, { recursive: true });
@@ -135,6 +137,7 @@ export async function main(argv = process.argv.slice(2)) {
   const preparation = readPreparationRecord();
   const freshness = assessPreparation(preparation, {
     fingerprint,
+    edition,
     adapterProfile: options.adapterProfile,
     adapterBinary: adapterBinaryPath(options.adapterProfile),
     buildDirectory: performanceBuildDirectory,
@@ -194,6 +197,7 @@ export async function main(argv = process.argv.slice(2)) {
       playwrightVersion: playwrightVersion(),
       nodeVersion: process.version,
       buildMode: "optimized-vite-build-with-source-maps",
+      edition: measuredEdition(preparation),
       adapterProfile: options.adapterProfile,
       headless: !options.headed,
       viewport: { width: 1440, height: 960 },

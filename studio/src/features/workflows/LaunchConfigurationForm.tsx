@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import type {
   IssueType,
   LaunchBindingInput,
@@ -12,11 +12,11 @@ import {
 } from "./LaunchDefaultPicker";
 import { useLaunchBindingFields } from "./internal/launchBindingFields";
 import { useLaunchBindingSaveQueue } from "./internal/launchBindingSaveQueue";
+import { resolveStageSkillSave } from "./internal/resolveStageSkillSave";
 import { validateLaunchBindingOptions } from "./launchBindingValidation";
 import { getCodexProfilesSnapshot } from "./providerQueries";
 import { StageSkillsField } from "./StageSkillsField";
 import {
-  canonicalSkillNames,
   useSkillAvailability,
   type SkillAvailabilityCheck,
 } from "./skillAvailability";
@@ -56,6 +56,8 @@ export function LaunchConfigurationForm({
   state,
 }: LaunchConfigurationFormProps) {
   const identity = `${issueType.id}:${state.id}`;
+  const stageEdit = useRef({ identity, edited: false });
+  if (stageEdit.current.identity !== identity) stageEdit.current = { identity, edited: false };
   const [fields, setFields, markSaved] = useLaunchBindingFields(
     identity,
     binding,
@@ -97,17 +99,21 @@ export function LaunchConfigurationForm({
     reasoning,
   }), [agent, model, profile, reasoning]);
 
-  const [apply, applying] = useLaunchBindingSaveQueue(identity, save, (next) => {
-    markSaved({
-      prompt: next.prompt ?? "",
-      stageSkills: next.stage_skills ?? stageSkills,
-      requiredSkills: next.required_skills ?? requiredSkills,
-      agent: next.agent ?? "",
-      profile: next.profile ?? "",
-      model: next.model ?? "",
-      reasoning: next.reasoning ?? "",
-    });
+  const fieldsFor = (next: LaunchBindingInput) => ({
+    prompt: next.prompt ?? "",
+    stageSkills: next.stage_skills ?? stageSkills,
+    requiredSkills: next.required_skills ?? requiredSkills,
+    agent: next.agent ?? "",
+    profile: next.profile ?? "",
+    model: next.model ?? "",
+    reasoning: next.reasoning ?? "",
   });
+  const [enqueue, applying] = useLaunchBindingSaveQueue(identity, save, (next, submitted) => {
+    markSaved(fieldsFor(next), fieldsFor(submitted));
+  });
+  const apply = (next: LaunchBindingInput) => enqueue(next, stageEdit.current.edited
+    ? (submitted) => resolveStageSkillSave(submitted, checkSkillAvailability, moduleId)
+    : undefined);
 
   const updatePicker = (next: LaunchDefaultPickerValue) => {
     setFields({
@@ -157,14 +163,13 @@ export function LaunchConfigurationForm({
         availability={checkSkillAvailability ? skillAvailability : undefined}
         skills={stageSkills}
         onChange={(edited) => {
-          // An edit saves case-only matches under the installed spelling and
-          // collapses names that differ only in case. A status refresh alone
-          // never reaches this path, so it never writes the binding.
-          const nextStageSkills = canonicalSkillNames(edited, skillAvailability.result);
-          setFields({ ...fields, stageSkills: nextStageSkills });
+          // Resolve this edited list in the save queue, never from an older
+          // chip observation. Subsequent saves retain its canonical spelling.
+          stageEdit.current.edited = true;
+          setFields({ ...fields, stageSkills: edited });
           void apply({
             ...input,
-            stage_skills: nextStageSkills,
+            stage_skills: edited,
           });
         }}
       />

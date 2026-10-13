@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { mkdirSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
 import { checkFeatureMap } from "./feature-map/checkFeatureMap";
-import { entry, fixture } from "./feature-map/fixtures";
+import { bareEntry, entry, fixture } from "./feature-map/fixtures";
 
 const roots: string[] = [];
 function check(files: Record<string, string> = {}) {
@@ -23,26 +23,31 @@ describe("feature map contract", () => {
     );
   });
   it("accepts a complete minimal map", () => { expect(check()).toEqual([]); });
-  it("accepts the optional end-to-end section in its contract position", () => {
-    expect(check({ "docs/feature-map/startup.md": entry.replace("## Relevant code", "## End-to-end suite\nSuite: excluded (manual): Hardware fixture.\n\n## Relevant code") })).toEqual([]);
+  it("rejects an entry without the end-to-end section", () => {
+    expect(check({ "docs/feature-map/startup.md": bareEntry })).toEqual([
+      expect.objectContaining({ code: "structure", path: "startup.md" }),
+    ]);
+  });
+  it("accepts the end-to-end section in its contract position", () => {
+    expect(check({ "docs/feature-map/startup.md": bareEntry.replace("## Relevant code", "## End-to-end suite\nSuite: excluded (manual): Hardware fixture.\n\n## Relevant code") })).toEqual([]);
   });
   it("counts a plain Suite declaration as browser spec coverage", () => {
     expect(check({
-      "docs/feature-map/startup.md": entry.replace("## Relevant code", "## End-to-end suite\nSuite: studio/e2e/features/startup.spec.ts\n\n## Relevant code"),
+      "docs/feature-map/startup.md": bareEntry.replace("## Relevant code", "## End-to-end suite\nSuite: studio/e2e/features/startup.spec.ts\n\n## Relevant code"),
       "studio/e2e/features/startup.spec.ts": "test('startup', () => {});",
     })).toEqual([]);
   });
   it("rejects a missing browser spec declared by a plain Suite line", () => {
     expect(check({
-      "docs/feature-map/startup.md": entry.replace("## Relevant code", "## End-to-end suite\nSuite: studio/e2e/features/startup.spec.ts\n\n## Relevant code"),
+      "docs/feature-map/startup.md": bareEntry.replace("## Relevant code", "## End-to-end suite\nSuite: studio/e2e/features/startup.spec.ts\n\n## Relevant code"),
     })).toEqual([{
       code: "browser", path: "studio/e2e/features/startup.spec.ts", message: "Missing browser spec cited in startup.md",
     }]);
   });
   it.each([
-    entry.replace("## Prerequisites", "## End-to-end suite\nSuite: excluded (manual): Hardware fixture.\n\n## Prerequisites"),
-    entry.replace("## Relevant code", "## End-to-end suite\n\n## Relevant code"),
-  ])("rejects a misplaced or empty optional end-to-end section", (content) => {
+    bareEntry.replace("## Prerequisites", "## End-to-end suite\nSuite: excluded (manual): Hardware fixture.\n\n## Prerequisites"),
+    bareEntry.replace("## Relevant code", "## End-to-end suite\n\n## Relevant code"),
+  ])("rejects a misplaced or empty end-to-end section", (content) => {
     expect(check({ "docs/feature-map/startup.md": content }))
       .toEqual(expect.arrayContaining([expect.objectContaining({ code: "structure" })]));
   });

@@ -54,6 +54,10 @@ export class DurableOnboardingBoundary {
   readonly acknowledgementProjectIds: string[] = [];
   acknowledgementAttempts = 0;
   failProjectOpen = false;
+  globalMcpSetupDecision: "accepted" | "skipped" | null = null;
+  failNextGlobalMcpSetupSave = false;
+  /** Desktop applications of the persisted setup decision. */
+  globalMcpSetupApplications = 0;
   private heldAcknowledgement: {
     promise: Promise<void>;
     reject: (cause: Error) => void;
@@ -115,6 +119,16 @@ export class DurableOnboardingBoundary {
         reasoning: "medium",
       } : null,
     };
+  }
+
+  private globalMcpSetupSetting() {
+    return this.globalMcpSetupDecision ? {
+      __typename: "KeybindingSetting",
+      scope: "host",
+      key: "global_mcp_setup",
+      value: { decision: this.globalMcpSetupDecision },
+      updated_at: CREATED_AT,
+    } : null;
   }
 
   private project() {
@@ -313,6 +327,15 @@ export class DurableOnboardingBoundary {
         } as never;
       case "LoadKeybindingSetting":
         return { keybinding_setting: null } as never;
+      case "LoadGlobalMcpSetupSetting":
+        return { global_mcp_setup_setting: this.globalMcpSetupSetting() } as never;
+      case "UpdateGlobalMcpSetupSetting":
+        if (this.failNextGlobalMcpSetupSave) {
+          this.failNextGlobalMcpSetupSave = false;
+          throw new Error("Global MCP setup could not be saved.");
+        }
+        this.globalMcpSetupDecision = input.decision as "accepted" | "skipped";
+        return { update_global_mcp_setup_setting: this.globalMcpSetupSetting() } as never;
       case "LiveRunStatusPreload":
         return { agent_run_holdings: [], automation_attempts: [] } as never;
       case "LoadProviderCatalog":
@@ -423,6 +446,15 @@ export function installBoundary(boundary: DurableOnboardingBoundary): void {
       approval: null,
       directory,
     }),
+    applyGlobalMcpSetup: async () => {
+      boundary.globalMcpSetupApplications += 1;
+      return {
+        providers: [
+          { provider: "claude", outcome: "registered", reason: null },
+          { provider: "codex", outcome: "registered", reason: null },
+        ],
+      };
+    },
   });
 }
 

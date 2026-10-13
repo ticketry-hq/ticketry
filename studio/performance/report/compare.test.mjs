@@ -141,3 +141,11 @@ test("a scenario absent from the candidate is recorded as skipped", () => {
   );
   assert.ok(comparison.skipped.some((reason) => reason.includes("absent from the candidate")));
 });
+
+test("runs profiled in different editions are not a regression signal", () => {
+  const reasons = findIncompatibilities(
+    metadata({ edition: "pocock" }),
+    metadata({ edition: "core" }),
+  );
+  assert.deepEqual(reasons, ['edition differs: baseline pocock vs candidate core']);
+});

@@ -16,6 +16,7 @@ import type { TaskWorkspaceTabIdentity } from "./useTaskWorkspaceTabNavigation";
 import type { PendingTerminalTarget } from "./useRememberPendingTerminalTarget";
 import type { DesignDoc } from "../../agents/types";
 import type { TabKind } from "../../agents/types";
+import { useClientStore } from "../../workspace-state";
 import {
   readStudioWorkspaceTarget,
   rememberStudioWorkspaceTarget,
@@ -72,11 +73,17 @@ export function useStudioWorkspaceRestoration({
     rememberPendingTerminalRef.current = null;
   }, [rememberPendingTerminalRef, requestedSurfaceRef, requestedTerminalRef]);
 
-  // Every UI completion shares restoration's private entry/explicit-intent epoch.
+  // Local actions and external explicit navigation share completion authority.
+  // Read Apollo synchronously so a public action revokes old permits even before
+  // React commits, including a repeated focus of the same remembered run.
   const captureIntent = useCallback(() => {
     const generation = restoreGenerationRef.current;
-    return () => generation === restoreGenerationRef.current;
-  }, []);
+    const externalRevision = bucket
+      ? useClientStore.getState().workspaces[bucket]?.explicitIntentRevision ?? 0
+      : 0;
+    return () => generation === restoreGenerationRef.current && (!bucket ||
+      (useClientStore.getState().workspaces[bucket]?.explicitIntentRevision ?? 0) === externalRevision);
+  }, [bucket]);
 
   const isCurrentRestoration = useCallback((expectedBucket: string, generation: number) => {
     const request = restoreRequestRef.current;
@@ -107,17 +114,13 @@ export function useStudioWorkspaceRestoration({
     cancelRestoration();
     const generation = restoreGenerationRef.current;
     if (!bucket || owner !== "studio") return cancelRestoration;
-    // Entering the workspace already focused on one conversation is the live
-    // instruction; restoring the remembered surface over it is what made
-    // selecting a conversation take a second click.
-    if (explicitTerminalRunId) {
-      rememberStudioWorkspaceTarget(bucket, {
-        kind: "terminal", agentRunId: explicitTerminalRunId,
-      });
-      return cancelRestoration;
-    }
-    const target = readStudioWorkspaceTarget(bucket);
+    // Identity-only conversation entry owns selection just like a remembered
+    // target. Resolve it through the same Apollo seam after session projection.
+    const target: StudioWorkspaceTarget | null = explicitTerminalRunId
+      ? { kind: "terminal", agentRunId: explicitTerminalRunId }
+      : readStudioWorkspaceTarget(bucket);
     if (!target) return cancelRestoration;
+    if (explicitTerminalRunId) rememberStudioWorkspaceTarget(bucket, target);
     // Keep Details visible while durable targets hydrate.
     restoreRequestRef.current = { bucket, generation, target };
     setActive(bucket, "details");
@@ -163,19 +166,21 @@ export function useStudioWorkspaceRestoration({
         bucketOfMeta(session) === expectedBucket &&
         !excludedRunIds.has(request.target.agentRunId)
       ) {
-        // A known session can be selected before paint, but late eligibility
-        // reads may still exclude it. Keep validation pending until resolved.
-        if (fallbackWhenMissing) restoreRequestRef.current = null;
+        // Explicit entry settles on its projected session. Remembered targets
+        // keep late eligibility validation pending until reads resolve.
+        if (explicitTerminalRunId || fallbackWhenMissing) restoreRequestRef.current = null;
         useWorkspaceTabsStore.getState().tabSelected(expectedBucket, sessionId);
         setActive(expectedBucket, "terminal");
         return;
       }
-      if (!fallbackWhenMissing) return;
+      // An explicit entry can precede its session projection even when older
+      // reads are resolved. Keep that intent pending until it is superseded.
+      if (explicitTerminalRunId || !fallbackWhenMissing) return;
       restoreRequestRef.current = null;
       setActive(expectedBucket, "details");
       rememberStudioWorkspaceTarget(expectedBucket, { kind: "details" });
     },
-    [excludedRunIds, isCurrentRestoration, owner, setActive],
+    [excludedRunIds, explicitTerminalRunId, isCurrentRestoration, owner, setActive],
   );
 
   return {

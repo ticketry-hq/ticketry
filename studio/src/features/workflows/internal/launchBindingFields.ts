@@ -50,7 +50,7 @@ export function useLaunchBindingFields(
 ): readonly [
   LaunchBindingFields,
   (next: LaunchBindingFields) => void,
-  (saved: LaunchBindingFields) => void,
+  (saved: LaunchBindingFields, submitted?: LaunchBindingFields) => void,
 ] {
   const stored = storedLaunchBindingFields(binding);
   const storedKey = JSON.stringify(stored);
@@ -65,11 +65,11 @@ export function useLaunchBindingFields(
   const setFields = (next: LaunchBindingFields): void => {
     setEditor((current) => ({ ...current, fields: next, dirty: true }));
   };
-  const markSaved = (saved: LaunchBindingFields): void => {
-    const savedKey = JSON.stringify(saved);
+  const markSaved = (saved: LaunchBindingFields, submitted = saved): void => {
+    const savedKey = JSON.stringify(submitted);
     setEditor((current) =>
       JSON.stringify(current.fields) === savedKey
-        ? { ...current, dirty: false }
+        ? { ...current, fields: saved, dirty: false }
         : current,
     );
   };

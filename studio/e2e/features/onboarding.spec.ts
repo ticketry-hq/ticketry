@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { resolve } from "node:path";
 import { resolveEdition } from "../../scripts/edition-build-policy.mjs";
 import { CreateWorkTrackerStateDocument, CreateWorkTrackerTransitionDocument } from "../../src/features/workflows/generated/workflows.documents";
+import { LoadGlobalMcpSetupSettingDocument } from "../../src/features/global-mcp/generated/globalMcpSetup.documents";
 import { featureSuite } from "./featureSuite";
 import { CODEX_TEST_MODEL, CODEX_TEST_REASONING, ensureCodexTestModel, getModules, getProviderCatalog, getWorkItems, getWorkspace, getWorkflowCatalog, graphql } from "../support";
 
@@ -18,6 +19,13 @@ async function failOperation(page: Page, operation: string) {
     if (route.request().postDataJSON()?.operationName === operation) await route.abort("failed");
     else await route.continue();
   });
+}
+
+const GLOBAL_MCP_SETUP = "Set up Ticketry MCP for Claude Code and Codex";
+
+async function globalMcpSetupDecision(request: Parameters<typeof graphql>[0]) {
+  const setting = (await graphql(request, LoadGlobalMcpSetupSettingDocument, {})).global_mcp_setup_setting;
+  return setting ? (setting.value as { decision?: string }).decision ?? null : null;
 }
 
 async function start(page: Page) {
@@ -109,6 +117,9 @@ featureSuite("onboarding", { profile: "first-run", isolation: "case" }, () => {
       await guide.getByText("Stage instructions", { exact: true }).last().click();
       await expect(guide).toContainText("No agent instructions configured.");
       await expect(guide).toContainText("does not start an agent");
+      // CODING-2939: the Pocock tour teaches the serial subtree action it offers.
+      await expect(guide).toContainText("Run subtree serially is a separate action for a Story and its descendants.");
+      await expect(guide).toContainText("one at a time");
       await expect(guide.getByRole("button", { name: /^(Run item|Run now)$/ })).toHaveCount(0);
       await guide.getByRole("button", { name: "Close", exact: true }).click();
       await expect(page.getByTestId("onboarding-story-workflow-guide")).toBeFocused();
@@ -196,6 +207,41 @@ featureSuite("onboarding", { profile: "first-run", isolation: "case" }, () => {
     await page.getByRole("button", { name: "Get started" }).click();
     await expect(page.getByRole("dialog", { name: "Add your first module" })).toBeVisible();
     expect((await getProviderCatalog(request)).global_default?.provider).toBe("codex");
+  });
+
+  test("records an accepted global MCP setup offered checked on Welcome", { tag: "@case-onboarding-global-mcp-accept" }, async ({ page, request }) => {
+    // [CODING-2892 A11] Accepting is the default and is persisted before the tour.
+    expect(await globalMcpSetupDecision(request)).toBeNull();
+    await page.goto("/");
+    await expect(page.getByTestId("onboarding-welcome")).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: GLOBAL_MCP_SETUP })).toBeChecked();
+    await page.getByRole("button", { name: "Get started", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: "Add your first module" })).toBeVisible();
+    expect(await globalMcpSetupDecision(request)).toBe("accepted");
+  });
+
+  test("records a skipped global MCP setup, retries a failed save and restores the skip after a restart", { tag: "@case-onboarding-global-mcp-skip-restart" }, async ({ page, request }) => {
+    // [CODING-2892 A11] A skip survives a failed save, a reload and a second Get started.
+    await page.goto("/");
+    await expect(page.getByTestId("onboarding-welcome")).toBeVisible();
+    const choice = page.getByRole("checkbox", { name: GLOBAL_MCP_SETUP });
+    await choice.uncheck();
+    await failOperation(page, "UpdateGlobalMcpSetupSetting");
+    await page.getByRole("button", { name: "Get started", exact: true }).click();
+    await expect(page.getByRole("alert")).toBeVisible();
+    await expect(page.getByTestId("onboarding-welcome")).toBeVisible();
+    expect(await globalMcpSetupDecision(request)).toBeNull();
+    await page.unroute("**/graphql");
+    await page.getByRole("button", { name: "Get started", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: "Add your first module" })).toBeVisible();
+    expect(await globalMcpSetupDecision(request)).toBe("skipped");
+
+    await page.reload();
+    await expect(page.getByTestId("onboarding-welcome")).toBeVisible();
+    await expect(choice).not.toBeChecked();
+    await page.getByRole("button", { name: "Get started", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: "Add your first module" })).toBeVisible();
+    expect(await globalMcpSetupDecision(request)).toBe("skipped");
   });
 
   test("recovers module folder, story, optional guide and completion failures", { tag: "@case-onboarding-content-recovery" }, async ({ page, request }) => {

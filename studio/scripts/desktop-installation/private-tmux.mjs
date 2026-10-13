@@ -38,9 +38,27 @@ export function privateTmux(tmux, tmuxDirectory) {
     return result.status === 0 ? result.stdout : "<no private tmux sessions>\n";
   }
 
+  /**
+   * Every pane on the private server, each captured by its explicit pane id
+   * under a `session/run/pane` label, so concurrent runs all keep evidence.
+   */
   function capture() {
-    const result = runTmux(["capture-pane", "-p", "-S", "-"]);
-    return result.status === 0 ? result.stdout : "<no private tmux pane output>\n";
+    const panes = runTmux([
+      "list-panes",
+      "-a",
+      "-F",
+      "#{pane_id}|#{session_name}|#{@pt-agent-run-id}|#{window_index}.#{pane_index}",
+    ]);
+    if (panes.status !== 0 || !panes.stdout.trim()) return "<no private tmux pane output>\n";
+    return panes.stdout.trim().split("\n").map((line) => {
+      const [paneId, session, run, position] = line.split("|");
+      const label = `=== session=${session} run=${run || "<none>"} pane=${paneId} (${position}) ===`;
+      const result = runTmux(["capture-pane", "-p", "-S", "-", "-t", paneId]);
+      const output = result.status === 0
+        ? result.stdout.trimEnd()
+        : `<pane capture failed: ${result.stderr.trim()}>`;
+      return `${label}\n${output}\n`;
+    }).join("\n");
   }
 
   async function waitForEmpty(timeoutMs = 15_000) {

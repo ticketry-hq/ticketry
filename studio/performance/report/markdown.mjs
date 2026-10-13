@@ -236,6 +236,7 @@ export function renderRunMarkdown({ metadata, scenarios, cpuSummaries = [], host
     + `(${metadata.headless ? "headless" : "headed"}, `
     + `${metadata.viewport.width}x${metadata.viewport.height})`,
     `- Build: ${metadata.buildMode}, adapter profile ${metadata.adapterProfile}`,
+    `- Edition: ${metadata.edition ?? "unrecorded"}`,
     `- Source: ${metadata.source.gitSha}${metadata.source.dirty ? " (dirty worktree)" : ""}, `
     + `fingerprint ${metadata.source.sourceFingerprint.slice(0, 12)}`,
     `- Dataset: ${metadata.dataset.size} v${metadata.dataset.version} — `
@@ -288,6 +289,7 @@ export function renderDesktopMarkdown({ metadata, scenarios }) {
     `- Started: ${metadata.startedAt}`,
     `- Surface: ${metadata.surface}`,
     `- Build: ${metadata.buildMode} (${(metadata.buildMs / 1000).toFixed(1)} s)`,
+    `- Edition: ${metadata.edition ?? "unrecorded"}`,
     `- Source: ${metadata.source.gitSha}${metadata.source.dirty ? " (dirty worktree)" : ""}, `
     + `fingerprint ${metadata.source.sourceFingerprint.slice(0, 12)}`,
     `- Dataset: ${metadata.dataset.size} v${metadata.dataset.version}`,

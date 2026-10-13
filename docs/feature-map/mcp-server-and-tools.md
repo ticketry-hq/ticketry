@@ -10,6 +10,8 @@ Editions: pocock, core
 - `mcp-map-socket-ownership`: Bind the private MCP socket only while owning its data directory.
 - `mcp-map-provider-bridge`: Connect provider stdio to the in-process socket through the packaged hook executable.
 - `mcp-map-global-authority`: Use the installed user-level server across projects without run authority.
+- `mcp-map-global-registration`: Enable or retry user-level Claude/Codex installation through the shared registrar after accepted setup.
+- `mcp-map-global-connection-validation`: Initialize each provider's configured stdio connection and verify a bounded heartbeat after accepted installation or an explicit Settings check.
 - `mcp-map-run-authority`: Keep Ticketry-launched agents inside persistent run grants and project scope.
 - `mcp-map-work-item-tools`: Read and edit work items, hierarchy, blockers, tags and attachments.
 - `mcp-map-workflow-tools`: Discover workflow policy and perform revision-guarded policy edits and agent-origin state moves.
@@ -26,13 +28,26 @@ command is the absolute packaged `ticketry-hook` path and whose arguments are
 `TICKETRY_MCP_AUTHORIZATION`; the agent invokes tools through its MCP client,
 not through a settings button or keyboard action.
 
-Installed packaged startup registers a user-level global server for Claude Code
-and Codex: `ticketry-hook mcp --data-dir <absolute-directory> --global`. Plain CLI
+After the user accepts the setup offered during first-run onboarding or
+[Settings → Global MCP](settings.md), installed
+packaged Ticketry registers a user-level global server for Claude Code and Codex,
+immediately and again as repair on every later start:
+`ticketry-hook mcp --data-dir <absolute-directory> --global`. An undecided or
+skipped installation writes neither file (CODING-2892; see
+[Onboarding](onboarding.md)). Plain CLI
 sessions can connect from any local folder. Manual registration uses that same
 command in provider configuration; running the command itself does not edit
 configuration. See the [socket plan](../plans/CODING-1550-mcp-socket-spec.md),
 [global MCP plan](../plans/CODING-2533-global-mcp-spec.md) and
 [Work Management context](../../studio/src-tauri/crates/worktracking/ticketry-work-management/src/work_management/CONTEXT.md).
+
+Settings **Global MCP** offers **Set up global MCP** after a skip and **Retry
+global MCP setup** once accepted. It persists the same host decision as
+onboarding, awaits the shared installation capability and reports each provider
+separately. The explicit action can rerun registration after the automatic
+startup guard was consumed. The Settings UI/GraphQL journey belongs to
+[Settings](settings.md); configuration writes require packaged product-data
+execution and remain outside browser proof.
 
 ## Prerequisites
 
@@ -56,6 +71,25 @@ policy, provider and folder/trust prerequisites; see [Agent launch](agent-launch
   restores initialization, but interrupted requests are not automatically
   replayed. Registration remains on quit; reconnect through the provider's MCP
   controls (Claude `/mcp`) after restarting Ticketry.
+- Registration reports `registered`, `updated`, `unchanged`, `skipped` or
+  `failed` separately for Claude Code and Codex. Settings displays immediate
+  progress and actionable retry guidance. Partial failure leaves accepted
+  intent and the other result intact. Explicit retry uses the same writers as
+  startup, preserves foreign entries and unrelated settings, and rechecks
+  acceptance and product-data exclusions each time. Development instances
+  report `development_instance` without touching provider configuration.
+  Registration results remain separate from live connection outcomes.
+- Accepted installation/repair validates each provider's actual resolved user-level
+  `ticketry` command, arguments and supported settings once the listener is ready.
+  Initialization precedes `mcp_ping`, whose verified response is
+  `status=ok/server=ticketry`. Checking, connected, failed and skipped are separate
+  per-provider states. **Check global MCP connections** in Settings reruns the
+  bounded probe without rewriting files. Unsupported configuration, missing
+  providers/configuration, refused registration, executable failure, offline
+  listener, timeout and invalid replies give safe recovery guidance; every probe
+  cleans up. A successful sibling stays visible when one provider fails. Neither
+  readiness nor run-scoped/global authority changes. Development/override
+  instances skip provider probing as well as registration.
 - `list_projects`, `list_modules`, `list_issue_types`, `list_tasks`,
   `get_task_details`, `get_task_scope_context` and `get_dependency_graph` provide
   factual reads. Create/update, description, tag, hierarchy, blocker, finding
@@ -132,8 +166,45 @@ Provider registration file tests live in
 and `studio/src-tauri/crates/foundation/ticketry-provider/tests/codex_global_mcp.rs`;
 run them with `cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-provider --test claude_global_mcp`
 or `cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-provider --test codex_global_mcp`.
+The setup gate is proven by
+`studio/src-tauri/crates/app/ticketry-desktop/src/desktop/global_mcp_registration_tests.rs`
+(CODING-2892 A4–A6: undecided and skipped starts leave both temporary provider
+files byte-identical with reason `setup_not_accepted` and keep the start
+available for a later acceptance; development exclusions win over acceptance) and
+`studio/src-tauri/tests/global_mcp_setup_settings_graphql.rs` (A1–A3: the
+persisted decision desktop startup reads). Run
+`cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-desktop global_mcp_registration`
+and `cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry --test global_mcp_setup_settings_graphql`.
 These cover configuration writes, not live CLI discovery. Installed global
 checks are separately recorded in the [release evidence](../plans/CODING-2684-global-mcp-release-evidence.md).
+CODING-2893's
+`studio/src-tauri/crates/app/ticketry-desktop/src/desktop/global_mcp_installation_tests.rs`
+covers explicit installation after startup, repeat unchanged registration,
+partial provider failure/retry, foreign-entry preservation and development
+exclusions. Settings' numbered runtime-boundary
+acceptance is `studio/src/test/overhaulGlobalMcpSetupSettingsAcceptance.test.tsx`;
+its browser feature cases prove real persisted skipped → accepted intent,
+network-boundary read/save recovery and development skip feedback in
+`studio/e2e/features/settings.spec.ts`. Those browser cases neither write real
+provider configuration nor prove installed CLI connectivity.
+CODING-2895's browser **Check global MCP connections** case in
+`studio/e2e/features/settings.spec.ts` proves keyboard entry, real development
+exclusion feedback for each provider and rerun after reload with accepted intent
+unchanged. The MCP suite's `@case-mcp-bridge-authority-modes` now verifies the
+heartbeat through an initialized real packaged stdio bridge; its supplied
+command/arguments are fixture launch evidence, not installed provider configuration
+discovery. Numbered Settings acceptance covers transient checking, mixed outcomes
+and rerun at the runtime boundary. The configured connection transport tests are
+separate from these browser/UI proofs and from historical manual CLI evidence.
+The public configured-provider transport tests are
+`studio/src-tauri/crates/foundation/ticketry-provider/tests/global_mcp_validation.rs`
+(`cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-provider --test global_mcp_validation`).
+They use temporary configuration and real disposable stdio processes, verifying
+configured commands/settings, initialization, heartbeat identity, bounded
+failures and process cleanup. Desktop installation/rerun orchestration is in
+`studio/src-tauri/crates/app/ticketry-desktop/src/desktop/global_mcp_connection_tests.rs`;
+run `cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-desktop global_mcp_ --lib`.
+These fixtures do not establish connectivity through an installed provider CLI.
 This map adds no live walkthrough; paid-provider tool execution and a complete
 desktop journey for every tool family remain uncovered here.
 
@@ -146,6 +217,8 @@ Suite: studio/e2e/features/mcp-server-and-tools.spec.ts
 | `mcp-map-socket-ownership` | @case-mcp-socket-ping | n/a: binding the socket is automatic and has no cancel step | @case-mcp-socket-handshake-refusals | @case-mcp-socket-ping | @case-mcp-socket-ping @case-mcp-bridge-authority-modes | desktop-only: reclaiming a stale socket and removing it on shutdown need a restart of the owning instance, which the browser suite cannot do; `ticketry-mcp` socket tests and the desktop harness restart cover it |
 | `mcp-map-provider-bridge` | @case-mcp-provider-run-scope | @case-mcp-provider-run-scope | @case-mcp-bridge-authority-modes | @case-mcp-provider-run-scope | @case-mcp-provider-run-scope @case-mcp-bridge-authority-modes | @case-mcp-provider-run-scope |
 | `mcp-map-global-authority` | @case-mcp-global-reads | n/a: a global call is one request and reply with no cancel step | @case-mcp-launch-refusals | @case-mcp-global-reads | @case-mcp-global-reads @case-mcp-bridge-authority-modes | @case-mcp-root-story-stream @case-mcp-task-edit-and-move |
+| `mcp-map-global-registration` | desktop-only: Registered/updated/unchanged require packaged product-data execution; Rust temporary-provider-file tests exercise the shared installer. | n/a: An explicit installation attempt commits or reports a refusal and has no cancel step. | desktop-only: Provider locks, foreign entries and partial failure/retry use the desktop installer and temporary provider configuration fixtures. | desktop-only: Absent providers/configuration are registrar fixtures; browser development always skips registration. | desktop-only: Onboarding acceptance and Settings install/retry invoke the packaged desktop seam; browser intent paths are mapped in Settings. | desktop-only: Provider files and accepted-start repair require the desktop installation seam; GraphQL intent reload is mapped in Settings. |
+| `mcp-map-global-connection-validation` | @case-mcp-bridge-authority-modes | n/a: A bounded heartbeat probe has no cancel step. | desktop-only: Configured connection refusal, offline listener, timeout and invalid replies use real-stdio probe fixtures. | desktop-only: Missing provider/configuration and development exclusions use desktop probe fixtures; browser Settings exclusion is mapped in Settings. | desktop-only: Accepted installation and Settings check resolve provider configuration in the installed app; the browser suite proves only the initialized bridge heartbeat. | n/a: Connection outcomes are transient checks; accepted intent persistence is mapped in Settings and Onboarding. |
 | `mcp-map-run-authority` | @case-mcp-provider-run-scope | n/a: a run grant has no cancel step; stopping the run is `mcp-map-run-termination` | @case-mcp-provider-run-scope @case-mcp-socket-handshake-refusals @case-mcp-bridge-authority-modes | @case-mcp-provider-run-scope | @case-mcp-provider-run-scope | @case-mcp-provider-run-scope |
 | `mcp-map-work-item-tools` | @case-mcp-attachment-renders @case-mcp-task-edit-and-move @case-mcp-description-append @case-mcp-root-story-stream @case-mcp-subtask-reparent @case-mcp-blocker-edge @case-mcp-tags-and-dependencies @case-mcp-global-reads | n/a: each tool call commits or refuses atomically, with no cancel step | @case-mcp-attachment-missing @case-mcp-subtask-reparent @case-mcp-blocker-edge @case-mcp-tags-and-dependencies | @case-mcp-global-reads | @case-mcp-global-reads @case-mcp-task-edit-and-move @case-mcp-description-append @case-mcp-root-story-stream @case-mcp-subtask-reparent @case-mcp-blocker-edge @case-mcp-tags-and-dependencies @case-mcp-attachment-renders | @case-mcp-attachment-renders @case-mcp-task-edit-and-move @case-mcp-description-append @case-mcp-root-story-stream @case-mcp-subtask-reparent @case-mcp-blocker-edge @case-mcp-tags-and-dependencies |
 | `mcp-map-workflow-tools` | @case-mcp-workflow-policy @case-mcp-task-edit-and-move | n/a: a policy edit or move commits or refuses atomically | @case-mcp-workflow-policy @case-mcp-human-only-edge | @case-mcp-workflow-policy | @case-mcp-workflow-policy @case-mcp-task-edit-and-move | @case-mcp-workflow-policy @case-mcp-human-only-edge |
@@ -160,7 +233,7 @@ drives the packaged `ticketry-hook mcp` bridge. Run-authority cases launch the
 disposable Codex-compatible provider through **Run item**. Its `startCalls`
 control makes run-scoped calls while the provider is still live, then closes the
 bridge. No case uses the developer's socket or data directory. The eight
-convergence cases from `studio/e2e/web-app.spec.ts` keep their exact titles and assertions. Case isolation
+convergence cases migrated from the retired web-app browser spec keep their exact titles and assertions. Case isolation
 exposed order dependencies in three of them, so each now sets up its own
 preconditions. The missing-attachment case first attaches the real file whose
 single row it guards. The append case waits until the human save is readable
@@ -208,6 +281,24 @@ the Run Now and dependency-graph launch futures, as `service.rs` already does
 for dispatch. `@case-mcp-run-now` is its regression proof. `continued_by_handoff` and restart behavior remain proven
 by the `mcp_acceptance` termination tests listed above.
 
+CODING-2943 covers a freshly created Story launched immediately after it is
+opened: `@case-mcp-default-agent-launch` repeats that public GraphQL/browser/MCP
+flow for three Stories and rejects an explicit error or missing run identity.
+`@case-mcp-launch-refusals` checks that refusals carry an error and no success
+metadata. Terminal preparation and execution failures log the decision ID,
+stable error code and specific terminal-owner reason before projecting the code
+to MCP. A pending decision fetched by reconciliation before MCP delivers it
+must preserve its own destination session when replayed, rather than ending it
+as a previous agent. The public Rust delivery regression creates a Story,
+resolves and records its real policy, reads the pending decision, delivers it,
+then replays the stale decision through a separately composed launch service:
+`studio/src-tauri/crates/execution/ticketry-agent-execution/tests/it/launch_delivery_replay.rs`
+(`cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-agent-execution --test it`).
+The companion rejected-preparation test in `tests/it/launch_delivery.rs` verifies
+the logged reason and stable refusal code while preserving the previous agent.
+Its runtime port is disposable; real provider startup remains browser-fixture
+evidence, not a paid-provider or native-rendering claim.
+
 ## Relevant code
 
 - `studio/src-tauri/crates/surfaces/ticketry-mcp/src`: tool registry, dispatch, scope, handshake, socket lifecycle and termination.
@@ -215,14 +306,24 @@ by the `mcp_acceptance` termination tests listed above.
 - `studio/src-tauri/crates/foundation/ticketry-data-directory/src`: data-directory ownership guard.
 - `studio/src-tauri/crates/foundation/ticketry-provider/src/global_mcp.rs` and `studio/src-tauri/crates/foundation/ticketry-provider/src/codex_global_mcp.rs`: provider registration.
 - `studio/src-tauri/crates/app/ticketry-desktop/src/desktop/mcp_runtime.rs`, `studio/src-tauri/crates/app/ticketry-desktop/src/desktop/global_mcp_registration.rs` and `studio/src-tauri/crates/app/ticketry-desktop/src/desktop/rust_runtime_launch.rs`: owned desktop listener, registration gates and launch wiring.
+- `studio/src-tauri/crates/config/ticketry-settings/src/global_mcp_setup.rs` and `studio/src-tauri/crates/app/ticketry-desktop/src/desktop/commands/global_mcp_setup.rs`: the persisted setup decision and the main-window command that applies an acceptance in the running app.
+- `studio/src-tauri/crates/app/ticketry-desktop/src/desktop/global_mcp_installation.rs`: explicit awaited installation and per-provider outcome projection using the shared registrars without the startup guard.
+- `studio/src-tauri/crates/app/ticketry-desktop/src/desktop/global_mcp_connections.rs` and `studio/src-tauri/crates/foundation/ticketry-provider/src/global_mcp_validation.rs`: per-provider check orchestration and configured stdio transport validation.
 - `studio/src-tauri/crates/execution/ticketry-launch/src/planning/mcp_profile.rs`: run-specific provider configuration.
 - `studio/src-tauri/crates/app/ticketry-dev-tools/src/bin/ticketry_graphql_adapter/mcp.rs`: browser-development MCP listener with the adapter's terminal launcher.
+- `studio/src-tauri/crates/execution/ticketry-agent-execution/src/execution/launch_delivery.rs`, `launch_delivery_failure.rs` and `replacement.rs`: shared policy delivery, detailed terminal refusal diagnostics and destination-preserving replacement.
 
 ## Gotchas
 
 - Development builds, the GraphQL adapter and launches with data-directory
-  overrides skip global registration. Global authority means this local
+  overrides skip global registration, even after an accepted setup. Without an
+  accepted setup, startup reports `setup_not_accepted`; it does not remove an
+  entry written before CODING-2892, but no longer repairs it. Global authority means this local
   instance's projects, not remote access or run-control permission.
+- Settings' explicit installer bypasses the once-per-process startup guard,
+  while preserving the acceptance gate, development exclusions and run-scoped
+  precedence. Accepted intent survives provider failure; a foreign entry is
+  never replaced automatically, including on retry.
 - Follow [CLAUDE.md](../../CLAUDE.md) and the
   [Work Management route/operation registry](../../studio/src-tauri/crates/worktracking/ticketry-work-management/src/work_management/graphql/operation_registry.rs):
   database-backed public writes bind concrete identity and allowlist writable

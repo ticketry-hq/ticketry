@@ -21,6 +21,11 @@ vi.mock("../features/studio/lib/defaultProject", async () => ({
   resolveDefaultProject: vi.fn(),
 }));
 
+vi.mock("../features/global-mcp", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../features/global-mcp")>()),
+  useGlobalMcpSetupDecisionQuery: () => ({ data: null, error: null, isPending: false }),
+  saveGlobalMcpSetupDecision: vi.fn(async () => undefined),
+}));
 vi.mock("../features/workflows/providerQueries", () => ({
   setProviderCapabilities: vi.fn(),
   loadProviderCapabilities: catalogApi.getLaunchProviderCapabilities,

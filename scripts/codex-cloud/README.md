@@ -54,7 +54,7 @@ bash scripts/codex-cloud/check.sh frontend
 bash scripts/codex-cloud/check.sh rust
 bash scripts/codex-cloud/check.sh graphql
 bash scripts/codex-cloud/check.sh e2e
-bash scripts/codex-cloud/check.sh e2e e2e/project-lifecycle.spec.ts
+bash scripts/codex-cloud/check.sh e2e e2e/features/projects.spec.ts
 ```
 
 Run the startup command only for interactive inspection. It stays in the

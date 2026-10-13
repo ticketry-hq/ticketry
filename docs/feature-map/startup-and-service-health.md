@@ -55,7 +55,7 @@ Existing automated coverage (listed cases are evidence in source, not a live wal
 
 | Coverage | What it proves | Narrow command from the repository root |
 | --- | --- | --- |
-| `studio/e2e/web-app.spec.ts`, recovers bootstrap after the local Rust adapter is initially unavailable | Aborted GraphQL reaches unavailable; removing the abort and clicking Retry restores visible module tabs. | `bun run --cwd studio test:e2e e2e/web-app.spec.ts --grep 'recovers bootstrap'` |
+| `studio/e2e/features/startup-and-service-health.spec.ts`, recovers bootstrap after the local Rust adapter is initially unavailable (`@case-startup-bootstrap-retry`) | Aborted GraphQL reaches unavailable; removing the abort and clicking Retry restores visible module tabs. | `bun run --cwd studio test:e2e:feature startup-and-service-health` |
 | `studio/src/test/overhaulStartupAcceptance.test.tsx` | Project/link ordering, remembered-module eligibility and empty fallbacks; overhaul-288 restores Story/scratch intent; overhaul-736 renders the remembered document without focus takeover. | `bun run --cwd studio test src/test/overhaulStartupAcceptance.test.tsx` |
 | `studio/src/test/ServiceHealthGate.test.tsx` | Recovery blocks Studio and reloads once, ready alone does not reload, duplicate retries are refused and retry failure stays gated. | `bun run --cwd studio test src/test/ServiceHealthGate.test.tsx` |
 | `studio/src/test/overhaulWebSettingsReachabilityAcceptance.test.tsx` | overhaul-217, overhaul-218 and overhaul-219 open Settings from bootstrap, failed health and starting health; Strict Mode shares bootstrap. | `bun run --cwd studio test src/test/overhaulWebSettingsReachabilityAcceptance.test.tsx` |
@@ -63,6 +63,8 @@ Existing automated coverage (listed cases are evidence in source, not a live wal
 | `studio/src/test/overhaulProductionStartupAcceptance.test.tsx` | overhaul-365 checks production-bundle workspace initialization before rendering. | `bun run --cwd studio test src/test/overhaulProductionStartupAcceptance.test.tsx` |
 | `studio/src/test/overhaulCoreEditionAcceptance.test.tsx`, `studio/src/test/overhaulPocockEditionSurfacesAcceptance.test.tsx` | The mounted shell marks the document root with the compiled edition, under the core and Pocock Vitest configurations. | `bun run --cwd studio test src/test/overhaulCoreEditionAcceptance.test.tsx` and `bun run --cwd studio test:pocock` |
 | `studio/src/test/editionSeamContract.test.ts`, `studio/src/test/runtime/desktopRuntime.test.ts` | Only the runtime contract validator touches the host-reported edition; it is kept when valid and rejected outside the manifest's editions. | `bun run --cwd studio test src/test/editionSeamContract.test.ts src/test/runtime/desktopRuntime.test.ts` |
+| `studio/scripts/edition-entrypoint.test.mjs`, `studio/scripts/edition-preflight.mjs` | CODING-2933: `bun run desktop:dev`, `desktop:build` and `release:build` refuse an invalid `TICKETRY_EDITION` in their Bun `pre` hooks before native libghostty preparation runs; the hooks (and `pretauri`) stay silent for a valid edition so the entry point logs `Edition: …` once. The suite drives the real package scripts with `sh` shimmed to a preparation sentinel. | `bun run --cwd studio release:test` |
+| `studio/src/test/profileAndFeatureRemoval.test.ts`, `studio/src-tauri/tests/edition_feature_guard.rs` | The Build edition stays compile-time ([ADR 0014](../../studio/docs/adr/0014-build-editions-are-compile-time.md)). Only `src/shared/config/edition.ts` reads `__TICKETRY_EDITION__`, and no shipping code reads an edition from `import.meta.env`, URL parameters, browser storage or settings. Roadmap availability names stay out of shipping code, scripts and configs, and the generated SDL carries no edition concept. Only `ticketry-edition` reads `edition-core`; only the root and `ticketry-dev-tools` manifests forward it. Planted violations prove each guard fails. | `bun run --cwd studio test src/test/profileAndFeatureRemoval.test.ts`; `cargo test --test edition_feature_guard` in `studio/src-tauri` |
 | `ticketry-desktop` `runtime_configuration` tests | The published ready and failed-startup configuration carries `edition: "pocock"` by default and `"core"` with the Core feature. | `cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-desktop runtime_configuration` (add `--features ticketry-edition/edition-core` for core) |
 | `ticketry_graphql_adapter` `runtime_configuration` tests | `GET /runtime-configuration` reports the edition the adapter was built with. | `cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-dev-tools --bin ticketry_graphql_adapter runtime_configuration` (add `--features edition-core` for core) |
 | `ticketry-desktop` `planner_runtime` test | Pocock opens no planner listener and publishes no `plannerEndpoint`; core opens the listener and publishes a loopback endpoint once ready. | `cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-desktop planner_runtime` (add `--features ticketry-edition/edition-core` for core) |
@@ -97,9 +99,8 @@ modules. `@case-startup-missing-module` runs in both editions: it reads the
 edition from `GET /runtime-configuration`, requires the document root's
 `data-ticketry-edition` to match, and expects that edition's exact label.
 The legacy bootstrap
-case title and assertions remain in `studio/e2e/web-app.spec.ts`. Baseline CODING-2708 was
-blocked by retired setup selectors; CODING-2711 updates that shared prerequisite
-for the CODING-2643 Module Manager.
+case moved into this suite with its title and assertions when CODING-2720
+retired the web-app browser spec.
 
 ## Relevant code
 

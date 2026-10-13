@@ -17,13 +17,15 @@ export interface ModuleManagerViewProps {
   entries: readonly ModuleTabEntry[]; folders: Readonly<Record<string, string>>;
   accents?: Readonly<Record<string, string | null>>; loading: boolean;
   reorderEnabled?: boolean;
+  /** The active module collection could not be read; distinct from loading and from an empty project. */
+  activeError?: Error; onRetryActive?: () => void;
   eligibilityError?: Error; onRetryEligibility?: () => void;
   archivedLoading: boolean; archivedError?: Error; onRetryArchived: () => void;
   renderInspection?: (entry: ModuleTabEntry) => ReactNode;
 }
 
 export function ModuleManagerView({ projectId, projectName, entries, folders, accents = {}, loading, reorderEnabled = false,
-  eligibilityError, onRetryEligibility, archivedLoading, archivedError, onRetryArchived, renderInspection }: ModuleManagerViewProps) {
+  activeError, onRetryActive, eligibilityError, onRetryEligibility, archivedLoading, archivedError, onRetryArchived, renderInspection }: ModuleManagerViewProps) {
   const state = useModuleManagerStore((value) => value);
   const searchRef = useRef<HTMLInputElement>(null);
   const rootRef = useRef<HTMLElement>(null);
@@ -111,6 +113,9 @@ export function ModuleManagerView({ projectId, projectName, entries, folders, ac
       {state.search ? <button type="button" aria-label="Clear module search" onClick={() => { setModuleManagerSearch(""); searchRef.current?.focus(); }} className="absolute right-2 text-text-muted focus-visible:outline focus-visible:outline-focus-accent"><IconX size={13} /></button> : null}
     </div>
     {loading ? <p role="status" className="px-5 pb-2 text-xs text-text-muted">Loading module eligibility… Navigation is unavailable until this read completes.</p> : null}
+    {activeError ? <div role="alert" className="px-5 pb-2 text-xs text-lifecycle-danger">{activeError.message}
+      {onRetryActive ? <button type="button" aria-label="Retry active modules" onClick={onRetryActive} className="ml-2 px-2 py-1 underline focus-visible:outline focus-visible:outline-focus-accent">Retry</button> : null}
+    </div> : null}
     {eligibilityError ? <div role="alert" className="px-5 pb-2 text-xs text-lifecycle-danger">{eligibilityError.message}
       {onRetryEligibility ? <button type="button" aria-label="Retry module eligibility" onClick={onRetryEligibility} className="ml-2 px-2 py-1 underline focus-visible:outline focus-visible:outline-focus-accent">Retry</button> : null}
     </div> : null}
@@ -137,11 +142,11 @@ export function ModuleManagerView({ projectId, projectName, entries, folders, ac
             dropIntent={group.id === "open" && canReorder ? drag.dropIntentFor(entry.module.id) : null}
             expanded={!!state.expandedRows[entry.module.id]} onToggleExpanded={(id) => setModuleManagerExpanded(id, !state.expandedRows[id])}
             stories={projectId && state.expandedRows[entry.module.id] ? <ExpandedModuleStories projectId={projectId} moduleId={entry.module.id} moduleName={entry.module.name} /> : undefined} />)}
-          {group.entries.length === 0 ? <li className="py-2 text-xs text-text-muted">{state.search.trim() ? "No matching modules" : "No modules"}</li> : null}
+          {group.entries.length === 0 ? <li className="py-2 text-xs text-text-muted">{activeError && group.id !== "archived" ? "Active modules unavailable" : state.search.trim() ? "No matching modules" : "No modules"}</li> : null}
         </ul> : null}
       </section>)}
     </div>
-    {selectedEntry && (!narrow || drillIn) ? <aside className={"min-h-0 min-w-0 " + (narrow ? "w-full flex-1" : "w-[360px] shrink-0 border-l border-pane-border")}>
+    {selectedEntry && (!narrow || drillIn) ? <aside className={"flex min-h-0 min-w-0 flex-col " + (narrow ? "w-full flex-1" : "w-[360px] shrink-0 border-l border-pane-border")}>
       {renderInspection?.(selectedEntry) ?? <ModuleManagerDetail entry={selectedEntry} folder={folders[selectedEntry.module.id]} loading={loading} onBack={narrow ? goBack : undefined} />}
     </aside> : null}
     </div>

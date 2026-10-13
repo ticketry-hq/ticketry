@@ -144,6 +144,24 @@ export interface DirectoryTrustResult {
   readonly directory?: string;
 }
 
+/** Safe result of initializing the provider's configured connection and heartbeat. */
+export interface GlobalMcpConnectionResult {
+  readonly outcome: "checking" | "connected" | "failed" | "skipped";
+  readonly reason: string | null;
+}
+
+/** Safe provider-specific outcome of an explicit installation attempt. */
+export interface GlobalMcpProviderResult {
+  readonly provider: "claude" | "codex";
+  readonly outcome: "registered" | "updated" | "unchanged" | "skipped" | "failed";
+  readonly reason: string | null;
+  readonly connection?: GlobalMcpConnectionResult;
+}
+
+export interface GlobalMcpSetupResult {
+  readonly providers: readonly GlobalMcpProviderResult[];
+}
+
 /** Platform-neutral boundary consumed by the shared Studio application. */
 export interface StudioRuntime {
   readonly platform: StudioPlatform;
@@ -187,6 +205,14 @@ export interface StudioRuntime {
     directory: string,
     approval: string | null,
   ): Promise<DirectoryTrustResult>;
+  /**
+   * Desktop-only: register the user-level Claude and Codex MCP entries if the
+   * persisted setup decision is an acceptance, returning both outcomes on every
+   * explicit attempt. Browser development never registers, so it omits this.
+   */
+  applyGlobalMcpSetup?(): Promise<GlobalMcpSetupResult>;
+  /** Recheck configured provider connections without rewriting configuration. */
+  checkGlobalMcpConnections?(): Promise<GlobalMcpSetupResult>;
   pickFolder(): Promise<string | null>;
   /** Offered startup recovery; omitted runtimes require a normal restart. */
   readonly serviceRecovery?: "retry" | "restart";

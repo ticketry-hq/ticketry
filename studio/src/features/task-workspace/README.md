@@ -42,6 +42,13 @@ hosts retain their mounted lifetimes, and existing run, terminal-record and
 tmux identities pass through the terminal adapters unchanged. Changes continues
 to open the independent review workspace.
 
+Explicit `conversationRunId` entry selects the matching session in that Apollo
+holding before presenting it, including same-bucket changes and delayed session
+projection. The selected tab, retained viewer and focus authority use that one
+selection. Full-sidebar conversation entry follows the current input authority;
+edit-view selection preserves navigation versus engagement and requires Enter
+when the body is disengaged. Hosts need no terminal-selection ordering.
+
 CODING-2656 establishes this boundary while preserving baseline behavior.
 The subsequent approved children own restoration intent/readiness corrections
 (2657), async completion guards (2658), and foreground focus corrections plus

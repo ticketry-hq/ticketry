@@ -12,13 +12,23 @@ pub(super) async fn ordered(
     transaction: &DatabaseTransaction,
     project_id: &str,
 ) -> Result<Vec<sprint::Model>, CommandError> {
+    ordered_with_repair(transaction, project_id)
+        .await
+        .map(|(rows, _)| rows)
+}
+
+pub(super) async fn ordered_with_repair(
+    transaction: &DatabaseTransaction,
+    project_id: &str,
+) -> Result<(Vec<sprint::Model>, bool), CommandError> {
     let mut rows = sprint::Entity::find()
         .filter(sprint::Column::ProjectId.eq(project_id))
         .order_by_asc(sprint::Column::Rank)
         .order_by_asc(sprint::Column::Id)
         .all(transaction)
         .await?;
-    if rows.windows(2).any(|pair| pair[0].rank == pair[1].rank) {
+    let repaired = rows.windows(2).any(|pair| pair[0].rank == pair[1].rank);
+    if repaired {
         // Rank ties across the history boundary can put a planned Sprint
         // first by ID. Preserve order within each lifecycle partition while
         // restoring completed -> active -> planned before spacing ranks.
@@ -37,7 +47,7 @@ pub(super) async fn ordered(
             }
         }
     }
-    Ok(rows)
+    Ok((rows, repaired))
 }
 
 fn phase(status: &str) -> u8 {

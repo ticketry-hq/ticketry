@@ -119,6 +119,11 @@ vi.mock("../features/module-links/moduleLinkTransport", async () => ({
   writeModuleLink: api.writeModuleLink,
 }));
 
+vi.mock("../features/global-mcp", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../features/global-mcp")>()),
+  useGlobalMcpSetupDecisionQuery: () => ({ data: null, error: null, isPending: false }),
+  saveGlobalMcpSetupDecision: vi.fn(async () => undefined),
+}));
 vi.mock("../features/workflows/providerQueries", () => ({
   setProviderCapabilities: vi.fn(),
   loadProviderCapabilities: api.getLaunchProviderCapabilities,

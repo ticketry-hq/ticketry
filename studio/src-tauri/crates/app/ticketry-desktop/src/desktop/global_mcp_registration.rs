@@ -1,14 +1,25 @@
-//! One detached, process-local registration step for installed provider MCP servers.
+//! Shared provider registration and the detached startup guard.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
+use sea_orm::DatabaseConnection;
+use tauri::Manager;
 use ticketry_provider::{
     register_claude_global_mcp, register_codex_global_mcp, GlobalMcpRegistrationContext,
     GlobalMcpRegistrationOutcome,
 };
+use ticketry_settings::GlobalMcpSetupDecision;
 use ticketry_tool_discovery::{discover_tool, SupportedTool};
+
+#[path = "global_mcp_installation.rs"]
+mod installation;
+pub(crate) use installation::{install_desktop_global_mcp, GlobalMcpSetupResult};
+
+#[path = "global_mcp_connections.rs"]
+mod connections;
+pub(crate) use connections::check_global_mcp_connections;
 
 const DATA_DIRECTORY_OVERRIDES: [&str; 4] = [
     "TICKETRY_DATA_DIR",
@@ -28,10 +39,15 @@ pub(crate) struct GlobalMcpStartupContext {
     packaged_app: bool,
     development_build: bool,
     data_directory_overrides: [bool; 4],
+    setup_decision: Option<GlobalMcpSetupDecision>,
 }
 
 impl GlobalMcpStartupContext {
-    pub(crate) fn for_desktop(hook_runner: PathBuf, data_directory: PathBuf) -> Self {
+    pub(crate) fn for_desktop(
+        hook_runner: PathBuf,
+        data_directory: PathBuf,
+        setup_decision: Option<GlobalMcpSetupDecision>,
+    ) -> Self {
         Self {
             hook_runner,
             data_directory,
@@ -43,8 +59,43 @@ impl GlobalMcpStartupContext {
             development_build: cfg!(debug_assertions),
             data_directory_overrides: DATA_DIRECTORY_OVERRIDES
                 .map(|name| std::env::var_os(name).is_some()),
+            setup_decision,
         }
     }
+}
+
+/// Read the persisted setup decision; an unreadable row counts as undecided.
+pub(crate) async fn persisted_setup_decision(
+    database: &DatabaseConnection,
+) -> Option<GlobalMcpSetupDecision> {
+    ticketry_settings::load_global_mcp_setup(database)
+        .await
+        .unwrap_or(None)
+}
+
+/// Start registration from a decision read out of persisted settings. Startup
+/// reads the same acceptance gate as explicit Settings installation; neither
+/// trusts a caller's claim of acceptance.
+pub(crate) fn start_global_mcp_registration(
+    application: &tauri::AppHandle,
+    setup_decision: Option<GlobalMcpSetupDecision>,
+    hook_runner: &Path,
+    data_directory: &Path,
+) {
+    let trace = application
+        .state::<crate::desktop::startup_trace::DesktopStartupTrace>()
+        .inner()
+        .clone();
+    let connection_trace = trace.clone();
+    application.state::<GlobalMcpStartupRegistration>().start_with_connection_report(
+        GlobalMcpStartupContext::for_desktop(
+            hook_runner.to_owned(),
+            data_directory.to_owned(),
+            setup_decision,
+        ),
+        move |event| trace.record_global_mcp_registration(event),
+        move |event| connection_trace.record_global_mcp_registration(event),
+    );
 }
 
 fn installed_packaged_app() -> bool {
@@ -77,7 +128,7 @@ fn installed_packaged_app() -> bool {
 }
 
 /// Finite trace fields: arbitrary provider diagnostics and config values cannot leak.
-#[derive(Debug, Clone, Copy, Eq, PartialEq)]
+#[derive(Debug, Clone, Copy, Eq, PartialEq, serde::Serialize)]
 pub(crate) struct GlobalMcpStartupEvent {
     pub(crate) provider: &'static str,
     pub(crate) outcome: &'static str,
@@ -85,17 +136,39 @@ pub(crate) struct GlobalMcpStartupEvent {
 }
 
 /// Retained as Tauri state so service retries cannot repeat provider registration.
+/// Only an accepted setup consumes the once-per-process start, so accepting
+/// after a skipped startup still registers without a restart.
 #[derive(Default)]
 pub(crate) struct GlobalMcpStartupRegistration {
     started: AtomicBool,
 }
 
 impl GlobalMcpStartupRegistration {
+    #[cfg(test)]
     pub(crate) fn start(
         &self,
         context: GlobalMcpStartupContext,
         report: impl Fn(GlobalMcpStartupEvent) + Send + Sync + 'static,
     ) {
+        self.start_with_connection_report(context, report, |_| {});
+    }
+
+    fn start_with_connection_report(
+        &self,
+        context: GlobalMcpStartupContext,
+        report: impl Fn(GlobalMcpStartupEvent) + Send + Sync + 'static,
+        connection_report: impl Fn(GlobalMcpStartupEvent) + Send + Sync + 'static,
+    ) {
+        if let Some(reason) = excluded(&context) {
+            for provider in ["claude", "codex"] {
+                report(GlobalMcpStartupEvent {
+                    provider,
+                    outcome: "skipped",
+                    reason: Some(reason),
+                });
+            }
+            return;
+        }
         if self.started.swap(true, Ordering::AcqRel) {
             return;
         }
@@ -105,7 +178,30 @@ impl GlobalMcpStartupRegistration {
         // discovery never gate readiness, listener startup or provider launches.
         if std::thread::Builder::new()
             .name("ticketry-global-mcp".into())
-            .spawn(move || register_providers(context, &*worker_report))
+            .spawn(move || {
+                let providers = std::cell::RefCell::new(Vec::with_capacity(2));
+                register_providers(context.clone(), &|event| {
+                    worker_report(event);
+                    providers.borrow_mut().push(event);
+                });
+                for event in providers.borrow().iter().filter(|event| matches!(event.outcome, "registered" | "updated" | "unchanged")) {
+                    connection_report(GlobalMcpStartupEvent { provider: event.provider, outcome: "connection_checking", reason: None });
+                }
+                let result = tauri::async_runtime::block_on(connections::validate_registered_connections(context, providers.into_inner()));
+                for provider in result.providers {
+                    if let Some(connection) = provider.connection {
+                        connection_report(GlobalMcpStartupEvent {
+                            provider: provider.registration.provider,
+                            outcome: match connection.outcome {
+                                "connected" => "connection_connected",
+                                "failed" => "connection_failed",
+                                _ => "connection_skipped",
+                            },
+                            reason: connection.reason,
+                        });
+                    }
+                }
+            })
             .is_err()
         {
             for provider in ["claude", "codex"] {
@@ -119,22 +215,22 @@ impl GlobalMcpStartupRegistration {
     }
 }
 
-fn register_providers(context: GlobalMcpStartupContext, report: &impl Fn(GlobalMcpStartupEvent)) {
+/// Development exclusions win over a persisted acceptance; neither touches
+/// provider files, so both are decided before the worker starts.
+fn excluded(context: &GlobalMcpStartupContext) -> Option<&'static str> {
     if !context.packaged_app
         || context.development_build
         || context.data_directory_overrides.into_iter().any(|set| set)
     {
-        for provider in ["claude", "codex"] {
-            report(GlobalMcpStartupEvent {
-                provider,
-                outcome: "skipped",
-                reason: Some("development_instance"),
-            });
-        }
-        return;
+        return Some("development_instance");
     }
-    // Provider additions share this worker and the process-wide guard. Discovery
-    // must stay here because even a bounded version probe can take seconds.
+    (context.setup_decision != Some(GlobalMcpSetupDecision::Accepted))
+        .then_some("setup_not_accepted")
+}
+
+fn register_providers(context: GlobalMcpStartupContext, report: &impl Fn(GlobalMcpStartupEvent)) {
+    // Startup and explicit installation share these writers. Discovery must
+    // stay on their worker because even a bounded version probe can take seconds.
     let executable = context.claude_executable.or_else(|| {
         let discovered = discover_tool(SupportedTool::Claude);
         discovered
@@ -207,3 +303,11 @@ fn provider_event(
 #[cfg(test)]
 #[path = "global_mcp_registration_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "global_mcp_installation_tests.rs"]
+mod installation_tests;
+
+#[cfg(test)]
+#[path = "global_mcp_connection_tests.rs"]
+mod connection_tests;

@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-export const entry = `# Startup
+export const bareEntry = `# Startup
 Startup behavior.
 Surfaces: browser, desktop
 Editions: pocock, core
@@ -22,6 +22,7 @@ No extra code areas in this fixture.
 ## Gotchas
 Wait for readiness.
 `;
+export const entry = bareEntry.replace("## Relevant code", "## End-to-end suite\nSuite: excluded (manual): Hardware fixture.\n\n## Relevant code");
 
 export function fixture(files: Record<string, string> = {}) {
   const root = mkdtempSync(join(tmpdir(), "ticketry-feature-map-"));

@@ -1,4 +1,4 @@
-import type { StudioRuntime } from "./contract";
+import type { GlobalMcpSetupResult, StudioRuntime } from "./contract";
 import { validateDesktopConfiguration } from "./desktopRuntimeConfiguration";
 import { desktopAppUpdates } from "./desktopAppUpdates";
 import { desktopDirectoryTrust } from "./desktopDirectoryTrust";
@@ -23,6 +23,8 @@ type DesktopCommand =
   | "desktop_latest_crash_collection_outcome"
   | "desktop_reveal_crash_report_folder"
   | "desktop_prepare_directory_trust"
+  | "desktop_apply_global_mcp_setup"
+  | "desktop_check_global_mcp_connections"
   | "desktop_toggle_handy_transcription"
   | "viewer_input";
 
@@ -104,6 +106,10 @@ export async function createDesktopRuntime({
     documentUrl: (documentId: string, relPath: string) =>
       desktopDocumentUrl(documentId, relPath),
     prepareDirectoryTrust: desktopDirectoryTrust(invoke),
+    applyGlobalMcpSetup: () =>
+      invoke<GlobalMcpSetupResult>("desktop_apply_global_mcp_setup"),
+    checkGlobalMcpConnections: () =>
+      invoke<GlobalMcpSetupResult>("desktop_check_global_mcp_connections"),
     appUpdates: desktopAppUpdates(invoke, listen),
     crashReports: desktopCrashReports(invoke),
     pickFolder: async () =>

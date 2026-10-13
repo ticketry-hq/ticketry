@@ -47,6 +47,11 @@ vi.mock("../features/studio/lib/defaultProject", async (importOriginal) => ({
   })),
 }));
 
+vi.mock("../features/global-mcp", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../features/global-mcp")>()),
+  useGlobalMcpSetupDecisionQuery: () => ({ data: null, error: null, isPending: false }),
+  saveGlobalMcpSetupDecision: vi.fn(async () => undefined),
+}));
 vi.mock("../features/workflows/providerQueries", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../features/workflows/providerQueries")>()),
   updateProviderCatalog: catalogApi.updateProviderCatalog,
@@ -242,8 +247,12 @@ describe("zero-provider planning acceptance", () => {
     await loadOnboardingState();
     const resumed = render(<Application />);
     expect(screen.getByTestId("onboarding-welcome")).toBeVisible();
-    expect(screen.getAllByRole("checkbox")).toHaveLength(3);
-    for (const checkbox of screen.getAllByRole("checkbox")) {
+    // CODING-2892's global MCP setup choice is covered by its own suite.
+    const providerCheckboxes = screen
+      .getAllByRole("checkbox")
+      .filter((checkbox) => checkbox.getAttribute("aria-label") !== "Set up Ticketry MCP for Claude Code and Codex");
+    expect(providerCheckboxes).toHaveLength(3);
+    for (const checkbox of providerCheckboxes) {
       expect(checkbox).not.toBeChecked();
     }
     fireEvent.click(screen.getByRole("button", { name: "Get started" }));

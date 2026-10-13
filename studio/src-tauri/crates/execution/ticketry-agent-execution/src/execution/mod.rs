@@ -4,6 +4,7 @@ pub(crate) mod graph;
 pub(crate) mod graph_run;
 mod handoff;
 pub(crate) mod launch_delivery;
+mod launch_delivery_failure;
 pub(crate) mod merge_preparation_launcher;
 pub(crate) mod persistence;
 pub(crate) mod reconciliation;

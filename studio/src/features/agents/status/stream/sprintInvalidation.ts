@@ -18,12 +18,20 @@ export async function refreshSprintHoldings(projectId: string): Promise<void> {
 export function createSprintInvalidator(windowMs = 50) {
   const pending = new Set<string>();
   let timer: ReturnType<typeof setTimeout> | null = null;
+  let epoch = 0;
   const flush = () => {
+    const flushEpoch = epoch;
     if (timer) clearTimeout(timer);
     timer = null;
     const projects = [...pending];
     pending.clear();
-    for (const projectId of projects) void refreshSprintHoldings(projectId).catch(() => {});
+    for (const projectId of projects) {
+      // The status cursor already advanced; retain debt for the next flush
+      // (including reconnect catch-up), without looping while offline.
+      void refreshSprintHoldings(projectId).catch(() => {
+        if (flushEpoch === epoch) pending.add(projectId);
+      });
+    }
   };
   return {
     record(projectId: string) {
@@ -32,6 +40,8 @@ export function createSprintInvalidator(windowMs = 50) {
     },
     flush,
     cancel() {
+      // A late rejection from before reset/stop must not resurrect canceled work.
+      epoch += 1;
       pending.clear();
       if (timer) clearTimeout(timer);
       timer = null;

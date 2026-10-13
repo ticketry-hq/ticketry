@@ -494,6 +494,32 @@ featureSuite("settings", { isolation: "case" }, () => {
     expect(stored.global_default?.profile ?? null).toBeNull();
   });
 
+  test("retains a model revert made during an in-flight save and commits it on the next save", { tag: "@case-settings-models-inflight-edit" }, async ({ page, request }) => {
+    await openModule(page, names.module);
+    const dialog = await openSettings(page);
+    const model = dialog.getByRole("combobox", { name: "Model", exact: true });
+    const initial = await model.inputValue();
+    const changed = "gpt-6.1-sol";
+    expect(initial).not.toBe(changed);
+    await model.selectOption(changed);
+    const pending = await holdGraphqlOperation(page, "UpdateProviderCatalog");
+    await dialog.getByRole("button", { name: "Save changes" }).click();
+    await pending.held;
+    // The default picker stays editable while provider activation is locked.
+    await model.selectOption(initial);
+    await pending.release();
+    await expect(model).toHaveValue(initial);
+    await expect(dialog.getByText(/^[1-9]\d* unsaved changes?$/)).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Save changes" })).toBeEnabled();
+    expect((await getProviderCatalog(request)).global_default?.model).toBe(changed);
+    await dialog.getByRole("button", { name: "Save changes" }).click();
+    await expect(dialog.getByText("No unsaved changes", { exact: true })).toBeVisible();
+    expect((await getProviderCatalog(request)).global_default?.model).toBe(initial);
+    await page.reload();
+    const reopened = await openSettings(page);
+    await expect(reopened.getByRole("combobox", { name: "Model", exact: true })).toHaveValue(initial);
+  });
+
   test("records pending Models changes in the ledger and commits them after a failed save is retried", { tag: "@case-settings-change-ledger" }, async ({
     page,
     request,

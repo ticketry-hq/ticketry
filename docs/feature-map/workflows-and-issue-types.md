@@ -319,6 +319,8 @@ Suite: studio/e2e/features/workflows-and-issue-types.spec.ts
 
 ## Relevant code
 
+- `studio/src/features/workflows/LaunchConfigurationForm.tsx` uses the shared settings lifecycle for hydrated, identity-scoped autosaves. An unknown binding waits for hydration; a loaded absent binding is `null`. Required skills retain exact catalog identifiers, while edited stage skills resolve their submitted list inside the save queue.
+
 - Type, state and launch-policy writes share declared Apollo mutation effects in `studio/src/features/workflows/internal`. Partial launch fields retain omitted/null/value semantics, and workflow conflicts still reload the authoritative settings. Reassignment deletion also refreshes project work items, so cached Stories adopt the surviving type. Committed type/state creates return their identity with read-only reload guidance when the catalog read fails.
 
 - `studio/src/features/workflows`: the complete workflow domain, including

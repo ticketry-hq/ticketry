@@ -1,3 +1,4 @@
+// Launch editor autosaves retain the current skill inspection and policy contracts through the shared lifecycle.
 import { expect, test, type Locator, type Route } from "@playwright/test";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";

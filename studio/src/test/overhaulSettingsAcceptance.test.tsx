@@ -36,17 +36,21 @@ vi.mock("./legacyApiFixture", async (importOriginal) => ({
   ...settingsApi,
 }));
 
-vi.mock("../features/workflows/providerQueries", () => ({
-  setProviderCapabilities: vi.fn(),
-  loadProviderCapabilities: settingsApi.getLaunchProviderCapabilities,
-  loadConfigurableProviderCapabilities: async () => providerCapabilities,
-  getProviderCapabilitiesSnapshot: () => providerCapabilities,
-  loadProviderCatalog: async () => (await settingsApi.getProviderCatalog()).value,
-  updateProviderCatalog: async (value: unknown) =>
-    (await settingsApi.putProviderCatalog(value)).value,
-  useProviderCatalogQuery: () => ({ data: savedCatalog, isLoading: false, isError: false }),
-  useProviderCapabilitiesQuery: () => ({ data: providerCapabilities, isLoading: false, isError: false }),
-}));
+vi.mock("../features/workflows/providerQueries", async () => {
+  const { providerCatalogHoldingStub } = await import("./providerCatalogHoldingStub");
+  const queries = {
+    setProviderCapabilities: vi.fn(),
+    loadProviderCapabilities: settingsApi.getLaunchProviderCapabilities,
+    loadConfigurableProviderCapabilities: async () => providerCapabilities,
+    getProviderCapabilitiesSnapshot: () => providerCapabilities,
+    loadProviderCatalog: async () => (await settingsApi.getProviderCatalog()).value,
+    updateProviderCatalog: async (value: unknown) =>
+      (await settingsApi.putProviderCatalog(value)).value,
+    useProviderCatalogQuery: () => ({ data: savedCatalog, isLoading: false, isError: false }),
+    useProviderCapabilitiesQuery: () => ({ data: providerCapabilities, isLoading: false, isError: false }),
+  };
+  return { ...queries, ...providerCatalogHoldingStub(queries as never) };
+});
 
 const savedCatalog = {
   activated_providers: ["claude", "codex"] as const,

@@ -7558,6 +7558,7 @@ dependencies = [
  "ticketry-data-directory",
  "ticketry-entities",
  "ticketry-provider",
+ "tokio",
  "uuid",
 ]
 

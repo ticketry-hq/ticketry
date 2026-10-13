@@ -11,7 +11,10 @@ const api = vi.hoisted(() => ({
   setProviderCapabilities: vi.fn(),
 }));
 
-vi.mock("../features/workflows/providerQueries", () => api);
+vi.mock("../features/workflows/providerQueries", async () => {
+  const { providerCatalogHoldingStub } = await import("./providerCatalogHoldingStub");
+  return { ...api, ...providerCatalogHoldingStub(api) };
+});
 
 import {
   ModelConfigurationPanel,

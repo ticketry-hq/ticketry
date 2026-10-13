@@ -59,7 +59,7 @@ it("[overhaul-876] keeps a captured Story identity when its post-create read fai
       boundary.http.workItems([...boundary.http.items.values(), created]);
       return { create_work_item: issueRow(created.id, {
         name: created.name, issue_type_id: "story",
-        issue_type_record: { __typename: "WorktrackerIssuetype", id: "story", name: "Story", level: "task", color: null, sort_order: 1 },
+        issue_type_record: { id: "story", name: "Story", level: "task", color: "#888888", sort_order: 1 },
       }) } as never;
     }
     if (operation === "WorkTrackerModuleOpen" && failRefresh) {

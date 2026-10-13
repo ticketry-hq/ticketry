@@ -12,6 +12,10 @@ export interface EditorDraft<Draft> {
    * shows `saved` (the authoritative response) in place of the sent value.
    */
   markSaved: (identity: string, sent: Draft, saved?: Draft) => void;
+  /** A write for `identity` started; edits from now on stay dirty. */
+  beginSave: (identity: string) => void;
+  /** Every write for `identity` settled; dirty follows the stored value again. */
+  settleSave: (identity: string) => void;
   discard: () => void;
 }
 
@@ -21,6 +25,10 @@ interface DraftState<Draft> {
   hydrated: boolean;
   observed: Draft | undefined;
   dirty: boolean;
+  /** A write is in flight, so the observed value is about to be replaced. */
+  saving: boolean;
+  /** The value the latest landed write stored, until the writes settle. */
+  landed: Draft | undefined;
 }
 
 /**
@@ -45,6 +53,11 @@ interface DraftState<Draft> {
  *    a refresh or save round-trip never overwrites text still being typed.
  * 4. Marking a value saved clears dirty only while the draft still equals it.
  * 5. Discard restores the current authoritative value and clears dirty.
+ * 6. An edit made while a write is in flight is dirty even when it equals the
+ *    value observed before the write: that value is about to be replaced, so
+ *    reverting to it is a newer edit and not a clean draft (ticket #2945).
+ *    Once the writes settle, dirty is measured against what the last landed
+ *    write stored, or against the authoritative value when none landed.
  */
 export function useEditorDraft<Draft>(
   identity: string,
@@ -59,6 +72,8 @@ export function useEditorDraft<Draft>(
     hydrated: authoritative !== undefined,
     observed: authoritative,
     dirty: false,
+    saving: false,
+    landed: undefined,
   });
   const [editor, setEditor] = useState(fresh);
 
@@ -93,14 +108,35 @@ export function useEditorDraft<Draft>(
           ? (next as (value: Draft) => Draft)(state.draft)
           : next;
         const baseline = state.observed ?? empty;
-        return { ...state, draft, dirty: !equals(draft, baseline) };
+        return { ...state, draft, dirty: state.saving || !equals(draft, baseline) };
       });
     },
     markSaved: (savedIdentity, sent, saved) => {
+      setEditor((state) => {
+        if (state.identity !== savedIdentity) return state;
+        const stored = saved ?? sent;
+        return equals(state.draft, sent)
+          ? { ...state, draft: stored, dirty: false, landed: stored }
+          : { ...state, dirty: !equals(state.draft, stored), landed: stored };
+      });
+    },
+    beginSave: (savingIdentity) => {
       setEditor((state) =>
-        state.identity === savedIdentity && equals(state.draft, sent)
-          ? { ...state, draft: saved ?? state.draft, dirty: false }
-          : state);
+        state.identity === savingIdentity ? { ...state, saving: true } : state);
+    },
+    settleSave: (settledIdentity) => {
+      setEditor((state) => {
+        if (state.identity !== settledIdentity) return state;
+        // The landed value, not `observed`: the write's refresh may not have
+        // rendered yet, and the pre-write value would clear a revert to it.
+        const baseline = state.landed ?? state.observed ?? empty;
+        return {
+          ...state,
+          dirty: state.dirty && !equals(state.draft, baseline),
+          saving: false,
+          landed: undefined,
+        };
+      });
     },
     discard: () => {
       setEditor((state) => ({

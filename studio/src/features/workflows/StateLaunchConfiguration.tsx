@@ -94,7 +94,8 @@ export function StateLaunchConfiguration({
       <section aria-label={`${state.name} launch configuration`}>
         <h4 className={SETTINGS_EYEBROW_CLASS}>Launch configuration</h4>
         <LaunchConfigurationForm
-          binding={binding}
+          // The workflow has arrived, so an absent binding is none stored.
+          binding={binding ?? null}
           error={controlErrors[launchControl]}
           issueType={issueType}
           providerCapabilities={providerCapabilities}

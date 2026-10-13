@@ -494,6 +494,30 @@ featureSuite("settings", { isolation: "case" }, () => {
     expect(stored.global_default?.profile ?? null).toBeNull();
   });
 
+  test("retains a Models revert made during an in-flight save and commits it on the next save", { tag: "@case-settings-models-inflight-edit" }, async ({ page, request }) => {
+    await openModule(page, names.module);
+    const dialog = await openSettings(page);
+    const gemini = dialog.getByRole("checkbox", { name: "Activate gemini" });
+    const initial = await gemini.isChecked();
+    await gemini.setChecked(!initial);
+    const pending = await holdGraphqlOperation(page, "UpdateProviderCatalog");
+    await dialog.getByRole("button", { name: "Save changes" }).click();
+    await pending.held;
+    // The first write will replace this initial value, so reverting is a new edit.
+    await gemini.setChecked(initial);
+    await pending.release();
+    await expect(gemini).toBeChecked({ checked: initial });
+    await expect(dialog.getByText("1 unsaved change", { exact: true })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Save changes" })).toBeEnabled();
+    expect((await getProviderCatalog(request)).configurable_providers.find((row) => row.slug === "gemini")?.activated).toBe(!initial);
+    await dialog.getByRole("button", { name: "Save changes" }).click();
+    await expect(dialog.getByText("No unsaved changes", { exact: true })).toBeVisible();
+    expect((await getProviderCatalog(request)).configurable_providers.find((row) => row.slug === "gemini")?.activated).toBe(initial);
+    await page.reload();
+    const reopened = await openSettings(page);
+    await expect(reopened.getByRole("checkbox", { name: "Activate gemini" })).toBeChecked({ checked: initial });
+  });
+
   test("records pending Models changes in the ledger and commits them after a failed save is retried", { tag: "@case-settings-change-ledger" }, async ({
     page,
     request,

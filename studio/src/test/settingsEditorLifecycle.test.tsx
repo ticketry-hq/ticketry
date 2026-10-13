@@ -304,6 +304,38 @@ describe("settings editor lifecycle through a descriptor-only setting", () => {
     expect(saveButton()).toBeDisabled();
   });
 
+  it("never autosaves an editor whose stored value has not loaded", async () => {
+    const host = renderDigestEditor({ records: { alpha: undefined }, mode: "autosave" });
+    act(() => host.setLoadError(new Error("offline")));
+
+    fireEvent.change(titleField(), { target: { value: "Weekly" } });
+    fireEvent.blur(titleField());
+    fireEvent.click(sharedField());
+    await act(async () => {});
+
+    // An unhydrated draft is the empty value; saving it would overwrite the
+    // stored record (ticket #1372).
+    expect(host.saves).toHaveLength(0);
+  });
+
+  it("never autosaves a value that fails validation", async () => {
+    const host = renderDigestEditor({ mode: "autosave" });
+
+    fireEvent.change(titleField(), { target: { value: "Hi" } });
+    fireEvent.blur(titleField());
+    await act(async () => {});
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "A digest title needs at least 3 characters.",
+    );
+    expect(host.saves).toHaveLength(0);
+
+    fireEvent.change(titleField(), { target: { value: "Daily" } });
+    fireEvent.blur(titleField());
+    await waitFor(() => expect(host.saves).toHaveLength(1));
+    expect(host.saves[0].value.title).toBe("Daily");
+  });
+
   it("follows a later authoritative change while clean and keeps a dirty draft", () => {
     const host = renderDigestEditor();
 
@@ -318,46 +350,31 @@ describe("settings editor lifecycle through a descriptor-only setting", () => {
     expect(saveButton()).toBeEnabled();
   });
 
-  it("blocks invalid autosave candidates before sending them", async () => {
-    const host = renderDigestEditor({ mode: "autosave" });
-    for (const title of ["A", "AB"]) {
-      fireEvent.change(titleField(), { target: { value: title } });
-      fireEvent.blur(titleField());
-    }
-    expect(host.saves).toHaveLength(0);
-    expect(screen.getByRole("alert")).toHaveTextContent("at least 3");
-    fireEvent.change(titleField(), { target: { value: "ABC" } });
-    fireEvent.blur(titleField());
-    await waitFor(() => expect(host.saves).toHaveLength(1));
-    expect(host.saves[0].value.title).toBe("ABC");
-    await act(async () => host.saves[0].response.resolve({ title: "ABC", shared: false }));
-  });
-
   it("serializes an autosave burst and sends the newest value last", async () => {
     const host = renderDigestEditor({ mode: "autosave" });
     expect(screen.queryByRole("button", { name: "Save digest settings" }))
       .not.toBeInTheDocument();
 
-    for (const title of ["ABC", "ABCD", "ABCDE"]) {
+    for (const title of ["Day", "Days", "Daily"]) {
       fireEvent.change(titleField(), { target: { value: title } });
       fireEvent.blur(titleField());
     }
     await waitFor(() => expect(host.saves).toHaveLength(1));
     expect(screen.getByText("Applying…")).toBeInTheDocument();
-    expect(host.saves[0].value.title).toBe("ABC");
+    expect(host.saves[0].value.title).toBe("Day");
 
     await act(async () => {
-      host.saves[0].response.resolve({ title: "ABC", shared: false });
+      host.saves[0].response.resolve({ title: "Day", shared: false });
     });
     await waitFor(() => expect(host.saves).toHaveLength(2));
-    expect(host.saves[1].value.title).toBe("ABCDE");
-    expect(titleField()).toHaveValue("ABCDE");
+    expect(host.saves[1].value.title).toBe("Daily");
+    expect(titleField()).toHaveValue("Daily");
 
     await act(async () => {
-      host.saves[1].response.resolve({ title: "ABCDE", shared: false });
+      host.saves[1].response.resolve({ title: "Daily", shared: false });
     });
     expect(host.saves).toHaveLength(2);
-    expect(titleField()).toHaveValue("ABCDE");
+    expect(titleField()).toHaveValue("Daily");
     expect(screen.queryByText("Applying…")).not.toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Digest settings saved.");
   });

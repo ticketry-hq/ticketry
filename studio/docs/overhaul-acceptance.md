@@ -883,6 +883,18 @@ named gate before the full Studio suite, typecheck, and build.
 | 874 | Leaving the Conversations tab or closing Settings does not save the draft. |
 | 875 | Declared work-item mutations converge source and destination lists, retain committed results after refresh failures, evict deleted identities and reject stale membership reads. |
 | 876 | A Story capture retains its committed identity and clears the draft when a post-write read fails, without offering a duplicate create. |
+| 877 | Switching the launch configuration form to another state while dirty shows the new state's stored values and sends nothing. |
+| 878 | A launch-binding save for the previous state that resolves after a switch leaves the visible state's fields and "Applying…" alone. |
+| 879 | An edit before the workflow arrives sends nothing; after delayed hydration a provider change saves the stored prompt. |
+| 880 | A launch-binding autosave burst sends one request at a time, ending with the latest value against the refreshed revision. |
+| 881 | A failed launch-binding save keeps the edit and shows the server's reason. |
+| 882 | A Model configuration picker edit made during an in-flight save stays pending afterwards in the commit bar count and the Applied changes ledger. |
+| 883 | Model configuration Discard restores the catalog Apollo holds. |
+| 884 | A failed Model configuration save keeps the draft, the count and the server's reason. |
+| 885 | The Model configuration draft survives switching Settings rail tabs. |
+| 886 | A catalog change from another surface updates a clean Model configuration panel and leaves a dirty draft alone. |
+| 887 | A Model configuration edit back to the previous model made during an in-flight save stays pending afterwards and saves next. |
+| 888 | A launch prompt reverted to its stored text while an autosave is in flight stays in the input and saves on the next blur. |
 
 
 Each executable case carries one stable `[overhaul-NN]` marker. The gate has a

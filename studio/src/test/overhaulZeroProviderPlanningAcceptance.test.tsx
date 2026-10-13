@@ -62,6 +62,15 @@ vi.mock("../features/workflows/providerQueries", async (importOriginal) => ({
   getProviderCapabilitiesSnapshot: () => providerState.catalog.activated_providers.map(
     (agent) => ({ ...codexCapability, agent }),
   ),
+  useProviderCatalogHolding: () => ({
+    catalog: providerState.catalog,
+    capabilities: providerState.catalog.activated_providers.map(
+      (agent) => ({ ...codexCapability, agent }),
+    ),
+    configurableCapabilities: [codexCapability],
+    loading: false,
+    error: null,
+  }),
   useProviderCatalogQuery: () => ({
     data: providerState.catalog,
     isPending: false,

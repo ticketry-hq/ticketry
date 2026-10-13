@@ -1,3 +1,4 @@
+import { bindingFromFields, EMPTY_FIELDS, sameFields, storedFields, type LaunchBindingFields } from "./internal/launchBindingEditorFields";
 import { useMemo, useRef } from "react";
 import { editionHas } from "../../shared/config/edition";
 
@@ -9,34 +10,34 @@ import type {
   State,
 } from "../../shared/api/types";
 import {
+  saveErrorMessage,
+  useEditorLifecycle,
+} from "../../shared/editorLifecycle";
+import {
   LaunchDefaultPicker,
   type LaunchDefaultPickerValue,
 } from "./LaunchDefaultPicker";
-import { useLaunchBindingFields } from "./internal/launchBindingFields";
-import { useLaunchBindingSaveQueue } from "./internal/launchBindingSaveQueue";
 import { resolveStageSkillSave } from "./internal/resolveStageSkillSave";
+import { useSkillAvailability, type SkillAvailabilityCheck } from "./skillAvailability";
 import { validateLaunchBindingOptions } from "./launchBindingValidation";
 import { getCodexProfilesSnapshot } from "./providerQueries";
 import { StageSkillsField } from "./StageSkillsField";
-import {
-  useSkillAvailability,
-  type SkillAvailabilityCheck,
-} from "./skillAvailability";
 import {
   SETTINGS_FIELD_CLASS,
   SettingsStatusLine,
 } from "../../shared/ui/SettingsPrimitives";
 
 interface LaunchConfigurationFormProps {
-  binding?: ScopedWorkflowLaunchBinding;
-  /** Observes whether the stage's provider can see each configured skill. */
+  /**
+   * The stored binding. `null` when the workflow settings arrived without one
+   * for this state; `undefined` while they have not arrived.
+   */
+  binding?: ScopedWorkflowLaunchBinding | null;
   checkSkillAvailability?: SkillAvailabilityCheck;
+  launchDefaultKey?: string;
+  moduleId?: string | null;
   error?: string;
   issueType: IssueType;
-  /** Identity of the inherited global launch default; a change rechecks. */
-  launchDefaultKey?: string;
-  /** The module whose linked folder supplies module-relative skill roots. */
-  moduleId?: string | null;
   providerCapabilities: ProviderCapabilities[];
   promptRows?: number;
   save: (binding: LaunchBindingInput) => Promise<unknown>;
@@ -48,10 +49,10 @@ const optional = (value: string) => value.trim() || null;
 export function LaunchConfigurationForm({
   binding,
   checkSkillAvailability,
-  error,
-  issueType,
   launchDefaultKey,
   moduleId,
+  error,
+  issueType,
   promptRows = 4,
   providerCapabilities,
   save,
@@ -60,40 +61,37 @@ export function LaunchConfigurationForm({
   const identity = `${issueType.id}:${state.id}`;
   const stageEdit = useRef({ identity, edited: false });
   if (stageEdit.current.identity !== identity) stageEdit.current = { identity, edited: false };
-  const [fields, setFields, markSaved] = useLaunchBindingFields(
-    identity,
-    binding,
+  const authoritative = useMemo(
+    () => binding === undefined ? undefined : storedFields(binding),
+    [binding],
   );
+  const editor = useEditorLifecycle<LaunchBindingFields, { binding: LaunchBindingInput; resolveStageSkills: boolean }>({
+    identity,
+    authoritative,
+    equals: sameFields,
+    empty: EMPTY_FIELDS,
+    mode: "autosave",
+    validate: (draft) => validateLaunchBindingOptions(bindingFromFields(draft), providerCapabilities)?.message ?? null,
+    // A save that did not land (a failure, or a stale revision that reloaded
+    // the latest policy instead) resolves `null`, so nothing is marked saved.
+    save: async ({ binding: input, resolveStageSkills }) => {
+      const prepared = resolveStageSkills ? await resolveStageSkillSave(input, checkSkillAvailability, moduleId) : input;
+      const saved = await save(prepared);
+      return saved === null ? null : prepared;
+    },
+    savedDraft: ({ binding }, result) => storedFields((result ?? binding) as LaunchBindingInput),
+  });
+  const fields = editor.draft;
   const { prompt, stageSkills, requiredSkills, agent, profile, model, reasoning } = fields;
-  const setPrompt = (next: string) => setFields({ ...fields, prompt: next });
-  const skillAvailability = useSkillAvailability({
-    check: checkSkillAvailability,
-    moduleId,
-    agent,
-    profile,
-    names: stageSkills,
-    launchDefaultKey,
-  });
 
-  const requiredAvailability = useSkillAvailability({
-    check: checkSkillAvailability,
-    moduleId,
-    agent,
-    profile,
-    names: requiredSkills,
-    launchDefaultKey,
-  });
+  const apply = (binding: LaunchBindingInput) => editor.save({ binding, resolveStageSkills: stageEdit.current.edited });
+  const skillAvailability = useSkillAvailability({ check: checkSkillAvailability, moduleId, agent, profile, names: stageSkills, launchDefaultKey });
+  const requiredAvailability = useSkillAvailability({ check: checkSkillAvailability, moduleId, agent, profile, names: requiredSkills, launchDefaultKey });
 
-  const input = useMemo<LaunchBindingInput>(() => ({
-    prompt,
-    stage_skills: stageSkills,
-    required_skills: requiredSkills,
-    agent: optional(agent),
-    profile: optional(profile),
-    model: optional(model),
-    reasoning: optional(reasoning),
-  }), [agent, model, profile, prompt, reasoning, stageSkills, requiredSkills]);
+  const input = useMemo(() => bindingFromFields(fields), [fields]);
   const validationError = validateLaunchBindingOptions(input, providerCapabilities);
+  const { outcome } = editor.status;
+  const failure = outcome.kind === "failed" ? saveErrorMessage(outcome.error) : null;
   const pickerValue = useMemo<LaunchDefaultPickerValue>(() => ({
     provider: agent,
     profile,
@@ -101,30 +99,14 @@ export function LaunchConfigurationForm({
     reasoning,
   }), [agent, model, profile, reasoning]);
 
-  const fieldsFor = (next: LaunchBindingInput) => ({
-    prompt: next.prompt ?? "",
-    stageSkills: next.stage_skills ?? stageSkills,
-    requiredSkills: next.required_skills ?? requiredSkills,
-    agent: next.agent ?? "",
-    profile: next.profile ?? "",
-    model: next.model ?? "",
-    reasoning: next.reasoning ?? "",
-  });
-  const [enqueue, applying] = useLaunchBindingSaveQueue(identity, save, (next, submitted) => {
-    markSaved(fieldsFor(next), fieldsFor(submitted));
-  });
-  const apply = (next: LaunchBindingInput) => enqueue(next, stageEdit.current.edited
-    ? (submitted) => resolveStageSkillSave(submitted, checkSkillAvailability, moduleId)
-    : undefined);
-
   const updatePicker = (next: LaunchDefaultPickerValue) => {
-    setFields({
-      ...fields,
+    editor.edit((current) => ({
+      ...current,
       agent: next.provider,
       profile: next.profile,
       model: next.model,
       reasoning: next.reasoning,
-    });
+    }));
   };
   const commitPicker = (next: LaunchDefaultPickerValue) => {
     // Built from `next`, not from the `input` memo. `updatePicker`'s setState
@@ -134,7 +116,7 @@ export function LaunchConfigurationForm({
     void apply({
       prompt,
       stage_skills: stageSkills,
-      required_skills: requiredSkills,
+    required_skills: requiredSkills,
       agent: optional(next.provider),
       profile: optional(next.profile),
       model: optional(next.model),
@@ -159,7 +141,10 @@ export function LaunchConfigurationForm({
           aria-label="Prompt"
           value={prompt}
           rows={promptRows}
-          onChange={(event) => setPrompt(event.target.value)}
+          onChange={(event) => {
+            const next = event.target.value;
+            editor.edit((current) => ({ ...current, prompt: next }));
+          }}
           onBlur={() => void apply(input)}
           className={`${SETTINGS_FIELD_CLASS} w-full resize-y`}
           placeholder="No prompt configured"
@@ -169,14 +154,12 @@ export function LaunchConfigurationForm({
       <StageSkillsField
         availability={checkSkillAvailability ? skillAvailability : undefined}
         skills={stageSkills}
-        onChange={(edited) => {
-          // Resolve this edited list in the save queue, never from an older
-          // chip observation. Subsequent saves retain its canonical spelling.
+        onChange={(nextStageSkills) => {
           stageEdit.current.edited = true;
-          setFields({ ...fields, stageSkills: edited });
+          editor.edit((current) => ({ ...current, stageSkills: nextStageSkills }));
           void apply({
             ...input,
-            stage_skills: edited,
+            stage_skills: nextStageSkills,
           });
         }}
       />
@@ -186,9 +169,7 @@ export function LaunchConfigurationForm({
         availability={checkSkillAvailability ? requiredAvailability : undefined}
         skills={requiredSkills}
         onChange={(edited) => {
-          // Disk spelling is advisory: the pinned required-skill catalog uses
-          // exact identifiers, so never canonicalize these from host results.
-          setFields({ ...fields, requiredSkills: edited });
+          editor.edit((current) => ({ ...current, requiredSkills: edited }));
           void apply({ ...input, required_skills: edited });
         }}
       />
@@ -201,12 +182,12 @@ export function LaunchConfigurationForm({
         onCommit={commitPicker}
       />
 
-      {validationError || error ? (
+      {validationError || error || failure ? (
         <SettingsStatusLine tone="danger">
-          {validationError?.message ?? error}
+          {validationError?.message ?? (error || failure)}
         </SettingsStatusLine>
       ) : null}
-      {applying ? <p className="text-sm text-text-muted">Applying…</p> : null}
+      {editor.status.saving ? <p className="text-sm text-text-muted">Applying…</p> : null}
       <p className="text-sm text-text-muted">
         Changes apply when a field is changed or left.
       </p>

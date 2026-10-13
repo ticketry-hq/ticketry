@@ -133,7 +133,9 @@ export function useEditorLifecycle<Draft, Input = Draft>(
     },
     save: async (input) => {
       if (mode === "autosave") {
-        await enqueue(input ?? (editor.draft as unknown as Input)).catch(() => {});
+        const candidate = input ?? (editor.draft as unknown as Input);
+        if (!editor.hydrated || loading || loadError || options.validate?.(toDraft(candidate))) return;
+        await enqueue(candidate).catch(() => {});
         return;
       }
       if (!status.canSave) return;

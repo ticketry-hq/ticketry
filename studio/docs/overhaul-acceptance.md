@@ -882,6 +882,7 @@ named gate before the full Studio suite, typecheck, and build.
 | 873 | A Conversations save passes the stored auto-close through unchanged, locks the prompt while saving, and renders no auto-close control. |
 | 874 | Leaving the Conversations tab or closing Settings does not save the draft. |
 | 875 | Declared work-item mutations converge source and destination lists, retain committed results after refresh failures, evict deleted identities and reject stale membership reads. |
+| 876 | A Story capture retains its committed identity and clears the draft when a post-write read fails, without offering a duplicate create. |
 
 
 Each executable case carries one stable `[overhaul-NN]` marker. The gate has a

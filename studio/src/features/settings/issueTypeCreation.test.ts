@@ -30,6 +30,17 @@ function openSettingsOn(...issueTypes: ReturnType<typeof workflowIssueTypeRow>[]
 }
 
 describe("Settings issue-type creation", () => {
+  it("returns a committed new type when its catalog refresh fails so retry cannot repeat the create", async () => {
+    const transport = installScriptedGraphQlTransport();
+    openSettingsOn(story);
+    transport.answerNext("CreateWorkTrackerIssueType", { create_issue_type: issueTypeOnly(bug) })
+      .failNext("WorkTrackerProjectOpen", "worktracker_read_unavailable", "Read unavailable");
+    await expect(useSettingsStore.getState().createType({ name: "Bug", level: "task", color: "#888888" }))
+      .resolves.toMatchObject({ id: "t2" });
+    expect(useClientStore.getState().toasts.at(-1)?.message).toContain("Issue type created.");
+    expect(transport.operationNames().filter((name) => name === "CreateWorkTrackerIssueType")).toHaveLength(1);
+  });
+
   it("shows the created type once, as the server's refreshed list, and returns it", async () => {
     const transport = installScriptedGraphQlTransport();
     openSettingsOn(story);

@@ -318,31 +318,46 @@ describe("settings editor lifecycle through a descriptor-only setting", () => {
     expect(saveButton()).toBeEnabled();
   });
 
+  it("blocks invalid autosave candidates before sending them", async () => {
+    const host = renderDigestEditor({ mode: "autosave" });
+    for (const title of ["A", "AB"]) {
+      fireEvent.change(titleField(), { target: { value: title } });
+      fireEvent.blur(titleField());
+    }
+    expect(host.saves).toHaveLength(0);
+    expect(screen.getByRole("alert")).toHaveTextContent("at least 3");
+    fireEvent.change(titleField(), { target: { value: "ABC" } });
+    fireEvent.blur(titleField());
+    await waitFor(() => expect(host.saves).toHaveLength(1));
+    expect(host.saves[0].value.title).toBe("ABC");
+    await act(async () => host.saves[0].response.resolve({ title: "ABC", shared: false }));
+  });
+
   it("serializes an autosave burst and sends the newest value last", async () => {
     const host = renderDigestEditor({ mode: "autosave" });
     expect(screen.queryByRole("button", { name: "Save digest settings" }))
       .not.toBeInTheDocument();
 
-    for (const title of ["A", "AB", "ABC"]) {
+    for (const title of ["ABC", "ABCD", "ABCDE"]) {
       fireEvent.change(titleField(), { target: { value: title } });
       fireEvent.blur(titleField());
     }
     await waitFor(() => expect(host.saves).toHaveLength(1));
     expect(screen.getByText("Applying…")).toBeInTheDocument();
-    expect(host.saves[0].value.title).toBe("A");
+    expect(host.saves[0].value.title).toBe("ABC");
 
     await act(async () => {
-      host.saves[0].response.resolve({ title: "A", shared: false });
+      host.saves[0].response.resolve({ title: "ABC", shared: false });
     });
     await waitFor(() => expect(host.saves).toHaveLength(2));
-    expect(host.saves[1].value.title).toBe("ABC");
-    expect(titleField()).toHaveValue("ABC");
+    expect(host.saves[1].value.title).toBe("ABCDE");
+    expect(titleField()).toHaveValue("ABCDE");
 
     await act(async () => {
-      host.saves[1].response.resolve({ title: "ABC", shared: false });
+      host.saves[1].response.resolve({ title: "ABCDE", shared: false });
     });
     expect(host.saves).toHaveLength(2);
-    expect(titleField()).toHaveValue("ABC");
+    expect(titleField()).toHaveValue("ABCDE");
     expect(screen.queryByText("Applying…")).not.toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Digest settings saved.");
   });

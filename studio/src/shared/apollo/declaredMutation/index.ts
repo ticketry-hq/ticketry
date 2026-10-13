@@ -1,5 +1,5 @@
 // Declared mutations: a generated document plus its cache effects, run by one
-// shared executor. See docs/feature-map/frontend-mutations.md.
+// shared executor. See docs/plans/CODING-2728-mutation-cache-effects-spec.md.
 export type {
   CacheIdentity,
   MutationDeclaration,

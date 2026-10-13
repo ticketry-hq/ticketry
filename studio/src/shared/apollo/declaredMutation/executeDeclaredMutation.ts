@@ -26,6 +26,10 @@ export async function executeDeclaredMutation<
 >(
   declaration: MutationDeclaration<TArgs, TData, TVariables, TRoot, TResult>,
   args: TArgs,
+  options: {
+    /** Return the committed result after notifying this caller of a failed read. */
+    onCommittedRefreshFailure?: (error: unknown) => void;
+  } = {},
 ): Promise<TResult> {
   const { diagnostics, root } = declaration;
   const fail = (phase: MutationPhase, error: unknown) => {
@@ -77,10 +81,12 @@ export async function executeDeclaredMutation<
       ]);
       const failure = settled.find((outcome) => outcome.status === "rejected");
       if (failure?.status === "rejected") throw failure.reason;
+      diagnostics?.refreshed?.(entity, args);
     } catch (error) {
-      throw fail("refresh", error);
+      const failure = fail("refresh", error);
+      if (!options.onCommittedRefreshFailure) throw failure;
+      options.onCommittedRefreshFailure(failure);
     }
-    diagnostics?.refreshed?.(entity, args);
   }
   return declaration.result
     ? declaration.result(entity, args)

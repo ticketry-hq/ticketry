@@ -1,3 +1,4 @@
+import { toast } from "../../state/clientStore";
 import { executeDeclaredMutation } from "../../shared/apollo/declaredMutation";
 import type {
   IssueType, IssueTypeCreate, IssueTypePatch, LaunchBindingInput,
@@ -30,7 +31,9 @@ import {
 } from "./internal/workflowPolicyMutations";
 
 export function createIssueType(projectId: string, body: IssueTypeCreate): Promise<IssueType> {
-  return executeDeclaredMutation(issueTypeCreationMutation, { projectId, body });
+  return executeDeclaredMutation(issueTypeCreationMutation, { projectId, body }, {
+    onCommittedRefreshFailure: () => toast.error("Issue type created. Its list could not refresh. Reload to refresh without creating it again."),
+  });
 }
 
 export function updateIssueType(id: string, patch: IssueTypePatch): Promise<IssueType> {
@@ -46,7 +49,9 @@ export function reorderIssueTypes(projectId: string, orderedIds: string[]): Prom
 }
 
 export function createState(projectId: string, body: StateCreate): Promise<State> {
-  return executeDeclaredMutation(stateCreationMutation, { projectId, body });
+  return executeDeclaredMutation(stateCreationMutation, { projectId, body }, {
+    onCommittedRefreshFailure: () => toast.error("State created. Its list could not refresh. Reload to refresh without creating it again."),
+  });
 }
 
 export function updateState(id: string, patch: StatePatch): Promise<State> {

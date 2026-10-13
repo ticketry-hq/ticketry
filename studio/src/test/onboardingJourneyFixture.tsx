@@ -354,6 +354,24 @@ export class DurableOnboardingBoundary {
           create_work_item: module ? this.fullModuleRow() : this.storyRow(),
         } as never;
       }
+      case "ProjectStorySprintModules": {
+        const nodes = this.moduleCreated ? [this.moduleRow()] : [];
+        return { modules: {
+          __typename: "WorktrackerIssueConnection", nodes,
+          pageInfo: { __typename: "PageInfo", hasNextPage: false },
+          paginationInfo: { __typename: "PaginationInfo", total: nodes.length },
+        } } as never;
+      }
+      case "ProjectStorySprintIndex": {
+        const inModule = (input.moduleIds as string[] ?? []).some((id) =>
+          compactWorktrackerId(id) === compactWorktrackerId(MODULE_ID));
+        const nodes = this.storyCreated && inModule ? [this.storyRow()] : [];
+        return { roots: {
+          __typename: "WorktrackerIssueConnection", nodes,
+          pageInfo: { __typename: "PageInfo", hasNextPage: false },
+          paginationInfo: { __typename: "PaginationInfo", total: nodes.length },
+        } } as never;
+      }
       case "WorkTrackerModuleOpen":
         return {
           module: connection(this.moduleCreated ? [this.moduleRow()] : []),

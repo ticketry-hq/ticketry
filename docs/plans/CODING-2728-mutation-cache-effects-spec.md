@@ -107,7 +107,7 @@ User-visible behavior does not change except where today's behavior is a defect,
   - post-write refresh;
   - the React mutation-state hook;
   - the failure-mapping entry.
-  
+
   Keep each file well under the repository's 300–400 line guidance.
 - **Declaration shape.** A declared mutation has:
   - the generated document;
@@ -119,13 +119,13 @@ User-visible behavior does not change except where today's behavior is a defect,
   - a refresh list of `{ query, variables }` computed from arguments and the authoritative result;
   - an optional post-commit hook;
   - optional diagnostics hooks keyed by phase.
-  
+
   Declarations are owned by the feature that owns the document. The shared module knows nothing about work items, projects or workflows.
 - **Phase semantics.** These are part of the contract and must be tested:
   1. **Write.** Send the mutation with its optimistic response. If it fails, Apollo discards the optimistic layer, the failure is mapped and reported as a write failure, and nothing else runs.
   2. **Commit effects.** Once the write commits, normalize the authoritative entity, apply the membership update, apply evictions (with garbage collection after a delete), and run the post-commit hook. These run exactly once.
   3. **Refresh.** Re-read every declared query, deduplicated by query and variables, using network-only reads with request deduplication off. A post-write read must never join a read that started before the write.
-  
+
   If a refresh fails, the committed entity stays in the cache, the failure is reported with a refresh phase, and the mutation is never re-sent. As today, the caller's promise rejects when a refresh fails, and the error carries the phase so callers and diagnostics can tell "your change saved but the view could not refresh" from "your change failed".
 - **Inactive lists.** A declared refresh re-reads its query whether or not a component is currently watching it. This covers the exact module variables of a source or destination that is not on screen. Refreshes do not rely on Apollo finding active queries from a document alone.
 - **Error contract.** The executor applies the existing GraphQL-to-`ApiError` mapping (FoundationGraphQlError code → 404/400/409/403/401/503/422 with the code and detail in the body) once, for every declared mutation. The two duplicated per-feature wrappers are deleted.
@@ -169,7 +169,7 @@ User-visible behavior does not change except where today's behavior is a defect,
   - its own pending signal, now coming from the shared hook state;
   - the "before/after are not ordered neighbors" re-plan-and-retry against an authoritative non-deduplicated read;
   - the error toast.
-  
+
   The retry is an explicit second mutation with a new plan, not a replay of a committed write.
 
 ### Workflows migration
@@ -185,7 +185,7 @@ User-visible behavior does not change except where today's behavior is a defect,
   - the project open query (the workflow catalog);
   - the per-type workflow settings read for the affected type;
   - for state deletion, the reads the editor reloads today (states, all workflow settings, project items for counts).
-  
+
   The workflow editor store's post-write reloads become declared refreshes. The store still sequences its UI state (action, notice, control errors, project-switch guard) around the call.
 - The workflow editor store must not gain any new copy of server data. Its existing mirrored fields stay where they are unless the migration has to touch them. Removing them is out of scope (see below).
 

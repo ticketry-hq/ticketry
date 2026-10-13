@@ -347,4 +347,3 @@ describe("settings editor lifecycle through a descriptor-only setting", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Digest settings saved.");
   });
 });
-

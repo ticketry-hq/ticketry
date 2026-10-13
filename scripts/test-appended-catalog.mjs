@@ -76,6 +76,12 @@ async fn appended_catalog_model_and_ledger_are_installed() {
 }
 `);
 
+  // The production test pins the reviewed pipeline leaf. This isolated
+  // experiment appends a new leaf while retaining all earlier ledger checks.
+  const productionTests = path.join(workspace, "tests/final_schema_migration_chain.rs");
+  await writeFile(productionTests, (await readFile(productionTests, "utf8"))
+    .replace('Some(&"0069_stage_pipeline_merge_recovery")', `Some(&"${migrationId}")`));
+
   const cases = [
     ["-p", "ticketry-installation", "--test", "sprint_migration_chain", "installation_chain_reaches_sprints_and_preserves_backlog"],
     ["-p", "ticketry", "--no-default-features", "--test", "final_schema_migration_chain", "fresh_production_entry_reaches_the_final_leaf"],

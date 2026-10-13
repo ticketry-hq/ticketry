@@ -79,6 +79,8 @@ Each case runs in its own disposable profile (`isolation: "case"`) because Model
 
 ## Relevant code
 
+- `studio/src-tauri/crates/config/ticketry-settings/src/provider_catalog_migrations`: validated provider migration descriptors retain historical identities, transaction/ledger verification and startup order; installation composes the registry with non-catalog schema steps, including sprint rank migration 0065.
+
 - Conversations reads and writes now use the one Apollo client and the shared editor lifecycle at `studio/src/shared/editorLifecycle`. Saving adopts the authoritative response into the cached read; clean drafts follow authoritative changes, dirty drafts retain edits, and switching away still discards an unsaved Conversations draft. Models keeps its existing explicit save and retained-tab behavior.
 
 - `studio/src/features/settings`: host setting operations and generated documents, conversation panels, model/workflow ledger helpers, and Apollo-backed adapters for project type/state/capability consumers; the latter behaviors are mapped in [Workflows and issue types](workflows-and-issue-types.md).

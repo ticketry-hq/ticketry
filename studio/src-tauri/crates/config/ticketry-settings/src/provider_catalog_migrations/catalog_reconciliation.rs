@@ -1,48 +1,10 @@
+//! Reconcile model rows and their exact ordered reasoning-level set.
+
 use sea_orm::{
     ActiveValue::NotSet, ColumnTrait, DatabaseTransaction, DbErr, EntityTrait, QueryFilter, Set,
 };
 
-use ticketry_entities::{agent_model, agent_model_reasoning_level, provider, reasoning_level};
-
-const MODELS: &[(&str, &[&str])] = &[
-    (
-        "gpt-5.6-sol",
-        &["low", "medium", "high", "xhigh", "max", "ultra"],
-    ),
-    (
-        "gpt-5.6-terra",
-        &["low", "medium", "high", "xhigh", "max", "ultra"],
-    ),
-    ("gpt-5.6-luna", &["low", "medium", "high", "xhigh", "max"]),
-];
-
-pub(super) async fn apply(transaction: &DatabaseTransaction) -> Result<(), DbErr> {
-    let codex = provider::Entity::find()
-        .filter(provider::Column::Slug.eq("codex"))
-        .one(transaction)
-        .await?
-        .ok_or_else(|| DbErr::Custom("the provider catalog has no codex provider".to_owned()))?;
-
-    for (name, reasoning_names) in MODELS {
-        apply_model(transaction, &codex.id, name, reasoning_names).await?;
-    }
-    Ok(())
-}
-
-pub(super) async fn apply_astra(transaction: &DatabaseTransaction) -> Result<(), DbErr> {
-    let codex = provider::Entity::find()
-        .filter(provider::Column::Slug.eq("codex"))
-        .one(transaction)
-        .await?
-        .ok_or_else(|| DbErr::Custom("the provider catalog has no codex provider".to_owned()))?;
-    apply_model(
-        transaction,
-        &codex.id,
-        "gpt-5.6-astra",
-        &["low", "medium", "high", "xhigh", "max", "ultra"],
-    )
-    .await
-}
+use ticketry_entities::{agent_model, agent_model_reasoning_level, reasoning_level};
 
 pub(super) async fn apply_model(
     transaction: &DatabaseTransaction,
@@ -55,13 +17,16 @@ pub(super) async fn apply_model(
     for name in reasoning_names {
         reasoning_ids.push(reasoning_id(transaction, name).await?);
     }
-    agent_model_reasoning_level::Entity::delete_many()
-        .filter(agent_model_reasoning_level::Column::AgentModelId.eq(&model_id))
-        .filter(
+    let stale = agent_model_reasoning_level::Entity::delete_many()
+        .filter(agent_model_reasoning_level::Column::AgentModelId.eq(&model_id));
+    let stale = if reasoning_ids.is_empty() {
+        stale
+    } else {
+        stale.filter(
             agent_model_reasoning_level::Column::ReasoningLevelId.is_not_in(reasoning_ids.clone()),
         )
-        .exec(transaction)
-        .await?;
+    };
+    stale.exec(transaction).await?;
     for reasoning_level_id in reasoning_ids {
         let exists = agent_model_reasoning_level::Entity::find()
             .filter(agent_model_reasoning_level::Column::AgentModelId.eq(&model_id))

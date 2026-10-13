@@ -177,7 +177,12 @@ async fn mcp_stage_skills_use_the_workflow_list_contract() {
             "steps":[{"id":"10000000-0000-0000-0000-000000000001", "kind":"merge", "name":"Merge"}]}
     })).await;
     assert_eq!(
-        reserved_merge["code"], "reserved_pipeline_step_kind",
+        reserved_merge["code"],
+        if ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+            "reserved_pipeline_step_kind"
+        } else {
+            "edition_capability_unavailable"
+        },
         "{reserved_merge:#}"
     );
 

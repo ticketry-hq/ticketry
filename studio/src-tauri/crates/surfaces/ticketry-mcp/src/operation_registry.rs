@@ -115,7 +115,7 @@ mod tests {
     }
     #[test]
     fn execution_retry_registration_matches_its_edition_tool_surface() {
-        let mut tools = super::super::registry::tools();
+        let mut tools = super::super::tool_surface::published_tools();
         assert_complete(&tools).unwrap();
         if ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
             tools.retain(|tool| tool.name.as_ref() != "retry_stage_pipeline_step");

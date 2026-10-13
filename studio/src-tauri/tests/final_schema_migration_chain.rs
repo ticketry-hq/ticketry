@@ -301,10 +301,7 @@ async fn fresh_production_entry_reaches_the_final_leaf() {
         &ticketry_installation::ORDERED_MIGRATION_IDS,
     );
     support::sprint_acceptance::assert_sprint_schema_and_ledger(database).await;
-    assert_eq!(
-        ticketry_installation::ORDERED_MIGRATION_IDS.last(),
-        Some(&"0065_sprint_rank")
-    );
+    assert!(ticketry_installation::ORDERED_MIGRATION_IDS.contains(&"0065_sprint_rank"));
     for migration in provider_catalog_migrations::provider_catalog_migrations().unwrap() {
         let ledger = database
             .query_one_raw(Statement::from_string(

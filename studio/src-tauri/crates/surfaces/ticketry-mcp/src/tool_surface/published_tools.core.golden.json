@@ -182,6 +182,30 @@
     "name": "clear_issue_type_workflow_launch_binding"
   },
   {
+    "description": "Complete the current authenticated run's active Agent or Merge step. Ticketry runs checks, integrates run worktrees and applies the configured success move; no run identity can be supplied.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "success": {
+          "type": "boolean"
+        },
+        "summary": {
+          "default": null,
+          "maxLength": 65536,
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "success"
+      ],
+      "type": "object"
+    },
+    "name": "complete_pipeline_step"
+  },
+  {
     "description": "Create an Implementation finding under a Story in Review (#905).\n\nThe dedicated review-finding surface: one call creates a direct\nImplementation child, parented to a Story currently in ``Review``, born\ndirectly in the Implementation workflow's start stage, with a fixed\nevidence-block description — ``Path`` (repo-relative), inclusive\n``Lines`` (``line_start``..``line_end``), and an optional ``Note``. Findings\nunder one Story form a serial chain: each new finding is blocked by the\nlatest preceding Implementation child when one exists.\n\nReturns ``{\"ok\": True, \"task_id\", \"key\"}`` on success. On rejection it\nreturns ``{\"ok\": False, ...}`` with a machine-readable reason instead of\nraising: malformed evidence locally (implausible path, or a\nnon-inclusive / non-positive line range), and — from the backend gate — a\nparent that is not a Story, a parent not in ``Review``, or a\nforeign-project parent (``detail``/``code``/``from``/``to``).\n\nIt never launches an agent, moves the parent's state, or touches the scheduler.",
     "inputSchema": {
       "properties": {
@@ -610,6 +634,23 @@
     "name": "reparent_tasks"
   },
   {
+    "description": "Retry a held pipeline's current step with a fresh budget in its retained run worktree. The caller must have access to the pipeline's project.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "pipeline_run_id": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "pipeline_run_id"
+      ],
+      "type": "object"
+    },
+    "name": "retry_stage_pipeline_step"
+  },
+  {
     "description": "Convert an eligible childless Story to an Implementation task in Implement and launch its agent with the Implementation launch settings, as one action.\n\n``id_or_key`` accepts a work-item UUID or key. The work item keeps its identity, key, content, and relationships. Rust owns refusal, destination-policy preflight, the guarded conversion, and task-scoped launch ordering. Refusals are returned as structured results; ``committed_state`` and ``committed_issue_type`` are present only when the conversion committed.",
     "inputSchema": {
       "properties": {
@@ -848,7 +889,7 @@
     "name": "update_task_status"
   },
   {
-    "description": "Create or replace one state's launch binding at the supplied revision.",
+    "description": "Create or patch a core stage pipeline. Merge steps are system-owned and cannot be authored.",
     "inputSchema": {
       "properties": {
         "agent": {
@@ -868,6 +909,17 @@
             }
           ],
           "default": null
+        },
+        "pipeline": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "profile": {
           "anyOf": [

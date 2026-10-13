@@ -111,6 +111,7 @@ async fn a_reconcilers_stale_decision_does_not_end_a_fresh_storys_acknowledged_l
     patch_launch_binding(
         &database,
         PatchLaunchBinding {
+            pipeline: ticketry_work_management::PatchValue::Unset,
             issue_type_id: "00000000000000000000000000089304".to_owned(),
             state_id: "00000000000000000000000000089302".to_owned(),
             workflow_revision: 0,

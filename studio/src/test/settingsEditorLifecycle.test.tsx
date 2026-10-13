@@ -350,6 +350,26 @@ describe("settings editor lifecycle through a descriptor-only setting", () => {
     expect(saveButton()).toBeEnabled();
   });
 
+  it("[overhaul-889] retains an unsubmitted revert while an older autosave and its queued successor commit", async () => {
+    const host = renderDigestEditor({ mode: "autosave" });
+    fireEvent.change(titleField(), { target: { value: "Version B" } });
+    fireEvent.blur(titleField());
+    await waitFor(() => expect(host.saves).toHaveLength(1));
+    fireEvent.change(titleField(), { target: { value: "Version C" } });
+    fireEvent.blur(titleField());
+    // This newer B was typed without blur; the queued C must not erase it.
+    fireEvent.change(titleField(), { target: { value: "Version B" } });
+    await act(async () => host.saves[0].response.resolve({ title: "Version B", shared: false }));
+    await waitFor(() => expect(host.saves).toHaveLength(2));
+    await act(async () => host.saves[1].response.resolve({ title: "Version C", shared: false }));
+    expect(titleField()).toHaveValue("Version B");
+    fireEvent.blur(titleField());
+    await waitFor(() => expect(host.saves).toHaveLength(3));
+    expect(host.saves[2].value.title).toBe("Version B");
+    await act(async () => host.saves[2].response.resolve({ title: "Version B", shared: false }));
+    expect(titleField()).toHaveValue("Version B");
+  });
+
   it("serializes an autosave burst and sends the newest value last", async () => {
     const host = renderDigestEditor({ mode: "autosave" });
     expect(screen.queryByRole("button", { name: "Save digest settings" }))

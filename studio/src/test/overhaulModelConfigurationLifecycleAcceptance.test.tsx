@@ -246,6 +246,19 @@ describe("overhaul acceptance — Model configuration editor lifecycle", () => {
     expect(model).toHaveValue("gpt-5.6-luna");
   });
 
+  it("[overhaul-890] replaces obsolete save feedback with the default-provider deactivation guidance", async () => {
+    const server = installCatalogServer();
+    const { dialog, model, save } = await openModels();
+    fireEvent.change(model, { target: { value: "gpt-6-astra" } });
+    server.failNextUpdate("Earlier save failed");
+    fireEvent.click(save);
+    await within(dialog).findByText("Earlier save failed");
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: "Activate codex" }));
+    expect(await within(dialog).findByText(/Repoint the launch default before deactivating/)).toBeVisible();
+    expect(within(dialog).getByRole("checkbox", { name: "Activate codex" })).toBeChecked();
+    expect(within(dialog).queryByText("Earlier save failed")).toBeNull();
+  });
+
   it("[overhaul-883] discards back to the catalog Apollo holds", async () => {
     const server = installCatalogServer();
     const { dialog, model, commitBar, discard } = await openModels();

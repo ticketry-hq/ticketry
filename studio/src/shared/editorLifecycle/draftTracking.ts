@@ -13,7 +13,7 @@ export interface EditorDraft<Draft> {
    */
   markSaved: (identity: string, sent: Draft, saved?: Draft) => void;
   /** A write for `identity` started; edits from now on stay dirty. */
-  beginSave: (identity: string) => void;
+  beginSave: (identity: string, submitted: Draft) => void;
   /** Every write for `identity` settled; dirty follows the stored value again. */
   settleSave: (identity: string) => void;
   discard: () => void;
@@ -29,6 +29,8 @@ interface DraftState<Draft> {
   saving: boolean;
   /** The value the latest landed write stored, until the writes settle. */
   landed: Draft | undefined;
+  /** Latest submitted draft, including a save queued behind the running one. */
+  submitted: Draft | undefined;
 }
 
 /**
@@ -74,6 +76,7 @@ export function useEditorDraft<Draft>(
     dirty: false,
     saving: false,
     landed: undefined,
+    submitted: undefined,
   });
   const [editor, setEditor] = useState(fresh);
 
@@ -93,7 +96,7 @@ export function useEditorDraft<Draft>(
       ...editor,
       draft: editor.dirty ? editor.draft : stored,
       observed: authoritative,
-      dirty: editor.dirty && !equals(editor.draft, stored),
+      dirty: editor.dirty && (editor.saving || !equals(editor.draft, stored)),
     };
   }
   if (current !== editor) setEditor(current);
@@ -115,14 +118,15 @@ export function useEditorDraft<Draft>(
       setEditor((state) => {
         if (state.identity !== savedIdentity) return state;
         const stored = saved ?? sent;
-        return equals(state.draft, sent)
+        const latest = state.submitted !== undefined && equals(state.submitted, sent);
+        return latest && equals(state.draft, sent)
           ? { ...state, draft: stored, dirty: false, landed: stored }
-          : { ...state, dirty: !equals(state.draft, stored), landed: stored };
+          : { ...state, dirty: state.saving || !equals(state.draft, stored), landed: stored };
       });
     },
-    beginSave: (savingIdentity) => {
+    beginSave: (savingIdentity, submitted) => {
       setEditor((state) =>
-        state.identity === savingIdentity ? { ...state, saving: true } : state);
+        state.identity === savingIdentity ? { ...state, saving: true, submitted } : state);
     },
     settleSave: (settledIdentity) => {
       setEditor((state) => {
@@ -135,6 +139,7 @@ export function useEditorDraft<Draft>(
           dirty: state.dirty && !equals(state.draft, baseline),
           saving: false,
           landed: undefined,
+          submitted: undefined,
         };
       });
     },

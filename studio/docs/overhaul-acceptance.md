@@ -895,6 +895,8 @@ named gate before the full Studio suite, typecheck, and build.
 | 886 | A catalog change from another surface updates a clean Model configuration panel and leaves a dirty draft alone. |
 | 887 | A Model configuration edit back to the previous model made during an in-flight save stays pending afterwards and saves next. |
 | 888 | A launch prompt reverted to its stored text while an autosave is in flight stays in the input and saves on the next blur. |
+| 889 | A newer unsubmitted revert survives the first autosave and its queued successor, and is saved only when subsequently submitted. |
+| 890 | A default-provider deactivation attempt replaces an obsolete save error with actionable repoint guidance and retains activation. |
 
 
 Each executable case carries one stable `[overhaul-NN]` marker. The gate has a

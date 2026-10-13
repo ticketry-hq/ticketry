@@ -196,6 +196,8 @@ export const ModelConfigurationPanel = forwardRef<
       draft.launchDefault.provider,
     );
     if (blocked) {
+      // This new guard action supersedes feedback from an earlier failed save.
+      editor.edit((current) => current);
       setAttention(blocked);
       return;
     }

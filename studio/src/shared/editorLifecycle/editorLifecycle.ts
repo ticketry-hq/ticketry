@@ -139,12 +139,12 @@ export function useEditorLifecycle<Draft, Input = Draft>(
         if (!editor.hydrated || loading || loadError) return;
         const value = input ?? (editor.draft as unknown as Input);
         if (options.validate?.(toDraft(value))) return;
-        editor.beginSave(identity);
+        editor.beginSave(identity, toDraft(value));
         await enqueue(value).catch(() => {});
         return;
       }
       if (!status.canSave) return;
-      editor.beginSave(identity);
+      editor.beginSave(identity, editor.draft);
       await commit(editor.draft as unknown as Input);
     },
     status,

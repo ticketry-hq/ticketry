@@ -306,8 +306,9 @@ to sweep the running app and repair drift. Omit `--feature` for a whole-app
 sweep, or pass a feature area ID to repair that area's map and suite.
 Each sweep covers one compiled edition, Pocock by default; use
 `TICKETRY_EDITION=core bun run e2e:verify` for core. Reports list edition skips,
-and excluded browser areas receive source/map comparison without a browser
-suite or a live verification claim. Run both editions for a whole-product claim.
+and desktop-only browser exclusions retain assigned desktop exploration
+without a browser-suite command. Manual areas compare source and map without
+live proof. Run both editions for a whole-product claim.
 
 ## Feature runner evidence
 

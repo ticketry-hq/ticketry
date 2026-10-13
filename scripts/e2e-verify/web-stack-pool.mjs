@@ -93,7 +93,7 @@ export function createWebStackPool({ repoDir, temporaryRoot = tmpdir(), environm
         MUXED_DATA_DIR: dataDir, MUXED_TMUX_SOCKET: tmuxSocket, MUXED_FRONTEND_PORT: String(frontendPort),
         TICKETRY_GRAPHQL_ADAPTER_PORT: String(adapterPort), MUXED_DEVELOPMENT_LOG_PATH: path.join(temporaryDir, 'development.log'), CODEX_HOME: path.join(temporaryDir, 'codex-settings') };
       const defaults = loadWebDevDefaults({ configPath: path.join(repoDir, '.ticketry-dev/web-defaults.json'), environment: env });
-      const isolationSettings = ['MUXED_DATA_DIR', 'MUXED_TMUX_SOCKET', 'MUXED_FRONTEND_PORT', 'TICKETRY_GRAPHQL_ADAPTER_PORT'];
+      const isolationSettings = ['TICKETRY_EDITION', 'MUXED_DATA_DIR', 'MUXED_TMUX_SOCKET', 'MUXED_FRONTEND_PORT', 'TICKETRY_GRAPHQL_ADAPTER_PORT'];
       if (defaults.reuseGraphqlAdapter || isolationSettings.some(name => defaults.environment[name] !== env[name])) {
         throw new Error('Shared web defaults override disposable stack isolation');
       }

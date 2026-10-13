@@ -85,7 +85,7 @@ export async function runSweep(argv, { repoDir = process.cwd(), services = {} } 
     snapshot = await snapshotCheckout({ repoDir, runDir, writeSets: [...planned.flatMap(area => area.writeSet), ...shared, ...(full ? ['docs/feature-map/', 'studio/e2e/features/'] : [])] });
     await mkdir(runDir, { recursive: true });
     await writeFile(path.join(runDir, 'checkout-snapshot.json'), JSON.stringify(snapshot, null, 2));
-    const live = planned.some(area => !area.manual);
+    const live = planned.some(area => !area.manual && area.surfaces.includes('browser'));
     if (live) pool = api.createWebStackPool({ repoDir, environment: api.environment });
     if (planned.some(area => !area.manual && area.surfaces.includes('desktop'))) slot = api.createDesktopSlot({ environment: api.environment, timeoutMs: Math.min(2_147_483_647, options.agentTimeoutMs + 90_000) });
     progress('Warm disposable stacks');
@@ -93,7 +93,7 @@ export async function runSweep(argv, { repoDir = process.cwd(), services = {} } 
     let next = 0;
     async function processArea(area) {
       const areaStarted = Date.now();
-      const row = { id: area.id, status: 'incomplete', manual: area.manual };
+      const row = { id: area.id, status: 'incomplete', manual: area.manual, browserSuiteExcluded: Boolean(area.exclusion) };
       report.areas.push(row);
       assigned.push(...area.writeSet);
       const areaDir = path.join(runDir, 'areas', area.id);
@@ -101,7 +101,7 @@ export async function runSweep(argv, { repoDir = process.cwd(), services = {} } 
       progress(`${area.id}: started`);
       try {
         await mkdir(path.join(repoDir, area.scratchDir), { recursive: true });
-        if (!area.manual) {
+        if (!area.manual && area.surfaces.includes('browser')) {
           web = await pool.acquire();
           browser = await api.createBrowserBridge({ repoDir });
         }
@@ -175,7 +175,7 @@ export async function runSweep(argv, { repoDir = process.cwd(), services = {} } 
     }
     if (!aborted) for (const area of verificationAreas) {
       const row = report.areas.find(row => row.id === area.id) ?? { id: area.id };
-      if (area.manual || !report.changedFiles.some(file => [area.entryPath, ...area.suitePaths].includes(file.path))) continue;
+      if (area.manual || area.exclusion || !report.changedFiles.some(file => [area.entryPath, ...area.suitePaths].includes(file.path))) continue;
       progress(`${area.id}: authoritative verification`);
       const artifactDir = path.join(runDir, 'areas', area.id, 'verification');
       const env = await privateEnvironment(artifactDir);

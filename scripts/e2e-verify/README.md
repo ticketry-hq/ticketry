@@ -9,8 +9,9 @@ Each sweep covers the compiled edition: Pocock by default, or core with
 `TICKETRY_EDITION=core bun run e2e:verify`. Full sweeps list unavailable areas
 under **Skipped by edition**; explicitly selecting one fails before any agent
 starts. Stack builds, exploration, setup and suite verification use the same
-edition. Manual and desktop-only excluded entries receive source/map comparison
-without an impossible browser-suite command or claimed live proof. Run both
+edition. Manual entries receive source/map comparison without claimed live
+proof. Desktop-only browser exclusions retain assigned desktop exploration
+and report unavailable paths; they receive no impossible browser-suite command. Run both
 editions separately for evidence across the complete product.
 
 Flags: `--concurrency` (default 3), `--model`, `--effort`, and

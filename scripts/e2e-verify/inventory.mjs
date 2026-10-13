@@ -29,7 +29,7 @@ export async function loadInventory(repoDir) {
       ...feature, entryPath: feature.path, suitePaths, surfaces, relevantCode,
       selection: { specFiles: suitePaths, tags: suitePaths.length ? [`@feature-${feature.id}`] : [] },
       exclusion: feature.suite?.exclusion ?? null,
-      manual: surfaces.every(surface => surface === 'manual') || Boolean(feature.suite?.exclusion),
+      manual: surfaces.every(surface => surface === 'manual') || feature.suite?.exclusion === 'manual',
     };
   }));
 }

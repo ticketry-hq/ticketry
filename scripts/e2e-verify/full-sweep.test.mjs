@@ -135,3 +135,25 @@ test('full sweep excludes unavailable editions before starting agents and record
   assert.ok(!starts.some(event => event.id === 'area-0'));
   assert.match(starts.find(event => event.id === 'area-1').prompt, /TICKETRY_EDITION='pocock'/);
 });
+
+test('desktop-only browser exclusions retain a desktop lease and require no browser stack or suite', async t => {
+  const f = await fullSweepFixture(t, { count: 1, desktop: true });
+  const original = f.services.loadInventory;
+  f.services.loadInventory = async () => (await original()).map(area => ({
+    ...area, surfaces: ['desktop', 'manual'], exclusion: 'desktop-only',
+    suite: { exclusion: 'desktop-only', reason: 'Native shortcut routing' },
+  }));
+  f.services.createWebStackPool = () => { throw new Error('A desktop-only area must not start a browser stack'); };
+  const { readFile, writeFile } = await import('node:fs/promises');
+  const codex = new URL('file://' + f.repoDir + '/bin/codex');
+  await writeFile(codex, (await readFile(codex, 'utf8')).replace('"outcome":"passed"', '"outcome":"not-run"'));
+  const out = await runSweep(['--concurrency', '1'], f);
+  assert.equal(out.exitCode, 0, JSON.stringify(out.report));
+  assert.equal(out.report.areas[0].manual, false);
+  assert.equal(out.report.areas[0].desktop.status, 'available');
+  assert.equal(out.report.verification.length, 0);
+  const events = await f.events();
+  assert.equal(events.filter(event => event.kind === 'desktop-acquire').length, 1);
+  assert.equal(events.filter(event => event.kind === 'web-acquire').length, 0);
+  assert.match(events.find(event => event.kind === 'agent-start' && event.id === 'area-0').prompt, /No runnable browser suite/);
+});

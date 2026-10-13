@@ -164,3 +164,12 @@ test('stack preserves build PATH while the approved absolute Codex executable re
   assert.equal(version.status,0);
   assert.equal(version.stdout.trim(),'codex-cli 0.0.0-ticketry-acceptance');
 });
+
+test('shared defaults cannot change the compiled edition of a disposable stack', async t => {
+  const { root, pool } = await fixture(t, { TICKETRY_EDITION: 'core' });
+  await mkdir(path.join(root, '.ticketry-dev'));
+  await writeFile(path.join(root, '.ticketry-dev/web-defaults.json'), JSON.stringify({
+    overrideEnvironment: true, environment: { TICKETRY_EDITION: 'pocock' },
+  }));
+  await assert.rejects(pool.acquire(), /override disposable stack isolation/);
+});

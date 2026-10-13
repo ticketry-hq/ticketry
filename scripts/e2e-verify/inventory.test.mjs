@@ -82,7 +82,7 @@ test('unmapped folders with a conflicting area id fail before overlapping assign
   ], counterpartGaps: [] }), /Conflicting new area id: terminal/);
 });
 
-test('the actual map schedules only the requested edition and keeps excluded areas manual', async () => {
+test('the actual map schedules only the requested edition and retains desktop-only exploration', async () => {
   const { fileURLToPath } = await import('node:url');
   const repo = fileURLToPath(new URL('../../', import.meta.url));
   const { selectSweepInventory } = await import('./inventory.mjs');
@@ -93,5 +93,5 @@ test('the actual map schedules only the requested edition and keeps excluded are
   assert.throws(() => selectSweepInventory(inventory, { edition: 'pocock', features: ['epic-planning'] }), /core/);
   const core = selectSweepInventory(inventory, { edition: 'core' });
   assert.ok(core.areas.some(area => area.id === 'epic-planning' && !area.manual));
-  assert.ok(core.areas.some(area => area.id === 'voice-transcription' && area.manual));
+  assert.ok(core.areas.some(area => area.id === 'voice-transcription' && !area.manual && area.exclusion === 'desktop-only'));
 });

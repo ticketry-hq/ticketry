@@ -12,7 +12,8 @@ export function reportGlobalMcpOnboardingResult(result: GlobalMcpSetupResult): v
   if (!problems.length) return;
   const statuses = result.providers.map((provider) => {
     const name = provider.provider === "claude" ? "Claude Code" : "Codex";
-    const outcome = provider.connection?.outcome ?? provider.outcome;
+    const outcome = provider.outcome === "failed" ? "failed"
+      : provider.connection?.outcome ?? provider.outcome;
     return `${name}: ${outcome.charAt(0).toUpperCase() + outcome.slice(1)}`;
   }).join(". ");
   const guidance = problems.map((provider) => {

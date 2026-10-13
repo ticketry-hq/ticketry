@@ -18,7 +18,7 @@ beforeEach(async () => {
   useToastStore.setState({ toasts: [] });
 });
 
-it("[overhaul-868] reports mixed configured MCP results after onboarding has continued", async () => {
+it.each(["heartbeat", "registration"] as const)("[overhaul-868] reports mixed MCP %s results after onboarding has continued", async (failure) => {
   const boundary = new DurableOnboardingBoundary();
   installBoundary(boundary);
   let finish!: (result: GlobalMcpSetupResult) => void;
@@ -32,12 +32,14 @@ it("[overhaul-868] reports mixed configured MCP results after onboarding has con
   await waitFor(() => expect(useOnboardingTourStore.getState().step).toBe("module-create"));
   finish({ providers: [
     { provider: "claude", outcome: "unchanged", reason: null, connection: { outcome: "connected", reason: null } },
-    { provider: "codex", outcome: "unchanged", reason: null, connection: { outcome: "failed", reason: "timeout" } },
+    failure === "heartbeat"
+      ? { provider: "codex", outcome: "unchanged", reason: null, connection: { outcome: "failed", reason: "timeout" } }
+      : { provider: "codex", outcome: "failed", reason: "locked", connection: { outcome: "skipped", reason: "registration_refused" } },
   ] });
   const feedback = await screen.findByTestId("toast-error");
   expect(feedback).toHaveTextContent("Claude Code: Connected");
   expect(feedback).toHaveTextContent("Codex: Failed");
-  expect(feedback).toHaveTextContent("timed out");
+  expect(feedback).toHaveTextContent(failure === "heartbeat" ? "timed out" : "retry setup");
   expect(feedback).toHaveTextContent("Settings → Global MCP");
   expect(boundary.globalMcpSetupDecision).toBe("accepted");
 });

@@ -518,6 +518,8 @@ featureSuite("mcp-server-and-tools", { isolation: "case" }, () => {
       .toMatchObject({ ok: false, code: "no_active_sprint", field: "sprint" });
     expect(await callMcpTool("update_task", { id_or_key: fixture.moving.id, sprint: sprint.id, name: "Mixed" }))
       .toMatchObject({ ok: false, code: "mixed_sprint_update", field: "sprint" });
+    expect(await callMcpTool("update_task", { id_or_key: fixture.moving.id, sprint: sprint.id, name: null }))
+      .toMatchObject({ ok: false, code: "mixed_sprint_update", field: "sprint" });
     const assigned = await callMcpTool("update_task", { id_or_key: fixture.moving.id, sprint: sprint.id.replace(/-/g, "") });
     expect(assigned).toMatchObject({ ok: true, updated_fields: ["sprint"], sprint: { id: sprint.id, name, status: "planned" } });
     const createdName = "MCP sprint-born Story";

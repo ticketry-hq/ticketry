@@ -1,3 +1,5 @@
-mod sprint_suggestion;
+mod update;
 
-pub(crate) use sprint_suggestion::{apply_generated_input_policy, register_mutations};
+pub(super) fn register(builder: &mut seaography::Builder) {
+    update::register(builder);
+}

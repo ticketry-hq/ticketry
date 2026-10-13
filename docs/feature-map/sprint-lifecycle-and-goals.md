@@ -66,6 +66,7 @@ Suite: studio/e2e/features/sprint-lifecycle-and-goals.spec.ts
 - `studio/src/features/sprints/operations/sprints.graphql` and `studio/src/features/sprints/goals/operations/goals.graphql`: persisted sprint and goal read/write contracts.
 - `studio/src/features/planning-graph/operations/planningGraph.graphql`: authoritative planning graph used for counts, grouping and membership.
 - `studio/src/shared/config/edition.ts`, `studio/scripts/edition-build-policy.mjs`, `studio/vite.config.ts` and `studio/vitest.pocock.config.ts`: compile-time edition and Pocock-edition test configuration.
+- `ticketry-work-management/src/work_management/sprint_goal/views` and `sprint_suggestion/views`: focused restricted CRUD views preserve writer reservations; `ticketry-agent-execution/src/sprint_suggestions/views` preserves the compiled sprint-planning guard before writes.
 - [Planner service](../planner-service.md): backend lifecycle, planning and discovery implementation ownership.
 
 ## Gotchas
@@ -76,3 +77,5 @@ The generic feature runner invokes the Chromium project, whose dependency in `st
 - External completion needs two real pages sharing the same disposable project; a mocked refetch alone does not reproduce the browser journey. Completed Plan can still remove old work, so do not treat every disabled incoming control as a fully read-only workspace.
 - Inspect wide/narrow controls, focus and overflow. Browser screenshots and fixture discovery do not establish native Tauri/libghostty behavior, native terminal retention or paid-provider execution; installed desktop lifecycle remains unverified here.
 - Stable identifiers were reconstructed from executable case identities in the recovered Planning inventory because the historical original map was unavailable. Runtime settings cannot change the compiled edition; rebuild with a different `TICKETRY_EDITION` to change availability.
+
+Core browser cases author their disposable workflow through `studio/e2e/core-workflow-fixture.ts`; Core product initialization remains an empty workflow.

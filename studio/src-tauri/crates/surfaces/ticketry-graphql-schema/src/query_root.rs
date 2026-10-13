@@ -218,7 +218,11 @@ fn build_schema(
     let builder = ticketry_terminal::register_launch_graphql(builder);
     let builder = ticketry_terminal::register_cleanup_graphql(builder);
     let builder = ticketry_terminal::register_session_graphql(builder);
-    let builder = ticketry_agent_execution::register_sprint_execution_graphql(builder);
+    let builder = if contract.product_generated_mutations {
+        ticketry_agent_execution::register_sprint_execution_graphql(builder)
+    } else {
+        builder
+    };
     let builder = ticketry_agent_execution::register_run_now_graphql(builder);
     let builder = if contract.product_generated_mutations {
         ticketry_agent_execution::register_graph_run_graphql(builder)

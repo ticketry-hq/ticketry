@@ -94,8 +94,8 @@ policy, provider and folder/trust prerequisites; see [Agent launch](agent-launch
   `get_task_details`, `get_task_scope_context` and `get_dependency_graph` provide
   factual reads. Create/update, description, tag, hierarchy, blocker, finding
   and attachment tools delegate to Work Management operations; the
-  [live tool catalog](../../studio/src-tauri/crates/surfaces/ticketry-mcp/src/registry.rs)
-  owns their names and input shapes. Description appends publish a
+  [live tool catalog](../../studio/src-tauri/crates/surfaces/ticketry-mcp/src/tool_surface.rs)
+  composes typed capability definitions whose parameter types own their input shapes. Description appends publish a
   `work_item.changed` fact as ordinary edits do, so an open ticket converges
   without a reload.
 - `get_issue_type_workflow_settings` returns the start state, transition
@@ -103,9 +103,9 @@ policy, provider and folder/trust prerequisites; see [Agent launch](agent-launch
   that revision. `update_task_status` identifies every move as agent-origin and
   returns `ok: false` plus the gate's structured reason when refused, including
   `human_only_transition`; global authority obeys the same permissions.
-- The tool list depends on the compiled edition. The registry in
-  `ticketry-mcp/src/registry.rs` tags each edition-gated tool with its
-  `EditionCapability` (`.requires(...)`). `tools()` and
+- The tool list depends on the compiled edition. The typed composition in
+  `ticketry-mcp/src/tool_surface.rs` tags each edition-gated tool with its
+  `EditionCapability` (`.requires(...)`). `published_tools()` and
   `allowed_provider_operations()` filter that list through `ticketry-edition`,
   so global connections and run grants list exactly the same tools, in order.
   Pocock publishes 33 tools. Core publishes 36: Pocock's tools plus
@@ -301,7 +301,7 @@ evidence, not a paid-provider or native-rendering claim.
 
 ## Relevant code
 
-- `studio/src-tauri/crates/surfaces/ticketry-mcp/src`: tool registry, dispatch, scope, handshake, socket lifecycle and termination.
+- `studio/src-tauri/crates/surfaces/ticketry-mcp/src`: typed tool composition, capability handlers, scope, handshake, socket lifecycle and termination.
 - `studio/src-tauri/crates/app/ticketry-hook/src`: provider stdio bridge and CLI authority modes.
 - `studio/src-tauri/crates/foundation/ticketry-data-directory/src`: data-directory ownership guard.
 - `studio/src-tauri/crates/foundation/ticketry-provider/src/global_mcp.rs` and `studio/src-tauri/crates/foundation/ticketry-provider/src/codex_global_mcp.rs`: provider registration.
@@ -613,3 +613,4 @@ cargo test --manifest-path studio/src-tauri/Cargo.toml --test mcp_acceptance --t
 
 Related docs: [`docs/sprint-suggestion-mcp.md`](../sprint-suggestion-mcp.md) and
 [`docs/plans/CODING-1550-mcp-socket-spec.md`](../plans/CODING-1550-mcp-socket-spec.md).
+Core browser cases author their disposable workflow through `studio/e2e/core-workflow-fixture.ts`; Core product initialization remains an empty workflow.

@@ -258,7 +258,7 @@ function StateLaunchBindingEditor({
           Launch configuration
         </h2>
         <LaunchConfigurationForm
-          binding={binding}
+          binding={binding ?? null}
           checkSkillAvailability={checkStageSkillAvailability}
           error={error}
           issueType={issueType}

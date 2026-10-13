@@ -1,3 +1,4 @@
+import { ensureAuthoredCoreWorkflow } from "./core-workflow-fixture";
 import { expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import { access, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -28,6 +29,7 @@ export async function executionRecords(request: APIRequestContext, sprintId: str
 export async function planningFixture(request: APIRequestContext, { prefix = "Planning" } = {}) {
   await configureCodexDefault(request);
   const project = await getWorkspace(request);
+  await ensureAuthoredCoreWorkflow(request, project.id);
   const catalog = await getWorkflowCatalog(request, project.id);
   const epicType = catalog.issue_types.nodes.find((row) => row.level === "module");
   const storyType = catalog.issue_types.nodes.find((row) => row.name === "Story");

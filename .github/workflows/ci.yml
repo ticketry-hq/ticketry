@@ -37,6 +37,11 @@ jobs:
       - name: Install JavaScript packages
         run: bun install --frozen-lockfile
 
+      - name: Root script tests
+        run: |
+          bun run logs:test
+          bun run e2e:verify:test
+
       # Desktop acceptance runs agent terminals under tmux.
       - name: Install terminal prerequisite
         run: |

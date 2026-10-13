@@ -299,8 +299,11 @@ Fix map drift in the same change that alters UI behavior, entry points, code
 paths or coverage. Add an entry or a reasoned exclusion for each new area;
 update the index. Run
 `bun run --cwd studio test -- src/test/featureMapContract.test.ts` before
-handoff, then the task's required checks. An automated updater is a separate
-future item.
+handoff, then the task's required checks. Building or changing a feature must
+update its feature-map entry and its corresponding end-to-end suite in the same
+change. Run `bun run e2e:verify [--feature <area-id>]` from the repository root
+to sweep the running app and repair drift. Omit `--feature` for a whole-app
+sweep, or pass a feature area ID to repair that area's map and suite.
 
 ## Feature runner evidence
 

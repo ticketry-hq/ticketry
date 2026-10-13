@@ -39,7 +39,7 @@
     "serve:dmg": "node scripts/serve-dmg.mjs",
     "verify:slice5-copy": "cargo run --locked --manifest-path studio/src-tauri/Cargo.toml -p ticketry-dev-tools --bin verify_slice5_copy --",
     "verify:slice6-copy": "cargo run --locked --manifest-path studio/src-tauri/Cargo.toml -p ticketry-dev-tools --bin verify_slice6_copy --",
-    "typecheck": "bun run --cwd studio typecheck",
+    "typecheck": "npm --prefix studio run typecheck",
     "build": "bun run --cwd studio build",
     "perf:prepare": "bun run --cwd studio perf:prepare",
     "perf:run": "bun run --cwd studio perf:run",
@@ -49,6 +49,8 @@
     "perf:webcontent:packaged": "bun run --cwd studio perf:webcontent:packaged",
     "perf:verify": "bun run --cwd studio perf:verify",
     "perf:test": "bun run --cwd studio perf:test",
-    "perf:typecheck": "bun run --cwd studio perf:typecheck"
+    "perf:typecheck": "bun run --cwd studio perf:typecheck",
+    "e2e:verify": "node scripts/e2e-verify/cli.mjs",
+    "e2e:verify:test": "node --test scripts/e2e-verify/*.test.mjs"
   }
 }

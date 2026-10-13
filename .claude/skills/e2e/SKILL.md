@@ -20,6 +20,11 @@ touches the developer or desktop database.
 
 ## Commands
 
+Building or changing a feature must update its feature-map entry and its
+corresponding end-to-end suite in the same change.
+`bun run e2e:verify [--feature <area-id>]` sweeps the running app and repairs drift.
+
+
 Run from the repository root:
 
 | Goal | Command |

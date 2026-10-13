@@ -142,6 +142,14 @@ Every user-visible Studio UI behavior change must add or update an automated
 acceptance case in `studio/src/test/*Acceptance.test.tsx`. Keep the numbered
 overhaul gate current and run `bun run --cwd studio test:overhaul` before handing the change off.
 
+## Feature-map maintenance
+
+When building or changing a feature, update its feature-map entry and its
+corresponding end-to-end suite in the same change. Run
+`bun run e2e:verify [--feature <area-id>]` from the repository root to sweep the
+running app and repair drift. Omit `--feature` for the whole-app sweep; pass
+`--feature <area-id>` to limit the sweep to that feature area.
+
 ## LLD authoring
 
 Use the repository's [lld-html-authoring skill](.agents/skills/lld-html-authoring/SKILL.md)

@@ -1,0 +1,120 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { runSweep } from './orchestrator.mjs';
+import { fullSweepFixture } from './full-sweep-fixture.mjs';
+
+function peak(events, start, stop) {
+  let active = 0, maximum = 0;
+  for (const event of events) {
+    if (event.kind === start) active++;
+    if (event.kind === stop) active--;
+    assert.ok(active >= 0, `${stop} must follow ${start}`);
+    maximum = Math.max(maximum, active);
+  }
+  assert.equal(active, 0);
+  return maximum;
+}
+
+test('full sweep bounds fan-out, owns distinct stacks and ports, then reconciles released areas', async t => {
+  const f = await fullSweepFixture(t);
+  const out = await runSweep(['--concurrency', '2'], f);
+  assert.equal(out.exitCode, 0, JSON.stringify(out.report));
+  const events = await f.events();
+  const areaEvents = events.filter(event => event.id !== 'reconciler');
+  assert.equal(peak(areaEvents, 'agent-start', 'agent-stop'), 2);
+  assert.equal(peak(events, 'web-acquire', 'web-release'), 2);
+  const starts = events.filter(event => event.kind === 'agent-start' && event.id !== 'reconciler');
+  assert.equal(starts.length, 4);
+  assert.equal(new Set(starts.flatMap(event => [event.env.frontend, event.env.adapter])).size, 8);
+  assert.equal(new Set(starts.map(event => JSON.parse(event.prompt.match(/^Web stack: ([\s\S]*?)\nDesktop slot/m)[1]).url)).size, 4);
+  const reconcile = events.findIndex(event => event.kind === 'agent-start' && event.id === 'reconciler');
+  assert.ok(reconcile > 0);
+  assert.equal(events.filter(event => event.id === 'reconciler' && event.kind === 'agent-start').length, 1);
+  assert.equal(events.slice(reconcile).some(event => event.kind === 'web-release' || (event.kind === 'agent-stop' && event.id !== 'reconciler')), false);
+  assert.equal(out.report.fullVerification.suite.status, 'verified');
+  assert.equal(out.report.fullVerification.studioTest.status, 'passed');
+});
+
+test('parallel full sweep serializes real disposable desktop installations', async t => {
+  const f = await fullSweepFixture(t, { count: 3, desktop: true });
+  const out = await runSweep(['--concurrency', '3'], f);
+  assert.equal(out.exitCode, 0);
+  const events = await f.events();
+  assert.equal(peak(events, 'desktop-acquire', 'desktop-release'), 1);
+  assert.equal(events.filter(event => event.kind === 'desktop-acquire').length, 3);
+  assert.equal(new Set(events.filter(event => event.kind === 'desktop-acquire').map(event => event.id)).size, 3);
+  const reconcile = events.findIndex(event => event.kind === 'agent-start' && event.id === 'reconciler');
+  assert.equal(events.slice(reconcile).some(event => event.kind === 'desktop-release'), false);
+});
+
+for (const failure of ['fail', 'timeout', 'stack']) {
+  test(`full sweep continues queued areas after isolated ${failure} failure`, async t => {
+    const f = await fullSweepFixture(t, { count: 3, behavior: failure === 'stack' ? {} : { 'area-0': failure }, acquireFailure: failure === 'stack' });
+    const out = await runSweep(['--concurrency', '1', '--agent-timeout', '0.1'], f);
+    assert.equal(out.exitCode, 1);
+    assert.equal(out.report.areas[0].status, 'incomplete');
+    assert.equal(out.report.areas[1].status, 'unchanged');
+    assert.equal(out.report.areas[2].status, 'unchanged');
+    if (failure === 'timeout') assert.match(out.report.areas[0].reason, /timeout/);
+    if (failure === 'stack') assert.match(out.report.areas[0].reason, /stack acquisition failed/);
+    const events = await f.events();
+    assert.deepEqual(events.filter(event => event.kind === 'agent-start' && event.id !== 'reconciler').map(event => event.id), failure === 'stack' ? ['area-1', 'area-2'] : ['area-0', 'area-1', 'area-2']);
+    assert.equal(events.filter(event => event.kind === 'agent-start' && event.id === 'reconciler').length, 1);
+    const timeoutPid = failure === 'timeout' ? events.find(event => event.kind === 'agent-start' && event.id === 'area-0').pid : null;
+    if (timeoutPid) assert.throws(() => process.kill(timeoutPid, 0), { code: 'ESRCH' });
+  });
+}
+
+test('full sweep creates an area and conventional files for the I2 unmapped folder', async t => {
+  const f = await fullSweepFixture(t, {
+    count: 1,
+    desktop: true,
+    refreshedInventory: areas => [...areas, { ...areas[0], id: 'new-panel', entryPath: 'docs/feature-map/new-panel.md', suitePaths: ['studio/e2e/features/new-panel.spec.ts'] }],
+    baseline: { mapViolations: [{ code: 'coverage', path: 'studio/src/features/newPanel', message: 'Code area is neither mapped nor excluded with a reason' }], counterpartGaps: [] },
+    writes: { 'new-panel': { 'docs/feature-map/new-panel.md': 'new entry\n', 'studio/e2e/features/new-panel.spec.ts': 'new suite\n' } },
+  });
+  const out = await runSweep(['--concurrency', '2'], f);
+  assert.equal(out.exitCode, 0, JSON.stringify(out.report));
+  assert.deepEqual(out.report.inventory.newAreas, ['new-panel']);
+  assert.deepEqual(out.report.scope.areas, ['area-0', 'new-panel']);
+  const events = await f.events();
+  const created = events.find(event => event.kind === 'agent-start' && event.id === 'new-panel');
+  assert.ok(created);
+  assert.match(created.prompt, /studio\/src\/features\/newPanel/);
+  assert.match(created.prompt, /docs\/feature-map\/new-panel\.md/);
+  assert.match(created.prompt, /studio\/e2e\/features\/new-panel\.spec\.ts/);
+  assert.deepEqual(out.report.changedFiles.map(file => file.path).sort(), ['docs/feature-map/new-panel.md', 'studio/e2e/features/new-panel.spec.ts']);
+  assert.equal(out.report.verification.find(item => item.areaId === 'new-panel').status, 'verified');
+  assert.deepEqual(out.report.guard.violations, []);
+});
+
+test('full sweep assigns named orphan suites to the area and unknown suites to the reconciler', async t => {
+  const named = 'studio/e2e/features/area-0.spec.ts';
+  const unknown = 'studio/e2e/features/unknown.spec.ts';
+  const f = await fullSweepFixture(t, {
+    count: 1,
+    files: {
+      [named]: 'original named suite\n', [unknown]: 'original unknown suite\n',
+      'studio/src/test/feature-map/featureSuites.mjs': `export function deriveFeatureRegistry(){return {suites:[{path:${JSON.stringify(named)},declarations:[{id:'area-0'}]},{path:${JSON.stringify(unknown)},declarations:[{id:'unknown'}]}]};}`,
+    },
+    refreshedInventory: areas => [{ ...areas[0], suitePaths: [named] }],
+    baseline: { mapViolations: [], counterpartGaps: [named, unknown].map(path => ({ rule: 2, path, message: `${path}: rule 2: orphan suite ${path}; missing map entry` })) },
+    writes: { 'area-0': { [named]: 'repaired named suite\n' }, reconciler: { [unknown]: 'repaired unknown suite\n' } },
+  });
+  const { writeFile, readFile } = await import('node:fs/promises');
+  const path = await import('node:path');
+  await writeFile(path.join(f.repoDir, named), 'preexisting named edit\n');
+  const out = await runSweep([], f);
+  assert.equal(out.exitCode, 0, JSON.stringify(out.report));
+  assert.deepEqual(out.report.inventory.orphanSuites, [{ path: named, areaId: 'area-0' }, { path: unknown, areaId: null }]);
+  const events = await f.events();
+  const areaPrompt = events.find(event => event.kind === 'agent-start' && event.id === 'area-0').prompt;
+  assert.deepEqual(JSON.parse(areaPrompt.match(/^Exclusive write set: ([\s\S]*?)\nScratch directory/m)[1]).filter(name => name.endsWith('.spec.ts')), [named]);
+  const reconcilerPrompt = events.find(event => event.kind === 'agent-start' && event.id === 'reconciler').prompt;
+  assert.ok(reconcilerPrompt.includes(unknown));
+  const changedNamed = out.report.changedFiles.find(file => file.path === named);
+  assert.equal(changedNamed.preexisting, true);
+  assert.equal(await readFile(changedNamed.backupPath, 'utf8'), 'preexisting named edit\n');
+  assert.equal(await readFile(path.join(f.repoDir, unknown), 'utf8'), 'repaired unknown suite\n');
+  assert.deepEqual(out.report.guard.violations, []);
+});

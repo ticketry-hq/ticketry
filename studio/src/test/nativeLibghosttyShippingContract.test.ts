@@ -64,9 +64,10 @@ describe("native libghostty shipping contract", () => {
   });
 
   it("keeps desktop smoke and packaged acceptance on the shipping feature set", async () => {
-    const [smoke, acceptance] = await Promise.all([
+    const [smoke, acceptance, acceptanceBuild] = await Promise.all([
       text("../../scripts/desktop-smoke.mjs"),
       text("../../scripts/desktop-agent-acceptance.mjs"),
+      text("../../scripts/desktop-acceptance-build.mjs"),
     ]);
 
     // No `--features` flag is needed now that native is a default feature, but
@@ -74,9 +75,12 @@ describe("native libghostty shipping contract", () => {
     expect(smoke).toContain('[tauriCli, "build", "--no-bundle"]');
     expect(smoke).not.toContain("--no-default-features");
     expect(smoke).toContain("prepare-libghostty.sh");
-    expect(acceptance).toContain('"desktop-acceptance"');
+    expect(acceptance).toContain('await buildDesktopAcceptance()');
+    expect(acceptance).toContain('from "./desktop-acceptance-build.mjs"');
+    expect(acceptanceBuild).toContain('"desktop-acceptance"');
     expect(acceptance).not.toContain("--no-default-features");
-    expect(acceptance).toContain('"libghostty:prepare"');
+    expect(acceptanceBuild).not.toContain("--no-default-features");
+    expect(acceptanceBuild).toContain('"libghostty:prepare"');
   });
 
   it("stages the native runtime resources beside unbundled binaries", async () => {

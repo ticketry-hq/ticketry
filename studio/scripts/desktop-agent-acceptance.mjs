@@ -1,3 +1,4 @@
+import { buildDesktopAcceptance, stageNativeGhosttyResources } from "./desktop-acceptance-build.mjs";
 import { spawnSync } from "node:child_process";
 import {
   chmodSync,
@@ -217,20 +218,6 @@ async function waitForState(browser, state) {
  * temporary directory, so the resources have to travel with it; without them
  * native initialization fails and the shell silently renders with xterm.
  */
-function stageNativeGhosttyResources(applicationDirectory) {
-  copyFileSync(
-    path.join(studioRoot, "src-tauri", "native", "ticketry-ghostty.conf"),
-    path.join(applicationDirectory, "ticketry-ghostty.conf"),
-  );
-  const resources = path.join(studioRoot, "src-tauri", "vendor", "libghostty", "resources");
-  for (const resource of ["ghostty", "terminfo"]) {
-    cpSync(
-      path.join(resources, resource),
-      path.join(applicationDirectory, resource),
-      { recursive: true },
-    );
-  }
-}
 
 /**
  * CODING-1486 — a packaged desktop build renders its terminals with embedded
@@ -265,19 +252,7 @@ async function main() {
     );
   }
   if (process.env.TICKETRY_DESKTOP_ACCEPTANCE_SKIP_BUILD !== "1") {
-    // CODING-1486 — the acceptance shell renders with native libghostty, a
-    // default Cargo feature, so the pinned static library must exist first.
-    run("npm", ["run", "libghostty:prepare"], { cwd: studioRoot });
-    run("npm", [
-      "exec",
-      "tauri",
-      "build",
-      "--",
-      "--debug",
-      "--no-bundle",
-      "--features",
-      "desktop-acceptance",
-    ], { cwd: studioRoot });
+    await buildDesktopAcceptance();
   }
 
   const root = mkdtempSync("/private/tmp/ticketry-desktop-e2e-");

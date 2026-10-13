@@ -37,10 +37,11 @@ export async function availablePort() {
   });
 }
 
-export async function waitForPort(port, child, timeoutMs = 90_000) {
+export async function waitForPort(port, child, timeoutMs = 90_000, signal) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    if (child.exitCode !== null) {
+    if (signal?.aborted) throw new Error("Desktop startup cancelled");
+    if (child.exitCode !== null || child.signalCode !== null) {
       throw new Error(`Ticketry exited before WebDriver started (${child.exitCode})`);
     }
     const connected = await new Promise((resolve) => {
@@ -58,7 +59,7 @@ export async function waitForPort(port, child, timeoutMs = 90_000) {
 }
 
 export async function stopProcess(child) {
-  if (!child || child.exitCode !== null || child.signalCode !== null) return;
+  if (!child || !child.pid || child.exitCode !== null || child.signalCode !== null) return;
   const exited = once(child, "exit");
   child.kill("SIGTERM");
   await Promise.race([

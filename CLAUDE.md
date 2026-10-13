@@ -130,6 +130,14 @@ npm run build --workspace @worktracker/studio
 
 Keep the runtime facts here and in [`AGENTS.md`](AGENTS.md) consistent.
 
+## Feature-map maintenance
+
+When building or changing a feature, update its feature-map entry and its
+corresponding end-to-end suite in the same change. Run
+`bun run e2e:verify [--feature <area-id>]` from the repository root to sweep the
+running app and repair drift. Omit `--feature` for the whole-app sweep; pass
+`--feature <area-id>` to limit the sweep to that feature area.
+
 ## LLD authoring
 
 Use the repository's [lld-html-authoring skill](.agents/skills/lld-html-authoring/SKILL.md)

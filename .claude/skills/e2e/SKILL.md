@@ -6,10 +6,10 @@ description: Run the Playwright browser integration suite to validate features e
 # Playwright integration suite
 
 The e2e suite in `studio/e2e/` is the black-box acceptance gate for the whole
-web application. It boots the real stack itself — `scripts/web-dev.mjs
---temp-sqlite` starts the Django backend against a throwaway SQLite profile
-(auth disabled) plus the frontend on port 4173 — so it needs **no dev server
-running and no manual setup**. It never touches the developer or desktop
+web application. It boots the real stack itself — Playwright runs
+`scripts/web-dev.mjs` with an isolated throwaway SQLite profile to start the
+Rust GraphQL adapter plus the frontend on port 4173 by default — so it needs
+**no dev server running and no manual setup**. It never touches the developer or desktop
 database.
 
 ## Commands
@@ -17,6 +17,10 @@ database.
 Run from the repository root:
 
 ```sh
+# Sweep the running app and repair feature-map / end-to-end-suite drift
+bun run e2e:verify
+bun run e2e:verify --feature <area-id>
+
 # Full suite (serial, single worker — expect several minutes)
 npm run test:e2e --workspace @worktracker/studio
 
@@ -58,9 +62,11 @@ cases (`overhaul-07..13`) are deliberately outside the browser suite.
 
 ## Gotchas
 
-- `reuseExistingServer: false` — the suite always starts its own stack on
-  ports 4173 (frontend) and 18787 (backend). A stray process on those ports
-  fails startup; free them rather than editing the config.
+- `reuseExistingServer: false` — the suite starts its own stack. The frontend
+  defaults to port 4173; the Rust GraphQL adapter selects a free port in
+  8790–8799. `TICKETRY_E2E_FRONTEND_PORT` and `TICKETRY_E2E_ADAPTER_PORT`
+  override those ports. A stray process on an explicitly requested port
+  fails startup; free it rather than editing the config.
 - Tests are intentionally serial (`workers: 1`); don't parallelize them.
 - The suite contains **no skipped tests** by policy. If a new behavior can't
   be tested deterministically in the browser, it belongs in the numbered
@@ -70,8 +76,12 @@ cases (`overhaul-07..13`) are deliberately outside the browser suite.
 
 ## New features need new specs
 
+Building or changing a feature must update its feature-map entry and its
+corresponding end-to-end suite in the same change.
+`bun run e2e:verify [--feature <area-id>]` sweeps the running app and repairs drift.
+
 When a change adds user-visible behavior, extend the matching spec file (or
 add a focused one in `studio/e2e/`) using the helpers in `e2e/support.ts`.
 Assert through visible controls and reload-and-verify — the suite's value as
-a backend-parity oracle (Django vs Rust) depends on specs that round-trip
+a runtime acceptance gate depends on specs that round-trip
 through the server rather than trusting the optimistic cache.

@@ -24,7 +24,7 @@ export function determineExitCode(report) {
     if (['incomplete', 'failed', 'aborted', 'pending'].includes(area.status) || area.result?.status === 'incomplete' || area.desktop?.status === 'unavailable') return 1;
     if (['suspectedDefects', 'unreachablePaths'].some(key => has(area.result?.[key]))) return 1;
     if (report.reconciliation?.status !== 'complete' && ['crossAreaFindings', 'requestedSharedFileChanges'].some(key => has(area.result?.[key]))) return 1;
-    if (!area.manual && area.browserSuiteExcluded && area.desktop?.status !== 'available') return 1;
+    if (!area.manual && area.browserSuiteExcluded && area.desktop?.status !== 'ready') return 1;
     if (!area.manual && !area.browserSuiteExcluded && (area.status === 'updated' || has(area.result.filesChanged)) && !list(report.verification).some(item => item.areaId === area.id)) return 1;
     if (!area.manual && !area.browserSuiteExcluded && area.result?.suiteRun?.outcome && area.result.suiteRun.outcome !== 'passed') return 1;
   }

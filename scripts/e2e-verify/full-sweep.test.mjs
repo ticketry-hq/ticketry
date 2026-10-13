@@ -150,7 +150,7 @@ test('desktop-only browser exclusions retain a desktop lease and require no brow
   const out = await runSweep(['--concurrency', '1'], f);
   assert.equal(out.exitCode, 0, JSON.stringify(out.report));
   assert.equal(out.report.areas[0].manual, false);
-  assert.equal(out.report.areas[0].desktop.status, 'available');
+  assert.equal(out.report.areas[0].desktop.status, 'ready');
   assert.equal(out.report.verification.length, 0);
   const events = await f.events();
   assert.equal(events.filter(event => event.kind === 'desktop-acquire').length, 1);

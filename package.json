@@ -51,6 +51,15 @@
     "perf:test": "bun run --cwd studio perf:test",
     "perf:typecheck": "bun run --cwd studio perf:typecheck",
     "e2e:verify": "node scripts/e2e-verify/cli.mjs",
-    "e2e:verify:test": "node --test --test-concurrency=2 scripts/e2e-verify/*.test.mjs"
+    "e2e:verify:test": "node --test --test-concurrency=2 scripts/e2e-verify/*.test.mjs",
+    "reuse:check": "node scripts/reuse-check.mjs",
+    "reuse:baseline": "node scripts/reuse-baseline.mjs",
+    "reuse:test": "node --test scripts/reuse-gate/findings.test.mjs scripts/reuse-gate/duplication-findings.test.mjs scripts/reuse-check.test.mjs",
+    "caller:check:test": "node --test scripts/shipping-caller-gate.test.mjs",
+    "test:catalog-append": "node scripts/test-appended-catalog.mjs",
+    "lld:check:test": "node --test .agents/skills/lld-html-authoring/scripts/check_html_lld.test.mjs"
+  },
+  "devDependencies": {
+    "jscpd": "^5.4.1"
   }
 }

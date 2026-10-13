@@ -130,7 +130,7 @@ function mountMergeRecovery(
       if (operation === "WorktreeStatus") {
         return {
           worktree_status: {
-            __typename: "WorktreeStatusView",
+            __typename: "WorktreeStatusView", base_commit: null,
             kind: "worktree",
             task_id: TASK_ID,
             top_level_task_id: TASK_ID,

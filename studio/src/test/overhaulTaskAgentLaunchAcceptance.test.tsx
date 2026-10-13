@@ -192,7 +192,7 @@ describe("overhaul acceptance — task agent launch", () => {
   it("creates an Agent Run after approving trust for a newly created worktree", async () => {
     const taskId = "60000000-0000-0000-0000-000000000001";
     const absent = {
-      __typename: "WorktreeStatusView",
+      __typename: "WorktreeStatusView", base_commit: null,
       kind: "none",
       task_id: taskId,
       top_level_task_id: taskId,

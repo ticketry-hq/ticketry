@@ -30,7 +30,7 @@ it("[overhaul-635] counts complete top-level Stories and current worktrees witho
       inspectionStory(`${input.moduleId}-story-${input.offset}`, publicWorktrackerId(input.moduleId), { id: "sprint-24", name: "Sprint 24" }),
     ], 2, input.offset === 0) } as never;
     if (operation === "ModuleManagerInspectionWorktrees") return { worktrees: connection(input.offset === 0 ? [{
-      __typename: "Worktrees", id: `${input.moduleId}-tree`, moduleId: publicWorktrackerId(input.moduleId), projectId: publicWorktrackerId(input.projectId),
+      __typename: "Worktrees", ephemeral: false, id: `${input.moduleId}-tree`, moduleId: publicWorktrackerId(input.moduleId), projectId: publicWorktrackerId(input.projectId),
       status: "active", updatedAt: "2026-01-01T00:00:00Z",
     }] : [], 1) } as never;
     return boundary.execute(document, variables);
@@ -78,7 +78,7 @@ it("[overhaul-637] refreshes Story and worktree metadata when authoritative subs
     const operation = documentOperationName(document); const input = variables as any;
     if (operation === "ModuleManagerInspectionStories") return { stories: connection(input.moduleId === "module-2" && storyCount ? [inspectionStory("new-top-story", "module-2")] : [], input.moduleId === "module-2" ? storyCount : 0) } as never;
     if (operation === "ModuleManagerInspectionWorktrees") return { worktrees: { ...connection(input.moduleId === "module-2" && worktreeCount ? [{
-      __typename: "Worktrees", id: "new-worktree", projectId: "project-1", moduleId: "module-2", status: "active", updatedAt: "2026-01-01T00:00:00Z",
+      __typename: "Worktrees", ephemeral: false, id: "new-worktree", projectId: "project-1", moduleId: "module-2", status: "active", updatedAt: "2026-01-01T00:00:00Z",
     }] : [], input.moduleId === "module-2" ? worktreeCount : 0), __typename: "WorktreesConnection" } } as never;
     return boundary.execute(document, variables);
   } });

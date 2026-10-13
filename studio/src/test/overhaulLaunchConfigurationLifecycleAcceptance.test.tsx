@@ -101,7 +101,7 @@ function catalog(revision: number, bindings: Record<string, StoredBinding>) {
       launch_bindings: {
         __typename: "WorktrackerLaunchbindingConnection",
         nodes: Object.entries(bindings).map(([stateId, binding], index) => ({
-          __typename: "WorktrackerLaunchbinding", id: index + 1, issue_type: TYPE,
+          __typename: "WorktrackerLaunchbinding", pipeline: null, id: index + 1, issue_type: TYPE,
           state: stateId, prompt: binding.prompt, required_skills: [],
           stage_skills: binding.stageSkills, model: binding.modelId,
           reasoning: binding.reasoningId, profile: null, auto_start: false,

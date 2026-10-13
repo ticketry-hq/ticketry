@@ -26,7 +26,7 @@ const PROJECT = "project-1";
 const UNMODELED_CAUGHT_UP_READS: Record<string, (variables: Record<string, unknown>) => unknown> = {
   WorktreeStatus: ({ taskId }) => ({
     worktree_status: {
-      __typename: "WorktreeStatusView",
+      __typename: "WorktreeStatusView", base_commit: null,
       kind: "none",
       task_id: taskId,
       top_level_task_id: taskId,

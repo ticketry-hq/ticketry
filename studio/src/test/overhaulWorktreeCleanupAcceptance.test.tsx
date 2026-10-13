@@ -158,7 +158,7 @@ describe("overhaul acceptance - merged worktree cleanup", () => {
               branch: "wt/CODING-1326-cleanup",
               reason: null,
               status: {
-                __typename: "WorktreeStatusView",
+                __typename: "WorktreeStatusView", base_commit: null,
                 kind: "none",
                 task_id: TASK_ID,
                 top_level_task_id: TASK_ID,
@@ -214,7 +214,7 @@ describe("overhaul acceptance - merged worktree cleanup", () => {
           branch: "wt/CODING-1326-cleanup",
           reason: null,
           status: {
-            __typename: "WorktreeStatusView",
+            __typename: "WorktreeStatusView", base_commit: null,
             kind: "none",
             task_id: TASK_ID,
             top_level_task_id: TASK_ID,

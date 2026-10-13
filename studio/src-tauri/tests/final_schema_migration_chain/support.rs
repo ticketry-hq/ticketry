@@ -139,7 +139,11 @@ pub async fn assert_final(database: &DatabaseConnection) {
         binding
             .try_get::<serde_json::Value>("", "stage_skills")
             .unwrap(),
-        serde_json::json!(["grill-with-docs"])
+        if ticketry_edition::has(ticketry_edition::EditionCapability::ReviewedWorkflowDefaults) {
+            serde_json::json!(["grill-with-docs"])
+        } else {
+            serde_json::json!([])
+        }
     );
 
     let colors = database
@@ -157,9 +161,15 @@ pub async fn assert_final(database: &DatabaseConnection) {
             )
         })
         .collect::<BTreeMap<_, _>>();
-    assert_eq!(colors["Ideas"], "#60646C");
-    assert_eq!(colors["Grill"], "#FA4D56");
-    assert_eq!(colors["Review"], "#08BDBA");
+    if ticketry_edition::has(ticketry_edition::EditionCapability::ReviewedWorkflowDefaults) {
+        assert_eq!(colors["Ideas"], "#60646C");
+        assert_eq!(colors["Grill"], "#FA4D56");
+        assert_eq!(colors["Review"], "#08BDBA");
+    } else {
+        assert_eq!(colors["Ideas"], "#D12771");
+        assert_eq!(colors["Grill"], "#60646C");
+        assert_eq!(colors["Review"], "#D6409F");
+    }
 
     let presentations = database
         .query_all_raw(Statement::from_string(

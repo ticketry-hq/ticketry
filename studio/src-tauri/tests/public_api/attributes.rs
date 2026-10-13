@@ -220,6 +220,7 @@ fn collect(meta: &Meta, conditions: &[String], evidence: &mut Evidence) {
     } else if meta.path().is_ident("serde")
         || meta.path().is_ident("sea_orm")
         || meta.path().is_ident("seaography")
+        || meta.path().is_ident("schemars")
     {
         let helper = meta.path().get_ident().unwrap().to_string();
         evidence.helpers.push(helper.clone());

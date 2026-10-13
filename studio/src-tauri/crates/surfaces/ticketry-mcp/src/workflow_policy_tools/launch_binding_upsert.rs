@@ -2,7 +2,7 @@
 //! caller's omitted / null / value choice through to the one
 //! `patch_launch_binding` command; catalog names resolve to ids here.
 
-use rmcp::schemars::JsonSchema;
+use schemars::JsonSchema;
 use sea_orm::DatabaseConnection;
 use serde::Deserialize;
 use ticketry_provider::{provider_contract, ProfileSelection, Provider};
@@ -17,7 +17,6 @@ use super::super::tool_surface::PatchInput;
 // both mean no provider. `entry_skill` is not published, and like any unknown
 // key it is ignored.
 #[derive(Deserialize, JsonSchema)]
-#[schemars(crate = "rmcp::schemars")]
 pub(super) struct LaunchBindingUpsert {
     pub(super) type_id: String,
     state_id: String,

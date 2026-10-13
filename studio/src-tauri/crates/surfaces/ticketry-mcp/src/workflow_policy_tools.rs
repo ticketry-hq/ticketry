@@ -7,7 +7,7 @@ mod launch_binding_upsert;
 
 use std::future::Future;
 
-use rmcp::schemars::{self, JsonSchema};
+use schemars::JsonSchema;
 use sea_orm::DatabaseConnection;
 use serde::{de::DeserializeOwned, Deserialize, Deserializer};
 use ticketry_work_management::CommandError;
@@ -83,32 +83,53 @@ where
     })
 }
 
-macro_rules! issue_type_scoped {
-    ($($parameters:ty),+ $(,)?) => {
-        $(impl IssueTypeScoped for $parameters {
-            fn type_id(&self) -> &str {
-                &self.type_id
-            }
-        })+
-    };
+impl IssueTypeScoped for NewTransition {
+    fn type_id(&self) -> &str {
+        &self.type_id
+    }
 }
 
-issue_type_scoped!(
-    NewTransition,
-    Transition,
-    TransitionPermission,
-    StartState,
-    AutoStart,
-    LaunchBindingState,
-    launch_binding_upsert::LaunchBindingUpsert,
-);
+impl IssueTypeScoped for Transition {
+    fn type_id(&self) -> &str {
+        &self.type_id
+    }
+}
+
+impl IssueTypeScoped for TransitionPermission {
+    fn type_id(&self) -> &str {
+        &self.type_id
+    }
+}
+
+impl IssueTypeScoped for StartState {
+    fn type_id(&self) -> &str {
+        &self.type_id
+    }
+}
+
+impl IssueTypeScoped for AutoStart {
+    fn type_id(&self) -> &str {
+        &self.type_id
+    }
+}
+
+impl IssueTypeScoped for LaunchBindingState {
+    fn type_id(&self) -> &str {
+        &self.type_id
+    }
+}
+
+impl IssueTypeScoped for launch_binding_upsert::LaunchBindingUpsert {
+    fn type_id(&self) -> &str {
+        &self.type_id
+    }
+}
 
 // Field doc comments would publish as schema descriptions, so these
 // parameter types keep plain comments. `workflow_revision` is an i32, so an
 // out-of-range revision is a field rejection before any command runs.
 
 #[derive(Deserialize, JsonSchema)]
-#[schemars(crate = "rmcp::schemars")]
 struct NewTransition {
     type_id: String,
     from_state_id: String,
@@ -125,7 +146,6 @@ fn agent_allowed_by_default() -> bool {
 }
 
 #[derive(Deserialize, JsonSchema)]
-#[schemars(crate = "rmcp::schemars")]
 struct Transition {
     type_id: String,
     from_state_id: String,
@@ -136,7 +156,6 @@ struct Transition {
 // Omitted leaves the stored permission unchanged; null is refused rather
 // than read as omitted.
 #[derive(Deserialize, JsonSchema)]
-#[schemars(crate = "rmcp::schemars")]
 struct TransitionPermission {
     type_id: String,
     from_state_id: String,
@@ -175,7 +194,6 @@ impl<T: JsonSchema> JsonSchema for Unchanged<T> {
 }
 
 #[derive(Deserialize, JsonSchema)]
-#[schemars(crate = "rmcp::schemars")]
 struct StartState {
     type_id: String,
     state_id: String,
@@ -183,7 +201,6 @@ struct StartState {
 }
 
 #[derive(Deserialize, JsonSchema)]
-#[schemars(crate = "rmcp::schemars")]
 struct AutoStart {
     type_id: String,
     state_id: String,
@@ -192,7 +209,6 @@ struct AutoStart {
 }
 
 #[derive(Deserialize, JsonSchema)]
-#[schemars(crate = "rmcp::schemars")]
 struct LaunchBindingState {
     type_id: String,
     state_id: String,

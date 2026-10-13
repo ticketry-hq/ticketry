@@ -22,7 +22,7 @@ const startup = {
 const TASK = "60000000-0000-0000-0000-000000000001";
 
 const absent = {
-  __typename: "WorktreeStatusView",
+  __typename: "WorktreeStatusView", base_commit: null,
   kind: "none",
   task_id: TASK,
   top_level_task_id: TASK,

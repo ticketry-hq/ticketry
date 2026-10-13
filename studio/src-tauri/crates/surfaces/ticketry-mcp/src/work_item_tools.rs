@@ -6,7 +6,7 @@ use super::{
     tool_surface::{rejection, ArgumentError, PatchInput, ToolCall, TypedTool, TypedTools},
 };
 use super::{public_id::hyphenate, work_facts::work_facts};
-use rmcp::schemars::{self, JsonSchema};
+use schemars::JsonSchema;
 use serde::{Deserialize, Deserializer};
 use serde_json::{json, Value};
 use ticketry_work_management::CommandError;
@@ -82,7 +82,6 @@ fn refuse_work_item_arguments(error: ArgumentError) -> Value {
 // parameter types keep plain comments.
 
 #[derive(Deserialize, JsonSchema)]
-#[schemars(crate = "rmcp::schemars")]
 struct NewTask {
     project_id: String,
     name: String,
@@ -101,7 +100,6 @@ struct NewTask {
 // The parent replaces `module_id`, which this tool does not publish; a
 // supplied one is ignored like any unknown key.
 #[derive(Deserialize, JsonSchema)]
-#[schemars(crate = "rmcp::schemars")]
 struct NewSubTask {
     project_id: String,
     parent_id: String,
@@ -116,7 +114,6 @@ struct NewSubTask {
 }
 
 #[derive(Deserialize, JsonSchema)]
-#[schemars(crate = "rmcp::schemars")]
 struct TagAddition {
     id_or_key: String,
     #[schemars(with = "Vec<String>")]
@@ -146,7 +143,6 @@ impl<'de> Deserialize<'de> for TagNames {
 // `name` and `description` replace the stored value when supplied; null
 // means the same as omitted and never clears either.
 #[derive(Deserialize, JsonSchema)]
-#[schemars(crate = "rmcp::schemars")]
 struct TaskUpdate {
     id_or_key: String,
     #[serde(default)]
@@ -158,7 +154,6 @@ struct TaskUpdate {
 }
 
 #[derive(Deserialize, JsonSchema)]
-#[schemars(crate = "rmcp::schemars")]
 struct DescriptionAppend {
     project_id: String,
     task_id: String,
@@ -166,7 +161,6 @@ struct DescriptionAppend {
 }
 
 #[derive(Deserialize, JsonSchema)]
-#[schemars(crate = "rmcp::schemars")]
 struct StatusChange {
     project_id: String,
     task_id: String,
@@ -213,7 +207,6 @@ impl From<NewSubTask> for TaskCreation {
 }
 
 #[derive(Deserialize, JsonSchema)]
-#[schemars(crate = "rmcp::schemars")]
 struct ReviewFinding {
     project_id: String,
     parent_id: String,
@@ -250,7 +243,8 @@ impl JsonSchema for LineNumber {
     }
 
     fn json_schema(_generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
-        schemars::json_schema!({"type": "integer", "minimum": 1})
+        schemars::Schema::try_from(serde_json::json!({"type": "integer", "minimum": 1}))
+            .expect("positive integer schema is an object")
     }
 }
 

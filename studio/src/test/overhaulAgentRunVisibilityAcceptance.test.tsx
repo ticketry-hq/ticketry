@@ -113,7 +113,7 @@ describe("overhaul acceptance - acknowledged Agent Run visibility", () => {
       if (operation === "WorktreeStatus") {
         return {
           worktree_status: {
-            __typename: "WorktreeStatusView",
+            __typename: "WorktreeStatusView", base_commit: null,
             kind: "none",
             task_id: TASK,
             top_level_task_id: TASK,

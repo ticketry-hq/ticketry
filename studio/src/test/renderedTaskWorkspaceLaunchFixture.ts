@@ -37,7 +37,7 @@ export function installDeferredWorkspaceLaunches() {
       } } as never;
     }
     if (operation === "WorktreeStatus") return { worktree_status: {
-      __typename: "WorktreeStatusView", kind: "none", task_id: "story-a", top_level_task_id: "story-a",
+      __typename: "WorktreeStatusView", base_commit: null, kind: "none", task_id: "story-a", top_level_task_id: "story-a",
       is_shared: false, branch: null, base_branch: null, path: null, state: null, clean: null,
       dirty: null, ahead: null, behind: null, conflict: null, checkout_present: false,
       ephemeral: false, reason: null,

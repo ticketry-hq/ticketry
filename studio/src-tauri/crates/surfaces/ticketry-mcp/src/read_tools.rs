@@ -4,7 +4,7 @@ use super::{
     projection, scope,
     tool_surface::{ToolCall, TypedTool, TypedTools},
 };
-use rmcp::schemars::JsonSchema;
+use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use ticketry_agent_execution::GraphAccess;
@@ -74,31 +74,26 @@ pub(super) fn typed_tools() -> TypedTools {
 
 /// One work item, named by UUID or key.
 #[derive(Deserialize, JsonSchema)]
-#[schemars(crate = "rmcp::schemars")]
 struct TaskReference {
     id_or_key: String,
 }
 
 #[derive(Deserialize, JsonSchema)]
-#[schemars(crate = "rmcp::schemars")]
 struct ProjectReference {
     project_id: String,
 }
 
 #[derive(Deserialize, JsonSchema)]
-#[schemars(crate = "rmcp::schemars")]
 struct IssueTypeReference {
     type_id: String,
 }
 
 #[derive(Deserialize, JsonSchema)]
-#[schemars(crate = "rmcp::schemars")]
 struct DependencyGraphRoot {
     root_task_id: String,
 }
 
 #[derive(Deserialize, JsonSchema)]
-#[schemars(crate = "rmcp::schemars")]
 struct TaskListing {
     project_id: String,
     #[serde(default)]

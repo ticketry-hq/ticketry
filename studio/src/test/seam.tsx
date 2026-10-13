@@ -538,7 +538,7 @@ class BoundaryFixture implements StudioFixture {
       }));
       const bindings = [...this.items.values()].flatMap((item, index) =>
         item.issue_type === type.id && item.state ? [{
-          __typename: "WorktrackerLaunchbinding",
+          __typename: "WorktrackerLaunchbinding", pipeline: null,
           id: index + 1,
           issue_type: type.id,
           state: item.state,

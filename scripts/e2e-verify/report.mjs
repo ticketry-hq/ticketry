@@ -10,6 +10,7 @@ const has = value => list(value).length > 0;
 
 /** Exit 0 is reserved for verified work without unresolved gaps. */
 export function determineExitCode(report) {
+  if (report.interrupted) return report.signal === 'SIGTERM' ? 143 : 130;
   if (report.abortReason || has(report.guard?.fatal) || has(report.guard?.violations)) return 2;
   if (report.scope?.kind !== 'full') return 1;
   const full = report.fullVerification;
@@ -56,6 +57,7 @@ export async function writeReport({ runDir, report }) {
   if (report.scope?.kind === 'filtered') markdown += '\nFiltered run did not run the full suite.\n';
   if (report.edition) markdown += `\nCompiled edition: ${report.edition}. Verification covers this edition only.\n`;
   markdown += rows('Skipped by edition', report.skippedByEdition);
+  if (report.interrupted) markdown += `\nInterrupted${report.signal ? ` by ${report.signal}` : ''}.\n`;
   if (report.abortReason) markdown += `\nAborted: ${report.abortReason}\n`;
   markdown += '\n## Files changed\n';
   markdown += has(report.changedFiles) ? `\n${report.changedFiles.map(file => `- ${file.path} (${file.change ?? 'changed'}${file.preexisting ? '; pre-existing edits' : ''})${file.backupPath ? `; backup: [${file.backupPath}](${file.backupPath})` : ''}`).join('\n')}\n` : '\nNone.\n';

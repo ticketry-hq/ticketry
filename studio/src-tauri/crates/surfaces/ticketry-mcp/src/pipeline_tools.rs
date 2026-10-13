@@ -3,7 +3,7 @@ use super::{
     scope,
     tool_surface::{ToolCall, TypedTool, TypedTools},
 };
-use rmcp::schemars::JsonSchema;
+use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use ticketry_agent_execution::StagePipelineService;
@@ -17,7 +17,6 @@ pub(super) fn typed_tools() -> TypedTools {
 }
 
 #[derive(Deserialize, JsonSchema)]
-#[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 struct Completion {
     success: bool,
@@ -27,7 +26,6 @@ struct Completion {
 }
 
 #[derive(Deserialize, JsonSchema)]
-#[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 struct Retry {
     #[schemars(length(min = 1))]

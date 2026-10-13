@@ -23,18 +23,21 @@ export function createDesktopSlot(options = {}) {
   let warm, active, closed = false, launching = false;
   const waiters = [];
   async function warmUp() {
+    options.signal?.throwIfAborted();
     return warm ??= (async () => {
       if (platform !== 'darwin') return { status: 'unavailable', reason: `Desktop acceptance requires macOS (received ${platform})` };
       try { await buildApp({ signal: buildController.signal, environment }); return { status: 'available' }; }
-      catch (error) { return { status: 'unavailable', reason: `Desktop build failed: ${error.message}` }; }
+      catch (error) { options.signal?.throwIfAborted(); return { status: 'unavailable', reason: `Desktop build failed: ${error.message}` }; }
     })();
   }
   function wake() { waiters.splice(0).forEach((resolve) => resolve()); }
   async function acquire() {
     const readiness = await warmUp();
+    options.signal?.throwIfAborted();
     if (readiness.status === 'unavailable') return readiness;
     if (!tmux) return { status: 'unavailable', reason: 'tmux is unavailable' };
     while ((active || launching) && !closed) await new Promise((resolve) => waiters.push(resolve));
+    options.signal?.throwIfAborted();
     if (closed) throw new Error('Desktop slot is closed');
     launching = true;
     let installation, child, cleanup, timer;
@@ -56,6 +59,7 @@ export function createDesktopSlot(options = {}) {
     try {
       installation = createDesktopInstallation({ ...options, binary, hookBinary, tmux });
       const port = await selectAvailablePort();
+      options.signal?.throwIfAborted();
       if (closed) throw new Error('Desktop slot is closed');
       child = spawnTicketry(installation.binary, { ...environment, ...installation.environment, TAURI_WEBDRIVER_PORT: String(port) }, stdout, stderr);
       child.once('error', () => void release());
@@ -71,15 +75,21 @@ export function createDesktopSlot(options = {}) {
   const signals = options.signalSource ?? process;
   const handleInterrupt = () => { if (signals === process) process.exitCode = 130; void close(); };
   const handleTermination = () => { if (signals === process) process.exitCode = 143; void close(); };
-  signals.on('SIGINT', handleInterrupt);
-  signals.on('SIGTERM', handleTermination);
+  const abort = () => { void close().catch(() => {}); };
+  options.signal?.addEventListener('abort', abort, { once: true });
+  if (options.signal?.aborted) { closed = true; buildController.abort(options.signal.reason); }
+  if (!options.signal) {
+    signals.on('SIGINT', handleInterrupt);
+    signals.on('SIGTERM', handleTermination);
+  }
   async function close() {
     closed = true;
-    buildController.abort();
+    buildController.abort(options.signal?.reason);
+    options.signal?.removeEventListener('abort', abort);
     signals.off('SIGINT', handleInterrupt);
     signals.off('SIGTERM', handleTermination);
     await active?.release();
-    await warm;
+    await Promise.allSettled([warm]);
     wake();
   }
   return { warmUp, acquire, close };

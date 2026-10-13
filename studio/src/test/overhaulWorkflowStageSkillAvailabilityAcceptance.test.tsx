@@ -338,7 +338,7 @@ it("[overhaul-801] opening the reachable state panel checks the saved names thro
           __typename: "WorktrackerIssuetype", ...storyType,
           transitions: { __typename: "WorktrackerIssuetypetransitionConnection", nodes: [] },
           launch_bindings: { __typename: "WorktrackerLaunchbindingConnection", nodes: [{
-            __typename: "WorktrackerLaunchbinding", id: 1, issue_type: "story", state: "review",
+            __typename: "WorktrackerLaunchbinding", pipeline: null, id: 1, issue_type: "story", state: "review",
             prompt: "Review it.", required_skills: [],
             stage_skills: ["Interaction-design", "structure-review"],
             model: null, reasoning: null, profile: null, auto_start: false,

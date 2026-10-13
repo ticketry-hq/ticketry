@@ -82,6 +82,42 @@ test('timeout terminates the agent and a detached descendant before returning in
   await observedExit(ready.childPid);
 });
 
+test('cancellation terminates the active agent and detached descendant before returning incomplete', async t => {
+  const options = await fixture(t, `
+    const { spawn } = require('node:child_process');
+    const child = spawn(process.execPath, ['-e', "process.stdout.write('ready');setInterval(() => {}, 1000)"], {detached:true,stdio:['ignore','pipe','ignore']});
+    child.stdout.once('data', () => process.stdout.write(JSON.stringify({agentPid: process.pid, childPid: child.pid}) + '\\n'));
+    process.stderr.write('active agent');
+    setInterval(() => {}, 1000);
+  `);
+  const controller = new AbortController();
+  const pending = runCodex({ ...options, timeoutMs: 3000, signal: controller.signal });
+  const ready = await observedEvent(path.join(options.runDir, 'events.jsonl'), 2500);
+  t.after(() => { for (const pid of [ready.agentPid, ready.childPid]) { try { process.kill(pid, 'SIGKILL'); } catch {} } });
+  controller.abort(new Error('Checkout guard rejected edits'));
+  const result = await pending;
+  assert.equal(result.status, 'incomplete');
+  assert.equal(result.cancelled, true);
+  assert.match(result.reason, /cancelled.*Checkout guard rejected edits/);
+  await observedExit(ready.agentPid);
+  await observedExit(ready.childPid);
+  assert.equal(await readFile(result.stderrPath, 'utf8'), 'active agent');
+});
+
+test('an already cancelled run never launches an agent', async t => {
+  const options = await fixture(t, `
+    require('node:fs').writeFileSync('spawned', 'agent started');
+  `);
+  const controller = new AbortController();
+  controller.abort(new Error('Interrupted by SIGINT'));
+  const result = await runCodex({ ...options, signal: controller.signal });
+  assert.equal(result.status, 'incomplete');
+  assert.equal(result.cancelled, true);
+  assert.match(result.reason, /Interrupted by SIGINT/);
+  await assert.rejects(readFile(path.join(options.repoDir, 'spawned')), { code: 'ENOENT' });
+  await assert.rejects(readFile(path.join(options.runDir, 'output-schema.json')), { code: 'ENOENT' });
+});
+
 test('JSON events are persisted while the agent is still running', async t => {
   const options = await fixture(t, `
     const fs = require('node:fs');

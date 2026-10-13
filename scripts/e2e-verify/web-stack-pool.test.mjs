@@ -173,3 +173,17 @@ test('shared defaults cannot change the compiled edition of a disposable stack',
   }));
   await assert.rejects(pool.acquire(), /override disposable stack isolation/);
 });
+
+test('shared cancellation interrupts stack startup and awaits disposable cleanup', async t => {
+  const {root,pool}=await fixture(t);await pool.close();
+  await writeFile(path.join(root,'server.mjs'), `import {writeFileSync} from 'node:fs';writeFileSync(${JSON.stringify(path.join(root,'started'))},process.env.MUXED_DATA_DIR);setInterval(()=>{},1000);`);
+  const controller=new AbortController();
+  const owned=createWebStackPool({repoDir:root,temporaryRoot:root,signal:controller.signal,environment:{...process.env,TICKETRY_DESKTOP_ACCEPTANCE_TMUX:path.join(root,'bin/tmux')},stackCommand:[process.execPath,path.join(root,'server.mjs')],warmUpCommands:[],startupTimeoutMs:5000});
+  t.after(()=>owned.close());
+  const acquire=owned.acquire(); const rejected=assert.rejects(acquire,/sweep cancelled/);
+  const {setTimeout:delay}=await import('node:timers/promises');
+  let dataDir;while(!dataDir){try{dataDir=await readFile(path.join(root,'started'),'utf8');}catch{await delay(10);}}
+  controller.abort(new Error('sweep cancelled'));
+  await rejected;await owned.close();
+  await assert.rejects(access(dataDir));
+});

@@ -64,7 +64,7 @@ function seed(status: WorktreeStatus): void {
     variables: { taskId: "t1" },
     data: {
       worktree_status: {
-        __typename: "WorktreeStatusView",
+        __typename: "WorktreeStatusView", base_commit: null,
         ...status,
       },
     } as unknown as WorktreeStatusQuery,

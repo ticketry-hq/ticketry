@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use rmcp::schemars::JsonSchema;
+use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use ticketry_work_management::CommandError;
@@ -22,7 +22,6 @@ pub(super) fn typed_tools() -> TypedTools {
 }
 
 #[derive(Deserialize, JsonSchema)]
-#[schemars(crate = "rmcp::schemars")]
 struct Attachment {
     project_id: String,
     task_id: String,

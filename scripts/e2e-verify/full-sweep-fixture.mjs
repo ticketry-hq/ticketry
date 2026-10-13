@@ -8,7 +8,7 @@ const areaResult = { status: 'unchanged', filesChanged: [], subFeatures: { added
 const checked = () => ({ mapViolations: [], counterpartGaps: [] });
 const verified = async () => ({ status: 'verified', exitCode: 0, counts: { pass: 1, fail: 0, skip: 0, flaky: 0 }, artifacts: [] });
 
-export async function fullSweepFixture(t, { count = 4, desktop = false, behavior = {}, acquireFailure = false, baseline = checked(), files = {}, writes = {}, refreshedInventory } = {}) {
+export async function fullSweepFixture(t, { count = 4, desktop = false, behavior = {}, agentWaitFor = {}, acquireFailure = false, baseline = checked(), files = {}, writes = {}, refreshedInventory } = {}) {
   const repoDir = await mkdtemp(path.join(tmpdir(), 'full-sweep-'));
   t.after(() => rm(repoDir, { recursive: true, force: true }));
   await mkdir(path.join(repoDir, 'bin'));
@@ -32,7 +32,7 @@ let prompt='';process.stdin.on('data',part=>prompt+=part);process.stdin.on('end'
   const behavior=${JSON.stringify(behavior)}[id];
   log({kind:'agent-start',id,env:{frontend:process.env.TICKETRY_E2E_FRONTEND_PORT,adapter:process.env.TICKETRY_E2E_ADAPTER_PORT},prompt});
   if(behavior==='timeout'){setInterval(()=>{},1000);return;}
-  setTimeout(()=>{
+  const finish=()=>setTimeout(()=>{
     log({kind:'agent-stop',id});
     if(behavior==='fail'){process.exitCode=1;return;}
     const args=process.argv.slice(2);
@@ -42,6 +42,12 @@ let prompt='';process.stdin.on('data',part=>prompt+=part);process.stdin.on('end'
     if(Object.keys(writes).length){result.status='updated';result.filesChanged=Object.keys(writes).map(path=>({path,reason:'inventory repair'}));}
     fs.writeFileSync(args[args.indexOf('-o')+1],JSON.stringify(result));
   },behavior==='slow'?800:150);
+  const barrier=${JSON.stringify(agentWaitFor)}[id];
+  if(!barrier){finish();return;}
+  const waiting=setInterval(()=>{
+    const events=fs.readFileSync(${JSON.stringify(logPath)},'utf8').trim().split('\\n').filter(Boolean).map(line=>JSON.parse(line));
+    if(events.some(event=>Object.entries(barrier).every(([key,value])=>event[key]===value))){clearInterval(waiting);finish();}
+  },20);
 });
 `;
   await writeFile(path.join(repoDir, 'bin/codex'), executable, { mode: 0o755 });

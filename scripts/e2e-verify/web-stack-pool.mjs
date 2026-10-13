@@ -13,7 +13,7 @@ import { resolveEditionBuild } from '../../studio/scripts/edition-build-policy.m
 
 /** Own disposable web stacks; every acquired lease must be released or pool closed. */
 export function createWebStackPool({ repoDir, temporaryRoot = tmpdir(), environment = process.env,
-  startupTimeoutMs = 180_000, lifetimeMs, stackCommand, warmUpCommands,
+  signal, startupTimeoutMs = 180_000, lifetimeMs, stackCommand, warmUpCommands,
   onboard = completeWebOnboarding } = {}) {
   if (!repoDir) throw new Error('repoDir is required');
   const editionBuild = resolveEditionBuild(environment);
@@ -35,17 +35,23 @@ export function createWebStackPool({ repoDir, temporaryRoot = tmpdir(), environm
   function close() {
     return closing ??= (async () => {
       closed = true;
-      controller.abort(new Error('Web stack pool is closed'));
+      controller.abort(signal?.reason ?? new Error('Web stack pool is closed'));
       await Promise.allSettled([warming, ...pending]);
       await Promise.all([...leases].map(lease => lease.release()));
       process.removeListener('SIGINT', onInterrupt);
       process.removeListener('SIGTERM', onTerminate);
+      signal?.removeEventListener('abort', onAbort);
     })();
   }
   const onInterrupt = () => { process.exitCode = 130; void close(); };
   const onTerminate = () => { process.exitCode = 143; void close(); };
-  process.once('SIGINT', onInterrupt);
-  process.once('SIGTERM', onTerminate);
+  const onAbort = () => { void close().catch(() => {}); };
+  signal?.addEventListener('abort', onAbort, { once: true });
+  if (signal?.aborted) { closed = true; controller.abort(signal.reason); }
+  if (!signal) {
+    process.once('SIGINT', onInterrupt);
+    process.once('SIGTERM', onTerminate);
+  }
   function acquire() {
     const promise = startStack();
     pending.add(promise);
@@ -53,6 +59,7 @@ export function createWebStackPool({ repoDir, temporaryRoot = tmpdir(), environm
     return promise;
   }
   async function startStack() {
+    controller.signal.throwIfAborted();
     if (closed) throw new Error('Web stack pool is closed');
     await warmUp();
     controller.signal.throwIfAborted();
@@ -74,7 +81,7 @@ export function createWebStackPool({ repoDir, temporaryRoot = tmpdir(), environm
       })(),
     };
     leases.add(lease);
-    const abort = () => { void lease.release(); };
+    const abort = () => { void lease.release().catch(() => {}); };
     controller.signal.addEventListener('abort', abort, { once: true });
     try {
       controller.signal.throwIfAborted();
@@ -103,7 +110,7 @@ export function createWebStackPool({ repoDir, temporaryRoot = tmpdir(), environm
       Object.assign(lease, { url: `http://127.0.0.1:${frontendPort}`, adapterUrl: `http://127.0.0.1:${adapterPort}`, frontendPort, adapterPort });
       child.once('exit', () => { void lease.release(); });
       if (lifetimeMs !== undefined) timer = setTimeout(() => { void lease.release(); }, lifetimeMs);
-      await waitForWeb(lease.url, child, startupTimeoutMs);
+      await waitForWeb(lease.url, child, startupTimeoutMs, controller.signal);
       stackController.signal.throwIfAborted();
       onboarding = onboard(lease, { repoDir, signal: stackController.signal, environment: env });
       await onboarding;

@@ -72,7 +72,7 @@ function catalog() {
       created_at: "2026-01-01T00:00:00", updated_at: "2026-01-01T00:00:00",
       transitions: { __typename: "WorktrackerIssuetypetransitionConnection", nodes: [] },
       launch_bindings: { __typename: "WorktrackerLaunchbindingConnection", nodes: [{
-        __typename: "WorktrackerLaunchbinding",
+        __typename: "WorktrackerLaunchbinding", pipeline: null,
         id: 1, issue_type: "story", state: "build", prompt: "Implement it.",
         required_skills: [], stage_skills: [],
         profile: row.profile, model: row.model, reasoning: row.reasoning,

@@ -81,7 +81,7 @@ function run(agentRunId: string, agent = "codex") {
 let worktreeStatus: unknown = null;
 
 const activeCleanWorktree = {
-  __typename: "WorktreeStatusView",
+  __typename: "WorktreeStatusView", base_commit: null,
   kind: "worktree",
   task_id: WORK_ITEM_ID,
   top_level_task_id: WORK_ITEM_ID,

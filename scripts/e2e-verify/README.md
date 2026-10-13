@@ -36,10 +36,21 @@ Reports, original dirty-file backups, prompts, agent logs and verification
 artifacts live under `.ticketry-dev/e2e-verify/<run-id>/`; earlier runs remain.
 Exit codes are 0 (fully verified clean full sweep), 1 (filtered scope or
 gaps/incomplete/unverified), and
-2 (preflight, infrastructure or checkout-guard abort). Guard failures never
+2 (preflight, infrastructure or checkout-guard abort), 130 (SIGINT), and
+143 (SIGTERM). Guard failures never
 revert the developer's edits.
 
 ## Checkout guard
+
+Area workers edit separate temporary checkouts that include the current dirty
+contents. Their Codex sandbox grants only that worker's checkout, artifacts and
+disposable stack directories; shared temporary write roots are disabled.
+Each worker is checked against its exclusive write set before any edits are
+published. Violations carry `areaId`, abort the sweep, and leave the source
+checkout untouched by that worker. `worker-guard.json`, `worker.patch`, and `worker-output/` retain
+the rejection evidence. Publication checks for intervening source edits and
+stages regular-file outputs before replacing source files. The aggregate
+checkout guard remains a separate check on the shared checkout.
 
 ## Disposable stacks and agents
 
@@ -50,7 +61,9 @@ a successful process with a schema-valid result; failures return
 `{ status: 'incomplete', reason, ...paths }`. The runner grants workspace writes
 and network access through `sandbox_workspace_write.network_access=true`.
 `runDir` and the supplied temporary directories become additional writable roots.
-It captures JSON events while running and kills the process tree on timeout.
+It captures JSON events while running and kills the process tree on timeout
+or an optional `signal` abort. Cancellation returns `cancelled: true` only
+after process-tree cleanup and log capture have settled.
 
 `createWebStackPool({ repoDir })` in `web-stack-pool.mjs` exposes `warmUp()`,
 `acquire()`, and `close()`. Each acquired stack provides `url`, `adapterUrl`,
@@ -65,8 +78,15 @@ uses the shared desktop acceptance build. A lease provides `port`, `webdriverUrl
 Non-macOS hosts and build failures return `status: 'unavailable'` with a reason.
 Instances run from disposable `/private/tmp` installations with private tmux.
 
-Always release leases and close their owner in `finally`. Owners also clean up
-on SIGINT and SIGTERM; timeout options bound lease lifetimes. Ports 5174, 4173,
+Always release leases and close their owner in `finally`. The sweep owns SIGINT/SIGTERM and shares one cancellation signal with
+workers, reconciliation, verification, and stack startup. Guard rejection
+cancels active agents as well as queued work. Cancellation before publication
+retains output without importing it. Once publication begins, cancellation waits
+for its commit boundary. `publication/manifest.json` and displaced source backups
+retain recovery evidence on I/O failure; exclusive links refuse concurrent saves.
+`worker-scratch/` retains ignored notes and screenshots before checkout cleanup.
+The command awaits cleanup, saves an aborted/interrupted report, and preserves
+the signal exit code. Standalone owners also clean up on SIGINT and SIGTERM; timeout options bound lease lifetimes. Ports 5174, 4173,
 and 18787 are excluded. These tools never attach to the developer's profile.
 
 `node scripts/e2e-verify/live-proof.mjs web` or `desktop` explicitly runs a paid

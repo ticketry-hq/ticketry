@@ -74,3 +74,23 @@ test('explicit convention targets are authorized and reported for post-reconcili
   assert.equal(result.status,'complete');assert.deepEqual(result.crossAreaTargets,['docs/feature-map/new-area.md','studio/e2e/features/new-area.spec.ts']);
   const [prompt]=await prompts(options.repoDir);assert.match(prompt,/Never delete preexisting paths/);assert.match(prompt,/Never alter Git HEAD/);assert.match(prompt,/Preexisting paths/);
 });
+
+test('cancellation prevents reconciliation agent passes and contract checks', async t => {
+  const options=await fixture(t);const controller=new AbortController();let checks=0;
+  controller.abort(new Error('sweep cancelled'));
+  const result=await runReconciliation({...options,signal:controller.signal,checkContracts:async()=>{checks++;return clean;}});
+  assert.equal(result.status,'incomplete');assert.equal(result.cancelled,true);assert.equal(result.passes.length,0);assert.equal(checks,0);
+});
+
+test('cancellation stops active reconciliation and skips repair passes', async t => {
+  const options=await fixture(t);const controller=new AbortController();let checks=0;
+  await writeFile(path.join(options.repoDir,'bin','codex'),`#!${process.execPath}\nrequire('node:fs').writeFileSync('started','ready');setTimeout(()=>require('node:fs').writeFileSync('late-write','bad'),500);setInterval(()=>{},1000);`,{mode:0o755});
+  const pending=runReconciliation({...options,signal:controller.signal,options:{agentTimeoutMs:3000},checkContracts:async()=>{checks++;return {mapViolations:[{message:'gap'}],counterpartGaps:[]};}});
+  const {setTimeout:delay}=await import('node:timers/promises');
+  const {access}=await import('node:fs/promises');
+  let started=false;while(!started){try{await access(path.join(options.repoDir,'started'));started=true;}catch{await delay(10);}}
+  controller.abort(new Error('sweep cancelled'));
+  const result=await pending;
+  assert.equal(result.cancelled,true);assert.equal(result.status,'incomplete');assert.equal(result.passes.length,1);assert.equal(checks,0);
+  await delay(550);await assert.rejects(access(path.join(options.repoDir,'late-write')));
+});

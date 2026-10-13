@@ -173,6 +173,7 @@ impl Loader {
                             "seaography" => path.last().is_some_and(|name| {
                                 matches!(name.as_str(), "CustomInputType" | "CustomOutputType")
                             }),
+                            "schemars" => path.last().is_some_and(|name| name == "JsonSchema"),
                             "sea_orm" => {
                                 path.last().is_some_and(|name| name == "DeriveEntityModel")
                             }

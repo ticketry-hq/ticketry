@@ -293,19 +293,6 @@ check rejects any other spec outside `features/`.
 | --- | --- |
 | `studio/e2e/graphql-mutation-surface.spec.ts` | Public mutation-surface contract. |
 | `studio/e2e/arrow-hold-profile.spec.ts` | Performance profile. |
-| `studio/e2e/documents-and-scratch.spec.ts` | Legacy document and scratch regression suite retained alongside mapped feature suites. |
-| `studio/e2e/model-settings-database.spec.ts` | Model-settings database integration contract. |
-| `studio/e2e/overhaul.spec.ts` | Legacy numbered overhaul regression suite retained alongside mapped feature suites. |
-| `studio/e2e/planning-module-lifecycle.spec.ts` | Legacy planning lifecycle regression suite. |
-| `studio/e2e/planning-module-manual.spec.ts` | Legacy manual planning-flow regression suite. |
-| `studio/e2e/planning-module-recovery.spec.ts` | Legacy planning recovery regression suite. |
-| `studio/e2e/planning-module-review.spec.ts` | Legacy planning review regression suite. |
-| `studio/e2e/project-lifecycle.spec.ts` | Legacy project lifecycle regression suite. |
-| `studio/e2e/rich-description-tab.spec.ts` | Legacy rich-description regression suite. |
-| `studio/e2e/sprint-planning.spec.ts` | Legacy sprint planning regression suite. |
-| `studio/e2e/web-app.spec.ts` | Legacy cross-feature browser regression suite retained alongside mapped feature suites. |
-| `studio/e2e/work-item-update-paths.spec.ts` | Public Work Item update-path integration contract. |
-| `studio/e2e/work-management-guards.spec.ts` | Public work-management invariant and permission contracts. |
 
 ## Maintenance rule
 
@@ -401,7 +388,7 @@ worked reuse finding, one justified custom implementation and the
 ### In CI
 
 The [CI workflow](../../.github/workflows/ci.yml) runs a step named "Reuse and
-boundary gates" right after `npm ci`, before the Studio tests, build, and the
+boundary gates" right after the locked Bun install, before the Studio tests, build, and the
 Rust and desktop tests. The step runs:
 
 - `bun run reuse:check`, and `bun run reuse:test`, its tests. Studio Vitest
@@ -414,4 +401,4 @@ Rust and desktop tests. The step runs:
   drift check. No other CI step runs it. The step before it installs the
   `sea-orm-cli` version that `Cargo.lock` pins.
 
-The frontend architecture lint runs inside `npm run build`.
+The frontend architecture lint runs inside `bun run build`.

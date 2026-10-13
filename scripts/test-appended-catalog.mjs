@@ -54,7 +54,8 @@ const ACCEPTANCE_APPEND: CatalogEntry = CatalogEntry {
     `pub(super) const REGISTRY: &[&CatalogEntry] = &[${entries}\n    &ACCEPTANCE_APPEND,\n];`) + synthetic);
 
   const sprintTests = path.join(workspace, "crates/execution/ticketry-installation/tests/sprint_migration_chain.rs");
-  await writeFile(sprintTests, await readFile(sprintTests, "utf8") + `
+  await writeFile(sprintTests, (await readFile(sprintTests, "utf8"))
+    .replace('Some(&"0069_stage_pipeline_merge_recovery")', `Some(&"${migrationId}")`) + `
 #[tokio::test]
 async fn appended_catalog_model_and_ledger_are_installed() {
     let (_directory, database) = support::fixture().await;

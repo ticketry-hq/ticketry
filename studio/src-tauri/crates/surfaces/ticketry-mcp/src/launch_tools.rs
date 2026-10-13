@@ -2,7 +2,7 @@
 //! coding agent. Each delegates to the existing launch policy resolver, graph
 //! run service or terminal launch services; routing adds no business rule.
 
-use rmcp::schemars::JsonSchema;
+use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use ticketry_agent_execution::GraphAccess;
@@ -41,13 +41,11 @@ pub(super) fn typed_tools() -> TypedTools {
 // parameter types keep plain comments.
 
 #[derive(Deserialize, JsonSchema)]
-#[schemars(crate = "rmcp::schemars")]
 struct Target {
     id_or_key: String,
 }
 
 #[derive(Deserialize, JsonSchema)]
-#[schemars(crate = "rmcp::schemars")]
 struct GraphExecution {
     root_task_id: String,
     // Trimmed; blank means no provider override.
@@ -237,8 +235,10 @@ mod graph_run_contract_tests {
             GraphRunRequest {
                 root_id: "root".to_owned(),
                 access,
-                mode: (!ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns))
-                    .then_some(ticketry_agent_execution::ExecutionMode::Serial),
+                mode: (!ticketry_edition::has(
+                    ticketry_edition::EditionCapability::ParallelSubtreeRuns
+                ))
+                .then_some(ticketry_agent_execution::ExecutionMode::Serial),
                 provider_override: Some("claude".to_owned()),
             }
         );

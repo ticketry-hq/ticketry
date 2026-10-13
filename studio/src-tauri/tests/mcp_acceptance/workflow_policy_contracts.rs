@@ -198,6 +198,9 @@ async fn launch_binding_patch_fields_keep_omitted_null_and_value_distinct() {
         "required_skills": ["tdd"], "stage_skills": ["review-skill"],
         "auto_start": false, "subtree_run_enabled": false
     });
+    if ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+        current["pipeline"] = Value::Null;
+    }
     assert_eq!(launch_binding_for(&set, BACKLOG), &current, "{set:#}");
 
     // Omitting every patch field changes nothing.

@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { createSweepCancellation } from './sweep-cancellation.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { createBrowserBridge } from './browser-bridge.mjs';
@@ -11,7 +12,7 @@ import { computeChangeSignal } from './change-signal.mjs';
 import { preflight, checkContracts } from './preflight.mjs';
 import { verifyArea, verifyFullSuite, verifyStudioTests } from './verification.mjs';
 import { snapshotCheckout, checkCheckout } from './checkout-guard.mjs';
-import { runCodex } from './codex-runner.mjs';
+import { createAreaWorkspace } from './area-workspace.mjs';
 import { createWebStackPool } from './web-stack-pool.mjs';
 import { createDesktopSlot } from './desktop-slot.mjs';
 import { selectAvailablePort } from './ports.mjs';
@@ -21,8 +22,10 @@ import { writeReport, determineExitCode } from './report.mjs';
 import { planReconciliationWriteSet, runReconciliation } from './reconciliation.mjs';
 
 /** Public command seam. Only external process/stack boundaries are replaceable in tests. */
-export async function runSweep(argv, { repoDir = process.cwd(), services = {} } = {}) {
+export async function runSweep(argv, { repoDir = process.cwd(), services = {}, signal: externalSignal } = {}) {
   const started = Date.now();
+  const cancellation = createSweepCancellation(externalSignal);
+  const { signal } = cancellation;
   repoDir = path.resolve(repoDir);
   const runDir = path.join(repoDir, '.ticketry-dev/e2e-verify', `${new Date().toISOString().replaceAll(':', '-')}-${randomUUID()}`);
   const api = { preflight, loadInventory, checkContracts, verifyArea, verifyFullSuite, verifyStudioTests, createWebStackPool, createDesktopSlot, createBrowserBridge, environment: process.env, ...services };
@@ -30,6 +33,11 @@ export async function runSweep(argv, { repoDir = process.cwd(), services = {} } 
     areas: [], baseline: { status: 'not-run', mapViolations: [], counterpartGaps: [] }, after: { status: 'not-run', mapViolations: [], counterpartGaps: [] },
     verification: [], changedFiles: [], guard: { fatal: [], violations: [] }, manualAreas: [], unverifiedDesktop: [] };
   let snapshot, pool, slot, options, aborted = false;
+  function abort(reason) {
+    aborted = true;
+    report.abortReason ??= reason;
+    cancellation.abort(new Error(reason));
+  }
   const assigned = [];
   // Keep even not-yet-bound suite ports distinct across concurrent agents.
   const suitePorts = new Set();
@@ -49,13 +57,16 @@ export async function runSweep(argv, { repoDir = process.cwd(), services = {} } 
   const progress = services.progress ?? (line => console.log(`[e2e:verify] ${line}`));
   async function guard() {
     if (!snapshot) return;
-    const observed = await checkCheckout(snapshot, { writeSets: assigned });
+    let observed;
+    try { observed = await checkCheckout(snapshot, { writeSets: assigned }); }
+    catch (error) { abort(`Checkout guard failed: ${error.message}`); throw error; }
     report.changedFiles = observed.changedFiles;
     const unique = rows => [...new Map(rows.map(row => [JSON.stringify(row), row])).values()];
     report.guard = { fatal: unique([...report.guard.fatal, ...observed.fatal]), violations: unique([...report.guard.violations, ...observed.violations]) };
-    if (observed.fatal.length || observed.violations.length) { aborted = true; report.abortReason = 'Checkout guard rejected changed Git state or unauthorized writes'; }
+    if (observed.fatal.length || observed.violations.length) abort('Checkout guard rejected changed Git state or unauthorized writes');
   }
   try {
+    signal.throwIfAborted();
     options = parseArguments(argv);
     const editionBuild = resolveEditionBuild(api.environment);
     api.environment = editionBuild.environment;
@@ -72,7 +83,7 @@ export async function runSweep(argv, { repoDir = process.cwd(), services = {} } 
     });
     let { areas } = selectSweepInventory(inventory, { edition: report.edition, features: options.features });
     progress('Preflight');
-    report.baseline = { ...await api.preflight({ repoDir }), status: 'checked' };
+    report.baseline = { ...await api.preflight({ repoDir, signal }), status: 'checked' };
     const expanded = full ? await expandFullInventory(repoDir, inventory, report.baseline) : { areas, orphanSuites: [], newAreas: [] };
     const selection = selectSweepInventory(expanded.areas, { edition: report.edition });
     areas = selection.areas;
@@ -85,11 +96,13 @@ export async function runSweep(argv, { repoDir = process.cwd(), services = {} } 
     snapshot = await snapshotCheckout({ repoDir, runDir, writeSets: [...planned.flatMap(area => area.writeSet), ...shared, ...(full ? ['docs/feature-map/', 'studio/e2e/features/'] : [])] });
     await mkdir(runDir, { recursive: true });
     await writeFile(path.join(runDir, 'checkout-snapshot.json'), JSON.stringify(snapshot, null, 2));
+    signal.throwIfAborted();
     const live = planned.some(area => !area.manual && area.surfaces.includes('browser'));
-    if (live) pool = api.createWebStackPool({ repoDir, environment: api.environment });
-    if (planned.some(area => !area.manual && area.surfaces.includes('desktop'))) slot = api.createDesktopSlot({ environment: api.environment, timeoutMs: Math.min(2_147_483_647, options.agentTimeoutMs + 90_000) });
+    if (live) pool = api.createWebStackPool({ repoDir, signal, environment: api.environment });
+    if (planned.some(area => !area.manual && area.surfaces.includes('desktop'))) slot = api.createDesktopSlot({ signal, environment: api.environment, timeoutMs: Math.min(2_147_483_647, options.agentTimeoutMs + 90_000) });
     progress('Warm disposable stacks');
     await Promise.all([pool?.warmUp(), slot?.warmUp()]);
+    signal.throwIfAborted();
     let next = 0;
     async function processArea(area) {
       const areaStarted = Date.now();
@@ -97,15 +110,20 @@ export async function runSweep(argv, { repoDir = process.cwd(), services = {} } 
       report.areas.push(row);
       assigned.push(...area.writeSet);
       const areaDir = path.join(runDir, 'areas', area.id);
-      let web, desktop, browser;
+      let web, desktop, browser, workspace;
       progress(`${area.id}: started`);
       try {
-        await mkdir(path.join(repoDir, area.scratchDir), { recursive: true });
+        signal.throwIfAborted();
+        await mkdir(areaDir, { recursive: true });
+        workspace = await createAreaWorkspace({ repoDir, runDir: areaDir, area, signal });
         if (!area.manual && area.surfaces.includes('browser')) {
+          signal.throwIfAborted();
           web = await pool.acquire();
-          browser = await api.createBrowserBridge({ repoDir });
+          signal.throwIfAborted();
+          browser = await api.createBrowserBridge({ repoDir, signal });
         }
         if (!area.manual && area.surfaces.includes('desktop')) {
+          signal.throwIfAborted();
           desktop = await slot.acquire();
           row.desktop = { status: desktop.status, reason: desktop.reason };
           if (desktop.status === 'unavailable') report.unverifiedDesktop.push({ id: area.id, reason: desktop.reason, subFeatures: area.subFeatures });
@@ -122,92 +140,133 @@ export async function runSweep(argv, { repoDir = process.cwd(), services = {} } 
           desktop: desktop ? {status:desktop.status,reason:desktop.reason,webdriverUrl:desktop.webdriverUrl,port:desktop.port,dataDirectory:desktop.dataDirectory} : undefined, env,
           preexisting: snapshot.dirtyPaths.filter(name => area.writeSet.some(allowed => allowed.endsWith('/') ? name.startsWith(allowed) : name === allowed)), scratchDir: area.scratchDir });
         await writeFile(path.join(areaDir, 'prompt.md'), prompt);
-        if (aborted) { row.reason = 'Not started because run aborted'; return; }
-        const agent = await runCodex({ repoDir, runDir: areaDir, prompt, schema: areaResultSchema,
-          scratchDirs: [path.join(repoDir, area.scratchDir)], stackDirs: [web?.temporaryDir, desktop?.root].filter(Boolean),
+        signal.throwIfAborted();
+        const agent = await workspace.run({ signal, runDir: areaDir, prompt, schema: areaResultSchema,
+          stackDirs: [web?.temporaryDir, desktop?.root].filter(Boolean),
           timeoutMs: options.agentTimeoutMs, model: options.model, reasoningEffort: options.effort, env: { ...api.environment, ...env } });
         Object.assign(row, { status: agent.status === 'complete' ? agent.result.status : 'incomplete', result: agent.result, reason: agent.reason,
           artifacts: [agent.resultPath, agent.eventsPath, agent.stderrPath] });
+        signal.throwIfAborted();
+        let owned;
+        try { owned = await workspace.publish({ signal }); }
+        catch (error) {
+          if (!signal.aborted) {
+            report.guard.fatal.push({ kind: 'worker-guard', areaId: area.id, message: error.message });
+            abort(`${area.id}: worker validation or publication failed`);
+          }
+          throw error;
+        }
+        row.workerGuard = owned;
+        row.artifacts.push(path.join(areaDir, 'worker-guard.json'), path.join(areaDir, 'worker.patch'));
+        report.guard.fatal.push(...owned.fatal);
+        report.guard.violations.push(...owned.violations);
+        if (owned.fatal.length || owned.violations.length) {
+          row.status = 'incomplete';
+          row.reason = 'Worker checkout guard rejected unauthorized edits';
+          abort(`${area.id}: exclusive write-set violation`);
+        }
         await guard();
 
       } catch (error) {
+        row.status = 'incomplete';
         row.reason = error.message;
-        row.infrastructureFailure = true; // Isolated area failure must not stop queued areas.
+        row.infrastructureFailure = !signal.aborted; // Isolated area failure must not stop queued areas.
       } finally {
-        const released = await Promise.allSettled([browser?.release(), web?.release(), desktop?.release?.()]);
+        const released = await Promise.allSettled([workspace?.close(), browser?.release(), web?.release(), desktop?.release?.()]);
         for (const value of released) if (value.status === 'rejected') {
           row.cleanupError = value.reason.message;
-          report.abortReason = `${area.id}: cleanup failed: ${value.reason.message}`;
-          aborted = true;
+          abort(`${area.id}: cleanup failed: ${value.reason.message}`);
         }
         try { await guard(); } catch (error) {
-          report.abortReason = `Checkout guard failed: ${error.message}`;
-          aborted = true;
+          abort(`Checkout guard failed: ${error.message}`);
         }
         row.durationMs = Date.now() - areaStarted;
         progress(`${area.id}: ${row.status} after ${row.durationMs}ms${row.reason ? ` (${row.reason})` : ''}`);
       }
     }
     const workers = await Promise.allSettled(Array.from({ length: Math.min(options.concurrency, planned.length) }, async () => {
-      while (!aborted && next < planned.length) await processArea(planned[next++]);
+      while (!signal.aborted && next < planned.length) await processArea(planned[next++]);
     }));
     for (const worker of workers) if (worker.status === 'rejected') {
-      report.abortReason = `Area worker failed: ${worker.reason.message}`;
-      aborted = true;
+      abort(`Area worker failed: ${worker.reason.message}`);
     }
     for (const area of planned.slice(next)) report.areas.push({ id: area.id, status: 'incomplete', reason: 'Not started because run aborted' });
     // All area edits have stopped before source provenance and authoritative checks.
     await guard();
-    if (full && !aborted) {
+    if (full && !signal.aborted) {
       progress('Reconcile shared files and cross-area findings');
-      report.reconciliation = await runReconciliation({ repoDir, runDir: path.join(runDir, 'reconciler'), inventory: expanded,
+      report.reconciliation = await runReconciliation({ signal, repoDir, runDir: path.join(runDir, 'reconciler'), inventory: expanded,
         preexisting: snapshot.dirtyPaths, areaResults: report.areas, contracts: report.baseline, options, environment: api.environment,
         checkContracts: api.checkContracts,
         beforePass: async writeSet => { assigned.push(...writeSet); },
-        afterPass: async () => { await guard(); return !aborted; },
+        afterPass: async () => { await guard(); return !signal.aborted; },
       });
       await guard();
     }
     let verificationAreas = planned;
-    if (full && !aborted) {
+    if (full && !signal.aborted) {
       try { verificationAreas = selectSweepInventory(await api.loadInventory(repoDir), { edition: report.edition }).areas; }
       catch (error) { report.verification.push({ status: 'failed', error: error.message, counts: {}, artifacts: [] }); }
     }
-    if (!aborted) for (const area of verificationAreas) {
+    if (!signal.aborted) for (const area of verificationAreas) {
       const row = report.areas.find(row => row.id === area.id) ?? { id: area.id };
       if (area.manual || area.exclusion || !report.changedFiles.some(file => [area.entryPath, ...area.suitePaths].includes(file.path))) continue;
       progress(`${area.id}: authoritative verification`);
       const artifactDir = path.join(runDir, 'areas', area.id, 'verification');
       const env = await privateEnvironment(artifactDir);
-      try { row.verification = await api.verifyArea({ repoDir, area, env, artifactDir }); }
+      try { row.verification = await api.verifyArea({ signal, repoDir, area, env, artifactDir }); }
       catch (error) { row.verification = { status: 'failed', error: error.message, counts: {}, artifacts: [] }; }
       report.verification.push({ areaId: area.id, ...row.verification });
       await guard();
-      if (aborted) break;
+      if (signal.aborted) break;
     }
-    progress('Check map and suite counterparts');
-    report.after = { ...await api.checkContracts(repoDir), status: 'checked' };
-    if (full && !aborted) {
+    if (!signal.aborted) {
+      progress('Check map and suite counterparts');
+      report.after = { ...await api.checkContracts(repoDir), status: 'checked' };
+    }
+    if (full && !signal.aborted) {
       report.fullVerification = {};
       for (const [key, verify] of [['suite', api.verifyFullSuite], ['studioTest', api.verifyStudioTests]]) {
         progress(`Full verification: ${key}`);
         const artifactDir = path.join(runDir, 'full-verification', key);
         const env = await privateEnvironment(artifactDir);
-        try { report.fullVerification[key] = await verify({ repoDir, env, artifactDir }); }
+        try { report.fullVerification[key] = await verify({ signal, repoDir, env, artifactDir }); }
         catch (error) { report.fullVerification[key] = { status: 'failed', error: error.message, counts: {}, artifacts: [] }; }
         await guard();
-        if (aborted) break;
+        if (signal.aborted) break;
       }
     }
-  } catch (error) { report.abortReason = error.message; aborted = true; }
+  } catch (error) { abort(error.message); }
   finally {
     const cleanup = await Promise.allSettled([pool?.close(), slot?.close()]);
-    for (const value of cleanup) if (value.status === 'rejected') { report.abortReason = `Stack cleanup failed: ${value.reason.message}`; aborted = true; }
-    try { await guard(); } catch (error) { report.abortReason = `Checkout guard failed: ${error.message}`; aborted = true; }
+    for (const value of cleanup) if (value.status === 'rejected') { abort(`Stack cleanup failed: ${value.reason.message}`); }
+    try { await guard(); } catch (error) { abort(`Checkout guard failed: ${error.message}`); }
   }
-  report.durationMs = Date.now() - started;
-  report.exitCode = aborted ? 2 : determineExitCode(report);
-  await writeReport({ runDir, report });
-  progress(`Exit ${report.exitCode}; report: ${path.join(runDir, 'report.md')}`);
-  return { exitCode: report.exitCode, report, runDir };
+  function finalizeReport() {
+    report.durationMs = Date.now() - started;
+    report.interrupted = cancellation.interrupted;
+    report.signal = cancellation.userSignal;
+    report.aborted = signal.aborted;
+    if (report.interrupted) report.abortReason = `Sweep interrupted${report.signal ? ` by ${report.signal}` : ''}`;
+    report.exitCode = cancellation.exitCode ?? (aborted ? 2 : determineExitCode(report));
+  }
+  // A signal may arrive while report I/O is in flight. Persist that final state
+  // before disposing the signal listeners and returning the command's exit code.
+  async function persistFinalReport() {
+    let persisted;
+    do {
+      finalizeReport();
+      persisted = report.exitCode;
+      await writeReport({ runDir, report });
+      finalizeReport();
+    } while (report.exitCode !== persisted);
+  }
+  try {
+    await persistFinalReport();
+    const announcedExit = report.exitCode;
+    progress(`Exit ${report.exitCode}; report: ${path.join(runDir, 'report.md')}`);
+    finalizeReport();
+    if (report.exitCode !== announcedExit) await persistFinalReport();
+    return { exitCode: report.exitCode, report, runDir };
+  } finally { cancellation.dispose(); }
 }

@@ -42,13 +42,16 @@ export async function runCommand(command, options) {
   if (result !== 0) throw new Error(`${command.join(' ')} exited ${result}`);
 }
 
-export async function waitForWeb(url, child, timeoutMs) {
+export async function waitForWeb(url, child, timeoutMs, signal) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
+    signal?.throwIfAborted();
     if (child.launchError) throw child.launchError;
     if (child.exitCode !== null || child.signalCode !== null) throw new Error(`Web stack exited before readiness (${child.exitCode ?? child.signalCode})`);
-    try { if ((await fetch(url, {signal:AbortSignal.timeout(1000)})).ok) return; } catch {}
-    await delay(100);
+    try { if ((await fetch(url, {signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(1000)]) : AbortSignal.timeout(1000)})).ok) return; } catch {}
+    signal?.throwIfAborted();
+    try { await delay(100, undefined, { signal }); }
+    catch (error) { signal?.throwIfAborted(); throw error; }
   }
   throw new Error(`Web stack startup timed out after ${timeoutMs}ms`);
 }

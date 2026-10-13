@@ -453,3 +453,21 @@ fn an_unknown_glob_cannot_compete_with_a_reviewed_derive_glob() {
     }]);
     assert!(!program.diagnostics.is_empty());
 }
+
+#[test]
+fn schemars_helpers_require_the_reviewed_dependency_and_reject_shadows() {
+    for (definition, accepted) in [
+        ("#[derive(schemars::JsonSchema)] #[schemars(extend(\"additionalProperties\" = false))] pub struct Approved { #[schemars(length(min = 1))] pub value: String }", true),
+        ("mod schemars {} #[derive(schemars::JsonSchema)] #[schemars(extend(\"additionalProperties\" = false))] pub struct Approved { pub value: String }", false),
+        ("use evil::custom as schemars; #[derive(schemars::JsonSchema)] #[schemars(extend(\"additionalProperties\" = false))] pub struct Approved { pub value: String }", false),
+    ] {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path().join("lib.rs");
+        std::fs::write(&root, definition).unwrap();
+        let program = source::load_crates(&[CrateInput {
+            name: "fixture".into(), root,
+            dependencies: BTreeMap::from([("schemars".into(), "schemars".into()), ("evil".into(), "evil-macros".into())]),
+        }]);
+        assert_eq!(policy::regenerate(&program, &[]).is_ok(), accepted, "{definition}: {:?}", program.diagnostics);
+    }
+}

@@ -73,7 +73,7 @@ describe("overhaul acceptance - independent Changes workspace navigation", () =>
         const operation = documentOperationName(document);
         if (operation === "CurrentWorktrees") {
           return { worktrees: { __typename: "WorktreesConnection", nodes: [{
-            __typename: "Worktrees", id: "wt-review", taskId: REVIEW_TASK_ID, branch: "wt/CODING-1971-inspect",
+            __typename: "Worktrees", ephemeral: false, status: "active", id: "wt-review", taskId: REVIEW_TASK_ID, branch: "wt/CODING-1971-inspect",
             issue: { __typename: "WorktrackerIssue", id: REVIEW_TASK_ID, sequenceId: 1971, name: "Inspect this checkout" },
             project: { __typename: "WorktrackerProject", id: "checkout-project", slug: "CODING" },
           }] } } as never;
@@ -152,7 +152,7 @@ describe("overhaul acceptance - independent Changes workspace navigation", () =>
         if (operation === "WorktreeStatus") {
           return {
             worktree_status: {
-              __typename: "WorktreeStatusView",
+              __typename: "WorktreeStatusView", base_commit: null,
               kind: "worktree",
               task_id: REVIEW_TASK_ID,
               top_level_task_id: REVIEW_TASK_ID,
@@ -384,7 +384,7 @@ describe("overhaul acceptance - independent Changes workspace navigation", () =>
         if (operation === "WorktreeStatus") {
           return {
             worktree_status: {
-              __typename: "WorktreeStatusView",
+              __typename: "WorktreeStatusView", base_commit: null,
               kind: "worktree",
               task_id: ORIGIN_TASK_ID,
               top_level_task_id: ORIGIN_TASK_ID,
@@ -491,7 +491,7 @@ describe("overhaul acceptance - independent Changes workspace navigation", () =>
     };
     const initialRows = [
       {
-        __typename: "Worktrees",
+        __typename: "Worktrees", ephemeral: false, status: "active",
         id: "worktree-a",
         taskId: "task-a",
         branch: "wt/task-a",
@@ -499,7 +499,7 @@ describe("overhaul acceptance - independent Changes workspace navigation", () =>
         project: { __typename: "WorktrackerProject", id: "project-1", slug: "CODING" },
       },
       {
-        __typename: "Worktrees",
+        __typename: "Worktrees", ephemeral: false, status: "active",
         id: "worktree-b",
         taskId: "task-b",
         branch: "wt/task-b",

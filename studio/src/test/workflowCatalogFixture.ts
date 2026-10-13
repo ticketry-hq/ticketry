@@ -99,6 +99,7 @@ export function workflowLaunchBindingRow(
     prompt: "",
     required_skills: [],
     stage_skills: [],
+    pipeline: null,
     profile: null,
     model: null,
     reasoning: null,

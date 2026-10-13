@@ -16,3 +16,14 @@ test('browser bridge launches a fresh loopback browser and releases its server o
   await bridge.release(); await bridge.release();
   assert.equal(launches, 1); assert.equal(closes, 1);
 });
+
+test('cancellation during browser startup awaits launch then closes before rejecting', async () => {
+  const controller = new AbortController();let launched, resolveLaunch, closed=false;
+  const started=new Promise(resolve=>launched=resolve);
+  const chromium={launchServer:()=>{launched();return new Promise(resolve=>resolveLaunch=resolve);}};
+  const pending=createBrowserBridge({repoDir:'/fixture',chromium,signal:controller.signal});
+  const rejected=assert.rejects(pending,/sweep cancelled/);
+  await started;controller.abort(new Error('sweep cancelled'));
+  resolveLaunch({wsEndpoint:()=>'',close:async()=>{closed=true;}});
+  await rejected;assert.equal(closed,true);
+});

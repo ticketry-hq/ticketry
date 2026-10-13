@@ -6,7 +6,7 @@
 //! `codex app-server` Ticketry already reads titles through. It never starts,
 //! resumes, or forks a thread, and it writes no Ticketry row.
 
-use rmcp::schemars::JsonSchema;
+use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -31,7 +31,6 @@ pub(super) fn typed_tools() -> TypedTools {
 }
 
 #[derive(Deserialize, JsonSchema)]
-#[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 struct ThreadRename {
     thread_id: String,

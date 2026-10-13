@@ -30,7 +30,7 @@ async function fixture(t, manual = false) {
   await put('bin/tmux', '#!/usr/bin/env node\nconsole.log("tmux fixture");\n', true);
   await put('bin/bun', '#!/usr/bin/env node\nconst cp=require("node:child_process");if(process.argv[2]==="--version"){console.log("fixture");process.exit(0);}const child=cp.spawnSync(process.execPath,["--input-type=module","--eval",process.argv[3]],{stdio:"inherit"});process.exit(child.status??2);\n', true);
   const agentResult = manual ? {...result,status:'updated',filesChanged:[{path:'docs/feature-map/example.md',reason:'Comparison recorded'}]} : result;
-  await put('bin/codex', `#!/usr/bin/env node\nconst fs=require('node:fs');const args=process.argv.slice(2);if(args[0]==='login'){fs.mkdirSync('.ticketry-dev',{recursive:true});fs.appendFileSync('.ticketry-dev/login-calls','login\\n');process.exit(0);}fs.appendFileSync('.ticketry-dev/paid-calls','exec\\n');let data='';process.stdin.on('data',chunk=>data+=chunk);process.stdin.on('end',()=>{${manual ? "fs.appendFileSync('docs/feature-map/example.md','\\nFixture comparison completed\\n');" : ''}fs.writeFileSync(args[args.indexOf('-o')+1],JSON.stringify(${JSON.stringify(agentResult)}));});\n`, true);
+  await put('bin/codex', `#!/usr/bin/env node\nconst fs=require('node:fs');const args=process.argv.slice(2);if(args[0]==='login'){fs.mkdirSync('.ticketry-dev',{recursive:true});fs.appendFileSync('.ticketry-dev/login-calls','login\\n');process.exit(0);}fs.appendFileSync(require('node:path').join(require('node:path').dirname(args[args.indexOf('-o')+1]),'paid-calls'),'exec\\n');let data='';process.stdin.on('data',chunk=>data+=chunk);process.stdin.on('end',()=>{${manual ? "fs.appendFileSync('docs/feature-map/example.md','\\nFixture comparison completed\\n');" : ''}fs.writeFileSync(args[args.indexOf('-o')+1],JSON.stringify(${JSON.stringify(agentResult)}));});\n`, true);
   await put('harness.mjs', `import {runSweep} from ${JSON.stringify(orchestrator)};const outcome=await runSweep(process.argv.slice(2),{services:{createBrowserBridge:async()=>({browserEndpoint:'ws://127.0.0.1:30003',release:async()=>{}}),createWebStackPool:()=>({warmUp:async()=>{},acquire:async()=>({url:'http://127.0.0.1:30001',adapterUrl:'http://127.0.0.1:30002',release:async()=>{}}),close:async()=>{}})}});process.exitCode=outcome.exitCode;`);
   const git = (...args) => execFileSync('git',args,{cwd:repo,stdio:'pipe'});
   git('init','-q');git('config','user.name','Fixture');git('config','user.email','fixture@example.test');git('add','.');git('commit','-qm','baseline');
@@ -51,7 +51,7 @@ test('subprocess resolves fixture inventory and executes real preflight/contract
   assert.equal(report.areas[0].status,'unchanged');
   assert.equal(report.baseline.mapViolations[0].rule,'fixture-baseline');
   assert.deepEqual(report.after,report.baseline);
-  assert.equal(await readFile(path.join(repo,'.ticketry-dev/paid-calls'),'utf8'),'exec\n');
+  assert.equal(await readFile(path.join(path.dirname(report.areas[0].artifacts[0]),'paid-calls'),'utf8'),'exec\n');
   assert.equal(await readFile(path.join(repo,'.ticketry-dev/login-calls'),'utf8'),'login\n');
 });
 

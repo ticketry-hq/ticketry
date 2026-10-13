@@ -59,3 +59,50 @@ test('full verification selects all I5 suites and verifies studio tests with ind
   assert.equal(failing.status,'failed'); assert.equal(failing.exitCode,1);
  } finally {rmSync(root,{recursive:true,force:true});}
 });
+
+test('Studio verification cancellation stops the active process tree before returning', async () => {
+ const { existsSync, chmodSync, readFileSync } = await import('node:fs');
+ const { setTimeout: delay } = await import('node:timers/promises');
+ const { verifyStudioTests } = await import('./verification.mjs');
+ const root = mkdtempSync(join(tmpdir(), 'verify-cancel-'));
+ const controller = new AbortController();
+ try {
+  mkdirSync(join(root, 'bin'));
+  const marker = join(root, 'ready'), later = join(root, 'later');
+  const grandchild = `require('node:fs').writeFileSync(${JSON.stringify(marker)},String(process.pid));setTimeout(()=>require('node:fs').writeFileSync(${JSON.stringify(later)},'bad'),500);setInterval(()=>{},1000)`;
+  writeFileSync(join(root,'bin/bun'), `#!${process.execPath}\nrequire('node:child_process').spawn(process.execPath,['-e',${JSON.stringify(grandchild)}],{detached:true,stdio:'ignore'});setInterval(()=>{},1000)`);
+  chmodSync(join(root,'bin/bun'),0o755);
+  const pending = verifyStudioTests({repoDir:root,env:{PATH:`${join(root,'bin')}:${process.env.PATH}`},artifactDir:join(root,'artifacts'),signal:controller.signal,timeoutMs:3000});
+  while (!existsSync(marker)) await delay(10);
+  controller.abort(new Error('user interrupted'));
+  const result = await pending;
+  assert.equal(result.status,'interrupted'); assert.equal(result.cancelled,true);
+  await delay(550); assert.equal(existsSync(later),false);
+  const { spawnSync } = await import('node:child_process');
+  const state = spawnSync('ps',['-o','stat=','-p',readFileSync(marker,'utf8')],{encoding:'utf8'});
+  assert.ok(state.status === 1 || state.stdout.trim().startsWith('Z'));
+ } finally {controller.abort();rmSync(root,{recursive:true,force:true});}
+});
+
+test('full suite cancellation stops its active invocation and never starts the next suite', async () => {
+ const {existsSync,chmodSync}=await import('node:fs');const {setTimeout:delay}=await import('node:timers/promises');
+ const {verifyFullSuite}=await import('./verification.mjs');
+ const root=mkdtempSync(join(tmpdir(),'verify-suite-cancel-'));const controller=new AbortController();
+ try {
+  const put=(path,source)=>{const file=join(root,path);mkdirSync(join(file,'..'),{recursive:true});writeFileSync(file,source);};
+  put('studio/src/test/feature-map/featureSuites.mjs',`export const deriveFeatureRegistry=()=>({features:[]});`);
+  put('studio/scripts/feature-e2e/selection.mjs',`export const selectFeatures=()=>({features:[],cases:[],complete:true});export const planInvocations=()=>[{id:'first'},{id:'second'}];`);
+  put('studio/scripts/run-feature-e2e.mjs',`export const buildPlaywrightCommand=plan=>['bun',plan.id];`);
+  put('studio/scripts/feature-e2e/provenance.mjs',`export const sourceHashes=()=>({});`);
+  put('studio/scripts/playwright-profile.mjs',`import {appendFileSync} from 'node:fs';export const createPlaywrightProfile=()=>({});export const cleanupPlaywrightProfile=()=>{appendFileSync(${JSON.stringify(join(root,'cleaned'))},'clean');return {clean:true};};`);
+  put('studio/scripts/feature-e2e/results.mjs',`export const analyzeFeatureResults=({manifest})=>({successful:!manifest.interrupted,verified:!manifest.interrupted,totals:{},cases:[],problems:[]});`);
+  put('bin/bun',`#!${process.execPath}\nrequire('node:fs').writeFileSync(process.argv[2],'ready');setTimeout(()=>require('node:fs').writeFileSync('late-write','bad'),500);setInterval(()=>{},1000);`);
+  chmodSync(join(root,'bin/bun'),0o755);
+  const pending=verifyFullSuite({repoDir:root,env:{PATH:`${join(root,'bin')}:${process.env.PATH}`,TICKETRY_E2E_FRONTEND_PORT:'41001',TICKETRY_E2E_ADAPTER_PORT:'41002'},artifactDir:join(root,'artifacts'),signal:controller.signal,timeoutMs:3000});
+  while(!existsSync(join(root,'first')))await delay(10);
+  controller.abort(new Error('sweep cancelled'));
+  const result=await pending;
+  assert.equal(result.status,'interrupted');assert.equal(result.complete,false);assert.equal(result.exitCode,1);assert.equal(result.invocations.length,1);assert.equal(result.invocations[0].cleanup.clean,true);
+  await delay(550);assert.equal(existsSync(join(root,'second')),false);assert.equal(existsSync(join(root,'late-write')),false);assert.equal(existsSync(join(root,'cleaned')),true);
+ }finally{controller.abort();rmSync(root,{recursive:true,force:true});}
+});

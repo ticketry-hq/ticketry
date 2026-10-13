@@ -37,8 +37,8 @@ ticketry-agent-execution|GraphRunServiceError|struct|
 ticketry-agent-execution|GraphRunServiceErrorCode|enum|
 ticketry-agent-execution|LaunchedChild|struct|
 ticketry-agent-execution|MERGE_MIGRATION_ID|const|
-ticketry-agent-execution|RECOVERY_MIGRATION_ID|const|
 ticketry-agent-execution|PIPELINE_MIGRATION_ID|const|
+ticketry-agent-execution|RECOVERY_MIGRATION_ID|const|
 ticketry-agent-execution|ResetGraphRunResult|struct|
 ticketry-agent-execution|RootReconciliation|struct|
 ticketry-agent-execution|RunNowCaller|enum|
@@ -362,7 +362,8 @@ ticketry-entities|ship_record|generated-namespace|
 ticketry-entities|sprint|generated-namespace|
 ticketry-entities|sprint_goal|generated-namespace|
 ticketry-entities|sprint_suggestion|generated-namespace|
-
+ticketry-entities|stage_pipeline_run|generated-namespace|
+ticketry-entities|stage_pipeline_step_attempt|generated-namespace|
 ticketry-entities|state|generated-namespace|
 ticketry-entities|status_event|generated-namespace|
 ticketry-entities|transition_occurrence|generated-namespace|

@@ -143,3 +143,14 @@ test(`cancelled desktop build kills ${detached ? 'detached' : 'grouped'} grandch
 });
 
 }
+
+test('shared cancellation stops desktop warm-up and rejects acquisition', async () => {
+  const controller = new AbortController();
+  let began;const started=new Promise(resolve=>began=resolve);
+  const slot=createDesktopSlot({platform:'darwin',signal:controller.signal,build:({signal})=>new Promise((resolve,reject)=>{
+    began();signal.addEventListener('abort',()=>reject(signal.reason),{once:true});
+  })});
+  const pending=slot.acquire();const rejected=assert.rejects(pending,/sweep cancelled/);
+  await started;controller.abort(new Error('sweep cancelled'));
+  await rejected;await slot.close();
+});

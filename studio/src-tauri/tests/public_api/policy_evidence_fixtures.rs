@@ -64,7 +64,17 @@ fn checked_in_generated_records_cover_exact_reviewed_names_and_macro_outputs() {
         .map(|record| record.namespace.clone())
         .collect();
     let names = resolved_namespace_names(&program, "ticketry-entities", &reviewed_names);
-    assert_eq!(names.len(), 40);
+    assert_eq!(names.len(), 43);
+    for name in [
+        "merge_turn",
+        "stage_pipeline_run",
+        "stage_pipeline_step_attempt",
+    ] {
+        assert!(
+            names.contains(name),
+            "pipeline entity namespace {name} is approved"
+        );
+    }
     assert_eq!(
         exceptions
             .iter()

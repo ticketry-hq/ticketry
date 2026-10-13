@@ -42,9 +42,12 @@ tested:
    settle, and the first failure rejects.
 
 If a refresh fails, the committed entity stays in the cache and the mutation is
-never re-sent. The caller's promise still rejects, and the error is tagged with
-the `refresh` phase. Callers can then tell "your change saved but the view could
-not refresh" apart from "your change failed".
+never re-sent. By default the caller's promise rejects with the `refresh` phase,
+so the caller can distinguish a saved change from a failed write. Creation
+callers may pass a third argument, `{ onCommittedRefreshFailure(error) { /* show saved-but-stale feedback */ } }`, to `executeDeclaredMutation(declaration, args, options)`.
+That callback receives the tagged refresh failure and the promise returns the
+committed result, preserving its identity and allowing the caller to clear its
+draft without repeating the create.
 
 The executor adds no revision comparison of its own. The issue revision guard
 link keeps sole authority over rejecting older `WorktrackerIssue` rows. Apollo's
@@ -249,16 +252,7 @@ changed elsewhere. Latest settings loaded."
 
 ### Not migrated
 
-Writes owned by other features (agents, terminals, worktrees, documents, run
-now, settings and the provider catalog) keep their own transports; they can
-adopt the module later. Sprint planning's plan mutation in
-[`planMutation.ts`](../../studio/src/features/work-items/planMutation.ts) keeps
-its per-id write claim, as the spec allows. The project store's
-`createModuleForProjectWithError` creates a Module through the declared
-work-item create, then reloads the project's modules itself and ignores a
-failed reload. That reload is store sequencing around the write, not a refresh
-copy inside a transport, and making it declared would turn a failed reload into
-a rejected create.
+Agent, terminal, worktree, document and Run Now writes keep their domain-specific transports. Provider catalog and ordinary settings writes keep their existing settings seam; Conversations uses the declared `instantLaunchSettingUpdate` mutation. Sprint planning's [`planMutation.ts`](../../studio/src/features/work-items/planMutation.ts) retains its per-id write claim. Module creation uses the declared work-item create, then the project store reloads the module list to adopt presentation order. That sequenced reload keeps its existing read-failure tolerance. The declared create also preserves the committed Module identity through the recovery option above.
 
 ## How it is tested
 

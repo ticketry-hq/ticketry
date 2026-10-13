@@ -1,7 +1,7 @@
 //! Blocker edges and reparenting. Each write delegates to one work-management
 //! command; routing adds no business rule.
 
-use rmcp::schemars::JsonSchema;
+use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -41,28 +41,24 @@ pub(super) fn typed_tools() -> TypedTools {
 // parameter types keep plain comments.
 
 #[derive(Deserialize, JsonSchema)]
-#[schemars(crate = "rmcp::schemars")]
 struct BlockerReplacement {
     task_id: String,
     blocked_by_ids: Vec<String>,
 }
 
 #[derive(Deserialize, JsonSchema)]
-#[schemars(crate = "rmcp::schemars")]
 struct BlockerEdge {
     task_id: String,
     blocker_task_id: String,
 }
 
 #[derive(Deserialize, JsonSchema)]
-#[schemars(crate = "rmcp::schemars")]
 struct DependentEdge {
     task_id: String,
     dependent_task_id: String,
 }
 
 #[derive(Deserialize, JsonSchema)]
-#[schemars(crate = "rmcp::schemars")]
 struct Reparent {
     project_id: String,
     parent_task_id: String,

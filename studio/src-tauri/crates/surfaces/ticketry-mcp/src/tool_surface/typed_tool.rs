@@ -3,12 +3,12 @@
 //! handler only runs after the shared path has authorized the call, applied
 //! the readiness gate and parsed the arguments.
 
+use schemars::JsonSchema;
 use std::{borrow::Cow, collections::BTreeSet, future::Future, pin::Pin, sync::Arc};
 
 use rmcp::{
     handler::server::tool::{schema_for_input, ToolCallContext, ToolRoute},
     model::{CallToolResult, JsonObject, Tool},
-    schemars::JsonSchema,
 };
 use sea_orm::DatabaseConnection;
 use serde::{de::DeserializeOwned, Deserialize};
@@ -66,7 +66,7 @@ enum AnswerShape {
 /// The parameter type of a tool that declares no arguments. Its schema keeps
 /// an explicit empty `properties`, which strict clients require of objects.
 #[derive(Deserialize, JsonSchema)]
-#[schemars(crate = "rmcp::schemars", extend("properties" = {}))]
+#[schemars(extend("properties" = {}))]
 struct NoParameters {}
 
 /// One typed tool before it joins a capability's [`TypedTools`].

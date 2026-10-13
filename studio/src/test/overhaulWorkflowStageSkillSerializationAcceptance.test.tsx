@@ -89,7 +89,7 @@ function catalog(stageSkills: string[], workflowRevision: number) {
         launch_bindings: {
           __typename: "WorktrackerLaunchbindingConnection",
           nodes: [{
-            __typename: "WorktrackerLaunchbinding",
+            __typename: "WorktrackerLaunchbinding", pipeline: null,
             id: 1,
             issue_type: "story",
             state: "build",

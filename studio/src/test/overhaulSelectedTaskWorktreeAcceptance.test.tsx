@@ -9,7 +9,7 @@ const TASK_ID = "selected-task";
 const CHILD_ID = "shared-child";
 
 const noWorktree = {
-  __typename: "WorktreeStatusView",
+  __typename: "WorktreeStatusView", base_commit: null,
   kind: "none",
   task_id: TASK_ID,
   top_level_task_id: TASK_ID,

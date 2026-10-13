@@ -272,7 +272,7 @@ it("[overhaul-808] reachable state configuration checks required names and Reche
           __typename: "WorktrackerIssuetype", ...storyType,
           transitions: { __typename: "WorktrackerIssuetypetransitionConnection", nodes: [] },
           launch_bindings: { __typename: "WorktrackerLaunchbindingConnection", nodes: [{
-            __typename: "WorktrackerLaunchbinding", id: 1, issue_type: "story", state: "review",
+            __typename: "WorktrackerLaunchbinding", pipeline: null, id: 1, issue_type: "story", state: "review",
             prompt: "Review it.", required_skills: ["grill-with-docs"],
             stage_skills: [],
             model: null, reasoning: null, profile: null, auto_start: false,

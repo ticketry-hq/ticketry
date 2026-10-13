@@ -38,8 +38,8 @@ ticketry-agent-execution|GraphRunServiceError
 ticketry-agent-execution|GraphRunServiceErrorCode
 ticketry-agent-execution|LaunchedChild
 ticketry-agent-execution|MERGE_MIGRATION_ID
-ticketry-agent-execution|RECOVERY_MIGRATION_ID
 ticketry-agent-execution|PIPELINE_MIGRATION_ID
+ticketry-agent-execution|RECOVERY_MIGRATION_ID
 ticketry-agent-execution|ResetGraphRunResult
 ticketry-agent-execution|RootReconciliation
 ticketry-agent-execution|RunNowCaller

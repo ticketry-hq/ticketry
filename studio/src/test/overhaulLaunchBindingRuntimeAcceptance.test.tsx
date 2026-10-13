@@ -50,7 +50,7 @@ function catalog(subtreeRunEnabled: boolean, workflowRevision: number) {
       workflow_revision: workflowRevision,
       transitions: { __typename: "WorktrackerIssuetypetransitionConnection", nodes: [] },
       launch_bindings: { __typename: "WorktrackerLaunchbindingConnection", nodes: [{
-        __typename: "WorktrackerLaunchbinding",
+        __typename: "WorktrackerLaunchbinding", pipeline: null,
         id: 1, issue_type: "story", state: "build", prompt: "Implement it.",
         required_skills: ["tdd"], stage_skills: ["tdd"], model: model.id, reasoning: reasoning.id,
         profile: null,

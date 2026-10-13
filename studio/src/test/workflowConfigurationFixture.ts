@@ -48,7 +48,7 @@ export const workflowCatalog = {
     created_at: "2026-01-01T00:00:00", updated_at: "2026-01-01T00:00:00",
     transitions: { __typename: "WorktrackerIssuetypetransitionConnection", nodes: [] },
     launch_bindings: { __typename: "WorktrackerLaunchbindingConnection", nodes: [{
-      __typename: "WorktrackerLaunchbinding",
+      __typename: "WorktrackerLaunchbinding", pipeline: null,
       id: 1, issue_type: ISSUE_TYPE_ID, state: STATE_ID,
       prompt: "Implement it.", required_skills: ["tdd"],
       stage_skills: [],

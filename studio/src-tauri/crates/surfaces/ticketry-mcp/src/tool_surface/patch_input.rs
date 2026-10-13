@@ -3,7 +3,7 @@
 
 use std::borrow::Cow;
 
-use rmcp::schemars::{self, JsonSchema, Schema, SchemaGenerator};
+use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::{Deserialize, Deserializer};
 use ticketry_work_management::PatchValue;
 
@@ -41,10 +41,11 @@ impl<T: JsonSchema> JsonSchema for PatchInput<T> {
     }
 
     fn json_schema(generator: &mut SchemaGenerator) -> Schema {
-        schemars::json_schema!({
+        Schema::try_from(serde_json::json!({
             "anyOf": [generator.subschema_for::<T>(), {"type": "null"}],
             "default": null,
-        })
+        }))
+        .expect("typed nullable schema is an object")
     }
 }
 
@@ -67,7 +68,6 @@ mod tests {
     use super::*;
 
     #[derive(Deserialize, JsonSchema)]
-    #[schemars(crate = "rmcp::schemars")]
     struct Patch {
         #[serde(default)]
         prompt: PatchInput<String>,

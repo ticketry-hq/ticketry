@@ -328,3 +328,30 @@ async fn retry_stage_pipeline_step_has_a_closed_core_only_socket_contract() {
     }
     runtime.shutdown().await;
 }
+
+#[tokio::test]
+async fn pipeline_binding_arguments_are_derived_and_withheld_before_parsing() {
+    let directory = tempfile::tempdir().unwrap();
+    prepare_projects(directory.path()).await;
+    let ownership = own(directory.path());
+    let runtime = start(directory.path(), &ownership).await;
+    let mut global = SocketClient::connect_global(runtime.socket_path()).await;
+    let tools = listed_tools(&mut global).await;
+    let name = "upsert_issue_type_workflow_launch_binding";
+    let enabled = ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines);
+    let property = &schema(&tools, name)["properties"]["pipeline"];
+    assert_eq!(!property.is_null(), enabled);
+    if enabled {
+        assert!(property.get("default").is_none(), "omitted remains omitted: {property}");
+    }
+    for (index, pipeline) in [json!(null), json!({}), json!(true)].into_iter().enumerate() {
+        if enabled && pipeline != json!(true) { continue; }
+        let refused = global.structured(200 + index as u64, name, json!({
+            "type_id":"unresolved", "state_id":"unresolved", "workflow_revision":1, "pipeline":pipeline,
+        })).await;
+        assert_eq!(refused["ok"], false, "{refused:#}");
+        assert_eq!(refused["field"], "pipeline", "{refused:#}");
+        assert_eq!(refused["code"], if enabled { "validation" } else { "edition_capability_unavailable" }, "{refused:#}");
+    }
+    runtime.shutdown().await;
+}

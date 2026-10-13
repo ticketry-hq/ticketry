@@ -2,7 +2,7 @@
 //! for the current sprint suggestion run. Both tools are run-only: a sprint
 //! belongs to the run's own project, which a global connection has none of.
 
-use rmcp::schemars::JsonSchema;
+use schemars::JsonSchema;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -40,14 +40,12 @@ pub(super) fn typed_tools() -> TypedTools {
 }
 
 #[derive(Deserialize, JsonSchema)]
-#[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 struct SprintReference {
     sprint_id: String,
 }
 
 #[derive(Deserialize, JsonSchema)]
-#[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 struct StorySuggestion {
     sprint_id: String,
@@ -144,7 +142,6 @@ async fn suggest_sprint_story(
 }
 
 #[derive(Deserialize, JsonSchema)]
-#[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 struct ProjectReference {
     project_id: String,

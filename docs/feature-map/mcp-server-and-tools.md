@@ -108,8 +108,8 @@ policy, provider and folder/trust prerequisites; see [Agent launch](agent-launch
   `EditionCapability` (`.requires(...)`). `published_tools()` and
   `allowed_provider_operations()` filter that list through `ticketry-edition`,
   so global connections and run grants list exactly the same tools, in order.
-  Pocock publishes 33 tools. Core publishes 36: Pocock's tools plus
-  `get_sprint_goals`, `list_sprints` and `suggest_sprint_story`. In Pocock,
+  Pocock publishes 33 tools. Core publishes 38: Pocock's tools plus
+  `get_sprint_goals`, `list_sprints`, `suggest_sprint_story`, `complete_pipeline_step` and `retry_stage_pipeline_step`. In Pocock,
   calling a withheld tool fails as an unknown tool. `create_task`,
   `create_sub_task` and `update_task` publish the `sprint` argument and its
   wording only in core. Pocock refuses a supplied `sprint` with `ok: false`,
@@ -341,7 +341,7 @@ evidence, not a paid-provider or native-rendering claim.
 ## Tool surface
 
 [`tool_surface.rs`](../../studio/src-tauri/crates/surfaces/ticketry-mcp/src/tool_surface.rs)
-composes the compiled edition's published list: 33 tools in Pocock and 36 in Core. There is one registration
+composes the compiled edition's published list: 33 tools in Pocock and 38 in Core. There is one registration
 mechanism: each capability module returns its own `TypedTools` (one rmcp
 `ToolRouter` plus Ticketry's per-tool markers), built only from
 [`TypedTool`](../../studio/src-tauri/crates/surfaces/ticketry-mcp/src/tool_surface/typed_tool.rs)
@@ -404,7 +404,7 @@ Tools are listed with
    `reason: "authorization_tool_disallowed"`. A global connection (no bearer)
    runs as `RunPrincipal::global()`. The exception is a **run-only** tool
    (`TypedTool::run_only()`: `terminate_current_run`, `get_sprint_goals` and
-   `suggest_sprint_story`): it goes through authorization anyway and is refused
+   `suggest_sprint_story` and `complete_pipeline_step`): it goes through authorization anyway and is refused
    with `{ok:false, error:"caller_run_unbound", reason:"authorization_missing"}`
    before any argument is read. `RunAuthority` still lets an ended run call
    `terminate_current_run`.

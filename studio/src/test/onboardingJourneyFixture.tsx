@@ -174,7 +174,8 @@ export class DurableOnboardingBoundary {
       updated_at: CREATED_AT,
       transitions: connection([]),
       launch_bindings: connection(level === "task" && this.currentStageBinding ? [{
-        __typename: "WorktrackerIssuetypelaunchbinding",
+        __typename: "WorktrackerLaunchbinding",
+        pipeline: null,
         id: 1,
         issue_type: STORY_TYPE_ID,
         state: IDEAS_STATE_ID,

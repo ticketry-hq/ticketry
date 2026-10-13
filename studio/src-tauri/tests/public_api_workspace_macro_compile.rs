@@ -22,7 +22,9 @@ enum TableName {
 }
 
 #[derive(Clone, schemars::JsonSchema)]
+#[schemars(extend("additionalProperties" = false))]
 struct JsonInput {
+    #[schemars(length(min = 1))]
     value: String,
 }
 
@@ -107,6 +109,8 @@ fn supported_derive_and_registration_contracts_compile() {
     assert_eq!(TableName::Value.to_string(), "value");
     let schema = schemars::schema_for!(JsonInput).to_value();
     assert_eq!(schema["properties"]["value"]["type"], "string");
+    assert_eq!(schema["properties"]["value"]["minLength"], 1);
+    assert_eq!(schema["additionalProperties"], false);
     let _ = JsonInput {
         value: "value".into(),
     }

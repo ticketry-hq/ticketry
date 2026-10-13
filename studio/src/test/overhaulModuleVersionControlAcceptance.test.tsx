@@ -177,7 +177,7 @@ describe("overhaul acceptance - module Changes and current worktrees", () => {
           return { worktrees: {
             __typename: "WorktreesConnection",
             nodes: worktreeExists ? [{
-              __typename: "Worktrees", id: "wt-new", taskId: TASK_ID, branch: "wt/new",
+              __typename: "Worktrees", ephemeral: false, status: "active", id: "wt-new", taskId: TASK_ID, branch: "wt/new",
               issue: null, project: null,
             }] : [],
           } } as never;
@@ -274,7 +274,7 @@ describe("overhaul acceptance - module Changes and current worktrees", () => {
             worktrees: {
               __typename: "WorktreesConnection",
               nodes: [{
-                __typename: "Worktrees", id: "wt-active", taskId: TASK_ID,
+                __typename: "Worktrees", ephemeral: false, status: "active", id: "wt-active", taskId: TASK_ID,
                 branch: "wt/CODING-1322-module-changes",
                 issue: { __typename: "WorktrackerIssue", id: TASK_ID, sequenceId: 1322, name: "Add module checkout Changes" },
                 project: { __typename: "WorktrackerProject", id: "project-1", slug: "CODING" },
@@ -342,7 +342,7 @@ describe("overhaul acceptance - module Changes and current worktrees", () => {
           const taskId = (variables as { taskId: string }).taskId;
           return {
             worktree_status: {
-              __typename: "WorktreeStatusView",
+              __typename: "WorktreeStatusView", base_commit: null,
               kind: taskId === PLANNING_TASK_ID ? "none" : "worktree",
               task_id: taskId,
               top_level_task_id: taskId,
@@ -522,7 +522,7 @@ describe("overhaul acceptance - module Changes and current worktrees", () => {
         const operation = documentOperationName(document);
         if (operation === "CurrentWorktrees") {
           return { worktrees: { __typename: "WorktreesConnection", nodes: [{
-            __typename: "Worktrees", id: "wt-review", taskId: TASK_ID, branch: "wt/CODING-1322-measured-checkout",
+            __typename: "Worktrees", ephemeral: false, status: "active", id: "wt-review", taskId: TASK_ID, branch: "wt/CODING-1322-measured-checkout",
             issue: { __typename: "WorktrackerIssue", id: TASK_ID, sequenceId: 1322, name: "Measured checkout" },
             project: { __typename: "WorktrackerProject", id: "checkout-project", slug: "CODING" },
           }] } } as never;

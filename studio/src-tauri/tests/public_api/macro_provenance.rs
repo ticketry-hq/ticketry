@@ -77,6 +77,7 @@ fn supported(program: &Program, module: usize, path: &[String]) -> bool {
             "serde" => "serde",
             "sea_orm" => "sea-orm",
             "seaography" => "seaography",
+            "schemars" => "schemars",
             _ => return false,
         };
         return canonical_dependency(program, module, &path[0], package);

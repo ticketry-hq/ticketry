@@ -2,7 +2,7 @@ export const OWNER_ID = "task-worktree-owner";
 export const TASK_ID = "child-with-committed-work";
 
 export const activeCleanWorktree = {
-  __typename: "WorktreeStatusView",
+  __typename: "WorktreeStatusView", base_commit: null,
   kind: "worktree",
   task_id: TASK_ID,
   top_level_task_id: OWNER_ID,

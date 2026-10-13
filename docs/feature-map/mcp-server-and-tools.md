@@ -337,3 +337,5 @@ evidence, not a paid-provider or native-rendering claim.
 - Browser GraphQL or mocked frontend evidence does not prove socket/bridge
   connectivity, native rendering or actual provider discovery. Keep fixture,
   installed-release and paid-provider claims distinct.
+
+Core browser cases author their disposable workflow through `studio/e2e/core-workflow-fixture.ts`; Core product initialization remains an empty workflow.

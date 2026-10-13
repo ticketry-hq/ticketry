@@ -339,3 +339,5 @@ evidence, not a paid-provider or native-rendering claim.
   installed-release and paid-provider claims distinct.
 
 Core browser cases author their disposable workflow through `studio/e2e/core-workflow-fixture.ts`; Core product initialization remains an empty workflow.
+
+Core adds `complete_pipeline_step` for the authenticated current run only and `retry_stage_pipeline_step` scoped to the pipeline work item’s project. Both use typed definitions in `pipeline_tools.rs`; pipeline binding patches are withheld and refused in Pocock.

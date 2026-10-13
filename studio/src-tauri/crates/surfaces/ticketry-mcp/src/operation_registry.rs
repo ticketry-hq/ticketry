@@ -33,6 +33,12 @@ pub(super) struct ExecutionOperationRegistration {
 }
 
 pub(super) const EXECUTION_OPERATIONS: &[ExecutionOperationRegistration] = &[ExecutionOperationRegistration {
+    field: "complete_pipeline_step",
+    generated_gap: "Completion binds the authenticated active run, executes checks, integrates Git worktrees and advances the configured success transition. Generated model CRUD, database constraints and hooks cannot own terminal or Git side effects or authenticate current-run identity. SeaORM retains transactional step admission behind the smallest engine-owned completion seam.",
+    implementation: "pipeline_tools::complete uses only the authenticated principal; StagePipelineService::complete advances the immutable pipeline snapshot through checks and integration.",
+    parity_test: "stage_pipeline_lifecycle; stage_pipeline_merge",
+    safety_test: "edition_tests::complete_pipeline_step_is_core_only_and_requires_current_run_authority; stage_pipeline_recovery",
+}, ExecutionOperationRegistration {
     field: "retry_stage_pipeline_step",
     generated_gap: "Retry must stop a timed-out agent before atomically retaining the checkout and immutable pipeline snapshot, preserving exhausted attempt evidence, and entering the current step with a fresh budget. Seaography model create/update and database constraints cannot perform terminal cleanup or queue admission; unrestricted pipeline row writes would bypass those invariants. SeaORM remains the transaction owner behind the smallest project-scoped retry orchestration seam.",
     implementation: "pipeline_tools::retry scopes the owning work item; StagePipelineService::retry performs cleanup and resume_storage::replace atomically replaces the held pipeline before advance re-enters the queue.",

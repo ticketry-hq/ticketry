@@ -1,3 +1,4 @@
+import { resolveEdition } from "../../scripts/edition-build-policy.mjs";
 import { lstatSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
@@ -467,9 +468,9 @@ featureSuite("mcp-server-and-tools", { isolation: "case" }, () => {
     expect(await callMcpTool("list_modules", { project_id: second.id })).toEqual({ result: [] });
     expect(await callMcpTool("list_tasks", { project_id: second.id })).toEqual({ result: [] });
     const types = await callMcpTool<{ result: Array<{ name: string; level: string }> }>("list_issue_types", { project_id: second.id });
-    expect(types.result.map(type => [type.name, type.level])).toEqual([
-      ["Module", "module"], ["Story", "task"], ["PathFind", "task"], ["Implementation", "task"],
-    ]);
+    expect(types.result.map(type => [type.name, type.level])).toEqual(resolveEdition().edition === "core"
+      ? [["Module", "module"]]
+      : [["Module", "module"], ["Story", "task"], ["PathFind", "task"], ["Implementation", "task"]]);
 
     const modules = await callMcpTool<{ result: Array<{ id: string; name: string }> }>("list_modules", { project_id: fixture.project.id });
     expect(modules.result).toContainEqual(expect.objectContaining({ id: fixture.module.id, name: names.module }));

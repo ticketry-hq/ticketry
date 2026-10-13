@@ -1,24 +1,20 @@
-use crate::work_management::write_reservation::ReservedWrite;
+//! Shared restricted write hook for the Sprint Goal create, update and delete
+//! views: every write first locks the owning open Sprint and revises its goals.
+
 use sea_orm::{
-    sea_query::Expr, ColumnTrait, DatabaseTransaction, EntityName, EntityTrait, IdenStatic,
-    IntoActiveModel, QueryFilter, QueryOrder, Set,
+    sea_query::Expr, ColumnTrait, DatabaseTransaction, EntityTrait, IntoActiveModel, QueryFilter,
+    QueryOrder, Set,
 };
-use seaography::{
-    async_graphql::{dynamic::ResolverContext, Result},
-    Builder, BuilderContext, OperationType,
-};
-use seaolim::{
-    register_restricted_model_mutation, string_argument, ModelWrite, PreparedModelWrite,
-    RestrictedModelMutation, RestrictedMutationField, ViewSerializers,
-};
+use seaography::async_graphql::{dynamic::ResolverContext, Result};
+use seaolim::{ModelWrite, PreparedModelWrite, RestrictedModelMutation};
 use ticketry_entities::{sprint, sprint_goal};
 
-use super::super::super::{
+use crate::work_management::{
     commands::{database_uuid, timestamp, CommandError},
     graphql::{command_error, require_command_database},
 };
 
-enum GoalWrite {
+pub(super) enum GoalWrite {
     Create,
     Update,
     Delete,
@@ -104,7 +100,7 @@ async fn prepare_sprint(
         .col_expr(sprint::Column::GoalsRevisedAt, Expr::value(Some(now)))
         .col_expr(sprint::Column::UpdatedAt, Expr::value(now))
         .filter(sprint::Column::Id.eq(sprint_id))
-        .filter(sprint::Column::Status.ne(ticketry_entities::SPRINT_COMPLETED))
+        .filter(sprint::Column::Status.ne(sprint::COMPLETED))
         .exec(transaction)
         .await?;
     if updated.rows_affected == 1 {
@@ -119,63 +115,4 @@ async fn prepare_sprint(
             "Goals on a completed sprint cannot be changed.",
         )),
     }
-}
-
-pub(crate) fn register_mutations(mut builder: Builder) -> Builder {
-    for (name, action, hook, arguments) in [
-        (
-            "create_sprint_goal",
-            OperationType::Create,
-            GoalWrite::Create,
-            vec!["sprint_id", "text"],
-        ),
-        (
-            "update_sprint_goal",
-            OperationType::Update,
-            GoalWrite::Update,
-            vec!["id", "text"],
-        ),
-        (
-            "delete_sprint_goal",
-            OperationType::Delete,
-            GoalWrite::Delete,
-            vec!["id"],
-        ),
-    ] {
-        let mut field = RestrictedMutationField::new(name, action).hook_owns_authorization();
-        for argument in arguments {
-            field = field.argument(string_argument(argument));
-        }
-        if matches!(hook, GoalWrite::Delete) {
-            field = field.returns_boolean();
-        }
-        register_restricted_model_mutation::<sprint_goal::Entity, sprint_goal::ActiveModel, _>(
-            &mut builder,
-            field,
-            ReservedWrite(hook),
-            ViewSerializers::default(),
-        );
-    }
-    builder
-}
-
-pub(crate) fn apply_generated_input_policy(context: &mut BuilderContext) {
-    let entity = (context.entity_object.type_name)(sprint_goal::Entity.table_name());
-    for column in [
-        sprint_goal::Column::Id,
-        sprint_goal::Column::Position,
-        sprint_goal::Column::CreatedAt,
-        sprint_goal::Column::UpdatedAt,
-    ] {
-        let field = (context.entity_object.column_name)(&entity, column.as_str());
-        let name = format!("{entity}.{field}");
-        context.entity_input.insert_skips.push(name.clone());
-        context.entity_input.update_skips.push(name);
-    }
-    let field =
-        (context.entity_object.column_name)(&entity, sprint_goal::Column::SprintId.as_str());
-    context
-        .entity_input
-        .update_skips
-        .push(format!("{entity}.{field}"));
 }

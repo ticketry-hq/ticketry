@@ -66,6 +66,7 @@ Suite: studio/e2e/features/sprint-lifecycle-and-goals.spec.ts
 - `studio/src/features/sprints/operations/sprints.graphql` and `studio/src/features/sprints/goals/operations/goals.graphql`: persisted sprint and goal read/write contracts.
 - `studio/src/features/planning-graph/operations/planningGraph.graphql`: authoritative planning graph used for counts, grouping and membership.
 - `studio/src/shared/config/edition.ts`, `studio/scripts/edition-build-policy.mjs`, `studio/vite.config.ts` and `studio/vitest.pocock.config.ts`: compile-time edition and Pocock-edition test configuration.
+- `ticketry-work-management/src/work_management/sprint_goal/views` and `sprint_suggestion/views`: focused restricted CRUD views preserve writer reservations; `ticketry-agent-execution/src/sprint_suggestions/views` preserves the compiled sprint-planning guard before writes.
 - [Planner service](../planner-service.md): backend lifecycle, planning and discovery implementation ownership.
 
 ## Gotchas

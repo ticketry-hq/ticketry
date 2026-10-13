@@ -1,5 +1,6 @@
 import { createApolloStore } from "../../shared/apollo/localState";
 import { ApiError } from "../../shared/api/errors";
+import { mutationFailurePhase } from "../../shared/apollo/declaredMutation";
 import { toast } from "../../state/clientStore";
 import { useClientStore } from "../../state/clientStore";
 import {
@@ -188,6 +189,13 @@ export const useStudioStore = createApolloStore<StudioState>("studio", (set, get
     try {
       return await get().createProjectWithError(body);
     } catch (e) {
+      // A committed create whose projects re-read failed is saved, not
+      // failed: say so, so the caller does not invite a duplicate create.
+      // loadProjects retries only the read.
+      if (mutationFailurePhase(e) === "refresh") {
+        toast.error(`Project created. The project list could not refresh: ${errMessage(e)}`);
+        return null;
+      }
       // Duplicate-slug 409 (and any other failure) surfaces as a toast; the
       // caller's form stays open with its values intact.
       toast.error(errMessage(e));
@@ -214,8 +222,13 @@ export const useStudioStore = createApolloStore<StudioState>("studio", (set, get
       await deleteProjectRecord(id);
       toast.success("Project deleted");
     } catch (e) {
-      toast.error(errMessage(e));
-      return { redirect: false, targetId: null };
+      if (mutationFailurePhase(e) !== "refresh") {
+        toast.error(errMessage(e));
+        return { redirect: false, targetId: null };
+      }
+      // The delete committed and evicted the project; only the projects
+      // re-read failed. Leave it like any delete; loadProjects retries the read.
+      toast.error(`Project deleted. The project list could not refresh: ${errMessage(e)}`);
     }
 
     if (!wasSelected) return { redirect: false, targetId: null };

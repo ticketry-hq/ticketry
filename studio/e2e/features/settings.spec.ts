@@ -623,6 +623,14 @@ featureSuite("settings", { isolation: "case" }, () => {
     await expect(prompt).toHaveValue(savedPrompt);
     expect(await storedPrompt()).toBe(savedPrompt);
 
+    // Remount through the shared Apollo read; leaving the tab is not a save.
+    await prompt.fill("Draft abandoned on tab switch");
+    await dialog.getByRole("tab", { name: "Models" }).click();
+    await dialog.getByRole("tab", { name: "Conversations" }).click();
+    prompt = dialog.getByRole("textbox", { name: "Conversation starter prompt" });
+    await expect(prompt).toHaveValue(savedPrompt);
+    expect(await storedPrompt()).toBe(savedPrompt);
+
     await page.reload();
     ({ dialog, prompt } = await openConversations());
     await expect(prompt).toHaveValue(savedPrompt);

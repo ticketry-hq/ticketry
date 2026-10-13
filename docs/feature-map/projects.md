@@ -64,6 +64,8 @@ Internal project-switch visit guards remain supplementary Vitest evidence: there
 
 ## Relevant code
 
+- Project and module writes declare their generated operations, exact list refreshes and identity evictions in `studio/src/features/projects/internal`. A committed write is retained if its subsequent read fails; project-create recovery and delete navigation never resend the write.
+
 - `studio/e2e/features/projects.spec.ts`: browser startup, breadcrumbs and retained public lifecycle contract suite.
 
 - `studio/src/features/projects`: retained record lifecycle, selection, project-open reads and Apollo cache ownership; module presentation behavior is expanded in the other entries in this group.

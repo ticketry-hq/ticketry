@@ -19,6 +19,9 @@ test("[overhaul-web-01] edits every Story field through visible controls", { tag
   await page.getByRole("textbox", { name: "Name" }).fill("E2E parent renamed");
   await page.getByRole("textbox", { name: "Name" }).press("Enter");
   await expect(page.getByRole("treeitem", { name: /E2E parent renamed/ })).toBeVisible();
+  // A declared write must commit the same identity the optimistic row shows.
+  await expect.poll(async () => (await getWorkItem(page.request, ids.parent)).name)
+    .toBe("E2E parent renamed");
 
   const source = page.getByRole("textbox", { name: "Ticket description source" });
   const descriptionInput = (await source.isVisible().catch(() => false))

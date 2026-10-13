@@ -876,6 +876,12 @@ named gate before the full Studio suite, typecheck, and build.
 | 867 | Conversations that ended before today's window are left out of the ended-today count. |
 | 868 | Onboarding continues while MCP checks run, then displays both provider outcomes and recovery guidance when one configured heartbeat fails. |
 | 869 | A rejected onboarding MCP check retains accepted intent and reports Settings recovery without exposing provider output. |
+| 870 | A delayed Conversations settings read keeps the prompt, Save and Discard disabled until it lands, then focuses the prompt in Conversation configuration. |
+| 871 | A remount within the same Apollo client shows the saved starter prompt from the cached read without reading it again. |
+| 872 | A Conversations save from one panel updates another clean panel and leaves a dirty draft alone. |
+| 873 | A Conversations save passes the stored auto-close through unchanged, locks the prompt while saving, and renders no auto-close control. |
+| 874 | Leaving the Conversations tab or closing Settings does not save the draft. |
+| 875 | Declared work-item mutations converge source and destination lists, retain committed results after refresh failures, evict deleted identities and reject stale membership reads. |
 
 
 Each executable case carries one stable `[overhaul-NN]` marker. The gate has a
@@ -981,3 +987,7 @@ historical Spec baseline. Earlier ownerless-fixture and simultaneous-run timeout
 failures, native smoke evidence, source hashes, and remaining native recovery /
 completed-Plan control limitations are recorded in
 [IMPLEMENTATION-2662.md](../../spec/0-2-0--d3bee32f/T2642--concentrate-plan-visit-epic-selection-an/IMPLEMENTATION-2662.md).
+
+### Consolidated frontend refactor
+
+Cases overhaul-870 through overhaul-874 cover the Conversations editor’s delayed hydration, cached remount, clean/dirty authoritative updates, stored auto-close preservation and no-save dismissal. Case overhaul-875 covers work-item mutation convergence over the real Apollo cache and scripted GraphQL transport. Branch-local allocations 880–884 and 467 were renumbered on integration to keep the gate contiguous.

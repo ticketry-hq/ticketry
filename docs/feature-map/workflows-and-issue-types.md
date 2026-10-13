@@ -319,6 +319,8 @@ Suite: studio/e2e/features/workflows-and-issue-types.spec.ts
 
 ## Relevant code
 
+- Type, state and launch-policy writes share declared Apollo mutation effects in `studio/src/features/workflows/internal`. Partial launch fields retain omitted/null/value semantics, and workflow conflicts still reload the authoritative settings.
+
 - `studio/src/features/workflows`: the complete workflow domain, including
   catalog/topology editors, state policy, launch picker/validation, Stage and Required skills,
   guide, Apollo projections, mutation transport and generated operations.

@@ -80,6 +80,8 @@ The browser suite is `studio/e2e/features/stories-list.spec.ts`.
 
 ## Relevant code
 
+- Work-item writes use `studio/src/shared/apollo/declaredMutation` with feature-owned effects in `studio/src/features/work-items/internal`. Fresh post-write reads supersede older membership responses. Creation preserves the sprint selector, and create/reparent/delete refresh only the affected project’s mounted sprint-index owners in core.
+
 - `studio/src/features/stories`: root-block tree rendering and drag grouping.
 - `studio/src/app/shell/ticket-workspace/tasks`: production Stories pane, inline capture, search, headers, row wrappers and focus helpers.
 - `studio/src/features/work-items/queries/useStoriesTree.ts`, `studio/src/features/work-items/selectors/taskTree.ts`, `studio/src/features/work-items/selectors/fuzzyMatch.ts` and `studio/src/features/work-items/selectors/storySprintFilter.ts`: canonical tree projection, ordering and filtering.

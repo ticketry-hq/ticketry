@@ -78,6 +78,8 @@ Case citations identify the intended browser proof; they are not passing-run cla
 
 ## Relevant code
 
+- The declared mutation executor retains authoritative rows after a refresh failure and tags that failure separately from a rejected write. Reparent refreshes both source and returned destination module lists; delete evicts the identity and refreshes the affected project’s sprint index in core. Row revisions and local-convergence suppression remain in force.
+
 - `studio/src/features/work-items`: canonical WorkItem reads, tree membership, identity display, selection/search, typed writes, cache convergence, attachment reads and internal hierarchy/dependency helpers; the Stories entry expands list/reorder/filter behavior.
 - `studio/src/app/shell/ticket-workspace/selected-ticket/details`: selected Details, toolbar, name, breadcrumb, pickers, dependency chips, child issues, attachments and delete controls; findings and descriptions are expanded by their Work items entries.
 - `studio/src/features/work-items/operations/workItems.graphql` and `studio/src/features/work-items/mutationTransport.ts`: identity-bound public operations, authoritative responses, eviction and membership refresh.

@@ -1,6 +1,7 @@
 import { createApolloStore } from "../../shared/apollo/localState";
 import * as api from "../workflows";
 import { ApiError } from "../../shared/api/errors";
+import { mutationFailurePhase } from "../../shared/apollo/declaredMutation";
 import { toast } from "../../state/clientStore";
 import {
   getStatesSnapshot,
@@ -103,9 +104,8 @@ export const useSettingsStore = createApolloStore<SettingsState>("settings", (se
     const projectId = get().projectId;
     if (!projectId) return null;
     try {
-      const created = await api.createIssueType(projectId, body);
-      setIssueTypesSorted(projectId, [...getIssueTypesSnapshot(projectId), created]);
-      return created;
+      // The declared mutation refreshes the catalog before resolving.
+      return await api.createIssueType(projectId, body);
     } catch (e) {
       toast.error(errMessage(e));
       set({ error: errMessage(e) });
@@ -129,9 +129,7 @@ export const useSettingsStore = createApolloStore<SettingsState>("settings", (se
         getIssueTypesSnapshot(projectId).map((t) => (t.id === id ? updated : t)),
       );
     } catch (e) {
-      setIssueTypes(projectId, snapshot);
-      set({ error: errMessage(e) });
-      toast.error(errMessage(e));
+      rejected("Type saved", e, () => setIssueTypes(projectId, snapshot));
     }
   },
 
@@ -142,12 +140,10 @@ export const useSettingsStore = createApolloStore<SettingsState>("settings", (se
     setIssueTypes(projectId, snapshot.filter((t) => t.id !== id));
     set({ error: null });
     try {
-      await api.deleteIssueType(id, reassignTo);
+      await api.deleteIssueType(projectId, id, reassignTo);
       toast.success("Type deleted");
     } catch (e) {
-      setIssueTypes(projectId, snapshot);
-      set({ error: errMessage(e) });
-      toast.error(errMessage(e));
+      rejected("Type deleted", e, () => setIssueTypes(projectId, snapshot));
     }
   },
 
@@ -166,9 +162,7 @@ export const useSettingsStore = createApolloStore<SettingsState>("settings", (se
     try {
       setIssueTypesSorted(projectId, await api.reorderIssueTypes(projectId, orderedIds));
     } catch (e) {
-      setIssueTypes(projectId, snapshot);
-      set({ error: errMessage(e) });
-      toast.error(errMessage(e));
+      rejected("Types reordered", e, () => setIssueTypes(projectId, snapshot));
     }
   },
 
@@ -201,9 +195,7 @@ export const useSettingsStore = createApolloStore<SettingsState>("settings", (se
       const updated = await api.updateState(id, patch);
       upsertState(projectId, updated);
     } catch (e) {
-      setStates(projectId, snapshot);
-      set({ error: errMessage(e) });
-      toast.error(errMessage(e));
+      rejected("State saved", e, () => setStates(projectId, snapshot));
     }
   },
 
@@ -214,12 +206,10 @@ export const useSettingsStore = createApolloStore<SettingsState>("settings", (se
     removeState(projectId, id);
     set({ error: null });
     try {
-      await api.deleteState(id, reassignTo);
+      await api.deleteState(projectId, id, reassignTo);
       toast.success("State deleted");
     } catch (e) {
-      setStates(projectId, snapshot);
-      set({ error: errMessage(e) });
-      toast.error(errMessage(e));
+      rejected("State deleted", e, () => setStates(projectId, snapshot));
     }
   },
 
@@ -238,9 +228,22 @@ export const useSettingsStore = createApolloStore<SettingsState>("settings", (se
     try {
       setStatesSorted(projectId, await api.reorderStates(projectId, orderedIds));
     } catch (e) {
-      setStates(projectId, snapshot);
-      set({ error: errMessage(e) });
-      toast.error(errMessage(e));
+      rejected("States reordered", e, () => setStates(projectId, snapshot));
     }
   },
 }));
+
+/**
+ * Settle a rejected catalog write. Only a failed write runs `rollback`: a
+ * committed write whose catalog re-read failed keeps what Apollo normalized
+ * and evicted, says it was saved, and leaves only the read to retry.
+ */
+function rejected(done: string, error: unknown, rollback: () => void): void {
+  const committed = mutationFailurePhase(error) === "refresh";
+  if (!committed) rollback();
+  const message = committed
+    ? `${done}. The workflow catalog could not refresh: ${errMessage(error)}`
+    : errMessage(error);
+  useSettingsStore.setState({ error: message });
+  toast.error(message);
+}

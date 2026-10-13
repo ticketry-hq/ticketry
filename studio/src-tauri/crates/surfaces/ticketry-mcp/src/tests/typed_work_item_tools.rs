@@ -25,7 +25,12 @@ async fn assert_field_rejections(
         let rejection = &response["result"]["structuredContent"];
         assert_eq!(rejection["ok"], false, "{tool} {arguments}: {response:#}");
         assert_eq!(
-            rejection["code"], "validation",
+            rejection["code"],
+            if field == "tags" {
+                "field_validation"
+            } else {
+                "validation"
+            },
             "{tool} {arguments}: {response:#}"
         );
         assert_eq!(
@@ -268,14 +273,14 @@ async fn malformed_tags_keep_their_field_specific_messages() {
             )
             .await;
         assert_eq!(rejected["ok"], false, "{tags}: {rejected:#}");
-        assert_eq!(rejected["code"], "validation", "{tags}: {rejected:#}");
+        assert_eq!(rejected["code"], "field_validation", "{tags}: {rejected:#}");
         assert_eq!(rejected["field"], "tags", "{tags}: {rejected:#}");
         assert_eq!(rejected["detail"], detail, "{tags}: {rejected:#}");
     }
     let missing = global
         .structured(14, "add_task_tags", json!({"id_or_key": TASK}))
         .await;
-    assert_eq!(missing["code"], "validation", "{missing:#}");
+    assert_eq!(missing["code"], "field_validation", "{missing:#}");
     assert_eq!(missing["field"], "tags", "{missing:#}");
 
     runtime.shutdown().await;

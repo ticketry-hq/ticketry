@@ -140,7 +140,8 @@ export type StatusFact =
   | WorkflowStateFact
   | AutomationAttemptFact
   | DocumentFact
-  | WorktreeFact;
+  | WorktreeFact
+  | { readonly family: "stage_pipeline"; readonly workItemId: string; readonly projectId: string };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
@@ -203,6 +204,11 @@ function readRun(value: unknown): RunRecord | null {
 export function readStatusFact(frame: RunStatusEventFrame): StatusFact | null {
   const payload = frame.payload as Record<string, unknown>;
   switch (frame.event_kind) {
+    case "stage_pipeline_changed": {
+      const workItemId = text(frame.work_item_id);
+      const projectId = text(frame.project_id);
+      return workItemId && projectId ? { family: "stage_pipeline", workItemId, projectId } : null;
+    }
     case AGENT_RUN_LIFECYCLE:
     case AGENT_RUN_TERMINAL: {
       const agentRunId = text(payload.agentRunId) ?? text(frame.agent_run_id);

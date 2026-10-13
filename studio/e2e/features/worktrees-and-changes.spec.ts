@@ -5,7 +5,9 @@ import { expect, test } from "@playwright/test";
 import { ModuleFileDiffDocument } from "../../src/features/agents/worktrees/generated/moduleFileDiff.documents";
 import { ModuleVersionControlDocument } from "../../src/features/agents/worktrees/generated/moduleVersionControl.documents";
 import { CurrentWorktreesDocument } from "../../src/features/agents/worktrees/generated/currentWorktrees.documents";
-import { graphql, openWorkItem, type ModuleRow, type WorkItemRow } from "../support";
+import { getWorkspace, graphql, openWorkItem, type ModuleRow, type WorkItemRow } from "../support";
+import { ensureCampaignWorkflow } from "../graph-campaign-workflow-support";
+import { runWorktreeFixture } from "../run-worktree-support";
 import {
   checkoutOption,
   commitFile,
@@ -58,6 +60,7 @@ featureSuite("worktrees-and-changes", () => {
   const items: Record<string, WorkItemRow> = {};
 
   test.beforeAll(async ({ request }) => {
+    await ensureCampaignWorkflow(request, (await getWorkspace(request)).id);
     fixture = await worktreeFixture(request);
     folder = await createRepository("worktree-lifecycle");
     nonRepoFolder = await mkdtemp(join(tmpdir(), "ticketry-worktree-no-repo-"));
@@ -97,6 +100,60 @@ featureSuite("worktrees-and-changes", () => {
     await removeRepository(nonRepoFolder);
     await removeRepository(changesFolder);
     await removeRepository(emptyFolder);
+  });
+
+  test("recognises a child run worktree in Details and the Changes checkout switcher", { tag: ["@case-run-worktree-details-switcher", "@edition-core"] }, async ({ page, request }) => {
+    test.setTimeout(90_000);
+    const campaign = await runWorktreeFixture(request, fixture, `Run worktree recognition ${run}`);
+    let assertionError: unknown;
+    try {
+      const status = await worktreeStatus(request, campaign.child.id);
+      expect(status).toMatchObject({ kind: "worktree", ephemeral: true, is_shared: false, clean: true, base_branch: "main" });
+      expect(status.path).toBeTruthy();
+      expect(await exists(status.path!)).toBe(true);
+
+      await openModuleTab(page, campaign.module.name);
+      await openWorkItem(page, "Recognisable parallel campaign");
+      await page.getByTestId("child-issues").getByRole("button", { name: new RegExp(campaign.child.name) }).click();
+      const block = page.getByTestId("worktree-block");
+      await expect(block).toContainText("Parallel run worktree");
+      await expect(block).toContainText(status.branch!);
+      await block.getByRole("button", { name: "Show worktree details" }).click();
+      const details = block.getByTestId("worktree-details");
+      await expect(details).toContainText(`base ${status.base_branch}@${status.base_commit?.slice(0, 7)}`);
+      await expect(details).toContainText("Clean");
+      await expect(details).toContainText("Removed after its Merge step integrates");
+      await expect(block.getByRole("button", { name: "Discard", exact: true })).toBeDisabled();
+      await page.keyboard.press("Escape");
+
+      const workspace = await openChanges(page);
+      await workspace.getByRole("button", { name: "Choose checkout" }).click();
+      const options = workspace.getByRole("listbox", { name: "Current worktree checkouts" });
+      const option = checkoutOption(options, campaign.child);
+      await expect(option).toContainText("Run");
+      const listed = (await graphql(request, CurrentWorktreesDocument, { moduleId: campaign.module.id.replaceAll("-", "") })).worktrees.nodes;
+      const row = listed.find(worktree => worktree.issue?.sequenceId === campaign.child.sequence_id)!;
+      expect(row).toBeTruthy();
+      await expect(option).toContainText(`${row.project!.slug}-${campaign.child.sequence_id}`);
+      await option.click();
+      await expect(workspace.getByTestId("task-worktree-changes")).toBeVisible();
+
+      await page.reload();
+      await openModuleTab(page, campaign.module.name);
+      await openWorkItem(page, "Recognisable parallel campaign");
+      await page.getByTestId("child-issues").getByRole("button", { name: new RegExp(campaign.child.name) }).click();
+      await expect(block).toContainText("Parallel run worktree");
+      expect((await worktreeStatus(request, campaign.child.id)).path).toBe(status.path);
+    } catch (error) {
+      assertionError = error;
+      throw error;
+    } finally {
+      try { await campaign.cleanup(); }
+      catch (cleanupError) {
+        if (assertionError) throw new AggregateError([assertionError, cleanupError], "Run worktree assertions failed and cleanup also failed");
+        throw cleanupError;
+      }
+    }
   });
 
   test("creates, detects changes in, and explicitly discards a real Git worktree", { tag: "@case-worktree-create-detect-discard" }, async ({ page, request }) => {
@@ -157,20 +214,20 @@ featureSuite("worktrees-and-changes", () => {
     await page.getByTestId("child-issues").getByRole("button", { name: new RegExp(names.hierarchyChild) }).click();
     worktree = page.getByTestId("worktree-block");
     await worktree.getByRole("button", { name: "Show worktree details" }).click();
-    await expect(worktree).toContainText("Shares the worktree owned by top-level task");
+    await expect(worktree).toContainText("Shares the worktree owned by work item");
     await expect(worktree.getByRole("button", { name: "+ Worktree" })).toHaveCount(0);
     await expect(worktree.getByRole("button", { name: "Discard" })).toHaveCount(0);
 
     await page.reload();
     await expect(page.getByTestId("issue-name")).toContainText(names.hierarchyChild);
     await worktree.getByRole("button", { name: "Show worktree details" }).click();
-    await expect(page.getByTestId("worktree-block")).toContainText("Shares the worktree owned by top-level task");
+    await expect(page.getByTestId("worktree-block")).toContainText("Shares the worktree owned by work item");
     await selectState(page, "Review");
     await selectState(page, "Done");
     await expect.poll(async () => (await worktreeStatus(request, items.hierarchyParent!.id)).kind).toBe("worktree");
     // Choosing a state clicked outside, which closed the details popover.
     await worktree.getByRole("button", { name: "Show worktree details" }).click();
-    await expect(page.getByTestId("worktree-block")).toContainText("Shares the worktree owned by top-level task");
+    await expect(page.getByTestId("worktree-block")).toContainText("Shares the worktree owned by work item");
 
     await openWorkItem(page, names.hierarchyParent);
     worktree = page.getByTestId("worktree-block");
@@ -332,9 +389,10 @@ featureSuite("worktrees-and-changes", () => {
 
     await worktree.getByRole("button", { name: "Show worktree details" }).click();
     await worktree.getByRole("button", { name: "Discard" }).click();
-    const refusedDiscard = await refuseOperation(page, "WorktreeDiscard", "Worktree discard refused");
+    const refusedDiscard = await refuseOperation(page, "WorktreeDiscard", "An agent is live in this run worktree. Terminate it before discarding.");
     await worktree.getByRole("button", { name: "Yes, discard" }).click();
     await expect(worktree).toContainText("Discard failed");
+    await expect(worktree).toContainText("An agent is live in this run worktree");
     expect((await worktreeStatus(request, items.refusal!.id)).kind).toBe("worktree");
     expect(await exists(status.path!)).toBe(true);
     await refusedDiscard.stop();

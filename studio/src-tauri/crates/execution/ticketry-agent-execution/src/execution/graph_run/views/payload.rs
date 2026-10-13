@@ -8,6 +8,7 @@ use ticketry_entities::StringList;
 pub(super) struct GraphRunMutationPayload {
     pub graph_run: graph_run::Model,
     pub prepared_child_ids: StringList,
+    pub dirty_base_task_ids: StringList,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, CustomOutputType)]
@@ -20,6 +21,13 @@ impl From<GraphRunResult> for GraphRunMutationPayload {
     fn from(result: GraphRunResult) -> Self {
         Self {
             graph_run: result.graph_run,
+            dirty_base_task_ids: StringList(
+                result
+                    .dirty_base_task_ids
+                    .into_iter()
+                    .map(|id| public_id(&id))
+                    .collect(),
+            ),
             prepared_child_ids: StringList(
                 result
                     .launched

@@ -167,6 +167,16 @@ async fn mcp_stage_skills_use_the_workflow_list_contract() {
     let mut run =
         SocketClient::connect_run(runtime.socket_path(), "run-valid", "Bearer valid").await;
 
+    let reserved_merge = run.structured(90, "upsert_issue_type_workflow_launch_binding", json!({
+        "type_id": TASK_TYPE, "state_id": BACKLOG, "workflow_revision":0,
+        "pipeline":{"version":1, "success_state_id":BACKLOG,
+            "steps":[{"id":"10000000-0000-0000-0000-000000000001", "kind":"merge", "name":"Merge"}]}
+    })).await;
+    assert_eq!(
+        reserved_merge["code"], "reserved_pipeline_step_kind",
+        "{reserved_merge:#}"
+    );
+
     let saved = run
         .structured(
             1,

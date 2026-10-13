@@ -134,7 +134,7 @@ async fn refuses_semantically_invalid_metadata() {
     fixture(&path).await;
     let database = open(&path).await;
     database
-        .execute_unprepared("UPDATE worktrees SET status='integrated'")
+        .execute_unprepared("UPDATE worktrees SET status='unknown'")
         .await
         .unwrap();
     database.close().await.unwrap();

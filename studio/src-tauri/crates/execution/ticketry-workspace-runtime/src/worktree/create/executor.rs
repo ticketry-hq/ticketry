@@ -111,7 +111,17 @@ impl CreateExecutor {
                 )))
             }
         };
-        let plan = plan::for_owner(&self.work_items, owner, repository).await?;
+        let plan = if intent.ephemeral {
+            super::run_plan::for_child(
+                &self.work_items,
+                owner,
+                repository,
+                &intent.top_level_row_id,
+            )
+            .await?
+        } else {
+            plan::for_owner(&self.work_items, owner, repository).await?
+        };
         if !intent.matches(&plan) {
             return Ok(Err(conflicted(
                 "worktree_repository_mismatch",

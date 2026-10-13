@@ -171,6 +171,7 @@ pub async fn launch_bindings(
                     .filter_map(|value| value.as_str().map(str::to_owned))
                     .collect(),
             ),
+            pipeline: row.pipeline,
             profile: row.profile,
             model: row.model_id.as_deref().map(uuid),
             reasoning: row.reasoning_id.as_deref().map(uuid),

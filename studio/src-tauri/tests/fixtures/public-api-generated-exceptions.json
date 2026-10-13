@@ -1078,5 +1078,86 @@
       {"path": "worktree::Relation", "kind": "generated-enum", "gates": ""},
       {"path": "worktree::TypedColumn", "kind": "generated-struct", "gates": ""}
     ]
+  },
+  {
+    "crate": "ticketry-entities",
+    "namespace": "merge_turn",
+    "framework_requirement": "SeaORM generated relation contracts and Seaography registration require Entity, Model, Column, ActiveModel and relation types together in each entity namespace.",
+    "rejected_flat_alternatives": "Flat root Entity/Model names collide across tables and break generated sibling relation paths; mirrored types or generated-source patches replace the framework contract.",
+    "smallest_namespace": "merge_turn",
+    "protecting_test": "unchanged_generated_root_name_does_not_approve_new_reachable_item_alias",
+    "compile_evidence": {"manifest": "Cargo.toml", "test_target": "public_api_generated_compile", "test_filter": "retained_generated_namespaces_compile_with_relations_and_seaography"},
+    "descendants": [
+      {"path": "merge_turn::ActiveModel", "kind": "generated-struct", "gates": ""},
+      {"path": "merge_turn::ActiveModelEx", "kind": "generated-struct", "gates": ""},
+      {"path": "merge_turn::COLUMN", "kind": "generated-const", "gates": ""},
+      {"path": "merge_turn::Column", "kind": "generated-enum", "gates": ""},
+      {"path": "merge_turn::Entity", "kind": "generated-struct", "gates": ""},
+      {"path": "merge_turn::EntityLoader", "kind": "generated-struct", "gates": ""},
+      {"path": "merge_turn::EntityLoaderNest", "kind": "generated-struct", "gates": ""},
+      {"path": "merge_turn::EntityLoaderWith", "kind": "generated-struct", "gates": ""},
+      {"path": "merge_turn::EntityLoaderWithParam", "kind": "generated-trait", "gates": ""},
+      {"path": "merge_turn::EntityReverse", "kind": "generated-struct", "gates": ""},
+      {"path": "merge_turn::Model", "kind": "struct", "gates": ""},
+      {"path": "merge_turn::ModelEx", "kind": "generated-struct", "gates": ""},
+      {"path": "merge_turn::PrimaryKey", "kind": "generated-enum", "gates": ""},
+      {"path": "merge_turn::RelatedEntity", "kind": "generated-enum", "gates": ""},
+      {"path": "merge_turn::Relation", "kind": "generated-enum", "gates": ""},
+      {"path": "merge_turn::TypedColumn", "kind": "generated-struct", "gates": ""}
+    ]
+  },
+  {
+    "crate": "ticketry-entities",
+    "namespace": "stage_pipeline_run",
+    "framework_requirement": "SeaORM generated relation contracts and Seaography registration require Entity, Model, Column, ActiveModel and relation types together in each entity namespace.",
+    "rejected_flat_alternatives": "Flat root Entity/Model names collide across tables and break generated sibling relation paths; mirrored types or generated-source patches replace the framework contract.",
+    "smallest_namespace": "stage_pipeline_run",
+    "protecting_test": "unchanged_generated_root_name_does_not_approve_new_reachable_item_alias",
+    "compile_evidence": {"manifest": "Cargo.toml", "test_target": "public_api_generated_compile", "test_filter": "retained_generated_namespaces_compile_with_relations_and_seaography"},
+    "descendants": [
+      {"path": "stage_pipeline_run::ActiveModel", "kind": "generated-struct", "gates": ""},
+      {"path": "stage_pipeline_run::ActiveModelEx", "kind": "generated-struct", "gates": ""},
+      {"path": "stage_pipeline_run::COLUMN", "kind": "generated-const", "gates": ""},
+      {"path": "stage_pipeline_run::Column", "kind": "generated-enum", "gates": ""},
+      {"path": "stage_pipeline_run::Entity", "kind": "generated-struct", "gates": ""},
+      {"path": "stage_pipeline_run::EntityLoader", "kind": "generated-struct", "gates": ""},
+      {"path": "stage_pipeline_run::EntityLoaderNest", "kind": "generated-struct", "gates": ""},
+      {"path": "stage_pipeline_run::EntityLoaderWith", "kind": "generated-struct", "gates": ""},
+      {"path": "stage_pipeline_run::EntityLoaderWithParam", "kind": "generated-trait", "gates": ""},
+      {"path": "stage_pipeline_run::EntityReverse", "kind": "generated-struct", "gates": ""},
+      {"path": "stage_pipeline_run::Model", "kind": "struct", "gates": ""},
+      {"path": "stage_pipeline_run::ModelEx", "kind": "generated-struct", "gates": ""},
+      {"path": "stage_pipeline_run::PrimaryKey", "kind": "generated-enum", "gates": ""},
+      {"path": "stage_pipeline_run::RelatedEntity", "kind": "generated-enum", "gates": ""},
+      {"path": "stage_pipeline_run::Relation", "kind": "generated-enum", "gates": ""},
+      {"path": "stage_pipeline_run::TypedColumn", "kind": "generated-struct", "gates": ""}
+    ]
+  },
+  {
+    "crate": "ticketry-entities",
+    "namespace": "stage_pipeline_step_attempt",
+    "framework_requirement": "SeaORM generated relation contracts and Seaography registration require Entity, Model, Column, ActiveModel and relation types together in each entity namespace.",
+    "rejected_flat_alternatives": "Flat root Entity/Model names collide across tables and break generated sibling relation paths; mirrored types or generated-source patches replace the framework contract.",
+    "smallest_namespace": "stage_pipeline_step_attempt",
+    "protecting_test": "unchanged_generated_root_name_does_not_approve_new_reachable_item_alias",
+    "compile_evidence": {"manifest": "Cargo.toml", "test_target": "public_api_generated_compile", "test_filter": "retained_generated_namespaces_compile_with_relations_and_seaography"},
+    "descendants": [
+      {"path": "stage_pipeline_step_attempt::ActiveModel", "kind": "generated-struct", "gates": ""},
+      {"path": "stage_pipeline_step_attempt::ActiveModelEx", "kind": "generated-struct", "gates": ""},
+      {"path": "stage_pipeline_step_attempt::COLUMN", "kind": "generated-const", "gates": ""},
+      {"path": "stage_pipeline_step_attempt::Column", "kind": "generated-enum", "gates": ""},
+      {"path": "stage_pipeline_step_attempt::Entity", "kind": "generated-struct", "gates": ""},
+      {"path": "stage_pipeline_step_attempt::EntityLoader", "kind": "generated-struct", "gates": ""},
+      {"path": "stage_pipeline_step_attempt::EntityLoaderNest", "kind": "generated-struct", "gates": ""},
+      {"path": "stage_pipeline_step_attempt::EntityLoaderWith", "kind": "generated-struct", "gates": ""},
+      {"path": "stage_pipeline_step_attempt::EntityLoaderWithParam", "kind": "generated-trait", "gates": ""},
+      {"path": "stage_pipeline_step_attempt::EntityReverse", "kind": "generated-struct", "gates": ""},
+      {"path": "stage_pipeline_step_attempt::Model", "kind": "struct", "gates": ""},
+      {"path": "stage_pipeline_step_attempt::ModelEx", "kind": "generated-struct", "gates": ""},
+      {"path": "stage_pipeline_step_attempt::PrimaryKey", "kind": "generated-enum", "gates": ""},
+      {"path": "stage_pipeline_step_attempt::RelatedEntity", "kind": "generated-enum", "gates": ""},
+      {"path": "stage_pipeline_step_attempt::Relation", "kind": "generated-enum", "gates": ""},
+      {"path": "stage_pipeline_step_attempt::TypedColumn", "kind": "generated-struct", "gates": ""}
+    ]
   }
 ]

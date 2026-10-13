@@ -30,6 +30,7 @@ pub(super) async fn states_by_id(
 pub(super) fn work_item_fact(
     row: issue::Model,
     states: &HashMap<String, state::Model>,
+    unintegrated_run_worktrees: &HashSet<String>,
 ) -> WorkItemFact {
     let workflow = row.state_id.as_ref().and_then(|id| states.get(id));
     WorkItemFact {
@@ -38,6 +39,7 @@ pub(super) fn work_item_fact(
         state_name: workflow.map(|state| state.name.clone()),
         state_group: workflow.map(|state| state.group.clone()),
         is_archived: row.is_archived,
+        has_unintegrated_run_worktree: unintegrated_run_worktrees.contains(&row.id),
     }
 }
 
@@ -48,6 +50,7 @@ pub(super) fn missing_fact(id: &str) -> WorkItemFact {
         state_name: None,
         state_group: None,
         is_archived: false,
+        has_unintegrated_run_worktree: false,
     }
 }
 

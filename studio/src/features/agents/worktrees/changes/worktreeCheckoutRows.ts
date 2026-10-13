@@ -14,6 +14,8 @@ export interface WorktreeCheckoutRow {
   taskId: string | null;
   label: string;
   branch: string | null;
+  run?: boolean;
+  integrated?: boolean;
   /** One short phrase naming the state a reader acts on, when it is known. */
   summary: string | null;
   tone: CheckoutTone;
@@ -56,6 +58,7 @@ export function withCheckoutStatus(
   row: Omit<WorktreeCheckoutRow, "summary" | "tone">,
   status?: WorktreeCheckoutStatus | null,
 ): WorktreeCheckoutRow {
+  if (row.integrated) return { ...row, summary: "Integrated · cleanup pending", tone: "success" };
   if (!status) return { ...row, summary: null, tone: "muted" };
   if (!status.available) {
     return { ...row, summary: status.reason ?? "unavailable", tone: "danger" };

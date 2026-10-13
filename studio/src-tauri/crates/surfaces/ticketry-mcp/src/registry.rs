@@ -108,7 +108,7 @@ fn tools_for(edition: Edition) -> Vec<Tool> {
 }
 
 fn entries(edition: Edition) -> Vec<Entry> {
-    use EditionCapability::{ParallelSubtreeRuns, SprintPlanning};
+    use EditionCapability::{ParallelSubtreeRuns, SprintPlanning, StagePipelines};
     vec![
         tool("mcp_ping", "Verify MCP transport and tool execution without touching a backend.", json!({}), &[]),
         tool("terminate_current_run", "Terminate only the Studio run bound to this MCP request. This stops the run without changing or archiving its ticket. A committed handoff keeps the run alive and returns \"continued_by_handoff\" so its queued destination prompt can run.", json!({}), &[]),
@@ -135,6 +135,9 @@ fn entries(edition: Edition) -> Vec<Entry> {
         tool("clear_issue_type_workflow_launch_binding", "Delete one state's launch binding and its auto-start setting.", json!({
             "type_id": {"type": "string"}, "state_id": {"type": "string"}, "workflow_revision": {"type": "integer"}
         }), &["type_id", "state_id", "workflow_revision"]),
+        tool("complete_pipeline_step", "Complete the current authenticated run's active Agent or Merge step. Ticketry runs checks, integrates run worktrees and applies the configured success move; no run identity can be supplied.", json!({
+            "success": {"type": "boolean"}, "summary": {"type": ["string", "null"], "maxLength": 65536}
+        }), &["success"]).requires(StagePipelines),
         tool("create_review_finding", "Create an Implementation finding under a Story in Review (#905).\n\nThe dedicated review-finding surface: one call creates a direct\nImplementation child, parented to a Story currently in ``Review``, born\ndirectly in the Implementation workflow's start stage, with a fixed\nevidence-block description — ``Path`` (repo-relative), inclusive\n``Lines`` (``line_start``..``line_end``), and an optional ``Note``. Findings\nunder one Story form a serial chain: each new finding is blocked by the\nlatest preceding Implementation child when one exists.\n\nReturns ``{\"ok\": True, \"task_id\", \"key\"}`` on success. On rejection it\nreturns ``{\"ok\": False, ...}`` with a machine-readable reason instead of\nraising: malformed evidence locally (implausible path, or a\nnon-inclusive / non-positive line range), and — from the backend gate — a\nparent that is not a Story, a parent not in ``Review``, or a\nforeign-project parent (``detail``/``code``/``from``/``to``).\n\nIt never launches an agent, moves the parent's state, or touches the scheduler.", json!({
             "project_id": {"type": "string"}, "parent_id": {"type": "string"}, "name": {"type": "string"},
             "path": {"type": "string"}, "line_start": {"type": "integer"}, "line_end": {"type": "integer"}, "note": nullable_string()
@@ -193,6 +196,9 @@ fn entries(edition: Edition) -> Vec<Entry> {
         tool("reparent_tasks", "Reparent existing work items under a parent work item.\n\nBoth parent_task_id and each entry in task_ids may be a UUID or a\nworktracker key (e.g. \"VEEVI-68\"). If module_id is omitted, the\nreparented tasks inherit the parent's module. Returns a dict with keys:\nparent_task_id, reparented, skipped, failed.", json!({
             "project_id": {"type": "string"}, "parent_task_id": {"type": "string"}, "task_ids": {"type": "array", "items": {"type": "string"}}, "module_id": nullable_string()
         }), &["project_id", "parent_task_id", "task_ids"]),
+        closed_tool("retry_stage_pipeline_step", "Retry a held pipeline's current step with a fresh budget in its retained run worktree. The caller must have access to the pipeline's project.", json!({
+            "pipeline_run_id": {"type": "string", "minLength": 1}
+        }), &["pipeline_run_id"]).requires(StagePipelines),
         tool("run_now", "Convert an eligible childless Story to an Implementation task in Implement and launch its agent with the Implementation launch settings, as one action.\n\n``id_or_key`` accepts a work-item UUID or key. The work item keeps its identity, key, content, and relationships. Rust owns refusal, destination-policy preflight, the guarded conversion, and task-scoped launch ordering. Refusals are returned as structured results; ``committed_state`` and ``committed_issue_type`` are present only when the conversion committed.", json!({
             "id_or_key": {"type": "string"}
         }), &["id_or_key"]),
@@ -224,7 +230,8 @@ fn entries(edition: Edition) -> Vec<Entry> {
         tool("upsert_issue_type_workflow_launch_binding", "Create or replace one state's launch binding at the supplied revision.", json!({
             "type_id": {"type": "string"}, "state_id": {"type": "string"}, "workflow_revision": {"type": "integer"},
             "prompt": nullable_string(), "agent": nullable_string(), "profile": nullable_string(), "model": nullable_string(), "reasoning": nullable_string(), "required_skills": nullable_strings(), "stage_skills": nullable_strings()
-        }), &["type_id", "state_id", "workflow_revision"]),
+        }), &["type_id", "state_id", "workflow_revision"])
+            .argument(edition, ticketry_edition::EditionCapability::StagePipelines, "pipeline", json!({"type":["object","null"]}), "Create or patch a core stage pipeline. Merge steps are system-owned and cannot be authored."),
     ]
 }
 

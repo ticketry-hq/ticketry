@@ -27,6 +27,8 @@ use super::naming;
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CreatePlan {
     pub owner: WorktreeOwner,
+    pub ephemeral: bool,
+    pub base_checkout: PathBuf,
     /// The canonical toplevel of the repository that will host the checkout.
     pub repository: PathBuf,
     /// A stable, path-free identity for that repository. The journal never
@@ -84,6 +86,8 @@ pub async fn for_owner(
     let branch = naming::branch_name(&checkout_name);
     let checkout = naming::checkout_path(&repository, &checkout_name);
     Ok(CreatePlan {
+        ephemeral: false,
+        base_checkout: repository.clone(),
         repository_digest: super::identity::repository_digest(&repository),
         repository,
         checkout_name,

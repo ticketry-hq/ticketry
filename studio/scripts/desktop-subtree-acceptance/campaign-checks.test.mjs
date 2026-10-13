@@ -35,9 +35,9 @@ test("an app that reports no edition in its runtime configuration is judged by i
   );
 });
 
-test("each edition runs a fixed case list", () => {
-  assert.deepEqual(casesForEdition("pocock"), ["serial", "recovery"]);
-  assert.deepEqual(casesForEdition("core"), ["serial", "parallel", "recovery"]);
+test("each edition gates its parallel worktree integration or absence journeys", () => {
+  assert.deepEqual(casesForEdition("pocock"), ["serial", "recovery", "parallel-absent"]);
+  assert.deepEqual(casesForEdition("core"), ["serial", "parallel", "recovery", "parallel-merge-held"]);
   assert.throws(() => casesForEdition("full"), /unknown edition/);
 });
 

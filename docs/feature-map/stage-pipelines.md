@@ -1,0 +1,114 @@
+# Stage pipelines
+
+Core stage launch snapshots sequence agent and shell work, with a system-owned Merge step for parallel run worktrees.
+
+Surfaces: browser, desktop
+Editions: core
+
+## Sub-features
+
+- pipeline-merge-progress (core): Child Details shows the Merge phase, queue position and holder, failure output, and integrated range.
+- pipeline-merge-note (core): State launch configuration explains that parallel subtree runs append a read-only Merge step.
+
+## How to get to it
+
+Open a module's Stories list, choose `Configure <state name> state`, and select
+an issue-type tab. The launch configuration shows `Parallel subtree runs append
+a Merge step.` There is no editable Merge control.
+
+Select a child in the Stories list and open **Details** to see **Pipeline progress**
+when generated pipeline reads contain a Merge attempt.
+
+## Prerequisites
+
+Build core and configure a task-level issue type with workflow membership for
+the selected state. Browser tests provision a disposable workflow through the
+existing workflow fixtures; core projects start with no authored task workflow.
+
+## Expected behavior
+
+The Merge note is read-only and appears in core. Pocock omits it. Authored
+pipelines cannot contain the reserved `merge` kind; binding writes reject it.
+Ticketry appends Merge to the immutable launch snapshot only for a child owning
+an unintegrated run worktree. A single-agent binding gets an agent step followed
+by Merge; Pocock never appends it. If that binding has no unique agent-allowed
+outgoing edge, synthesis still launches the two steps. After integration, the
+pipeline is Held with an instruction to configure a pipeline success state;
+Ticketry never chooses an arbitrary successor.
+
+Merge attempts wait FIFO for their module's turn without typing into the agent
+session. They rebase, verify the real checkout, rerun earlier shell checks, and
+fast-forward the recorded base. Attempt reads expose phase, base tip and
+integrated range. Failures release the turn and retry within the three-attempt
+budget; exhaustion holds the pipeline and preserves the checkout.
+
+Child Details shows waiting queue position and the holder key, rebasing, re-running
+checks, integrating, integrated with the committed range, paused because the
+base checkout is dirty, failed attempt n of 3 with expandable **Last failure
+output**, and held. The status feed refetches generated reads without a reload.
+Both this surface and the root Merge queue are absent in Pocock.
+
+Merge recovery uses an injectable clock, a renewed 120-second lease and a
+30-minute attempt ceiling. Owner-caused base dirtiness or a Git operation in
+progress records an `interrupted` attempt in `blocked_on_base`, retaining queue
+position and budget until a clean-base sweep. Startup probes journalled Git
+integration before adopting `integrated` or restoring `waiting_for_turn`.
+A held Merge retry retains its checkout and starts with a fresh budget.
+
+## Verifying it
+
+Merge recovery is exercised through the public service in `ticketry-agent-execution/tests/it/stage_pipeline_{recovery,startup,base,orphan,cleanup,lifecycle,schema_upgrade}.rs`: injected-clock leases and hold ceilings, composition restart, applied-effect adoption, dirty-base interruption, lifecycle races, cleanup failure and schema upgrades. Run `CARGO_INCREMENTAL=0 cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-agent-execution --features ticketry-edition/edition-core --test it stage_pipeline`. These runtime tests do not establish browser or native provider acceptance.
+
+`studio/src/test/overhaulPipelineMergeNoteAcceptance.test.tsx` mounts the production launch
+configuration and checks both edition branches and absence of writes. The
+browser case below opens and reopens the production state overlay. Runtime
+queue, generated-read and real-Git integration tests cover service seams;
+this browser suite does not prove native provider delivery or a full pipeline
+configuration editor.
+
+`@case-pipeline-merge-progress` drives the production child Details surface with
+controlled generated pipeline reads and SSE status frames, then checks the
+integrated range after reload. It verifies rendering and status convergence;
+it does not launch a real Git Merge.
+
+The desktop subtree harness adds core `parallel` and
+`parallel-merge-held` (CODING-2830), driving real stub agents and Git through
+native desktop launch. It checks FIFO Merge queue progress, fast-forward
+integration, automatic checkout removal and three-attempt exhaustion with a
+retained checkout and confirmed Discard. Run
+`TICKETRY_EDITION=core bun run --cwd studio test:e2e:desktop:subtree`.
+Pocock's `parallel-absent` requires no Merge step or queue:
+`bun run --cwd studio test:e2e:desktop:subtree`. See the
+[desktop harness](../../studio/e2e-desktop/README.md). Pure harness checks do
+not establish that either desktop journey ran.
+
+## End-to-end suite
+
+Suite: studio/e2e/features/stage-pipelines.spec.ts
+
+| Sub-feature | Success | Cancel | Error | Empty | Entry points | Persistence |
+| --- | --- | --- | --- | --- | --- | --- |
+| pipeline-merge-progress | @case-pipeline-merge-progress | n/a: read-only pipeline progress | @case-pipeline-merge-progress | n/a: no row exists without a Merge attempt | @case-pipeline-merge-progress | @case-pipeline-merge-progress |
+| pipeline-merge-note | @case-pipeline-merge-note | @case-pipeline-merge-note | n/a: static read-only note | n/a: note requires workflow membership | @case-pipeline-merge-note | @case-pipeline-merge-note |
+
+## Relevant code
+
+- `studio/src/features/stage-pipelines`
+- `studio/e2e/merge-status-support.ts`: controlled generated reads and production SSE feed fixture.
+
+- `studio/src/features/workflows/LaunchConfigurationForm.tsx`
+- `studio/src/test/overhaulPipelineMergeNoteAcceptance.test.tsx`
+- `studio/e2e/features/stage-pipelines.spec.ts`
+- `studio/src-tauri/crates/execution/ticketry-agent-execution/src/stage_pipeline/`
+- `studio/src-tauri/crates/execution/ticketry-agent-execution/tests/it/stage_pipeline_merge.rs`
+- `studio/src-tauri/crates/foundation/ticketry-entities/src/execution/pipeline_reads_tests.rs`
+- `studio/src-tauri/crates/worktracking/ticketry-work-management/src/work_management/stage_pipeline.rs`
+
+## Gotchas
+
+The Merge step is owned by Ticketry; showing the note does not write a binding.
+An expired turn lease does not itself authorize a second process to mutate Git.
+The current UI retains the existing single-agent launch editor; a complete
+pipeline configuration editor is separate work.
+
+The [engine evidence write audit](../seaography-overrides/stage-pipeline-evidence.md) records the four private write families. Recovery retains a checkout without immutable integration intent, and cleanup verifies the recorded tip remains in the current base. `ticketry-workspace-runtime/tests/run_worktree_integration/recovery.rs` and `tests/integrated_run_cleanup.rs` cover an already-landed integration followed by new child commits and a base moved away from the landed tip.

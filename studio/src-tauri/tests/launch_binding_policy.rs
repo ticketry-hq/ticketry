@@ -129,6 +129,7 @@ fn patch(state_id: &str) -> PatchLaunchBinding {
         prompt: PatchValue::Value("Implement it.".to_owned()),
         required_skills: PatchValue::Value(vec!["tdd".to_owned()]),
         stage_skills: PatchValue::Value(vec!["tdd".to_owned()]),
+        pipeline: PatchValue::Unset,
         profile: PatchValue::Unset,
         model_id: PatchValue::Value(GPT.to_owned()),
         reasoning_id: PatchValue::Value(HIGH.to_owned()),
@@ -527,4 +528,85 @@ async fn clear_survives_restart_and_atomically_advances_revision() {
             .workflow_revision,
         3
     );
+}
+
+#[tokio::test]
+async fn authored_pipeline_refuses_the_system_owned_merge_kind_without_effect() {
+    let (_directory, database) = fixture().await;
+    let mut input = patch(BUILD);
+    input.pipeline = PatchValue::Value(serde_json::json!({
+        "version": 1, "success_state_id": REVIEW,
+        "steps": [{"id":"10000000-0000-0000-0000-000000000001", "kind":"merge", "name":"Merge"}]
+    }));
+    let error = patch_launch_binding(&database, input).await.unwrap_err();
+    assert_eq!(error.code(), "reserved_pipeline_step_kind");
+    assert_no_effect(&database).await;
+}
+
+fn authored_pipeline() -> serde_json::Value {
+    serde_json::json!({"version":1, "success_state_id": REVIEW,
+        "steps":[{"kind":"agent", "name":"Build", "prompt":"Implement."},
+            {"kind":"shell", "name":"Check", "command":"true", "timeout_seconds":10}]})
+}
+
+#[tokio::test]
+async fn pipeline_binding_round_trips_preserves_omission_and_clears_explicit_null() {
+    let (_directory, database) = fixture().await;
+    let mut input = patch(BUILD);
+    input.pipeline = PatchValue::Value(authored_pipeline());
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+        assert_eq!(
+            patch_launch_binding(&database, input)
+                .await
+                .unwrap_err()
+                .code(),
+            "edition_feature_unavailable"
+        );
+        assert_no_effect(&database).await;
+        return;
+    }
+    database.execute_unprepared(&format!("CREATE TABLE worktracker_issuetypetransition (id integer PRIMARY KEY, issue_type_id text, from_state_id text, to_state_id text, agent_allowed bool, handoff bool); INSERT INTO worktracker_issuetypetransition VALUES (1,'{STORY}','{BUILD}','{REVIEW}',1,0)")).await.unwrap();
+    patch_launch_binding(&database, input).await.unwrap();
+    let first = launch_bindings(&database, PROJECT)
+        .await
+        .unwrap()
+        .remove(0)
+        .pipeline
+        .unwrap();
+    assert_eq!(first["steps"][1]["command"], "true");
+    let mut preserve = patch(BUILD);
+    preserve.workflow_revision = 2;
+    preserve.prompt = PatchValue::Value("Changed stage preamble.".to_owned());
+    preserve.pipeline = PatchValue::Unset;
+    patch_launch_binding(&database, preserve).await.unwrap();
+    assert_eq!(
+        launch_bindings(&database, PROJECT).await.unwrap()[0]
+            .pipeline
+            .as_ref(),
+        Some(&first)
+    );
+    let mut clear = patch(BUILD);
+    clear.workflow_revision = 3;
+    clear.pipeline = PatchValue::Null;
+    patch_launch_binding(&database, clear).await.unwrap();
+    assert!(launch_bindings(&database, PROJECT).await.unwrap()[0]
+        .pipeline
+        .is_none());
+}
+
+#[tokio::test]
+async fn pipeline_binding_requires_an_agent_allowed_success_edge() {
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+        return;
+    }
+    let (_directory, database) = fixture().await;
+    database.execute_unprepared(&format!("CREATE TABLE worktracker_issuetypetransition (id integer PRIMARY KEY, issue_type_id text, from_state_id text, to_state_id text, agent_allowed bool, handoff bool); INSERT INTO worktracker_issuetypetransition VALUES (1,'{STORY}','{BUILD}','{REVIEW}',0,0)")).await.unwrap();
+    let mut input = patch(BUILD);
+    input.pipeline = PatchValue::Value(authored_pipeline());
+    let error = patch_launch_binding(&database, input).await.unwrap_err();
+    assert_eq!(error.code(), "field_validation");
+    assert!(error
+        .to_string()
+        .contains("agent-allowed outgoing workflow edge"));
+    assert_no_effect(&database).await;
 }

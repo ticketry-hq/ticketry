@@ -58,9 +58,9 @@ pub const WORKTREE_COLUMNS: &[&str] = &[
     "pull_request_url",
 ];
 
-/// Persisted lifecycle states. Successful integration and discard delete the
-/// row instead of recording a terminal state.
-pub const LIFECYCLE_STATES: &[&str] = &["active", "conflict"];
+/// Persisted lifecycle states. Integrated records remain visible until removed,
+/// but their checkout is no longer eligible as a launch working directory.
+pub const LIFECYCLE_STATES: &[&str] = &["active", "conflict", "integrated"];
 
 pub async fn install(
     database: &sea_orm::DatabaseConnection,

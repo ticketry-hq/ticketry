@@ -11,6 +11,7 @@ interface Binding {
   prompt?: string;
   required_skills?: unknown;
   stage_skills?: unknown;
+  pipeline?: unknown;
   profile?: string | null;
   model?: string | null;
   reasoning?: string | null;
@@ -81,6 +82,7 @@ export function assembleScopedWorkflowSettings(
       stage_skills: Array.isArray(binding.stage_skills)
         ? binding.stage_skills.filter((skill): skill is string => typeof skill === "string")
         : [],
+      pipeline: binding.pipeline ?? null,
       agent: provider?.slug ?? null,
       profile: binding.profile ?? null,
       model: model?.name ?? null,

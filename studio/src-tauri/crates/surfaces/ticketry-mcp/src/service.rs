@@ -149,7 +149,11 @@ impl ServerHandler for WorktrackerMcpService {
             .connection
             .as_ref()
             .and_then(ConnectionAuthorization::bearer);
-        let principal = if authorization.is_none() && request.name != "terminate_current_run" {
+        let principal = if authorization.is_none()
+            && !matches!(
+                request.name.as_ref(),
+                "terminate_current_run" | "complete_pipeline_step"
+            ) {
             super::RunPrincipal::global()
         } else {
             match self

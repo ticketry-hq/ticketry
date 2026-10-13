@@ -142,14 +142,19 @@ TICKETRY_EDITION=core bun run --cwd studio test:e2e:desktop:subtree
 It builds the acceptance app for the edition named by `TICKETRY_EDITION`
 (`pocock` when unset; `TICKETRY_DESKTOP_ACCEPTANCE_SKIP_BUILD=1` reuses an
 existing build) and runs that edition's fixed case list from
-`scripts/desktop-subtree-acceptance/edition-cases.mjs`. Pocock runs `serial`
-and `recovery`; core runs `serial`, `parallel` and `recovery`. Each case
+`scripts/desktop-subtree-acceptance/edition-cases.mjs`. Pocock runs `serial`,
+`recovery` and `parallel-absent`; core runs `serial`, `parallel`, `recovery`
+and `parallel-merge-held`. Each case
 creates its own root and children and requires no private tmux session before
 its press, so no case depends on another's order or leftovers. Once the app is up, and
 before any case runs, the journey requires the running app to be the
 requested edition. It checks the runtime configuration's `edition` when the
 build reports one, and the edition-filtered global MCP tool list (the sprint
 tools are core-only). A mismatch fails at once.
+
+The disposable debug runtime defaults `RUST_MIN_STACK` to 16 MiB for the
+reconciliation-to-next-child launch chain; an explicit environment value
+overrides it. This setting applies only to this acceptance installation.
 
 The Pocock fixture:
 
@@ -221,13 +226,32 @@ creates the session, so an unstarted run may lack its session) and an **exit**
 (the stub stopped or completed and Ticketry has yet to end its run or remove
 its session; a hosted exit ends the run before killing the session).
 
-The core `parallel` case presses **Run subtree** with every stub held and
-expects **Subtree run started.** and a `parallel` graph-run holding. Before any
-release, all three children must have started, with three distinct agent run
-ids, each run unfinished and owning its own live private tmux session, and no
-second start through a settle window. Released, every child shows `Review` in
-the UI and persisted data, every run and session ends, and both **Run subtree
-serially** and **Run subtree** return.
+The core `parallel` case extends the existing concurrency proof with a
+two-child worktree/Merge journey. It retains simultaneous live runs and private
+tmux sessions, the held settle window with no duplicate start, Review state
+and final duplicate/orphan checks. The production runtime isolates parallel
+children and synthesizes Merge even without an authored pipeline.
+
+The core worktree cases (CODING-2830) use a disposable Git module and two
+children with disjoint committed changes:
+
+- `parallel` requires distinct run checkouts in the actual provider CWD,
+  child Details, and the Changes switcher with the **Run** badge. Held Merge
+  stubs make the root **Merge queue** observable before they are released in
+  FIFO order. Both integrations must fast-forward the module checkout, and
+  both run worktree directories must be removed after integration.
+- `parallel-merge-held` makes one child's Merge stub report failure for all three Merge
+  attempts without producing a passing rebase while its sibling integrates. The exhausted child must show
+  **Held at Merge**, its retained checkout path, **Open Changes** and
+  **Discard**. Discard requires confirmation and removes the retained checkout.
+- Pocock's `parallel-absent` uses the same two-child hierarchy and requires no
+  parallel action, run checkout, Merge step or root Merge queue. Its serial
+  stubs continue to run in the module checkout.
+
+These scenarios drive the built desktop UI, run-scoped MCP and real Git.
+The pure checks verify fixture contracts; only a successful desktop invocation
+establishes these journeys ran. Stub Merge execution is deterministic and does
+not establish paid-provider behavior.
 
 The `recovery` case (both editions) runs a held serial campaign through two
 restarts over the same data directory:

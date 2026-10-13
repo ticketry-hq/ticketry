@@ -51,7 +51,27 @@ impl Removal {
 pub async fn delete_row(
     transaction: &DatabaseTransaction,
     plan: &DiscardPlan,
+    owner_discard: bool,
 ) -> Result<(), WorktreeDiscardError> {
+    if owner_discard {
+        super::pipeline::cancel(transaction, plan).await?;
+    }
+    use sea_orm::{ConnectionTrait, DbBackend, Statement};
+    if transaction
+        .query_one_raw(Statement::from_string(
+            DbBackend::Sqlite,
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='merge_turns'".to_owned(),
+        ))
+        .await
+        .map_err(|_| storage("The merge queue could not be read."))?
+        .is_some()
+    {
+        ticketry_entities::merge_turn::Entity::delete_many()
+            .filter(ticketry_entities::merge_turn::Column::WorktreeId.eq(&plan.worktree_id))
+            .exec(transaction)
+            .await
+            .map_err(|_| storage("The discarded worktree's merge turn could not be released."))?;
+    }
     worktree::Entity::delete_many()
         .filter(worktree::Column::Id.eq(plan.worktree_id.as_str()))
         .filter(worktree::Column::TaskId.eq(plan.top_level_row_id.as_str()))

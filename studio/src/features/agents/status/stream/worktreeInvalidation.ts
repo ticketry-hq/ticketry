@@ -24,6 +24,8 @@
  * the checkout is gone. Evicting it would blank the block instead of showing
  * that answer.
  */
+import { compactWorktrackerId } from "../../../../shared/api/generatedWorktracker";
+import { WorktreeRunRecoveryDocument } from "../../worktrees/generated/worktreeRunRecovery.documents";
 import { invalidateModuleInspections } from "../../../module-manager";
 import { studioApolloClient } from "../../../../shared/apollo/client";
 import { CurrentWorktreesDocument } from "../../worktrees/generated/currentWorktrees.documents";
@@ -33,10 +35,16 @@ import {
 } from "../../worktrees/generated/worktreeStatus.documents";
 
 export const WORKTREE_INVALIDATION_WINDOW_MS = 50;
+const MERGE_QUEUE_READS = [
+  "ExecutionModuleMergeQueueItems",
+  "ExecutionModuleMergeQueueRuns",
+  "ExecutionModuleMergeQueueAttempts",
+];
 
 export interface WorktreeInvalidator {
   /** Queue one owner. Repeats inside the window cost one refetch. */
   record(topLevelTaskId: string): void;
+  recordPipeline(workItemId: string): void;
   /** Apply everything queued now, ignoring the window. */
   flush(): void;
   /** Drop everything queued; used when the feed stops or switches project. */
@@ -47,6 +55,7 @@ export function createWorktreeInvalidator(
   windowMs: number = WORKTREE_INVALIDATION_WINDOW_MS,
 ): WorktreeInvalidator {
   const pending = new Set<string>();
+  const pipelines = new Set<string>();
   let timer: ReturnType<typeof setTimeout> | null = null;
 
   const flush = () => {
@@ -56,14 +65,27 @@ export function createWorktreeInvalidator(
     }
     const owners = [...pending];
     pending.clear();
-    if (owners.length > 0) {
-      void invalidateModuleInspections().catch(() => {});
+    const pipelineOwners = [...pipelines];
+    pipelines.clear();
+    if (owners.length > 0 || pipelineOwners.length > 0) {
+      if (owners.length > 0) void invalidateModuleInspections().catch(() => {});
       void studioApolloClient().refetchQueries({
         include: "active",
         updateCache(cache) {
-          cache.evict({ id: "ROOT_QUERY", fieldName: "worktrees" });
+          if (owners.length > 0) cache.evict({ id: "ROOT_QUERY", fieldName: "worktrees" });
         },
         onQueryUpdated(observableQuery) {
+          // A changed child may release the holder or reorder other waiters,
+          // so refresh the visible module queue as well as that child's row.
+          if (pipelineOwners.length > 0 && MERGE_QUEUE_READS.includes(observableQuery.queryName ?? "")) {
+            return observableQuery.refetch();
+          }
+          if (observableQuery.queryName === "WorktreeRunRecovery") {
+            const taskId = observableQuery.variables.taskId as string;
+            return pipelineOwners.some((owner) => compactWorktrackerId(owner) === compactWorktrackerId(taskId))
+              ? observableQuery.refetch() : false;
+          }
+          if (owners.length === 0) return false;
           if (observableQuery.queryName === "CurrentWorktrees") return observableQuery.refetch();
           if (observableQuery.queryName !== "WorktreeStatus") return false;
           const variables = observableQuery.variables as { taskId?: unknown };
@@ -83,9 +105,14 @@ export function createWorktreeInvalidator(
       pending.add(topLevelTaskId);
       timer ??= setTimeout(flush, windowMs);
     },
+    recordPipeline(workItemId) {
+      pipelines.add(workItemId);
+      timer ??= setTimeout(flush, windowMs);
+    },
     flush,
     cancel() {
       pending.clear();
+      pipelines.clear();
       if (timer) {
         clearTimeout(timer);
         timer = null;
@@ -104,7 +131,7 @@ export function createWorktreeInvalidator(
  */
 export function refreshWorktreeHoldings(): Promise<void> {
   return Promise.all([invalidateModuleInspections(), studioApolloClient().refetchQueries({
-    include: [WorktreeStatusDocument, CurrentWorktreesDocument],
+    include: [WorktreeStatusDocument, CurrentWorktreesDocument, WorktreeRunRecoveryDocument, ...MERGE_QUEUE_READS],
     updateCache(cache) {
       cache.evict({ id: "ROOT_QUERY", fieldName: "worktrees" });
     },

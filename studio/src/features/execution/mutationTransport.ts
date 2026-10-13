@@ -19,6 +19,7 @@ export type GraphRunHolding = ExecutionGraphRunHoldingQuery[
 export interface GraphRunResult {
   readonly root_id: string;
   readonly launched: ReadonlyArray<string>;
+  readonly dirty_base_task_ids?: ReadonlyArray<string>;
 }
 
 export async function executeTaskSubtree(
@@ -55,6 +56,7 @@ export async function executeTaskSubtree(
     return {
       root_id: authoritative.root_id,
       launched: response.data.graph_run_result.launched,
+      dirty_base_task_ids: response.data.graph_run_result.dirty_base_task_ids,
     };
   } catch (error) {
     return graphQlMutationError(error);

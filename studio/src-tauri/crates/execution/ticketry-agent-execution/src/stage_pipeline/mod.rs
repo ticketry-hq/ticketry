@@ -1,0 +1,21 @@
+//! Immutable stage snapshots, durable attempts, and internal module merge turns.
+mod advance;
+mod agent;
+mod clock;
+mod leases;
+mod merge;
+mod merge_interruption;
+mod reconciliation;
+mod records;
+mod recovery;
+mod recovery_migration;
+mod resume;
+mod resume_storage;
+pub(crate) mod service;
+mod shell;
+pub(crate) mod storage_migration;
+pub(crate) mod turns;
+pub use agent::StagePipelineAgent;
+pub use clock::StagePipelineClock;
+pub use recovery_migration::RECOVERY_MIGRATION_ID;
+pub use service::StagePipelineService;

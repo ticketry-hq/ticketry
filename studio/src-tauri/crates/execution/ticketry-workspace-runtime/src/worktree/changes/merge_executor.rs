@@ -44,10 +44,26 @@ impl MergeExecutor {
             .one(self.status.work_items())
             .await
         {
-            Ok(Some(row)) => match repository::recorded_repository(&row.repo_root) {
-                Ok(repository) => repository,
-                Err(error) => return self.settled(claim, failure(error)).await,
-            },
+            Ok(Some(row)) => {
+                // Pipeline recovery owns a new queue turn and fresh verification.
+                // Workspace reconciliation already probed this effect absent;
+                // replaying an old run intent would bypass that admission.
+                if row.ephemeral {
+                    return self
+                        .settled(
+                            claim,
+                            failed(
+                                "run_worktree_integration_interrupted",
+                                "The unapplied run integration must re-enter the merge queue.",
+                            ),
+                        )
+                        .await;
+                }
+                match repository::recorded_repository(&row.repo_root) {
+                    Ok(repository) => repository,
+                    Err(error) => return self.settled(claim, failure(error)).await,
+                }
+            }
             Ok(None) => {
                 return self
                     .settled(
@@ -66,7 +82,16 @@ impl MergeExecutor {
             }
         };
         let _guard = self.status.repository_locks().acquire(&repository).await;
-        let state = match self.inspect(&intent, true).await {
+        self.perform_locked(claim, &intent).await
+    }
+
+    // Caller must hold the canonical repository lock throughout verification and effect.
+    pub(super) async fn perform_locked(
+        &self,
+        claim: &ClaimedOperation,
+        intent: &MergeIntent,
+    ) -> WorkspaceOperationOutcome {
+        let state = match self.inspect(intent, true).await {
             Ok(state) => state,
             Err(error) => return self.settled(claim, blocked_failure(error)).await,
         };

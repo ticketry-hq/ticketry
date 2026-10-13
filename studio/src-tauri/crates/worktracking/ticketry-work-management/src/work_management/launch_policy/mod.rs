@@ -31,3 +31,7 @@ pub(crate) async fn ensure_schema(
     decisions::ensure_schema(database).await?;
     rejections::ensure_schema(database).await
 }
+
+mod pipeline;
+
+pub use pipeline::append_run_worktree_merge;

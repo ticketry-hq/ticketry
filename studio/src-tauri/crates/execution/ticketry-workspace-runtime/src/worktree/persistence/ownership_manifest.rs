@@ -83,7 +83,7 @@ pub const PROTECTED_COLUMNS: &[&str] = &[
 /// `2.0.0-rc.9`, audited across all four generated writes together.
 ///
 /// * Create-one and create-batch would accept caller-supplied checkout paths,
-///   branches, and base commits, and cannot derive the top-level owner, hold
+///   branches, and base commits, and cannot derive the nearest owner, hold
 ///   the per-repository lock, prepare a durable Workspace Operation, or prove
 ///   with Git that the expected tree exists before the row is inserted.
 /// * Update runs `Entity::update_many` and executes neither

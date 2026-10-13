@@ -18,6 +18,12 @@ pub mod launch_claim;
 pub fn register_entity_modules(mut builder: seaography::Builder) -> seaography::Builder {
     seaography::register_entity!(builder, agent_execution, mutation: false);
     seaography::register_entity!(builder, graph_run, mutation: false);
+    use crate::{stage_pipeline_run, stage_pipeline_step_attempt};
+    // Durable attempts are engine-owned: create/batch/update/delete would forge or
+    // erase execution evidence. The generated graph exposes reads only. Merge turns
+    // are private scheduling state and are never registered.
+    seaography::register_entity!(builder, stage_pipeline_run, mutation: false);
+    seaography::register_entity!(builder, stage_pipeline_step_attempt, mutation: false);
     builder
 }
 
@@ -42,6 +48,24 @@ mod tests {
             .expect("build generated Execution contract");
         let sdl = schema.sdl();
         assert!(sdl.contains("GraphRuns"));
+        assert!(sdl.contains("StagePipelineRuns"));
+        assert!(sdl.contains("StagePipelineStepAttempts"));
+        for field in ["mergePhase", "baseTip", "integratedRange", "requestedAt"] {
+            assert!(
+                sdl.contains(field),
+                "missing generated attempt field {field}"
+            );
+        }
+        for private in [
+            "stagePipelineRunsCreate",
+            "stagePipelineStepAttemptsCreate",
+            "mergeTurns",
+        ] {
+            assert!(
+                !sdl.contains(private),
+                "engine-owned write or turn leaked: {private}"
+            );
+        }
         assert!(!sdl.contains("LaunchedTasks"));
         assert!(!sdl.contains("launchConfiguration"));
         assert!(!sdl.contains("graphRunsCreate"));
@@ -84,3 +108,6 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod pipeline_reads_tests;

@@ -95,6 +95,7 @@ CODING-2685; this campaign adds structural checks only.
 
 - [Settings](settings.md): settings sections, model configuration, instant launch defaults and change ledger.
 - [Workflows and issue types](workflows-and-issue-types.md): type and state catalogs, transitions, agent permissions and launch policy.
+- [Stage pipelines](stage-pipelines.md): core pipeline snapshots and the system-owned Merge step.
 
 ### Desktop and system
 
@@ -292,6 +293,19 @@ check rejects any other spec outside `features/`.
 | --- | --- |
 | `studio/e2e/graphql-mutation-surface.spec.ts` | Public mutation-surface contract. |
 | `studio/e2e/arrow-hold-profile.spec.ts` | Performance profile. |
+| `studio/e2e/documents-and-scratch.spec.ts` | Legacy document and scratch regression suite retained alongside mapped feature suites. |
+| `studio/e2e/model-settings-database.spec.ts` | Model-settings database integration contract. |
+| `studio/e2e/overhaul.spec.ts` | Legacy numbered overhaul regression suite retained alongside mapped feature suites. |
+| `studio/e2e/planning-module-lifecycle.spec.ts` | Legacy planning lifecycle regression suite. |
+| `studio/e2e/planning-module-manual.spec.ts` | Legacy manual planning-flow regression suite. |
+| `studio/e2e/planning-module-recovery.spec.ts` | Legacy planning recovery regression suite. |
+| `studio/e2e/planning-module-review.spec.ts` | Legacy planning review regression suite. |
+| `studio/e2e/project-lifecycle.spec.ts` | Legacy project lifecycle regression suite. |
+| `studio/e2e/rich-description-tab.spec.ts` | Legacy rich-description regression suite. |
+| `studio/e2e/sprint-planning.spec.ts` | Legacy sprint planning regression suite. |
+| `studio/e2e/web-app.spec.ts` | Legacy cross-feature browser regression suite retained alongside mapped feature suites. |
+| `studio/e2e/work-item-update-paths.spec.ts` | Public Work Item update-path integration contract. |
+| `studio/e2e/work-management-guards.spec.ts` | Public work-management invariant and permission contracts. |
 
 ## Maintenance rule
 

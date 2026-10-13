@@ -25,6 +25,8 @@ export interface LaunchBindingInput {
   prompt?: string | null;
   required_skills?: string[] | null;
   stage_skills?: string[] | null;
+  /** Omitted preserves the stored versioned JSON; null clears it. */
+  pipeline?: unknown;
   agent?: string | null;
   profile?: string | null;
   model?: string | null;

@@ -11,6 +11,9 @@ use ticketry_terminal::{TerminalCleanupService, TerminalLaunchService};
 use ticketry_work_management::{
     pending, prepare_pending_auto_starts, prepare_pending_retries, LaunchPolicyResolver,
 };
+use ticketry_workspace_runtime::{
+    RepositoryLocks, WorkspaceOperationJournal, WorktreeDiscardService,
+};
 
 use super::{ExecutionReconciliationReport, RootReconciliation};
 
@@ -23,6 +26,7 @@ pub struct ExecutionReconciliationService {
     terminal_launch: TerminalLaunchService,
     terminal_cleanup: TerminalCleanupService,
     graph_runs: GraphRunService,
+    worktree_discard: WorktreeDiscardService,
 }
 
 impl ExecutionReconciliationService {
@@ -42,6 +46,17 @@ impl ExecutionReconciliationService {
         terminal_cleanup: TerminalCleanupService,
     ) -> Self {
         Self {
+            worktree_discard: WorktreeDiscardService::new(
+                database.clone(),
+                WorkspaceOperationJournal::new(database.clone()),
+                Some(
+                    ticketry_runs::RunsServices::new(database.clone())
+                        .outbox()
+                        .events()
+                        .clone(),
+                ),
+                RepositoryLocks::shared(),
+            ),
             graph_runs: GraphRunService::new(
                 database.clone(),
                 policy.clone(),
@@ -54,9 +69,52 @@ impl ExecutionReconciliationService {
         }
     }
 
+    pub(crate) async fn reconcile_pipeline_startup(&self) -> Vec<String> {
+        crate::StagePipelineService::production(
+            self.database.clone(),
+            self.terminal_launch.clone(),
+            self.terminal_cleanup.clone(),
+        )
+        .reconcile_startup()
+        .await
+    }
+
     /// Settle durable automation decisions before campaigns are considered.
     pub async fn reconcile_automation(&self, limit: u64) -> ExecutionReconciliationReport {
+        self.reconcile_automation_pass(limit, true).await
+    }
+
+    pub(crate) async fn reconcile_startup_automation(
+        &self,
+        limit: u64,
+    ) -> ExecutionReconciliationReport {
+        self.reconcile_automation_pass(limit, false).await
+    }
+
+    async fn reconcile_automation_pass(
+        &self,
+        limit: u64,
+        include_pipelines: bool,
+    ) -> ExecutionReconciliationReport {
         let mut report = ExecutionReconciliationReport::default();
+        if include_pipelines {
+            report.automation_failures.extend(
+                crate::StagePipelineService::production(
+                    self.database.clone(),
+                    self.terminal_launch.clone(),
+                    self.terminal_cleanup.clone(),
+                )
+                .reconcile()
+                .await,
+            );
+            if ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) {
+                if let Err(error) = self.worktree_discard.sweep_integrated().await {
+                    report
+                        .automation_failures
+                        .push(format!("run-worktree cleanup: {error}"));
+                }
+            }
+        }
         if let Err(error) = prepare_pending_auto_starts(&self.database, &self.policy, limit).await {
             report.automation_failures.push(error.to_string());
         }

@@ -36,6 +36,8 @@ export function stackServerEnvironment({ dataDirectory, providerDirectory, front
     MUXED_FRONTEND_PORT: String(frontendPort),
     ...(adapterPort ? { TICKETRY_GRAPHQL_ADAPTER_PORT: String(adapterPort) } : {}),
     MUXED_DATA_DIR: dataDirectory,
+    CODEX_HOME: join(dataDirectory, "codex-home"),
+    MUXED_WORKTREES_DIR: join(dataDirectory, "worktrees"),
     MUXED_FORCE_SQLITE: "true",
     MUXED_TMUX_SOCKET: `ticketry-e2e-${basename(dataDirectory)}`,
     MUXED_APPROVED_CODEX_PATH: sprintProviderFixture,

@@ -183,7 +183,7 @@ describe("overhaul acceptance — selected-task Details worktree", () => {
     expect(await screen.findByText(/Completion keeps the worktree/)).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Discard" }));
     fireEvent.click(screen.getByRole("button", { name: "Yes, discard" }));
-    expect(await screen.findByText("Discard failed")).toBeVisible();
+    expect(await screen.findByText("Discard failed: discard rejected")).toBeVisible();
     expect(screen.getByText("Discard — work is thrown away?")).toBeVisible();
 
     const stories = screen.getByRole("region", { name: "Stories" });
@@ -206,10 +206,10 @@ describe("overhaul acceptance — selected-task Details worktree", () => {
     ).toBeVisible();
     expect(
       await within(details).findByText(
-        `Shares the worktree owned by top-level task (${TASK_ID}).`,
+        `Shares the worktree owned by work item (${TASK_ID}).`,
       ),
     ).toBeVisible();
-    expect(within(details).queryByText("Discard failed")).toBeNull();
+    expect(within(details).queryByText("Discard failed: discard rejected")).toBeNull();
     expect(
       within(details).queryByText("Discard — work is thrown away?"),
     ).toBeNull();

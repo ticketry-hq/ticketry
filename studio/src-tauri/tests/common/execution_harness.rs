@@ -69,8 +69,6 @@ impl Default for HarnessOptions {
 }
 
 pub struct ExecutionHarness {
-    _environment_lock: MutexGuard<'static, ()>,
-    _environment: TmuxEnvironmentOverride,
     directory: tempfile::TempDir,
     pub tmux: IsolatedTmux,
     authorization: Authorization,
@@ -84,6 +82,10 @@ pub struct ExecutionHarness {
     /// The socket listener runs under the harness's own data-directory lease,
     /// exactly as the desktop's does.
     ownership: Option<DataDirectoryGuard>,
+    // Restore process configuration while the shared environment lock is held.
+    _placement_environment: super::execution_placement_fixture::PlacementEnvironment,
+    _environment: TmuxEnvironmentOverride,
+    _environment_lock: MutexGuard<'static, ()>,
 }
 
 impl ExecutionHarness {
@@ -115,6 +117,8 @@ impl ExecutionHarness {
         let tmux = IsolatedTmux::start_empty();
         let environment =
             TmuxEnvironmentOverride::set_with_data_directory(&tmux.socket_dir, directory.path());
+        let placement_environment =
+            super::execution_placement_fixture::PlacementEnvironment::new(directory.path());
         approve_disposable_provider(directory.path());
         let authorization = Authorization::default();
         if !fresh_campaign {
@@ -123,6 +127,7 @@ impl ExecutionHarness {
         let mut harness = Self {
             _environment_lock: environment_lock,
             _environment: environment,
+            _placement_environment: placement_environment,
             directory,
             tmux,
             authorization,
@@ -574,7 +579,9 @@ fn approve_module_link(data_directory: &Path) {
 /// campaign simply has no link, which is ordinary data.
 async fn link_modules(commands: &sea_orm::DatabaseConnection, data_directory: &Path) {
     let store = ticketry_work_management::ModuleLinkStore::new(commands.clone());
-    let folder = data_directory.display().to_string();
+    let folder = super::execution_placement_fixture::module_checkout(data_directory)
+        .display()
+        .to_string();
     for module in [fixture::CAMPAIGN_MODULE, fixture::FOREIGN_MODULE] {
         let _ = store.set(module, &folder).await;
     }

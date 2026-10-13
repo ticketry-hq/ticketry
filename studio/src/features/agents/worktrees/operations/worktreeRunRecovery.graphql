@@ -1,0 +1,9 @@
+query WorktreeRunRecovery($taskId: String!, $checkoutPath: String!) {
+  stagePipelineRuns(
+    filters: { issueId: { eq: $taskId }, checkoutPath: { eq: $checkoutPath } }
+    orderBy: { updatedAt: DESC }
+    pagination: { offset: { limit: 1, offset: 0 } }
+  ) {
+    nodes { id status heldReason pipelineSnapshot currentStepIndex }
+  }
+}

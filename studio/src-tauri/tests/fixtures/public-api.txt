@@ -37,6 +37,9 @@ ticketry-agent-execution|GraphRunService
 ticketry-agent-execution|GraphRunServiceError
 ticketry-agent-execution|GraphRunServiceErrorCode
 ticketry-agent-execution|LaunchedChild
+ticketry-agent-execution|MERGE_MIGRATION_ID
+ticketry-agent-execution|RECOVERY_MIGRATION_ID
+ticketry-agent-execution|PIPELINE_MIGRATION_ID
 ticketry-agent-execution|ResetGraphRunResult
 ticketry-agent-execution|RootReconciliation
 ticketry-agent-execution|RunNowCaller
@@ -50,6 +53,9 @@ ticketry-agent-execution|RunNowState
 ticketry-agent-execution|RunNowSuccess
 ticketry-agent-execution|SourceClassification
 ticketry-agent-execution|SprintSuggestionExecutor
+ticketry-agent-execution|StagePipelineAgent
+ticketry-agent-execution|StagePipelineClock
+ticketry-agent-execution|StagePipelineService
 ticketry-agent-execution|TableEvidence
 ticketry-agent-execution|TerminalMergePreparationLauncher
 ticketry-agent-execution|WorkItemFact
@@ -57,6 +63,7 @@ ticketry-agent-execution|adopt_execution
 ticketry-agent-execution|dependency_graph
 ticketry-agent-execution|ensure_adopted
 ticketry-agent-execution|execute_launch_delivery
+ticketry-agent-execution|install_stage_pipeline_schema
 ticketry-agent-execution|preflight_execution
 ticketry-agent-execution|register_graph_run_graphql
 ticketry-agent-execution|register_run_now_graphql
@@ -316,6 +323,7 @@ ticketry-entities|launch_effect
 ticketry-entities|launch_material
 ticketry-entities|launch_policy_decision
 ticketry-entities|launch_policy_rejection
+ticketry-entities|merge_turn
 ticketry-entities|migration_probes
 ticketry-entities|module_link
 ticketry-entities|module_presentation
@@ -335,6 +343,8 @@ ticketry-entities|ship_record
 ticketry-entities|sprint
 ticketry-entities|sprint_goal
 ticketry-entities|sprint_suggestion
+ticketry-entities|stage_pipeline_run
+ticketry-entities|stage_pipeline_step_attempt
 ticketry-entities|state
 ticketry-entities|status_event
 ticketry-entities|transition_occurrence
@@ -932,6 +942,9 @@ ticketry-work-management|IssueTypeTransition
 ticketry-work-management|LAUNCH_BINDING_ENTRY_SKILL_MIGRATION_LEDGER_TABLE
 ticketry-work-management|LAUNCH_BINDING_ENTRY_SKILL_MIGRATION_MIGRATION_ID
 ticketry-work-management|LAUNCH_BINDING_ENTRY_SKILL_MIGRATION_VERSION
+ticketry-work-management|LAUNCH_BINDING_PIPELINE_MIGRATION_ID
+ticketry-work-management|LAUNCH_BINDING_PIPELINE_MIGRATION_LEDGER_TABLE
+ticketry-work-management|LAUNCH_BINDING_PIPELINE_MIGRATION_VERSION
 ticketry-work-management|LAUNCH_BINDING_PROFILE_MIGRATION_LEDGER_TABLE
 ticketry-work-management|LAUNCH_BINDING_PROFILE_MIGRATION_MIGRATION_ID
 ticketry-work-management|LAUNCH_BINDING_PROFILE_MIGRATION_VERSION
@@ -997,6 +1010,9 @@ ticketry-work-management|SkippedLink
 ticketry-work-management|SourceClassification
 ticketry-work-management|SprintSelector
 ticketry-work-management|SprintStorySuggestion
+ticketry-work-management|StagePipelineDefinition
+ticketry-work-management|StagePipelineStep
+ticketry-work-management|StagePipelineStepKind
 ticketry-work-management|State
 ticketry-work-management|TAG_MIGRATION_LEDGER_TABLE
 ticketry-work-management|TAG_MIGRATION_MIGRATION_ID
@@ -1027,6 +1043,7 @@ ticketry-work-management|add_tag
 ticketry-work-management|adopt
 ticketry-work-management|agent_models
 ticketry-work-management|append_description
+ticketry-work-management|append_run_worktree_merge
 ticketry-work-management|apply_generated_input_policy
 ticketry-work-management|archive_work_item
 ticketry-work-management|begin_write
@@ -1048,6 +1065,7 @@ ticketry-work-management|ensure_adopted
 ticketry-work-management|goals_for_sprint
 ticketry-work-management|import
 ticketry-work-management|install_launch_binding_entry_skill_schema
+ticketry-work-management|install_launch_binding_pipeline_schema
 ticketry-work-management|install_launch_binding_profile_schema
 ticketry-work-management|install_launch_binding_stage_skills_schema
 ticketry-work-management|install_module_link_test_schema
@@ -1072,6 +1090,7 @@ ticketry-work-management|list_attachments
 ticketry-work-management|list_blockers
 ticketry-work-management|load_by_identity
 ticketry-work-management|locate_legacy_module_links
+ticketry-work-management|lock_pipeline_work_item
 ticketry-work-management|mark_delivered
 ticketry-work-management|module_links_owned_tables
 ticketry-work-management|modules
@@ -1159,6 +1178,9 @@ ticketry-workspace-runtime|RepositoryCommandResult
 ticketry-workspace-runtime|RepositoryLocks
 ticketry-workspace-runtime|ResourceIdentity
 ticketry-workspace-runtime|RunOptions
+ticketry-workspace-runtime|RunWorktreeCreateResult
+ticketry-workspace-runtime|RunWorktreeIntegrationResult
+ticketry-workspace-runtime|RunWorktreeIntegrationService
 ticketry-workspace-runtime|SHIP_RECORD_LEDGER_TABLE
 ticketry-workspace-runtime|SHIP_RECORD_MIGRATION_ID
 ticketry-workspace-runtime|STAGING_PREFIX
@@ -1168,6 +1190,7 @@ ticketry-workspace-runtime|ShipRecordReadScope
 ticketry-workspace-runtime|Slice4Readiness
 ticketry-workspace-runtime|SourceClassification
 ticketry-workspace-runtime|VERSION
+ticketry-workspace-runtime|VerifiedRunWorktree
 ticketry-workspace-runtime|WorkItemClosureFailureView
 ticketry-workspace-runtime|WorkspaceHandoffError
 ticketry-workspace-runtime|WorkspaceHandoffErrorCode
@@ -1224,6 +1247,7 @@ ticketry-workspace-runtime|register_workspace_worktree_graphql
 ticketry-workspace-runtime|register_worktree_changes_graphql
 ticketry-workspace-runtime|register_worktree_persistence_graphql
 ticketry-workspace-runtime|register_worktree_status_graphql
+ticketry-workspace-runtime|resolve_launch_worktree_owner
 ticketry-workspace-runtime|resolve_worktree_owner
 ticketry-workspace-runtime|staging_file_name
 ticketry-workspace-runtime|validate_schema

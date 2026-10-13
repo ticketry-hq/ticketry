@@ -36,6 +36,9 @@ ticketry-agent-execution|GraphRunService|struct|
 ticketry-agent-execution|GraphRunServiceError|struct|
 ticketry-agent-execution|GraphRunServiceErrorCode|enum|
 ticketry-agent-execution|LaunchedChild|struct|
+ticketry-agent-execution|MERGE_MIGRATION_ID|const|
+ticketry-agent-execution|RECOVERY_MIGRATION_ID|const|
+ticketry-agent-execution|PIPELINE_MIGRATION_ID|const|
 ticketry-agent-execution|ResetGraphRunResult|struct|
 ticketry-agent-execution|RootReconciliation|struct|
 ticketry-agent-execution|RunNowCaller|enum|
@@ -49,6 +52,9 @@ ticketry-agent-execution|RunNowState|struct|
 ticketry-agent-execution|RunNowSuccess|struct|
 ticketry-agent-execution|SourceClassification|enum|
 ticketry-agent-execution|SprintSuggestionExecutor|struct|
+ticketry-agent-execution|StagePipelineAgent|trait|
+ticketry-agent-execution|StagePipelineClock|trait|
+ticketry-agent-execution|StagePipelineService|struct|
 ticketry-agent-execution|TableEvidence|struct|
 ticketry-agent-execution|TerminalMergePreparationLauncher|struct|
 ticketry-agent-execution|WorkItemFact|struct|
@@ -56,6 +62,7 @@ ticketry-agent-execution|adopt_execution|fn|
 ticketry-agent-execution|dependency_graph|fn|
 ticketry-agent-execution|ensure_adopted|fn|
 ticketry-agent-execution|execute_launch_delivery|fn|
+ticketry-agent-execution|install_stage_pipeline_schema|fn|
 ticketry-agent-execution|preflight_execution|fn|
 ticketry-agent-execution|register_graph_run_graphql|fn|
 ticketry-agent-execution|register_run_now_graphql|fn|
@@ -335,6 +342,7 @@ ticketry-entities|launch_effect|generated-namespace|
 ticketry-entities|launch_material|generated-namespace|
 ticketry-entities|launch_policy_decision|generated-namespace|
 ticketry-entities|launch_policy_rejection|generated-namespace|
+ticketry-entities|merge_turn|generated-namespace|
 ticketry-entities|migration_probes|generated-namespace|
 ticketry-entities|module_link|generated-namespace|
 ticketry-entities|module_presentation|generated-namespace|
@@ -354,6 +362,7 @@ ticketry-entities|ship_record|generated-namespace|
 ticketry-entities|sprint|generated-namespace|
 ticketry-entities|sprint_goal|generated-namespace|
 ticketry-entities|sprint_suggestion|generated-namespace|
+
 ticketry-entities|state|generated-namespace|
 ticketry-entities|status_event|generated-namespace|
 ticketry-entities|transition_occurrence|generated-namespace|
@@ -951,6 +960,9 @@ ticketry-work-management|IssueTypeTransition|struct|
 ticketry-work-management|LAUNCH_BINDING_ENTRY_SKILL_MIGRATION_LEDGER_TABLE|const|
 ticketry-work-management|LAUNCH_BINDING_ENTRY_SKILL_MIGRATION_MIGRATION_ID|const|
 ticketry-work-management|LAUNCH_BINDING_ENTRY_SKILL_MIGRATION_VERSION|const|
+ticketry-work-management|LAUNCH_BINDING_PIPELINE_MIGRATION_ID|const|
+ticketry-work-management|LAUNCH_BINDING_PIPELINE_MIGRATION_LEDGER_TABLE|const|
+ticketry-work-management|LAUNCH_BINDING_PIPELINE_MIGRATION_VERSION|const|
 ticketry-work-management|LAUNCH_BINDING_PROFILE_MIGRATION_LEDGER_TABLE|const|
 ticketry-work-management|LAUNCH_BINDING_PROFILE_MIGRATION_MIGRATION_ID|const|
 ticketry-work-management|LAUNCH_BINDING_PROFILE_MIGRATION_VERSION|const|
@@ -1016,6 +1028,9 @@ ticketry-work-management|SkippedLink|struct|
 ticketry-work-management|SourceClassification|enum|
 ticketry-work-management|SprintSelector|enum|
 ticketry-work-management|SprintStorySuggestion|enum|
+ticketry-work-management|StagePipelineDefinition|struct|
+ticketry-work-management|StagePipelineStep|struct|
+ticketry-work-management|StagePipelineStepKind|enum|
 ticketry-work-management|State|struct|
 ticketry-work-management|TAG_MIGRATION_LEDGER_TABLE|const|
 ticketry-work-management|TAG_MIGRATION_MIGRATION_ID|const|
@@ -1046,6 +1061,7 @@ ticketry-work-management|add_tag|fn|
 ticketry-work-management|adopt|fn|
 ticketry-work-management|agent_models|fn|
 ticketry-work-management|append_description|fn|
+ticketry-work-management|append_run_worktree_merge|fn|
 ticketry-work-management|apply_generated_input_policy|fn|
 ticketry-work-management|archive_work_item|fn|
 ticketry-work-management|begin_write|fn|
@@ -1067,6 +1083,7 @@ ticketry-work-management|ensure_adopted|fn|
 ticketry-work-management|goals_for_sprint|fn|
 ticketry-work-management|import|fn|
 ticketry-work-management|install_launch_binding_entry_skill_schema|fn|
+ticketry-work-management|install_launch_binding_pipeline_schema|fn|
 ticketry-work-management|install_launch_binding_profile_schema|fn|
 ticketry-work-management|install_launch_binding_stage_skills_schema|fn|
 ticketry-work-management|install_module_link_test_schema|fn|cfg (feature = "test-support")
@@ -1091,6 +1108,7 @@ ticketry-work-management|list_attachments|fn|
 ticketry-work-management|list_blockers|fn|
 ticketry-work-management|load_by_identity|fn|
 ticketry-work-management|locate_legacy_module_links|fn|
+ticketry-work-management|lock_pipeline_work_item|fn|
 ticketry-work-management|mark_delivered|fn|
 ticketry-work-management|module_links_owned_tables|fn|
 ticketry-work-management|modules|fn|
@@ -1178,6 +1196,9 @@ ticketry-workspace-runtime|RepositoryCommandResult|struct|
 ticketry-workspace-runtime|RepositoryLocks|struct|
 ticketry-workspace-runtime|ResourceIdentity|struct|
 ticketry-workspace-runtime|RunOptions|struct|
+ticketry-workspace-runtime|RunWorktreeCreateResult|struct|
+ticketry-workspace-runtime|RunWorktreeIntegrationResult|struct|
+ticketry-workspace-runtime|RunWorktreeIntegrationService|struct|
 ticketry-workspace-runtime|SHIP_RECORD_LEDGER_TABLE|const|
 ticketry-workspace-runtime|SHIP_RECORD_MIGRATION_ID|const|
 ticketry-workspace-runtime|STAGING_PREFIX|const|
@@ -1187,6 +1208,7 @@ ticketry-workspace-runtime|ShipRecordReadScope|struct|
 ticketry-workspace-runtime|Slice4Readiness|struct|
 ticketry-workspace-runtime|SourceClassification|enum|
 ticketry-workspace-runtime|VERSION|const|
+ticketry-workspace-runtime|VerifiedRunWorktree|struct|
 ticketry-workspace-runtime|WorkItemClosureFailureView|struct|
 ticketry-workspace-runtime|WorkspaceHandoffError|struct|
 ticketry-workspace-runtime|WorkspaceHandoffErrorCode|enum|
@@ -1243,6 +1265,7 @@ ticketry-workspace-runtime|register_workspace_worktree_graphql|fn|
 ticketry-workspace-runtime|register_worktree_changes_graphql|fn|
 ticketry-workspace-runtime|register_worktree_persistence_graphql|fn|
 ticketry-workspace-runtime|register_worktree_status_graphql|fn|
+ticketry-workspace-runtime|resolve_launch_worktree_owner|fn|
 ticketry-workspace-runtime|resolve_worktree_owner|fn|
 ticketry-workspace-runtime|staging_file_name|fn|
 ticketry-workspace-runtime|validate_schema|fn|

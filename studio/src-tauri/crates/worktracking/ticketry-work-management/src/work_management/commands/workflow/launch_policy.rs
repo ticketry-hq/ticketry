@@ -39,6 +39,7 @@ pub struct PatchLaunchBinding {
     pub prompt: PatchValue<String>,
     pub required_skills: PatchValue<Vec<String>>,
     pub stage_skills: PatchValue<Vec<String>>,
+    pub pipeline: PatchValue<serde_json::Value>,
     pub profile: PatchValue<String>,
     pub model_id: PatchValue<String>,
     pub reasoning_id: PatchValue<String>,
@@ -62,7 +63,8 @@ pub async fn patch_launch_binding(
     // Automation flags alone describe no binding. When they were their own
     // mutations they failed loudly against a state that had none; keep that
     // rather than letting a toggle conjure an unconfigured row.
-    let describes_a_binding = !matches!(input.prompt, PatchValue::Unset)
+    let describes_a_binding = !input.pipeline.is_unset()
+        || !matches!(input.prompt, PatchValue::Unset)
         || !matches!(input.required_skills, PatchValue::Unset)
         || !matches!(input.stage_skills, PatchValue::Unset)
         || !matches!(input.profile, PatchValue::Unset)
@@ -145,6 +147,19 @@ pub async fn patch_launch_binding(
         reasoning_patch,
         current.as_ref().and_then(|row| row.reasoning_id.clone()),
     );
+    let pipeline = match input.pipeline {
+        PatchValue::Unset => current.as_ref().and_then(|row| row.pipeline.clone()),
+        PatchValue::Null => None,
+        PatchValue::Value(value) => {
+            super::pipeline_validation::validate(&transaction, &type_id, &state_id, value).await?
+        }
+    };
+    if pipeline.is_some() && prompt.is_empty() {
+        return Err(CommandError::field(
+            "pipeline",
+            "Pipeline binding requires a stage prompt.",
+        ));
+    }
     let auto_start = required_value(
         input.auto_start,
         current.as_ref().map(|row| row.auto_start),
@@ -179,6 +194,7 @@ pub async fn patch_launch_binding(
         if row.prompt == prompt
             && row.required_skills == serde_json::json!(required_skills)
             && row.stage_skills == serde_json::json!(stage_skills)
+            && row.pipeline == pipeline
             && row.profile == profile
             && row.model_id == model_id
             && row.reasoning_id == reasoning_id
@@ -197,6 +213,7 @@ pub async fn patch_launch_binding(
             active.prompt = Set(prompt);
             active.required_skills = Set(serde_json::json!(required_skills));
             active.stage_skills = Set(serde_json::json!(stage_skills));
+            active.pipeline = Set(pipeline);
             active.profile = Set(profile);
             active.model_id = Set(model_id);
             active.reasoning_id = Set(reasoning_id);
@@ -213,6 +230,7 @@ pub async fn patch_launch_binding(
                 prompt: Set(prompt),
                 required_skills: Set(serde_json::json!(required_skills)),
                 stage_skills: Set(serde_json::json!(stage_skills)),
+                pipeline: Set(pipeline),
                 profile: Set(profile),
                 model_id: Set(model_id),
                 reasoning_id: Set(reasoning_id),

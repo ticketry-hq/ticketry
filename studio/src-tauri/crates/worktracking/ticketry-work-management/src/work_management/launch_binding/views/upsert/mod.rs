@@ -7,7 +7,9 @@ use seaography::{
 
 use crate::work_management::{
     commands::workflow,
-    graphql::{self, GraphqlPatchBool, GraphqlPatchString, GraphqlPatchStringList},
+    graphql::{
+        self, GraphqlPatchBool, GraphqlPatchJson, GraphqlPatchString, GraphqlPatchStringList,
+    },
 };
 use ticketry_entities::launch_binding;
 
@@ -23,6 +25,7 @@ impl UpsertIssueTypeLaunchBinding {
         prompt: GraphqlPatchString,
         required_skills: GraphqlPatchStringList,
         stage_skills: GraphqlPatchStringList,
+        pipeline: GraphqlPatchJson,
         profile: GraphqlPatchString,
         model_id: GraphqlPatchString,
         reasoning_id: GraphqlPatchString,
@@ -39,6 +42,7 @@ impl UpsertIssueTypeLaunchBinding {
                 prompt: prompt.0,
                 required_skills: required_skills.0.map(|value| value.0),
                 stage_skills: stage_skills.0.map(|value| value.0),
+                pipeline: pipeline.0,
                 profile: profile.0,
                 model_id: model_id.0,
                 reasoning_id: reasoning_id.0,

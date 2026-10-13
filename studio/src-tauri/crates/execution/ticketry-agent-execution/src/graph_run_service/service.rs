@@ -1,3 +1,4 @@
+use super::pipeline::{pin_child_state, shell_first};
 use chrono::Utc;
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
@@ -28,8 +29,8 @@ pub(crate) fn set_production_mutations_open(open: bool) {
     PRODUCTION_MUTATIONS_OPEN.store(open, Ordering::Release);
 }
 
-use super::edition_mode::press_mode;
 use super::claim::{serial_frontier_pending, CampaignClaim, ClaimGeneration, ClaimSelection};
+use super::edition_mode::press_mode;
 use super::legacy_stage_skills;
 use super::taken_child::taken_by_another_launch;
 use super::{
@@ -67,6 +68,7 @@ struct GraphRunPolicySnapshot<'a> {
     stage_skills: &'a [String],
     module_id: &'a str,
     module_link_path: Option<&'a str>,
+    pipeline: Option<&'a ticketry_work_management::StagePipelineDefinition>,
 }
 
 #[derive(Deserialize)]
@@ -85,6 +87,8 @@ struct StoredGraphRunPolicy {
     module_id: String,
     #[serde(default)]
     module_link_path: Option<String>,
+    #[serde(default)]
+    pipeline: Option<ticketry_work_management::StagePipelineDefinition>,
 }
 
 impl GraphRunService {
@@ -257,6 +261,7 @@ impl GraphRunService {
             stage_skills: &decision.stage_skills,
             module_id: &decision.module_link.module_id,
             module_link_path: decision.module_link.path.as_deref(),
+            pipeline: decision.pipeline.as_ref(),
         })
         .map_err(|error| {
             GraphRunServiceError::new(
@@ -273,9 +278,37 @@ impl GraphRunService {
             .into_iter()
             .map(|facts| compact(&facts.child.id))
             .collect::<Vec<_>>();
+        let isolated = super::placement::isolated_children(
+            &self.database,
+            &root_id,
+            mode,
+            &initial_facts,
+            &selected,
+        )
+        .await?;
+        let mut dirty_base_task_ids = Vec::new();
         let mut launched = Vec::with_capacity(selected.len());
         for child_id in selected {
+            // A later selected child may have been taken while an earlier launch
+            // was executing. Do not create a checkout for already-live work.
+            if crate::execution::graph::has_live_work(&self.database, &child_id, None).await? {
+                continue;
+            }
             let identity = ClaimGeneration::next(&self.database, &root_id, &child_id).await?;
+            if (isolated
+                || super::placement::resumes_run_checkout(&self.database, mode, &child_id).await?)
+                && super::placement::place(
+                    &self.database,
+                    &self.policy,
+                    &child_id,
+                    &identity.claim_id,
+                    &decision.provider,
+                    decision.module_link.path.as_deref(),
+                )
+                .await?
+            {
+                dirty_base_task_ids.push(child_id.clone());
+            }
             let claim = CampaignClaim {
                 root_id: &root_id,
                 child_id: &child_id,
@@ -285,6 +318,18 @@ impl GraphRunService {
                 identity: identity.clone(),
                 selection: ClaimSelection::Manual,
             };
+            let mut child_decision = decision.clone();
+            child_decision.task_id = child_id.clone();
+            child_decision.decision_id = identity.request_id.clone();
+            child_decision.idempotency_key = identity.request_id.clone();
+            pin_child_state(&self.database, &mut child_decision).await?;
+            ticketry_work_management::append_run_worktree_merge(
+                &self.database,
+                &mut child_decision,
+            )
+            .await?;
+            super::pipeline::ensure_admission(&self.database, &child_decision).await?;
+            let workflow_prompt = crate::stage_pipeline::service::first_prompt(&child_decision);
             let prompt = compose_task_prompt(
                 &self.database,
                 TaskPromptSource {
@@ -292,7 +337,7 @@ impl GraphRunService {
                     module_id: &module_id,
                     local_module_folder: decision.module_link.path.as_deref().unwrap_or_default(),
                     state_name: None,
-                    workflow_prompt: &decision.prompt,
+                    workflow_prompt: &workflow_prompt,
                     stage_skills: &decision.stage_skills,
                     additional_user_input: None,
                     design_directory: None,
@@ -305,12 +350,14 @@ impl GraphRunService {
             let accepted = ticketry_diagnostics::requested_by(
                 ticketry_diagnostics::LaunchSurface::DependencyGraph,
                 async {
+                    let mut launch_request =
+                        terminal_request(&decision, &identity, &child_id, &module_id, prompt);
+                    if shell_first(&child_decision) {
+                        launch_request.prompt = None;
+                    }
                     let accepted = match self
                         .terminal_launch
-                        .prepare_with_participant(
-                            terminal_request(&decision, &identity, &child_id, &module_id, prompt),
-                            &claim,
-                        )
+                        .prepare_with_participant(launch_request, &claim)
                         .await
                     {
                         Ok(accepted) => accepted,
@@ -337,7 +384,21 @@ impl GraphRunService {
                         agent_run_id: accepted.agent_run_id.clone(),
                         provider: decision.provider.clone(),
                     };
+                    let pipeline_run_id = super::pipeline::adopt_pipeline(
+                        &self.database,
+                        &self.terminal_launch,
+                        &child_decision,
+                        &accepted.agent_run_id,
+                    )
+                    .await?;
                     let _ = self.terminal_launch.execute_accepted(accepted).await;
+                    super::pipeline::start_shell_first(
+                        &self.database,
+                        &self.terminal_launch,
+                        &child_decision,
+                        pipeline_run_id,
+                    )
+                    .await?;
                     Ok::<Option<LaunchedChild>, GraphRunServiceError>(Some(launched))
                 },
             )
@@ -350,6 +411,7 @@ impl GraphRunService {
             .await?
             .unwrap_or(graph_run);
         Ok(GraphRunResult {
+            dirty_base_task_ids,
             graph_run,
             launched,
         })
@@ -409,14 +471,35 @@ impl GraphRunService {
             && frontier_pending
             && facts
                 .iter()
-                .any(|facts| facts.child.is_satisfied() && facts.has_live_work);
+                .any(|facts| facts.child.workflow_is_satisfied() && facts.has_live_work);
         let selected = automatic_candidates(&facts, mode, frontier_pending)
             .into_iter()
             .map(|facts| compact(&facts.child.id))
             .collect::<Vec<_>>();
+        let isolated =
+            super::placement::isolated_children(&self.database, &root_id, mode, &facts, &selected)
+                .await?;
         let mut launched = Vec::with_capacity(selected.len());
         for child_id in selected {
+            // A later selected child may have been taken while an earlier launch
+            // was executing. Do not create a checkout for already-live work.
+            if crate::execution::graph::has_live_work(&self.database, &child_id, None).await? {
+                continue;
+            }
             let identity = ClaimGeneration::next(&self.database, &root_id, &child_id).await?;
+            if isolated
+                || super::placement::resumes_run_checkout(&self.database, mode, &child_id).await?
+            {
+                super::placement::place(
+                    &self.database,
+                    &self.policy,
+                    &child_id,
+                    &identity.claim_id,
+                    &policy.agent,
+                    policy.module_link_path.as_deref(),
+                )
+                .await?;
+            }
             let claim = CampaignClaim {
                 root_id: &root_id,
                 child_id: &child_id,
@@ -426,6 +509,40 @@ impl GraphRunService {
                 identity: identity.clone(),
                 selection: ClaimSelection::Automatic,
             };
+            let mut child_decision = LaunchPolicyDecision {
+                version: 4,
+                decision_id: identity.request_id.clone(),
+                policy_identity: policy.policy_identity.clone(),
+                policy_version: 0,
+                caller_scope: CallerScope::Subtree,
+                idempotency_key: identity.request_id.clone(),
+                handoff: false,
+                task_id: child_id.clone(),
+                project_id: graph.project_id.clone(),
+                issue_type_id: String::new(),
+                state_id: String::new(),
+                state_name: None,
+                prompt: policy.prompt.clone(),
+                required_skills: policy.required_skills.clone(),
+                stage_skills: stage_skills.clone(),
+                provider: policy.agent.clone(),
+                profile: policy.profile.clone(),
+                model: policy.model.clone(),
+                reasoning: policy.reasoning.clone(),
+                module_link: ticketry_work_management::ModuleLinkInput {
+                    module_id: policy.module_id.clone(),
+                    path: policy.module_link_path.clone(),
+                },
+                pipeline: policy.pipeline.clone(),
+            };
+            pin_child_state(&self.database, &mut child_decision).await?;
+            ticketry_work_management::append_run_worktree_merge(
+                &self.database,
+                &mut child_decision,
+            )
+            .await?;
+            super::pipeline::ensure_admission(&self.database, &child_decision).await?;
+            let workflow_prompt = crate::stage_pipeline::service::first_prompt(&child_decision);
             let prompt = compose_task_prompt(
                 &self.database,
                 TaskPromptSource {
@@ -433,7 +550,7 @@ impl GraphRunService {
                     module_id: &policy.module_id,
                     local_module_folder: policy.module_link_path.as_deref().unwrap_or_default(),
                     state_name: None,
-                    workflow_prompt: &policy.prompt,
+                    workflow_prompt: &workflow_prompt,
                     stage_skills: &stage_skills,
                     additional_user_input: None,
                     design_directory: None,
@@ -444,26 +561,41 @@ impl GraphRunService {
             let launched_child = ticketry_diagnostics::requested_by(
                 ticketry_diagnostics::LaunchSurface::DependencyGraph,
                 async {
+                    let mut launch_request = stored_terminal_request(
+                        &policy,
+                        &identity,
+                        &child_id,
+                        &graph.project_id,
+                        prompt,
+                        &stage_skills,
+                    );
+                    if shell_first(&child_decision) {
+                        launch_request.prompt = None;
+                    }
                     let accepted = self
                         .terminal_launch
-                        .prepare_with_participant(
-                            stored_terminal_request(
-                                &policy,
-                                &identity,
-                                &child_id,
-                                &graph.project_id,
-                                prompt,
-                                &stage_skills,
-                            ),
-                            &claim,
-                        )
+                        .prepare_with_participant(launch_request, &claim)
                         .await?;
                     let launched = LaunchedChild {
                         task_id: child_id.clone(),
                         agent_run_id: accepted.agent_run_id.clone(),
                         provider: policy.agent.clone(),
                     };
+                    let pipeline_run_id = super::pipeline::adopt_pipeline(
+                        &self.database,
+                        &self.terminal_launch,
+                        &child_decision,
+                        &accepted.agent_run_id,
+                    )
+                    .await?;
                     let _ = self.terminal_launch.execute_accepted(accepted).await;
+                    super::pipeline::start_shell_first(
+                        &self.database,
+                        &self.terminal_launch,
+                        &child_decision,
+                        pipeline_run_id,
+                    )
+                    .await?;
                     Ok::<LaunchedChild, GraphRunServiceError>(launched)
                 },
             )
@@ -694,7 +826,7 @@ fn parse_mode(value: &str) -> Option<ExecutionMode> {
     }
 }
 
-fn compact(value: &str) -> String {
+pub(super) fn compact(value: &str) -> String {
     uuid::Uuid::parse_str(value)
         .map(|value| value.simple().to_string())
         .unwrap_or_else(|_| value.to_owned())

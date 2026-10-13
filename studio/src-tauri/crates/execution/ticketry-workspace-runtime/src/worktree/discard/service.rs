@@ -45,7 +45,7 @@ const DISCARD_LEASE_SECONDS: i64 = 120;
 
 #[derive(Clone)]
 pub struct WorktreeDiscardService {
-    executor: DiscardExecutor,
+    pub(super) executor: DiscardExecutor,
     status: WorktreeStatusService,
 }
 
@@ -241,8 +241,9 @@ fn lease_owner() -> String {
     format!("worktree-discard-{}", uuid::Uuid::new_v4().simple())
 }
 
-fn failure(code: &str, message: &str) -> WorktreeDiscardError {
+pub(super) fn failure(code: &str, message: &str) -> WorktreeDiscardError {
     let code = match code {
+        "worktree_live_agent" => WorktreeDiscardErrorCode::LiveAgent,
         "worktree_git_failed" => WorktreeDiscardErrorCode::GitFailed,
         "worktree_git_unavailable" => WorktreeDiscardErrorCode::GitUnavailable,
         code if code.contains("storage") => WorktreeDiscardErrorCode::Storage,

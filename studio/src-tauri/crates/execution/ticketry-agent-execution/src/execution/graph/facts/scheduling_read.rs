@@ -1,15 +1,15 @@
 use std::collections::{HashMap, HashSet};
 
-use sea_orm::{ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter};
+use sea_orm::{ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter, QuerySelect};
 
 use crate::execution::graph::{ChildSchedulingFacts, GraphAccess, GraphFactsError, WorkItemFact};
 use ticketry_entities::{
-    launch_claim, {issue, issue_blocker},
+    launch_claim, worktree, {issue, issue_blocker},
 };
 
 use super::{
     liveness::live_work_item_ids,
-    root_scope::scoped_root,
+    root_scope::scoped_scheduling_root,
     work_item_facts::{missing_fact, states_by_id, work_item_fact},
 };
 
@@ -19,7 +19,7 @@ pub async fn scheduling_facts(
     access: &GraphAccess,
     exclude_agent_run_id: Option<&str>,
 ) -> Result<Vec<ChildSchedulingFacts>, GraphFactsError> {
-    let (_, children) = scoped_root(database, root_id, access).await?;
+    let (_, children) = scoped_scheduling_root(database, root_id, access).await?;
     let child_ids = children
         .iter()
         .map(|child| child.id.clone())
@@ -45,9 +45,25 @@ pub async fn scheduling_facts(
     let mut all_rows = children.clone();
     all_rows.extend(blocker_rows.iter().cloned());
     let states = states_by_id(database, &all_rows).await?;
+    let unintegrated_run_worktrees = worktree::Entity::find()
+        .select_only()
+        .column(worktree::Column::TaskId)
+        .filter(worktree::Column::TaskId.is_in(all_rows.iter().map(|row| row.id.clone())))
+        .filter(worktree::Column::Ephemeral.eq(true))
+        .filter(worktree::Column::Status.ne("integrated"))
+        .into_tuple::<String>()
+        .all(database)
+        .await?
+        .into_iter()
+        .collect::<HashSet<_>>();
     let blocker_facts = blocker_rows
         .into_iter()
-        .map(|row| (row.id.clone(), work_item_fact(row, &states)))
+        .map(|row| {
+            (
+                row.id.clone(),
+                work_item_fact(row, &states, &unintegrated_run_worktrees),
+            )
+        })
         .collect::<HashMap<_, _>>();
     let mut blockers_by_child = blockers_by_child(edges, &blocker_facts);
 
@@ -65,7 +81,7 @@ pub async fn scheduling_facts(
         .map(|child| {
             let child_id = child.id.clone();
             ChildSchedulingFacts {
-                child: work_item_fact(child, &states),
+                child: work_item_fact(child, &states, &unintegrated_run_worktrees),
                 blockers: blockers_by_child.remove(&child_id).unwrap_or_default(),
                 has_campaign_claim: claimed.contains(&child_id),
                 has_live_work: live.contains(&child_id),

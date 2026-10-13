@@ -17,6 +17,35 @@ impl LaunchPolicyResolver {
         Self { database }
     }
 
+    /// Record a claim-time subtree refusal under the concrete child identity.
+    pub async fn record_subtree_rejection(
+        &self,
+        child_id: &str,
+        claim_id: &str,
+        error: &LaunchPolicyError,
+    ) -> Result<(), LaunchPolicyError> {
+        super::rejections::record(
+            &self.database,
+            CallerScope::Subtree.as_str(),
+            &format!("child:{}:{claim_id}", super::rows::compact_uuid(child_id)),
+            error,
+        )
+        .await
+    }
+
+    pub async fn clear_subtree_rejection(
+        &self,
+        child_id: &str,
+        claim_id: &str,
+    ) -> Result<(), LaunchPolicyError> {
+        super::rejections::clear(
+            &self.database,
+            CallerScope::Subtree.as_str(),
+            &format!("child:{}:{claim_id}", super::rows::compact_uuid(child_id)),
+        )
+        .await
+    }
+
     /// Resolves one launch policy request.
     ///
     /// A refusal is traced here: no launch follows it, so this is the only
@@ -126,7 +155,21 @@ impl LaunchPolicyResolver {
             .resolve(&task)
             .await?;
 
-        Ok(LaunchPolicyDecision {
+        let pipeline_enabled =
+            ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines)
+                && request.provider_override.is_none();
+        let pipeline = if pipeline_enabled {
+            binding
+                .pipeline
+                .clone()
+                .map(serde_json::from_value::<crate::StagePipelineDefinition>)
+                .transpose()
+                .map_err(|error| rejected("invalid_pipeline", error.to_string()))?
+                .filter(|pipeline| !pipeline.steps.is_empty())
+        } else {
+            None
+        };
+        let mut decision = LaunchPolicyDecision {
             version: DECISION_VERSION,
             decision_id: uuid::Uuid::new_v4().simple().to_string(),
             policy_identity: format!("launch-binding:{}", binding.id),
@@ -143,11 +186,16 @@ impl LaunchPolicyResolver {
             required_skills,
             stage_skills,
             provider: selection.provider,
+            pipeline,
             profile: selection.profile,
             model: selection.model,
             reasoning: selection.reasoning,
             module_link,
-        })
+        };
+        if pipeline_enabled {
+            super::pipeline::append_run_worktree_merge(&self.database, &mut decision).await?;
+        }
+        Ok(decision)
     }
 }
 

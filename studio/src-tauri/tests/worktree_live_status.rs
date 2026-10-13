@@ -30,6 +30,7 @@ const STATUS_QUERY: &str = r#"query($taskId: String!) {
     is_shared
     branch
     base_branch
+    base_commit
     path
     state
     clean
@@ -521,3 +522,9 @@ async fn concurrent_reads_of_one_repository_agree_and_do_not_block_another() {
     assert_eq!(parent["clean"], child["clean"]);
     assert_eq!(unlinked["kind"], "no_repo");
 }
+
+#[path = "worktree_live_status/nearest_owner.rs"]
+mod nearest_owner;
+
+#[path = "worktree_live_status/status_contract.rs"]
+mod status_contract;

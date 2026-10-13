@@ -4,11 +4,12 @@
  *
  * The case list is fixed data per edition, not a runtime flag: an edition can
  * only be tested with the cases its build ships. Only core ships the parallel
- * **Run subtree** control; crash and quit recovery runs in both editions.
+ * **Run subtree** control and Merge integration; Pocock proves their absence.
+ * Crash and quit recovery runs in both editions.
  */
 export const SUBTREE_CASES = Object.freeze({
-  pocock: Object.freeze(["serial", "recovery"]),
-  core: Object.freeze(["serial", "parallel", "recovery"]),
+  pocock: Object.freeze(["serial", "recovery", "parallel-absent"]),
+  core: Object.freeze(["serial", "parallel", "recovery", "parallel-merge-held"]),
 });
 
 export function casesForEdition(edition) {

@@ -13,6 +13,7 @@ seaography.workspace = true
 schemars = "=1.2.1"
 seaolim.workspace = true
 ticketry-settings.workspace = true
+ticketry-tool-discovery.workspace = true
 ticketry-provider.workspace = true
 serde.workspace = true
 serde_json.workspace = true

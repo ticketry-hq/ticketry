@@ -110,6 +110,8 @@ const GENERATED_PRODUCT_QUERIES = [
   "agentTerminalSessions",
   "designDocuments",
   "graphRuns",
+  "stagePipelineRuns",
+  "stagePipelineStepAttempts",
   "moduleLinks",
   "worktrackerAgentmodel",
   "worktrackerAgentmodelreasoninglevel",

@@ -55,6 +55,16 @@ index idx_design_documents_task on design_documents
 CREATE INDEX "idx_design_documents_task" ON "design_documents" ("task_id")
 index launched_tasks_root_id_6a1cc208 on launched_tasks
 CREATE INDEX "launched_tasks_root_id_6a1cc208" ON "launched_tasks" ("root_id")
+index merge_turns_fifo on merge_turns
+CREATE INDEX merge_turns_fifo ON merge_turns(module_id,requested_at,id)
+index merge_turns_module_holder on merge_turns
+CREATE UNIQUE INDEX merge_turns_module_holder ON merge_turns(module_id) WHERE status='holding'
+index stage_pipeline_runs_active_issue on stage_pipeline_runs
+CREATE UNIQUE INDEX stage_pipeline_runs_active_issue ON stage_pipeline_runs(issue_id) WHERE status IN ('running','held')
+index stage_pipeline_runs_issue on stage_pipeline_runs
+CREATE INDEX stage_pipeline_runs_issue ON stage_pipeline_runs(issue_id,status)
+index stage_pipeline_step_attempts_current on stage_pipeline_step_attempts
+CREATE INDEX stage_pipeline_step_attempts_current ON stage_pipeline_step_attempts(pipeline_run_id,step_index,created_at,id)
 index uniq_auto_attempt_transition_root on automation_attempts
 CREATE UNIQUE INDEX "uniq_auto_attempt_transition_root" ON "automation_attempts" ("transition_id") WHERE "retry_of_id" IS NULL
 index worktracker_agentmodel_provider_id_42583db8 on worktracker_agentmodel
@@ -248,6 +258,37 @@ table launch_policy_effects on launch_policy_effects
 CREATE TABLE "launch_policy_effects" ("decision_id" varchar(32) NOT NULL PRIMARY KEY, "caller_scope" varchar(32) NOT NULL, "idempotency_key" varchar(255) NOT NULL, "result" text NULL CHECK ((JSON_VALID("result") OR "result" IS NULL)), "created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, CONSTRAINT "uniq_launch_policy_effect_identity" UNIQUE ("caller_scope", "idempotency_key"))
 table launched_tasks on launched_tasks
 CREATE TABLE "launched_tasks" ("task_id" char(32) NOT NULL PRIMARY KEY REFERENCES "worktracker_issue" ("id") DEFERRABLE INITIALLY DEFERRED, "agent_run_id" varchar(255) NOT NULL, "launched_at" datetime NOT NULL, "root_id" char(32) NOT NULL REFERENCES "worktracker_issue" ("id") DEFERRABLE INITIALLY DEFERRED)
+table merge_turns on merge_turns
+CREATE TABLE merge_turns (
+ id TEXT PRIMARY KEY NOT NULL, module_id TEXT NOT NULL, issue_id TEXT NOT NULL,
+ worktree_id TEXT NOT NULL, agent_run_id TEXT NOT NULL,
+ step_attempt_id TEXT UNIQUE NOT NULL REFERENCES stage_pipeline_step_attempts(id) ON DELETE CASCADE,
+ requested_at TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('waiting','holding')),
+ acquired_at TEXT NULL, lease_expires_at TEXT NULL,
+ CHECK ((status='waiting' AND acquired_at IS NULL AND lease_expires_at IS NULL) OR
+        (status='holding' AND acquired_at IS NOT NULL AND lease_expires_at IS NOT NULL))
+)
+table stage_pipeline_runs on stage_pipeline_runs
+CREATE TABLE stage_pipeline_runs (
+ id TEXT PRIMARY KEY NOT NULL, decision_id TEXT UNIQUE NOT NULL,
+ issue_id TEXT NOT NULL, issue_type_id TEXT NOT NULL, state_id TEXT NOT NULL,
+ workflow_revision INTEGER NOT NULL, agent_run_id TEXT NULL, worktree_id TEXT NULL,
+ checkout_path TEXT NOT NULL, launch_configuration TEXT NOT NULL CHECK(json_valid(launch_configuration)),
+ pipeline_snapshot TEXT NOT NULL CHECK(json_valid(pipeline_snapshot)), status TEXT NOT NULL,
+ current_step_index INTEGER NOT NULL DEFAULT 0, held_reason TEXT NULL,
+ created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+)
+table stage_pipeline_step_attempts on stage_pipeline_step_attempts
+CREATE TABLE "stage_pipeline_step_attempts" (
+ id TEXT PRIMARY KEY NOT NULL, pipeline_run_id TEXT NOT NULL REFERENCES stage_pipeline_runs(id) ON DELETE CASCADE,
+ step_id TEXT NOT NULL, step_index INTEGER NOT NULL, attempt_number INTEGER NOT NULL CHECK(attempt_number BETWEEN 1 AND 3),
+ step_kind TEXT NOT NULL CHECK(step_kind IN ('agent','shell','merge')), purpose TEXT NOT NULL,
+ status TEXT NOT NULL, agent_run_id TEXT NULL, delivery_marker TEXT NULL, exit_code INTEGER NULL,
+ full_log_path TEXT NULL, agent_summary TEXT NULL, output TEXT NULL, failure_reason TEXT NULL,
+ created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+ merge_phase TEXT NULL CHECK(merge_phase IN ('waiting_for_turn','blocked_on_base','rebasing','verifying','checking','integrating','integrated')),
+ requested_at TEXT NULL, base_tip TEXT NULL, integrated_range TEXT NULL
+)
 table terminal_launch_requests on terminal_launch_requests
 CREATE TABLE "terminal_launch_requests" ("effect_id" varchar(64) NOT NULL PRIMARY KEY, "agent_run_id" varchar(255) NOT NULL UNIQUE, "issue_id" varchar(64) NOT NULL, "project_id" varchar(64) NOT NULL, "module_id" varchar(64) NOT NULL, "task_id" varchar(64) NOT NULL, "scope" varchar(32) NOT NULL, "doc_rel_path" varchar NULL, "command" text NOT NULL, "working_directory" varchar NOT NULL, "environment" text NOT NULL CHECK ((JSON_VALID("environment") OR "environment" IS NULL)), "columns" integer unsigned NOT NULL CHECK ("columns" >= 0), "rows" integer unsigned NOT NULL CHECK ("rows" >= 0), "created_at" varchar NOT NULL, "agent" varchar(64) NULL)
 table ticketry_codex_5_6_catalog_migration on ticketry_codex_5_6_catalog_migration
@@ -266,6 +307,8 @@ table ticketry_codex_spark_catalog_migration on ticketry_codex_spark_catalog_mig
 CREATE TABLE ticketry_codex_spark_catalog_migration (singleton INTEGER PRIMARY KEY CHECK (singleton = 1), version INTEGER NOT NULL CHECK (version = 1), migration_id TEXT NOT NULL, source_commit TEXT NOT NULL, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)
 table ticketry_launch_binding_entry_skill_migration on ticketry_launch_binding_entry_skill_migration
 CREATE TABLE ticketry_launch_binding_entry_skill_migration (singleton INTEGER PRIMARY KEY CHECK (singleton = 1), version INTEGER NOT NULL CHECK (version = 1), migration_id TEXT NOT NULL, source_commit TEXT NOT NULL, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)
+table ticketry_launch_binding_pipeline_migration on ticketry_launch_binding_pipeline_migration
+CREATE TABLE ticketry_launch_binding_pipeline_migration (singleton INTEGER PRIMARY KEY CHECK (singleton = 1), version INTEGER NOT NULL CHECK (version = 1), migration_id TEXT NOT NULL)
 table ticketry_launch_binding_profile_migration on ticketry_launch_binding_profile_migration
 CREATE TABLE ticketry_launch_binding_profile_migration (singleton INTEGER PRIMARY KEY CHECK (singleton = 1), version INTEGER NOT NULL CHECK (version = 1), migration_id TEXT NOT NULL)
 table ticketry_launch_binding_stage_skills_migration on ticketry_launch_binding_stage_skills_migration
@@ -329,6 +372,8 @@ CREATE TABLE ticketry_sprint_rank_migration (
                 version INTEGER NOT NULL CHECK (version=1),
                 migration_id TEXT NOT NULL
              )
+table ticketry_stage_pipeline_migrations on ticketry_stage_pipeline_migrations
+CREATE TABLE ticketry_stage_pipeline_migrations (migration_id TEXT PRIMARY KEY NOT NULL)
 table ticketry_work_item_tags_migration on ticketry_work_item_tags_migration
 CREATE TABLE ticketry_work_item_tags_migration (
                 singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
@@ -375,7 +420,7 @@ CREATE TABLE worktracker_label (
                 color varchar(32) NOT NULL DEFAULT ''
              )
 table worktracker_launchbinding on worktracker_launchbinding
-CREATE TABLE "worktracker_launchbinding" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "prompt" text NOT NULL, "created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "issue_type_id" char(32) NOT NULL REFERENCES "worktracker_issuetype" ("id") DEFERRABLE INITIALLY DEFERRED, "state_id" char(32) NOT NULL REFERENCES "worktracker_state" ("id") DEFERRABLE INITIALLY DEFERRED, "auto_start" bool NOT NULL, "subtree_run_enabled" bool NOT NULL, "required_skills" text NOT NULL CHECK ((JSON_VALID("required_skills") OR "required_skills" IS NULL)), "model_id" char(32) NULL REFERENCES "worktracker_agentmodel" ("id") DEFERRABLE INITIALLY DEFERRED, "reasoning_id" char(32) NULL REFERENCES "worktracker_reasoninglevel" ("id") DEFERRABLE INITIALLY DEFERRED, profile varchar(255) NULL, stage_skills text NOT NULL DEFAULT '[]' CHECK (json_valid(stage_skills) AND json_type(stage_skills) = 'array'), CONSTRAINT "unique_launch_binding_type_state" UNIQUE ("issue_type_id", "state_id"))
+CREATE TABLE "worktracker_launchbinding" ("id" integer NOT NULL PRIMARY KEY AUTOINCREMENT, "prompt" text NOT NULL, "created_at" datetime NOT NULL, "updated_at" datetime NOT NULL, "issue_type_id" char(32) NOT NULL REFERENCES "worktracker_issuetype" ("id") DEFERRABLE INITIALLY DEFERRED, "state_id" char(32) NOT NULL REFERENCES "worktracker_state" ("id") DEFERRABLE INITIALLY DEFERRED, "auto_start" bool NOT NULL, "subtree_run_enabled" bool NOT NULL, "required_skills" text NOT NULL CHECK ((JSON_VALID("required_skills") OR "required_skills" IS NULL)), "model_id" char(32) NULL REFERENCES "worktracker_agentmodel" ("id") DEFERRABLE INITIALLY DEFERRED, "reasoning_id" char(32) NULL REFERENCES "worktracker_reasoninglevel" ("id") DEFERRABLE INITIALLY DEFERRED, profile varchar(255) NULL, stage_skills text NOT NULL DEFAULT '[]' CHECK (json_valid(stage_skills) AND json_type(stage_skills) = 'array'), pipeline text NULL CHECK (pipeline IS NULL OR (json_valid(pipeline) AND json_type(pipeline) = 'object')), CONSTRAINT "unique_launch_binding_type_state" UNIQUE ("issue_type_id", "state_id"))
 table worktracker_modulepresentation on worktracker_modulepresentation
 CREATE TABLE worktracker_modulepresentation (module_id varchar(32) NOT NULL PRIMARY KEY REFERENCES worktracker_issue(id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED, rank varchar(64) NOT NULL DEFAULT '', tab_hidden bool NOT NULL DEFAULT 0)
 table worktracker_project on worktracker_project

@@ -37,6 +37,7 @@ pub(crate) mod identity;
 mod naming;
 mod plan;
 mod probe;
+mod run_plan;
 mod service;
 mod settlement;
 
@@ -48,7 +49,7 @@ use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use ticketry_entities::worktree;
 
 pub use error::{WorktreeCreateError, WorktreeCreateErrorCode};
-pub use service::WorktreeCreateService;
+pub use service::{RunWorktreeCreateResult, WorktreeCreateService};
 
 /// The index row for a plan's owning Work Item, if one exists. One Work Item
 /// owns at most one checkout, so this is the whole membership question.

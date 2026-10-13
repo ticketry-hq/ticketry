@@ -219,7 +219,7 @@ async fn all_doors_share_one_complete_versioned_snapshot() {
             .resolve(request(scope, scope.as_str()))
             .await
             .unwrap();
-        assert_eq!(decision.version, 3);
+        assert_eq!(decision.version, 4);
         assert_eq!(decision.policy_identity, "launch-binding:1");
         assert_eq!(decision.policy_version, 17);
         assert_eq!(decision.state_name.as_deref(), Some("Implement"));
@@ -1029,4 +1029,120 @@ async fn a_handoff_request_changes_only_the_delivery_flag() {
     assert_eq!(continued.state_id, fresh.state_id);
     assert_eq!(continued.module_link, fresh.module_link);
     drop(directory);
+}
+
+#[tokio::test]
+async fn unintegrated_run_worktree_appends_merge_and_synthesizes_single_launch_snapshot_only_in_core(
+) {
+    use sea_orm::{ActiveModelTrait, Schema, Set};
+    use ticketry_entities::worktree;
+    use ticketry_work_management::StagePipelineStepKind;
+    let (directory, database, resolver) = fixture().await;
+    database
+        .execute(
+            &Schema::new(sea_orm::DbBackend::Sqlite).create_table_from_entity(worktree::Entity),
+        )
+        .await
+        .unwrap();
+    database.execute_unprepared(&format!("CREATE TABLE worktracker_issuetypetransition (id integer PRIMARY KEY, issue_type_id text, from_state_id text, to_state_id text, agent_allowed bool, handoff bool); INSERT INTO worktracker_issuetypetransition VALUES (1,'{TYPE}','{STATE}','40000000000000000000000000000001',1,0)")).await.unwrap();
+    worktree::ActiveModel {
+        id: Set("a0000000000000000000000000000000".to_owned()),
+        task_id: Set(TASK.to_owned()),
+        workspace_slug: Set(None),
+        project_id: Set(Some(PROJECT.to_owned())),
+        module_id: Set(Some(MODULE.to_owned())),
+        ticket_seq: Set(Some(2)),
+        repo_root: Set(directory.path().display().to_string()),
+        path: Set(directory.path().display().to_string()),
+        branch: Set("child".to_owned()),
+        base_branch: Set("main".to_owned()),
+        base_commit: Set("base-sha".to_owned()),
+        status: Set("active".to_owned()),
+        ephemeral: Set(true),
+        created_at: Set("2026-10-13T00:00:00Z".to_owned()),
+        updated_at: Set("2026-10-13T00:00:00Z".to_owned()),
+        pull_request_url: Set(None),
+    }
+    .insert(&database)
+    .await
+    .unwrap();
+    let decision = resolver
+        .resolve(request(CallerScope::Subtree, "merge-child"))
+        .await
+        .unwrap();
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+        assert!(decision.pipeline.is_none());
+        return;
+    }
+    let pipeline = decision.pipeline.unwrap();
+    assert_eq!(pipeline.steps.len(), 2);
+    assert_eq!(pipeline.steps[0].kind, StagePipelineStepKind::Agent);
+    assert_eq!(pipeline.steps[0].prompt.as_deref(), Some("Implement it."));
+    assert_eq!(pipeline.steps[1].kind, StagePipelineStepKind::Merge);
+    database
+        .execute_unprepared("DELETE FROM worktracker_issuetypetransition")
+        .await
+        .unwrap();
+    let no_successor = resolver
+        .resolve(request(CallerScope::Subtree, "no-successor"))
+        .await
+        .unwrap()
+        .pipeline
+        .unwrap();
+    assert_eq!(no_successor.steps.len(), 2);
+    assert_eq!(no_successor.steps[1].kind, StagePipelineStepKind::Merge);
+    assert!(no_successor.success_state_id.is_empty());
+    database.execute_unprepared(&format!("INSERT INTO worktracker_issuetypetransition VALUES (1,'{TYPE}','{STATE}','40000000000000000000000000000001',1,0),(2,'{TYPE}','{STATE}','40000000000000000000000000000002',1,0)")).await.unwrap();
+    let ambiguous = resolver
+        .resolve(request(CallerScope::Subtree, "ambiguous-successor"))
+        .await
+        .unwrap()
+        .pipeline
+        .unwrap();
+    assert_eq!(ambiguous.steps.len(), 2);
+    assert_eq!(ambiguous.steps[1].kind, StagePipelineStepKind::Merge);
+    assert!(ambiguous.success_state_id.is_empty());
+    database
+        .execute_unprepared("UPDATE worktrees SET status='integrated'")
+        .await
+        .unwrap();
+    assert!(resolver
+        .resolve(request(CallerScope::Subtree, "after-integration"))
+        .await
+        .unwrap()
+        .pipeline
+        .is_none());
+    database
+        .execute_unprepared("UPDATE worktrees SET status='active', ephemeral=0")
+        .await
+        .unwrap();
+    assert!(resolver
+        .resolve(request(CallerScope::Subtree, "pr-worktree"))
+        .await
+        .unwrap()
+        .pipeline
+        .is_none());
+}
+
+#[tokio::test]
+async fn pre_pipeline_version_three_decision_remains_readable_without_a_pipeline() {
+    let (_directory, database, resolver) = fixture().await;
+    let mut decision = resolver
+        .resolve(request(CallerScope::Subtree, "legacy-v3"))
+        .await
+        .unwrap();
+    decision.version = 3;
+    decision.pipeline = None;
+    let persisted = record(&database, &decision).await.unwrap();
+    database.execute_unprepared("UPDATE ticketry_launchpolicydecision SET decision_json=json_remove(decision_json, '$.pipeline') WHERE version=3").await.unwrap();
+    assert_eq!(persisted.version, 3);
+    assert!(persisted.pipeline.is_none());
+    assert!(pending(&database, 128)
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|row| row.decision_id == persisted.decision_id)
+        .unwrap()
+        .pipeline
+        .is_none());
 }

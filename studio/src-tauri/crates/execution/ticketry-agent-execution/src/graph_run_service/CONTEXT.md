@@ -52,7 +52,17 @@ children and preserves existing launch claims.
 
 **Satisfied issue**:
 A work item that is archived, in a completed or cancelled workflow group, or
-in the `Review` state.
+in the `Review` state, provided it owns no run worktree whose state is other
+than `integrated`. An unintegrated run worktree keeps its owner unsatisfied
+regardless of workflow state or archive status; this also holds serial frontiers
+and external blockers until integration. Finished workflow items await integration
+without being relaunched by a press.
+
+**Run worktree recovery**:
+A core parallel campaign resumes inherited trust for a child's existing,
+unintegrated run worktree even if it is now the only runnable child. A crash
+between journalled checkout creation and trust preparation therefore converges
+on the same checkout before launch rather than requiring new sibling competition.
 
 **Subtree reset**:
 A serialized deletion of one Graph Run and its launch claims. Reset does not

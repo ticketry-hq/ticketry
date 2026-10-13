@@ -365,12 +365,7 @@ pub(super) async fn in_progress(
     git: &GitPort,
     checkout: &Path,
 ) -> Result<bool, WorktreeChangesError> {
-    for head in [
-        "MERGE_HEAD",
-        "REBASE_HEAD",
-        "CHERRY_PICK_HEAD",
-        "REVERT_HEAD",
-    ] {
+    for head in ["MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD"] {
         if git
             .run(&["rev-parse", "--verify", "--quiet", head], checkout)
             .await?

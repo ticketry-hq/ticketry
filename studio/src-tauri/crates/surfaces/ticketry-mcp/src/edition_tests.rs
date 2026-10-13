@@ -45,7 +45,7 @@ const POCOCK_TOOLS: [&str; 33] = [
     "upsert_issue_type_workflow_launch_binding",
 ];
 
-const CORE_TOOLS: [&str; 36] = [
+const CORE_TOOLS: [&str; 38] = [
     "mcp_ping",
     "terminate_current_run",
     "add_issue_type_workflow_transition",
@@ -55,6 +55,7 @@ const CORE_TOOLS: [&str; 36] = [
     "append_task_description",
     "attach_file",
     "clear_issue_type_workflow_launch_binding",
+    "complete_pipeline_step",
     "create_review_finding",
     "create_sub_task",
     "create_task",
@@ -73,6 +74,7 @@ const CORE_TOOLS: [&str; 36] = [
     "remove_issue_type_workflow_transition",
     "rename_codex_thread",
     "reparent_tasks",
+    "retry_stage_pipeline_step",
     "run_now",
     "set_issue_type_workflow_auto_start",
     "set_issue_type_workflow_start_state",
@@ -220,5 +222,109 @@ async fn editions_without_sprint_planning_withhold_and_refuse_the_sprint_argumen
         .await;
     assert!(withheld["error"].is_object(), "{withheld:#}");
 
+    runtime.shutdown().await;
+}
+
+#[tokio::test]
+async fn complete_pipeline_step_is_core_only_and_requires_current_run_authority() {
+    let directory = tempfile::tempdir().unwrap();
+    prepare_projects(directory.path()).await;
+    let ownership = own(directory.path());
+    let runtime = start(directory.path(), &ownership).await;
+    runtime
+        .grant_for_test("run-valid", "valid", allowed_provider_operations(), false)
+        .await
+        .unwrap();
+    runtime
+        .grant_for_test("run-valid", "limited", ["list_projects".to_owned()], false)
+        .await
+        .unwrap();
+    let mut global = SocketClient::connect_global(runtime.socket_path()).await;
+    let tools = listed_tools(&mut global).await;
+    let enabled = ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines);
+    assert_eq!(names(&tools).contains(&"complete_pipeline_step"), enabled);
+    if !enabled {
+        let refused = global
+            .call(91, "complete_pipeline_step", json!({"success":true}))
+            .await;
+        assert!(refused["error"].is_object(), "{refused:#}");
+    } else {
+        assert_eq!(
+            schema(&tools, "complete_pipeline_step")["required"],
+            json!(["success"])
+        );
+        assert!(schema(&tools, "complete_pipeline_step")["properties"]
+            .get("agent_run_id")
+            .is_none());
+        let refused = global
+            .structured(91, "complete_pipeline_step", json!({"success":true}))
+            .await;
+        assert_eq!(refused["reason"], "authorization_missing", "{refused:#}");
+        let mut run =
+            SocketClient::connect_run(runtime.socket_path(), "run-valid", "Bearer valid").await;
+        let unavailable = run
+            .structured(92, "complete_pipeline_step", json!({"success":true}))
+            .await;
+        assert_eq!(
+            unavailable["code"], "pipeline_completion_unavailable",
+            "{unavailable:#}"
+        );
+        let mut limited =
+            SocketClient::connect_run(runtime.socket_path(), "run-valid", "Bearer limited").await;
+        // Missing grants are denied before any pipeline work.
+        let denied = limited
+            .structured(93, "complete_pipeline_step", json!({"success":true}))
+            .await;
+        assert_eq!(
+            denied["reason"], "authorization_tool_disallowed",
+            "{denied:#}"
+        );
+    }
+    runtime.shutdown().await;
+}
+
+#[tokio::test]
+async fn retry_stage_pipeline_step_has_a_closed_core_only_socket_contract() {
+    let directory = tempfile::tempdir().unwrap();
+    prepare_projects(directory.path()).await;
+    let ownership = own(directory.path());
+    let runtime = start(directory.path(), &ownership).await;
+    let mut global = SocketClient::connect_global(runtime.socket_path()).await;
+    let tools = listed_tools(&mut global).await;
+    let enabled = ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines);
+    assert_eq!(
+        names(&tools).contains(&"retry_stage_pipeline_step"),
+        enabled
+    );
+    if enabled {
+        assert_eq!(
+            schema(&tools, "retry_stage_pipeline_step")["required"],
+            json!(["pipeline_run_id"])
+        );
+        assert_eq!(
+            schema(&tools, "retry_stage_pipeline_step")["additionalProperties"],
+            false
+        );
+        let unavailable = global
+            .structured(
+                101,
+                "retry_stage_pipeline_step",
+                json!({"pipeline_run_id":"held-pipeline"}),
+            )
+            .await;
+        assert_eq!(
+            unavailable["code"], "pipeline_retry_unavailable",
+            "{unavailable:#}"
+        );
+    } else {
+        let unavailable = global
+            .call(
+                101,
+                "retry_stage_pipeline_step",
+                json!({"pipeline_run_id":"held-pipeline"}),
+            )
+            .await;
+        assert!(unavailable["error"].is_object(), "{unavailable:#}");
+    }
     runtime.shutdown().await;
 }

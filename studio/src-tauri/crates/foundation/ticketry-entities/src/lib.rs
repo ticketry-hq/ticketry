@@ -33,7 +33,8 @@ pub use execution::{
 pub use foundation::{migration_probes, register_entity_modules as register_foundation_entities};
 pub use graphql_scalars::StringList;
 pub use runs::{
-    agent_run, automation_attempt, launch_effect, project_compaction_watermark, status_event,
+    agent_run, automation_attempt, launch_effect, merge_turn, project_compaction_watermark,
+    stage_pipeline_run, stage_pipeline_step_attempt, status_event,
 };
 pub use settings::{app_settings, module_link, MODULE_LINK_OBJECT};
 pub use terminals::{cleanup_effect, launch_material, session, viewer_lease};

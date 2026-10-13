@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -80,15 +80,15 @@ function stubFixture({ bridgeBehavior = "" } = {}) {
     });
   `);
   const harness = subtreeStubHarness(root);
-  function start({ runId = "run-1", workItemId = "item-1" } = {}) {
+  function start({ runId = "run-1", workItemId = "item-1", pipeline = false } = {}) {
     const args = [bridge, "mcp", "--data-dir", root, "--agent-run-id", runId];
     const argv = [
       `mcp_servers={ticketry={args=${JSON.stringify(args)},command=${JSON.stringify(process.execPath)},env_vars=["TICKETRY_MCP_AUTHORIZATION"]}}`,
       `hooks={command=${JSON.stringify(`cat >> ${JSON.stringify(path.join(root, "hook-input.jsonl"))}`)}}`,
-      prompt.replace("Work Item ID: item-1", `Work Item ID: ${workItemId}`),
+      prompt.replace("Work Item ID: item-1", `Work Item ID: ${workItemId}`) + (pipeline ? "\nPipeline step 1 of 2: Implement\nCall complete_pipeline_step when this step is complete; Ticketry owns the success move." : ""),
     ];
     const child = spawn(process.execPath, [stubScript, root, ...argv], {
-      cwd: root, env: { ...process.env, TICKETRY_MCP_AUTHORIZATION: "Bearer fixture-secret" }, stdio: ["ignore", "ignore", "pipe"],
+      cwd: root, env: { ...process.env, TICKETRY_MCP_AUTHORIZATION: "Bearer fixture-secret" }, stdio: ["pipe", "ignore", "pipe"],
     });
     let stderr = "";
     child.stderr.on("data", (chunk) => { stderr += chunk; });
@@ -290,9 +290,82 @@ test("MCP retry is bounded and a stub that never moves records why instead of co
 });
 
 test("subtree stub modules reach only the bridge and hook runner, never a network API", () => {
-  const sources = ["desktop-subtree-stub.mjs", "desktop-provider-launch.mjs", "desktop-subtree-stub/retrying-bridge.mjs", "desktop-subtree-stub/run-records.mjs"]
+  const sources = ["desktop-subtree-stub.mjs", "desktop-provider-launch.mjs", "desktop-subtree-stub/retrying-bridge.mjs", "desktop-subtree-stub/run-records.mjs", "desktop-subtree-stub/pipeline.mjs"]
     .map((file) => readFileSync(new URL(`./${file}`, import.meta.url), "utf8"));
   for (const source of sources) {
     assert.doesNotMatch(source, /node:(https?|http2|net|tls|dgram)|\bfetch\(|WebSocket|undici/);
   }
+});
+
+
+test("pipeline stub commits its child change, accepts the live Merge prompt and rebases before completion", async () => {
+  const fixture = stubFixture({ bridgeBehavior: `
+    if (message.params.name === "complete_pipeline_step") return reply(message.id, { result: { structuredContent: { ok: true, status: calls === 1 ? "running" : "succeeded" } } });
+  ` });
+  try {
+    const git = (...args) => {
+      const result = spawnSync("git", args, { cwd: fixture.root, encoding: "utf8" });
+      assert.equal(result.status, 0, result.stderr);
+      return result.stdout.trim();
+    };
+    git("init", "-q"); git("config", "user.name", "Fixture"); git("config", "user.email", "fixture@example.test");
+    git("commit", "--allow-empty", "-qm", "Base");
+    let base = git("rev-parse", "HEAD");
+    fixture.harness.controlWorkItem("item-1", { mode: "complete", pipeline: true, change: { path: "child.txt", contents: "child change\n" }, merge: "rebase", mergeMode: "hold" });
+    const { child, exited } = fixture.start({ pipeline: true });
+    await fixture.harness.waitForStepCompletion("run-1", { phase: "Agent" });
+    assert.equal(git("show", "HEAD:child.txt"), "child change");
+    const originalCommit = git("rev-parse", "HEAD");
+    git("checkout", "-qb", "sibling", base);
+    writeFileSync(path.join(fixture.root, "sibling.txt"), "Sibling\n");
+    git("add", "sibling.txt"); git("commit", "-qm", "Sibling integrates first");
+    base = git("rev-parse", "HEAD");
+    git("checkout", "-q", "-");
+    child.stdin.write(`Merge step (attempt 1 of 3; 3 attempts remaining).\nWorktree: ${fixture.root}\nBase tip SHA: ${base}\nCall complete_pipeline_step when finished; Ticketry verifies, re-runs checks, and advances the base with fast-forward only.\n`);
+    const merge = await fixture.harness.waitForStep("run-1", { phase: "Merge", attempt: 1 });
+    assert.equal(merge.base_tip, base);
+    assert.equal(child.exitCode, null);
+    fixture.harness.releaseMerge("run-1", 1);
+    assert.equal((await exited).code, 0);
+    const complete = await fixture.harness.waitForStepCompletion("run-1", { phase: "Merge", attempt: 1 });
+    assert.equal(complete.success, true);
+    assert.equal(complete.pipeline_status, "succeeded");
+    assert.equal(complete.commit, git("rev-parse", "HEAD"));
+    assert.notEqual(complete.commit, originalCommit, "the child commit is rebased onto its integrated sibling");
+    assert.equal(git("rev-parse", "HEAD^"), base);
+    assert.equal(git("show", "HEAD:sibling.txt"), "Sibling");
+    assert.deepEqual(toolCalls(fixture).map(frame => frame.params), [
+      { name: "complete_pipeline_step", arguments: { success: true } },
+      { name: "complete_pipeline_step", arguments: { success: true } },
+    ]);
+  } finally { fixture.cleanup(); }
+});
+
+
+test("pipeline stub reports each failed Merge attempt and retains the checkout after Ticketry holds the third", async () => {
+  const fixture = stubFixture({ bridgeBehavior: `
+    if (message.params.name === "complete_pipeline_step") return reply(message.id, { result: { structuredContent: { ok: true, status: calls === 4 ? "held" : "running" } } });
+  ` });
+  try {
+    const git = (...args) => {
+      const result = spawnSync("git", args, { cwd: fixture.root, encoding: "utf8" });
+      assert.equal(result.status, 0, result.stderr); return result.stdout.trim();
+    };
+    git("init", "-q"); git("config", "user.name", "Fixture"); git("config", "user.email", "fixture@example.test");
+    git("commit", "--allow-empty", "-qm", "Base");
+    const base = git("rev-parse", "HEAD");
+    fixture.harness.controlWorkItem("item-1", { mode: "complete", pipeline: true, change: { path: "held.txt", contents: "Retain this work\n" }, merge: "fail" });
+    const { child, exited } = fixture.start({ pipeline: true });
+    const agent = await fixture.harness.waitForStepCompletion("run-1", { phase: "Agent" });
+    for (const attempt of [1, 2, 3]) {
+      child.stdin.write(`Merge step (attempt ${attempt} of 3; ${4 - attempt} attempts remaining).\nBase tip SHA: ${base}\nCall complete_pipeline_step when finished; Ticketry verifies, re-runs checks, and advances the base with fast-forward only.\n`);
+      const step = await fixture.harness.waitForStepCompletion("run-1", { phase: "Merge", attempt });
+      assert.equal(step.success, false);
+      assert.equal(step.commit, agent.commit);
+    }
+    assert.equal((await exited).code, 0);
+    assert.equal(fixture.harness.completionRecord("run-1").pipeline_status, "held");
+    assert.equal(git("show", "HEAD:held.txt"), "Retain this work");
+    assert.deepEqual(toolCalls(fixture).map(frame => frame.params.arguments.success), [true, false, false, false]);
+  } finally { fixture.cleanup(); }
 });

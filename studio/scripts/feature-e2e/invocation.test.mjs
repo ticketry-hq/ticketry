@@ -18,16 +18,22 @@ test("frontend port selection rejects malformed and occupied ports", async () =>
 
 test("each invocation owns all e2e environment values and a free adapter port", async () => {
   const { invocationEnvironment } = await import("./invocation.mjs");
-  const parent = { PATH: "/bin", TICKETRY_E2E_DATA_DIR: "/live", TICKETRY_E2E_ADAPTER_PORT: "invalid", TICKETRY_E2E_UNKNOWN: "unsafe" };
+  const parent = { PATH: "/bin", CODEX_HOME: "/live/codex", MUXED_WORKTREES_DIR: "/live/worktrees", TICKETRY_E2E_DATA_DIR: "/live", TICKETRY_E2E_ADAPTER_PORT: "invalid", TICKETRY_E2E_UNKNOWN: "unsafe" };
   const { env, owned } = await invocationEnvironment({ dataDirectory: "/fresh", providerDirectory: "/fixture" }, "/evidence", "1234", parent);
   assert.equal(env.PATH, "/bin");
+  assert.equal(env.CODEX_HOME, "/fresh/codex-home");
+  assert.equal(env.MUXED_WORKTREES_DIR, "/fresh/worktrees");
   assert.equal(env.TICKETRY_E2E_UNKNOWN, undefined);
   assert.equal(env.TICKETRY_E2E_DATA_DIR, "/fresh");
   assert.equal(env.TICKETRY_E2E_PROVIDER_DIR, "/fixture");
   assert.equal(env.TICKETRY_E2E_ARTIFACT_DIR, "/evidence");
   assert.equal(env.TICKETRY_E2E_FRONTEND_PORT, "1234");
   assert.ok(Number(env.TICKETRY_E2E_ADAPTER_PORT) > 0);
-  assert.deepEqual(owned, Object.fromEntries(Object.entries(env).filter(([key]) => key.startsWith("TICKETRY_E2E_"))));
+  assert.deepEqual(owned, Object.fromEntries(Object.entries(env).filter(([key]) => key.startsWith("TICKETRY_E2E_") || key === "CODEX_HOME" || key === "MUXED_WORKTREES_DIR")));
+  const { stackServerEnvironment } = await import("./stackProfile.mjs");
+  const server = stackServerEnvironment({ dataDirectory: "/fresh", providerDirectory: "/fixture", frontendPort: "1234", edition: "core" });
+  assert.equal(server.CODEX_HOME, "/fresh/codex-home");
+  assert.equal(server.MUXED_WORKTREES_DIR, "/fresh/worktrees");
   assert.equal(parent.TICKETRY_E2E_DATA_DIR, "/live");
 });
 

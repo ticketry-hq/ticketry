@@ -182,6 +182,15 @@ pub(super) fn builder_context() -> BuilderContext {
             ticketry_entities::graph_run::Column::ProjectId,
         ],
     );
+    add_uuid_columns::<ticketry_entities::stage_pipeline_run::Entity>(
+        &mut context,
+        [
+            ticketry_entities::stage_pipeline_run::Column::IssueId,
+            ticketry_entities::stage_pipeline_run::Column::IssueTypeId,
+            ticketry_entities::stage_pipeline_run::Column::StateId,
+            ticketry_entities::stage_pipeline_run::Column::WorktreeId,
+        ],
+    );
     add_app_setting_value_column(&mut context);
     add_launch_binding_stage_skills_column(&mut context);
     // Derived, Git-owned, and server-owned Worktree columns are never part of

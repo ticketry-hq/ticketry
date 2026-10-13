@@ -404,6 +404,11 @@ async fn effective_owned_tables(
         super::launch_binding_entry_skill_migration::LEDGER_TABLE,
     )
     .await?;
+    let pipeline_installed = table_exists(
+        database,
+        super::launch_binding_pipeline_migration::LEDGER_TABLE,
+    )
+    .await?;
     let profile_installed = table_exists(
         database,
         super::launch_binding_profile_migration::LEDGER_TABLE,
@@ -429,6 +434,9 @@ async fn effective_owned_tables(
                 && !stage_skills_installed
             {
                 columns.push("entry_skill");
+            }
+            if table == "worktracker_launchbinding" && pipeline_installed {
+                columns.push("pipeline");
             }
             if table == "worktracker_launchbinding" && profile_installed {
                 columns.push("profile");

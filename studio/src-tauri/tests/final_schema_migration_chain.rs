@@ -343,7 +343,7 @@ async fn fresh_production_entry_reaches_the_final_leaf() {
         .expect("repeat the production chain");
     assert_eq!(
         ticketry_installation::ORDERED_MIGRATION_IDS.last(),
-        Some(&"0065_sprint_rank")
+        Some(&"0069_stage_pipeline_merge_recovery")
     );
     for table in [
         "worktracker_sprint",
@@ -355,14 +355,14 @@ async fn fresh_production_entry_reaches_the_final_leaf() {
     let leaf = database
         .query_one_raw(Statement::from_string(
             DbBackend::Sqlite,
-            "SELECT migration_id FROM ticketry_sprint_migration".to_owned(),
+            "SELECT migration_id FROM ticketry_stage_pipeline_migrations WHERE migration_id='0069_stage_pipeline_merge_recovery'".to_owned(),
         ))
         .await
         .unwrap()
         .unwrap();
     assert_eq!(
         leaf.try_get::<String>("", "migration_id").unwrap(),
-        "0063_sprints"
+        "0069_stage_pipeline_merge_recovery"
     );
     assert!(!table_exists(database, "worktracker_workspace").await);
     assert!(table_exists(database, "worktracker_modulepresentation").await);

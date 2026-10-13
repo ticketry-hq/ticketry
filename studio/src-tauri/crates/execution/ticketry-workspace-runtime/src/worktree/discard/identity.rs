@@ -73,6 +73,7 @@ pub struct DiscardIntent {
     pub checkout_name: String,
     pub repository_digest: String,
     pub cleanup: Option<CleanupExpectation>,
+    pub integrated_tip: Option<String>,
 }
 
 impl DiscardIntent {
@@ -94,6 +95,10 @@ impl DiscardIntent {
             checkout_name: field(payload, "checkoutName")?,
             repository_digest: field(payload, "repositoryDigest")?,
             cleanup,
+            integrated_tip: match payload.get("integratedTip") {
+                Some(_) => Some(field(payload, "integratedTip")?),
+                None => None,
+            },
         })
     }
 

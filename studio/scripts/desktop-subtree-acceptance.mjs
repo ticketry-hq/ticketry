@@ -14,6 +14,8 @@ import { assertRunningEdition, casesForEdition } from "./desktop-subtree-accepta
 import { createCampaign } from "./desktop-subtree-acceptance/campaign-hierarchy.mjs";
 import { prepareCoreInstallation } from "./desktop-subtree-acceptance/core-fixture.mjs";
 import { runParallelCase } from "./desktop-subtree-acceptance/parallel-case.mjs";
+import { runParallelMergeHeldCase } from "./desktop-subtree-acceptance/parallel-merge-case.mjs";
+import { runParallelAbsentCase } from "./desktop-subtree-acceptance/parallel-absent-case.mjs";
 import { preparePocockInstallation } from "./desktop-subtree-acceptance/pocock-fixture.mjs";
 import { runRecoveryCase } from "./desktop-subtree-acceptance/recovery-case.mjs";
 import { runSerialCase } from "./desktop-subtree-acceptance/serial-case.mjs";
@@ -26,7 +28,13 @@ import { runSerialCase } from "./desktop-subtree-acceptance/serial-case.mjs";
  * single-item `test:e2e:desktop` journey.
  */
 const providerScript = path.join(path.dirname(fileURLToPath(import.meta.url)), "desktop-subtree-stub.mjs");
-const CASES = Object.freeze({ serial: runSerialCase, parallel: runParallelCase, recovery: runRecoveryCase });
+const CASES = Object.freeze({
+  serial: runSerialCase,
+  parallel: runParallelCase,
+  recovery: runRecoveryCase,
+  "parallel-merge-held": runParallelMergeHeldCase,
+  "parallel-absent": runParallelAbsentCase,
+});
 const FIXTURES = Object.freeze({
   pocock: { prepare: preparePocockInstallation },
   core: { prepare: prepareCoreInstallation },
@@ -42,6 +50,9 @@ async function runtimeEdition(browser) {
 }
 
 async function subtreeJourney(installation, edition, cases) {
+  // Debug reconciliation polls the complete next-child launch chain on one
+  // worker. Give this disposable acceptance runtime room for that stack.
+  installation.environment.RUST_MIN_STACK = process.env.RUST_MIN_STACK ?? "16777216";
   const stubs = subtreeStubHarness(installation.root);
   // Stubs and their MCP bridges outlive Ticketry inside private tmux; end them
   // too if the journey is interrupted.
@@ -61,7 +72,10 @@ async function subtreeJourney(installation, edition, cases) {
   const fixture = await fixtures.prepare(installation);
   for (const name of cases) {
     // Each case gets its own root and children.
-    const campaign = await createCampaign(installation, fixture, { label: name, stubs });
+    const campaign = await createCampaign(installation, fixture, {
+      label: name, stubs,
+      childCount: name.startsWith("parallel") ? 2 : 3,
+    });
     // Recovery restarts Ticketry, so the session is read afresh for each case.
     await installation.browser.refresh();
     await CASES[name]({ installation, stubs, fixture, campaign, edition });

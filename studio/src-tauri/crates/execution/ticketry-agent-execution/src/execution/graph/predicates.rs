@@ -1,13 +1,13 @@
 use super::{ChildSchedulingFacts, ExecutionMode};
 
 pub fn automatically_eligible(facts: &ChildSchedulingFacts) -> bool {
-    !facts.child.is_satisfied()
+    !facts.child.workflow_is_satisfied()
         && !facts.has_campaign_claim
         && facts.blockers.iter().all(|blocker| blocker.is_satisfied())
 }
 
 pub fn manually_startable(facts: &ChildSchedulingFacts) -> bool {
-    !facts.child.is_satisfied()
+    !facts.child.workflow_is_satisfied()
         && !facts.has_live_work
         && facts.blockers.iter().all(|blocker| blocker.is_satisfied())
 }
@@ -28,9 +28,10 @@ pub fn manual_candidates(
     mode: ExecutionMode,
 ) -> Vec<&ChildSchedulingFacts> {
     if mode == ExecutionMode::Serial
-        && children
-            .iter()
-            .any(|facts| !facts.child.is_satisfied() && facts.has_live_work)
+        && children.iter().any(|facts| {
+            (facts.child.has_unintegrated_run_worktree && facts.child.workflow_is_satisfied())
+                || (!facts.child.is_satisfied() && facts.has_live_work)
+        })
     {
         return Vec::new();
     }
@@ -71,6 +72,7 @@ mod tests {
                 state_name: Some("Todo".to_owned()),
                 state_group: Some("unstarted".to_owned()),
                 is_archived: false,
+                has_unintegrated_run_worktree: false,
             },
             blockers: Vec::new(),
             has_campaign_claim: false,
@@ -107,6 +109,44 @@ mod tests {
             assert!(!automatically_eligible(&facts));
             assert!(!manually_startable(&facts));
         }
+    }
+
+    #[test]
+    fn pending_integration_holds_serial_and_does_not_relaunch_finished_work() {
+        let mut finished = child("finished", 1);
+        finished.child.state_name = Some("Review".to_owned());
+        finished.child.has_unintegrated_run_worktree = true;
+        finished.has_campaign_claim = true;
+        let rows = vec![finished, child("next", 2)];
+        assert!(!rows[0].child.is_satisfied());
+        assert!(manual_candidates(&rows, ExecutionMode::Serial).is_empty());
+        assert_eq!(
+            manual_candidates(&rows, ExecutionMode::Parallel)
+                .into_iter()
+                .map(|facts| facts.child.id.as_str())
+                .collect::<Vec<_>>(),
+            ["next"]
+        );
+        let mut unclaimed_finished = rows[0].clone();
+        unclaimed_finished.has_campaign_claim = false;
+        assert!(!automatically_eligible(&unclaimed_finished));
+    }
+
+    #[test]
+    fn deliberate_serial_retry_reuses_an_inactive_runnable_run_worktree() {
+        let mut retry = child("retry", 1);
+        retry.child.state_name = Some("Implement".to_owned());
+        retry.child.state_group = Some("started".to_owned());
+        retry.child.has_unintegrated_run_worktree = true;
+        retry.has_campaign_claim = true;
+        let rows = vec![retry, child("next", 2)];
+        assert_eq!(
+            manual_candidates(&rows, ExecutionMode::Serial)
+                .into_iter()
+                .map(|facts| facts.child.id.as_str())
+                .collect::<Vec<_>>(),
+            ["retry"]
+        );
     }
 
     #[test]

@@ -5,6 +5,7 @@
     "launchkeyMidi": ["core"],
     "voiceTranscription": ["core"],
     "parallelSubtreeRuns": ["core"],
+    "stagePipelines": ["core"],
     "reviewedWorkflowDefaults": ["pocock"]
   }
 }

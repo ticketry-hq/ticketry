@@ -5,6 +5,8 @@ mod edition_mode;
 mod error;
 mod graphql_scope;
 mod legacy_stage_skills;
+mod pipeline;
+mod placement;
 mod service;
 mod taken_child;
 mod types;

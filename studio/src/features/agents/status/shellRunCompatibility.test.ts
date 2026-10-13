@@ -57,6 +57,23 @@ beforeEach(() => {
   });
 });
 
+describe("work-item UUID identity in live run selectors", () => {
+  const dashed = "60000000-0000-0000-0000-000000000850";
+  const compact = "60000000000000000000000000000850";
+  const otherTask = "60000000-0000-0000-0000-000000000851";
+
+  it.each([[dashed, compact], [compact, dashed]])(
+    "counts the live owner %s when its caller uses %s",
+    (holdingTaskId, callerTaskId) => {
+      useAgentStatusStore.getState().upsertRun(agentRun({ task_id: holdingTaskId }));
+      const holding = useAgentStatusStore.getState();
+      expect(selectTaskRunCount(holding, callerTaskId)).toBe(1);
+      expect(selectTaskRunCount(holding, otherTask)).toBe(0);
+      expect(selectTaskRunCount(holding, otherTask, [callerTaskId])).toBe(1);
+    },
+  );
+});
+
 describe("a run with no agent", () => {
   it("is recognised by its scope, not by the field being missing", () => {
     expect(isAgentlessRun(shellRun())).toBe(true);

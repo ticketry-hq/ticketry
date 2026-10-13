@@ -57,8 +57,10 @@ pub async fn owner_unmoved(
     plan: &CreatePlan,
 ) -> Result<bool, WorktreeCreateError> {
     let current = owner::resolve(transaction, &plan.owner.top_level_task_id).await?;
-    Ok(current.top_level_task_id == plan.owner.top_level_task_id
-        && current.module_id == plan.owner.module_id)
+    Ok(
+        (plan.ephemeral || current.top_level_task_id == plan.owner.top_level_task_id)
+            && current.module_id == plan.owner.module_id,
+    )
 }
 
 /// Insert the index row for a proved checkout. Runs inside the settlement
@@ -82,7 +84,7 @@ pub async fn insert_row(
         base_branch: Set(settled.base_ref.clone()),
         base_commit: Set(settled.base_commit.clone()),
         status: Set(ACTIVE.to_owned()),
-        ephemeral: Set(false),
+        ephemeral: Set(plan.ephemeral),
         created_at: Set(stamp.clone()),
         updated_at: Set(stamp),
         pull_request_url: Set(None),
@@ -125,7 +127,7 @@ pub async fn append_fact(
             branch: Some(&plan.branch),
             base_branch: Some(&settled.base_ref),
             state: Some(ACTIVE),
-            ephemeral: false,
+            ephemeral: plan.ephemeral,
             adopted: settled.adopted,
         },
     )

@@ -189,7 +189,7 @@ pub async fn append(
         handoff: Set(occurrence.handoff),
         origin: Set(match occurrence.origin {
             TransitionOrigin::Human => "human".to_owned(),
-            TransitionOrigin::Agent => "agent".to_owned(),
+            TransitionOrigin::Agent | TransitionOrigin::Pipeline => "agent".to_owned(),
         }),
         run_now_decision_id: Set(occurrence.run_now_decision_id.map(str::to_owned)),
         committed_at: NotSet,

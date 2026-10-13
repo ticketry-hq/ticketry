@@ -1,6 +1,6 @@
 use sea_orm::entity::prelude::*;
 
-/// The durable index row for one top-level Work Item's Git worktree.
+/// The durable index row for one Work Item's Git worktree.
 ///
 /// Git remains authoritative for the checkout, branch tip, clean/dirty state,
 /// and ahead/behind counts. This row only records the derived identity needed

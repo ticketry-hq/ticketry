@@ -3,7 +3,7 @@
 //! A settlement holds a Work Item identity — the one Studio asked about, or
 //! the one recorded on the index row it is about to remove. Neither says which
 //! project the change belongs to, and neither can be trusted to already be the
-//! owner: a child Work Item shares its top-level parent's checkout, so a fact
+//! owner: a descendant shares its nearest owner's checkout, so a fact
 //! published under the child would never reach the surfaces watching the
 //! owner.
 //!
@@ -21,7 +21,7 @@ use ticketry_entities::issue;
 /// The authoritative addressing of one worktree fact.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct WorktreeFactScope {
-    /// The owning top-level Work Item in public form — what the fact names and
+    /// The nearest owning Work Item in public form — what the fact names and
     /// what a consumer keys its holding by.
     pub top_level_task_id: String,
     /// The same identity in row form — what the outbox column stores.
@@ -30,7 +30,7 @@ pub(crate) struct WorktreeFactScope {
     pub project_id: String,
 }
 
-/// Resolve the project and top-level owner for a worktree change.
+/// Resolve the project and nearest owner for a worktree change.
 ///
 /// `task_id` may be any Work Item that participates in the checkout — the
 /// owner itself or a descendant sharing it — in either spelling. `None` means
@@ -76,6 +76,7 @@ mod tests {
         database
             .execute_unprepared(&format!(
                 r#"
+                CREATE TABLE worktrees (task_id TEXT PRIMARY KEY, status TEXT NOT NULL);
                 CREATE TABLE worktracker_issue (
                     sprint_id char(32) NULL, id TEXT PRIMARY KEY, project_id TEXT NOT NULL, type TEXT NOT NULL,
                     issue_type_id TEXT NOT NULL, parent_id TEXT, module_id TEXT,

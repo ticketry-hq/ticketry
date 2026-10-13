@@ -57,10 +57,13 @@ fn parse_mode(value: Option<&str>) -> Result<Option<ExecutionMode>> {
 }
 
 pub(super) fn graphql_error(error: GraphRunServiceError) -> Error {
-    typed(
-        error.code_str().to_owned(),
-        "The Graph Run operation could not be completed.",
-    )
+    let detail = match error.code_str() {
+        "run_worktree_module_untrusted" => {
+            "The provider must trust the module folder before a parallel run can create worktrees."
+        }
+        _ => "The Graph Run operation could not be completed.",
+    };
+    typed(error.code_str().to_owned(), detail)
 }
 
 fn unavailable() -> Error {

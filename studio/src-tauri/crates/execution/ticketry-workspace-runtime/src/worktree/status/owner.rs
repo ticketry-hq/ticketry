@@ -1,30 +1,30 @@
 //! Which Work Item actually owns the checkout.
 //!
-//! One top-level Work Item owns one worktree and every descendant shares it,
-//! so a child's status is its parent's status with the shared flag set. The
-//! owner is derived from the Work Item graph rather than from anything the
-//! caller submits: Studio supplies an identity, not a parent, module, or
+//! The nearest Work Item with a worktree record owns the checkout and its
+//! descendants share it. Without a record, ownership falls back to the
+//! top-level Work Item. The owner is derived from the Work Item graph rather
+//! than from anything the caller submits: Studio supplies an identity, not a parent, module, or
 //! ticket number to trust.
 //!
 //! A module is a container, never an owner. Ancestry therefore stops at the
-//! first module and the Work Item below it is the owner.
+//! first module; a module record is never considered for ownership.
 
-use sea_orm::{ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter};
+use sea_orm::{ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter, QuerySelect};
 
-use ticketry_entities::issue;
+use ticketry_entities::{issue, worktree};
 
 use super::error::WorktreeStatusError;
 use super::identity::{canonical_uuid, compact_uuid};
 
-/// The Work Item graph is one level deep by design; the bound only stops a
-/// corrupted parent cycle from walking forever.
+/// Bound traversal so a corrupted parent cycle cannot walk forever.
 const MAX_ANCESTRY_HOPS: usize = 16;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct WorktreeOwner {
     /// The Work Item the caller asked about, in public form.
     pub requested_task_id: String,
-    /// The top-level Work Item that owns the checkout, in public form.
+    /// The nearest owner, in public form. The field name preserves the public
+    /// contract established when only top-level Work Items owned worktrees.
     pub top_level_task_id: String,
     /// The owning module, in public form, when the graph records one.
     pub module_id: Option<String>,
@@ -45,6 +45,23 @@ pub async fn resolve(
     database: &impl ConnectionTrait,
     requested_task_id: &str,
 ) -> Result<WorktreeOwner, WorktreeStatusError> {
+    resolve_with_policy(database, requested_task_id, false).await
+}
+
+/// Resolve launch ownership using only usable checkout records. Integrated
+/// records remain status owners but launches continue to an ancestor checkout.
+pub async fn resolve_launch(
+    database: &impl ConnectionTrait,
+    requested_task_id: &str,
+) -> Result<WorktreeOwner, WorktreeStatusError> {
+    resolve_with_policy(database, requested_task_id, true).await
+}
+
+async fn resolve_with_policy(
+    database: &impl ConnectionTrait,
+    requested_task_id: &str,
+    launching: bool,
+) -> Result<WorktreeOwner, WorktreeStatusError> {
     let requested = active_issue(database, requested_task_id)
         .await?
         .ok_or_else(WorktreeStatusError::work_item_not_found)?;
@@ -54,10 +71,26 @@ pub async fn resolve(
         ));
     }
 
-    let mut owner = requested.clone();
+    let mut ancestor = requested.clone();
+    let mut nearest_owner = None;
     let mut module_id = requested.module_id.clone();
     for _ in 0..MAX_ANCESTRY_HOPS {
-        let Some(parent_id) = owner.parent_id.clone() else {
+        if nearest_owner.is_none() {
+            let state = worktree::Entity::find()
+                .select_only()
+                .column(worktree::Column::Status)
+                .filter(worktree::Column::TaskId.eq(ancestor.id.clone()))
+                .into_tuple::<String>()
+                .one(database)
+                .await?;
+            if state
+                .as_deref()
+                .is_some_and(|state| !launching || matches!(state, "active" | "conflict"))
+            {
+                nearest_owner = Some(ancestor.clone());
+            }
+        }
+        let Some(parent_id) = ancestor.parent_id.clone() else {
             break;
         };
         let Some(parent) = active_issue(database, &parent_id).await? else {
@@ -68,9 +101,10 @@ pub async fn resolve(
             break;
         }
         module_id = module_id.or_else(|| parent.module_id.clone());
-        owner = parent;
+        ancestor = parent;
     }
 
+    let owner = nearest_owner.unwrap_or(ancestor);
     Ok(WorktreeOwner {
         requested_task_id: canonical_uuid(&requested.id),
         top_level_task_id: canonical_uuid(&owner.id),

@@ -2,6 +2,7 @@ import { useQuery } from "@apollo/client/react";
 
 import { studioApolloClient } from "../../../../shared/apollo/client";
 import { compactWorktrackerId } from "../../../../shared/api/generatedWorktracker";
+import { editionHas } from "../../../../shared/config/edition";
 import { CurrentWorktreesDocument } from "../generated/currentWorktrees.documents";
 import { ModuleVersionControlDocument } from "../generated/moduleVersionControl.documents";
 import {
@@ -51,6 +52,7 @@ export function useWorktreeCheckouts(moduleId?: string | null): WorktreeCheckout
   }
 
   const nodes = (query.data ?? query.previousData)?.worktrees.nodes;
+  const showRunWorktrees = editionHas("parallelSubtreeRuns");
   const rows: WorktreeCheckoutRow[] = [
     withCheckoutStatus(
       { taskId: null, label: "Module checkout", branch: null },
@@ -63,6 +65,8 @@ export function useWorktreeCheckouts(moduleId?: string | null): WorktreeCheckout
           ? `${node.project?.slug ?? "Work Item"}-${node.issue.sequenceId} ${node.issue.name}`
           : node.branch,
         branch: node.branch,
+        run: showRunWorktrees && node.ephemeral,
+        integrated: showRunWorktrees && node.ephemeral && node.status === "integrated",
       },
       statusByTask.get(compactWorktrackerId(node.taskId)),
     )),

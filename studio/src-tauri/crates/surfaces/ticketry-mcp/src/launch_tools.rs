@@ -186,6 +186,7 @@ fn reset_requested(arguments: &Map<String, Value>) -> bool {
 fn graph_run_success(root_id: &str, result: GraphRunResult) -> Value {
     json!({
         "root_id": root_id,
+        "dirty_base_task_ids": result.dirty_base_task_ids.into_iter().map(|id| public_id(&id)).collect::<Vec<_>>(),
         "launched": result
             .launched
             .into_iter()
@@ -238,6 +239,7 @@ mod graph_run_contract_tests {
     #[test]
     fn execution_response_keeps_only_public_root_and_child_identities() {
         let result = GraphRunResult {
+            dirty_base_task_ids: Vec::new(),
             graph_run: graph_run::Model {
                 root_id: "root-private".to_owned(),
                 agent: Some("private-provider".to_owned()),
@@ -259,6 +261,7 @@ mod graph_run_contract_tests {
             graph_run_success("public-root", result),
             json!({
                 "root_id": "public-root",
+                "dirty_base_task_ids": [],
                 "launched": ["10000000-0000-0000-0000-000000000001"],
             })
         );

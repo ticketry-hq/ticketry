@@ -30,6 +30,8 @@ export async function invocationEnvironment(profile, artifactDirectory, frontend
     TICKETRY_E2E_FRONTEND_PORT: String(frontendPort),
     TICKETRY_E2E_ADAPTER_PORT: adapterPort,
     TICKETRY_E2E_DATA_DIR: profile.dataDirectory,
+    CODEX_HOME: join(profile.dataDirectory, "codex-home"),
+    MUXED_WORKTREES_DIR: join(profile.dataDirectory, "worktrees"),
     TICKETRY_E2E_PROVIDER_DIR: profile.providerDirectory,
     TICKETRY_E2E_ARTIFACT_DIR: artifactDirectory,
   };

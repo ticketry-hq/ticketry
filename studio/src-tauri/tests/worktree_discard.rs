@@ -1123,3 +1123,88 @@ async fn the_only_public_worktree_delete_is_the_restricted_discard() {
         "the generated Worktree delete must stay private"
     );
 }
+
+#[tokio::test]
+async fn a_live_agent_prevents_discard_until_its_run_ends() {
+    let fixture = fixture().await;
+    fixture.create(PARENT_TASK).await;
+    let checkout = fixture.parent_checkout();
+    let database = fixture.database().await;
+    let backend = database.get_database_backend();
+    database
+        .execute_raw(
+            backend.build(
+                &sea_orm::Schema::new(backend)
+                    .create_table_from_entity(ticketry_entities::agent_run::Entity),
+            ),
+        )
+        .await
+        .unwrap();
+    database.execute_raw(Statement::from_sql_and_values(DbBackend::Sqlite,
+        "INSERT INTO agent_runs(id,issue_id,status,started_at,cwd,scope,launch_unattended) VALUES(?,?,'running','now',?,'task',0)",
+        ["discard-live-agent".into(), PARENT_TASK.into(), checkout.to_string_lossy().into_owned().into()]))
+        .await.unwrap();
+    let rejected = fixture
+        .discard(PARENT_TASK, &uuid::Uuid::new_v4().to_string())
+        .await;
+    assert!(
+        rejected["errors"].to_string().contains("live agent"),
+        "{rejected}"
+    );
+    assert!(checkout.exists());
+    database
+        .execute_unprepared(
+            "UPDATE agent_runs SET ended_at='now',status='completed' WHERE id='discard-live-agent'",
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        fixture
+            .discarded(PARENT_TASK, &uuid::Uuid::new_v4().to_string())
+            .await["removed"],
+        true
+    );
+}
+
+#[tokio::test]
+async fn discarding_a_run_worktree_cancels_its_pipeline_without_retrying() {
+    let fixture = fixture().await;
+    fixture.create(PARENT_TASK).await;
+    let database = fixture.database().await;
+    database.execute_raw(Statement::from_sql_and_values(DbBackend::Sqlite,
+        "INSERT INTO stage_pipeline_runs(id,decision_id,issue_id,issue_type_id,state_id,workflow_revision,worktree_id,checkout_path,launch_configuration,pipeline_snapshot,status,created_at,updated_at) SELECT 'discard-pipeline','discard-decision',?,'type','state',1,id,path,'{}','{}','running','now','now' FROM worktrees WHERE task_id=?",
+        [PARENT_TASK.into(),PARENT_TASK.into()])).await.unwrap();
+    database.execute_unprepared("INSERT INTO stage_pipeline_step_attempts(id,pipeline_run_id,step_id,step_index,attempt_number,step_kind,purpose,status,created_at,updated_at) VALUES('discard-attempt','discard-pipeline','merge',0,1,'merge','execute','running','now','now'); INSERT INTO merge_turns(id,module_id,issue_id,worktree_id,agent_run_id,step_attempt_id,requested_at,status) SELECT 'discard-turn','module',issue_id,worktree_id,'agent','discard-attempt','now','waiting' FROM stage_pipeline_runs;").await.unwrap();
+    fixture
+        .discarded(PARENT_TASK, &uuid::Uuid::new_v4().to_string())
+        .await;
+    let row = database
+        .query_one_raw(Statement::from_string(
+            DbBackend::Sqlite,
+            "SELECT status FROM stage_pipeline_runs WHERE id='discard-pipeline'".to_owned(),
+        ))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(row.try_get::<String>("", "status").unwrap(), "cancelled");
+    let attempts = database
+        .query_one_raw(Statement::from_string(
+            DbBackend::Sqlite,
+            "SELECT status FROM stage_pipeline_step_attempts WHERE id='discard-attempt'".to_owned(),
+        ))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        attempts.try_get::<String>("", "status").unwrap(),
+        "cancelled"
+    );
+    assert!(database
+        .query_one_raw(Statement::from_string(
+            DbBackend::Sqlite,
+            "SELECT id FROM merge_turns".to_owned()
+        ))
+        .await
+        .unwrap()
+        .is_none());
+}

@@ -89,7 +89,9 @@ export function SubtreeRunAction({
         task,
         moduleId ? { projectId: task.project_id, moduleId } : undefined,
       );
-      return { launched: result.kind === "subtree" ? result.launched : [] };
+      return result.kind === "subtree"
+        ? { launched: result.launched, dirty_base_task_ids: result.dirty_base_task_ids }
+        : { launched: [] };
     },
   });
 

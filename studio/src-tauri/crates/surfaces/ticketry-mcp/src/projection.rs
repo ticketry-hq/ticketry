@@ -285,7 +285,7 @@ pub async fn workflow_settings(database: &DatabaseConnection, type_id: &str) -> 
                     ),
                 }));
             }
-            json!({
+            let mut result = json!({
                 "state_id": binding.state,
                 "prompt": binding.prompt,
                 "required_skills": binding.required_skills.0,
@@ -296,7 +296,9 @@ pub async fn workflow_settings(database: &DatabaseConnection, type_id: &str) -> 
                 "reasoning": binding.reasoning.as_deref().and_then(|id| reasoning_map.get(id)).map(|row| row.name.as_str()),
                 "auto_start": binding.auto_start,
                 "subtree_run_enabled": binding.subtree_run_enabled,
-            })
+            });
+            if ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) { result["pipeline"] = binding.pipeline.clone().unwrap_or(Value::Null); }
+            result
         })
         .collect::<Vec<_>>();
     json!({

@@ -1,5 +1,6 @@
 import { projectRunPresentation } from "./runPresentation";
 import { isAgentlessRun } from "./runScopes";
+import { compactWorktrackerId } from "../../../shared/api/generatedWorktracker";
 import type {
   AgentLifecycle,
   AgentStatusData,
@@ -114,13 +115,13 @@ function taskRunIds(
   taskId: string,
   descendantTaskIds: readonly string[],
 ): string[] {
-  const taskIds = new Set([taskId, ...descendantTaskIds]);
+  const taskIds = new Set([taskId, ...descendantTaskIds].map(compactWorktrackerId));
   return Object.values(state.runs)
     // Work-item rollups and subtree chicklets are agent activity. A shell run
     // hangs off its module's own work item, so a task filter alone already
     // misses it — but the exclusion is stated rather than inherited (#670).
     .filter((run) => !isAgentlessRun(run))
-    .filter((run) => run.task_id !== null && taskIds.has(run.task_id))
+    .filter((run) => run.task_id !== null && taskIds.has(compactWorktrackerId(run.task_id)))
     .map((run) => run.agent_run_id);
 }
 

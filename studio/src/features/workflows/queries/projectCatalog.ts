@@ -65,6 +65,7 @@ function normalizeLaunchBindings(catalog: WorkTrackerProjectOpenQuery) {
       prompt: binding.prompt,
       required_skills: stringList(binding.required_skills),
       stage_skills: stringList(binding.stage_skills),
+      pipeline: binding.pipeline ?? null,
       profile: binding.profile ?? null,
       model: binding.model ? publicWorktrackerId(binding.model) : null,
       reasoning: binding.reasoning ? publicWorktrackerId(binding.reasoning) : null,

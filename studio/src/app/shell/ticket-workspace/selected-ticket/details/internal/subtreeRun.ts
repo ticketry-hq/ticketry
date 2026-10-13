@@ -50,7 +50,7 @@ interface SubtreeRunLaunchOptions {
   /** Reported when the press was accepted but launched no work item. */
   inertMessage: string;
   failureMessage: string;
-  execute?: () => Promise<{ launched: string[] }>;
+  execute?: () => Promise<{ launched: string[]; dirty_base_task_ids?: ReadonlyArray<string> }>;
   refreshRunState?: () => Promise<void>;
 }
 
@@ -85,7 +85,9 @@ export function useSubtreeRunLaunch({
       // whether any work actually started.
       const result = await (execute?.() ?? executeTaskSubtree(item.id, mode));
       if (result.launched.length > 0) {
-        toast.success(successMessage);
+        toast.success(result.dirty_base_task_ids?.length
+          ? `${successMessage} Base checkout has uncommitted changes; run worktrees contain committed changes only.`
+          : successMessage);
       } else {
         toast.error(inertMessage);
       }

@@ -1134,3 +1134,6 @@ async fn the_only_public_worktree_write_is_the_restricted_create() {
         "no generated Worktree input may reach the public contract"
     );
 }
+
+#[path = "worktree_creation/run_creation.rs"]
+mod run_creation;

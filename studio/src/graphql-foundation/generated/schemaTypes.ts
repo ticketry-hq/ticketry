@@ -472,6 +472,7 @@ export type GraphRunDeletePayload = {
 
 export type GraphRunMutationPayload = {
   __typename?: 'GraphRunMutationPayload';
+  dirty_base_task_ids: Array<Scalars['String']['output']>;
   graph_run: GraphRuns;
   prepared_child_ids: Array<Scalars['String']['output']>;
 };
@@ -1239,6 +1240,7 @@ export type MutationUpsert_Issue_Type_Launch_BindingArgs = {
   auto_start?: InputMaybe<Scalars['Boolean']['input']>;
   issue_type_id: Scalars['String']['input'];
   model_id?: InputMaybe<Scalars['String']['input']>;
+  pipeline?: InputMaybe<Scalars['Json']['input']>;
   profile?: InputMaybe<Scalars['String']['input']>;
   prompt?: InputMaybe<Scalars['String']['input']>;
   reasoning_id?: InputMaybe<Scalars['String']['input']>;
@@ -1436,6 +1438,8 @@ export type Query = {
   provider_catalog: ProviderCatalog;
   resumable_terminal_sessions: Array<AgentRuns>;
   shipRecords: ShipRecordsConnection;
+  stagePipelineRuns: StagePipelineRunsConnection;
+  stagePipelineStepAttempts: StagePipelineStepAttemptsConnection;
   worktrackerAgentmodel: WorktrackerAgentmodelConnection;
   worktrackerAgentmodelreasoninglevel: WorktrackerAgentmodelreasoninglevelConnection;
   worktrackerAttachment: WorktrackerAttachmentConnection;
@@ -1586,6 +1590,22 @@ export type QueryShipRecordsArgs = {
   filters?: InputMaybe<ShipRecordsFilterInput>;
   having?: InputMaybe<ShipRecordsHavingInput>;
   orderBy?: InputMaybe<ShipRecordsOrderInput>;
+  pagination?: InputMaybe<PaginationInput>;
+};
+
+
+export type QueryStagePipelineRunsArgs = {
+  filters?: InputMaybe<StagePipelineRunsFilterInput>;
+  having?: InputMaybe<StagePipelineRunsHavingInput>;
+  orderBy?: InputMaybe<StagePipelineRunsOrderInput>;
+  pagination?: InputMaybe<PaginationInput>;
+};
+
+
+export type QueryStagePipelineStepAttemptsArgs = {
+  filters?: InputMaybe<StagePipelineStepAttemptsFilterInput>;
+  having?: InputMaybe<StagePipelineStepAttemptsHavingInput>;
+  orderBy?: InputMaybe<StagePipelineStepAttemptsOrderInput>;
   pagination?: InputMaybe<PaginationInput>;
 };
 
@@ -1941,6 +1961,176 @@ export type ShipRecordsOrderInput = {
   prUrl?: InputMaybe<OrderByEnum>;
   steps?: InputMaybe<OrderByEnum>;
   taskId?: InputMaybe<OrderByEnum>;
+};
+
+export type StagePipelineRuns = {
+  __typename?: 'StagePipelineRuns';
+  agentRunId?: Maybe<Scalars['String']['output']>;
+  checkoutPath: Scalars['String']['output'];
+  createdAt: Scalars['String']['output'];
+  currentStepIndex: Scalars['Int']['output'];
+  decisionId: Scalars['String']['output'];
+  heldReason?: Maybe<Scalars['String']['output']>;
+  id: Scalars['String']['output'];
+  issueId: Scalars['String']['output'];
+  issueTypeId: Scalars['String']['output'];
+  pipelineSnapshot: Scalars['String']['output'];
+  stateId: Scalars['String']['output'];
+  status: Scalars['String']['output'];
+  updatedAt: Scalars['String']['output'];
+  workflowRevision: Scalars['Int']['output'];
+  worktreeId?: Maybe<Scalars['String']['output']>;
+};
+
+export type StagePipelineRunsConnection = {
+  __typename?: 'StagePipelineRunsConnection';
+  edges: Array<StagePipelineRunsEdge>;
+  nodes: Array<StagePipelineRuns>;
+  pageInfo: PageInfo;
+  paginationInfo?: Maybe<PaginationInfo>;
+};
+
+export type StagePipelineRunsEdge = {
+  __typename?: 'StagePipelineRunsEdge';
+  cursor: Scalars['String']['output'];
+  node: StagePipelineRuns;
+};
+
+export type StagePipelineRunsFilterInput = {
+  agentRunId?: InputMaybe<StringFilterInput>;
+  and?: InputMaybe<Array<StagePipelineRunsFilterInput>>;
+  checkoutPath?: InputMaybe<StringFilterInput>;
+  createdAt?: InputMaybe<StringFilterInput>;
+  currentStepIndex?: InputMaybe<IntegerFilterInput>;
+  decisionId?: InputMaybe<StringFilterInput>;
+  heldReason?: InputMaybe<StringFilterInput>;
+  id?: InputMaybe<StringFilterInput>;
+  issueId?: InputMaybe<StringFilterInput>;
+  issueTypeId?: InputMaybe<StringFilterInput>;
+  not?: InputMaybe<StagePipelineRunsFilterInput>;
+  or?: InputMaybe<Array<StagePipelineRunsFilterInput>>;
+  pipelineSnapshot?: InputMaybe<StringFilterInput>;
+  stateId?: InputMaybe<StringFilterInput>;
+  status?: InputMaybe<StringFilterInput>;
+  updatedAt?: InputMaybe<StringFilterInput>;
+  workflowRevision?: InputMaybe<IntegerFilterInput>;
+  worktreeId?: InputMaybe<StringFilterInput>;
+};
+
+export type StagePipelineRunsHavingInput = {
+  _?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+export type StagePipelineRunsOrderInput = {
+  agentRunId?: InputMaybe<OrderByEnum>;
+  checkoutPath?: InputMaybe<OrderByEnum>;
+  createdAt?: InputMaybe<OrderByEnum>;
+  currentStepIndex?: InputMaybe<OrderByEnum>;
+  decisionId?: InputMaybe<OrderByEnum>;
+  heldReason?: InputMaybe<OrderByEnum>;
+  id?: InputMaybe<OrderByEnum>;
+  issueId?: InputMaybe<OrderByEnum>;
+  issueTypeId?: InputMaybe<OrderByEnum>;
+  pipelineSnapshot?: InputMaybe<OrderByEnum>;
+  stateId?: InputMaybe<OrderByEnum>;
+  status?: InputMaybe<OrderByEnum>;
+  updatedAt?: InputMaybe<OrderByEnum>;
+  workflowRevision?: InputMaybe<OrderByEnum>;
+  worktreeId?: InputMaybe<OrderByEnum>;
+};
+
+export type StagePipelineStepAttempts = {
+  __typename?: 'StagePipelineStepAttempts';
+  agentRunId?: Maybe<Scalars['String']['output']>;
+  agentSummary?: Maybe<Scalars['String']['output']>;
+  attemptNumber: Scalars['Int']['output'];
+  baseTip?: Maybe<Scalars['String']['output']>;
+  createdAt: Scalars['String']['output'];
+  deliveryMarker?: Maybe<Scalars['String']['output']>;
+  exitCode?: Maybe<Scalars['Int']['output']>;
+  failureReason?: Maybe<Scalars['String']['output']>;
+  fullLogPath?: Maybe<Scalars['String']['output']>;
+  id: Scalars['String']['output'];
+  integratedRange?: Maybe<Scalars['String']['output']>;
+  mergePhase?: Maybe<Scalars['String']['output']>;
+  output?: Maybe<Scalars['String']['output']>;
+  pipelineRunId: Scalars['String']['output'];
+  purpose: Scalars['String']['output'];
+  requestedAt?: Maybe<Scalars['String']['output']>;
+  status: Scalars['String']['output'];
+  stepId: Scalars['String']['output'];
+  stepIndex: Scalars['Int']['output'];
+  stepKind: Scalars['String']['output'];
+  updatedAt: Scalars['String']['output'];
+};
+
+export type StagePipelineStepAttemptsConnection = {
+  __typename?: 'StagePipelineStepAttemptsConnection';
+  edges: Array<StagePipelineStepAttemptsEdge>;
+  nodes: Array<StagePipelineStepAttempts>;
+  pageInfo: PageInfo;
+  paginationInfo?: Maybe<PaginationInfo>;
+};
+
+export type StagePipelineStepAttemptsEdge = {
+  __typename?: 'StagePipelineStepAttemptsEdge';
+  cursor: Scalars['String']['output'];
+  node: StagePipelineStepAttempts;
+};
+
+export type StagePipelineStepAttemptsFilterInput = {
+  agentRunId?: InputMaybe<StringFilterInput>;
+  agentSummary?: InputMaybe<StringFilterInput>;
+  and?: InputMaybe<Array<StagePipelineStepAttemptsFilterInput>>;
+  attemptNumber?: InputMaybe<IntegerFilterInput>;
+  baseTip?: InputMaybe<StringFilterInput>;
+  createdAt?: InputMaybe<StringFilterInput>;
+  deliveryMarker?: InputMaybe<StringFilterInput>;
+  exitCode?: InputMaybe<IntegerFilterInput>;
+  failureReason?: InputMaybe<StringFilterInput>;
+  fullLogPath?: InputMaybe<StringFilterInput>;
+  id?: InputMaybe<StringFilterInput>;
+  integratedRange?: InputMaybe<StringFilterInput>;
+  mergePhase?: InputMaybe<StringFilterInput>;
+  not?: InputMaybe<StagePipelineStepAttemptsFilterInput>;
+  or?: InputMaybe<Array<StagePipelineStepAttemptsFilterInput>>;
+  output?: InputMaybe<StringFilterInput>;
+  pipelineRunId?: InputMaybe<StringFilterInput>;
+  purpose?: InputMaybe<StringFilterInput>;
+  requestedAt?: InputMaybe<StringFilterInput>;
+  status?: InputMaybe<StringFilterInput>;
+  stepId?: InputMaybe<StringFilterInput>;
+  stepIndex?: InputMaybe<IntegerFilterInput>;
+  stepKind?: InputMaybe<StringFilterInput>;
+  updatedAt?: InputMaybe<StringFilterInput>;
+};
+
+export type StagePipelineStepAttemptsHavingInput = {
+  _?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+export type StagePipelineStepAttemptsOrderInput = {
+  agentRunId?: InputMaybe<OrderByEnum>;
+  agentSummary?: InputMaybe<OrderByEnum>;
+  attemptNumber?: InputMaybe<OrderByEnum>;
+  baseTip?: InputMaybe<OrderByEnum>;
+  createdAt?: InputMaybe<OrderByEnum>;
+  deliveryMarker?: InputMaybe<OrderByEnum>;
+  exitCode?: InputMaybe<OrderByEnum>;
+  failureReason?: InputMaybe<OrderByEnum>;
+  fullLogPath?: InputMaybe<OrderByEnum>;
+  id?: InputMaybe<OrderByEnum>;
+  integratedRange?: InputMaybe<OrderByEnum>;
+  mergePhase?: InputMaybe<OrderByEnum>;
+  output?: InputMaybe<OrderByEnum>;
+  pipelineRunId?: InputMaybe<OrderByEnum>;
+  purpose?: InputMaybe<OrderByEnum>;
+  requestedAt?: InputMaybe<OrderByEnum>;
+  status?: InputMaybe<OrderByEnum>;
+  stepId?: InputMaybe<OrderByEnum>;
+  stepIndex?: InputMaybe<OrderByEnum>;
+  stepKind?: InputMaybe<OrderByEnum>;
+  updatedAt?: InputMaybe<OrderByEnum>;
 };
 
 export type StringFilterInput = {
@@ -2642,6 +2832,7 @@ export type WorktrackerLaunchbinding = {
   issueType?: Maybe<WorktrackerIssuetype>;
   issueTypeId: Scalars['String']['output'];
   modelId?: Maybe<Scalars['String']['output']>;
+  pipeline?: Maybe<Scalars['Json']['output']>;
   profile?: Maybe<Scalars['String']['output']>;
   prompt: Scalars['String']['output'];
   reasoningId?: Maybe<Scalars['String']['output']>;
@@ -2677,6 +2868,7 @@ export type WorktrackerLaunchbindingFilterInput = {
   modelId?: InputMaybe<StringFilterInput>;
   not?: InputMaybe<WorktrackerLaunchbindingFilterInput>;
   or?: InputMaybe<Array<WorktrackerLaunchbindingFilterInput>>;
+  pipeline?: InputMaybe<JsonFilterInput>;
   profile?: InputMaybe<StringFilterInput>;
   prompt?: InputMaybe<StringFilterInput>;
   reasoningId?: InputMaybe<StringFilterInput>;
@@ -2700,6 +2892,7 @@ export type WorktrackerLaunchbindingOrderInput = {
   id?: InputMaybe<OrderByEnum>;
   issueTypeId?: InputMaybe<OrderByEnum>;
   modelId?: InputMaybe<OrderByEnum>;
+  pipeline?: InputMaybe<OrderByEnum>;
   profile?: InputMaybe<OrderByEnum>;
   prompt?: InputMaybe<OrderByEnum>;
   reasoningId?: InputMaybe<OrderByEnum>;
@@ -3392,6 +3585,7 @@ export type WorktreeStatusView = {
   __typename?: 'WorktreeStatusView';
   ahead?: Maybe<Scalars['Int']['output']>;
   base_branch?: Maybe<Scalars['String']['output']>;
+  base_commit?: Maybe<Scalars['String']['output']>;
   behind?: Maybe<Scalars['Int']['output']>;
   branch?: Maybe<Scalars['String']['output']>;
   checkout_present?: Maybe<Scalars['Boolean']['output']>;

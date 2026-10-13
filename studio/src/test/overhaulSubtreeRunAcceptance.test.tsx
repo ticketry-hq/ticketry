@@ -474,4 +474,44 @@ describe("overhaul acceptance — subtree execution", () => {
     fireEvent.keyDown(window, { key: "Enter", metaKey: true });
     expect(http.graphRunCount("story-1")).toBe(1);
   });
+  it("[overhaul-891] reports that dirty-base run worktrees contain committed changes only", async () => {
+    const http = campaignFixture();
+    mountStudio({
+      http,
+      graphQlExecution: true,
+      graphQlExecute: async (document, variables) => {
+        const result = await http.executeGraphQl(document, variables);
+        if (documentOperationName(document) === "CreateExecutionGraphRun") {
+          return {
+            ...result,
+            graph_run_result: {
+              ...(result as { graph_run_result: object }).graph_run_result,
+              dirty_base_task_ids: ["child-1", "branch-1"],
+            },
+          } as never;
+        }
+        return result;
+      },
+    });
+    const details = await openCampaignDetails();
+    fireEvent.click(within(details).getByRole("button", { name: "Run subtree" }));
+    await waitFor(() => expect(hasToast("success", "Subtree run started. Base checkout has uncommitted changes; run worktrees contain committed changes only.")).toBe(true));
+    expect(http.graphRunCount("story-1")).toBe(1);
+  });
+
+  it("[overhaul-892] shows why an untrusted module refused the parallel subtree press", async () => {
+    const http = campaignFixture();
+    http.failNextGraphRun(409, {
+      error: "run_worktree_module_untrusted",
+      detail: "The provider must trust the module folder before a parallel run can create worktrees.",
+    });
+    mountStudio({ http, graphQlExecution: true });
+    const details = await openCampaignDetails();
+    fireEvent.click(within(details).getByRole("button", { name: "Run subtree" }));
+    await waitFor(() => expect(hasToast("error", "The provider must trust the module folder before a parallel run can create worktrees.")).toBe(true));
+    expect(http.graphRunCount("story-1")).toBe(1);
+    expect(await within(details).findByRole("button", { name: "Run subtree" })).toBeEnabled();
+    expect(within(details).queryByRole("button", { name: "Open subtree run" })).toBeNull();
+  });
+
 });

@@ -236,7 +236,7 @@ describe("worktree creation desktop runtime acceptance", () => {
     const first = render(<><WorktreeBlock taskId={`${TASK}-child`} moduleId="m1" /><DialogHost /></>);
     fireEvent.click(await screen.findByRole("button", { name: "Show worktree details" }));
     expect(await screen.findByText("Shared with its parent work item")).toBeTruthy();
-    expect(screen.getByText(`Shares the worktree owned by top-level task (${TASK}).`)).toBeTruthy();
+    expect(screen.getByText(`Shares the worktree owned by work item (${TASK}).`)).toBeTruthy();
     await waitFor(() => expect(trust).toHaveBeenCalledTimes(3));
     expect(screen.queryByRole("dialog", { name: "Trust worktree?" })).toBeNull();
     expect(requests.filter(({ operationName }) => operationName === "WorktreeCreate")).toHaveLength(0);
@@ -259,7 +259,7 @@ describe("worktree creation desktop runtime acceptance", () => {
 
     expect(await screen.findByText("Worktree trust was not approved. Retry to continue.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Show worktree details" }));
-    expect(await screen.findByText(`Shares the worktree owned by top-level task (${TASK}).`)).toBeTruthy();
+    expect(await screen.findByText(`Shares the worktree owned by work item (${TASK}).`)).toBeTruthy();
     expect(requests.filter(({ operationName }) => operationName === "WorktreeCreate")).toHaveLength(0);
 
     refused.unmount();
@@ -271,7 +271,7 @@ describe("worktree creation desktop runtime acceptance", () => {
     );
     expect(await screen.findByText("Worktree trust was not approved. Retry to continue.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Show worktree details" }));
-    expect(await screen.findByText(`Shares the worktree owned by top-level task (${TASK}).`)).toBeTruthy();
+    expect(await screen.findByText(`Shares the worktree owned by work item (${TASK}).`)).toBeTruthy();
     expect(screen.queryByRole("dialog", { name: "Trust worktree?" })).toBeNull();
     expect(trust).toHaveBeenCalledTimes(6);
 

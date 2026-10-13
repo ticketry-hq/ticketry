@@ -26,6 +26,8 @@ import { WorkItemNotFoundError } from "../../../../../shared/api/workItemBatcher
 import { useCachedStates } from "../../../../../features/projects";
 import { useIssueTypesQuery } from "../../../../../features/settings";
 import { usePersistedSubtreeRun } from "../../../../../features/execution";
+import { ModuleMergeQueue } from "../../../../../features/execution/ModuleMergeQueue";
+import { StagePipelineProgress } from "../../../../../features/stage-pipelines/StagePipelineProgress";
 import { useProjectWorkflowSettings } from "../../../../../features/workflows";
 import { openStoryWorkflowGuide } from "../../../../modal/openStoryWorkflowGuide";
 import { WorktreeBlock } from "../../../../../features/agents/worktrees";
@@ -406,6 +408,15 @@ function IssueDetailContent({ issueId, detailsVisible }: { issueId: string; deta
           </div>
 
           <Attachments attachments={attachments} />
+
+          {(epic?.id ?? selectedModuleId) && (
+            <>
+              <StagePipelineProgress issueId={task.id} moduleId={(epic?.id ?? selectedModuleId)!} />
+              {task.sub_issues_count > 0 && (
+                <ModuleMergeQueue moduleId={(epic?.id ?? selectedModuleId)!} />
+              )}
+            </>
+          )}
 
           {hasFindingsPanel(task, states, issueTypes) && (
             <FindingsPanel

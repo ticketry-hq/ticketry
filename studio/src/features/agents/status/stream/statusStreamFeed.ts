@@ -228,6 +228,10 @@ export const statusStreamFeed = {
           applyCreatedDocumentFact(fact);
           documents.record({ scope: fact.scope, ownerId: fact.ownerId });
           return;
+        case "stage_pipeline":
+          if (compactWorktrackerId(fact.projectId) !== compactWorktrackerId(projectId)) return;
+          worktrees.recordPipeline(fact.workItemId);
+          return;
         case "worktree":
           // A fact the durable outbox partitioned into another project cannot
           // describe this one's holdings, however late it arrives.

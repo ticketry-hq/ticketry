@@ -23,6 +23,7 @@ mod merge_preparation;
 mod merge_preview;
 mod merge_probe;
 mod merge_recovery;
+mod merge_ref_probe;
 mod merge_result;
 mod message_generation;
 mod module_baseline;
@@ -31,6 +32,10 @@ pub(crate) mod module_view;
 mod pull_request;
 mod pull_request_state;
 mod repository;
+mod run_integration;
+pub use run_integration::{
+    RunWorktreeIntegrationResult, RunWorktreeIntegrationService, VerifiedRunWorktree,
+};
 mod service;
 mod view;
 

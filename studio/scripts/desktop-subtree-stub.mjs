@@ -5,6 +5,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 import { parseSubtreeLaunch } from "./desktop-provider-launch.mjs";
+import { runPipelineStub } from "./desktop-subtree-stub/pipeline.mjs";
 import { openRetryingBridge } from "./desktop-subtree-stub/retrying-bridge.mjs";
 import { DEFAULT_NEXT_STAGE, monotonicNow, SUBTREE_STUB_MODES, subtreeStubPaths } from "./desktop-subtree-stub/run-records.mjs";
 
@@ -83,6 +84,10 @@ async function completeOneStage({ launch, run, stubPaths, identity }) {
     emitHook("SessionStart");
     emitHook("UserPromptSubmit");
 
+    if (control.pipeline === true) {
+      await runPipelineStub({ launch, run, identity, bridge, readControl, waitForSignal, emitHook, retryMillis, signalTimeoutMillis });
+      return;
+    }
     let exitAfterMove = control.mode === "exit-after-move";
     if (control.mode === "hold") {
       const release = await waitForSignal(run.release, signalTimeoutMillis());

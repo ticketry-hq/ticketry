@@ -36,7 +36,7 @@ use ticketry_runs::StatusEventRepository;
 
 use super::cleanup::{self, CleanupExpectation};
 use super::error::WorktreeDiscardError;
-use super::git_effects::{self, BranchState, CheckoutState, DiscardObservation};
+use super::git_effects::CheckoutState;
 use super::identity::DiscardIntent;
 use super::plan::DiscardPlan;
 use super::settlement::{self, Removal};
@@ -47,7 +47,7 @@ pub struct DiscardExecutor {
     work_items: DatabaseConnection,
     journal: WorkspaceOperationJournal,
     events: Option<StatusEventRepository>,
-    locks: RepositoryLocks,
+    pub(super) locks: RepositoryLocks,
     git: GitPort,
 }
 
@@ -152,6 +152,30 @@ impl DiscardExecutor {
             Ok(plan) => plan,
             Err(outcome) => return outcome,
         };
+        if let Some(expected) = &intent.integrated_tip {
+            match self.integrated_eligible(&plan, expected).await {
+                Ok(true) => {},
+                Ok(false) => return self.settled(claim, retryable("run_worktree_cleanup_deferred", "The integrated checkout is occupied or contains work after integration.")).await,
+                Err(error) => return self.settled(claim, retryable(error.code_str(), error.to_string())).await,
+            }
+        }
+        if let Err(error) = super::live_agent::check(&self.work_items, &plan).await {
+            return self
+                .settled(
+                    claim,
+                    WorkspaceOperationOutcome::Failed {
+                        code: if intent.integrated_tip.is_some() {
+                            "run_worktree_cleanup_deferred".into()
+                        } else {
+                            error.code_str().into()
+                        },
+                        message: error.to_string(),
+                        retryable: intent.integrated_tip.is_some(),
+                        cleanup_confirmed: true,
+                    },
+                )
+                .await;
+        }
         if let Some(expected) = &intent.cleanup {
             let observation = match self.observe(&plan).await {
                 Ok(observation) => observation,
@@ -178,8 +202,11 @@ impl DiscardExecutor {
                 }
             }
         }
-        match self.release(&plan).await {
-            Ok(removal) => self.settle_discarded(claim, &plan, removal).await,
+        match self.release(&plan, intent.integrated_tip.as_deref()).await {
+            Ok(removal) => {
+                self.settle_discarded(claim, &plan, removal, intent.integrated_tip.is_none())
+                    .await
+            }
             Err(outcome) => self.settled(claim, outcome).await,
         }
     }
@@ -218,94 +245,13 @@ impl DiscardExecutor {
         }
     }
 
-    /// Complete whichever of the three removal steps Git still owes, and prove
-    /// the result before anything is written.
-    async fn release(&self, plan: &DiscardPlan) -> Result<Removal, WorkspaceOperationOutcome> {
-        let observation = self.observe(plan).await?;
-        if let Some((code, detail)) = observation.conflict() {
-            return Err(conflicted(
-                code,
-                detail,
-                json!({
-                    "conflict": code,
-                    "branch": plan.branch,
-                    "checkoutName": plan.checkout_name,
-                }),
-            ));
-        }
-
-        let mut removal = Removal::default();
-        match observation.checkout {
-            CheckoutState::Present => {
-                self.step(git_effects::remove(
-                    self.git(),
-                    &plan.repository,
-                    &plan.checkout,
-                ))
-                .await?;
-                removal.checkout_removed = true;
-            }
-            CheckoutState::Stale => {
-                self.step(git_effects::prune(self.git(), &plan.repository))
-                    .await?;
-                removal.pruned = true;
-            }
-            CheckoutState::Absent => {}
-            CheckoutState::Foreign { .. } => unreachable!("a conflict already returned above"),
-        }
-        if observation.branch == BranchState::Present {
-            self.step(git_effects::delete_branch(
-                self.git(),
-                &plan.repository,
-                &plan.branch,
-            ))
-            .await?;
-            removal.branch_deleted = true;
-        }
-
-        // Git, not this function's own bookkeeping, decides whether the
-        // checkout and the ref are actually released.
-        let proved = self.observe(plan).await?;
-        if !proved.settled() {
-            return Err(WorkspaceOperationOutcome::Failed {
-                code: "worktree_git_failed".to_owned(),
-                message: "Git still holds the task checkout or its branch after the discard."
-                    .to_owned(),
-                // Whatever survives is still exactly this operation's own
-                // subject, so the next attempt completes the missing step.
-                retryable: true,
-                cleanup_confirmed: true,
-            });
-        }
-        Ok(removal)
-    }
-
-    async fn observe(
-        &self,
-        plan: &DiscardPlan,
-    ) -> Result<DiscardObservation, WorkspaceOperationOutcome> {
-        git_effects::observe(self.git(), &plan.repository, &plan.checkout, &plan.branch)
-            .await
-            .map_err(|error| retryable(error.code_str(), error.to_string()))
-    }
-
-    /// One Git step. A refusal is retryable: nothing was force-cleaned, and the
-    /// next pass re-observes before it acts again.
-    async fn step(
-        &self,
-        effect: impl std::future::Future<Output = Result<(), WorktreeDiscardError>>,
-    ) -> Result<(), WorkspaceOperationOutcome> {
-        effect
-            .await
-            .map_err(|error| retryable(error.code_str(), error.to_string()))
-    }
-
     /// Settle a released checkout together with its row deletion and its fact.
     async fn settle_discarded(
         &self,
         claim: &ClaimedOperation,
         plan: &DiscardPlan,
         removal: Removal,
+        owner_discard: bool,
     ) -> WorkspaceOperationOutcome {
         let outcome = WorkspaceOperationOutcome::Applied {
             result: removal.result(plan),
@@ -334,7 +280,7 @@ impl DiscardExecutor {
                     let events = events.clone();
                     let scope = scope.clone();
                     Box::pin(async move {
-                        settlement::delete_row(transaction, &plan)
+                        settlement::delete_row(transaction, &plan, owner_discard)
                             .await
                             .map_err(settlement_failure)?;
                         settlement::append_fact(events.as_ref(), transaction, &plan, scope.as_ref())
@@ -396,7 +342,11 @@ impl WorkspaceOperationExecutor for DiscardExecutor {
     }
 }
 
-fn conflicted(code: &str, message: &str, evidence: serde_json::Value) -> WorkspaceOperationOutcome {
+pub(super) fn conflicted(
+    code: &str,
+    message: &str,
+    evidence: serde_json::Value,
+) -> WorkspaceOperationOutcome {
     WorkspaceOperationOutcome::Conflicted {
         code: code.to_owned(),
         message: message.to_owned(),
@@ -404,7 +354,7 @@ fn conflicted(code: &str, message: &str, evidence: serde_json::Value) -> Workspa
     }
 }
 
-fn retryable(code: &str, message: impl Into<String>) -> WorkspaceOperationOutcome {
+pub(super) fn retryable(code: &str, message: impl Into<String>) -> WorkspaceOperationOutcome {
     WorkspaceOperationOutcome::Failed {
         code: code.to_owned(),
         message: message.into(),

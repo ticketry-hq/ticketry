@@ -1779,6 +1779,17 @@ async fn graphql_exposes_only_authored_mutations_and_structured_errors() {
         stale_workflow_write["errors"][0]["extensions"]["code"],
         "stale_revision"
     );
+    let reserved_merge_write: serde_json::Value = serde_json::from_str(
+        &api.clone().graphql_execute(serde_json::json!({
+            "query": format!("mutation($pipeline: Json) {{ upsert_issue_type_launch_binding(issue_type_id: \"{TASK_TYPE}\", state_id: \"{BACKLOG}\", workflow_revision: 2, pipeline: $pipeline) {{ id }} }}"),
+            "variables": {"pipeline": {"version":1, "success_state_id":READY,
+                "steps":[{"id":"10000000-0000-0000-0000-000000000001", "kind":"merge", "name":"Merge"}]}}
+        }).to_string()).await,
+    ).unwrap();
+    assert_eq!(
+        reserved_merge_write["errors"][0]["extensions"]["code"], "reserved_pipeline_step_kind",
+        "{reserved_merge_write:#}"
+    );
     let binding_write: serde_json::Value = serde_json::from_str(
         &api.clone().graphql_execute(serde_json::json!({
             "query": format!("mutation {{ upsert_issue_type_launch_binding(issue_type_id: \"{TASK_TYPE}\", state_id: \"{BACKLOG}\", workflow_revision: 2, prompt: \"Implement it.\", required_skills: [\"tdd\"], stage_skills: [\"  future  \", \"Future\", \"future\", \"\"] ) {{ id prompt required_skills: requiredSkills stage_skills: stageSkills }} }}")
@@ -1976,6 +1987,7 @@ async fn graphql_exposes_only_authored_mutations_and_structured_errors() {
         } else {
             (0, 1, 0, 0)
         };
+
     assert_eq!(
         state::Entity::find()
             .filter(state::Column::ProjectId.eq(&new_project_id))
@@ -2258,6 +2270,7 @@ async fn workflow_configuration_compare_and_set_is_atomic_and_prunes_unreachable
             prompt: PatchValue::Value("Implement the work item.".to_owned()),
             required_skills: PatchValue::Unset,
             stage_skills: PatchValue::Unset,
+            pipeline: PatchValue::Unset,
             profile: PatchValue::Unset,
             model_id: PatchValue::Unset,
             reasoning_id: PatchValue::Unset,
@@ -2643,6 +2656,7 @@ async fn required_skill_save_gate_uses_catalog_spelling_even_when_disk_availabil
                 prompt: PatchValue::Value("Implement the ticket.".to_owned()),
                 required_skills: PatchValue::Value(vec![identifier.to_owned()]),
                 stage_skills: PatchValue::Unset,
+                pipeline: PatchValue::Unset,
                 profile: PatchValue::Unset,
                 model_id: PatchValue::Unset,
                 reasoning_id: PatchValue::Unset,
@@ -2671,6 +2685,7 @@ async fn launch_binding_patch_preserves_omitted_fields_and_skips_noop_revision()
             prompt: PatchValue::Value("Initial prompt".to_owned()),
             required_skills: PatchValue::Value(vec!["tdd".to_owned()]),
             stage_skills: PatchValue::Unset,
+            pipeline: PatchValue::Unset,
             profile: PatchValue::Unset,
             model_id: PatchValue::Unset,
             reasoning_id: PatchValue::Unset,
@@ -2697,6 +2712,7 @@ async fn launch_binding_patch_preserves_omitted_fields_and_skips_noop_revision()
             prompt: PatchValue::Unset,
             required_skills: PatchValue::Unset,
             stage_skills: PatchValue::Unset,
+            pipeline: PatchValue::Unset,
             profile: PatchValue::Unset,
             model_id: PatchValue::Unset,
             reasoning_id: PatchValue::Unset,
@@ -2738,6 +2754,7 @@ async fn automation_flags_ride_the_launch_binding_patch_and_need_a_configured_bi
             prompt: PatchValue::Unset,
             required_skills: PatchValue::Unset,
             stage_skills: PatchValue::Unset,
+            pipeline: PatchValue::Unset,
             profile: PatchValue::Unset,
             model_id: PatchValue::Unset,
             reasoning_id: PatchValue::Unset,
@@ -2774,6 +2791,7 @@ async fn automation_flags_ride_the_launch_binding_patch_and_need_a_configured_bi
             prompt: PatchValue::Value("Implement it.".to_owned()),
             required_skills: PatchValue::Unset,
             stage_skills: PatchValue::Unset,
+            pipeline: PatchValue::Unset,
             profile: PatchValue::Unset,
             model_id: PatchValue::Unset,
             reasoning_id: PatchValue::Unset,
@@ -2797,6 +2815,7 @@ async fn automation_flags_ride_the_launch_binding_patch_and_need_a_configured_bi
                     prompt: PatchValue::Unset,
                     required_skills: PatchValue::Unset,
                     stage_skills: PatchValue::Unset,
+                    pipeline: PatchValue::Unset,
                     profile: PatchValue::Unset,
                     model_id: PatchValue::Unset,
                     reasoning_id: PatchValue::Unset,
@@ -2934,4 +2953,141 @@ async fn composition_hands_back_the_command_connection_and_profile_store_it_open
     // configuration for anything to depend on.
     assert!(!directory.path().join("profiles.json").exists());
     assert!(!directory.path().join("features.json").exists());
+}
+
+#[tokio::test]
+async fn running_and_held_pipeline_block_agent_moves_and_system_success_obeys_agent_permission() {
+    use ticketry_entities::stage_pipeline_run;
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+        return;
+    }
+    for status in ["running", "held"] {
+        let (_directory, database) = fixture().await;
+        database.execute_unprepared(&format!("INSERT INTO worktracker_state VALUES ('{READY}', '{PROJECT}', 'Ready', 'started', '', 2, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)")).await.unwrap();
+        database
+            .execute(
+                &sea_orm::Schema::new(sea_orm::DbBackend::Sqlite)
+                    .create_table_from_entity(stage_pipeline_run::Entity),
+            )
+            .await
+            .unwrap();
+        database.execute_unprepared(&format!("INSERT INTO worktracker_issuetypetransition (issue_type_id,from_state_id,to_state_id,agent_allowed) VALUES ('{TASK_TYPE}','{BACKLOG}','{READY}',1)")).await.unwrap();
+        let task = create_work_item(&database, create_input("Pipeline child"), None)
+            .await
+            .unwrap();
+        stage_pipeline_run::ActiveModel {
+            id: Set("pipeline".to_owned()),
+            decision_id: Set("decision".to_owned()),
+            issue_id: Set(task.clone()),
+            issue_type_id: Set(TASK_TYPE.to_owned()),
+            state_id: Set(BACKLOG.to_owned()),
+            workflow_revision: Set(1),
+            agent_run_id: Set(None),
+            worktree_id: Set(None),
+            checkout_path: Set("/fixture".to_owned()),
+            launch_configuration: Set("{}".to_owned()),
+            pipeline_snapshot: Set("{}".to_owned()),
+            status: Set(status.to_owned()),
+            current_step_index: Set(0),
+            held_reason: Set(None),
+            created_at: Set("2026-10-13T00:00:00Z".to_owned()),
+            updated_at: Set("2026-10-13T00:00:00Z".to_owned()),
+        }
+        .insert(&database)
+        .await
+        .unwrap();
+        let error = transition(
+            &database,
+            TransitionWorkItem {
+                id: task.clone(),
+                target_state_id: READY.to_owned(),
+                origin: TransitionOrigin::Agent,
+            },
+            None,
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(
+            error.code(),
+            if status == "held" {
+                "pipeline_held"
+            } else {
+                "pipeline_in_progress"
+            }
+        );
+        database
+            .execute_unprepared("UPDATE worktracker_issuetypetransition SET agent_allowed=0")
+            .await
+            .unwrap();
+        assert_eq!(
+            transition(
+                &database,
+                TransitionWorkItem {
+                    id: task.clone(),
+                    target_state_id: READY.to_owned(),
+                    origin: TransitionOrigin::Pipeline
+                },
+                None
+            )
+            .await
+            .unwrap_err()
+            .code(),
+            "human_only_transition"
+        );
+        database
+            .execute_unprepared("UPDATE worktracker_issuetypetransition SET agent_allowed=1")
+            .await
+            .unwrap();
+        transition(
+            &database,
+            TransitionWorkItem {
+                id: task.clone(),
+                target_state_id: READY.to_owned(),
+                origin: TransitionOrigin::Pipeline,
+            },
+            None,
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            issue::Entity::find_by_id(task.clone())
+                .one(&database)
+                .await
+                .unwrap()
+                .unwrap()
+                .state_id
+                .as_deref(),
+            Some(READY)
+        );
+        assert_eq!(
+            stage_pipeline_run::Entity::find_by_id("pipeline")
+                .one(&database)
+                .await
+                .unwrap()
+                .unwrap()
+                .status,
+            status
+        );
+        database.execute_unprepared(&format!("INSERT INTO worktracker_issuetypetransition (issue_type_id,from_state_id,to_state_id,agent_allowed) VALUES ('{TASK_TYPE}','{READY}','{BACKLOG}',1)")).await.unwrap();
+        transition(
+            &database,
+            TransitionWorkItem {
+                id: task,
+                target_state_id: BACKLOG.to_owned(),
+                origin: TransitionOrigin::Human,
+            },
+            None,
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            stage_pipeline_run::Entity::find_by_id("pipeline")
+                .one(&database)
+                .await
+                .unwrap()
+                .unwrap()
+                .status,
+            "cancelled"
+        );
+    }
 }

@@ -18,12 +18,14 @@ const startup = {
 const TASK = "60000000-0000-0000-0000-000000000001";
 
 const absent = {
+  __typename: "WorktreeStatusView",
   kind: "none",
   task_id: TASK,
   top_level_task_id: TASK,
   is_shared: false,
   branch: null,
   base_branch: null,
+  base_commit: null,
   path: null,
   state: null,
   clean: null,
@@ -41,6 +43,7 @@ const live = {
   kind: "worktree",
   branch: "wt/CODIN-881-parent-story",
   base_branch: "main",
+  base_commit: "0123456789abcdef0123456789abcdef01234567",
   path: "/checkouts/ticketry/CODIN-881-parent-story",
   state: "active",
   clean: true,
@@ -67,7 +70,7 @@ interface Request {
   variables: Record<string, unknown>;
 }
 
-async function installDesktopRuntime(requests: Request[]) {
+async function installDesktopRuntime(requests: Request[], refusal?: string) {
   const graphqlExecute = vi.fn(async (requestJson: string) => {
     const request = JSON.parse(requestJson) as Request;
     requests.push(request);
@@ -75,13 +78,16 @@ async function installDesktopRuntime(requests: Request[]) {
       return JSON.stringify({ data: { worktree_status: live } });
     }
     if (request.operationName === "WorktreeDiscard") {
+      if (refusal) return JSON.stringify({ errors: [{ message: refusal }] });
       return JSON.stringify({ data: { worktree_discard: discarded } });
     }
     throw new Error(`Unexpected operation ${request.operationName}`);
   });
   initializeStudioRuntime(
     await createDesktopRuntime({
-      invoke: vi.fn().mockResolvedValue(startup),
+      invoke: vi.fn(async (command: string) => command === "desktop_prepare_directory_trust"
+        ? { status: "already_trusted", approval: null, directory: live.path }
+        : startup) as Parameters<typeof createDesktopRuntime>[0]["invoke"],
       createGraphQlProxy: () => ({
         graphql_execute: graphqlExecute,
         graphql_subscribe: vi.fn(),
@@ -91,6 +97,17 @@ async function installDesktopRuntime(requests: Request[]) {
 }
 
 describe("worktree discard desktop runtime acceptance", () => {
+  it("[overhaul-895] explains a live-agent discard refusal and retains the checkout", async () => {
+    const requests: Request[] = [];
+    await installDesktopRuntime(requests, "An agent is live in this run worktree. Terminate it before discarding.");
+    render(<WorktreeBlock taskId={TASK} moduleId="m1" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Show worktree details" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Discard" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, discard" }));
+    expect(await screen.findByText(/An agent is live in this run worktree/)).toBeTruthy();
+    expect(screen.getByText("wt/CODIN-881-parent-story")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "+ Worktree" })).toBeNull();
+  });
   it("[overhaul-90] throws a checkout away only after an explicit confirmation, by identity alone", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);

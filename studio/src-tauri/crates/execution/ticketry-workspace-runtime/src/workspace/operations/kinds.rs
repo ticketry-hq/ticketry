@@ -60,7 +60,7 @@ const REGISTRY: &[(WorkspaceOperationKind, &str, WorkspaceResourceKind, &[i32])]
         WorkspaceOperationKind::WorktreeDiscard,
         "worktree_discard",
         WorkspaceResourceKind::Worktree,
-        &[1],
+        &[1, 2],
     ),
     (
         WorkspaceOperationKind::WorktreeMerge,

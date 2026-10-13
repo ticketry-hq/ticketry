@@ -116,6 +116,131 @@ async fn scheduling_reads_external_blockers_liveness_and_claims_independently() 
 }
 
 #[tokio::test]
+async fn unintegrated_run_worktrees_hold_completed_children_and_external_blockers() {
+    let database = fixture().await;
+    seed_graph(&database).await;
+    database
+        .execute_unprepared(
+            "UPDATE worktracker_issue SET state_id='done' WHERE id IN ('child-a','external'); \
+         INSERT INTO worktrees (id,task_id,ephemeral,status) VALUES \
+         ('child-run','child-a',1,'active'),('external-run','external',1,'active')",
+        )
+        .await
+        .unwrap();
+
+    let facts = scheduling_facts(&database, ROOT, &GraphAccess::project(PROJECT), None)
+        .await
+        .unwrap();
+    let first = facts
+        .iter()
+        .find(|facts| facts.child.id == "child-a")
+        .unwrap();
+    assert!(
+        !first.child.is_satisfied(),
+        "completed run-worktree owner must hold its frontier"
+    );
+    assert!(
+        !first.blockers[0].is_satisfied(),
+        "completed external blocker still needs integration"
+    );
+    let blocked = facts
+        .iter()
+        .find(|facts| facts.child.id == "child-b")
+        .unwrap();
+    assert!(!blocked.blockers[0].is_satisfied());
+
+    for (state, archived, status) in [
+        ("done", false, "conflict"),
+        ("cancelled", false, "active"),
+        ("todo", true, "active"),
+    ] {
+        database
+            .execute_unprepared(&format!(
+            "UPDATE worktracker_issue SET state_id='{state}',is_archived={} WHERE id='external'; \
+             UPDATE worktrees SET status='{status}' WHERE task_id='external'",
+            i32::from(archived)
+        ))
+            .await
+            .unwrap();
+        let facts = scheduling_facts(&database, ROOT, &GraphAccess::project(PROJECT), None)
+            .await
+            .unwrap();
+        let first = facts
+            .iter()
+            .find(|facts| facts.child.id == "child-a")
+            .unwrap();
+        assert!(
+            !first.blockers[0].is_satisfied(),
+            "{state}/{archived}/{status}"
+        );
+    }
+    database
+        .execute_unprepared("UPDATE worktrees SET ephemeral=0 WHERE task_id='external'")
+        .await
+        .unwrap();
+    let facts = scheduling_facts(&database, ROOT, &GraphAccess::project(PROJECT), None)
+        .await
+        .unwrap();
+    let first = facts
+        .iter()
+        .find(|facts| facts.child.id == "child-a")
+        .unwrap();
+    assert!(
+        first.blockers[0].is_satisfied(),
+        "ordinary task worktrees do not hold scheduling"
+    );
+
+    database
+        .execute_unprepared("UPDATE worktrees SET status='integrated'")
+        .await
+        .unwrap();
+    let facts = scheduling_facts(&database, ROOT, &GraphAccess::project(PROJECT), None)
+        .await
+        .unwrap();
+    let first = facts
+        .iter()
+        .find(|facts| facts.child.id == "child-a")
+        .unwrap();
+    assert!(first.child.is_satisfied());
+    assert!(first.blockers[0].is_satisfied());
+    let blocked = facts
+        .iter()
+        .find(|facts| facts.child.id == "child-b")
+        .unwrap();
+    assert!(blocked.blockers[0].is_satisfied());
+}
+
+#[tokio::test]
+async fn archived_run_owners_remain_scheduling_facts_until_integrated() {
+    let database = fixture().await;
+    seed_graph(&database).await;
+    database.execute_unprepared(
+        "INSERT INTO worktrees (id,task_id,ephemeral,status) VALUES ('archived-run','archived-child',1,'active')"
+    ).await.unwrap();
+    let facts = scheduling_facts(&database, ROOT, &GraphAccess::project(PROJECT), None)
+        .await
+        .unwrap();
+    let archived = facts
+        .iter()
+        .find(|facts| facts.child.id == "archived-child")
+        .expect("archived run owner must still hold the serial frontier");
+    assert!(archived.child.is_archived);
+    assert!(!archived.child.is_satisfied());
+    let graph = dependency_graph(&database, ROOT, &GraphAccess::project(PROJECT))
+        .await
+        .unwrap();
+    assert!(!graph.nodes.iter().any(|node| node.id == "archived-child"));
+    database
+        .execute_unprepared("UPDATE worktrees SET status='integrated'")
+        .await
+        .unwrap();
+    let facts = scheduling_facts(&database, ROOT, &GraphAccess::project(PROJECT), None)
+        .await
+        .unwrap();
+    assert!(!facts.iter().any(|facts| facts.child.id == "archived-child"));
+}
+
+#[tokio::test]
 async fn caller_exclusion_normalizes_the_run_identity_and_excludes_only_its_terminal() {
     const CALLER_RUN: &str = "44444444444444444444444444444444";
     const CALLER_RUN_HYPHENATED: &str = "44444444-4444-4444-4444-444444444444";
@@ -280,6 +405,7 @@ async fn fixture() -> DatabaseConnection {
     database
         .execute_unprepared(
             r#"
+            CREATE TABLE worktrees (id TEXT PRIMARY KEY, task_id TEXT NOT NULL, ephemeral BOOLEAN NOT NULL, status TEXT NOT NULL);
             CREATE TABLE worktracker_state (
                 id TEXT PRIMARY KEY, project_id TEXT NOT NULL, name TEXT NOT NULL,
                 "group" TEXT NOT NULL, color TEXT NOT NULL, sort_order INTEGER NOT NULL,

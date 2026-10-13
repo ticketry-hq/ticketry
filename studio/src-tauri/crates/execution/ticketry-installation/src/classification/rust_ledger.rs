@@ -40,6 +40,10 @@ pub fn owned_ledgers() -> Vec<(&'static str, i32)> {
             ticketry_work_management::LAUNCH_BINDING_ENTRY_SKILL_MIGRATION_VERSION,
         ),
         (
+            ticketry_work_management::LAUNCH_BINDING_PIPELINE_MIGRATION_LEDGER_TABLE,
+            ticketry_work_management::LAUNCH_BINDING_PIPELINE_MIGRATION_VERSION,
+        ),
+        (
             ticketry_work_management::LAUNCH_BINDING_PROFILE_MIGRATION_LEDGER_TABLE,
             ticketry_work_management::LAUNCH_BINDING_PROFILE_MIGRATION_VERSION,
         ),

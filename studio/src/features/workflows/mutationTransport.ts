@@ -121,6 +121,7 @@ export async function upsertIssueTypeWorkflowLaunchBinding(
 ): Promise<unknown> {
   const upsert = await resolveLaunchBindingCatalog({
     projectId, typeId, stateId, binding, workflowRevision, autoStart, subtreeRunEnabled,
+
   });
   return executeDeclaredMutation(launchBindingUpsertMutation, upsert);
 }

@@ -1,6 +1,12 @@
 query CurrentWorktrees($moduleId: String!) {
   worktrees(
-    filters: { moduleId: { eq: $moduleId }, status: { is_in: ["active", "conflict"] } }
+    filters: {
+      moduleId: { eq: $moduleId }
+      or: [
+        { status: { is_in: ["active", "conflict"] } }
+        { status: { eq: "integrated" }, ephemeral: { eq: true } }
+      ]
+    }
     orderBy: { ticketSeq: ASC }
     pagination: { offset: { offset: 0, limit: 101 } }
   ) {
@@ -8,6 +14,8 @@ query CurrentWorktrees($moduleId: String!) {
       id
       taskId
       branch
+      ephemeral
+      status
       issue { id name sequenceId }
       project { id slug }
     }

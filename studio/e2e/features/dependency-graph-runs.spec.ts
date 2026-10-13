@@ -1,3 +1,5 @@
+import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { resolveEdition } from "../../scripts/edition-build-policy.mjs";
 import { featureSuite } from "./featureSuite";
@@ -6,13 +8,16 @@ import { PlanningGraphDocument } from "../../src/features/planning-graph/generat
 import { SetWorkTrackerSubtreeRunDocument } from "../../src/features/workflows/generated/workflows.documents";
 import { TransitionWorkTrackerWorkItemDocument, SetWorkTrackerBlockersDocument } from "../../src/features/work-items/generated/workItems.documents";
 import { callMcpTool, cleanupWorkItemsFixture, fixture, names, openFeatureModule, seedProject } from "../work-items-migration-support";
-import { createProject, createWorkItem, configureCodexDefault, getWorkflowCatalog, graphql, openWorkItem } from "../support";
+import { createModule, selectModuleForProfile, createProject, createWorkItem, configureCodexDefault, getWorkflowCatalog, graphql, openWorkItem } from "../support";
 import { prepareAgentProvider, agentStatus, waitForAgent, waitForAgentExit, terminateAgent } from "../agent-lifecycle-support";
 import { releaseConversation } from "../conversation-support";
 import { emptyVisit, reloadPlan, selectEpic, storyRow } from "../planning-module-support";
 import { UpdateWorkTrackerWorkItemDetailsDocument } from "../../src/features/work-items/generated/workItems.documents";
 import { documentSource } from "../../src/graphql-foundation/typedDocument";
 import { refuseNext } from "../module-manager-support";
+import { createRepository, discardWorktrees, git, removeRepository, worktreeStatus } from "../worktrees-and-changes-support";
+import { emitMergeChanged, installMergeStatusFeed, mockModuleMergeQueue } from "../merge-status-support";
+import { compactWorktrackerId } from "../../src/shared/api/generatedWorktracker";
 
 /** The run's compiled edition; only core offers the parallel **Run subtree** control. */
 const parallelSubtreeRuns = resolveEdition().edition === "core";
@@ -43,7 +48,7 @@ async function emptyFrontierCampaign(request: APIRequestContext, name: string) {
   expect(root.state_id, "the campaign root state").toBeTruthy();
   const catalog = await enableStoryCampaign(request, root.state_id);
   const done = catalog.states.nodes.find(state => state.group === "completed")!;
-  const child = await createWorkItem(request, fixture.project.id, { name: `${name} child`, parent_id: root.id, issue_type_id: fixture.implementationType.id });
+  const child = await createWorkItem(request, fixture.project.id, { name: "Independent live campaign child", parent_id: root.id, issue_type_id: fixture.implementationType.id });
   await graphql(request, TransitionWorkTrackerWorkItemDocument, { id: child.id, targetStateId: catalog.states.nodes.find(state => state.name === "Review")!.id });
   await graphql(request, TransitionWorkTrackerWorkItemDocument, { id: child.id, targetStateId: done.id });
   return root;
@@ -52,7 +57,7 @@ async function emptyFrontierCampaign(request: APIRequestContext, name: string) {
 /** A campaign-enabled Story with one launchable child. */
 async function liveCampaign(request: APIRequestContext, name: string) {
   const root = await createWorkItem(request, fixture.project.id, { name, parent_id: fixture.module.id, issue_type_id: fixture.storyType.id });
-  const child = await createWorkItem(request, fixture.project.id, { name: `${name} child`, parent_id: root.id, issue_type_id: fixture.implementationType.id });
+  const child = await createWorkItem(request, fixture.project.id, { name: "Independent live campaign child", parent_id: root.id, issue_type_id: fixture.implementationType.id });
   await enableStoryCampaign(request, root.state_id);
   return { root, child };
 }
@@ -65,6 +70,24 @@ async function pressNormalRun(page: Page) {
 featureSuite("dependency-graph-runs", { isolation: "case" }, () => {
   test.beforeAll(async ({ request }) => { await seedProject(request); await configureCodexDefault(request); });
   test.afterAll(cleanupWorkItemsFixture);
+
+  test("shows the root module Merge queue in FIFO order and converges on status", { tag: ["@case-graph-merge-queue", "@edition-core"] }, async ({ page }) => {
+    await installMergeStatusFeed(page);
+    const controlled = await mockModuleMergeQueue(page, [fixture.hierarchyChild.id, fixture.blocker.id, fixture.hierarchyParent.id].map(compactWorktrackerId));
+    await openFeatureModule(page, names.module);
+    await openWorkItem(page, names.hierarchyParent);
+    const queue = page.getByRole("region", { name: "Details" }).getByTestId("module-merge-queue");
+    await expect(queue.getByRole("listitem")).toHaveText(["MERGE-700 · merging", "MERGE-701 · #1 in merge queue", "MERGE-702 · #2 in merge queue"]);
+    controlled.advance();
+    await emitMergeChanged(page, fixture.hierarchyChild.id);
+    await expect(queue.getByRole("listitem")).toHaveText(["MERGE-701 · merging", "MERGE-702 · #1 in merge queue"]);
+    await page.reload();
+    await openWorkItem(page, names.hierarchyParent);
+    await expect(queue.getByRole("listitem")).toHaveText(["MERGE-701 · merging", "MERGE-702 · #1 in merge queue"]);
+    controlled.clear();
+    await emitMergeChanged(page, fixture.hierarchyChild.id);
+    await expect(queue).toContainText("No children waiting to merge.");
+  });
 
   test("reads the persisted subtree and planning projection without launching work", { tag: "@case-graph-factual-planning" }, async ({ page, request }) => {
     await openFeatureModule(page, names.module);
@@ -213,6 +236,31 @@ featureSuite("dependency-graph-runs", { isolation: "case" }, () => {
     expect((await graphql(request, ExecutionGraphRunHoldingDocument, { rootId: root.id })).graph_run_holding.nodes[0]?.execution_mode).toBe("parallel");
   });
 
+  test("refuses an untrusted parallel module before creating child run worktrees", { tag: ["@case-graph-run-worktree-trust", "@edition-core"] }, async ({ page, request }) => {
+    const folder = await createRepository("graph-untrusted");
+    try {
+      const catalog = await getWorkflowCatalog(request, fixture.project.id);
+      const moduleType = catalog.issue_types.nodes.find(type => type.level === "module")!;
+      const module = await createModule(request, fixture.project.id, { name: "Untrusted parallel module", issue_type_id: moduleType.id });
+      await selectModuleForProfile(request, fixture.project.id, module.id, folder);
+      const root = await createWorkItem(request, fixture.project.id, { name: "Untrusted parallel root", parent_id: module.id, issue_type_id: fixture.storyType.id });
+      const children = await Promise.all(["A", "B"].map(name => createWorkItem(request, fixture.project.id, { name: `Untrusted parallel child ${name}`, parent_id: root.id, issue_type_id: fixture.implementationType.id })));
+      await enableStoryCampaign(request, root.state_id);
+      const before = await git(folder, "worktree", "list", "--porcelain");
+      await openFeatureModule(page, module.name);
+      await openWorkItem(page, root.name);
+      await page.getByRole("region", { name: "Details" }).getByRole("button", { name: "Run subtree", exact: true }).click();
+      await expect(page.getByRole("alert").filter({ hasText: "must trust the module folder" })).toBeVisible();
+      expect(await git(folder, "worktree", "list", "--porcelain")).toBe(before);
+      for (const child of children) expect((await worktreeStatus(request, child.id)).kind).toBe("none");
+      await page.reload();
+      await openWorkItem(page, root.name);
+      for (const child of children) expect((await worktreeStatus(request, child.id)).kind).toBe("none");
+    } finally {
+      await removeRepository(folder);
+    }
+  });
+
   test("schedules direct children, holds the serial frontier and respects external blockers until Review", { tag: "@case-graph-frontier-blockers" }, async ({ page, request }) => {
     test.setTimeout(90_000);
     await prepareAgentProvider();
@@ -261,29 +309,67 @@ featureSuite("dependency-graph-runs", { isolation: "case" }, () => {
   test("claims every eligible direct child at once for a keyboard parallel launch", { tag: ["@case-graph-parallel-frontier", "@edition-core"] }, async ({ page, request }) => {
     test.setTimeout(60_000);
     await prepareAgentProvider();
-    const parallelRoot = await createWorkItem(request, fixture.project.id, { name: "Parallel frontier campaign", parent_id: fixture.module.id, issue_type_id: fixture.storyType.id });
-    const parallelFirst = await createWorkItem(request, fixture.project.id, { name: "Parallel first", parent_id: parallelRoot.id, issue_type_id: fixture.implementationType.id });
-    const parallelSecond = await createWorkItem(request, fixture.project.id, { name: "Parallel second", parent_id: parallelRoot.id, issue_type_id: fixture.implementationType.id });
-    await enableStoryCampaign(request, parallelRoot.state_id);
-    await openFeatureModule(page, names.module);
-    await openWorkItem(page, parallelRoot.name);
-    await expect(page.getByRole("region", { name: "Details" }).getByRole("button", { name: "Run subtree", exact: true })).toBeEnabled();
-    const keyboard = page.waitForResponse(response => response.url().endsWith("/graphql") && response.request().postDataJSON()?.operationName === "CreateExecutionGraphRun");
-    await pressNormalRun(page);
-    const parallelResponse = await keyboard;
-    const parallelEnvelope = await parallelResponse.json();
-    expect(parallelEnvelope.errors, JSON.stringify(parallelEnvelope)).toBeUndefined();
-    expect(parallelEnvelope.data.graph_run_result.launched).toEqual(expect.arrayContaining([parallelFirst.id, parallelSecond.id]));
-    const parallelRuns = await Promise.all([waitForAgent(request, fixture.project.id, parallelFirst.id), waitForAgent(request, fixture.project.id, parallelSecond.id)]);
-    expect(new Set(parallelRuns.map(run => run.agent_run_id)).size).toBe(2);
-    for (const run of parallelRuns) { await releaseConversation(run.agent_run_id); await terminateAgent(request, run.agent_run_id); }
-    await page.reload();
-    expect((await graphql(request, ExecutionGraphRunHoldingDocument, { rootId: parallelRoot.id })).graph_run_holding.nodes[0]?.execution_mode).toBe("parallel");
+    const folder = await createRepository("parallel-frontier");
+    const children: string[] = [];
+    const runs: string[] = [];
+    try {
+      // Provider configuration belongs to this runner-owned disposable profile.
+      const providerHome = process.env.CODEX_HOME!;
+      expect(providerHome).toContain(process.env.TICKETRY_E2E_DATA_DIR!);
+      await mkdir(providerHome, { recursive: true });
+      const trustFile = join(providerHome, "config.toml");
+      const previous = await readFile(trustFile, "utf8").catch(() => "");
+      await writeFile(trustFile, `${previous}\n[projects.${JSON.stringify(await realpath(folder))}]\ntrust_level = "trusted"\n`);
+      const catalog = await getWorkflowCatalog(request, fixture.project.id);
+      const moduleType = catalog.issue_types.nodes.find(type => type.level === "module")!;
+      const module = await createModule(request, fixture.project.id, { name: "Parallel Git module", issue_type_id: moduleType.id });
+      await selectModuleForProfile(request, fixture.project.id, module.id, folder);
+      const parallelRoot = await createWorkItem(request, fixture.project.id, { name: "Parallel frontier campaign", parent_id: module.id, issue_type_id: fixture.storyType.id });
+      const parallelFirst = await createWorkItem(request, fixture.project.id, { name: "Parallel first", parent_id: parallelRoot.id, issue_type_id: fixture.implementationType.id });
+      const parallelSecond = await createWorkItem(request, fixture.project.id, { name: "Parallel second", parent_id: parallelRoot.id, issue_type_id: fixture.implementationType.id });
+      children.push(parallelFirst.id, parallelSecond.id);
+      const committedHead = (await git(folder, "rev-parse", "HEAD")).trim();
+      await writeFile(join(folder, "README.md"), "Uncommitted base change\n");
+      await enableStoryCampaign(request, parallelRoot.state_id);
+      await openFeatureModule(page, module.name);
+      await openWorkItem(page, parallelRoot.name);
+      await expect(page.getByRole("region", { name: "Details" }).getByRole("button", { name: "Run subtree", exact: true })).toBeEnabled();
+      const keyboard = page.waitForResponse(response => response.url().endsWith("/graphql") && response.request().postDataJSON()?.operationName === "CreateExecutionGraphRun");
+      await pressNormalRun(page);
+      const parallelEnvelope = await (await keyboard).json();
+      expect(parallelEnvelope.errors, JSON.stringify(parallelEnvelope)).toBeUndefined();
+      expect(parallelEnvelope.data.graph_run_result.launched).toEqual(expect.arrayContaining(children));
+      await expect(page.getByRole("status").filter({ hasText: "Base checkout has uncommitted changes; run worktrees contain committed changes only." })).toBeVisible();
+      const parallelRuns = await Promise.all(children.map(child => waitForAgent(request, fixture.project.id, child)));
+      runs.push(...parallelRuns.map(run => run.agent_run_id));
+      expect(new Set(runs).size).toBe(2);
+      const placements = await Promise.all(children.map(child => worktreeStatus(request, child)));
+      expect(new Set(placements.map(status => status.path)).size).toBe(2);
+      for (const status of placements) {
+        expect(status.ephemeral).toBe(true);
+        expect(status.is_shared).toBe(false);
+        expect(status.base_branch).toBe("main");
+        expect(status.base_commit).toBe(committedHead);
+        expect(await readFile(join(status.path!, "README.md"), "utf8")).toBe("Ticketry browser E2E\n");
+      }
+      await page.reload();
+      expect((await graphql(request, ExecutionGraphRunHoldingDocument, { rootId: parallelRoot.id })).graph_run_holding.nodes[0]?.execution_mode).toBe("parallel");
+      for (let index = 0; index < children.length; index += 1) expect((await worktreeStatus(request, children[index]!)).path).toBe(placements[index]!.path);
+    } finally {
+      await Promise.all(runs.map(async (run, index) => {
+        await releaseConversation(run);
+        await terminateAgent(request, run);
+        await waitForAgentExit(request, children[index]!, run);
+      }));
+      await discardWorktrees(request, children);
+      await removeRepository(folder);
+    }
   });
 
   test("reports the browser adapter's MCP execution and reset refusal without changing a campaign", { tag: "@case-graph-mcp-reset" }, async ({ page, request }) => {
     // The adapter's MCP runtime reaches the real campaign service, so leave the
     // Story binding's subtree-run door closed: both presses must stop there.
+
     await openFeatureModule(page, names.module);
     const before = await graphql(request, ExecutionGraphRunHoldingDocument, { rootId: fixture.hierarchyParent.id });
     const first = await callMcpTool<{ error: string }>("execute_dependency_graph", { root_task_id: fixture.hierarchyParent.id });

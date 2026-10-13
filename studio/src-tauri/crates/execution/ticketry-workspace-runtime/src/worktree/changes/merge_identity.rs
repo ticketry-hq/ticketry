@@ -4,6 +4,7 @@ use crate::workspace::operations::{WorkspaceOperationIntent, WorkspaceOperationK
 use crate::worktree::create;
 
 pub const INTENT_VERSION: i32 = 1;
+pub(super) const RUN_REF_ONLY_CHECKOUT: &str = "run-ref-only";
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) struct MergeIntent {

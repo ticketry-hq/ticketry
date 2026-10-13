@@ -25,6 +25,10 @@ import {
   isWorktreeTrustDeferred,
 } from "./worktreeTrustDeferrals";
 import { IconGitBranch } from "../../../shared/ui/icons";
+import { editionHas } from "../../../shared/config/edition";
+import { useWorktreeLiveRunCount } from "./useWorktreeLiveRunCount";
+import { WorktreeRunRecovery } from "./WorktreeRunRecovery";
+import { WorktreeSummary } from "./WorktreeSummary";
 import Popover from "../../../shared/ui/Popover";
 
 const DEFERRED_TRUST_ERROR =
@@ -207,6 +211,7 @@ export function WorktreeBlock({
   };
 
   const onDiscard = async () => {
+    if (discardDisabled) return;
     setBusy(true);
     setMutationError(null);
     // One identity per confirmed intent: a retry of this click replays the
@@ -226,43 +231,26 @@ export function WorktreeBlock({
       } else {
         await statusQuery.refetch();
       }
-    } catch {
-      setMutationError("Discard failed");
+    } catch (cause) {
+      const reason = cause instanceof Error ? cause.message : "Could not discard the worktree.";
+      setMutationError(`Discard failed: ${reason}`);
     } finally {
       setBusy(false);
     }
   };
 
   const isWorktree = status?.kind === "worktree";
+  const liveRunCount = useWorktreeLiveRunCount(status?.top_level_task_id ?? taskId);
+  const discardDisabled = busy || Boolean(status?.ephemeral && liveRunCount > 0);
+  const isRunWorktree = Boolean(status?.ephemeral) && !status?.is_shared && editionHas("parallelSubtreeRuns");
   const canManage = isWorktree && !status.is_shared;
   const tone = !isWorktree
     ? "bg-text-muted"
     : status.conflict
       ? "bg-lifecycle-danger"
-      : status.dirty
+      : status.dirty || (isRunWorktree && status.reason === "Work after integration")
         ? "bg-lifecycle-attention"
         : "bg-lifecycle-success";
-
-  let summary: React.ReactNode = null;
-  if (status?.kind === "worktree") {
-    if (status.is_shared) {
-      summary = "Shared with its parent work item";
-    } else if (status.conflict) {
-      summary = <span className="text-lifecycle-danger">Conflict, resolve before shipping</span>;
-    } else {
-      summary = (
-        <>
-          <span className={status.dirty ? "text-lifecycle-attention" : "text-lifecycle-success"}>
-            {status.dirty ? "Dirty" : "Clean"}
-          </span>
-          <span>
-            ↑{status.ahead ?? 0} ↓{status.behind ?? 0} vs {status.base_branch ?? "base"}
-          </span>
-          <span>Completion keeps the worktree</span>
-        </>
-      );
-    }
-  }
 
   function renderDiscard(): React.ReactNode {
     if (confirming) {
@@ -271,7 +259,7 @@ export function WorktreeBlock({
           <span className="text-text-muted">Discard — work is thrown away?</span>
           <button
             type="button"
-            disabled={busy}
+            disabled={discardDisabled}
             onClick={onDiscard}
             className="border border-lifecycle-danger px-2 py-0.5 text-lifecycle-danger hover:bg-pane-bg disabled:opacity-50"
           >
@@ -291,7 +279,7 @@ export function WorktreeBlock({
     return (
       <button
         type="button"
-        disabled={busy}
+        disabled={discardDisabled}
         onClick={() => setConfirming(true)}
         className="border border-pane-border px-2 py-0.5 text-xs text-text-muted hover:border-lifecycle-danger hover:text-lifecycle-danger disabled:opacity-50"
       >
@@ -322,6 +310,7 @@ export function WorktreeBlock({
       )}
       {isWorktree && (
         <span className="inline-flex h-7 items-stretch border border-pane-border">
+          {isRunWorktree && <span className="self-center px-2 text-xs text-text-muted">Parallel run worktree</span>}
           <button
             type="button"
             onClick={onViewChanges}
@@ -357,10 +346,10 @@ export function WorktreeBlock({
           >
             {() => (
               <div className="w-80 space-y-2 px-3 py-2 text-xs" data-testid="worktree-details">
-                <div className="flex flex-wrap gap-x-4 gap-y-1 text-text-muted">{summary}</div>
+                <WorktreeSummary status={status} runWorktree={isRunWorktree} />
                 {status.is_shared && (
                   <div className="text-text-muted">
-                    Shares the worktree owned by top-level task ({status.top_level_task_id}).
+                    Shares the worktree owned by work item ({status.top_level_task_id}).
                   </div>
                 )}
                 {status.path && (
@@ -371,6 +360,7 @@ export function WorktreeBlock({
                     Resolve and commit the conflict in this worktree. The primary checkout and work item state stay unchanged.
                   </div>
                 )}
+                {isRunWorktree && status.path && <WorktreeRunRecovery taskId={taskId} path={status.path} onViewChanges={onViewChanges} />}
                 {canManage && renderDiscard()}
               </div>
             )}

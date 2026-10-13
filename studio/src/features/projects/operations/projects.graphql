@@ -65,6 +65,7 @@ fragment GeneratedWorkTrackerIssueTypeFields on WorktrackerIssuetype {
       prompt
       required_skills: requiredSkills
       stage_skills: stageSkills
+      pipeline
       profile
       model: modelId
       reasoning: reasoningId

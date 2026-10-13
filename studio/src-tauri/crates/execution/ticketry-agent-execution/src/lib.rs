@@ -19,6 +19,13 @@
 
 mod execution;
 mod graph_run_service;
+mod stage_pipeline;
+pub use stage_pipeline::storage_migration::{
+    install as install_stage_pipeline_schema, MERGE_MIGRATION_ID, PIPELINE_MIGRATION_ID,
+};
+pub use stage_pipeline::{
+    StagePipelineAgent, StagePipelineClock, StagePipelineService, RECOVERY_MIGRATION_ID,
+};
 mod sprint_suggestions;
 pub use sprint_suggestions::{register_sprint_execution_graphql, SprintSuggestionExecutor};
 

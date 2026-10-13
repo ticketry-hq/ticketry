@@ -1,0 +1,140 @@
+use async_trait::async_trait;
+use sea_orm::DatabaseConnection;
+use ticketry_terminal::{TerminalCleanupService, TerminalLaunchService};
+use ticketry_work_management::{LaunchPolicyDecision, TransitionOrigin, TransitionWorkItem};
+
+/// The external agent/session boundary; checks and Git integration remain real services.
+#[async_trait]
+pub trait StagePipelineAgent: Send + Sync {
+    async fn deliver(
+        &self,
+        decision: &LaunchPolicyDecision,
+        existing_run_id: Option<&str>,
+        prompt: String,
+        attempt_id: &str,
+    ) -> Result<String, String>;
+    /// Stop a timed-out holder before its turn can be admitted elsewhere.
+    async fn terminate(&self, _agent_run_id: &str, _attempt_id: &str) -> Result<(), String> {
+        Ok(())
+    }
+    async fn success(
+        &self,
+        decision: &LaunchPolicyDecision,
+        target_state_id: &str,
+    ) -> Result<(), String>;
+}
+
+pub(crate) struct TerminalPipelineAgent {
+    pub database: DatabaseConnection,
+    pub launch: TerminalLaunchService,
+    pub cleanup: TerminalCleanupService,
+}
+
+#[async_trait]
+impl StagePipelineAgent for TerminalPipelineAgent {
+    async fn deliver(
+        &self,
+        decision: &LaunchPolicyDecision,
+        existing_run_id: Option<&str>,
+        prompt: String,
+        attempt_id: &str,
+    ) -> Result<String, String> {
+        use sea_orm::EntityTrait;
+        let first_agent = existing_run_id.is_none()
+            && ticketry_entities::stage_pipeline_step_attempt::Entity::find_by_id(attempt_id)
+                .one(&self.database)
+                .await
+                .map_err(|e| e.to_string())?
+                .is_some_and(|a| a.attempt_number == 1);
+        if first_agent {
+            // The kickoff retains the original caller/automation identity and
+            // its handoff/replacement settlement. Later launches are independent
+            // step attempts. Do not re-record the kickoff with altered JSON.
+            let mut first = decision.clone();
+            first.pipeline = None;
+            first.prompt = prompt;
+            return Box::pin(crate::execution::launch_delivery::execute(
+                &self.database,
+                &self.launch,
+                &self.cleanup,
+                &first,
+            ))
+            .await
+            .map(|s| s.agent_run_id);
+        }
+        if let Some(live) = if existing_run_id.is_some() || decision.handoff {
+            crate::execution::handoff::live_agent_session(&self.database, &decision.task_id)
+                .await
+                .map_err(|e| e.to_string())?
+        } else {
+            None
+        } {
+            crate::execution::handoff::deliver(&live, prompt).await?;
+            return Ok(live.agent_run_id);
+        }
+        let mut launch = decision.clone();
+        launch.decision_id = attempt_id.to_owned();
+        launch.idempotency_key = attempt_id.to_owned();
+        launch.pipeline = None;
+        // Internal subsequent launches have their own attempt identity rather
+        // than impersonating the original transition's Automation Attempt.
+        launch.caller_scope = ticketry_work_management::CallerScope::Subtree;
+        launch.handoff = false;
+        launch.prompt = prompt;
+        let launch = ticketry_work_management::record(&self.database, &launch)
+            .await
+            .map_err(|e| e.to_string())?;
+        let session = Box::pin(crate::execution::launch_delivery::execute(
+            &self.database,
+            &self.launch,
+            &self.cleanup,
+            &launch,
+        ))
+        .await?;
+        Ok(session.agent_run_id)
+    }
+
+    async fn terminate(&self, agent_run_id: &str, attempt_id: &str) -> Result<(), String> {
+        self.cleanup
+            .cleanup(
+                agent_run_id,
+                ticketry_terminal::CleanupCause::Explicit,
+                attempt_id,
+            )
+            .await
+            .map(|_| ())
+            .map_err(|error| error.to_string())
+    }
+
+    async fn success(
+        &self,
+        decision: &LaunchPolicyDecision,
+        target_state_id: &str,
+    ) -> Result<(), String> {
+        if target_state_id.is_empty() {
+            return Err("configure_pipeline_success_state: Configure a pipeline success state; this single-agent binding has no unique agent-allowed successor.".to_owned());
+        }
+        let facts = ticketry_runs::outbox_adopted(&self.database)
+            .await
+            .then(|| {
+                ticketry_work_management::WorkFactRecorder::new(
+                    ticketry_runs::RunsServices::new(self.database.clone())
+                        .outbox()
+                        .events()
+                        .clone(),
+                )
+            });
+        ticketry_work_management::transition(
+            &self.database,
+            TransitionWorkItem {
+                id: decision.task_id.clone(),
+                target_state_id: target_state_id.to_owned(),
+                origin: TransitionOrigin::Pipeline,
+            },
+            facts.as_ref(),
+        )
+        .await
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+    }
+}

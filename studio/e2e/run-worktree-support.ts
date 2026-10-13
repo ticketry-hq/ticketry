@@ -1,0 +1,76 @@
+import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { expect, type APIRequestContext } from "@playwright/test";
+import { CreateExecutionGraphRunDocument } from "../src/features/execution/generated/graphRuns.documents";
+import { WorktreeRunRecoveryDocument } from "../src/features/agents/worktrees/generated/worktreeRunRecovery.documents";
+import { WorktreeDiscardDocument } from "../src/features/agents/worktrees/generated/worktreeDiscard.documents";
+import { SetWorkTrackerSubtreeRunDocument } from "../src/features/workflows/generated/workflows.documents";
+import { agentStatus, waitForAgent, waitForAgentExit } from "./agent-lifecycle-support";
+import { releaseConversation } from "./conversation-support";
+import { configureCodexDefault, getWorkflowCatalog, graphql } from "./support";
+import { createRepository, exists, removeRepository, worktreeStatus, type WorktreeFixture } from "./worktrees-and-changes-support";
+
+/** A real parallel launch in the runner's disposable profile owns the child checkout. */
+export async function runWorktreeFixture(request: APIRequestContext, fixture: WorktreeFixture, moduleName: string) {
+  await configureCodexDefault(request);
+  // Releasing a running pipeline agent without completing its step starts a
+  // retry. Exhaust the three public failure reports while this session is live
+  // so teardown can await provider exit without spawning another run.
+  await writeFile(join(process.env.TICKETRY_E2E_PROVIDER_DIR!, "agent-control.json"), JSON.stringify({
+    mode: "success",
+    calls: Array.from({ length: 3 }, () => ({ name: "complete_pipeline_step", arguments: { success: false, summary: "Browser fixture teardown" } })),
+  }));
+  const folder = await createRepository("run-worktree-details");
+  const childIds: string[] = [];
+  const cleanup = async () => {
+    const holdings = (await agentStatus(request, fixture.projectId)).agent_run_holdings;
+    for (const childId of childIds) {
+      const runId = holdings.find(holding => holding.task_id === childId)?.agent_run_id;
+      if (!runId) continue;
+      const status = await worktreeStatus(request, childId);
+      await releaseConversation(runId);
+      if (status.ephemeral && status.path) {
+        await expect.poll(async () => (await graphql(request, WorktreeRunRecoveryDocument, {
+          taskId: childId.replaceAll("-", ""), checkoutPath: status.path!,
+        })).stagePipelineRuns.nodes[0]?.status, { timeout: 25_000 }).toBe("held");
+      }
+      await waitForAgentExit(request, childId, runId);
+    }
+    for (const childId of childIds) {
+      const status = await worktreeStatus(request, childId);
+      if (status.kind !== "worktree") continue;
+      await graphql(request, WorktreeDiscardDocument, { taskId: childId, operationId: crypto.randomUUID() });
+      expect((await worktreeStatus(request, childId)).kind).toBe("none");
+      if (status.path) expect(await exists(status.path)).toBe(false);
+    }
+    await removeRepository(folder);
+  };
+  try {
+    const providerHome = process.env.CODEX_HOME!;
+    expect(providerHome).toContain(process.env.TICKETRY_E2E_DATA_DIR!);
+    await mkdir(providerHome, { recursive: true });
+    const trustFile = join(providerHome, "config.toml");
+    const previous = await readFile(trustFile, "utf8").catch(() => "");
+    await writeFile(trustFile, `${previous}\n[projects.${JSON.stringify(await realpath(folder))}]\ntrust_level = "trusted"\n`);
+
+    const module = await fixture.module(moduleName, folder, request);
+    const root = await fixture.story("Recognisable parallel campaign", module.id, fixture.storyTypeId, request);
+    const child = await fixture.story("Recognisable run child", root.id, fixture.implementationTypeId, request);
+    childIds.push(child.id);
+    const sibling = await fixture.story("Parallel placement sibling", root.id, fixture.implementationTypeId, request);
+    childIds.push(sibling.id);
+    const catalog = await getWorkflowCatalog(request, fixture.projectId);
+    const story = catalog.issue_types.nodes.find(type => type.id === fixture.storyTypeId)!;
+    await graphql(request, SetWorkTrackerSubtreeRunDocument, {
+      issueTypeId: story.id, stateId: root.state_id!, workflowRevision: story.workflow_revision, enabled: true,
+    });
+    const created = await graphql(request, CreateExecutionGraphRunDocument, { rootId: root.id, executionMode: "parallel" });
+    expect(created.graph_run_result.launched).toEqual(expect.arrayContaining(childIds));
+    await Promise.all(childIds.map(childId => waitForAgent(request, fixture.projectId, childId)));
+    return { module, child, cleanup };
+  } catch (error) {
+    try { await cleanup(); }
+    catch (cleanupError) { throw new AggregateError([error, cleanupError], "Run worktree fixture failed and cleanup also failed"); }
+    throw error;
+  }
+}

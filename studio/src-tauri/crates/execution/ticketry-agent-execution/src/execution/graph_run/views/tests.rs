@@ -22,6 +22,7 @@ fn model() -> graph_run::Model {
 #[test]
 fn result_keeps_only_authoritative_model_and_prepared_child_identities() {
     let payload = GraphRunMutationPayload::from(GraphRunResult {
+        dirty_base_task_ids: Vec::new(),
         graph_run: model(),
         launched: vec![LaunchedChild {
             task_id: "50000000000000000000000000000001".into(),

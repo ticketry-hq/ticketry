@@ -27,7 +27,7 @@ describe(`compiled ${EDITION} edition`, () => {
   it("knows every capability the manifest declares", () => {
     const known: Record<EditionCapability, true> = {
       sprintPlanning: true, launchkeyMidi: true, voiceTranscription: true,
-      parallelSubtreeRuns: true, reviewedWorkflowDefaults: true,
+      parallelSubtreeRuns: true, stagePipelines: true, reviewedWorkflowDefaults: true,
     };
     expect(Object.keys(manifest.capabilities).sort()).toEqual(Object.keys(known).sort());
   });

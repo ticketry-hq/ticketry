@@ -22,8 +22,9 @@ pub fn register_model_mutations(builder: seaography::Builder) -> seaography::Bui
 }
 
 pub(crate) use patch_input::{
-    GraphqlPatchBool, GraphqlPatchBoolNullAsUnset, GraphqlPatchJsonNullAsUnset, GraphqlPatchString,
-    GraphqlPatchStringList, GraphqlPatchStringListNullAsUnset, GraphqlPatchStringNullAsUnset,
+    GraphqlPatchBool, GraphqlPatchBoolNullAsUnset, GraphqlPatchJson, GraphqlPatchJsonNullAsUnset,
+    GraphqlPatchString, GraphqlPatchStringList, GraphqlPatchStringListNullAsUnset,
+    GraphqlPatchStringNullAsUnset,
 };
 pub(crate) use support::{
     authoritative_launch_binding, authoritative_project, authoritative_transition,

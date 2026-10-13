@@ -3,8 +3,9 @@
 //! Resolution order is the same one the terminal capability has always used,
 //! moved behind an identity-only boundary:
 //!
-//! 1. Derive the owning Work Item, and with it the module. A child resolves up
-//!    to its top-level parent; a module can never be a launch owner.
+//! 1. Derive the nearest owning Work Item with a usable lifecycle record, and
+//!    with it the module. Integrated records are skipped while walking up;
+//!    a module can never be a launch owner.
 //! 2. For a task run, use the owner's worktree if the index has one in
 //!    `active` or `conflict` and the checkout is still on disk. Anything else
 //!    — no row, a removed checkout, an unexpected state — falls back to the
@@ -27,7 +28,7 @@ use ticketry_entities::issue;
 use ticketry_entities::worktree;
 use ticketry_work_management::{resolved_folder, usable_folder, ModuleFolderRefusal};
 use ticketry_workspace_runtime::{
-    canonical_uuid, compact_uuid, resolve_worktree_owner, WorktreeOwner,
+    canonical_uuid, compact_uuid, resolve_launch_worktree_owner, WorktreeOwner,
 };
 
 use super::error::{LaunchPathsError, LaunchPathsErrorCode};
@@ -89,7 +90,7 @@ impl LaunchPathsService {
             .ok_or_else(|| {
                 LaunchPathsError::identity_required("A task launch needs a Work Item identity.")
             })?;
-        let owner = resolve_worktree_owner(&self.database, task_id).await?;
+        let owner = resolve_launch_worktree_owner(&self.database, task_id).await?;
         // The module is derived from the Work Item graph. A submitted module
         // is only ever checked against it, so a caller cannot point a launch
         // at another module's folder by naming one.

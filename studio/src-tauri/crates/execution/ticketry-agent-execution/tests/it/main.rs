@@ -9,3 +9,20 @@ mod launch_delivery_replay;
 mod run_now_conversion;
 mod run_now_fixture;
 mod run_now_service;
+
+mod stage_pipeline_base;
+mod stage_pipeline_fixture;
+mod stage_pipeline_merge;
+mod stage_pipeline_schema_upgrade;
+
+mod stage_pipeline_recovery;
+
+mod integrated_cleanup_reconciliation;
+
+mod stage_pipeline_startup;
+
+mod stage_pipeline_orphan;
+
+mod stage_pipeline_cleanup;
+
+mod stage_pipeline_lifecycle;

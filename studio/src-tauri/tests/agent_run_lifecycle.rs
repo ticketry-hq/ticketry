@@ -687,3 +687,43 @@ async fn generated_graphql_contract_has_scoped_holdings_and_no_legacy_run_termin
     assert!(!sdl.contains("terminate_current_agent_run"));
     assert!(sdl.contains("terminal_session_update(agent_run_id: String!, termination_request_id: String): AgentTerminalSessions!"));
 }
+
+#[tokio::test]
+async fn terminal_fact_releases_held_merge_turn_immediately() {
+    let (_directory, database, services) = fixture().await;
+    insert_run(
+        &database,
+        "merge-holder",
+        "task-a",
+        "2026-08-12T07:00:00Z",
+        None,
+        "running",
+        Some("working"),
+        Some("2026-08-12T07:00:00Z"),
+        None,
+        "task",
+    )
+    .await;
+    database.execute_unprepared("CREATE TABLE merge_turns(id TEXT PRIMARY KEY, agent_run_id TEXT, step_attempt_id TEXT); INSERT INTO merge_turns VALUES('turn','merge-holder','attempt');").await.unwrap();
+    services
+        .lifecycle()
+        .apply_terminal_fact(TerminalFact {
+            agent_run_id: "merge-holder".into(),
+            outcome: TerminalOutcome::Terminated,
+            occurred_at: "2026-08-12T08:00:00Z".into(),
+            exit_code: None,
+        })
+        .await
+        .unwrap();
+    let turn = database
+        .query_one_raw(Statement::from_string(
+            DbBackend::Sqlite,
+            "SELECT id FROM merge_turns".to_owned(),
+        ))
+        .await
+        .unwrap();
+    assert!(
+        turn.is_none(),
+        "ending a holder releases its turn before the next sweep"
+    );
+}

@@ -830,6 +830,7 @@ named gate before the full Studio suite, typecheck, and build.
 | 821 | A compact launch run ID reads its public GraphQL UUID warning without losing the terminal lifecycle presentation. |
 | 822 | Keeps the Name editor focused after its single-click entry engages the Details surface. |
 | 823 | The Conversations heading counts a completed conversation that is resumable after reload as **1 ended today**. |
+
 | 824 | Keeps a Details control focused when a modal it opened closes over the engaged surface. |
 | 825 | Retrying a modal chunk whose failed import the browser keeps cached requests a fresh chunk URL and opens the requested dialog without a page reload. |
 | 826 | The production native AppKit host keeps marked/consumed IME keys out of the real libghostty PTY while ordinary Shift+Enter remains ESC CR, Enter remains CR, Ctrl/Alt/Cmd retain their behavior and UTF-8 composition commits exactly once. |
@@ -883,6 +884,7 @@ named gate before the full Studio suite, typecheck, and build.
 | 874 | Leaving the Conversations tab or closing Settings does not save the draft. |
 | 875 | Declared work-item mutations converge source and destination lists, retain committed results after refresh failures, evict deleted identities and reject stale membership reads. |
 | 876 | A Story capture retains its committed identity and clears the draft when a post-write read fails, without offering a duplicate create. |
+
 
 
 Each executable case carries one stable `[overhaul-NN]` marker. The gate has a
@@ -992,3 +994,33 @@ completed-Plan control limitations are recorded in
 ### Consolidated frontend refactor
 
 Cases overhaul-870 through overhaul-874 cover the Conversations editor’s delayed hydration, cached remount, clean/dirty authoritative updates, stored auto-close preservation and no-save dismissal. Case overhaul-875 covers work-item mutation convergence over the real Apollo cache and scripted GraphQL transport. Branch-local allocations 880–884 and 467 were renumbered on integration to keep the gate contiguous.
+
+| 891 | A parallel subtree press reports a dirty base checkout and states that run worktrees contain committed changes only. |
+| 892 | A parallel subtree refusal names the provider module-folder trust requirement and leaves the campaign controls available without claiming a live child run. |
+| 893 | Core state launch configuration explains the system-owned Merge step as a read-only note; Pocock omits it and showing the note never writes the binding. |
+| 894 | An integrated run checkout with work after integration reports that status and preserves the owner's confirmed discard and cancel controls. |
+| 895 | A live-agent discard refusal displays the reason and retains the checkout and discard controls. |
+| 896 | Core Details identifies an owned parallel run worktree with its recorded base branch and short commit, cleanliness, counts and Merge cleanup copy. |
+| 897 | Integrated run worktrees report that cleanup is pending. |
+| 898 | A live child run disables worktree discard before confirmation. |
+| 899 | A child held at Merge retains its path, hold reason, Open Changes and confirmed discard with cancel. |
+| 900 | Manual worktree Details retains its existing summary and discard behavior. |
+| 901 | Run worktree Details identifies work retained after integration. |
+| 902 | The core Changes switcher identifies run checkouts by a Run badge and child key and opens the child checkout. |
+| 903 | Integrated run checkouts remain in the switcher with cleanup-pending status. |
+| 904 | Pocock shows no run-worktree copy or badges even when run-worktree rows exist. |
+| 905 | Durable pipeline events refresh held Merge recovery and remove the hold after resume without reopening Details. |
+| 906 | A waiting Merge row names its FIFO position and the module's holder. |
+| 907 | Merge progress displays rebasing. |
+| 908 | Merge progress displays re-running checks. |
+| 909 | Merge progress displays integrating. |
+| 910 | Merge progress explains a dirty-base pause. |
+| 911 | Integrated Merge progress displays its commit range. |
+| 912 | A failed Merge attempt displays its budget and expandable output. |
+| 913 | Held Merge progress retains the integrated range and hold reason. |
+| 914 | Merge progress displays checkout verification. |
+| 915 | Held Merge progress retains the failed attempt and expandable output. |
+| 916 | The root Merge queue shows the holder followed by FIFO waiters. |
+| 917 | A status event updates the root Merge queue without reloading. |
+| 918 | A dirty-base pause retains the child's original FIFO request order. |
+| 919 | Compiled Pocock omits both Merge surfaces and their pipeline reads. |

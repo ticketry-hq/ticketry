@@ -7201,6 +7201,7 @@ dependencies = [
  "ticketry-runs",
  "ticketry-settings",
  "ticketry-terminal",
+ "ticketry-tool-discovery",
  "ticketry-work-management",
  "ticketry-workspace-runtime",
  "tokio",

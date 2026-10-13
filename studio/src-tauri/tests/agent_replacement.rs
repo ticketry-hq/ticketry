@@ -491,6 +491,7 @@ async fn recorded_decision(
             required_skills: Vec::new(),
             stage_skills: stage_skill.into_iter().map(str::to_owned).collect(),
             provider: provider.to_owned(),
+            pipeline: None,
             profile: None,
             model: None,
             reasoning: None,

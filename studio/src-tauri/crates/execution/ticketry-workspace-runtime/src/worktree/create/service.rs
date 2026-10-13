@@ -35,6 +35,12 @@ use super::probe::CreateProbe;
 /// and a worker that dies mid-effect must become eligible again quickly.
 const CREATE_LEASE_SECONDS: i64 = 120;
 
+/// Result of a child-owned campaign checkout, including uncommitted base changes.
+pub struct RunWorktreeCreateResult {
+    pub status: WorktreeStatusView,
+    pub base_dirty: bool,
+}
+
 #[derive(Clone)]
 pub struct WorktreeCreateService {
     executor: CreateExecutor,
@@ -87,6 +93,50 @@ impl WorktreeCreateService {
                 PlanResolution::NoRepository(_) => return Ok(self.status.status(task_id).await?),
             };
 
+        self.create_planned(task_id, operation_id, plan).await
+    }
+
+    /// Create a child-owned ephemeral checkout for an authorized parallel claim.
+    /// The scheduler owns edition, placement and provider trust policy.
+    pub async fn create_run(
+        &self,
+        task_id: &str,
+        operation_id: &str,
+    ) -> Result<RunWorktreeCreateResult, WorktreeCreateError> {
+        let plan =
+            match super::run_plan::derive(self.executor.work_items(), self.executor.git(), task_id)
+                .await?
+            {
+                PlanResolution::Plan(plan) => plan,
+                PlanResolution::NoRepository(_) => {
+                    return Ok(RunWorktreeCreateResult {
+                        status: self.status.status(task_id).await?,
+                        base_dirty: false,
+                    })
+                }
+            };
+        let dirty = self
+            .executor
+            .git()
+            .run(&["status", "--porcelain"], &plan.base_checkout)
+            .await?;
+        if !dirty.succeeded {
+            return Err(WorktreeCreateError::git_failed(
+                "The shared checkout could not be inspected.",
+                dirty.trimmed_stderr(),
+            ));
+        }
+        let base_dirty = !dirty.trimmed_stdout().is_empty();
+        let status = self.create_planned(task_id, operation_id, plan).await?;
+        Ok(RunWorktreeCreateResult { status, base_dirty })
+    }
+
+    async fn create_planned(
+        &self,
+        task_id: &str,
+        operation_id: &str,
+        plan: Box<plan::CreatePlan>,
+    ) -> Result<WorktreeStatusView, WorktreeCreateError> {
         // A Work Item owns at most one checkout, so an existing one is the
         // answer regardless of which operation asked for it.
         if super::row_for(self.executor.work_items(), &plan)
@@ -107,7 +157,7 @@ impl WorktreeCreateService {
         let (base_ref, base_commit) = match recorded {
             Some(intent) => (intent.base_ref, intent.base_commit),
             None => {
-                let origin = git_effects::head(self.executor.git(), &plan.repository).await?;
+                let origin = git_effects::head(self.executor.git(), &plan.base_checkout).await?;
                 (origin.base_ref, origin.commit)
             }
         };

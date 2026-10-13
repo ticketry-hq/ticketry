@@ -50,20 +50,25 @@ pub(crate) fn intent(
 }
 
 fn payload(plan: &CreatePlan, base_ref: &str, base_commit: &str) -> Value {
-    json!({
+    let mut payload = json!({
         "taskId": plan.owner.top_level_row_id(),
         "branch": plan.branch,
         "checkoutName": plan.checkout_name,
         "repositoryDigest": plan.repository_digest,
         "baseRef": base_ref,
         "baseCommit": base_commit,
-    })
+    });
+    if plan.ephemeral {
+        payload["ephemeral"] = Value::Bool(true);
+    }
+    payload
 }
 
 /// The immutable intent, as a later pass reads it back.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct CreateIntent {
     pub top_level_row_id: String,
+    pub ephemeral: bool,
     pub branch: String,
     pub checkout_name: String,
     pub repository_digest: String,
@@ -78,6 +83,10 @@ impl CreateIntent {
     pub fn decode(payload: &Value) -> Option<Self> {
         Some(Self {
             top_level_row_id: field(payload, "taskId")?,
+            ephemeral: payload
+                .get("ephemeral")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
             branch: field(payload, "branch")?,
             checkout_name: field(payload, "checkoutName")?,
             repository_digest: field(payload, "repositoryDigest")?,
@@ -89,7 +98,8 @@ impl CreateIntent {
     /// Whether a freshly derived plan still describes the same checkout. A
     /// mismatch means the world moved under a journalled operation.
     pub fn matches(&self, plan: &CreatePlan) -> bool {
-        self.branch == plan.branch
+        self.ephemeral == plan.ephemeral
+            && self.branch == plan.branch
             && self.checkout_name == plan.checkout_name
             && self.repository_digest == plan.repository_digest
     }

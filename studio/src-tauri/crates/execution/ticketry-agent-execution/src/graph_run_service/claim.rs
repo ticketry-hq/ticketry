@@ -11,7 +11,7 @@ use crate::execution::graph::{
     GraphAccess,
 };
 use ticketry_entities::{
-    session, {agent_run, launch_effect}, {graph_run, launch_claim},
+    session, {agent_run, launch_effect, launch_material}, {graph_run, launch_claim},
 };
 use ticketry_runs::{
     LaunchIntent, LaunchPreparationParticipant, RunsPersistenceError, RunsPersistenceErrorCode,
@@ -46,12 +46,34 @@ impl ClaimGeneration {
         root_id: &str,
         child_id: &str,
     ) -> Result<Self, sea_orm::DbErr> {
-        let generation = launch_claim::Entity::find_by_id(child_id)
+        let current = launch_claim::Entity::find_by_id(child_id)
             .one(database)
             .await?
-            .filter(|claim| claim.root_id == root_id)
-            .map_or(1, |claim| claim.launch_generation.saturating_add(1));
-        Ok(Self::new(root_id, child_id, generation))
+            .filter(|claim| claim.root_id == root_id);
+        if let Some(claim) = current {
+            return Ok(Self::new(
+                root_id,
+                child_id,
+                claim.launch_generation.saturating_add(1),
+            ));
+        }
+        // Reset removes the campaign claim, while Runs retains its immutable
+        // launch material. A later press must not bind that old request to a
+        // changed pipeline prompt or checkout. Choose the first unused durable
+        // identity; an uncommitted preparation leaves no material to skip.
+        let mut generation = 1;
+        loop {
+            let identity = Self::new(root_id, child_id, generation);
+            let used = launch_material::Entity::find()
+                .filter(launch_material::Column::RequestId.eq(&identity.request_id))
+                .one(database)
+                .await?
+                .is_some();
+            if !used {
+                return Ok(identity);
+            }
+            generation += 1;
+        }
     }
 
     fn new(root_id: &str, child_id: &str, generation: i64) -> Self {

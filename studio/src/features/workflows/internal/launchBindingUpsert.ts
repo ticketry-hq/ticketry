@@ -77,6 +77,7 @@ export const launchBindingUpsertMutation = declareMutation({
     ...(binding.profile === undefined ? {} : { profile: binding.profile }),
     modelId, reasoningId,
     autoStart, subtreeRunEnabled,
+    ...(binding.pipeline === undefined ? {} : { pipeline: binding.pipeline }),
   }),
   root: "upsert_issue_type_launch_binding",
   refresh: ({ projectId }) => [workflowCatalog(projectId)],

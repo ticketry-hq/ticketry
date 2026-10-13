@@ -23,6 +23,7 @@ use ticketry_entities::{launch_policy_rejection, transition_occurrence};
 /// linking the Module's folder, or repairing the binding must let the pending
 /// occurrence launch, so these rejections never retire the occurrence.
 pub const RECOVERABLE_CODES: &[&str] = &[
+    "run_worktree_module_untrusted",
     "agent_not_configured",
     "auto_start_not_enabled",
     "binding_not_configured",
@@ -143,9 +144,8 @@ pub struct LaunchPolicyRejection {
     pub rejected_at: String,
 }
 
-/// Read the ledger for one work item, newest rejection first. Only auto-start
-/// rejections are addressable this way: interactive and subtree requests carry
-/// caller-minted idempotency keys that name no occurrence.
+/// Read auto-start and child-scoped campaign diagnoses, newest first.
+/// Campaign claim identities name their child; interactive keys remain unscoped.
 pub async fn for_work_item(
     database: &DatabaseConnection,
     work_item_id: &str,
@@ -159,9 +159,6 @@ pub async fn for_work_item(
         )
         .all(database)
         .await?;
-    if occurrences.is_empty() {
-        return Ok(Vec::new());
-    }
     let keys: Vec<String> = occurrences
         .iter()
         .map(|occurrence| occurrence.occurrence_id.clone())
@@ -177,9 +174,27 @@ pub async fn for_work_item(
         .collect();
     let rows = launch_policy_rejection::Entity::find()
         .filter(
-            launch_policy_rejection::Column::CallerScope.eq(super::CallerScope::AutoStart.as_str()),
+            Condition::any()
+                .add(
+                    Condition::all()
+                        .add(
+                            launch_policy_rejection::Column::CallerScope
+                                .eq(super::CallerScope::AutoStart.as_str()),
+                        )
+                        .add(launch_policy_rejection::Column::IdempotencyKey.is_in(keys)),
+                )
+                .add(
+                    Condition::all()
+                        .add(
+                            launch_policy_rejection::Column::CallerScope
+                                .eq(super::CallerScope::Subtree.as_str()),
+                        )
+                        .add(
+                            launch_policy_rejection::Column::IdempotencyKey
+                                .starts_with(format!("child:{}:", compact_uuid(work_item_id))),
+                        ),
+                ),
         )
-        .filter(launch_policy_rejection::Column::IdempotencyKey.is_in(keys))
         .order_by_desc(launch_policy_rejection::Column::RejectedAt)
         .all(database)
         .await?;

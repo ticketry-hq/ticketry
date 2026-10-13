@@ -6,6 +6,7 @@ query WorktreeStatus($taskId: String!) {
     is_shared
     branch
     base_branch
+    base_commit
     path
     state
     clean

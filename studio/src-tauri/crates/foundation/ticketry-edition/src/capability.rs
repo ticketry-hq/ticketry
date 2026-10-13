@@ -12,16 +12,18 @@ pub enum EditionCapability {
     LaunchkeyMidi,
     VoiceTranscription,
     ParallelSubtreeRuns,
+    StagePipelines,
     ReviewedWorkflowDefaults,
 }
 
 impl EditionCapability {
     /// Every capability, in the manifest's order.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::SprintPlanning,
         Self::LaunchkeyMidi,
         Self::VoiceTranscription,
         Self::ParallelSubtreeRuns,
+        Self::StagePipelines,
         Self::ReviewedWorkflowDefaults,
     ];
 
@@ -31,6 +33,7 @@ impl EditionCapability {
             Self::SprintPlanning => "sprintPlanning",
             Self::LaunchkeyMidi => "launchkeyMidi",
             Self::VoiceTranscription => "voiceTranscription",
+            Self::StagePipelines => "stagePipelines",
             Self::ParallelSubtreeRuns => "parallelSubtreeRuns",
             Self::ReviewedWorkflowDefaults => "reviewedWorkflowDefaults",
         }
@@ -42,7 +45,8 @@ impl EditionCapability {
             Self::SprintPlanning
             | Self::LaunchkeyMidi
             | Self::VoiceTranscription
-            | Self::ParallelSubtreeRuns => matches!(edition, Edition::Core),
+            | Self::ParallelSubtreeRuns
+            | Self::StagePipelines => matches!(edition, Edition::Core),
             Self::ReviewedWorkflowDefaults => matches!(edition, Edition::Pocock),
         }
     }

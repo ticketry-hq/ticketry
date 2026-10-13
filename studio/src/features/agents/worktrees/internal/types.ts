@@ -5,6 +5,7 @@ export interface WorktreeStatus {
   is_shared: boolean;
   branch?: string | null;
   base_branch?: string | null;
+  base_commit?: string | null;
   path?: string | null;
   state?: string | null;
   clean?: boolean | null;

@@ -26,6 +26,7 @@ mod dispatch;
 mod edition_arguments;
 mod launch_tools;
 mod operation_registry;
+mod pipeline_tools;
 mod projection;
 mod public_id;
 mod read_tools;

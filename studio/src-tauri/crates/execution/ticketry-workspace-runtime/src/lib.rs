@@ -52,11 +52,14 @@ pub use worktree::changes::{
     register_graphql as register_worktree_changes_graphql, ChangedFile, FileDiffView,
     LaunchedAgent, LocalMergeDestinationView, MergePreparationError, MergePreparationLauncher,
     MergePreparationResult, MergePreparationService, PullRequestCreationResult,
-    PullRequestStatusView, RepositoryCommandResult, WorkItemClosureFailureView,
+    PullRequestStatusView, RepositoryCommandResult, RunWorktreeIntegrationResult,
+    RunWorktreeIntegrationService, VerifiedRunWorktree, WorkItemClosureFailureView,
     WorktreeChangesError, WorktreeChangesService, WorktreeChangesView, WorktreeCleanupStatusView,
     WorktreeMergePath, WorktreeMergePreviewView, WorktreeMergeResult,
 };
-pub use worktree::create::{WorktreeCreateError, WorktreeCreateErrorCode, WorktreeCreateService};
+pub use worktree::create::{
+    RunWorktreeCreateResult, WorktreeCreateError, WorktreeCreateErrorCode, WorktreeCreateService,
+};
 pub use worktree::discard::{
     WorktreeDiscardError, WorktreeDiscardErrorCode, WorktreeDiscardResult, WorktreeDiscardService,
 };
@@ -77,7 +80,10 @@ pub use worktree::persistence::{
     WorktreePersistenceError, WorktreePersistenceErrorCode, LEDGER_TABLE, VERSION,
 };
 pub use worktree::status::identity::{canonical_uuid, compact_uuid};
-pub use worktree::status::owner::{resolve as resolve_worktree_owner, WorktreeOwner};
+pub use worktree::status::owner::{
+    resolve as resolve_worktree_owner, resolve_launch as resolve_launch_worktree_owner,
+    WorktreeOwner,
+};
 pub use worktree::status::repository::module_folder;
 pub use worktree::status::{
     register_graphql as register_worktree_status_graphql, GitOutcome, GitPort, RepositoryLocks,

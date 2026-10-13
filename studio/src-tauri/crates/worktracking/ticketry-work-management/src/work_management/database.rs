@@ -73,6 +73,12 @@ pub async fn open_for_commands(path: &Path) -> Result<DatabaseConnection, ReadDa
             path: path.to_owned(),
             source,
         })?;
+    crate::work_management::launch_binding_pipeline_migration::install(&database)
+        .await
+        .map_err(|source| ReadDatabaseError::Open {
+            path: path.to_owned(),
+            source,
+        })?;
     crate::work_management::transition_occurrences::ensure_schema(&database)
         .await
         .map_err(|source| ReadDatabaseError::Open {

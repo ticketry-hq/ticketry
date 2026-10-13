@@ -6,6 +6,7 @@ mutation WorktreeCreate($taskId: String!, $operationId: String!) {
     is_shared
     branch
     base_branch
+    base_commit
     path
     state
     clean

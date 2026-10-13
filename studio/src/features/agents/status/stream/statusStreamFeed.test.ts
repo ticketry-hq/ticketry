@@ -17,6 +17,7 @@ import {
   ScratchDocumentRegistryDocument,
   TaskDocumentRegistryDocument,
 } from "../../../documents/generated/documentRegistry.documents";
+import { WorktreeRunRecoveryDocument } from "../../worktrees/generated/worktreeRunRecovery.documents";
 import { WorktreeStatusDocument } from "../../worktrees/generated/worktreeStatus.documents";
 import { CurrentWorktreesDocument } from "../../worktrees/generated/currentWorktrees.documents";
 import { WorkTrackerProjectOpenDocument } from "../../../projects/generated/projects.documents";
@@ -720,7 +721,7 @@ describe("connection lifecycle", () => {
       include: [TaskDocumentRegistryDocument, ScratchDocumentRegistryDocument],
     });
     expect(apolloRefetch).toHaveBeenCalledWith({
-      include: [WorktreeStatusDocument, CurrentWorktreesDocument],
+      include: [WorktreeStatusDocument, CurrentWorktreesDocument, WorktreeRunRecoveryDocument, "ExecutionModuleMergeQueueItems", "ExecutionModuleMergeQueueRuns", "ExecutionModuleMergeQueueAttempts"],
       updateCache: expect.any(Function),
     });
     // Only now is the server's high-water cursor trusted as a baseline.
@@ -1036,7 +1037,7 @@ describe("worktree holdings", () => {
     transport.send(caughtUp(10));
 
     expect(refetch).toHaveBeenCalledWith({
-      include: [WorktreeStatusDocument, CurrentWorktreesDocument],
+      include: [WorktreeStatusDocument, CurrentWorktreesDocument, WorktreeRunRecoveryDocument, "ExecutionModuleMergeQueueItems", "ExecutionModuleMergeQueueRuns", "ExecutionModuleMergeQueueAttempts"],
       updateCache: expect.any(Function),
     });
   });

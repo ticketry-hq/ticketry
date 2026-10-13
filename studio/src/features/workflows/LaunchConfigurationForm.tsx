@@ -1,4 +1,6 @@
 import { useMemo, useRef } from "react";
+import { editionHas } from "../../shared/config/edition";
+
 import type {
   IssueType,
   LaunchBindingInput,
@@ -146,6 +148,11 @@ export function LaunchConfigurationForm({
       className="mt-3 space-y-3"
       onSubmit={(event) => event.preventDefault()}
     >
+      {editionHas("stagePipelines") ? (
+        <p className="text-sm text-text-muted" data-testid="parallel-subtree-merge-note">
+          Parallel subtree runs append a Merge step.
+        </p>
+      ) : null}
       <label className="grid gap-1 text-sm text-text-muted">
         Prompt
         <textarea

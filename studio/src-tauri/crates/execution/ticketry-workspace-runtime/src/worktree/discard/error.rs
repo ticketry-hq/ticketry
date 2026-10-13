@@ -17,6 +17,8 @@ use crate::worktree::status::{WorktreeStatusError, WorktreeStatusErrorCode};
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum WorktreeDiscardErrorCode {
+    /// A live agent still owns this checkout.
+    LiveAgent,
     /// The requested Work Item does not exist, or is archived.
     WorkItemNotFound,
     /// The requested identity exists but can never own a worktree.
@@ -90,12 +92,20 @@ impl WorktreeDiscardError {
         )
     }
 
+    pub fn live_agent() -> Self {
+        Self::new(
+            WorktreeDiscardErrorCode::LiveAgent,
+            "A live agent is using this worktree. Terminate the agent before discarding it.",
+        )
+    }
+
     pub fn code(&self) -> WorktreeDiscardErrorCode {
         self.code
     }
 
     pub fn code_str(&self) -> &'static str {
         match self.code {
+            WorktreeDiscardErrorCode::LiveAgent => "worktree_live_agent",
             WorktreeDiscardErrorCode::WorkItemNotFound => "worktree_work_item_not_found",
             WorktreeDiscardErrorCode::WorkItemInvalid => "worktree_work_item_invalid",
             WorktreeDiscardErrorCode::GitUnavailable => "worktree_git_unavailable",

@@ -21,6 +21,7 @@ mutation CreateExecutionGraphRun($rootId: String!, $executionMode: String) {
       execution_mode: executionMode
       updated_at: updatedAt
     }
+    dirty_base_task_ids
     launched: prepared_child_ids
   }
 }
@@ -35,6 +36,7 @@ mutation UpdateExecutionGraphRun($rootId: String!, $executionMode: String) {
       execution_mode: executionMode
       updated_at: updatedAt
     }
+    dirty_base_task_ids
     launched: prepared_child_ids
   }
 }

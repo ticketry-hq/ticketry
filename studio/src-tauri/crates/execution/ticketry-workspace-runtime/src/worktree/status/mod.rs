@@ -1,6 +1,6 @@
 //! Authoritative live status for a Work Item's Git worktree.
 //!
-//! The `worktrees` table is an index: it records which top-level Work Item
+//! The `worktrees` table is an index: it records which Work Item
 //! owns which checkout, on which branch, cut from which base. Everything a
 //! user actually looks at — is it clean, how far has it diverged, is a merge
 //! stopped inside it, is the checkout even still there — belongs to Git, and
@@ -8,8 +8,9 @@
 //!
 //! Three rules hold every answer together:
 //!
-//! * **Ownership is derived.** One top-level Work Item owns the checkout and
-//!   its descendants share it. A module is a container and never an owner.
+//! * **Ownership is derived.** The nearest Work Item with a worktree record
+//!   owns the checkout and its descendants share it; without any record, the
+//!   top-level Work Item is the owner. A module is a container and never an owner.
 //!   Studio supplies an identity; parents, modules, and repositories are
 //!   resolved here from the Work Item graph and each Module's typed link.
 //! * **Absence is data.** `none` (a repository exists but no worktree does)

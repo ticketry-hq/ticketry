@@ -89,6 +89,7 @@ pub struct LaunchBinding {
     pub prompt: String,
     pub required_skills: StringList,
     pub stage_skills: StringList,
+    pub pipeline: Option<serde_json::Value>,
     pub profile: Option<String>,
     pub model: Option<String>,
     pub reasoning: Option<String>,

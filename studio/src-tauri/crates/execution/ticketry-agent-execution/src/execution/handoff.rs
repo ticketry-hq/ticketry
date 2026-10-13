@@ -21,7 +21,7 @@ const HANDOFF_READINESS_TIMEOUT_SECONDS_ENV: &str = "TICKETRY_HANDOFF_READINESS_
 /// The live session a handoff continues, and the provider whose composer
 /// contract governs typed delivery into it.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(super) struct LiveAgentSession {
+pub(crate) struct LiveAgentSession {
     pub agent_run_id: String,
     pub provider: Provider,
 }
@@ -32,7 +32,7 @@ pub(super) struct LiveAgentSession {
 /// newest durable candidate still blocks a fresh spawn. Delivery then records
 /// the verification failure for an explicit retry instead of guessing that the
 /// existing agent is gone.
-pub(super) async fn live_agent_session(
+pub(crate) async fn live_agent_session(
     database: &DatabaseConnection,
     task_id: &str,
 ) -> Result<Option<LiveAgentSession>, sea_orm::DbErr> {
@@ -60,7 +60,7 @@ pub(super) async fn live_agent_session(
 }
 
 /// Type the composed destination prompt into a live session.
-pub(super) async fn deliver(live: &LiveAgentSession, prompt: String) -> Result<(), String> {
+pub(crate) async fn deliver(live: &LiveAgentSession, prompt: String) -> Result<(), String> {
     let provider = live.provider;
     let run_id = live.agent_run_id.clone();
     tokio::task::spawn_blocking(move || {

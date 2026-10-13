@@ -59,10 +59,15 @@ pub struct WorkItemFact {
     pub state_name: Option<String>,
     pub state_group: Option<String>,
     pub is_archived: bool,
+    pub has_unintegrated_run_worktree: bool,
 }
 
 impl WorkItemFact {
     pub fn is_satisfied(&self) -> bool {
+        !self.has_unintegrated_run_worktree && self.workflow_is_satisfied()
+    }
+
+    pub(crate) fn workflow_is_satisfied(&self) -> bool {
         self.is_archived
             || matches!(self.state_group.as_deref(), Some("completed" | "cancelled"))
             || self.state_name.as_deref() == Some("Review")

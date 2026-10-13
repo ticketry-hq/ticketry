@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
+import { editionHas } from "../shared/config/edition";
 import { WorktreeBlock } from "../features/agents/worktrees";
 import { createDesktopRuntime } from "../runtime/desktopRuntime";
 import { initializeStudioRuntime } from "../runtime";
@@ -29,6 +30,7 @@ const answers: Record<string, Record<string, unknown>> = {
     is_shared: false,
     branch: "wt/CODIN-881-parent-story",
     base_branch: "main",
+    base_commit: "0123456789abcdef0123456789abcdef01234567",
     path: "/checkouts/CODIN-881-parent-story",
     state: "active",
     clean: false,
@@ -48,6 +50,7 @@ const answers: Record<string, Record<string, unknown>> = {
     is_shared: false,
     branch: null,
     base_branch: null,
+    base_commit: null,
     path: null,
     state: null,
     clean: null,
@@ -70,6 +73,7 @@ async function installDesktopRuntime(
       variables: { taskId: string };
     };
     requests.push(request);
+    if (request.operationName === "WorktreeRunRecovery") return JSON.stringify({ data: { stagePipelineRuns: { __typename: "StagePipelineRunsConnection", nodes: [] } } });
     if (request.operationName !== "WorktreeStatus") {
       throw new Error(`Unexpected operation ${request.operationName}`);
     }
@@ -89,6 +93,33 @@ async function installDesktopRuntime(
 }
 
 describe("worktree status desktop runtime acceptance", () => {
+  it("[overhaul-894] reports work after integration and keeps confirmed discard available", async () => {
+    const original = answers[PARENT];
+    answers[PARENT] = {
+      ...original, state: "integrated", ephemeral: true,
+      dirty: false, clean: true, reason: "Work after integration",
+    };
+    try {
+      await installDesktopRuntime([]);
+      render(<WorktreeBlock taskId={PARENT} moduleId="m1" />);
+      await screen.findByText("wt/CODIN-881-parent-story");
+      fireEvent.click(screen.getByRole("button", { name: "Show worktree details" }));
+      if (editionHas("parallelSubtreeRuns")) {
+        expect(await screen.findByText("Work after integration")).toBeTruthy();
+        expect(screen.queryByText("Completion keeps the worktree")).toBeNull();
+      } else {
+        expect(screen.queryByText("Work after integration")).toBeNull();
+        expect(screen.getByText("Completion keeps the worktree")).toBeTruthy();
+      }
+      fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+      expect(screen.getByRole("button", { name: "Yes, discard" })).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      expect(screen.queryByRole("button", { name: "Yes, discard" })).toBeNull();
+    } finally {
+      answers[PARENT] = original;
+    }
+  });
+
   it("[overhaul-85] renders live worktree state and typed absence from the Rust status query alone", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);

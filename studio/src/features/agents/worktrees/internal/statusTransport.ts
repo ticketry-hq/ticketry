@@ -27,6 +27,7 @@ export function adaptWorktreeStatus(
     is_shared: payload.is_shared,
     branch: payload.branch,
     base_branch: payload.base_branch,
+    base_commit: payload.base_commit,
     path: payload.path,
     state: payload.state,
     clean: payload.clean,

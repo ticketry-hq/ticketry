@@ -1,8 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 use ticketry_work_management::{
     LAUNCH_BINDING_ENTRY_SKILL_MIGRATION_LEDGER_TABLE,
-    LAUNCH_BINDING_ENTRY_SKILL_MIGRATION_MIGRATION_ID,
-    LAUNCH_BINDING_PROFILE_MIGRATION_LEDGER_TABLE, LAUNCH_BINDING_PROFILE_MIGRATION_MIGRATION_ID,
+    LAUNCH_BINDING_ENTRY_SKILL_MIGRATION_MIGRATION_ID, LAUNCH_BINDING_PIPELINE_MIGRATION_ID,
+    LAUNCH_BINDING_PIPELINE_MIGRATION_LEDGER_TABLE, LAUNCH_BINDING_PROFILE_MIGRATION_LEDGER_TABLE,
+    LAUNCH_BINDING_PROFILE_MIGRATION_MIGRATION_ID,
     LAUNCH_BINDING_STAGE_SKILLS_MIGRATION_LEDGER_TABLE,
     LAUNCH_BINDING_STAGE_SKILLS_MIGRATION_MIGRATION_ID, MODULE_PRESENTATION_MIGRATION_LEDGER_TABLE,
     MODULE_PRESENTATION_MIGRATION_MIGRATION_ID, PROJECT_ONBOARDING_MIGRATION_LEDGER_TABLE,
@@ -322,7 +323,7 @@ pub async fn assert_final(database: &DatabaseConnection) {
 
 /// Each chain step's ledger table and migration id, in the order the chain
 /// records them. Both editions record exactly these, in this order.
-pub const CHAIN_LEDGERS: [(&str, &str); 17] = [
+pub const CHAIN_LEDGERS: [(&str, &str); 19] = [
     (
         provider_catalog_migrations::CODEX_5_6_LEDGER,
         provider_catalog_migrations::CODEX_5_6_MIGRATION_ID,
@@ -384,6 +385,14 @@ pub const CHAIN_LEDGERS: [(&str, &str); 17] = [
     (
         provider_catalog_migrations::CODEX_6_1_SOL_LEDGER,
         provider_catalog_migrations::CODEX_6_1_SOL_MIGRATION_ID,
+    ),
+    (
+        LAUNCH_BINDING_PIPELINE_MIGRATION_LEDGER_TABLE,
+        LAUNCH_BINDING_PIPELINE_MIGRATION_ID,
+    ),
+    (
+        "ticketry_stage_pipeline_migrations",
+        "0067_stage_pipeline_runs",
     ),
 ];
 

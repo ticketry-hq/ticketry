@@ -81,6 +81,7 @@ fn decision() -> LaunchPolicyDecision {
         required_skills: Vec::new(),
         stage_skills: Vec::new(),
         provider: "codex".to_owned(),
+        pipeline: None,
         profile: None,
         model: Some("slice6-model".to_owned()),
         reasoning: None,

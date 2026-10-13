@@ -425,6 +425,8 @@ async fn effective_owned_tables(
     database: &impl ConnectionTrait,
 ) -> Result<Vec<(&'static str, Vec<&'static str>)>, SettingsPersistenceError> {
     let entry_skill_installed = table_exists(database, LAUNCH_BINDING_ENTRY_SKILL_LEDGER).await?;
+    let pipeline_installed =
+        table_exists(database, "ticketry_launch_binding_pipeline_migration").await?;
     let profile_installed = table_exists(database, LAUNCH_BINDING_PROFILE_LEDGER).await?;
     let stage_skills_installed = table_exists(database, LAUNCH_BINDING_STAGE_SKILLS_LEDGER).await?;
     Ok(OWNED_TABLES
@@ -436,6 +438,9 @@ async fn effective_owned_tables(
                 && !stage_skills_installed
             {
                 columns.push("entry_skill");
+            }
+            if *table == "worktracker_launchbinding" && pipeline_installed {
+                columns.push("pipeline");
             }
             if *table == "worktracker_launchbinding" && profile_installed {
                 columns.push("profile");

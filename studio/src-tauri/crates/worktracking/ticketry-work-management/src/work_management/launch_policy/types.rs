@@ -1,7 +1,7 @@
 use sea_orm::DbErr;
 use serde::{Deserialize, Serialize};
 
-pub const DECISION_VERSION: i32 = 3;
+pub const DECISION_VERSION: i32 = 4;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -68,6 +68,8 @@ pub struct LaunchPolicyDecision {
     pub state_id: String,
     #[serde(default)]
     pub state_name: Option<String>,
+    #[serde(default)]
+    pub pipeline: Option<crate::work_management::stage_pipeline::StagePipelineDefinition>,
     pub prompt: String,
     pub required_skills: Vec<String>,
     #[serde(default)]

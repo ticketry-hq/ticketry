@@ -134,7 +134,7 @@ fn decode(row: launch_policy_decision::Model) -> Result<LaunchPolicyDecision, La
     match payload_version {
         1 => {}
         2 => adapt_entry_skill(&mut payload)?,
-        DECISION_VERSION => {}
+        3 | DECISION_VERSION => {}
         version => {
             return Err(invalid_decision(format!(
                 "decision version {version} is not supported"

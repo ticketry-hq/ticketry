@@ -87,10 +87,16 @@ mod tests {
             return;
         }
         let (planner, mut failures) = start(installed_api()).await.unwrap();
-        assert!(planner.endpoint().is_none(), "Pocock opens no planner listener");
+        assert!(
+            planner.endpoint().is_none(),
+            "Pocock opens no planner listener"
+        );
         let failure =
             tokio::time::timeout(std::time::Duration::from_millis(50), failures.failed()).await;
-        assert!(failure.is_err(), "an absent planner never reports a failure");
+        assert!(
+            failure.is_err(),
+            "an absent planner never reports a failure"
+        );
         serve(planner, async { Ok(()) }).await.unwrap();
     }
 

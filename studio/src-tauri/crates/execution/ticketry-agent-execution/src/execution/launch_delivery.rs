@@ -29,6 +29,44 @@ pub async fn execute(
     cleanup: &TerminalCleanupService,
     decision: &LaunchPolicyDecision,
 ) -> Result<ticketry_entities::session::Model, String> {
+    if decision.pipeline.is_some()
+        && ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines)
+    {
+        let paths = LaunchPathsService::new(database.clone())
+            .resolve(LaunchPathsRequest {
+                version: 1,
+                scope: LaunchScope::Task,
+                agent_run_id: decision.decision_id.clone(),
+                project_id: decision.project_id.clone(),
+                module_id: Some(decision.module_link.module_id.clone()),
+                task_id: Some(decision.task_id.clone()),
+                document_id: None,
+            })
+            .await
+            .map_err(|e| e.to_string())?;
+        let pipeline = crate::StagePipelineService::production(
+            database.clone(),
+            service.clone(),
+            cleanup.clone(),
+        );
+        let run = pipeline
+            .start(
+                decision,
+                paths.working_directory.ok_or("checkout_unavailable")?,
+                None,
+            )
+            .await?;
+        mark_delivered(database, &decision.decision_id)
+            .await
+            .map_err(|e| e.to_string())?;
+        return session_of(
+            database,
+            run.agent_run_id
+                .as_deref()
+                .ok_or("pipeline has no agent session")?,
+        )
+        .await;
+    }
     ticketry_diagnostics::requested_by(
         decision.caller_scope.into(),
         execute_traced(database, service, cleanup, decision),
@@ -333,6 +371,7 @@ mod tests {
             required_skills: Vec::new(),
             stage_skills: vec!["tdd".to_owned()],
             provider: "codex".to_owned(),
+            pipeline: None,
             profile: None,
             model: Some("gpt-test".to_owned()),
             reasoning: None,

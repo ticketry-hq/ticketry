@@ -8,12 +8,12 @@ use crate::workspace::operations::{
 };
 
 use super::merge_executor::MergeExecutor;
-use super::merge_identity::MergeIntent;
+use super::merge_identity::{MergeIntent, RUN_REF_ONLY_CHECKOUT};
 use super::merge_inspection::MergeState;
 use super::repository;
 
 pub(super) struct MergeProbe {
-    executor: MergeExecutor,
+    pub(super) executor: MergeExecutor,
 }
 
 impl MergeProbe {
@@ -66,6 +66,9 @@ impl WorkspaceStateProbe for MergeProbe {
             .repository_locks()
             .acquire(&repository)
             .await;
+        if intent.destination_checkout_identity == RUN_REF_ONLY_CHECKOUT {
+            return self.observe_ref_only(&intent, &row, &repository).await;
+        }
         match self.executor.inspect(&intent, false).await {
             Ok(MergeState::Applied(_)) => ExternalObservation::Applied {
                 evidence: json!({

@@ -48,3 +48,9 @@ pub async fn record_in(
 ) -> Result<ticketry_entities::sprint_suggestion::Model, commands::CommandError> {
     commands::sprint_suggestions::record_in(transaction, project_id, run_id, input).await
 }
+
+pub(crate) mod launch_binding_pipeline_migration;
+pub(crate) mod stage_pipeline;
+
+pub(crate) mod pipeline_lock;
+pub(crate) use pipeline_lock::lock_pipeline_work_item;

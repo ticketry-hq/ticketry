@@ -6,7 +6,7 @@ import type { WorkItem } from "../../shared/api/types";
 import { useClientStore } from "../../state/clientStore";
 
 export type NormalRunResult =
-  | { readonly kind: "subtree"; readonly launched: string[] }
+  | { readonly kind: "subtree"; readonly launched: string[]; readonly dirty_base_task_ids?: ReadonlyArray<string> }
   | { readonly kind: "item" };
 
 const commands = new Map<string, () => void>();
@@ -44,8 +44,8 @@ export async function runWorkItem(
   }
   clearWorktreeTrustDeferral(item.id);
   if (item.sub_issues_count > 0) {
-    const { launched } = await executeTaskSubtree(item.id);
-    return { kind: "subtree", launched: [...launched] };
+    const { launched, dirty_base_task_ids } = await executeTaskSubtree(item.id);
+    return { kind: "subtree", launched: [...launched], dirty_base_task_ids };
   }
   await launchDefaultAgent(item.id, context);
   return { kind: "item" };

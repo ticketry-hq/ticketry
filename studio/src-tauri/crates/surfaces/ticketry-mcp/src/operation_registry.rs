@@ -23,6 +23,23 @@ pub(super) const PROVIDER_MUTATIONS: &[ProviderMutationRegistration] =
         safety_test: "mcp_acceptance::codex_rename::rename_refusals_stay_structured_and_private",
     }];
 
+/// Named orchestration that cannot be expressed as generated model CRUD.
+pub(super) struct ExecutionOperationRegistration {
+    pub field: &'static str,
+    pub generated_gap: &'static str,
+    pub implementation: &'static str,
+    pub parity_test: &'static str,
+    pub safety_test: &'static str,
+}
+
+pub(super) const EXECUTION_OPERATIONS: &[ExecutionOperationRegistration] = &[ExecutionOperationRegistration {
+    field: "retry_stage_pipeline_step",
+    generated_gap: "Retry must stop a timed-out agent before atomically retaining the checkout and immutable pipeline snapshot, preserving exhausted attempt evidence, and entering the current step with a fresh budget. Seaography model create/update and database constraints cannot perform terminal cleanup or queue admission; unrestricted pipeline row writes would bypass those invariants. SeaORM remains the transaction owner behind the smallest project-scoped retry orchestration seam.",
+    implementation: "pipeline_tools::retry scopes the owning work item; StagePipelineService::retry performs cleanup and resume_storage::replace atomically replaces the held pipeline before advance re-enters the queue.",
+    parity_test: "stage_pipeline_merge::retry_held_merge_keeps_checkout_and_restores_three_attempt_budget",
+    safety_test: "stage_pipeline_lifecycle::retry_keeps_timeout_held_when_old_agent_cleanup_fails; edition_tests::retry_stage_pipeline_step_has_a_closed_core_only_socket_contract",
+}];
+
 /// Hold the record equal to the live tool surface. Startup runs this beside the
 /// duplicate-name check, so a registered provider mutation that loses its tool
 /// — or a second one added without evidence — fails before the socket binds.
@@ -34,6 +51,28 @@ pub(super) fn assert_complete(tools: &[rmcp::model::Tool]) -> Result<(), String>
         {
             return Err(format!(
                 "{} is recorded as a provider-owned MCP mutation but is not a registered tool.",
+                registration.field
+            ));
+        }
+        if registration.generated_gap.is_empty()
+            || registration.implementation.is_empty()
+            || registration.parity_test.is_empty()
+            || registration.safety_test.is_empty()
+        {
+            return Err(format!(
+                "{} is missing its generated-CRUD exception evidence.",
+                registration.field
+            ));
+        }
+    }
+    let enabled = ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines);
+    for registration in EXECUTION_OPERATIONS {
+        let visible = tools
+            .iter()
+            .any(|tool| tool.name.as_ref() == registration.field);
+        if visible != enabled {
+            return Err(format!(
+                "{} execution registration disagrees with the edition's tool surface.",
                 registration.field
             ));
         }
@@ -67,5 +106,16 @@ mod tests {
     #[test]
     fn every_provider_owned_mutation_is_a_registered_tool_with_evidence() {
         assert_complete(&super::super::registry::tools()).unwrap();
+    }
+    #[test]
+    fn execution_retry_registration_matches_its_edition_tool_surface() {
+        let mut tools = super::super::registry::tools();
+        assert_complete(&tools).unwrap();
+        if ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+            tools.retain(|tool| tool.name.as_ref() != "retry_stage_pipeline_step");
+            assert!(assert_complete(&tools)
+                .unwrap_err()
+                .contains("retry_stage_pipeline_step"));
+        }
     }
 }

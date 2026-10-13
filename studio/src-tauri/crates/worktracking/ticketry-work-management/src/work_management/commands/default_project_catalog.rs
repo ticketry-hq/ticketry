@@ -134,6 +134,7 @@ async fn seed_reviewed_catalog(
                     .into_iter()
                     .cloned()
                     .collect::<Vec<_>>())),
+                pipeline: Set(None),
                 profile: Set(None),
                 model_id: Set(None),
                 reasoning_id: Set(None),

@@ -19,6 +19,8 @@ use ticketry_entities::{issue, issue_type, issue_type_transition, launch_binding
 pub enum TransitionOrigin {
     Human,
     Agent,
+    /// Ticketry owns this completion move; it still requires agent permission.
+    Pipeline,
 }
 
 #[derive(Debug, Clone)]
@@ -64,6 +66,11 @@ pub async fn transition_with_expectation(
 ) -> Result<String, CommandError> {
     let id = database_uuid(&input.id, "id")?;
     let target_id = database_uuid(&input.target_state_id, "target_state_id")?;
+    let _pipeline_guard = if input.origin == TransitionOrigin::Human {
+        Some(crate::work_management::lock_pipeline_work_item(&id).await)
+    } else {
+        None
+    };
     ticketry_diagnostics::record_story_move(
         "info",
         "backend-transition-started",
@@ -91,6 +98,9 @@ pub async fn transition_with_expectation(
         .one(&transaction)
         .await?
         .ok_or_else(|| CommandError::NotFound("Work item not found.".to_owned()))?;
+    if input.origin == TransitionOrigin::Agent {
+        super::pipeline_admission::admit(&transaction, &id).await?;
+    }
     let kind = issue_type::Entity::find_by_id(&current.issue_type_id)
         .one(&transaction)
         .await?
@@ -241,7 +251,7 @@ pub async fn transition_with_expectation(
             Some(&target),
         ));
     };
-    if input.origin == TransitionOrigin::Agent && !edge.agent_allowed {
+    if input.origin != TransitionOrigin::Human && !edge.agent_allowed {
         return Err(invalid_transition(
             "This workflow edge is human-only; agents are not allowed to take it.",
             "human_only_transition",
@@ -250,6 +260,10 @@ pub async fn transition_with_expectation(
         ));
     }
 
+    if input.origin == TransitionOrigin::Human {
+        super::pipeline_admission::cancel_for_human_move(&transaction, &id, &current.project_id)
+            .await?;
+    }
     let rank = if current.r#type == "task" {
         transition_rank(&transaction, &current, &target.id).await?
     } else {

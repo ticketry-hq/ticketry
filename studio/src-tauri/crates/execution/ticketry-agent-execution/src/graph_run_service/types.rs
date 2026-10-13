@@ -19,6 +19,7 @@ pub struct LaunchedChild {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GraphRunResult {
     pub graph_run: graph_run::Model,
+    pub dirty_base_task_ids: Vec<String>,
     pub launched: Vec<LaunchedChild>,
 }
 

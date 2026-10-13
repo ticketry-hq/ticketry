@@ -189,6 +189,43 @@ pub async fn delete_branch(
     Ok(())
 }
 
+/// Automatic cleanup lets Git refuse new dirty work rather than forcing it away.
+pub(super) async fn remove_integrated(
+    git: &GitPort,
+    repository: &Path,
+    checkout: &Path,
+) -> Result<(), WorktreeDiscardError> {
+    let path = checkout.display().to_string();
+    let result = git.run(&["worktree", "remove", &path], repository).await?;
+    if !result.succeeded {
+        return Err(WorktreeDiscardError::git_failed(
+            "Git refused automatic run-worktree removal.",
+            result.trimmed_stderr(),
+        ));
+    }
+    Ok(())
+}
+
+/// Delete only the exact integrated tip, including after a partial-removal crash.
+pub(super) async fn delete_integrated_branch(
+    git: &GitPort,
+    repository: &Path,
+    branch: &str,
+    tip: &str,
+) -> Result<(), WorktreeDiscardError> {
+    let reference = format!("refs/heads/{branch}");
+    let result = git
+        .run(&["update-ref", "-d", &reference, tip], repository)
+        .await?;
+    if !result.succeeded {
+        return Err(WorktreeDiscardError::git_failed(
+            "The run branch changed before automatic deletion.",
+            result.trimmed_stderr(),
+        ));
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;

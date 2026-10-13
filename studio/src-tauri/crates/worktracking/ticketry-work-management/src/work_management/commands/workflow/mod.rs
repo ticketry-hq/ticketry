@@ -24,3 +24,7 @@ pub use transition_rows::{
     create_transition, delete_transition, update_transition, NewTransition, RevisionedTransition,
     TransitionPatch,
 };
+
+mod pipeline_validation;
+
+mod pipeline_admission;

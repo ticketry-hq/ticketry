@@ -123,6 +123,7 @@ export function WorktreeSwitcher({ moduleId, selectedTaskId, onOpenModule, onOpe
       <button ref={triggerRef} type="button" onClick={() => open ? close(false) : show()} onKeyDown={triggerKey} aria-expanded={open} aria-haspopup="listbox" aria-label="Choose checkout" className="flex min-w-0 max-w-[26rem] items-center gap-2 border border-pane-border px-2 py-1 text-left hover:bg-pane-title focus-visible:ring-1 focus-visible:ring-focus-accent">
         {current ? <span aria-hidden="true" className={`size-2 shrink-0 ${checkoutToneClass(current.tone)}`} /> : null}
         <span className="truncate font-medium text-text-primary">{current?.label ?? (moduleId ? "Loading checkouts..." : "Worktree checkouts unavailable")}</span>
+        {current?.run ? <span className="shrink-0 border border-pane-border px-1 text-xs text-text-secondary">Run</span> : null}
         {current?.branch ? <span className="truncate font-mono text-xs text-text-muted">{current.branch}</span> : null}
         <span aria-hidden="true" className="text-text-muted">▾</span>
       </button>
@@ -153,7 +154,10 @@ export function WorktreeSwitcher({ moduleId, selectedTaskId, onOpenModule, onOpe
               >
                 <span aria-hidden="true" className={`mt-1.5 size-2 shrink-0 ${checkoutToneClass(row.tone)}`} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium text-text-primary">{row.label}</span>
+                  <span className="flex items-center gap-2">
+                    <span className="truncate font-medium text-text-primary">{row.label}</span>
+                    {row.run ? <span className="shrink-0 border border-pane-border px-1 text-xs text-text-secondary">Run</span> : null}
+                  </span>
                   {row.branch ? <span className="block truncate font-mono text-xs text-text-muted">{row.branch}</span> : null}
                 </span>
                 {row.summary ? <span className="shrink-0 font-mono text-xs text-text-secondary">{row.summary}</span> : null}

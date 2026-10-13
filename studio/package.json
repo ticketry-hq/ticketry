@@ -44,6 +44,7 @@
     "test:e2e:desktop:installation": "node --test scripts/desktop-installation.test.mjs scripts/desktop-installation/acceptance-build.test.mjs scripts/desktop-installation/private-tmux.test.mjs",
     "test:e2e:desktop:subtree": "node scripts/desktop-subtree-acceptance.mjs",
     "test:e2e:desktop:subtree:checks": "node --test scripts/desktop-subtree-acceptance/ci-gate.test.mjs scripts/desktop-subtree-acceptance/campaign-checks.test.mjs scripts/desktop-subtree-acceptance/campaign-observer.test.mjs scripts/desktop-subtree-acceptance/core-workflow.test.mjs scripts/desktop-subtree-acceptance/recovery-checks.test.mjs",
+
     "test:e2e:desktop:providers": "node --test scripts/desktop-acceptance-provider.test.mjs scripts/desktop-subtree-stub.test.mjs",
     "test:planner:desktop": "node scripts/desktop-planner-acceptance.mjs",
     "test:e2e:overhaul": "playwright test e2e/features --grep \"\\[overhaul-web-\"",

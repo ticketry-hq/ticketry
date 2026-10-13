@@ -311,6 +311,7 @@ impl LifecycleService {
             .filter(agent_run::Column::Id.eq(&fact.agent_run_id))
             .exec(transaction)
             .await?;
+        super::merge_turn_release::release(transaction, &fact.agent_run_id).await?;
         after_run_fact()?;
         let effective_state = run_holding_in(transaction, &fact.agent_run_id, &occurred_at)
             .await?

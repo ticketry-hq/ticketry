@@ -65,8 +65,8 @@ impl WorktreeStatusService {
         }
     }
 
-    /// The worktree index is keyed by the owning Work Item, so a child and its
-    /// parent read the very same row.
+    /// The index is keyed by the nearest owning Work Item, so descendants
+    /// without their own record read that owner's row.
     async fn row_for(
         &self,
         owner: &WorktreeOwner,
@@ -94,7 +94,31 @@ impl WorktreeStatusService {
             row.status == "conflict",
         )
         .await?;
-        Ok(WorktreeStatusView::worktree(owner, &row, facts))
+        let mut work_after_integration = row.status == "integrated" && row.ephemeral && facts.dirty;
+        if row.status == "integrated" && row.ephemeral && !facts.dirty {
+            // Missing evidence must retain the checkout without inventing a
+            // post-integration work claim (including legacy fixture schemas).
+            if let Some(expected) = crate::worktree::integrated::tip(&self.work_items, &row.id)
+                .await
+                .ok()
+                .flatten()
+            {
+                let reference = format!("refs/heads/{}^{{commit}}", row.branch);
+                let tip = self
+                    .git
+                    .run(&["rev-parse", "--verify", &reference], &repository)
+                    .await?;
+                work_after_integration = tip.succeeded
+                    && !tip.stdout_truncated
+                    && tip.stdout_valid_utf8
+                    && tip.trimmed_stdout() != expected;
+            }
+        }
+        let mut view = WorktreeStatusView::worktree(owner, &row, facts);
+        if work_after_integration {
+            view.reason = Some("Work after integration".into());
+        }
+        Ok(view)
     }
 
     /// No row: the answer is whether one could exist at all. `none` offers

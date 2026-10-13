@@ -3,7 +3,7 @@
 //! Absence is data. `none` means the Work Item could have a worktree and does
 //! not, so creation can be offered; `no_repo` means it never could, so no
 //! control is offered at all; `worktree` carries the live Git facts. Every
-//! answer names both the requested Work Item and the top-level owner, so a
+//! answer names both the requested Work Item and the nearest owner, so a
 //! child can show that it is looking at a shared checkout.
 
 use seaography::CustomOutputType;
@@ -25,9 +25,11 @@ pub struct WorktreeStatusView {
     pub is_shared: bool,
     pub branch: Option<String>,
     pub base_branch: Option<String>,
+    /// The recorded commit from which this worktree was created.
+    pub base_commit: Option<String>,
     pub path: Option<String>,
-    /// The durable lifecycle state, `active` or `conflict`, reconciled with
-    /// what Git currently shows.
+    /// The durable lifecycle state: `active`, `conflict`, or `integrated`.
+    /// Live Git conflicts refine usable records; `integrated` is retained.
     pub state: Option<String>,
     pub clean: Option<bool>,
     pub dirty: Option<bool>,
@@ -61,8 +63,18 @@ impl WorktreeStatusView {
             is_shared: owner.is_shared,
             branch: Some(row.branch.clone()),
             base_branch: Some(row.base_branch.clone()),
+            base_commit: Some(row.base_commit.clone()),
             path: Some(row.path.clone()),
-            state: Some(if facts.conflict { "conflict" } else { "active" }.to_owned()),
+            state: Some(
+                if row.status == "integrated" {
+                    "integrated"
+                } else if facts.conflict {
+                    "conflict"
+                } else {
+                    "active"
+                }
+                .to_owned(),
+            ),
             clean: Some(facts.clean),
             dirty: Some(facts.dirty),
             ahead: Some(facts.ahead),
@@ -82,6 +94,7 @@ impl WorktreeStatusView {
             is_shared: owner.is_shared,
             branch: None,
             base_branch: None,
+            base_commit: None,
             path: None,
             state: None,
             clean: None,

@@ -1,14 +1,34 @@
-use sea_orm::{ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter, QueryOrder};
+use sea_orm::{
+    ColumnTrait, Condition, ConnectionTrait, EntityTrait, QueryFilter, QueryOrder, QuerySelect,
+    QueryTrait,
+};
 
 use crate::execution::graph::{
     types::compact_id, GraphAccess, GraphFactsError, GraphFactsErrorCode,
 };
-use ticketry_entities::issue;
+use ticketry_entities::{issue, worktree};
 
 pub(super) async fn scoped_root(
     database: &impl ConnectionTrait,
     root_id: &str,
     access: &GraphAccess,
+) -> Result<(issue::Model, Vec<issue::Model>), GraphFactsError> {
+    scoped_root_with_policy(database, root_id, access, false).await
+}
+
+pub(super) async fn scoped_scheduling_root(
+    database: &impl ConnectionTrait,
+    root_id: &str,
+    access: &GraphAccess,
+) -> Result<(issue::Model, Vec<issue::Model>), GraphFactsError> {
+    scoped_root_with_policy(database, root_id, access, true).await
+}
+
+async fn scoped_root_with_policy(
+    database: &impl ConnectionTrait,
+    root_id: &str,
+    access: &GraphAccess,
+    include_pending_integration: bool,
 ) -> Result<(issue::Model, Vec<issue::Model>), GraphFactsError> {
     let root_id = compact_id(root_id.to_owned());
     let root = issue::Entity::find_by_id(&root_id)
@@ -22,10 +42,23 @@ pub(super) async fn scoped_root(
             )
         })?;
     validate_root(database, &root, access).await?;
+    let mut visible = Condition::any().add(issue::Column::IsArchived.eq(false));
+    if include_pending_integration {
+        visible = visible.add(
+            issue::Column::Id.in_subquery(
+                worktree::Entity::find()
+                    .select_only()
+                    .column(worktree::Column::TaskId)
+                    .filter(worktree::Column::Ephemeral.eq(true))
+                    .filter(worktree::Column::Status.ne("integrated"))
+                    .into_query(),
+            ),
+        );
+    }
     let children = issue::Entity::find()
         .filter(issue::Column::ParentId.eq(&root.id))
         .filter(issue::Column::Type.eq("task"))
-        .filter(issue::Column::IsArchived.eq(false))
+        .filter(visible)
         .order_by_asc(issue::Column::SequenceId)
         .order_by_asc(issue::Column::Id)
         .all(database)

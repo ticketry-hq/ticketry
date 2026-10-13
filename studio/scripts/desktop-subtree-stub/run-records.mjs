@@ -14,6 +14,8 @@ import path from "node:path";
  *   subtree-stub/runs/<agentRunId>/completion.json     completion record
  *   subtree-stub/runs/<agentRunId>/mcp.jsonl           every MCP response, attempts included
  *   subtree-stub/runs/<agentRunId>/hooks.log           lifecycle events, in emission order
+ *   subtree-stub/runs/<agentRunId>/steps.jsonl         pipeline Agent/Merge evidence
+ *   subtree-stub/runs/<agentRunId>/merge-<n>.release   release one held Merge attempt
  *   subtree-stub/runs/<agentRunId>/error.json          why a stub failed
  */
 export function subtreeStubPaths(root) {
@@ -38,6 +40,8 @@ export function subtreeStubPaths(root) {
         mcp: path.join(directory, "mcp.jsonl"),
         hooks: path.join(directory, "hooks.log"),
         error: path.join(directory, "error.json"),
+        steps: path.join(directory, "steps.jsonl"),
+        mergeRelease: (attempt) => path.join(directory, `merge-${attempt}.release`),
       };
     },
   };

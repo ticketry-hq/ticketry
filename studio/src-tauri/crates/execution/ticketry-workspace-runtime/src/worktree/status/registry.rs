@@ -28,7 +28,7 @@ pub(crate) async fn checkouts(
     let listed = git
         .run(&["worktree", "list", "--porcelain"], repository)
         .await?;
-    if !listed.succeeded {
+    if !listed.succeeded || listed.stdout_truncated || !listed.stdout_valid_utf8 {
         return Err(WorktreeStatusError::git_unavailable(
             "The repository's worktree registry could not be read.",
         ));

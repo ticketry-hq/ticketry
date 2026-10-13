@@ -1,4 +1,12 @@
+#[path = "graph_run_service/authored_delivery.rs"]
+mod authored_delivery;
 mod common;
+#[path = "graph_run_service/merge.rs"]
+mod merge;
+#[path = "graph_run_service/ordinary_worktrees.rs"]
+mod ordinary_worktrees;
+#[path = "graph_run_service/run_worktrees.rs"]
+mod run_worktrees;
 
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
@@ -8,12 +16,15 @@ use common::submitted_launch_authority::launch_service;
 use common::terminal_lifecycle_harness::{
     TerminalLifecycleHarness, MODULE_ID, PROJECT_ID, TASK_ID,
 };
-use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
+use sea_orm::{
+    ColumnTrait, ConnectionTrait, DatabaseConnection, DbBackend, EntityTrait, QueryFilter,
+    Statement,
+};
 use seaography::{Builder, BuilderContext};
 use ticketry_agent_execution::ExecutionReconciliationService;
+use ticketry_agent_execution::GraphRunServiceErrorCode;
 use ticketry_agent_execution::{ExecutionMode, GraphAccess};
 use ticketry_agent_execution::{GraphRunCaller, GraphRunRequest, GraphRunService};
-use ticketry_agent_execution::GraphRunServiceErrorCode;
 use ticketry_edition::{has, EditionCapability};
 use ticketry_entities::{agent_run, launch_material, session};
 use ticketry_launch::TerminalLaunchError;
@@ -75,6 +86,7 @@ impl TerminalLaunchRuntime for Runtime {
 #[derive(Default)]
 struct SlowRuntime {
     inner: Runtime,
+    first_start: tokio::sync::Notify,
 }
 
 #[async_trait]
@@ -88,6 +100,7 @@ impl TerminalLaunchRuntime for SlowRuntime {
         material: &launch_material::Model,
         checkpoint: &dyn TerminalLaunchCheckpoint,
     ) -> Result<(), TerminalLaunchError> {
+        self.first_start.notify_one();
         tokio::time::sleep(std::time::Duration::from_millis(500)).await;
         self.inner
             .materialize_and_create(material, checkpoint)
@@ -137,8 +150,10 @@ async fn create_press_policy_refresh_inert_success_and_reset_are_serialized() {
     assert_eq!(first.graph_run.execution_mode, "parallel");
     assert_eq!(task_ids(&first), [CHILD_A, CHILD_B]);
     let child_a_prompt = launch_prompt(&database, CHILD_A).await;
-    assert!(child_a_prompt
-        .starts_with("Selected workflow prompt:\nInitial policy.\n\nWork item context (factual):"));
+    assert!(child_a_prompt.starts_with(
+        "Selected workflow prompt:\nInitial policy.\n\nPipeline step 1 of 2: Stage work\n"
+    ));
+    assert!(child_a_prompt.contains("Work item context (factual):"));
     assert!(child_a_prompt.contains("Description:\nChild A launch details."));
     let claims_before = claim_runs(&database).await;
 
@@ -146,12 +161,57 @@ async fn create_press_policy_refresh_inert_success_and_reset_are_serialized() {
     assert!(repeated.launched.is_empty());
     assert_eq!(claim_runs(&database).await, claims_before);
 
+    // Settle A and retire B's terminal while preserving B's active stage;
+    // refreshing policy cannot replace that immutable stage implicitly.
     database
         .execute_unprepared(&format!(
             "UPDATE worktracker_issue SET state_id='{REVIEW}' WHERE id='{CHILD_A}'; \
+             UPDATE worktrees SET status='integrated' WHERE task_id='{CHILD_A}'; \
+             UPDATE stage_pipeline_runs SET status='succeeded' WHERE issue_id='{CHILD_A}'; \
              UPDATE agent_runs SET ended_at='2026-08-19T14:00:00Z' WHERE issue_id='{CHILD_B}'; \
              UPDATE agent_terminal_sessions SET terminated_at='2026-08-19T14:00:00Z' WHERE task_id='{CHILD_B}'; \
              UPDATE worktracker_launchbinding SET prompt='Refreshed policy.'"
+        ))
+        .await
+        .unwrap();
+    let b_pipeline = ticketry_entities::stage_pipeline_run::Entity::find()
+        .filter(ticketry_entities::stage_pipeline_run::Column::IssueId.eq(CHILD_B))
+        .one(&database)
+        .await
+        .unwrap()
+        .unwrap();
+    let prior_b_claim = claim_tuple(&database, CHILD_B).await;
+    let run_count = scalar_where(&database, "agent_runs", "issue_id", CHILD_B).await;
+    let material_count =
+        scalar_where(&database, "terminal_launch_material", "task_id", CHILD_B).await;
+    let refused = service
+        .create_or_press(request(Some(ExecutionMode::Serial)))
+        .await
+        .unwrap_err();
+    assert_eq!(refused.code_str(), "pipeline_already_active");
+    assert_eq!(claim_tuple(&database, CHILD_B).await, prior_b_claim);
+    assert_eq!(
+        scalar_where(&database, "agent_runs", "issue_id", CHILD_B).await,
+        run_count
+    );
+    assert_eq!(
+        scalar_where(&database, "terminal_launch_material", "task_id", CHILD_B).await,
+        material_count
+    );
+    let retained = ticketry_entities::stage_pipeline_run::Entity::find_by_id(&b_pipeline.id)
+        .one(&database)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(retained.pipeline_snapshot, b_pipeline.pipeline_snapshot);
+    assert_eq!(retained.status, "running");
+    // This fixture explicitly retires the old immutable stage before testing
+    // a new policy-driven launch; an ended terminal alone does not retire it.
+    database
+        .execute_unprepared(&format!(
+            "UPDATE stage_pipeline_runs SET status='cancelled' WHERE issue_id='{CHILD_B}'; \
+         UPDATE stage_pipeline_step_attempts SET status='cancelled' WHERE pipeline_run_id='{id}'",
+            id = b_pipeline.id
         ))
         .await
         .unwrap();
@@ -337,8 +397,7 @@ async fn graph_run_graphql_contract_returns_authoritative_models_and_child_ids()
         );
     } else {
         assert_eq!(
-            updated["errors"][0]["extensions"]["code"],
-            "edition_capability_unavailable",
+            updated["errors"][0]["extensions"]["code"], "edition_capability_unavailable",
             "{updated}"
         );
     }
@@ -393,8 +452,7 @@ async fn graph_run_create_arms_the_editions_campaign_mode() {
         .unwrap();
         assert_eq!(refused["data"], serde_json::Value::Null, "{refused}");
         assert_eq!(
-            refused["errors"][0]["extensions"]["code"],
-            "edition_capability_unavailable",
+            refused["errors"][0]["extensions"]["code"], "edition_capability_unavailable",
             "{refused}"
         );
         assert_eq!(
@@ -472,6 +530,19 @@ async fn a_persisted_parallel_campaign_advances_in_parallel_in_every_edition() {
     assert_eq!(
         scalar(
             &database,
+            "SELECT COUNT(*) FROM worktrees WHERE ephemeral=1"
+        )
+        .await,
+        if has(EditionCapability::ParallelSubtreeRuns) {
+            2
+        } else {
+            0
+        },
+        "Pocock must not create worktrees while advancing a persisted parallel campaign"
+    );
+    assert_eq!(
+        scalar(
+            &database,
             "SELECT COUNT(*) FROM graph_runs WHERE execution_mode='parallel'"
         )
         .await,
@@ -505,6 +576,7 @@ async fn serial_skips_a_blocked_lower_child_and_parallel_press_races_launch_once
         .await
         .unwrap();
     assert_eq!(task_ids(&serial), [READY]);
+    let ready_before_reset = claim_tuple(&database, READY).await;
 
     service
         .reset(TASK_ID, &GraphAccess::project(PROJECT_ID))
@@ -528,11 +600,20 @@ async fn serial_skips_a_blocked_lower_child_and_parallel_press_races_launch_once
         service.create_or_press(call()),
         service.create_or_press(call())
     );
-    assert!(left.is_ok() || right.is_ok());
+    assert!(
+        left.is_ok() || right.is_ok(),
+        "both parallel presses failed: left={:?}, right={:?}",
+        left.as_ref().err(),
+        right.as_ref().err()
+    );
     assert_eq!(
         scalar_where(&database, "agent_runs", "issue_id", BLOCKED).await,
         1
     );
+    let ready_after_reset = claim_tuple(&database, READY).await;
+    assert_eq!(ready_after_reset.3, 2);
+    assert_ne!(ready_after_reset.1, ready_before_reset.1);
+    assert_ne!(ready_after_reset.2, ready_before_reset.2);
 
     database
         .execute_unprepared(&format!(
@@ -889,9 +970,7 @@ async fn durable_external_blocker_event_advances_only_its_relevant_armed_root() 
     assert_eq!(reconciliation.roots[0].launched_task_ids, [BLOCKED]);
 
     let claim = claim_tuple(&database, BLOCKED).await;
-    let termination_only = reconciliation_service
-        .reconcile_agent_run(&claim.1)
-        .await;
+    let termination_only = reconciliation_service.reconcile_agent_run(&claim.1).await;
     if has(EditionCapability::ParallelSubtreeRuns) {
         // Parallel scheduling is dependency-based: a run event wakes no root.
         assert!(termination_only.roots.is_empty());
@@ -1027,7 +1106,7 @@ async fn parallel_press_skips_a_child_another_launch_took_mid_press() {
     let database = harness.database().await;
     seed(&database, harness.data_directory()).await;
     let runtime = Arc::new(SlowRuntime::default());
-    let terminal = launch_service(database.clone(), runtime);
+    let terminal = launch_service(database.clone(), runtime.clone());
     let press_service = service_with_terminal(&database, terminal.clone());
 
     let press = press_service.create_or_press(GraphRunRequest {
@@ -1037,7 +1116,7 @@ async fn parallel_press_skips_a_child_another_launch_took_mid_press() {
         provider_override: None,
     });
     let interactive = async {
-        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        runtime.first_start.notified().await;
         terminal.create(task_shell_request(READY)).await
     };
     let (pressed, shell) = tokio::join!(press, interactive);
@@ -1047,6 +1126,15 @@ async fn parallel_press_skips_a_child_another_launch_took_mid_press() {
     let mut launched = task_ids(&pressed);
     launched.sort_unstable();
     assert_eq!(launched, [CHILD_A, CHILD_B, BLOCKED]);
+    assert_eq!(
+        scalar(
+            &database,
+            &format!("SELECT COUNT(*) FROM worktrees WHERE task_id='{READY}' AND ephemeral=1")
+        )
+        .await,
+        0,
+        "the child taken by an interactive launch must not receive a campaign checkout"
+    );
     // The only run on the taken child is the interactive shell's own.
     assert_eq!(
         scalar(
@@ -1120,6 +1208,22 @@ fn service_with_terminal(
 }
 
 async fn seed(database: &DatabaseConnection, directory: &std::path::Path) {
+    // The harness serializes process environment under TMUX_ENV_LOCK. Keep
+    // provider trust and generated run checkouts inside its disposable profile.
+    std::env::set_var("CODEX_HOME", directory.join("provider-state"));
+    std::env::set_var("MUXED_WORKTREES_DIR", directory.join("run-checkouts"));
+    let module_folder = directory.join("module-base");
+    std::fs::create_dir(&module_folder).unwrap();
+    run_worktrees::git(&module_folder, &["init", "-b", "main"]);
+    run_worktrees::git(
+        &module_folder,
+        &["config", "user.email", "fixture@example.test"],
+    );
+    run_worktrees::git(&module_folder, &["config", "user.name", "Fixture"]);
+    std::fs::write(module_folder.join("fixture.txt"), "committed fixture\n").unwrap();
+    run_worktrees::git(&module_folder, &["add", "."]);
+    run_worktrees::git(&module_folder, &["commit", "-m", "Fixture base"]);
+    run_worktrees::trust(&module_folder);
     let compact_project = compact(PROJECT_ID);
     let compact_module = compact(MODULE_ID);
     let compact_root = compact(TASK_ID);
@@ -1170,7 +1274,7 @@ async fn seed(database: &DatabaseConnection, directory: &std::path::Path) {
         .await
         .unwrap();
     ticketry_work_management::ModuleLinkStore::new(database.clone())
-        .set(&compact_module, &directory.display().to_string())
+        .set(&compact_module, &module_folder.display().to_string())
         .await
         .expect("link the harness module");
 }

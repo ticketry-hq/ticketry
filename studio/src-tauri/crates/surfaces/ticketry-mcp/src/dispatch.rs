@@ -1,6 +1,6 @@
 use super::{
     attachment_tools, codex_thread_rename, dependency_tools, edition_arguments, launch_tools,
-    read_tools, run_termination, scope, sprint_tools, work_item_tools,
+    pipeline_tools, read_tools, run_termination, scope, sprint_tools, work_item_tools,
     workflow_tools::{self, string},
     RunPrincipal,
 };
@@ -75,6 +75,26 @@ async fn dispatch_checked(
     name: &str,
     arguments: &Map<String, Value>,
 ) -> Result<DispatchOutput, CommandError> {
+    if name == "retry_stage_pipeline_step" {
+        return pipeline_tools::retry(
+            database,
+            terminal_launch,
+            terminal_cleanup,
+            principal,
+            arguments,
+        )
+        .await;
+    }
+    if name == "complete_pipeline_step" {
+        return pipeline_tools::complete(
+            database,
+            terminal_launch,
+            terminal_cleanup,
+            principal,
+            arguments,
+        )
+        .await;
+    }
     if name == "terminate_current_run" {
         return Ok(DispatchOutput::direct(
             run_termination::terminate_current_run(terminal_cleanup, principal).await,

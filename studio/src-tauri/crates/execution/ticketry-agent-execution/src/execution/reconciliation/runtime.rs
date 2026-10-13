@@ -73,7 +73,13 @@ impl ExecutionReconciliationRuntime {
         };
 
         let startup = async {
-            let automation = service.reconcile_automation(config.batch_size).await;
+            let pipeline_errors = service.reconcile_pipeline_startup().await;
+            for error in pipeline_errors {
+                eprintln!("Ticketry merge startup recovery deferred: {error}");
+            }
+            let automation = service
+                .reconcile_startup_automation(config.batch_size)
+                .await;
             log_failures(&automation);
             if automation.needs_terminal_reconciliation() {
                 terminal.request_sweep().await;

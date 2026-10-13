@@ -1,0 +1,20 @@
+query ExecutionModuleMergeQueueItems($moduleId: String!) {
+  items: worktrackerIssue(filters: { moduleId: { eq: $moduleId }, type: { eq: "task" } }) {
+    nodes { id sequenceId project { slug } }
+  }
+}
+
+query ExecutionModuleMergeQueueRuns($issueIds: [String!]!) {
+  runs: stagePipelineRuns(filters: { issueId: { is_in: $issueIds } }, orderBy: { createdAt: DESC, id: DESC }) {
+    nodes { id issueId status currentStepIndex heldReason createdAt updatedAt }
+  }
+}
+
+query ExecutionModuleMergeQueueAttempts($runIds: [String!]!) {
+  attempts: stagePipelineStepAttempts(filters: { pipelineRunId: { is_in: $runIds }, stepKind: { eq: "merge" } }) {
+    nodes {
+      id pipelineRunId stepIndex attemptNumber status mergePhase requestedAt createdAt updatedAt
+      output failureReason integratedRange
+    }
+  }
+}

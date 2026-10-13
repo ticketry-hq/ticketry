@@ -431,6 +431,7 @@ type GraphRunDeletePayload {
 type GraphRunMutationPayload {
 	graph_run: GraphRuns!
 	prepared_child_ids: [String!]!
+	dirty_base_task_ids: [String!]!
 }
 
 type GraphRuns {
@@ -745,6 +746,7 @@ type Mutation {
 	remove_state_from_issue_type_workflow(issue_type_id: String!, state_id: String!, workflow_revision: Int!): Boolean!
 	upsert_issue_type_launch_binding(issue_type_id: String!, state_id: String!, workflow_revision: Int!, prompt: String, required_skills: [String!], stage_skills: [String!], profile: String, model_id: String, reasoning_id: String, auto_start: Boolean, subtree_run_enabled: Boolean): WorktrackerLaunchbinding!
 	update_global_mcp_setup_setting(decision: String!): KeybindingSetting!
+
 	update_instant_launch_setting(initial_prompt: String!, auto_close: Boolean!): KeybindingSetting!
 	update_keybinding_setting(value: Json!): KeybindingSetting!
 	update_provider_catalog(activated_providers: [String!]!, codex_profiles: [String!]!, default_provider: String, default_profile: String, default_model: String, default_reasoning: String): ProviderCatalog!
@@ -862,6 +864,8 @@ type Query {
 	shipRecords(filters: ShipRecordsFilterInput, having: ShipRecordsHavingInput, orderBy: ShipRecordsOrderInput, pagination: PaginationInput): ShipRecordsConnection!
 	agentExecutions(filters: AgentExecutionsFilterInput, having: AgentExecutionsHavingInput, orderBy: AgentExecutionsOrderInput, pagination: PaginationInput): AgentExecutionsConnection!
 	graphRuns(filters: GraphRunsFilterInput, having: GraphRunsHavingInput, orderBy: GraphRunsOrderInput, pagination: PaginationInput): GraphRunsConnection!
+	stagePipelineRuns(filters: StagePipelineRunsFilterInput, having: StagePipelineRunsHavingInput, orderBy: StagePipelineRunsOrderInput, pagination: PaginationInput): StagePipelineRunsConnection!
+	stagePipelineStepAttempts(filters: StagePipelineStepAttemptsFilterInput, having: StagePipelineStepAttemptsHavingInput, orderBy: StagePipelineStepAttemptsOrderInput, pagination: PaginationInput): StagePipelineStepAttemptsConnection!
 	moduleLinks(filters: ModuleLinksFilterInput, having: ModuleLinksHavingInput, orderBy: ModuleLinksOrderInput, pagination: PaginationInput): ModuleLinksConnection!
 	worktrees(filters: WorktreesFilterInput, having: WorktreesHavingInput, orderBy: WorktreesOrderInput, pagination: PaginationInput): WorktreesConnection!
 	worktree_status(task_id: String!): WorktreeStatusView!
@@ -1040,6 +1044,170 @@ input ShipRecordsOrderInput {
 	prTargetBranch: OrderByEnum
 	prHeadCommit: OrderByEnum
 	prRefreshedAt: OrderByEnum
+}
+
+type StagePipelineRuns {
+	id: String!
+	decisionId: String!
+	issueId: String!
+	issueTypeId: String!
+	stateId: String!
+	workflowRevision: Int!
+	agentRunId: String
+	worktreeId: String
+	checkoutPath: String!
+	pipelineSnapshot: String!
+	status: String!
+	currentStepIndex: Int!
+	heldReason: String
+	createdAt: String!
+	updatedAt: String!
+}
+
+type StagePipelineRunsConnection {
+	pageInfo: PageInfo!
+	paginationInfo: PaginationInfo
+	nodes: [StagePipelineRuns!]!
+	edges: [StagePipelineRunsEdge!]!
+}
+
+type StagePipelineRunsEdge {
+	cursor: String!
+	node: StagePipelineRuns!
+}
+
+input StagePipelineRunsFilterInput {
+	id: StringFilterInput
+	decisionId: StringFilterInput
+	issueId: StringFilterInput
+	issueTypeId: StringFilterInput
+	stateId: StringFilterInput
+	workflowRevision: IntegerFilterInput
+	agentRunId: StringFilterInput
+	worktreeId: StringFilterInput
+	checkoutPath: StringFilterInput
+	pipelineSnapshot: StringFilterInput
+	status: StringFilterInput
+	currentStepIndex: IntegerFilterInput
+	heldReason: StringFilterInput
+	createdAt: StringFilterInput
+	updatedAt: StringFilterInput
+	and: [StagePipelineRunsFilterInput!]
+	or: [StagePipelineRunsFilterInput!]
+	not: StagePipelineRunsFilterInput
+}
+
+input StagePipelineRunsHavingInput {
+	_: Boolean
+}
+
+input StagePipelineRunsOrderInput {
+	id: OrderByEnum
+	decisionId: OrderByEnum
+	issueId: OrderByEnum
+	issueTypeId: OrderByEnum
+	stateId: OrderByEnum
+	workflowRevision: OrderByEnum
+	agentRunId: OrderByEnum
+	worktreeId: OrderByEnum
+	checkoutPath: OrderByEnum
+	pipelineSnapshot: OrderByEnum
+	status: OrderByEnum
+	currentStepIndex: OrderByEnum
+	heldReason: OrderByEnum
+	createdAt: OrderByEnum
+	updatedAt: OrderByEnum
+}
+
+type StagePipelineStepAttempts {
+	id: String!
+	pipelineRunId: String!
+	stepId: String!
+	stepIndex: Int!
+	attemptNumber: Int!
+	stepKind: String!
+	purpose: String!
+	status: String!
+	agentRunId: String
+	deliveryMarker: String
+	exitCode: Int
+	fullLogPath: String
+	agentSummary: String
+	output: String
+	failureReason: String
+	createdAt: String!
+	updatedAt: String!
+	mergePhase: String
+	requestedAt: String
+	baseTip: String
+	integratedRange: String
+}
+
+type StagePipelineStepAttemptsConnection {
+	pageInfo: PageInfo!
+	paginationInfo: PaginationInfo
+	nodes: [StagePipelineStepAttempts!]!
+	edges: [StagePipelineStepAttemptsEdge!]!
+}
+
+type StagePipelineStepAttemptsEdge {
+	cursor: String!
+	node: StagePipelineStepAttempts!
+}
+
+input StagePipelineStepAttemptsFilterInput {
+	id: StringFilterInput
+	pipelineRunId: StringFilterInput
+	stepId: StringFilterInput
+	stepIndex: IntegerFilterInput
+	attemptNumber: IntegerFilterInput
+	stepKind: StringFilterInput
+	purpose: StringFilterInput
+	status: StringFilterInput
+	agentRunId: StringFilterInput
+	deliveryMarker: StringFilterInput
+	exitCode: IntegerFilterInput
+	fullLogPath: StringFilterInput
+	agentSummary: StringFilterInput
+	output: StringFilterInput
+	failureReason: StringFilterInput
+	createdAt: StringFilterInput
+	updatedAt: StringFilterInput
+	mergePhase: StringFilterInput
+	requestedAt: StringFilterInput
+	baseTip: StringFilterInput
+	integratedRange: StringFilterInput
+	and: [StagePipelineStepAttemptsFilterInput!]
+	or: [StagePipelineStepAttemptsFilterInput!]
+	not: StagePipelineStepAttemptsFilterInput
+}
+
+input StagePipelineStepAttemptsHavingInput {
+	_: Boolean
+}
+
+input StagePipelineStepAttemptsOrderInput {
+	id: OrderByEnum
+	pipelineRunId: OrderByEnum
+	stepId: OrderByEnum
+	stepIndex: OrderByEnum
+	attemptNumber: OrderByEnum
+	stepKind: OrderByEnum
+	purpose: OrderByEnum
+	status: OrderByEnum
+	agentRunId: OrderByEnum
+	deliveryMarker: OrderByEnum
+	exitCode: OrderByEnum
+	fullLogPath: OrderByEnum
+	agentSummary: OrderByEnum
+	output: OrderByEnum
+	failureReason: OrderByEnum
+	createdAt: OrderByEnum
+	updatedAt: OrderByEnum
+	mergePhase: OrderByEnum
+	requestedAt: OrderByEnum
+	baseTip: OrderByEnum
+	integratedRange: OrderByEnum
 }
 
 input StringFilterInput {
@@ -1604,6 +1772,7 @@ type WorktrackerLaunchbinding {
 	prompt: String!
 	requiredSkills: Json!
 	stageSkills: [String!]!
+	pipeline: Json
 	profile: String
 	modelId: String
 	reasoningId: String
@@ -1636,6 +1805,7 @@ input WorktrackerLaunchbindingFilterInput {
 	prompt: StringFilterInput
 	requiredSkills: JsonFilterInput
 	stageSkills: JsonFilterInput
+	pipeline: JsonFilterInput
 	profile: StringFilterInput
 	modelId: StringFilterInput
 	reasoningId: StringFilterInput
@@ -1662,6 +1832,7 @@ input WorktrackerLaunchbindingOrderInput {
 	prompt: OrderByEnum
 	requiredSkills: OrderByEnum
 	stageSkills: OrderByEnum
+	pipeline: OrderByEnum
 	profile: OrderByEnum
 	modelId: OrderByEnum
 	reasoningId: OrderByEnum
@@ -2246,6 +2417,7 @@ type WorktreeStatusView {
 	is_shared: Boolean!
 	branch: String
 	base_branch: String
+	base_commit: String
 	path: String
 	state: String
 	clean: Boolean

@@ -118,10 +118,10 @@ pub use work_management::launch_binding_stage_skills_migration::{
     VERSION as LAUNCH_BINDING_STAGE_SKILLS_MIGRATION_VERSION,
 };
 pub use work_management::launch_policy::{
-    load_by_identity, mark_delivered, pending, prepare_pending_auto_starts,
-    prepare_pending_retries, record, rejections_for_work_item, CallerScope, LaunchPolicyDecision,
-    LaunchPolicyError, LaunchPolicyRejection, LaunchPolicyRequest, LaunchPolicyResolver,
-    ModuleLinkInput,
+    append_run_worktree_merge, load_by_identity, mark_delivered, pending,
+    prepare_pending_auto_starts, prepare_pending_retries, record, rejections_for_work_item,
+    CallerScope, LaunchPolicyDecision, LaunchPolicyError, LaunchPolicyRejection,
+    LaunchPolicyRequest, LaunchPolicyResolver, ModuleLinkInput,
 };
 pub use work_management::module_presentation_migration::{
     install as install_module_presentation_schema,
@@ -179,3 +179,15 @@ pub use work_management::workspace_tab_order_migration::{
 };
 
 pub use work_management::commands::default_project_catalog::seed as seed_default_project_catalog;
+
+pub use work_management::launch_binding_pipeline_migration::{
+    install as install_launch_binding_pipeline_schema,
+    LEDGER_TABLE as LAUNCH_BINDING_PIPELINE_MIGRATION_LEDGER_TABLE,
+    MIGRATION_ID as LAUNCH_BINDING_PIPELINE_MIGRATION_ID,
+    VERSION as LAUNCH_BINDING_PIPELINE_MIGRATION_VERSION,
+};
+pub use work_management::stage_pipeline::{
+    StagePipelineDefinition, StagePipelineStep, StagePipelineStepKind,
+};
+
+pub use work_management::pipeline_lock::lock_pipeline_work_item;

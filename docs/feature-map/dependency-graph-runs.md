@@ -7,7 +7,8 @@ Editions: pocock, core
 
 ## Sub-features
 
-- `dependency-graph-parallel-run` (core): Arm or press a selected branch's persisted parallel campaign.
+- `dependency-graph-merge-queue` (core): Root Details shows the module Merge holder and FIFO waiters, refreshed live through the status feed.
+- `dependency-graph-parallel-run` (core): Arm or press a selected branch's persisted parallel campaign, isolating concurrently claimed children in ephemeral run worktrees.
 - `dependency-graph-serial-run`: Start the first eligible direct child and wait for its serial frontier to settle.
 - `dependency-graph-active-run`: Restore the campaign's live-run affordance from persisted holding and status data.
 - `dependency-graph-planning-read`: Read the current subtree and dependency edges without launching work.
@@ -34,6 +35,9 @@ execution button or keymap action. [Agent Execution context](../../docs/eventcat
 and the [execution context](../../studio/src-tauri/crates/execution/ticketry-agent-execution/src/graph_run_service/CONTEXT.md)
 define the scheduling vocabulary.
 
+In core, the subtree root's **Details** also shows a compact **Merge queue** for
+its module, with an empty message when no children are waiting.
+
 ## Prerequisites
 
 Use a persisted branch with module ancestry and a current issue-type/state
@@ -46,6 +50,12 @@ project/root authority. The project planning projection requires a selected
 project; the Plan/Sprints UI is edition-gated (`sprintPlanning`) separately from subtree execution.
 
 ## Expected behavior
+
+- The root Merge queue uses generated Stage Pipeline Run and Step Attempt
+  reads scoped to its module. It shows the holder first, then waiting children
+  in requested-at FIFO order with their queue positions and issue keys.
+  Integrated attempts leave the queue. A `stage_pipeline_changed` status event
+  refetches the rows without reload; Pocock omits this surface.
 
 - Both subtree buttons share one capability gate. A branch without capability
   shows disabled controls with **Subtree execution is not available in this
@@ -65,7 +75,9 @@ project; the Plan/Sprints UI is edition-gated (`sprintPlanning`) separately from
   includes deeper descendants. Declared blockers must be satisfied, including
   blockers outside the subtree; the root's own blockers do not gate children.
   Archived, completed-group, cancelled-group and **Review** items satisfy a
-  dependency. Candidates sort by stored sequence then ID. Parallel claims all
+  dependency only when they own no run worktree outside the `integrated` state.
+  An unintegrated run worktree keeps serial frontiers and external blockers
+  waiting even after its owner reaches Review. Candidates sort by stored sequence then ID. Parallel claims all
   eligible children; serial selects the first and holds its frontier until the
   child is satisfied and both run and terminal are inactive. An ended,
   unsatisfied child requires a deliberate press. Durable claims prevent
@@ -80,7 +92,11 @@ project; the Plan/Sprints UI is edition-gated (`sprintPlanning`) separately from
   policy/mode for future children while preserving existing claims. There is
   no prelaunch confirmation/cancel dialog on these controls. MCP reset clears
   the root header and claims before execution; reset alone does not terminate
-  existing processes or change Work Items or dependencies.
+  existing processes or change Work Items, dependencies or run worktrees.
+  Runs retains immutable launch material after reset. The next press chooses
+  an unused request generation, so a refreshed pipeline prompt or checkout
+  cannot collide with the previous launch identity. The concurrent-press
+  service regression checks the new generation, Agent Run and launch effect.
 - The Details projection selects the newest live descendant run started at or
   after the persisted campaign's update timestamp. It displays a lifecycle
   badge and **Open subtree run**, hiding parallel and serial buttons. Completion
@@ -103,6 +119,24 @@ project; the Plan/Sprints UI is edition-gated (`sprintPlanning`) separately from
   campaign armed before an install became Pocock still advances in parallel
   until a press refreshes it. The SDL does not differ between editions. Source:
   `studio/src-tauri/crates/execution/ticketry-agent-execution/src/graph_run_service/edition_mode.rs`.
+- Core parallel claims create a child-owned ephemeral run worktree when another
+  direct child is claimed in the same press/advance, is live, or owns an
+  unintegrated run worktree. Module-folder trust is inspected before Git effects;
+  an untrusted module rejects launch and records the reason on the child. A
+  trusted module authorizes inherited provider trust for the newly created
+  checkout, and nearest-owner launch resolution starts the child there.
+  The journalled `WorktreeCreate` operation is keyed by the campaign claim
+  generation, so replay converges on the same checkout. Its branch is
+  `wt/CODIN-<sequence>-<slug>` and its checkout is under the worktrees directory
+  (including `MUXED_WORKTREES_DIR`) and repository name. The recorded base is the
+  shared checkout's branch and committed HEAD, including detached HEAD.
+  Uncommitted base changes are excluded; the press returns `dirty_base_task_ids`
+  and Studio reports that run worktrees contain committed changes only.
+  Serial, lone parallel children, Run item, Run Now and transition-driven
+  launches preserve their existing shared checkout; Pocock never creates run
+  worktrees even when advancing a persisted parallel campaign. Top-level
+  **+ Worktree** remains unchanged. Source: claim-time placement and Worktree
+  create service; real-Git coverage in the graph-run harness.
 - `execute_dependency_graph` arms a serial campaign in Pocock and describes
   itself as serial. In core (`ParallelSubtreeRuns`) it keeps the parallel
   campaign. The agent cannot choose the mode. Source:
@@ -110,7 +144,26 @@ project; the Plan/Sprints UI is edition-gated (`sprintPlanning`) separately from
   `cargo test --manifest-path studio/src-tauri/Cargo.toml --test mcp_graph_run_mode`,
   run once per edition.
 
+Merge turns in core renew a 120-second lease roughly every 30 seconds. A
+30-minute attempt ceiling fails with timeout feedback and releases the module's
+turn. Lifecycle termination, cancellation, supersession and worktree discard
+release the turn. Separate modules and repositories retain independent queues.
+A dirty base checkout or an in-progress Git operation interrupts the Merge step
+as `blocked_on_base`, preserving requested-at and consuming no attempt. A later
+sweep requeues it once the base is clean. Startup probes durable integration:
+applied effects finish as `integrated` once; unapplied effects return to
+`waiting_for_turn` at their original queue position without consuming budget.
+Retrying a held Merge pipeline retains the run worktree and gives it a fresh
+budget. Run item on a held child supersedes the held pipeline in that same
+checkout and appends Merge again.
+
+A child paused on a dirty base retains its original FIFO request order in the
+Merge queue. `studio/src/test/overhaulModuleMergeQueueAcceptance.test.tsx`
+covers that retention and live status convergence through generated reads.
+
 ## Verifying it
+
+Merge restart, queue position, attempt budgets, timeout cleanup and retained-worktree resume are covered by the public-service tests under `studio/src-tauri/crates/execution/ticketry-agent-execution/tests/it/`, including `stage_pipeline_recovery.rs`, `stage_pipeline_merge.rs` and `stage_pipeline_lifecycle.rs`. Run `CARGO_INCREMENTAL=0 cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-agent-execution --features ticketry-edition/edition-core --test it stage_pipeline`. Browser graph cases do not simulate an in-flight Git integration crash.
 
 Browser feature cases live in `studio/e2e/features/dependency-graph-runs.spec.ts`;
 only passing runner evidence verifies the cells below.
@@ -135,6 +188,13 @@ must also establish authoritative state and settled terminal cleanup.
 | `studio/scripts/desktop-subtree-acceptance.mjs` (CODING-2852): desktop serial campaign in the built edition. It asserts the running edition first; the Pocock `serial` case has three held `Implementation` children, one start at a time in stored sequence, native focus through **Open subtree run**, Review in UI and data, run/tmux end before the next start, restored controls, no parallel **Run subtree**, and duplicate/orphan checks through existing reads. Every wait samples through the shared `campaign-observer` (CODING-2936): a duplicate or unexplained orphan seen once fails the case even after it disappears; a dead pane or dead stub for an unfinished, uncompleted run is an orphan; only a launch (run before session) or an exit (stub stopped/completed, reconciliation pending) may last, for at most 10 s; reads are ordered so the non-atomic inventory/run/record reads cannot invent or hide one (`studio/scripts/desktop-subtree-acceptance/campaign-observer.test.mjs`) | `bun run --cwd studio test:e2e:desktop:subtree` (pure checks: `test:e2e:desktop:subtree:checks`) | Disposable `codex`-compatible stub provider on a private tmux socket; no paid provider or network model call. There is no launch-claim read, so claims are counted through agent runs. |
 | `studio/scripts/desktop-subtree-acceptance/` core fixture and `parallel` case (CODING-2854): with `TICKETRY_EDITION=core` the journey ends onboarding after the first module, builds the minimal workflow (Implement/Review/Done, Story and Implementation, agent-allowed Implement → Review, prompted bindings, **Run subtree** on Story/Implement) through the generated workflow operations over native `graphql_execute`, then runs `serial` and `parallel`. `parallel` presses **Run subtree** with every stub held and requires all three children live at once with distinct runs and private tmux sessions before any release, then Review, ended runs, empty tmux and restored controls | `TICKETRY_EDITION=core bun run --cwd studio test:e2e:desktop:subtree` | Same stub/tmux limits. The workflow planner adopts states and types that already exist by name, so it also runs on a build that still seeds reviewed defaults. |
 | `studio/scripts/desktop-subtree-acceptance/recovery-case.mjs` `recovery` case, both editions (CODING-2855): a held serial campaign survives a SIGKILL while child 1 is live (same agent run and unchanged private tmux inventory, no new start through a settle window, **Open subtree run** back after reload, the re-adopted stub's MCP move succeeds through its bridge after the restart) and an orderly quit after child 2 moved to `Review` but before it exited (the stub exits while Ticketry is down; the next start ends child 2's run and starts child 3 exactly once). The in-flight orphan check runs after each restart and the campaign finishes with the shared final checks | `bun run --cwd studio test:e2e:desktop:subtree` (either edition; pure checks: `studio/scripts/desktop-subtree-acceptance/recovery-checks.test.mjs`) | Same stub/tmux limits. Ticketry keeps exited panes (`remain-on-exit`), so while it is down the exited child leaves a dead-pane session; the case requires that pane dead and the stub/bridge PIDs gone, and the session gone after the restart's reconciliation. That dead pane is the observer's one explicit downtime exception: it passes only as an exit in flight because the stub's completion record exists. |
+| `studio/src/test/overhaulSubtreeRunAcceptance.test.tsx`: guarded Cmd+Enter, shape dispatch, missing binding, `overhaul-21` repeated press, `overhaul-57` serial/shared gate, `overhaul-339` persisted active affordance, `overhaul-340` refusal refresh, `overhaul-845` dirty-base feedback, `overhaul-846` module trust refusal feedback | `bun run --cwd studio test src/test/overhaulSubtreeRunAcceptance.test.tsx` | Mocked runtime/GraphQL; no external provider or native renderer. |
+| `studio/src/features/execution/mutationTransport.test.ts`: holding read, restricted create/update, omitted mode and authoritative cache write | `bun run --cwd studio test src/features/execution/mutationTransport.test.ts` | Transport contract with fixtures. |
+| `studio/src-tauri/tests/graph_run_service.rs`: policy refresh, reset, races (including a slow parallel press against `advance` on a separately composed launch service, and a child taken mid-press), durable replay, settled retry, serial satisfaction/termination and external blocker advancement. Edition split (CODING-2865): Pocock resolves an omitted mode to serial and refuses explicit parallel with a typed error, both through the service and through public GraphQL create/update. A persisted parallel campaign advances in parallel in both editions. The parallel-press proofs are core-only. `studio/src-tauri/tests/graph_run_service/run_worktrees.rs` and `studio/src-tauri/tests/graph_run_service/run_worktree_placement.rs` add real temporary Git metadata, inherited trust, launch cwd, replay/reset, serial/lone-child placement, later live sibling, dirty-base exclusion and unintegrated dependency coverage | `cargo test --manifest-path studio/src-tauri/Cargo.toml --test graph_run_service`, and again with `--features edition-core` | SQLite/service harness with injected terminal runtime; no paid provider/native rendering. |
+| `studio/src-tauri/tests/mcp_graph_run_mode.rs`: real MCP socket execute with two committed child worktrees, inherited Codex trust, exact branch/path/base and launch cwd in core; shared-checkout serial mode in Pocock | `cargo test --manifest-path studio/src-tauri/Cargo.toml --test mcp_graph_run_mode`, and again with `--features edition-core` | Disposable provider and real tmux; no paid provider. |
+| `studio/scripts/desktop-subtree-acceptance.mjs` (CODING-2852): desktop serial campaign in the built edition. It asserts the running edition first; the Pocock `serial` case has three held `Implementation` children, one start at a time in stored sequence, native focus through **Open subtree run**, Review in UI and data, run/tmux end before the next start, restored controls, no parallel **Run subtree**, and duplicate/orphan checks through existing reads | `bun run --cwd studio test:e2e:desktop:subtree` (pure checks: `test:e2e:desktop:subtree:checks`) | Disposable `codex`-compatible stub provider on a private tmux socket; no paid provider or network model call. There is no launch-claim read, so claims are counted through agent runs. |
+| `studio/scripts/desktop-subtree-acceptance/` core fixture and `parallel` case (CODING-2854, extended by CODING-2830): with `TICKETRY_EDITION=core` the journey builds the minimal workflow through generated operations. `parallel` now uses a two-child worktree/Merge journey: both held providers must be live simultaneously with separate agent runs, tmux sessions and run checkouts, then finish the synthesized Merge pipeline, show Review and pass final duplicate/orphan checks | `TICKETRY_EDITION=core bun run --cwd studio test:e2e:desktop:subtree` | Disposable stub/tmux only. The workflow planner adopts states and types already present by name. Pure checks do not prove native execution. |
+
 
 The numbered subtree cases are part of `studio/docs/overhaul-acceptance.md` and
 `bun run --cwd studio test:overhaul`. The disposable desktop harness
@@ -147,13 +207,27 @@ parallel campaign in core. The case list is fixed per edition:
 
 | Edition | Desktop subtree cases | Command |
 | --- | --- | --- |
-| Pocock (default) | `serial`, `recovery` | `bun run --cwd studio test:e2e:desktop:subtree` |
-| core | `serial`, `parallel`, `recovery` | `TICKETRY_EDITION=core bun run --cwd studio test:e2e:desktop:subtree` |
+| Pocock (default) | `serial`, `recovery`, `parallel-absent` | `bun run --cwd studio test:e2e:desktop:subtree` |
+| core | `serial`, `parallel`, `recovery`, `parallel-merge-held` | `TICKETRY_EDITION=core bun run --cwd studio test:e2e:desktop:subtree` |
+
+CODING-2830 extends desktop `parallel` with integration proof and adds
+`parallel-merge-held` to core and `parallel-absent` to Pocock under the same
+command. The core cases observe
+two child-owned checkouts through provider CWD, Details and the Changes **Run**
+badge, root Merge queue progress, FIFO fast-forward integration and physical
+checkout removal. The held case exhausts three failed Merge attempts for one
+child, observes **Held at Merge**, the retained path and **Open Changes**,
+then confirms **Discard**, while its sibling integrates. Pocock requires the
+parallel control, run checkout, Merge step and queue to be absent on the same
+hierarchy. See the [desktop journey](../../studio/e2e-desktop/README.md).
+Pure edition/campaign checks are fixture evidence; native execution is proved
+only by running the desktop command successfully.
 
 CI (`.github/workflows/ci.yml`, job `desktop-subtree`) gates every push to
 `main` and every same-repository pull request on both legs, in parallel with
 the `desktop` job and with `fail-fast: false`. A failing leg uploads
 studio/test-results/ (generated screenshots, DOM, Rust logs, tmux inventory, pane
+
 output and the `subtree-stub/` records) as `desktop-subtree-diagnostics-<edition>`.
 `studio/scripts/desktop-subtree-acceptance/ci-gate.test.mjs` in `test:e2e:desktop:subtree:checks` keeps that job's matrix
 equal to the journey's editions. The browser feature suite is not run in CI.
@@ -189,11 +263,15 @@ presses appear only in the `@edition-core` cases `@case-graph-parallel-launch`,
 `@case-graph-parallel-empty-recovery` and `@case-graph-parallel-frontier`;
 `TICKETRY_EDITION=core bun run --cwd studio test:e2e:feature dependency-graph-runs`
 runs them.
+| `dependency-graph-merge-queue` | @case-graph-merge-queue | n/a: read-only module queue | n/a: generated-read failure displays unavailable; browser coverage remains a gap | @case-graph-merge-queue | @case-graph-merge-queue | @case-graph-merge-queue |
+
 The feature runner owns disposable profiles, fixture process and private tmux
 cleanup. Provider completion waits for the runtime's 15-second lifecycle sweep
 through authoritative historical session state and process absence.
 
 ## Relevant code
+
+- `studio/e2e/merge-status-support.ts`: controlled generated reads and status SSE fixtures for browser rendering cases.
 
 - `studio/src/features/execution`: Graph Run operations, mutation transport and persisted active-run projection.
 - `studio/src/features/planning-graph`: Apollo project planning query, adaptation, convergence and refresh; no independent execution engine.
@@ -201,6 +279,7 @@ through authoritative historical session state and process absence.
 - `studio/src/app/navigation/keymapBindings.ts`: Cmd+Enter default.
 - `studio/src-tauri/crates/execution/ticketry-agent-execution/src/graph_run_service` and `studio/src-tauri/crates/execution/ticketry-agent-execution/src/execution/graph`: persisted scheduling and factual reads.
 - `studio/src-tauri/crates/execution/ticketry-agent-execution/src/execution/graph_run` and `studio/src-tauri/crates/execution/ticketry-agent-execution/src/execution/reconciliation`: restricted Graph Run mutations and automatic advancement.
+- `studio/e2e/graph-campaign-workflow-support.ts`: creates the minimal disposable workflow through generated operations when core starts without seeded Story/Implementation types.
 - `studio/src-tauri/crates/surfaces/ticketry-mcp/src/launch_tools.rs` and `studio/src-tauri/crates/surfaces/ticketry-mcp/src/read_tools.rs`: agent graph entry points.
 - [One live agent per work item ADR](../../studio/docs/adr/0013-one-live-agent-per-work-item-decided-by-the-edge.md): replacement and liveness constraints.
 
@@ -212,6 +291,7 @@ through authoritative historical session state and process absence.
   case that presses it carries `@edition-core` and only `(core)` rows cite it
   (drift-check rule 10). Shared cases check the edition only to assert whether
   that control is absent or present.
+
 - **Subtree** is the read scope, not recursive launch permission. The factual
   read omits external blocker edges; their absence does not prove a child can
   launch. Work-item workflow state and run/terminal liveness remain separate.
@@ -226,3 +306,5 @@ through authoritative historical session state and process absence.
   projection wording. Follow the linked current execution context and source
   above for graph semantics; neither the planning read nor a success toast is
   proof of a completed campaign.
+
+The source-08 reconciliation preserves current Pocock serial and explicit reset refusals. Cases [overhaul-891] and [overhaul-892] add dirty-base and module-trust feedback; focused temporary-Git run-worktree tests cover isolated checkout placement.

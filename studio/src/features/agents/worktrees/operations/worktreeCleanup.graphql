@@ -12,6 +12,7 @@ mutation WorktreeCleanup($taskId: String!, $operationId: String!, $confirmed: Bo
       is_shared
       branch
       base_branch
+      base_commit
       path
       state
       clean

@@ -11,6 +11,7 @@ pub struct Model {
     pub prompt: String,
     pub required_skills: Json,
     pub stage_skills: Json,
+    pub pipeline: Option<Json>,
     pub profile: Option<String>,
     pub model_id: Option<String>,
     pub reasoning_id: Option<String>,

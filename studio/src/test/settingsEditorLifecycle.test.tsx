@@ -304,6 +304,38 @@ describe("settings editor lifecycle through a descriptor-only setting", () => {
     expect(saveButton()).toBeDisabled();
   });
 
+  it("never autosaves an editor whose stored value has not loaded", async () => {
+    const host = renderDigestEditor({ records: { alpha: undefined }, mode: "autosave" });
+    act(() => host.setLoadError(new Error("offline")));
+
+    fireEvent.change(titleField(), { target: { value: "Weekly" } });
+    fireEvent.blur(titleField());
+    fireEvent.click(sharedField());
+    await act(async () => {});
+
+    // An unhydrated draft is the empty value; saving it would overwrite the
+    // stored record (ticket #1372).
+    expect(host.saves).toHaveLength(0);
+  });
+
+  it("never autosaves a value that fails validation", async () => {
+    const host = renderDigestEditor({ mode: "autosave" });
+
+    fireEvent.change(titleField(), { target: { value: "Hi" } });
+    fireEvent.blur(titleField());
+    await act(async () => {});
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "A digest title needs at least 3 characters.",
+    );
+    expect(host.saves).toHaveLength(0);
+
+    fireEvent.change(titleField(), { target: { value: "Daily" } });
+    fireEvent.blur(titleField());
+    await waitFor(() => expect(host.saves).toHaveLength(1));
+    expect(host.saves[0].value.title).toBe("Daily");
+  });
+
   it("follows a later authoritative change while clean and keeps a dirty draft", () => {
     const host = renderDigestEditor();
 
@@ -318,31 +350,51 @@ describe("settings editor lifecycle through a descriptor-only setting", () => {
     expect(saveButton()).toBeEnabled();
   });
 
+  it("[overhaul-889] retains an unsubmitted revert while an older autosave and its queued successor commit", async () => {
+    const host = renderDigestEditor({ mode: "autosave" });
+    fireEvent.change(titleField(), { target: { value: "Version B" } });
+    fireEvent.blur(titleField());
+    await waitFor(() => expect(host.saves).toHaveLength(1));
+    fireEvent.change(titleField(), { target: { value: "Version C" } });
+    fireEvent.blur(titleField());
+    // This newer B was typed without blur; the queued C must not erase it.
+    fireEvent.change(titleField(), { target: { value: "Version B" } });
+    await act(async () => host.saves[0].response.resolve({ title: "Version B", shared: false }));
+    await waitFor(() => expect(host.saves).toHaveLength(2));
+    await act(async () => host.saves[1].response.resolve({ title: "Version C", shared: false }));
+    expect(titleField()).toHaveValue("Version B");
+    fireEvent.blur(titleField());
+    await waitFor(() => expect(host.saves).toHaveLength(3));
+    expect(host.saves[2].value.title).toBe("Version B");
+    await act(async () => host.saves[2].response.resolve({ title: "Version B", shared: false }));
+    expect(titleField()).toHaveValue("Version B");
+  });
+
   it("serializes an autosave burst and sends the newest value last", async () => {
     const host = renderDigestEditor({ mode: "autosave" });
     expect(screen.queryByRole("button", { name: "Save digest settings" }))
       .not.toBeInTheDocument();
 
-    for (const title of ["A", "AB", "ABC"]) {
+    for (const title of ["Day", "Days", "Daily"]) {
       fireEvent.change(titleField(), { target: { value: title } });
       fireEvent.blur(titleField());
     }
     await waitFor(() => expect(host.saves).toHaveLength(1));
     expect(screen.getByText("Applying…")).toBeInTheDocument();
-    expect(host.saves[0].value.title).toBe("A");
+    expect(host.saves[0].value.title).toBe("Day");
 
     await act(async () => {
-      host.saves[0].response.resolve({ title: "A", shared: false });
+      host.saves[0].response.resolve({ title: "Day", shared: false });
     });
     await waitFor(() => expect(host.saves).toHaveLength(2));
-    expect(host.saves[1].value.title).toBe("ABC");
-    expect(titleField()).toHaveValue("ABC");
+    expect(host.saves[1].value.title).toBe("Daily");
+    expect(titleField()).toHaveValue("Daily");
 
     await act(async () => {
-      host.saves[1].response.resolve({ title: "ABC", shared: false });
+      host.saves[1].response.resolve({ title: "Daily", shared: false });
     });
     expect(host.saves).toHaveLength(2);
-    expect(titleField()).toHaveValue("ABC");
+    expect(titleField()).toHaveValue("Daily");
     expect(screen.queryByText("Applying…")).not.toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Digest settings saved.");
   });

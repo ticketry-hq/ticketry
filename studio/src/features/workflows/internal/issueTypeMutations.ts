@@ -1,6 +1,7 @@
+import { WorkTrackerWorkItemsDocument } from "../../work-items";
 import { compactWorktrackerId } from "../../../shared/api/generatedWorktracker";
 import type { IssueType, IssueTypeCreate, IssueTypePatch } from "../../../shared/api/types";
-import { declareMutation } from "../../../shared/apollo/declaredMutation";
+import { declareMutation, refreshRead } from "../../../shared/apollo/declaredMutation";
 import {
   CreateWorkTrackerIssueTypeDocument,
   type CreateWorkTrackerIssueTypeMutation,
@@ -73,7 +74,10 @@ export const issueTypeDeletionMutation = declareMutation({
   variables: ({ id, reassignTo }: IssueTypeDeletion) => ({ id, reassignTo }),
   root: "delete_issue_type",
   evict: ({ id }) => [{ __typename: "WorktrackerIssuetype", id: compactWorktrackerId(id) }],
-  refresh: ({ projectId }) => [workflowCatalog(projectId)],
+  refresh: ({ projectId, reassignTo }) => [
+    workflowCatalog(projectId),
+    ...(reassignTo ? [refreshRead(WorkTrackerWorkItemsDocument, { projectId: compactWorktrackerId(projectId) })] : []),
+  ],
   result: () => undefined,
 });
 

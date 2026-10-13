@@ -47,7 +47,7 @@ export interface EditorLifecycleOptions<Draft, Input = Draft> {
    * Maps a sent save input back to the draft it represents, so marking it
    * saved can compare drafts. Defaults to the input itself.
    */
-  savedDraft?: (input: Input) => Draft;
+  savedDraft?: (input: Input, result?: unknown) => Draft;
 }
 
 export interface EditorLifecycle<Draft, Input = Draft> {
@@ -94,9 +94,10 @@ export function useEditorLifecycle<Draft, Input = Draft>(
   const callbacks: SaveCallbacks<Input, unknown> = {
     onSaved: (scope, input, result) => {
       const sent = toDraft(input);
-      editor.markSaved(scope, sent, mode === "commit" ? result as Draft : undefined);
+      editor.markSaved(scope, sent, mode === "commit" ? result as Draft : options.savedDraft?.(input, result));
     },
     onSettled: (scope, error, landed) => {
+      editor.settleSave(scope);
       if (error !== undefined) {
         setLast({ identity: scope, outcome: { kind: "failed", error } });
       } else if (landed) {
@@ -133,10 +134,17 @@ export function useEditorLifecycle<Draft, Input = Draft>(
     },
     save: async (input) => {
       if (mode === "autosave") {
-        await enqueue(input ?? (editor.draft as unknown as Input)).catch(() => {});
+        // An unhydrated draft is still the empty value; sending it would write
+        // over the stored record (ticket #1372).
+        if (!editor.hydrated || loading || loadError) return;
+        const value = input ?? (editor.draft as unknown as Input);
+        if (options.validate?.(toDraft(value))) return;
+        editor.beginSave(identity, toDraft(value));
+        await enqueue(value).catch(() => {});
         return;
       }
       if (!status.canSave) return;
+      editor.beginSave(identity, editor.draft);
       await commit(editor.draft as unknown as Input);
     },
     status,

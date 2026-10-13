@@ -1,3 +1,4 @@
+import { useClientStore } from "../../state/clientStore";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -57,6 +58,23 @@ describe("work-item create", () => {
     expect(cachedModuleIds("module-1")).toEqual(["item-1", "item-2"]);
     expect(transport.operationNames()).toEqual(["CreateWorkTrackerWorkItem", "WorkTrackerModuleOpen"]);
     expect(consumeLocalWorkItemConvergence("item-2", "2026-10-02T00:00:00Z")).toBe(true);
+  });
+
+  it("returns the committed identity and read-only recovery when its list refresh fails", async () => {
+    const transport = installScriptedGraphQlTransport();
+    seedModule("module-1", []);
+    const created = issueRow("item-2", { name: "Created once" });
+    transport.answerNext("CreateWorkTrackerWorkItem", { create_work_item: created })
+      .failNext("WorkTrackerModuleOpen", "worktracker_read_unavailable", "Read unavailable");
+    const mutation = renderHook(() => useCreateWorkItem({ projectId: "project-1", moduleId: "module-1" }));
+    await act(async () => {
+      await expect(mutation.result.current.mutateAsync({ name: "Created once", issue_type_id: "type-1" }))
+        .resolves.toMatchObject({ id: "item-2" });
+    });
+    expect(mutation.result.current.error).toBeNull();
+    expect(cachedModuleIds("module-1")).toEqual(["item-2"]);
+    expect(useClientStore.getState().toasts.at(-1)?.message).toContain("Work item created.");
+    expect(transport.operationNames().filter((name) => name === "CreateWorkTrackerWorkItem")).toHaveLength(1);
   });
 
   it("rolls back a failed create and rejects with the mapped ApiError", async () => {

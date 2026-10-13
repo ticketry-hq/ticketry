@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useQuery } from "@apollo/client/react";
 import type {
   ConfigurableProvider,
@@ -275,5 +276,30 @@ export function useConfigurableProviderCapabilitiesQuery() {
       : undefined,
     isPending: query.loading,
     isError: Boolean(query.error),
+  };
+}
+
+const NO_CAPABILITIES: ProviderCapabilities[] = [];
+
+/**
+ * The watched provider catalog read behind Model configuration: the saved
+ * catalog and the configurable capabilities its pickers offer, both mapped from
+ * the one Apollo holding. `catalog` stays `undefined` until the read hydrates.
+ */
+export function useProviderCatalogHolding() {
+  const query = useQuery(LoadProviderCatalogDocument, { client: studioApolloClient() });
+  // A response without the catalog field leaves the read unhydrated rather
+  // than failing the render of every surface around the panel.
+  const payload = query.data?.provider_catalog;
+  const holding = useMemo(
+    () => payload ? holdingFromGraphQl(payload) : undefined,
+    [payload],
+  );
+  return {
+    catalog: holding?.catalog,
+    capabilities: holding?.capabilities,
+    configurableCapabilities: holding?.configurableCapabilities ?? NO_CAPABILITIES,
+    loading: query.loading,
+    error: query.error,
   };
 }

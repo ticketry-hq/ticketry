@@ -1,3 +1,4 @@
+import { issueRow, moduleOpenData, seedModule, cachedIssue } from "../../test/workItemCacheFixtures";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { resetStudioApolloClient, studioApolloClient } from "../../shared/apollo/client";
@@ -111,9 +112,12 @@ describe("issue type delete", () => {
   it("forwards the reassignment, evicts the type and refreshes the catalog", async () => {
     const transport = installScriptedGraphQlTransport();
     seedCatalog(story, bug);
+    const reassigned = issueRow("item-1", { issue_type_id: "t1", state_revision: 2 });
+    seedModule("module-1", [issueRow("item-1", { issue_type_id: "t2" })]);
     transport
       .answerNext("DeleteWorkTrackerIssueType", { delete_issue_type: true })
-      .answerNext("WorkTrackerProjectOpen", workflowCatalogAnswer([], [story]));
+      .answerNext("WorkTrackerProjectOpen", workflowCatalogAnswer([], [story]))
+      .answerNext("WorkTrackerWorkItems", { work_items: moduleOpenData([reassigned]).work_items });
     expect(isCachedIdentity("WorktrackerIssuetype", "t2")).toBe(true);
 
     await expect(deleteIssueType("p1", "t2", "t1")).resolves.toBeUndefined();
@@ -121,7 +125,9 @@ describe("issue type delete", () => {
     expect(transport.requests).toEqual([
       { operationName: "DeleteWorkTrackerIssueType", variables: { id: "t2", reassignTo: "t1" } },
       { operationName: "WorkTrackerProjectOpen", variables: { projectId: "p1" } },
+      { operationName: "WorkTrackerWorkItems", variables: { projectId: "p1" } },
     ]);
+    expect(cachedIssue("item-1")?.issue_type_id).toBe("t1");
     expect(issueTypeNames()).toEqual(["Story"]);
     expect(isCachedIdentity("WorktrackerIssuetype", "t2")).toBe(false);
     expect(isCachedIdentity("WorktrackerIssuetype", "t1")).toBe(true);

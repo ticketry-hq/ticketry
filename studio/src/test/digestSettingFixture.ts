@@ -2,7 +2,7 @@ import type { EditorDefinition } from "../shared/editorLifecycle";
 
 // Test-only "representative new ordinary setting" (CODING-2729). It is made of
 // declarations alone — fields, validation and feedback wording — and is the
-// measured authoring cost recorded in docs/feature-map/how-to-add-a-capability.md.
+// measured authoring cost recorded in docs/plans/CODING-2729-settings-editor-lifecycle-spec.md.
 
 export interface DigestSetting {
   title: string;

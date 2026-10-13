@@ -1,3 +1,4 @@
+import { toast } from "../../state/clientStore";
 import { gql } from "@apollo/client";
 import { studioApolloClient } from "../../shared/apollo/client";
 import { compactWorktrackerId } from "../../shared/api/generatedWorktracker";
@@ -34,6 +35,8 @@ export function createWorkItem(
     body: { ...body, issue_type_id: issueTypeId },
     moduleId: options.moduleId,
     optimistic: options.optimistic,
+  }, {
+    onCommittedRefreshFailure: () => toast.error("Work item created. Its lists could not refresh. Reload to refresh without creating it again."),
   });
 }
 

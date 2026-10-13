@@ -1,4 +1,4 @@
-import { ensureCampaignWorkflow } from "./graph-campaign-workflow-support";
+import { ensureAuthoredCoreWorkflow } from "./core-workflow-fixture";
 import { callSocketMcpTool } from "../scripts/mcp-socket-client.mjs";
 import { execFile } from "node:child_process";
 import { access, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -154,7 +154,7 @@ export async function seedProject(request: APIRequestContext): Promise<void> {
       description: "",
     });
 
-  await ensureCampaignWorkflow(request, fixture.project.id);
+  await ensureAuthoredCoreWorkflow(request, fixture.project.id);
   const catalog = await getWorkflowCatalog(request, fixture.project.id);
   const issueTypes = catalog.issue_types.nodes;
   const moduleType = issueTypes.find((issueType) =>

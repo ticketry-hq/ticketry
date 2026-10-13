@@ -1,3 +1,10 @@
-mod sprint_goal;
+mod create;
+mod delete;
+mod goal_write;
+mod update;
 
-pub(crate) use sprint_goal::{apply_generated_input_policy, register_mutations};
+pub(super) fn register(builder: &mut seaography::Builder) {
+    create::register(builder);
+    update::register(builder);
+    delete::register(builder);
+}

@@ -1,21 +1,25 @@
-use super::super::super::{
-    commands::{sprint_suggestions, status_facts::WorkFactRecorder, workflow::PatchValue},
-    graphql::{command_error, require_command_database},
-};
+//! Review one sprint suggestion: accept, dismiss or restore it.
+
 use crate::work_management::write_reservation::ReservedWrite;
-use sea_orm::{DatabaseTransaction, EntityName, IdenStatic};
+use sea_orm::DatabaseTransaction;
+
 use seaography::{
     async_graphql::{
         dynamic::{InputValue, ResolverContext, TypeRef},
         Result,
     },
-    Builder, BuilderContext, OperationType,
+    Builder, OperationType,
 };
 use seaolim::{
     register_restricted_model_mutation, string_argument, ModelWrite, PreparedModelWrite,
     RestrictedModelMutation, RestrictedMutationField, ViewSerializers, WritePermit,
 };
 use ticketry_entities::sprint_suggestion;
+
+use crate::work_management::{
+    commands::{sprint_suggestions, status_facts::WorkFactRecorder, workflow::PatchValue},
+    graphql::{command_error, require_command_database},
+};
 
 struct UpdateSuggestion;
 
@@ -61,13 +65,13 @@ impl WritePermit for WakeWorkFacts {
     }
 }
 
-pub(crate) fn register_mutations(mut builder: Builder) -> Builder {
+pub(super) fn register(builder: &mut Builder) {
     register_restricted_model_mutation::<
         sprint_suggestion::Entity,
         sprint_suggestion::ActiveModel,
         _,
     >(
-        &mut builder,
+        builder,
         RestrictedMutationField::new("update_sprint_suggestion", OperationType::Update)
             .argument(string_argument("id"))
             .argument(string_argument("status"))
@@ -79,24 +83,4 @@ pub(crate) fn register_mutations(mut builder: Builder) -> Builder {
         ReservedWrite(UpdateSuggestion),
         ViewSerializers::default(),
     );
-    builder
-}
-
-pub(crate) fn apply_generated_input_policy(context: &mut BuilderContext) {
-    let entity = (context.entity_object.type_name)(sprint_suggestion::Entity.table_name());
-    for column in [
-        sprint_suggestion::Column::Id,
-        sprint_suggestion::Column::SprintId,
-        sprint_suggestion::Column::GoalId,
-        sprint_suggestion::Column::IssueId,
-        sprint_suggestion::Column::ProposedEpicId,
-        sprint_suggestion::Column::Reason,
-        sprint_suggestion::Column::RunId,
-        sprint_suggestion::Column::CreatedAt,
-    ] {
-        let field = (context.entity_object.column_name)(&entity, column.as_str());
-        let name = format!("{entity}.{field}");
-        context.entity_input.insert_skips.push(name.clone());
-        context.entity_input.update_skips.push(name);
-    }
 }

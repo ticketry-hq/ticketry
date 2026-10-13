@@ -9,11 +9,18 @@ use ticketry_work_management::CommandError;
 
 /// The withheld arguments, each with the tools that carry it and the
 /// capability that publishes it.
-const GATED_ARGUMENTS: &[(&str, &[&str], EditionCapability)] = &[(
-    "sprint",
-    &["create_task", "create_sub_task", "update_task"],
-    EditionCapability::SprintPlanning,
-)];
+const GATED_ARGUMENTS: &[(&str, &[&str], EditionCapability)] = &[
+    (
+        "sprint",
+        &["create_task", "create_sub_task", "update_task"],
+        EditionCapability::SprintPlanning,
+    ),
+    (
+        "pipeline",
+        &["upsert_issue_type_workflow_launch_binding"],
+        EditionCapability::StagePipelines,
+    ),
+];
 
 /// Refuse any argument `tool` carries only in editions this build is not.
 pub(super) fn refuse_withheld(

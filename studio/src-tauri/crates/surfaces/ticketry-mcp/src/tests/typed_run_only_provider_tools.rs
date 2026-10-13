@@ -41,6 +41,11 @@ async fn global_connections_get_the_run_authorization_refusal_from_run_only_tool
         (5, "suggest_sprint_story", suggestion),
         (6, "suggest_sprint_story", json!({"unexpected": true})),
     ] {
+        if tool != "terminate_current_run" && !ticketry_edition::has(ticketry_edition::EditionCapability::SprintPlanning) {
+            let response = global.call(id, tool, arguments.clone()).await;
+            assert!(response["error"].is_object(), "Pocock withholds {tool}: {response:#}");
+            continue;
+        }
         let refused = global.structured(id, tool, arguments.clone()).await;
         assert_eq!(refused, authorization_missing(), "{tool} {arguments}");
     }
@@ -80,6 +85,10 @@ async fn closed_sprint_tools_refuse_unknown_keys_as_field_rejections() {
         ),
     ] {
         let response = run.call(id, tool, arguments.clone()).await;
+        if !ticketry_edition::has(ticketry_edition::EditionCapability::SprintPlanning) {
+            assert!(response["error"].is_object(), "Pocock withholds {tool}: {response:#}");
+            continue;
+        }
         assert!(response.get("error").is_none(), "{tool}: {response:#}");
         let rejection = &response["result"]["structuredContent"];
         assert_eq!(rejection["ok"], false, "{tool}: {response:#}");

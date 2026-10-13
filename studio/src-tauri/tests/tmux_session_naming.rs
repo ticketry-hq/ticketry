@@ -37,7 +37,7 @@ fn source_roots() -> Vec<PathBuf> {
     slices.sort();
     assert_eq!(
         slices.len(),
-        22,
+        23,
         "tmux naming guard must scan all workspace crates"
     );
     roots.extend(slices);

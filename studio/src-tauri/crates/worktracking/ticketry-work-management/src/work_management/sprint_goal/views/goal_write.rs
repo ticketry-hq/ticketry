@@ -100,7 +100,7 @@ async fn prepare_sprint(
         .col_expr(sprint::Column::GoalsRevisedAt, Expr::value(Some(now)))
         .col_expr(sprint::Column::UpdatedAt, Expr::value(now))
         .filter(sprint::Column::Id.eq(sprint_id))
-        .filter(sprint::Column::Status.ne(sprint::COMPLETED))
+        .filter(sprint::Column::Status.ne(ticketry_entities::SPRINT_COMPLETED))
         .exec(transaction)
         .await?;
     if updated.rows_affected == 1 {

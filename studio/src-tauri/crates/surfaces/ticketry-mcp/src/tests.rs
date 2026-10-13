@@ -270,13 +270,6 @@ async fn a_launch_without_a_terminal_launcher_refuses_before_any_launch_policy_w
         .await
         .unwrap();
     use sea_orm::{EntityTrait, PaginatorTrait};
-    let table = sea_orm::Schema::new(sea_orm::DbBackend::Sqlite)
-        .create_table_from_entity(ticketry_entities::launch_policy_decision::Entity);
-    database
-        .execute_raw(sea_orm::DbBackend::Sqlite.build(&table))
-        .await
-        .unwrap();
-
     // Recording a decision here would let execution reconciliation start the
     // run later, after the caller was told the launch was refused (CODING-2869).
     let launched = global

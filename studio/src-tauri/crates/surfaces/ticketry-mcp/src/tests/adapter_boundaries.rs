@@ -56,7 +56,7 @@ fn mcp_write_adapters_do_not_own_seaorm_queries_or_domain_sequencing() {
     assert!(!dependency.contains("blockers::replace"));
     assert_eq!(
         dependency
-            .matches("ticketry_work_management::change_blocker(")
+            .matches("ticketry_work_management::change_blockers(")
             .count(),
         2
     );
@@ -97,7 +97,7 @@ fn mcp_write_adapters_do_not_own_seaorm_queries_or_domain_sequencing() {
         .unwrap();
     assert_eq!(
         launch
-            .matches("ticketry_work_management::patch_launch_binding(")
+            .matches("patch_launch_binding(")
             .count(),
         1
     );

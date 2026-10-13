@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use sea_orm::DatabaseConnection;
 use serde_json::{json, Value};
 
-use ticketry_work_management::{list_attachments, IssueType, IssueTypeTransition, State, WorkItem};
+use ticketry_work_management::{list_attachments, IssueType, State, WorkItem};
 mod workflow_settings;
 pub use workflow_settings::workflow_settings;
 

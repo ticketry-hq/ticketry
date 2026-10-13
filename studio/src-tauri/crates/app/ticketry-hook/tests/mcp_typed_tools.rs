@@ -111,7 +111,7 @@ async fn typed_tools_answer_through_the_packaged_stdio_bridge() {
         .request(json!({"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}))
         .await;
     let tools = listed["result"]["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 35, "{listed:#}");
+    assert_eq!(tools.len(), allowed_provider_operations().len() - 1, "the bridge lists the exact published operations, excluding provider_lifecycle: {listed:#}");
     assert_eq!(tools[0]["name"], "mcp_ping");
     let details = tools
         .iter()

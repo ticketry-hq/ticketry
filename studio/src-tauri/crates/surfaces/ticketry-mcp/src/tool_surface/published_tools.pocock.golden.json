@@ -361,22 +361,6 @@
     "name": "get_issue_type_workflow_settings"
   },
   {
-    "description": "Read the goals with G-numbers for an open sprint in your project.",
-    "inputSchema": {
-      "additionalProperties": false,
-      "properties": {
-        "sprint_id": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "sprint_id"
-      ],
-      "type": "object"
-    },
-    "name": "get_sprint_goals"
-  },
-  {
     "description": "Get detailed information about a specific task using its ID or Key (e.g. PROJ-123).",
     "inputSchema": {
       "properties": {
@@ -697,70 +681,33 @@
     "name": "set_task_blockers"
   },
   {
-    "description": "Record a suggestion for the current sprint suggestion run. Supply issue_id alone, or proposed_name and proposed_epic_id. This never assigns a story to a sprint.",
-    "inputSchema": {
-      "additionalProperties": false,
-      "properties": {
-        "goal_id": {
-          "type": "string"
-        },
-        "issue_id": {
-          "default": null,
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "proposed_epic_id": {
-          "default": null,
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "proposed_name": {
-          "default": null,
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "reason": {
-          "type": "string"
-        },
-        "sprint_id": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "sprint_id",
-        "goal_id",
-        "reason"
-      ],
-      "type": "object"
-    },
-    "name": "suggest_sprint_story"
-  },
-  {
     "description": "Replace a task's supplied title and/or full description.",
     "inputSchema": {
       "properties": {
         "description": {
-          "default": null,
-          "type": [
-            "string",
-            "null"
-          ]
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "id_or_key": {
           "type": "string"
         },
         "name": {
-          "default": null,
-          "type": [
-            "string",
-            "null"
-          ]
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [

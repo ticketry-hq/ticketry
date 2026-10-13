@@ -189,8 +189,8 @@ fn graph_run_request(root_id: &str, access: GraphAccess, agent: Option<String>) 
     GraphRunRequest {
         root_id: root_id.to_owned(),
         access,
-        mode: (!ticketry_edition::has(ticketry_edition::EditionCapability::SprintPlanning))
-            .then_some(ticketry_agent_execution::ExecutionMode::SerialPocock),
+        mode: (!ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns))
+            .then_some(ticketry_agent_execution::ExecutionMode::Serial),
         provider_override: agent
             .as_deref()
             .map(str::trim)
@@ -223,7 +223,7 @@ mod graph_run_contract_tests {
     use ticketry_entities::graph_run;
 
     #[test]
-    fn execution_request_keeps_parallel_default_provider_override_and_reset_meaning() {
+    fn execution_request_preserves_compiled_campaign_mode_provider_override_and_reset_meaning() {
         let parse = |arguments: Value| -> GraphExecution {
             serde_json::from_value(arguments).expect("well-formed graph execution")
         };
@@ -236,8 +236,8 @@ mod graph_run_contract_tests {
             GraphRunRequest {
                 root_id: "root".to_owned(),
                 access,
-                mode: (!ticketry_edition::has(ticketry_edition::EditionCapability::SprintPlanning))
-                    .then_some(ticketry_agent_execution::ExecutionMode::SerialPocock),
+                mode: (!ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns))
+                    .then_some(ticketry_agent_execution::ExecutionMode::Serial),
                 provider_override: Some("claude".to_owned()),
             }
         );

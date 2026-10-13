@@ -24,14 +24,13 @@ pub(crate) struct ArgumentError {
 /// offending top-level field. Unknown keys follow the parameter type's own
 /// serde policy.
 pub(crate) fn parse<P: DeserializeOwned>(arguments: JsonObject) -> Result<P, Value> {
-    parse_arguments(arguments).map_err(|error| {
-        json!({
-            "ok": false,
-            "detail": error.detail,
-            "code": VALIDATION,
-            "field": error.field,
-        })
-    })
+    parse_arguments(arguments).map_err(ArgumentError::into_rejection)
+}
+
+impl ArgumentError {
+    pub(crate) fn into_rejection(self) -> Value {
+        json!({"ok": false, "detail": self.detail, "code": VALIDATION, "field": self.field})
+    }
 }
 
 /// Deserialize a tool's arguments for a tool that renders its own refusal.

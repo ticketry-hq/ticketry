@@ -3,7 +3,7 @@
 
 use super::{
     projection, scope,
-    tool_surface::{rejection, PatchInput, ToolCall, TypedTool, TypedTools},
+    tool_surface::{rejection, ArgumentError, PatchInput, ToolCall, TypedTool, TypedTools},
 };
 use super::{public_id::hyphenate, work_facts::work_facts};
 use rmcp::schemars::{self, JsonSchema};
@@ -13,15 +13,17 @@ use ticketry_work_management::CommandError;
 
 pub(super) fn typed_tools() -> TypedTools {
     TypedTools::default()
-        .with(TypedTool::new(
+        .with(TypedTool::with_own_results(
             "create_task",
             "Create a task with an explicit type, optionally in a named state.",
-            create::<NewTask>,
+            refuse_work_item_arguments,
+            |call, task: NewTask| async move { create(call, task).await.unwrap_or_else(|error| rejection(&error)) },
         ).sprint_argument("Create a task with an explicit type, optionally in a named state. Sprint accepts current, next, or a UUID (with or without hyphens); null or omitted means backlog and keeps the legacy id result. Supplying a sprint returns the assigned sprint with the task identity."))
-        .with(TypedTool::new(
+        .with(TypedTool::with_own_results(
             "create_sub_task",
             "Create a sub-task with an explicit type, optionally in a named state.",
-            create::<NewSubTask>,
+            refuse_work_item_arguments,
+            |call, task: NewSubTask| async move { create(call, task).await.unwrap_or_else(|error| rejection(&error)) },
         ).sprint_argument("Create a sub-task with an explicit type, optionally in a named state. Sprint accepts current, next, or a UUID (with or without hyphens); null or omitted means backlog and keeps the legacy id result. Supplying a sprint returns the assigned sprint with the task identity."))
         .with(TypedTool::new(
             "create_review_finding",
@@ -29,7 +31,8 @@ pub(super) fn typed_tools() -> TypedTools {
             create_review_finding,
         ))
         .with(TypedTool::new("add_task_tags", "Add tags to a task. Existing tags are preserved and duplicate tags are returned once.", add_task_tags))
-        .with(TypedTool::new("update_task", "Replace a task's supplied title and/or full description.", update_task).sprint_argument("Replace a task's supplied title and/or full description, or change its sprint. Sprint accepts current, next, or a UUID (with or without hyphens); null returns to backlog and omitted leaves membership unchanged. Sprint is an exclusive patch: do not supply name or description with sprint. The result returns the assigned sprint or null."))
+        .with(TypedTool::with_own_results("update_task", "Replace a task's supplied title and/or full description.", refuse_work_item_arguments,
+            |call, update: TaskUpdate| async move { update_task(call, update).await.unwrap_or_else(|error| rejection(&error)) }).sprint_argument("Replace a task's supplied title and/or full description, or change its sprint. Sprint accepts current, next, or a UUID (with or without hyphens); null returns to backlog and omitted leaves membership unchanged. Sprint is an exclusive patch: do not supply name or description with sprint. The result returns the assigned sprint or null."))
         .with(TypedTool::new(
             "append_task_description",
             "Append text to the existing description of a task.",
@@ -58,6 +61,16 @@ async fn add_task_tags(call: ToolCall, addition: TagAddition) -> Result<Value, C
         "key": task.key,
         "tags": current_tags,
     }))
+}
+
+// Sprint selection already has a published field-validation vocabulary on
+// main. Preserve it while the other typed fields use the shared parser code.
+fn refuse_work_item_arguments(error: ArgumentError) -> Value {
+    if error.field == "sprint" {
+        rejection(&CommandError::field("sprint", "Submit current, next, a sprint UUID, or null."))
+    } else {
+        error.into_rejection()
+    }
 }
 
 // Field doc comments would publish as schema descriptions, so these

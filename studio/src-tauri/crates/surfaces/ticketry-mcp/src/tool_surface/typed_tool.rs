@@ -100,9 +100,9 @@ impl TypedTool {
         })
     }
 
-    /// A provider tool that answers in its own result vocabulary instead of
-    /// the shared [`CommandError`] rejection: `refuse` renders malformed
-    /// arguments and the handler's value is the whole structured result.
+    /// A tool with an established argument-refusal vocabulary: `refuse`
+    /// renders malformed arguments and the handler's value is the whole
+    /// structured result.
     pub(crate) fn with_own_results<P, H, F>(
         name: &'static str,
         description: &'static str,

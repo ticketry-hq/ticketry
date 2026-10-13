@@ -226,7 +226,7 @@
     "name": "create_review_finding"
   },
   {
-    "description": "Create a sub-task with an explicit type, optionally in a named state.",
+    "description": "Create a sub-task with an explicit type, optionally in a named state. Sprint accepts current, next, or a UUID (with or without hyphens); null or omitted means backlog and keeps the legacy id result. Supplying a sprint returns the assigned sprint with the task identity.",
     "inputSchema": {
       "properties": {
         "description": {
@@ -244,6 +244,16 @@
         },
         "project_id": {
           "type": "string"
+        },
+        "sprint": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "state_name": {
           "default": null,
@@ -264,7 +274,7 @@
     "name": "create_sub_task"
   },
   {
-    "description": "Create a task with an explicit type, optionally in a named state.",
+    "description": "Create a task with an explicit type, optionally in a named state. Sprint accepts current, next, or a UUID (with or without hyphens); null or omitted means backlog and keeps the legacy id result. Supplying a sprint returns the assigned sprint with the task identity.",
     "inputSchema": {
       "properties": {
         "description": {
@@ -286,6 +296,16 @@
         },
         "project_id": {
           "type": "string"
+        },
+        "sprint": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "state_name": {
           "default": null,
@@ -458,6 +478,22 @@
       "type": "object"
     },
     "name": "list_projects"
+  },
+  {
+    "description": "Read your project's planned and active sprints in sequence order, with is_current and is_next flags. Completed sprints are omitted.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "project_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id"
+      ],
+      "type": "object"
+    },
+    "name": "list_sprints"
   },
   {
     "description": "List tasks (work items) in a project, optionally filtered by module or state.",
@@ -742,24 +778,42 @@
     "name": "suggest_sprint_story"
   },
   {
-    "description": "Replace a task's supplied title and/or full description.",
+    "description": "Replace a task's supplied title and/or full description, or change its sprint. Sprint accepts current, next, or a UUID (with or without hyphens); null returns to backlog and omitted leaves membership unchanged. Sprint is an exclusive patch: do not supply name or description with sprint. The result returns the assigned sprint or null.",
     "inputSchema": {
       "properties": {
         "description": {
-          "default": null,
-          "type": [
-            "string",
-            "null"
-          ]
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "id_or_key": {
           "type": "string"
         },
         "name": {
-          "default": null,
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "sprint": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
           ]
         }
       },

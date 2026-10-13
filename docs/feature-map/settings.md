@@ -333,13 +333,7 @@ Types `EditorLifecycle`, `EditorLifecycleOptions`, `EditorStatus`, `SaveMode`,
   would also affect keybinding settings. That is the panel's only write path;
   it no longer uses the runtime settings routes. Auto-close has no control.
   Leaving the tab or closing Settings drops the draft without saving.
-- Launch configuration (autosave) and Model configuration (commit, through the
-  Settings commit bar) are planned in follow-up tickets of the CODING-2729 spec.
-  The launch configuration form still uses its private
-  [`launchBindingFields`](../../studio/src/features/workflows/internal/launchBindingFields.ts)
-  and
-  [`launchBindingSaveQueue`](../../studio/src/features/workflows/internal/launchBindingSaveQueue.ts)
-  hooks, which the lifecycle generalizes.
+- Launch configuration (autosave) and Model configuration (commit through the Settings commit bar) use the shared setting editor lifecycle. Launch fields and candidate validation live in [`launchBindingEditorFields`](../../studio/src/features/workflows/internal/launchBindingEditorFields.ts); the published binding write is [`launchBindingUpsert`](../../studio/src/features/workflows/internal/launchBindingUpsert.ts).
 
 ### Declare an ordinary setting
 

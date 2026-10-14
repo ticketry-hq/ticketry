@@ -122,6 +122,7 @@ featureSuite("mcp-server-and-tools", { isolation: "case" }, () => {
 
   test("converges an ordinary MCP task edit and workflow move into the open UI", { tag: "@case-mcp-task-edit-and-move" }, async ({
     page,
+    request,
   }) => {
     await openModule(page, names.module);
     await openWorkItem(page, names.moving);
@@ -139,6 +140,9 @@ featureSuite("mcp-server-and-tools", { isolation: "case" }, () => {
     expect(updated).toMatchObject({
       ok: true,
       updated_fields: ["name", "description"],
+    });
+    expect(await getWorkItem(request, fixture.moving.id)).toMatchObject({
+      name: changedName, description: changedDescription,
     });
     await expect(page.getByTestId("issue-name")).toContainText(changedName);
     await expect(page.getByTestId("issue-description"))

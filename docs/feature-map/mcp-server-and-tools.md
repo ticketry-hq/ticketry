@@ -65,6 +65,9 @@ policy, provider and folder/trust prerequisites; see [Agent launch](agent-launch
 
 ## Expected behavior
 
+- External task edits converge into the open UI without a reload. Fact-driven
+  task and module reads bypass in-flight query deduplication, so a request
+  started before the MCP commit cannot satisfy the authoritative refresh.
 - The socket service refuses another directory's ownership guard, leaves a
   non-socket collision intact, reclaims a stale socket and removes only its own
   socket on shutdown. `mcp_ping` checks transport/tool execution without a
@@ -135,6 +138,12 @@ policy, provider and folder/trust prerequisites; see [Agent launch](agent-launch
   Disconnecting the MCP client alone is not a run cancellation.
 
 ## Verifying it
+
+`overhaul-920` in `studio/src/test/overhaulFactReadFreshnessAcceptance.test.tsx`
+holds old task and module responses while an external fact starts fresh reads,
+then verifies late old responses cannot replace the updated cached title.
+The browser case `mcp-task-edit-and-move` checks durable public readback and
+visible title, description and workflow convergence through the real MCP socket.
 
 Use `mcp_ping`, then read the target with `get_task_details(id_or_key)` and its
 type's `get_issue_type_workflow_settings(type_id)`. Make an allowed

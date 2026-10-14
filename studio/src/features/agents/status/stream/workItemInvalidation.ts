@@ -90,10 +90,13 @@ export function createWorkItemInvalidator(
       });
     }
     for (const id of ids) {
+      // A pre-fact request can still be in flight. This read must observe the
+      // committed fact rather than join that request's older snapshot.
       void client.query({
         query: WorkTrackerWorkItemDocument,
         variables: { id: compactWorktrackerId(id) },
         fetchPolicy: "network-only",
+        context: { queryDeduplication: false },
       }).catch(() => owe(pending, id));
     }
     for (const projectId of sprintIndexes) {
@@ -110,6 +113,7 @@ export function createWorkItemInvalidator(
         query: WorkTrackerModuleOpenDocument,
         variables: { moduleId: compactWorktrackerId(moduleId) },
         fetchPolicy: "network-only",
+        context: { queryDeduplication: false },
       }).catch(() => owe(taskModules, moduleId));
     }
     if (planning.length || projects.length || modules.length || refreshUnknownTaskMembership) {

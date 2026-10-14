@@ -107,6 +107,8 @@ The initial migration probe found the historical Cmd+Enter picker trigger stale:
 
 ## Relevant code
 
+- `studio/src-tauri/crates/execution/ticketry-agent-execution/src/execution/live_session_prompt_delivery/`: private live-session lookup and fallible pre-delivery preparation; handoff delegates typed delivery while retaining the destination-directory fence.
+
 - `studio/src/features/agents`: launch, lifecycle/status, run actions and terminal integration, shared with [Agent lifecycle and status](agent-lifecycle-and-status.md) and the terminal map entries.
 - `studio/src/features/agents/terminal/StageSkillWarning.tsx`: Apollo-backed persistent warning banner outside the terminal renderer.
 - `studio/scripts/desktop-stage-skill-acceptance.mjs` and `studio/scripts/desktop-acceptance-provider.mjs`: focused worktree launch/recheck acceptance and disposable provider evidence.

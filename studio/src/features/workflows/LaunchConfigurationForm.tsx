@@ -21,7 +21,7 @@ import { resolveStageSkillSave } from "./internal/resolveStageSkillSave";
 import { useSkillAvailability, type SkillAvailabilityCheck } from "./skillAvailability";
 import { validateLaunchBindingOptions } from "./launchBindingValidation";
 import { getCodexProfilesSnapshot } from "./providerQueries";
-import { StageSkillsField } from "./StageSkillsField";
+import { LaunchConfigurationSkills } from "./LaunchConfigurationSkills";
 import {
   SETTINGS_FIELD_CLASS,
   SettingsStatusLine,
@@ -151,24 +151,17 @@ export function LaunchConfigurationForm({
         />
       </label>
 
-      <StageSkillsField
-        availability={checkSkillAvailability ? skillAvailability : undefined}
-        skills={stageSkills}
-        onChange={(nextStageSkills) => {
+      <LaunchConfigurationSkills
+        stageSkills={stageSkills}
+        requiredSkills={requiredSkills}
+        skillAvailability={checkSkillAvailability ? skillAvailability : undefined}
+        requiredAvailability={checkSkillAvailability ? requiredAvailability : undefined}
+        onStageSkillsChange={(nextStageSkills) => {
           stageEdit.current.edited = true;
           editor.edit((current) => ({ ...current, stageSkills: nextStageSkills }));
-          void apply({
-            ...input,
-            stage_skills: nextStageSkills,
-          });
+          void apply({ ...input, stage_skills: nextStageSkills });
         }}
-      />
-
-      <StageSkillsField
-        kind="required"
-        availability={checkSkillAvailability ? requiredAvailability : undefined}
-        skills={requiredSkills}
-        onChange={(edited) => {
+        onRequiredSkillsChange={(edited) => {
           editor.edit((current) => ({ ...current, requiredSkills: edited }));
           void apply({ ...input, required_skills: edited });
         }}

@@ -1,5 +1,4 @@
 use crate::work_management::database::begin_write;
-use std::collections::HashSet;
 
 use sea_orm::{
     sea_query::Expr, ActiveModelTrait, ColumnTrait, DatabaseConnection, DatabaseTransaction,
@@ -13,7 +12,10 @@ use super::super::status_facts::{
 use super::super::CommandError;
 use super::super::{arrival_rank, fractional_rank};
 use crate::work_management::transition_occurrences::{self, NewTransitionOccurrence};
-use ticketry_entities::{issue, issue_type, issue_type_transition, launch_binding, project, state};
+use ticketry_entities::{issue, issue_type, launch_binding, project};
+
+#[path = "transition_admission.rs"]
+mod admission;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TransitionOrigin {
@@ -98,9 +100,7 @@ pub async fn transition_with_expectation(
         .one(&transaction)
         .await?
         .ok_or_else(|| CommandError::NotFound("Work item not found.".to_owned()))?;
-    if input.origin == TransitionOrigin::Agent {
-        super::pipeline_admission::admit(&transaction, &id).await?;
-    }
+    admission::admit_agent_pipeline(&transaction, &id, input.origin).await?;
     let kind = issue_type::Entity::find_by_id(&current.issue_type_id)
         .one(&transaction)
         .await?
@@ -119,151 +119,23 @@ pub async fn transition_with_expectation(
             "workflow_revision": kind.workflow_revision,
         }),
     );
-    let mut converted_type_id = None;
-    if let Some(expected) = &expectation {
-        let source_id = database_uuid(&expected.source_state_id, "source_state_id")?;
-        if current.state_id.as_deref() != Some(source_id.as_str())
-            || current.state_revision != expected.work_item_revision
-            || kind.workflow_revision != expected.workflow_revision
-            || kind.name != "Story"
-        {
-            eprintln!("RUNNOW_GUARD current_state={:?} expected_source={:?} rev={} expected_rev={} wf={} expected_wf={} kind={}", current.state_id, source_id, current.state_revision, expected.work_item_revision, kind.workflow_revision, expected.workflow_revision, kind.name);
-            return Err(CommandError::StaleRevision(
-                "The Work Item or its workflow changed after preflight.".to_owned(),
-            ));
-        }
-        if expected.request_identity.trim().is_empty() {
-            return Err(CommandError::validation(
-                "A guarded transition requires a request identity.",
-            ));
-        }
-        match &expected.causation {
-            TransitionCausation::RunNow {
-                launch_policy_decision_id,
-                ..
-            } if launch_policy_decision_id.trim().is_empty() => {
-                return Err(CommandError::validation(
-                    "Run Now causation requires a launch policy decision.",
-                ));
-            }
-            TransitionCausation::RunNow {
-                destination_issue_type_id,
-                destination_workflow_revision,
-                ..
-            } => {
-                super::refuse_run_now_with_subtasks(&transaction, &id).await?;
-                converted_type_id = Some(
-                    super::run_now_conversion::claim_destination_type(
-                        &transaction,
-                        &current.project_id,
-                        destination_issue_type_id,
-                        *destination_workflow_revision,
-                        &target_id,
-                    )
-                    .await?,
-                );
-            }
-        }
-    }
-    let from = match &current.state_id {
-        Some(state_id) => {
-            state::Entity::find_by_id(state_id)
-                .one(&transaction)
-                .await?
-        }
-        None => None,
-    };
-    let target = state::Entity::find_by_id(&target_id)
-        .filter(state::Column::ProjectId.eq(&current.project_id))
-        .one(&transaction)
-        .await?
-        .ok_or_else(|| {
-            invalid_transition(
-                "No such state in this project.",
-                "unknown_state",
-                from.as_ref(),
-                None,
-            )
-        })?;
-    if current.state_id.as_deref() == Some(target.id.as_str()) {
+    let Some(admission::AdmittedTransition {
+        from,
+        target,
+        handoff,
+        converted_type_id,
+    }) = admission::admit(
+        &transaction,
+        &current,
+        &kind,
+        &target_id,
+        input.origin,
+        expectation.as_ref(),
+    )
+    .await?
+    else {
         return Ok(id);
-    }
-    if kind.start_state_id.is_none() || from.is_none() {
-        return Err(invalid_transition(
-            "Published workflows require an explicit graph edge.",
-            "illegal_transition",
-            from.as_ref(),
-            Some(&target),
-        ));
-    }
-    let edges = issue_type_transition::Entity::find()
-        .filter(issue_type_transition::Column::IssueTypeId.eq(&kind.id))
-        .all(&transaction)
-        .await?;
-    let nodes = edges
-        .iter()
-        .flat_map(|edge| [&edge.from_state_id, &edge.to_state_id])
-        .chain(kind.start_state_id.iter())
-        .collect::<HashSet<_>>();
-    if !nodes.contains(&target.id) {
-        let other_types = issue_type::Entity::find()
-            .filter(issue_type::Column::ProjectId.eq(&current.project_id))
-            .filter(issue_type::Column::Id.ne(&kind.id))
-            .all(&transaction)
-            .await?;
-        let other_ids = other_types
-            .iter()
-            .map(|row| row.id.clone())
-            .collect::<Vec<_>>();
-        let used_elsewhere = other_types
-            .iter()
-            .any(|row| row.start_state_id.as_deref() == Some(&target.id))
-            || (!other_ids.is_empty()
-                && issue_type_transition::Entity::find()
-                    .filter(issue_type_transition::Column::IssueTypeId.is_in(other_ids))
-                    .filter(
-                        sea_orm::sea_query::Condition::any()
-                            .add(issue_type_transition::Column::FromStateId.eq(&target.id))
-                            .add(issue_type_transition::Column::ToStateId.eq(&target.id)),
-                    )
-                    .one(&transaction)
-                    .await?
-                    .is_some());
-        return Err(invalid_transition(
-            "The target is not a state in the published workflow.",
-            if used_elsewhere {
-                "foreign_state"
-            } else {
-                "unknown_state"
-            },
-            from.as_ref(),
-            Some(&target),
-        ));
-    }
-    let edge = edges.iter().find(|edge| {
-        current.state_id.as_ref() == Some(&edge.from_state_id) && edge.to_state_id == target.id
-    });
-    let Some(edge) = edge else {
-        return Err(invalid_transition(
-            "The published workflow does not allow this state change.",
-            "illegal_transition",
-            from.as_ref(),
-            Some(&target),
-        ));
     };
-    if input.origin != TransitionOrigin::Human && !edge.agent_allowed {
-        return Err(invalid_transition(
-            "This workflow edge is human-only; agents are not allowed to take it.",
-            "human_only_transition",
-            from.as_ref(),
-            Some(&target),
-        ));
-    }
-
-    if input.origin == TransitionOrigin::Human {
-        super::pipeline_admission::cancel_for_human_move(&transaction, &id, &current.project_id)
-            .await?;
-    }
     let rank = if current.r#type == "task" {
         transition_rank(&transaction, &current, &target.id).await?
     } else {
@@ -362,7 +234,7 @@ pub async fn transition_with_expectation(
             work_item_revision: revision,
             workflow_revision: kind.workflow_revision,
             destination_auto_start,
-            handoff: edge.handoff,
+            handoff,
             origin: input.origin,
             run_now_decision_id,
         },
@@ -433,18 +305,4 @@ async fn archive_descendants(
         }
     }
     Ok(archived)
-}
-
-fn invalid_transition(
-    message: impl Into<String>,
-    code: &'static str,
-    from: Option<&state::Model>,
-    to: Option<&state::Model>,
-) -> CommandError {
-    CommandError::InvalidTransition {
-        message: message.into(),
-        code,
-        from_state: from.map(|state| state.name.clone()),
-        to_state: to.map(|state| state.name.clone()),
-    }
 }

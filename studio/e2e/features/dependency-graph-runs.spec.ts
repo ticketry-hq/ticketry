@@ -358,8 +358,11 @@ featureSuite("dependency-graph-runs", { isolation: "case" }, () => {
     } finally {
       await Promise.all(runs.map(async (run, index) => {
         await releaseConversation(run);
-        await terminateAgent(request, run);
-        await waitForAgentExit(request, children[index]!, run);
+        try {
+          await waitForAgentExit(request, children[index]!, run);
+        } finally {
+          await terminateAgent(request, run);
+        }
       }));
       await discardWorktrees(request, children);
       await removeRepository(folder);

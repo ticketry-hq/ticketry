@@ -2,8 +2,10 @@ import { expect, type APIRequestContext } from "@playwright/test";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { LiveRunStatusPreloadDocument } from "../src/features/agents/status/generated/statusStream.documents";
-import { TaskResumableTerminalSessionsDocument, UpdateTerminalSessionDocument } from "../src/features/agents/terminal/generated/terminalSessions.documents";
+import { UpdateTerminalSessionDocument } from "../src/features/agents/terminal/generated/terminalSessions.documents";
 import { graphql } from "./support";
+import { WorkItemEndedRunsDocument } from "../src/features/agents/terminal/generated/workItemRunRestoration.documents";
+import { compactWorktrackerId } from "../src/shared/api/generatedWorktracker";
 
 export async function prepareAgentProvider(mode: "success" | "failure" = "success", states: string[] = [], suppressReady = false) {
   await writeFile(join(process.env.TICKETRY_E2E_PROVIDER_DIR!, "agent-control.json"), JSON.stringify({ mode, states, suppressReady }));
@@ -21,7 +23,15 @@ export async function terminateAgent(request: APIRequestContext, runId: string) 
 }
 
 export async function waitForAgentExit(request: APIRequestContext, taskId: string, runId: string) {
-  await expect.poll(async () => (await graphql(request, TaskResumableTerminalSessionsDocument, { taskId })).resumable_sessions.find(run => run.agent_run_id === runId)?.ended_at != null, { timeout: 25_000 }).toBe(true);
+  // Resume eligibility excludes some ended runs, including conversations with
+  // a live successor. Completion and provider process exit are separate facts.
+  await expect.poll(async () => {
+    const history = await graphql(request, WorkItemEndedRunsDocument, {
+      issueId: compactWorktrackerId(taskId), issueType: "task", scopes: ["task"], limit: 100,
+    });
+    return history.work_item.nodes[0]?.ended_runs.nodes.find(run =>
+      compactWorktrackerId(run.agent_run_id) === compactWorktrackerId(runId))?.ended_at != null;
+  }, { timeout: 25_000 }).toBe(true);
   const marker = JSON.parse(await readFile(join(process.env.TICKETRY_E2E_PROVIDER_DIR!, `${runId}.interactive.json`), "utf8")) as { pid: number };
   await expect.poll(() => { try { process.kill(marker.pid, 0); return true; } catch (error) { if ((error as NodeJS.ErrnoException).code === "ESRCH") return false; throw error; } }, { timeout: 25_000 }).toBe(false);
 }

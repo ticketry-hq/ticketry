@@ -1,4 +1,3 @@
-import { resolveEdition } from "../../scripts/edition-build-policy.mjs";
 import { lstatSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";

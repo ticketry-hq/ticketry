@@ -259,6 +259,9 @@ featureSuite("worktrees-and-changes", () => {
     await worktree.getByRole("button", { name: "Show worktree details" }).click();
     await expect(worktree.getByTestId("worktree-details")).toContainText("Clean");
     await selectState(page, "Implement");
+    // An already-open menu must still transition rather than mistake its option
+    // for the selected trigger.
+    await page.getByTestId("state-picker").getByRole("button").first().click();
     await selectState(page, "Review");
     await selectState(page, "Done");
 

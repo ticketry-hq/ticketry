@@ -26,6 +26,8 @@ Enter trims the Story title; empty titles do not submit. Backlog creation persis
 
 Assignment failure says Story created; sprint assignment failed and offers Retry assignment using the created ID. Refresh failure says Story saved, but the view could not refresh and offers Retry refresh without another create. If delivery is uncertain, the editor says Could not confirm whether the story was created and offers Inspect backlog instead of a create retry. Dismiss closes recovery feedback. Busy editors refuse another submission; missing creation types show an error and completed sprints disable both Add story controls. Recovery identities and duplicate prevention are checked by `story-recovery`; the remaining guards are source-backed.
 
+When collection invalidation evicts the cached graph, assignment joins a current public graph read before checking backlog eligibility. A failed watched graph read still permits the read-only Retry refresh and Inspect backlog controls; mutation controls retain their loading, error and completed-sprint gates.
+
 ## Verifying it
 
 Browser suite: `studio/e2e/features/inline-story-creation-in-plan.spec.ts`.
@@ -35,6 +37,8 @@ Run `bun run --cwd studio test:e2e:feature inline-story-creation-in-plan`. Each 
 CODING-2720 retired the legacy planning-module manual and recovery specs; their cases live in their owning suites: `@case-workspace-create` in `studio/e2e/features/plan-workspace-navigation.spec.ts`, `@case-manual-moves` in `studio/e2e/features/story-moves.spec.ts`, `@case-story-recovery` in `studio/e2e/features/inline-story-creation-in-plan.spec.ts` and `@case-identity-recovery` in `studio/e2e/features/epic-planning.spec.ts`. Run them together with `bun run --cwd studio test:e2e:planning`. Cases from another suite do not fill this entry's cells.
 
 Supplementary focus acceptance: `studio/src/test/overhaulPlanStoryCreationFocusAcceptance.test.tsx` (`overhaul-809`, `overhaul-810`) covers submitting-pane focus and intentional focus retention during fact-driven collection invalidation. These acceptance cases supplement the browser suite rather than fill its cells.
+
+Supplementary creation acceptance: `studio/src/test/overhaulPlanStoryCreationAcceptance.test.tsx` (`overhaul-537`, `overhaul-540`) verifies assignment after cache eviction and read-only recovery after a watched graph read fails, without repeating creation or assignment.
 
 Supplementary Pocock-edition coverage is `studio/src/test/overhaulPocockEditionAcceptance.test.tsx` via `bun run --cwd studio test:pocock`. Browser screenshots cannot prove native rendering or paid-model behavior.
 

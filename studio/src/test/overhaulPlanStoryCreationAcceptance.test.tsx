@@ -2,6 +2,8 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { beforeEach, describe, expect, it } from "vitest";
 import { usePlanWorkspace } from "../features/sprints/planWorkspaceState";
 import { mountPlanning, openEpic } from "./planningCreationFixture";
+import { studioApolloClient } from "../shared/apollo/client";
+import { PlanningGraphDocument } from "../features/planning-graph";
 
 describe("Inline story creation in Plan", () => {
   beforeEach(() => usePlanWorkspace.setState(usePlanWorkspace.getInitialState(), true));
@@ -23,13 +25,19 @@ describe("Inline story creation in Plan", () => {
   });
 
   it("[overhaul-537] creates and assigns a Story inline even when the sprint pane is empty", async () => {
-    const { requests } = mountPlanning();
+    const { requests, holdNext } = mountPlanning();
     await openEpic();
     const sprint = within(screen.getByTestId("plan-sprint-items"));
     fireEvent.click(sprint.getByRole("button", { name: "Add story" }));
     const input = sprint.getByRole("textbox", { name: "Story title" });
+    const releaseDetail = holdNext("WorkTrackerWorkItem");
     fireEvent.change(input, { target: { value: "Plan new work" } });
     fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(requests.some((request) => request.operation === "WorkTrackerWorkItem")).toBe(true));
+    await act(async () => {
+      studioApolloClient().cache.evict({ id: "ROOT_QUERY", fieldName: "worktrackerIssue", broadcast: false });
+      releaseDetail();
+    });
     expect(await sprint.findByText("Plan new work")).toBeVisible();
     await waitFor(() => expect(input).toHaveValue(""));
     expect(requests.filter((request) => request.operation === "PlanWorkItem").map((request) => request.variables)).toEqual([{ id: "created-1", sprintId: "sprint" }]);
@@ -101,9 +109,12 @@ describe("Inline story creation in Plan", () => {
     expect(input).toHaveAttribute("readonly");
     expect(sprint.queryByText("Already saved")).not.toBeInTheDocument();
     failNext("PlanningGraph", "View is still offline");
+    await act(async () => {
+      try { await studioApolloClient().refetchQueries({ include: [PlanningGraphDocument] }); } catch { /* Keep the failed watched read. */ }
+    });
+    expect(input).toBeDisabled();
+    expect(sprint.getByRole("button", { name: "Retry refresh" })).toBeEnabled();
     fireEvent.click(sprint.getByRole("button", { name: "Retry refresh" }));
-    await waitFor(() => expect(sprint.getByRole("alert")).toHaveTextContent("View is still offline"));
-    fireEvent.keyDown(input, { key: "Enter" });
     expect(await sprint.findByText("Already saved")).toBeVisible();
     await waitFor(() => expect(input).toHaveValue(""));
     expect(sprint.queryByRole("alert")).not.toBeInTheDocument();

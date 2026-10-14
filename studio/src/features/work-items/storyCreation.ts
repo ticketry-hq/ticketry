@@ -85,7 +85,10 @@ export function useStoryCreation(projectId: string) {
         });
         const item = detail?.work_item.nodes[0];
         if (item?.sprint_id && compactWorktrackerId(item.sprint_id) === destination) return { kind: "assigned" };
-        const data = client.readQuery({ query: PlanningGraphDocument, variables: { projectId } });
+        // Collection invalidation can evict the graph while its editor remains
+        // mounted. Join the authoritative read before checking eligibility.
+        const data = client.readQuery({ query: PlanningGraphDocument, variables: { projectId } })
+          ?? (await client.query({ query: PlanningGraphDocument, variables: { projectId }, fetchPolicy: "network-only" })).data;
         if (!data || !item || item.is_archived || !backlogCandidateIn(adaptPlanningGraph(data))({
           parentId: item.parent_id,
           stateId: item.state_id,

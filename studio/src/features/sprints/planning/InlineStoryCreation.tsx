@@ -25,8 +25,8 @@ export default function InlineStoryCreation({ projectId, epicId, sprintId, story
     }
     wasBusy.current = busy;
   }, [busy]);
-  const run = async (action: () => Promise<StoryCreationState | "done">) => {
-    if (disabled || inFlight.current) return;
+  const run = async (action: () => Promise<StoryCreationState | "done">, readOnly = false) => {
+    if ((disabled && !readOnly) || inFlight.current) return;
     inFlight.current = true;
     patch({ state: { kind: "busy" } });
     try {
@@ -85,11 +85,11 @@ export default function InlineStoryCreation({ projectId, epicId, sprintId, story
       {state.kind === "assignFailed" && <button type="button" disabled={disabled}
         onClick={() => { void run(() => assign(state.id, state.sprintId)); }}
         className="pt-1 text-xs text-focus-accent underline disabled:opacity-40">Retry assignment</button>}
-      {state.kind === "refreshFailed" && <button type="button" disabled={disabled}
-        onClick={() => { void run(refresh); }}
+      {state.kind === "refreshFailed" && <button type="button"
+        onClick={() => { void run(refresh, true); }}
         className="pt-1 text-xs text-focus-accent underline disabled:opacity-40">Retry refresh</button>}
-      {state.kind === "unknown" && <button type="button" disabled={disabled}
-        onClick={() => { void run(inspect); }}
+      {state.kind === "unknown" && <button type="button"
+        onClick={() => { void run(inspect, true); }}
         className="pt-1 text-xs text-focus-accent underline disabled:opacity-40">Inspect backlog</button>}
       {(state.kind === "unknown" || state.kind === "assignFailed" || state.kind === "refreshFailed") && <button type="button"
         onClick={close} className="ml-3 pt-1 text-xs text-text-secondary underline">Dismiss</button>}

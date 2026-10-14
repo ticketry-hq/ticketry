@@ -345,6 +345,16 @@ describe("overhaul acceptance - independent Changes workspace navigation", () =>
       expect(screen.getByRole("button", { name: "Choose checkout" })).toHaveFocus(),
     );
     fireEvent.click(screen.getByRole("tab", { name: "Module 1" }));
+    // A same-module return keeps the captured origin synchronously; an
+    // asynchronous module reload must not clear it and restore stale storage.
+    expect(useClientStore.getState()).toMatchObject({
+      selectedModuleId: "module-1",
+      selectedTaskId: ORIGIN_TASK_ID,
+      workspaceSelection: { kind: "task" },
+      sidebarVisible: false,
+    });
+    expect(screen.queryByTestId("independent-changes-workspace")).toBeNull();
+    expect(within(moduleWorkspace).getByRole("tab", { name: "Details" })).toHaveAttribute("aria-selected", "true");
     keymap.unmount();
   });
 

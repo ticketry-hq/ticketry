@@ -158,3 +158,8 @@ Directory-trust approval and **Retry trust** are desktop-only: the browser runti
 - Terminal lifecycle, native viewer state and tmux liveness are separate axes. Worktree existence/cleanliness is another observation and must not be inferred from a run reaching Done or its terminal ending. On the primary native desktop path terminal output never enters the WebView; patch/diff content does. Browser xterm/WebSocket or Changes evidence makes no native-rendering claim. See [terminal renderer strategy](../plans/terminal-renderer-strategy.md), [AGENTS.md](../../AGENTS.md) and [CLAUDE.md](../../CLAUDE.md) for renderer/fallback and tmux durability facts.
 - Right/Left have different owners in a directory, file row, toolbar, separator and diff region. Apply the listed keymap chords to the intended focused control; file focus alone does not open a diff. Popup Escape cancels the popup before the outer workspace exit.
 - The desktop subtree harness covers native parallel integration and held recovery. Stale browser selector scenarios, real GitHub publishing, installed-desktop review focus, current narrow layout and review-state restart persistence remain separate gaps; cited mocks and source do not close them.
+
+The origin-return browser case switches to a different checkout, then returns
+through the originating module tab and proves that the exact ticket and Details
+remain selected. Mounted overhaul-332 also checks that this return preserves
+the captured origin synchronously, without a redundant module reload.

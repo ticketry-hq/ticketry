@@ -56,6 +56,9 @@ export function ModuleTabStrip() {
     (moduleId: string) => {
       if (dragDrop.consumePostDropClick()) return;
       leaveWorkspaceSurfaces();
+      // Leaving a surface already restored its exact origin. Selecting that
+      // module again would clear the restored ticket before reloading its tree.
+      if (surfaceActive && useClientStore.getState().selectedModuleId === moduleId) return;
       const current = getEffectiveModuleTabsSnapshot(selectedProjectId);
       if (current.restricted && current.complete) {
         void selectModule(moduleId, { isCurrent: () =>
@@ -63,7 +66,7 @@ export function ModuleTabStrip() {
           && getEffectiveModuleTabsSnapshot(selectedProjectId).generation === current.generation });
       } else void selectModule(moduleId);
     },
-    [dragDrop, selectModule, selectedProjectId],
+    [dragDrop, selectModule, selectedProjectId, surfaceActive],
   );
 
   const moduleOrderKey = JSON.stringify(

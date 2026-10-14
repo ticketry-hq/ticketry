@@ -308,3 +308,7 @@ through authoritative historical session state and process absence.
   proof of a completed campaign.
 
 The source-08 reconciliation preserves current Pocock serial and explicit reset refusals. Cases [overhaul-891] and [overhaul-892] add dirty-base and module-trust feedback; focused temporary-Git run-worktree tests cover isolated checkout placement.
+
+The serial-launch browser case selects the returning root by its persisted row
+identity because the accessible row label also contains its live-run badge.
+It still verifies the visible run controls, opened terminal and settled campaign.

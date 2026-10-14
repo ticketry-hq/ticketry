@@ -122,6 +122,10 @@ export async function removeRepository(folder: string | undefined) {
 /** Moves the selected ticket through one permitted workflow edge and proves the server accepted it. */
 export async function selectState(page: Page, stateName: string) {
   const picker = page.getByTestId("state-picker");
+  await expect(picker).toBeVisible();
+  // Core's authored fixture may already start in the requested state. The
+  // selected trigger is a no-op, so no transition response would follow it.
+  if (await picker.getByRole("button", { name: stateName, exact: true }).isVisible()) return;
   const option = page.getByRole("button", { name: stateName, exact: true });
   const saved = graphqlResponse(page, "TransitionWorkTrackerWorkItem");
   // The previous transition's authoritative row can re-render the picker and

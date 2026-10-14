@@ -17,7 +17,7 @@ import { documentSource } from "../../src/graphql-foundation/typedDocument";
 import { refuseNext } from "../module-manager-support";
 import { createRepository, discardWorktrees, git, removeRepository, worktreeStatus } from "../worktrees-and-changes-support";
 import { emitMergeChanged, installMergeStatusFeed, mockModuleMergeQueue } from "../merge-status-support";
-import { compactWorktrackerId } from "../../src/shared/api/generatedWorktracker";
+import { compactWorktrackerId, publicWorktrackerId } from "../../src/shared/api/generatedWorktracker";
 
 /** The run's compiled edition; only core offers the parallel **Run subtree** control. */
 const parallelSubtreeRuns = resolveEdition().edition === "core";
@@ -199,8 +199,8 @@ featureSuite("dependency-graph-runs", { isolation: "case" }, () => {
     await details.getByRole("button", { name: "Open subtree run" }).click();
     await expect(page.getByTestId("terminal-host-wrapper")).toBeVisible();
     await expect(page.getByTestId("issue-name")).toContainText(child.name);
-    // The opened run expands the root, so its child row also matches the root's name.
-    await page.getByRole("treeitem", { name: new RegExp(`· ${root.name}$`) }).click();
+    // The accessible label includes the live-run badge; select the persisted root.
+    await page.locator(`[role="treeitem"][data-task-id="${publicWorktrackerId(root.id)}"]`).click();
     await expect(page.getByTestId("issue-name")).toHaveText(root.name);
     await page.getByRole("tablist", { name: "Workspace tabs" }).getByRole("tab", { name: "Details", exact: true }).click();
     await releaseConversation(first.agent_run_id);

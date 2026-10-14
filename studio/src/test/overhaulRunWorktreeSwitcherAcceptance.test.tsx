@@ -84,7 +84,7 @@ it("[overhaul-903] refreshes integrated checkout retention after dirty work, lat
     await studioApolloClient().query({ query: ModuleVersionControlDocument,
       variables: { moduleId: "module-1" }, fetchPolicy: "network-only" });
   });
-  expect(integrated).toHaveTextContent("Integration evidence unavailable");
+  await waitFor(() => expect(integrated).toHaveTextContent("Integration evidence unavailable"));
   expect(integrated).not.toHaveTextContent("cleanup pending");
   status.available = false;
   status.reason = "Checkout unavailable";

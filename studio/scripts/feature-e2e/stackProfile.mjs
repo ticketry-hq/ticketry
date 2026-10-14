@@ -30,9 +30,12 @@ exec ${quoteShell(interpreter)} ${quoteShell(sprintProviderFixture)} "$@"
 }
 
 /** Environment for `scripts/web-dev.mjs` serving one e2e profile in one edition. */
-export function stackServerEnvironment({ dataDirectory, providerDirectory, frontendPort, adapterPort, edition }) {
+export function stackServerEnvironment({ dataDirectory, providerDirectory, frontendPort, adapterPort, edition, environment = process.env }) {
   return {
     TICKETRY_EDITION: edition,
+    // The debug reconciliation launch chain needs the same finite stack room
+    // as the desktop subtree acceptance harness. Preserve explicit overrides.
+    RUST_MIN_STACK: environment.RUST_MIN_STACK ?? "16777216",
     MUXED_FRONTEND_PORT: String(frontendPort),
     ...(adapterPort ? { TICKETRY_GRAPHQL_ADAPTER_PORT: String(adapterPort) } : {}),
     MUXED_DATA_DIR: dataDirectory,

@@ -56,3 +56,10 @@ test("refreshing an edition's adapter copy replaces the file instead of rewritin
     assert.notEqual(statSync(running).ino, before);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
+
+
+test("debug servers use the subtree harness stack default and preserve explicit overrides", () => {
+  const profile = { dataDirectory: "/tmp/profile", providerDirectory: "/tmp/profile/provider", frontendPort: 1, edition: "core" };
+  assert.equal(stackServerEnvironment({ ...profile, environment: {} }).RUST_MIN_STACK, "16777216");
+  assert.equal(stackServerEnvironment({ ...profile, environment: { RUST_MIN_STACK: "33554432" } }).RUST_MIN_STACK, "33554432");
+});

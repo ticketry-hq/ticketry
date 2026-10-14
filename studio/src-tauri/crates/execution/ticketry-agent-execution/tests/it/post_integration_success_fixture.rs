@@ -65,6 +65,12 @@ pub(super) struct RecoveryFixture {
 }
 impl RecoveryFixture {
     pub(super) async fn new(target: &str) -> (Self, String) {
+        Self::with_merge_retry(target, false).await
+    }
+    pub(super) async fn after_merge_retry(target: &str) -> (Self, String) {
+        Self::with_merge_retry(target, true).await
+    }
+    async fn with_merge_retry(target: &str, retry_merge: bool) -> (Self, String) {
         let root = tempfile::tempdir().unwrap();
         let repo = root.path().join("repo");
         std::fs::create_dir(&repo).unwrap();
@@ -97,6 +103,23 @@ impl RecoveryFixture {
             .complete(&format!("agent-{TASK}"), true, None)
             .await
             .unwrap();
+        let mut run_id = started.id.clone();
+        if retry_merge {
+            for number in 1..=3 {
+                let failed = service
+                    .complete(
+                        &format!("agent-{TASK}"),
+                        false,
+                        Some(format!("Merge failure {number}")),
+                    )
+                    .await
+                    .unwrap();
+                assert_eq!(failed.status, if number == 3 { "held" } else { "running" });
+            }
+            let resumed = service.retry(&run_id).await.unwrap();
+            assert_ne!(resumed.id, run_id);
+            run_id = resumed.id;
+        }
         let held = service
             .complete(
                 &format!("agent-{TASK}"),
@@ -124,7 +147,7 @@ impl RecoveryFixture {
                 provider,
                 service,
             },
-            started.id,
+            run_id,
         )
     }
     pub(super) async fn repair_edge(&self, allowed: bool) {

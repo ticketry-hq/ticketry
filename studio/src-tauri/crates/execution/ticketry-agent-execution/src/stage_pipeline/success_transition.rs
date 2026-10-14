@@ -21,21 +21,26 @@ impl StagePipelineService {
         if end == 0 || (run.current_step_index != end && !legacy) {
             return Ok(false);
         }
-        for (index, step) in pipeline.steps.iter().enumerate() {
-            let mut cursor = run.clone();
-            cursor.current_step_index = index as i32;
-            let Some(attempt) = records::current(&self.database, &cursor).await? else {
-                return Ok(false);
-            };
-            if attempt.status != "passed" || attempt.step_id != step.id {
-                return Ok(false);
-            }
-            if step.kind == ticketry_work_management::StagePipelineStepKind::Merge
-                && (attempt.merge_phase.as_deref() != Some("integrated")
-                    || attempt.integrated_range.is_none())
-            {
-                return Ok(false);
-            }
+        // The durable cursor advances only after a passed step. Retry keeps
+        // earlier attempts on its cancelled predecessor, so validate completion
+        // from the terminal evidence rather than requiring copied attempts.
+        let step = &pipeline.steps[(end - 1) as usize];
+        let mut cursor = run.clone();
+        cursor.current_step_index = end - 1;
+        let Some(attempt) = records::current(&self.database, &cursor).await? else {
+            return Ok(false);
+        };
+        if attempt.status != "passed"
+            || attempt.step_id != step.id
+            || attempt.step_kind != super::advance::kind(step.kind)
+        {
+            return Ok(false);
+        }
+        if step.kind == ticketry_work_management::StagePipelineStepKind::Merge
+            && (attempt.merge_phase.as_deref() != Some("integrated")
+                || attempt.integrated_range.is_none())
+        {
+            return Ok(false);
         }
         Ok(true)
     }

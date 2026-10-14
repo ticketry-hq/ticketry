@@ -45,7 +45,12 @@ unique agent-allowed outgoing edge. An already captured target remains pinned,
 and current workflow permissions still govern the move. A fresh Run item may
 supersede this completed hold in the shared checkout; a failed Merge still
 requires its retained checkout. Recovery also recognizes older success holds
-that pointed at a passed, integrated Merge attempt.
+that pointed at a passed, integrated Merge attempt. A prior exhausted Merge
+Retry can leave earlier passed attempts on its cancelled predecessor; the
+completed cursor and matching terminal attempt still permit the final move
+without replaying those steps. The real-Git public-service regression
+`post_integration_success_retry` covers final Retry after cleanup and service
+recomposition, and fresh Run item admission in the shared checkout after cleanup.
 
 When the success edge hands off to Review, delivery resolves the checkout again
 after integration. A live Implement session continues only when its recorded

@@ -31,3 +31,4 @@ mod stage_pipeline_cleanup;
 mod stage_pipeline_lifecycle;
 
 mod post_integration_success_recovery;
+mod post_integration_success_retry;

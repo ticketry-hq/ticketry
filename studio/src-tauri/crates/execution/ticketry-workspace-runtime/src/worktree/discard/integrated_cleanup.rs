@@ -128,6 +128,15 @@ impl super::executor::DiscardExecutor {
         {
             return Ok(false);
         }
+        if super::integrated_occupancy::occupied(self.work_items(), plan).await? {
+            return Ok(false);
+        }
+        let observation =
+            super::git_effects::observe(self.git(), &plan.repository, &plan.checkout, &plan.branch)
+                .await?;
+        if observation.conflict().is_some() {
+            return Ok(false);
+        }
         let landed = self
             .git()
             .run(
@@ -141,15 +150,6 @@ impl super::executor::DiscardExecutor {
             )
             .await?;
         if !landed.succeeded {
-            return Ok(false);
-        }
-        if super::integrated_occupancy::occupied(self.work_items(), plan).await? {
-            return Ok(false);
-        }
-        let observation =
-            super::git_effects::observe(self.git(), &plan.repository, &plan.checkout, &plan.branch)
-                .await?;
-        if observation.conflict().is_some() {
             return Ok(false);
         }
         if observation.checkout == super::git_effects::CheckoutState::Present {

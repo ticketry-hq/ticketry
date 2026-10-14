@@ -158,6 +158,7 @@ featureSuite("module-folders-and-trust", () => {
     let dialog = await openFolder(page);
     await dialog.getByPlaceholder("Local folder (optional)").fill(replacement);
     await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
     dialog = await openFolder(page);
     const recents = dialog.getByRole("list", { name: "Recent folders", exact: true });
     await recents.getByRole("listitem").filter({ hasText: replacement }).click();

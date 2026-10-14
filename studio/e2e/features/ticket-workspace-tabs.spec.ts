@@ -356,6 +356,7 @@ featureSuite("ticket-workspace-tabs", () => {
     await openWorkItem(page, workItem.name);
     const tabs = page.getByRole("tablist", { name: "Workspace tabs" });
     const labels = () => tabs.getByRole("tab").evaluateAll(rows => rows.map(row => row.getAttribute("aria-label")));
+    await expect.poll(labels).toEqual(expect.arrayContaining(["Details", "DESIGN", "NOTES"]));
     const initial = await labels();
     const source = tabs.getByRole("tab", { name: initial[initial.length - 1]!, exact: true });
     const sourceBounds = await source.boundingBox();

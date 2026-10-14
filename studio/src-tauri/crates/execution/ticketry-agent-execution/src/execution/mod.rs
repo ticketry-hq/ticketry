@@ -5,7 +5,7 @@ pub(crate) mod graph_run;
 pub(crate) mod handoff;
 pub(crate) mod launch_delivery;
 mod launch_delivery_failure;
-mod live_session_prompt_delivery;
+pub(crate) mod live_session_prompt_delivery;
 pub(crate) mod merge_preparation_launcher;
 pub(crate) mod persistence;
 pub(crate) mod reconciliation;

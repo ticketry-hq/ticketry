@@ -1,11 +1,20 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { editionAcceptanceFixture } from "./editionAcceptanceFixture";
 import { openPlanWorkspace, usePlanWorkspace } from "../features/sprints";
 import { closePlanSprint, leavePlanWorkspace } from "../features/sprints/planWorkspaceState";
 import { useClientStore } from "../state/clientStore";
 import { useTerminalStore } from "../features/agents/terminal";
 import { closeActiveWorkspaceTerminal } from "../app/navigation/sharedNavigation";
+import { loadXtermTerminal } from "../features/agents/terminal/xtermTerminalLoader";
+
+// This fixture checks retained terminal ownership; canvas and transport have
+// separate renderer acceptance. Keep browser-only addons out of this seam.
+vi.mock("../features/agents/terminal/XtermTerminal", () => ({ XtermTerminal: () => null }));
+
+// A retained terminal becomes visible when leaving Plan. Finish its lazy
+// renderer import while this test's DOM still owns the browser globals.
+beforeEach(async () => { await loadXtermTerminal(); });
 
 it("[overhaul-534] core edition restores retained planning while Plan exclusively owns navigation", async () => {
   const f = editionAcceptanceFixture({ withDocument: true });

@@ -110,7 +110,7 @@ Each case runs in its own disposable profile (`isolation: "case"`) because Model
 - Model is a catalog select, not free text. Tests choose catalog values with `selectOption`; a stored `global_default` now carries `profile`, which the database oracle script mirrors from the Rust reader.
 - Global MCP acceptance persists; per-attempt registration feedback is transient. A saved acceptance or development skip is not installed provider configuration, a live connection check or a real CLI launch. Explicit retry must bypass only the startup guard, never the acceptance/product-data safety gates.
 
-## Versioned provider catalog registry
+### Versioned provider catalog registry
 
 The settings capability owns the supported provider models and reasoning levels.
 Its private registry is
@@ -121,7 +121,7 @@ ordered reasoning levels. The historical entries are immutable: preserve their
 identities, provenance, content and positions. The ledger version remains
 `PROVIDER_CATALOG_MIGRATIONS_VERSION = 1`.
 
-### Add a model or change its reasoning levels
+#### Add a model or change its reasoning levels
 
 1. Add a **new versioned entry** in `catalog_registry.rs` and include it in
    `REGISTRY` in increasing step order. For a reasoning change, name the existing
@@ -152,7 +152,7 @@ lists it. The existing
 `provision_provider_catalog` remains the baseline provisioning entry point;
 versioned changes run through the registry on fresh installs and upgrades.
 
-### Application and integration seams
+#### Application and integration seams
 
 [`catalog_runner.rs`](../../studio/src-tauri/crates/config/ticketry-settings/src/provider_catalog_migrations/catalog_runner.rs)
 validates before opening the transaction, verifies existing ledger provenance,
@@ -191,7 +191,7 @@ merges catalog descriptors with non-catalog steps, retaining historical
 discovers owned catalog ledgers from the same descriptors at the catalog version
 and refuses future ledger versions.
 
-### Test seams and delivery gates
+#### Test seams and delivery gates
 
 | Seam | Coverage |
 | --- | --- |
@@ -216,7 +216,7 @@ run `npm run typecheck`, `npm run test --workspace @worktracker/studio`,
 `npm run test:overhaul --workspace @worktracker/studio`. This refactor expects no
 user-visible change; the provider-catalog runtime acceptance cases must stay green.
 
-## Settings editor lifecycle
+### Settings editor lifecycle
 
 [`shared/editorLifecycle/`](../../studio/src/shared/editorLifecycle) owns the
 draft, hydration, save and feedback lifecycle of an editor over one
@@ -230,7 +230,7 @@ and the architecture lint
 ([`frontend-architecture-lint.mjs`](../../studio/scripts/frontend-architecture-lint.mjs))
 enforce that.
 
-### Guarantees
+#### Guarantees
 
 The draft follows five rules
 ([`draftTracking.ts`](../../studio/src/shared/editorLifecycle/draftTracking.ts)):
@@ -290,7 +290,7 @@ The defect history lives next to the code it shaped: ticket #1372 (a form
 mounted before its value loaded saved a stale empty prompt) in
 `draftTracking.ts`, and the drain-completion race in `saveSequencing.ts`.
 
-### Entry points
+#### Entry points
 
 Everything is exported only from
 [`shared/editorLifecycle/index.ts`](../../studio/src/shared/editorLifecycle/index.ts).
@@ -337,7 +337,7 @@ Types `EditorLifecycle`, `EditorLifecycleOptions`, `EditorStatus`, `SaveMode`,
   Leaving the tab or closing Settings drops the draft without saving.
 - Launch configuration (autosave) and Model configuration (commit through the Settings commit bar) use the shared setting editor lifecycle. Launch fields and candidate validation live in [`launchBindingEditorFields`](../../studio/src/features/workflows/internal/launchBindingEditorFields.ts); the published binding write is [`launchBindingUpsert`](../../studio/src/features/workflows/internal/launchBindingUpsert.ts).
 
-### Declare an ordinary setting
+#### Declare an ordinary setting
 
 Declare the draft and its definition; there is no lifecycle code to write
 (modeled on the test fixture):
@@ -406,7 +406,7 @@ activation and Codex profiles) stay explicit components. They call
 `useEditorLifecycle` directly and use `DescriptorFields` only for ordinary
 controls.
 
-### Test coverage
+#### Test coverage
 
 [`settingsEditorLifecycle.test.tsx`](../../studio/src/test/settingsEditorLifecycle.test.tsx)
 renders the test-only harness

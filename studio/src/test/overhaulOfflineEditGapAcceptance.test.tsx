@@ -24,6 +24,9 @@ configure({ asyncUtilTimeout: 5000 });
 const PROJECT = "project-1";
 
 const UNMODELED_CAUGHT_UP_READS: Record<string, (variables: Record<string, unknown>) => unknown> = {
+  ExecutionModuleMergeQueueItems: () => ({
+    items: { __typename: "WorktrackerIssueConnection", nodes: [] },
+  }),
   WorktreeStatus: ({ taskId }) => ({
     worktree_status: {
       __typename: "WorktreeStatusView", base_commit: null,
@@ -80,8 +83,8 @@ describe("overhaul acceptance — reconnect closes an offline edit gap", () => {
     let offline = false;
     const execute: typeof http.executeGraphQl = async (document, variables) => {
       if (offline) throw new TypeError("Failed to fetch");
-      // The caught-up boundary also re-reads terminal and live Git holdings,
-      // which the WorkItem fixture does not model; this Story has neither.
+      // The caught-up boundary also re-reads terminal, live Git and pipeline
+      // holdings, which this WorkItem fixture does not model; it has none.
       const unmodeled = UNMODELED_CAUGHT_UP_READS[documentOperationName(document)];
       if (unmodeled) return unmodeled(variables as Record<string, unknown>) as never;
       return http.executeGraphQl(document, variables);

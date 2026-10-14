@@ -342,7 +342,7 @@ evidence, not a paid-provider or native-rendering claim.
   connectivity, native rendering or actual provider discovery. Keep fixture,
   installed-release and paid-provider claims distinct.
 
-## Tool surface
+### Tool surface
 
 [`tool_surface.rs`](../../studio/src-tauri/crates/surfaces/ticketry-mcp/src/tool_surface.rs)
 composes the compiled edition's published list: 33 tools in Pocock and 38 in Core. There is one registration
@@ -394,7 +394,7 @@ the router without a typed definition, startup fails before the socket binds.
 Tools are listed with
 `mcp_ping` and `terminate_current_run` first, then the rest alphabetically.
 
-## Call layering
+### Call layering
 
 [`service.rs`](../../studio/src-tauri/crates/surfaces/ticketry-mcp/src/service.rs)
 `call_tool` runs these steps in order for every tool:
@@ -428,7 +428,7 @@ Routing adds no business rules. The workflow-policy tools register through one
 each of them checks `scope::issue_type` before its write and answers with the
 type's refreshed workflow settings; no check depends on the tool name.
 
-## Adding a tool: typed parameters, a handler and a description
+### Adding a tool: typed parameters, a handler and a description
 
 ```rust
 #[derive(Deserialize, JsonSchema)]
@@ -494,7 +494,7 @@ startup refuses a record whose tool is missing.
   parse failure's `ArgumentError`. `rename_codex_thread` uses it to keep
   `{ok:false, error:"invalid_input", detail}`.
 
-### Inputs the work-item tools tightened (CODING-2742)
+#### Inputs the work-item tools tightened (CODING-2742)
 
 Well-formed calls write the same rows as before. These inputs, which used to be
 coerced, are now `validation` rejections that name the field:
@@ -513,7 +513,7 @@ coerced, are now `validation` rejections that name the field:
   instead of `arguments`. `add_task_tags` keeps its `tags must be an array.`
   and `tags values must be strings.` messages.
 
-### Inputs the workflow-policy tools tightened (CODING-2743)
+#### Inputs the workflow-policy tools tightened (CODING-2743)
 
 Well-formed calls write the same rows as before, through the same
 revision-guarded `workflow`/`catalog` commands. Now `validation`
@@ -534,7 +534,7 @@ rejections that name the field:
   and is ignored.
 - `set_issue_type_workflow_start_state` publishes `state_id` as required.
 
-### Inputs the dependency, attachment and launch tools tightened (CODING-2744)
+#### Inputs the dependency, attachment and launch tools tightened (CODING-2744)
 
 Well-formed calls behave as before, through the same blocker, hierarchy,
 attachment, launch policy, graph run and terminal launch services. Now
@@ -554,7 +554,7 @@ and still ignores it: items always take the parent's module. A wrong-typed
 `module_id` is now refused. `add_task_dependent` still makes
 `dependent_task_id` blocked by `task_id` and answers for the dependent.
 
-### Run-only and provider tools (CODING-2745)
+#### Run-only and provider tools (CODING-2745)
 
 Well-formed calls behave as before. Termination keeps `continued_by_handoff`
 and its run-control codes. The sprint tools keep their sprint UUID, project,
@@ -582,7 +582,7 @@ review the golden snapshot diff. CODING-2746 changed no published schema: the
 snapshot diff across CODING-2741..2746 is exactly the reviewed changes listed
 above.
 
-## Test coverage
+### Test coverage
 
 | Seam | Test |
 | --- | --- |

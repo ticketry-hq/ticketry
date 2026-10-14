@@ -376,7 +376,8 @@ reuse rules. It exits non-zero only on a blocking finding. Today it covers:
   Proposed must link each Story key it names to a document whose file name
   carries that key, such as the Story's spec under `docs/plans/`.
 - **Provider-catalog modules (blocking):** a model or reasoning change is a
-  [catalog registry entry](settings.md#add-a-model-or-change-its-reasoning-levels).
+  catalog registry entry, as described in the
+  [capability guide](../guides/how-to-add-a-capability.md).
   In the settings crate's `provider_catalog_migrations/` folder only
   `catalog_*` modules and files under `catalog_*` folders, `*_tests` modules,
   `ledger` and `mod` are approved; any other module blocks unless

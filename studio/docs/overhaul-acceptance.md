@@ -1038,3 +1038,4 @@ Cases overhaul-870 through overhaul-874 cover the Conversations editor’s delay
 | 917 | A status event updates the root Merge queue without reloading. |
 | 918 | A dirty-base pause retains the child's original FIFO request order. |
 | 919 | Compiled Pocock omits both Merge surfaces and their pipeline reads. |
+| 920 | External facts read fresh task and module snapshots despite older pending reads, and late stale responses cannot undo the updated title. |

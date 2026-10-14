@@ -4,6 +4,7 @@ import { expect, test, type APIRequestContext, type Page } from "@playwright/tes
 import { resolveEdition } from "../../scripts/edition-build-policy.mjs";
 import { featureSuite } from "./featureSuite";
 import { ExecutionGraphRunHoldingDocument, UpdateExecutionGraphRunDocument } from "../../src/features/execution/generated/graphRuns.documents";
+import { TaskTerminalSessionsDocument } from "../../src/features/agents/terminal/generated/terminalSessions.documents";
 import { PlanningGraphDocument } from "../../src/features/planning-graph/generated/planningGraph.documents";
 import { SetWorkTrackerSubtreeRunDocument } from "../../src/features/workflows/generated/workflows.documents";
 import { TransitionWorkTrackerWorkItemDocument, SetWorkTrackerBlockersDocument } from "../../src/features/work-items/generated/workItems.documents";
@@ -368,6 +369,11 @@ featureSuite("dependency-graph-runs", { isolation: "case" }, () => {
         try {
           await waitForAgentExit(request, children[index]!, run);
         } finally {
+          // Process exit precedes hosted cleanup settlement. Do not race its
+          // cause-bound effect with a second, explicit termination identity.
+          await expect.poll(async () => (await graphql(request, TaskTerminalSessionsDocument, {
+            taskId: children[index]!, limit: 100,
+          })).terminal_sessions.sessions.map(session => session.agent_run_id), { timeout: 25_000 }).not.toContain(run);
           await terminateAgent(request, run);
         }
       }));

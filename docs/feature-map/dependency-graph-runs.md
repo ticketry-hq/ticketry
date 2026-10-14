@@ -278,8 +278,11 @@ runs them.
 The feature runner owns disposable profiles, fixture process and private tmux
 cleanup. Provider completion waits for the runtime's 15-second lifecycle sweep
 through authoritative ended-run history and fixture process absence. Resume
-eligibility is checked separately. Parallel fixture cleanup lets provider exit
-reporting settle before terminating the retained session. Debug subtree checks
+eligibility is checked separately. Parallel fixture cleanup waits for both
+provider exit and absence of the run from the public Terminal Session list
+before its idempotent close. Ended-run history and process absence can precede
+hosted-exit cleanup settlement; an explicit termination must not compete with
+that cause-bound effect. Debug subtree checks
 default to `RUST_MIN_STACK=16777216`, matching the desktop subtree harness;
 an explicit environment override is preserved.
 

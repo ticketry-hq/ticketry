@@ -9,7 +9,8 @@ use async_trait::async_trait;
 use chrono::Utc;
 use sea_orm::{
     ActiveModelTrait, ActiveValue::NotSet, ActiveValue::Set, ColumnTrait, Condition,
-    DatabaseTransaction, EntityTrait, QueryFilter, TransactionTrait,
+    DatabaseTransaction, EntityTrait, QueryFilter, SqliteTransactionMode, TransactionOptions,
+    TransactionTrait,
 };
 use serde_json::json;
 use std::time::Instant;
@@ -105,7 +106,15 @@ impl EffectService {
     ) -> Result<PreparedLaunch, RunsPersistenceError> {
         let trace_started = Instant::now();
         let intent = normalize(request.intent.clone())?;
-        let transaction = self.database().begin().await?;
+        // Reserve the writer before reading launch identities. A deferred WAL
+        // snapshot cannot upgrade after concurrent lifecycle writes commit.
+        let transaction = self
+            .database()
+            .begin_with_options(TransactionOptions {
+                sqlite_transaction_mode: Some(SqliteTransactionMode::Immediate),
+                ..TransactionOptions::default()
+            })
+            .await?;
         validate_work_item_scope(&transaction, &intent).await?;
 
         if let Some(existing) = launch_effect_entity::Entity::find_by_id(&intent.effect_id)

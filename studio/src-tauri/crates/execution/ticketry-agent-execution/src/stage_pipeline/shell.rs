@@ -40,7 +40,7 @@ pub(crate) async fn run(
         .kill_on_drop(true);
     process.as_std_mut().process_group(0);
     let mut child = process.spawn().map_err(|e| e.to_string())?;
-    let pid = child.id();
+    let group = ProcessGroup(child.id());
     let (status, timed_out) = match tokio::time::timeout(
         std::time::Duration::from_secs(timeout_seconds),
         child.wait(),
@@ -49,14 +49,12 @@ pub(crate) async fn run(
     {
         Ok(status) => (status.map_err(|e| e.to_string())?, false),
         Err(_) => {
-            if let Some(pid) = pid {
-                unsafe {
-                    libc::kill(-(pid as i32), libc::SIGKILL);
-                }
-            }
+            group.kill();
             (child.wait().await.map_err(|e| e.to_string())?, true)
         }
     };
+    // Also reap descendants which outlived their shell leader.
+    drop(group);
     let mut file = std::fs::File::open(&log_path).map_err(|e| e.to_string())?;
     let length = file.metadata().map_err(|e| e.to_string())?.len();
     file.seek(SeekFrom::Start(length.saturating_sub(16 * 1024)))
@@ -69,6 +67,23 @@ pub(crate) async fn run(
         log_path: log_path.to_string_lossy().into_owned(),
         timed_out,
     })
+}
+
+/// kill_on_drop terminates the shell leader only; checks may spawn descendants.
+struct ProcessGroup(Option<u32>);
+impl ProcessGroup {
+    fn kill(&self) {
+        if let Some(pid) = self.0 {
+            unsafe {
+                libc::kill(-(pid as i32), libc::SIGKILL);
+            }
+        }
+    }
+}
+impl Drop for ProcessGroup {
+    fn drop(&mut self) {
+        self.kill();
+    }
 }
 
 #[cfg(test)]

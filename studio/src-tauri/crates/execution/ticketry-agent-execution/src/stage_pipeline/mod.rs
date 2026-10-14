@@ -14,6 +14,7 @@ mod resume_storage;
 mod success_transition;
 pub(crate) mod service;
 mod shell;
+mod shell_recovery;
 pub(crate) mod storage_migration;
 pub(crate) mod turns;
 pub use agent::StagePipelineAgent;

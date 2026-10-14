@@ -202,7 +202,7 @@ impl StagePipelineService {
     }
 }
 
-pub(crate) async fn lock(id: &str) -> tokio::sync::OwnedMutexGuard<()> {
+fn run_lock(id: &str) -> Arc<tokio::sync::Mutex<()>> {
     static LOCKS: LazyLock<Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>> =
         LazyLock::new(Mutex::default);
     let lock = LOCKS
@@ -211,7 +211,15 @@ pub(crate) async fn lock(id: &str) -> tokio::sync::OwnedMutexGuard<()> {
         .entry(id.to_owned())
         .or_default()
         .clone();
-    lock.lock_owned().await
+    lock
+}
+
+pub(crate) async fn lock(id: &str) -> tokio::sync::OwnedMutexGuard<()> {
+    run_lock(id).lock_owned().await
+}
+
+pub(crate) fn try_lock(id: &str) -> Option<tokio::sync::OwnedMutexGuard<()>> {
+    run_lock(id).try_lock_owned().ok()
 }
 
 pub(crate) fn first_prompt(decision: &LaunchPolicyDecision) -> String {

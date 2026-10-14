@@ -8,6 +8,9 @@ mod ordinary_worktrees;
 #[path = "graph_run_service/run_worktrees.rs"]
 mod run_worktrees;
 
+#[path = "graph_run_service/shell_deadline.rs"]
+mod shell_deadline;
+
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 

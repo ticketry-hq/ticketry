@@ -83,6 +83,14 @@ base checkout is dirty, failed attempt n of 3 with expandable **Last failure
 output**, and held. The status feed refetches generated reads without a reload. Pipeline events also refresh owning worktree status and checkout lists so retained integrated checkouts update while Details or the Changes switcher is open.
 Both this surface and the root Merge queue are absent in Pocock.
 
+Shell execution continues in an owned worker when a reconciliation pass reaches
+its operation deadline. Startup and periodic sweeps skip a still-owned attempt,
+so they do not start a duplicate check. After composition restart, an abandoned
+executing Shell attempt is recorded as `interrupted` and automatically retried
+without consuming its failure budget. A Shell repair owned by an agent keeps its
+agent recovery path. Successful shell-first and late-child checks continue to
+the following agent step without another manual launch.
+
 Merge recovery uses an injectable clock, a renewed 120-second lease and a
 30-minute attempt ceiling. Owner-caused base dirtiness or a Git operation in
 progress records an `interrupted` attempt in `blocked_on_base`, retaining queue
@@ -117,6 +125,22 @@ Run `RUST_MIN_STACK=16777216 CARGO_INCREMENTAL=0 cargo test --manifest-path stud
 These runtime cases do not establish native provider execution.
 
 Merge recovery is exercised through the public service in `ticketry-agent-execution/tests/it/stage_pipeline_{recovery,startup,base,orphan,cleanup,lifecycle,schema_upgrade}.rs`: injected-clock leases and hold ceilings, composition restart, applied-effect adoption, dirty-base interruption, lifecycle races, cleanup failure and schema upgrades. Run `CARGO_INCREMENTAL=0 cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-agent-execution --features ticketry-edition/edition-core --test it stage_pipeline`. These runtime tests do not establish browser or native provider acceptance.
+
+`ticketry-agent-execution/tests/it/stage_pipeline_shell_recovery.rs` exercises
+real Shell execution through the public pipeline service across a cancelled
+waiter, service recomposition, startup and periodic sweeps. It checks automatic
+agent delivery and durable attempt readback. Its restart case drops the execution
+runtime, confirms the Shell descendants stop, then verifies startup
+records interruption and retries at the same attempt number. Run
+`RUST_MIN_STACK=16777216 CARGO_INCREMENTAL=0 cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-agent-execution --features ticketry-edition/edition-core --test it stage_pipeline_shell_recovery`.
+`studio/src-tauri/tests/graph_run_service/shell_deadline.rs` additionally drives
+a late child through the public graph-run service and production reconciliation
+composition. `late_child_shell_first_survives_pass_deadline_and_production_recomposition`
+checks automatic shell-first advancement after the pass deadline and service
+recomposition. Run
+`RUST_MIN_STACK=16777216 CARGO_INCREMENTAL=0 cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry --features edition-core --test graph_run_service late_child_shell_first`.
+The mapped browser suite below does not exercise Shell execution, reconciliation
+deadlines or composition restart; these remain runtime-service regressions.
 
 `stage_pipeline_base.rs` also drives three real base commits through the public
 pipeline service, checking moved-base failure output, numbered retries, released

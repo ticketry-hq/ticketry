@@ -367,3 +367,6 @@ async fn retains_an_integrated_checkout_when_the_base_no_longer_contains_its_tip
     assert!(fixture.child.exists());
     assert!(!git(&fixture.repo, &["branch", "--list", "child"]).is_empty());
 }
+
+#[path = "integrated_run_cleanup/isolation.rs"]
+mod isolation;

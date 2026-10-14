@@ -11,8 +11,16 @@ impl StagePipelineService {
         if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
             return Err("edition_feature_unavailable".into());
         }
-        let _guard = lock(run_id).await;
-        self.advance_locked(run_id).await
+        // Awaiting callers may have a shorter deadline than a Shell check.
+        // The worker retains the run lock and persists its result independently.
+        let service = self.clone();
+        let run_id = run_id.to_owned();
+        tokio::spawn(async move {
+            let _guard = lock(&run_id).await;
+            service.advance_locked(&run_id).await
+        })
+        .await
+        .map_err(|error| error.to_string())?
     }
 
     pub(crate) async fn advance_locked(&self, run_id: &str) -> Result<run::Model, String> {
@@ -34,7 +42,13 @@ impl StagePipelineService {
                 }
                 return self.finish_success(run).await;
             };
-            let previous = records::current(&self.database, &run).await?;
+            let mut previous = records::current(&self.database, &run).await?;
+            if let Some(row) = previous.as_mut() {
+                self.recover_shell_locked(&run, row).await?;
+                if row.status == "interrupted" && row.step_kind == "shell" && row.purpose != "fix" {
+                    previous = Some(records::replace_interrupted(&self.database, &run, row).await?);
+                }
+            }
             let mut row = match previous {
                 Some(row) if row.status == "passed" => {
                     run.current_step_index += 1;
@@ -111,6 +125,10 @@ impl StagePipelineService {
                 step.timeout_seconds.unwrap_or(1800),
             )
             .await;
+            // Work-item cancellation may have committed while the check ran.
+            if self.get(run_id).await?.status != "running" {
+                return self.get(run_id).await;
+            }
             match result {
                 Ok(result) => {
                     row.exit_code = Some(result.exit_code);

@@ -32,3 +32,6 @@ mod stage_pipeline_lifecycle;
 
 mod post_integration_success_recovery;
 mod post_integration_success_retry;
+
+
+mod stage_pipeline_shell_recovery;

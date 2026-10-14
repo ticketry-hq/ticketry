@@ -76,7 +76,8 @@ pub(crate) async fn replace_interrupted(
         original.attempt_number,
     );
     replacement.requested_at = Set(original.requested_at.clone());
-    replacement.merge_phase = Set(Some("waiting_for_turn".into()));
+    replacement.merge_phase =
+        Set((original.step_kind == "merge").then(|| "waiting_for_turn".into()));
     // Equal attempt budgets are ordered by immutable creation time, never by
     // the older interrupted row's later status-event timestamp.
     if let Ok(previous) = chrono::DateTime::parse_from_rfc3339(&original.created_at) {

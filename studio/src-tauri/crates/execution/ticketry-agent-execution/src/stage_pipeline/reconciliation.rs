@@ -1,6 +1,6 @@
 use super::{
     records,
-    service::{lock, StagePipelineService},
+    service::{try_lock, StagePipelineService},
 };
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use ticketry_entities::{agent_run, merge_turn, stage_pipeline_run as run};
@@ -27,7 +27,12 @@ impl StagePipelineService {
                 continue;
             }
             let service = self.clone();
-            tasks.spawn(async move { service.reconcile_one(&row.id).await });
+            // Dropping the pass cancels only this waiter, not its active check.
+            tasks.spawn(async move {
+                tokio::spawn(async move { service.reconcile_one(&row.id).await })
+                    .await
+                    .map_err(|error| error.to_string())?
+            });
         }
 
         while let Some(result) = tasks.join_next().await {
@@ -41,7 +46,9 @@ impl StagePipelineService {
     }
 
     async fn reconcile_one(&self, run_id: &str) -> Result<(), String> {
-        let _guard = lock(run_id).await;
+        let Some(_guard) = try_lock(run_id) else {
+            return Ok(());
+        };
         let mut run = self.get(run_id).await?;
         if run.status != "running" {
             return Ok(());

@@ -1,7 +1,7 @@
 //! Composition recovery observes Git before releasing a lost Merge turn.
 use super::{
     records,
-    service::{lock, StagePipelineService},
+    service::{try_lock, StagePipelineService},
     turns,
 };
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
@@ -41,11 +41,17 @@ impl StagePipelineService {
     }
 
     async fn recover_pipeline(&self, run_id: &str) -> Result<(), String> {
-        let _run_guard = lock(run_id).await;
+        let Some(_run_guard) = try_lock(run_id) else {
+            return Ok(());
+        };
         let run = self.get(run_id).await?;
         let Some(mut row) = records::current(&self.database, &run).await? else {
             return Ok(());
         };
+        self.recover_shell_locked(&run, &mut row).await?;
+        if row.step_kind == "shell" {
+            return Ok(());
+        }
         let acquired_pending = row.status == "pending"
             && row.merge_phase.as_deref() == Some("waiting_for_turn")
             && merge_turn::Entity::find()

@@ -15,14 +15,14 @@ describe("Apollo normalized entity identities", () => {
       __typename: "WorktrackerIssue", id: "origin",
       project: { __typename: "WorktrackerProject", id: "project", slug: "CODING" },
     } });
+    const queueData = {
+      items: { __typename: "WorktrackerIssueConnection", nodes: [{
+        __typename: "WorktrackerIssue", id: "origin", sequenceId: 42,
+        project: { __typename: "WorktrackerProject", id: "project", slug: "CODING" },
+      }] },
+    };
     cache.writeQuery({ query: ExecutionModuleMergeQueueItemsDocument,
-      variables: { moduleId: "module" }, data: {
-        items: { __typename: "WorktrackerIssueConnection", nodes: [{
-          __typename: "WorktrackerIssue", id: "origin", sequenceId: 42,
-          project: { __typename: "WorktrackerProject", id: "project", slug: "CODING" },
-        }] },
-      },
-    });
+      variables: { moduleId: "module" }, data: queueData });
     expect(cache.readFragment({ id, fragment })).toMatchObject({
       project: { id: "project", slug: "CODING" },
     });

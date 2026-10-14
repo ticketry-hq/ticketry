@@ -62,7 +62,7 @@ export async function verifyMcpEmptyCampaigns({ page, request }: { page: Page; r
   const mode = resolveEdition().edition === "core" ? "parallel" : "serial";
   for (const reset of [false, true]) {
     expect(await callMcpTool<McpExecution>("execute_dependency_graph", { root_task_id: root.id, reset }))
-      .toEqual({ root_id: root.id, launched: [] });
+      .toEqual({ root_id: root.id, launched: [], dirty_base_task_ids: [] });
     const holding = (await graphql(request, ExecutionGraphRunHoldingDocument, { rootId: root.id })).graph_run_holding.nodes;
     expect(holding).toHaveLength(1);
     expect(holding[0]).toMatchObject({ root_id: root.id, execution_mode: mode });

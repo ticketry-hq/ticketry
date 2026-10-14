@@ -72,3 +72,5 @@ Browser cases live in `studio/e2e/features/review-findings.spec.ts`. Browser res
 - Location is description text, not a structured field or clickable source jump. The parser is not the MCP path/range validator; it accepts numeric range lines without checking ordering. The label is hidden below the `sm` breakpoint, though the description remains available in child details. Native narrow-layout behavior is unverified.
 - The findings suite reaches modules through `openModule` in `studio/e2e/support.ts`, which waits for the selected module tab and module workspace region (CODING-2847).
 - The [e2e skill](../../.claude/skills/e2e/SKILL.md) runs the Playwright stack against the Rust GraphQL adapter. Browser results and mocked acceptance do not establish an installed-desktop findings journey.
+
+- The MCP refusal browser probe uses positive line numbers for path traversal and a valid path for zero-line input, then checks phase refusal separately. Typed positive-line validation runs before the domain evidence and workflow gates.

@@ -96,3 +96,5 @@ Browser cases live in `studio/e2e/features/ticket-workspace-tabs.spec.ts`. Brows
 - Native libghostty requires desktop evidence. Browser xterm and mocked native focus/close messages do not establish installed rendering, viewport geometry or run retention.
 - Saved keymap overrides can change configurable chords. Modal and typing ownership can suppress routes; tab selection alone does not mean terminal input is engaged.
 - The [keyboard reference](../../studio/KEYBOARD_NAVIGATION_CURRENT.md) retains retired sidebar wording. Source and current acceptance files govern navigation here.
+
+- Workspace document tabs hydrate after the selected work item. Order and keyboard browser probes await the visible DESIGN and NOTES tabs before capturing their order.

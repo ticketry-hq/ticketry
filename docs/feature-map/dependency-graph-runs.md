@@ -326,3 +326,5 @@ The source-08 reconciliation preserves current Pocock serial and explicit reset 
 The serial-launch browser case selects the returning root by its persisted row
 identity because the accessible row label also contains its live-run badge.
 It still verifies the visible run controls, opened terminal and settled campaign.
+
+- Enabled MCP browser campaigns use the owning disposable profile's trusted Git base in core. Their teardown holds live pipeline agents before discarding owned run checkouts. Exact success replies include `dirty_base_task_ids`, which is empty for these clean bases in both editions.

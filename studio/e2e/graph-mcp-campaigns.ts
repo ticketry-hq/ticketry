@@ -9,6 +9,7 @@ import { agentStatus, prepareAgentProvider, terminateAgent, waitForAgent, waitFo
 import { fixtureConversation, releaseConversation } from "./conversation-support";
 import { createWorkItem, getWorkflowCatalog, graphql } from "./support";
 import { callMcpTool, fixture, names, openFeatureModule } from "./work-items-migration-support";
+import { cleanupRunWorktreeAgents, prepareRunWorktreeProvider } from "./run-worktree-support";
 
 type CampaignHeader = { rootId: string; executionMode: string; createdAt: string; projectId: string; moduleId: string | null };
 // Read the public generated model, including creation identity: updatedAt alone
@@ -25,6 +26,7 @@ type FactualGraph = { root_id: string; nodes: Array<{ id: string; parent_id: str
 /** Exercise the production socket MCP campaign entry point with real providers. */
 export async function runMcpCampaign(page: Page, request: APIRequestContext) {
   await prepareAgentProvider();
+  if (resolveEdition().edition === "core") await prepareRunWorktreeProvider(fixture.folder);
   const catalog = await getWorkflowCatalog(request, fixture.project.id);
   const root = await createWorkItem(request, fixture.project.id, { name: "Enabled MCP campaign", parent_id: fixture.module.id, issue_type_id: fixture.storyType.id });
   const children = [];
@@ -44,7 +46,7 @@ export async function runMcpCampaign(page: Page, request: APIRequestContext) {
     const beforeGraph = await callMcpTool<FactualGraph>("get_dependency_graph", { root_task_id: root.id });
     expect(beforeGraph.nodes.filter(node => node.parent_id === root.id).map(node => node.id).sort()).toEqual([...childIds].sort());
     const first = await execute();
-    expect(first).toEqual({ root_id: root.id, launched: expect.arrayContaining(expectedChildren.map(child => child.id)) });
+    expect(first).toEqual({ root_id: root.id, launched: expect.arrayContaining(expectedChildren.map(child => child.id)), dirty_base_task_ids: [] });
     expect(first.launched).toHaveLength(expectedChildren.length);
     const runs = await Promise.all(expectedChildren.map(child => waitForAgent(request, fixture.project.id, child.id)));
     expect(new Set(runs.map(run => run.agent_run_id)).size).toBe(expectedChildren.length);
@@ -58,13 +60,13 @@ export async function runMcpCampaign(page: Page, request: APIRequestContext) {
     expect((await runsForChildren()).map(run => run.agent_run_id).sort()).toEqual(runs.map(run => run.agent_run_id).sort());
 
     // A repeated press holds serial live work and adopts parallel live work.
-    expect(await execute()).toEqual({ root_id: root.id, launched: [] });
+    expect(await execute()).toEqual({ root_id: root.id, launched: [], dirty_base_task_ids: [] });
     expect(await header()).toEqual(created);
     expect((await runsForChildren()).map(run => run.agent_run_id).sort()).toEqual(runs.map(run => run.agent_run_id).sort());
 
     // Reset recreates the campaign, but must leave active processes and terminal
     // identities intact instead of treating reset as cancellation or a relaunch.
-    expect(await execute(true)).toEqual({ root_id: root.id, launched: [] });
+    expect(await execute(true)).toEqual({ root_id: root.id, launched: [], dirty_base_task_ids: [] });
     const resetHeader = await header();
     expect(resetHeader).toHaveLength(1);
     expect(resetHeader[0]).toMatchObject({ rootId: root.id, executionMode: mode });
@@ -81,6 +83,7 @@ export async function runMcpCampaign(page: Page, request: APIRequestContext) {
     expect(await header()).toEqual(resetHeader);
     expect(await callMcpTool<FactualGraph>("get_dependency_graph", { root_task_id: root.id })).toEqual(beforeGraph);
   } finally {
+    if (mode === "parallel") await cleanupRunWorktreeAgents(request, fixture.project.id, childIds);
     // Satisfy every child before ending processes so automatic reconciliation
     // cannot advance to the second serial child during cleanup.
     const review = catalog.states.nodes.find(state => state.name === "Review")!;

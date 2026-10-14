@@ -267,12 +267,12 @@ featureSuite("ticket-workspace-tabs", () => {
     });
     const visibleOrder = async () => workspaceTabs.getByRole("tab")
       .evaluateAll((tabs) => tabs.map((tab) => tab.getAttribute("aria-label")));
-    const initialOrder = await visibleOrder();
-    expect(initialOrder).toEqual(expect.arrayContaining([
+    await expect.poll(visibleOrder).toEqual(expect.arrayContaining([
       "Details",
       "DESIGN",
       "NOTES",
     ]));
+    const initialOrder = await visibleOrder();
 
     await workspaceTabs.getByRole("tab", { name: "DESIGN" }).click();
     await page.keyboard.press("q");
@@ -304,6 +304,8 @@ featureSuite("ticket-workspace-tabs", () => {
     const workspaceTabs = page.getByRole("tablist", {
       name: "Workspace tabs",
     });
+    await expect(workspaceTabs.getByRole("tab", { name: "DESIGN", exact: true })).toBeVisible();
+    await expect(workspaceTabs.getByRole("tab", { name: "NOTES", exact: true })).toBeVisible();
     const labels = await workspaceTabs.getByRole("tab")
       .evaluateAll((tabs) => tabs.map((tab) => tab.getAttribute("aria-label")));
     const detailsIndex = labels.indexOf("Details");

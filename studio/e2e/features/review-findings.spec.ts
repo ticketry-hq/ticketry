@@ -117,13 +117,31 @@ featureSuite("review-findings", () => {
       parent_id: fixture.parent.id,
       name: "Malformed MCP finding",
       path: "../outside-the-repository.rs",
-      line_start: 0,
-      line_end: 0,
+      line_start: 1,
+      line_end: 1,
     });
     expect(malformed).toMatchObject({
       ok: false,
       code: "malformed_path",
       field: "path",
+    });
+
+    const zeroLine = await callMcpTool<{
+      ok?: boolean;
+      code?: string;
+      field?: string;
+    }>("create_review_finding", {
+      project_id: fixture.project.id,
+      parent_id: fixture.parent.id,
+      name: "Zero-line MCP finding",
+      path: "studio/src/runtime/browserRuntime.ts",
+      line_start: 0,
+      line_end: 0,
+    });
+    expect(zeroLine).toMatchObject({
+      ok: false,
+      code: "validation",
+      field: "line_start",
     });
 
     const wrongPhase = await callMcpTool<{
@@ -148,6 +166,8 @@ featureSuite("review-findings", () => {
       .toContainText("No sub-tasks yet.");
     await expect(page.getByTestId("findings-panel")).toHaveCount(0);
     await expect(page.getByRole("treeitem", { name: "Malformed MCP finding" }))
+      .toHaveCount(0);
+    await expect(page.getByRole("treeitem", { name: "Zero-line MCP finding" }))
       .toHaveCount(0);
     await expect(page.getByRole("treeitem", { name: "Out-of-phase MCP finding" }))
       .toHaveCount(0);

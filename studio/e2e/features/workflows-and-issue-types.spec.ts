@@ -162,6 +162,16 @@ featureSuite("workflows-and-issue-types", { profile: "first-run", isolation: "ca
     const startStateId = fixture.storyType.start_state as string | null;
     const origin = fixture.states.find((state) => state.id === startStateId);
     expect(origin, "the Story start state").toBeTruthy();
+    // This graph-admission probe returns to the start state. Pocock's
+    // reviewed defaults auto-start Ideas, which would create unrelated run
+    // history and prevent this disposable work item from being deleted.
+    // Keep launches covered by their own cases and change only this profile.
+    await graphql(request, SetWorkTrackerAutoStartDocument, {
+      issueTypeId: fixture.storyType.id,
+      stateId: origin!.id,
+      autoStart: false,
+      workflowRevision: (await issueTypeNode(request, fixture.storyType.id)).workflow_revision,
+    });
     const parkingName = "E2E Parking";
     const probeName = "Complete workflow probe";
 

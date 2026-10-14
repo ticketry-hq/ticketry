@@ -371,6 +371,8 @@ Suite: studio/e2e/features/workflows-and-issue-types.spec.ts
 
 ## Gotchas
 
+- The published-edge browser probe disables auto-start only for its disposable start-state binding, so returning to Ideas exercises workflow admission without creating unrelated Agent Run history before fixture deletion. Auto-start behavior remains covered by the automation cases.
+
 Follow [CLAUDE.md](../../CLAUDE.md): identity-bound, allowlisted GraphQL writes
 must use the restricted model contract. A WorkItem state transition is an
 exclusive patch; do not combine it with name, parent, blockers or unrelated

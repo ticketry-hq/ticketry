@@ -25,22 +25,29 @@ const MAX_ROWS = 100;
  *
  * Identity comes from the cheap cached worktree list so the switcher fills
  * before module files finish loading. Live Git state is read from the module
- * Changes view that is already in the cache — never fetched for the switcher
- * alone, because that view also computes the module checkout diff.
+ * Changes view in the shared cache. The open switcher refreshes that view
+ * while retained integrated rows need live Git evidence.
  */
-export function useWorktreeCheckouts(moduleId?: string | null): WorktreeCheckouts {
+export function useWorktreeCheckouts(moduleId?: string | null, open = false): WorktreeCheckouts {
   const compactModuleId = compactWorktrackerId(moduleId ?? "");
+  const showRunWorktrees = editionHas("parallelSubtreeRuns");
   const query = useQuery(CurrentWorktreesDocument, {
     client: studioApolloClient(),
-    variables: { moduleId: compactModuleId },
+    variables: { moduleId: compactModuleId, editionFilter: showRunWorktrees ? {} : { ephemeral: { eq: false } } },
     skip: !moduleId,
     fetchPolicy: "cache-first",
   });
+  const nodes = (query.data ?? query.previousData)?.worktrees.nodes;
+  const refreshRetention = open && showRunWorktrees
+    && (nodes ?? []).some((node) => node.ephemeral && node.status === "integrated");
   const statusQuery = useQuery(ModuleVersionControlDocument, {
     client: studioApolloClient(),
     variables: { moduleId: compactModuleId },
     skip: !moduleId,
-    fetchPolicy: "cache-only",
+    // External Git edits do not always emit a runtime event. Read only while
+    // retained integrated rows are visible, then return to the shared cache.
+    fetchPolicy: refreshRetention ? "cache-and-network" : "cache-only",
+    pollInterval: refreshRetention ? 2000 : 0,
   });
 
   const statusByTask = new Map<string, WorktreeCheckoutStatus>();
@@ -51,14 +58,13 @@ export function useWorktreeCheckouts(moduleId?: string | null): WorktreeCheckout
     );
   }
 
-  const nodes = (query.data ?? query.previousData)?.worktrees.nodes;
-  const showRunWorktrees = editionHas("parallelSubtreeRuns");
+  const visibleNodes = (nodes ?? []).filter((node) => showRunWorktrees || !node.ephemeral);
   const rows: WorktreeCheckoutRow[] = [
     withCheckoutStatus(
       { taskId: null, label: "Module checkout", branch: null },
       statusByTask.get("module"),
     ),
-    ...(nodes ?? []).slice(0, MAX_ROWS).map((node) => withCheckoutStatus(
+    ...visibleNodes.slice(0, MAX_ROWS).map((node) => withCheckoutStatus(
       {
         taskId: node.taskId,
         label: node.issue
@@ -76,6 +82,6 @@ export function useWorktreeCheckouts(moduleId?: string | null): WorktreeCheckout
     rows,
     loading: !nodes && !query.error,
     failed: Boolean(query.error),
-    truncated: (nodes?.length ?? 0) > MAX_ROWS,
+    truncated: visibleNodes.length > MAX_ROWS,
   };
 }

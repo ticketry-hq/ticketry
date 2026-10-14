@@ -36,6 +36,17 @@ outgoing edge, synthesis still launches the two steps. After integration, the
 pipeline is Held with an instruction to configure a pipeline success state;
 Ticketry never chooses an arbitrary successor.
 
+A refused final state move holds the pipeline after its completed steps. Retry
+retries only that move, even after automatic removal of the integrated checkout;
+it preserves the original snapshot and passed Merge evidence without delivering
+another agent prompt or repeating Git integration. An unresolved synthesized
+success target can be repaired by configuring a pipeline success state or a
+unique agent-allowed outgoing edge. An already captured target remains pinned,
+and current workflow permissions still govern the move. A fresh Run item may
+supersede this completed hold in the shared checkout; a failed Merge still
+requires its retained checkout. Recovery also recognizes older success holds
+that pointed at a passed, integrated Merge attempt.
+
 When the success edge hands off to Review, delivery resolves the checkout again
 after integration. A live Implement session continues only when its recorded
 Agent Run working directory matches that destination. Otherwise Ticketry uses
@@ -48,11 +59,23 @@ session. They rebase, verify the real checkout, rerun earlier shell checks, and
 fast-forward the recorded base. Attempt reads expose phase, base tip and
 integrated range. Failures release the turn and retry within the three-attempt
 budget; exhaustion holds the pipeline and preserves the checkout.
+If the base advances during a Merge turn, verification fails that attempt,
+releases the turn, and includes the exact expected/actual-tip output in the next
+Merge prompt. Three successive base movements exhaust the budget and hold the
+pipeline; base movement is not a budget-free interruption.
+
+Parallel run creation requires a named branch in the shared checkout. A
+detached HEAD is refused before preparing a new creation operation or creating
+a child checkout, with instructions to select a named branch and retry. A
+previously prepared detached creation retains its recorded commit identity and
+cannot create a checkout during startup reconciliation. Ordinary opt-in
+worktree creation still supports detached HEAD. Existing detached run rows are
+preserved; this preflight does not retrofit their Merge destination.
 
 Child Details shows waiting queue position and the holder key, rebasing, re-running
 checks, integrating, integrated with the committed range, paused because the
 base checkout is dirty, failed attempt n of 3 with expandable **Last failure
-output**, and held. The status feed refetches generated reads without a reload.
+output**, and held. The status feed refetches generated reads without a reload. Pipeline events also refresh owning worktree status and checkout lists so retained integrated checkouts update while Details or the Changes switcher is open.
 Both this surface and the root Merge queue are absent in Pocock.
 
 Merge recovery uses an injectable clock, a renewed 120-second lease and a
@@ -64,6 +87,15 @@ A held Merge retry retains its checkout and starts with a fresh budget.
 
 ## Verifying it
 
+`ticketry-workspace-runtime/tests/detached_run_base.rs` exercises real Git
+through public creation and integration services: detached creation has no
+checkout, ref, status or journal effects, then an explicit named-branch retry
+reaches Merge without advancing an unrelated branch. Run
+`cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-workspace-runtime --features ticketry-edition/edition-core --test detached_run_base --test detached_prepared_run_base`.
+The second regression reconciles a recorded detached creation after the shared
+checkout switches branches, proving refusal with the original intent preserved.
+This runtime regression does not establish browser launch-error rendering.
+
 `ticketry-agent-execution/tests/it/post_integration_handoff.rs` covers an
 integrated child entering Review in the shared checkout with sibling work and
 authoritative Agent Run working-directory readback, plus a Review pipeline
@@ -71,7 +103,20 @@ replacing a live agent in the integrated checkout. Run
 `RUST_MIN_STACK=16777216 CARGO_INCREMENTAL=0 cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-agent-execution --features ticketry-edition/edition-core --test it post_integration_handoff`. The debug pipeline regression requires a 16 MiB worker stack.
 This runtime regression does not establish native rendering or browser delivery.
 
+`ticketry-agent-execution/tests/it/post_integration_success_recovery.rs` exercises
+real workflow transitions and Git integration through the public pipeline and
+cleanup services. It covers success-edge repair after checkout removal and
+retention of completed evidence. `stage_pipeline_restart.rs` covers a fresh
+authored pipeline in the shared checkout after an integrated success hold.
+Run `RUST_MIN_STACK=16777216 CARGO_INCREMENTAL=0 cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-agent-execution --features ticketry-edition/edition-core --test it`.
+These runtime cases do not establish native provider execution.
+
 Merge recovery is exercised through the public service in `ticketry-agent-execution/tests/it/stage_pipeline_{recovery,startup,base,orphan,cleanup,lifecycle,schema_upgrade}.rs`: injected-clock leases and hold ceilings, composition restart, applied-effect adoption, dirty-base interruption, lifecycle races, cleanup failure and schema upgrades. Run `CARGO_INCREMENTAL=0 cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-agent-execution --features ticketry-edition/edition-core --test it stage_pipeline`. These runtime tests do not establish browser or native provider acceptance.
+
+`stage_pipeline_base.rs` also drives three real base commits through the public
+pipeline service, checking moved-base failure output, numbered retries, released
+Merge turns, and Held exhaustion with the checkout retained. Run
+`RUST_MIN_STACK=16777216 CARGO_INCREMENTAL=0 cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-agent-execution --features ticketry-edition/edition-core --test it stage_pipeline_base`.
 
 `studio/src/test/overhaulPipelineMergeNoteAcceptance.test.tsx` mounts the production launch
 configuration and checks both edition branches and absence of writes. The
@@ -84,6 +129,8 @@ configuration editor.
 controlled generated pipeline reads and SSE status frames, then checks the
 integrated range after reload. It verifies rendering and status convergence;
 it does not launch a real Git Merge.
+
+The core `@case-run-worktree-details-switcher` in [Worktrees and changes](worktrees-and-changes.md) completes real agent and Merge steps through a disposable provider’s authenticated MCP bridge and checks the already-open checkout switcher updates to **Integrated · cleanup pending** while a live provider retains the checkout. Its public status and list reads verify the retained lifecycle state.
 
 The desktop subtree harness adds core `parallel` and
 `parallel-merge-held` (CODING-2830), driving real stub agents and Git through

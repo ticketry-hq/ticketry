@@ -42,10 +42,11 @@ impl MergePreparationService {
     ) -> Result<MergePreparationResult, MergePreparationError> {
         command::validate_operation(operation_id)?;
         let database = self.changes.status().work_items();
-        let owner = status::owner::resolve(database, task_id)
+        let owner = status::owner::resolve_mutation(database, task_id)
             .await
             .map_err(super::super::WorktreeChangesError::from)?;
         let row = worktree::Entity::find()
+            .filter(crate::worktree::edition_policy::visible_rows())
             .filter(worktree::Column::TaskId.eq(owner.top_level_row_id()))
             .one(database)
             .await?
@@ -64,6 +65,7 @@ impl MergePreparationService {
             .await?;
 
         let row = worktree::Entity::find_by_id(&row.id)
+            .filter(crate::worktree::edition_policy::visible_rows())
             .one(database)
             .await?
             .filter(|current| matches!(current.status.as_str(), "active" | "conflict"))

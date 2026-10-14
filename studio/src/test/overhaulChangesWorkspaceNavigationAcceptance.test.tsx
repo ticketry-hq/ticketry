@@ -540,7 +540,7 @@ describe("overhaul acceptance - independent Changes workspace navigation", () =>
       children: <Harness />,
       graphQlExecute: async (document, variables) => {
         if (documentOperationName(document) === "CurrentWorktrees") {
-          expect(variables).toEqual({ moduleId: "module-1" });
+          expect(variables).toEqual({ moduleId: "module-1", editionFilter: {} });
           return {
             worktrees: { __typename: "WorktreesConnection", nodes: rows },
           } as never;

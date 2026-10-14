@@ -55,7 +55,7 @@ pub async fn derive(
     git: &GitPort,
     requested_task_id: &str,
 ) -> Result<PlanResolution, WorktreeCreateError> {
-    let owner = owner::resolve(work_items, requested_task_id).await?;
+    let owner = owner::resolve_mutation(work_items, requested_task_id).await?;
     let repository = match repository::resolve(work_items, git, owner.module_id.as_deref()).await? {
         RepositoryResolution::Repository(repository) => repository,
         RepositoryResolution::NoRepository(reason) => {

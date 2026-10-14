@@ -57,6 +57,38 @@ pub async fn resolve_launch(
     resolve_with_policy(database, requested_task_id, true).await
 }
 
+/// A mutation must never reinterpret a retained Core checkout as permission
+/// to modify an ordinary ancestor checkout in Pocock.
+pub(crate) async fn resolve_mutation(
+    database: &impl ConnectionTrait,
+    requested_task_id: &str,
+) -> Result<WorktreeOwner, WorktreeStatusError> {
+    if !crate::worktree::edition_policy::run_worktrees_enabled() {
+        let mut current = active_issue(database, requested_task_id).await?;
+        for _ in 0..MAX_ANCESTRY_HOPS {
+            let Some(row) = current else { break };
+            if row.r#type == "module" {
+                break;
+            }
+            if let Some(indexed) = worktree::Entity::find()
+                .filter(worktree::Column::TaskId.eq(&row.id))
+                .one(database)
+                .await?
+            {
+                if indexed.ephemeral {
+                    return Err(WorktreeStatusError::work_item_invalid(
+                        "This run worktree is preserved for the Core edition.",
+                    ));
+                }
+                break;
+            }
+            let Some(parent) = row.parent_id else { break };
+            current = active_issue(database, &parent).await?;
+        }
+    }
+    resolve(database, requested_task_id).await
+}
+
 async fn resolve_with_policy(
     database: &impl ConnectionTrait,
     requested_task_id: &str,
@@ -80,6 +112,7 @@ async fn resolve_with_policy(
                 .select_only()
                 .column(worktree::Column::Status)
                 .filter(worktree::Column::TaskId.eq(ancestor.id.clone()))
+                .filter(crate::worktree::edition_policy::visible_rows())
                 .into_tuple::<String>()
                 .one(database)
                 .await?;

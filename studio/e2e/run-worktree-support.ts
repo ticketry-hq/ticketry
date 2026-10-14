@@ -17,6 +17,10 @@ export async function prepareRunWorktreeProvider(folder: string) {
   // so teardown can await provider exit without spawning another run.
   await writeFile(join(process.env.TICKETRY_E2E_PROVIDER_DIR!, "agent-control.json"), JSON.stringify({
     mode: "success",
+    signalCalls: [0, 1].map(index => ({
+      signal: `pipeline-${index}`,
+      calls: [{ name: "complete_pipeline_step", arguments: { success: true, summary: `Browser integration step ${index}` } }],
+    })),
     calls: Array.from({ length: 3 }, () => ({ name: "complete_pipeline_step", arguments: { success: false, summary: "Browser fixture teardown" } })),
   }));
   const providerHome = process.env.CODEX_HOME!;
@@ -35,7 +39,7 @@ export async function cleanupRunWorktreeAgents(request: APIRequestContext, proje
     if (!runId) continue;
     const status = await worktreeStatus(request, childId);
     await releaseConversation(runId);
-    if (status.ephemeral && status.path) {
+    if (status.ephemeral && status.path && status.state !== "integrated") {
       await expect.poll(async () => (await graphql(request, WorktreeRunRecoveryDocument, {
         taskId: childId.replaceAll("-", ""), checkoutPath: status.path!,
       })).stagePipelineRuns.nodes[0]?.status, { timeout: 25_000 }).toBe("held");
@@ -48,6 +52,28 @@ export async function cleanupRunWorktreeAgents(request: APIRequestContext, proje
     await graphql(request, WorktreeDiscardDocument, { taskId: childId, operationId: crypto.randomUUID() });
     expect((await worktreeStatus(request, childId)).kind).toBe("none");
     if (status.path) expect(await exists(status.path)).toBe(false);
+  }
+}
+
+/** Complete real pipeline steps through the launched provider's credentialed bridge.
+ * Keeping its PTY live deliberately prevents integrated-checkout cleanup. */
+export async function integrateRunWorktree(request: APIRequestContext, projectId: string, taskId: string) {
+  const holding = (await agentStatus(request, projectId)).agent_run_holdings.find(row => row.task_id === taskId)!;
+  const root = process.env.TICKETRY_E2E_PROVIDER_DIR!;
+  const status = await worktreeStatus(request, taskId);
+  for (const index of [0, 1]) {
+    await writeFile(join(root, `${holding.agent_run_id}.pipeline-${index}`), "complete");
+    await expect.poll(async () => {
+      const log = await readFile(join(root, `${holding.agent_run_id}.calls.log`), "utf8").catch(() => "");
+      return log.trim().split("\n").filter(Boolean).length;
+    }, { timeout: 25_000 }).toBe(index + 1);
+    const calls = (await readFile(join(root, `${holding.agent_run_id}.calls.log`), "utf8")).trim().split("\n").map(line => JSON.parse(line));
+    expect(calls[index].response.result.structuredContent.ok).toBe(true);
+    if (index === 0) {
+      await expect.poll(async () => (await graphql(request, WorktreeRunRecoveryDocument, {
+        taskId: taskId.replaceAll("-", ""), checkoutPath: status.path!,
+      })).stagePipelineRuns.nodes[0]?.currentStepIndex).toBe(1);
+    }
   }
 }
 

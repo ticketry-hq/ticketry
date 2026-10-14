@@ -1,4 +1,4 @@
-//! Owner-caused base conditions preserve the queue position and failure budget.
+//! Dirty or busy bases preserve the budget; moved tips fail the Merge attempt.
 use super::{records, service::StagePipelineService, turns};
 use sea_orm::EntityTrait;
 use ticketry_entities::{
@@ -61,11 +61,6 @@ impl StagePipelineService {
         {
             return self
                 .suspend_merge_effect(run, row, &error.to_string())
-                .await;
-        }
-        if error.code_str() == "run_worktree_base_advanced" {
-            return self
-                .requeue_interrupted(run, row, &error.to_string(), false)
                 .await;
         }
         if matches!(

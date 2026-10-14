@@ -18,6 +18,7 @@ mod stage_pipeline_merge;
 mod stage_pipeline_schema_upgrade;
 
 mod stage_pipeline_recovery;
+mod stage_pipeline_restart;
 
 mod integrated_cleanup_reconciliation;
 
@@ -28,3 +29,5 @@ mod stage_pipeline_orphan;
 mod stage_pipeline_cleanup;
 
 mod stage_pipeline_lifecycle;
+
+mod post_integration_success_recovery;

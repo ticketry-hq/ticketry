@@ -120,6 +120,7 @@ impl Fixture {
 }
 #[tokio::test]
 async fn removes_integrated_run_checkout_branch_and_record() {
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) { return; }
     let fixture = Fixture::new().await;
     fixture.integrated().await;
     assert_eq!(fixture.discard().sweep_integrated().await.unwrap(), 1);
@@ -135,6 +136,7 @@ async fn removes_integrated_run_checkout_branch_and_record() {
 
 #[tokio::test]
 async fn keeps_work_after_integration() {
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) { return; }
     let fixture = Fixture::new().await;
     fixture.integrated().await;
     std::fs::write(fixture.child.join("uncommitted"), "owner work").unwrap();
@@ -148,6 +150,7 @@ async fn keeps_work_after_integration() {
 
 #[tokio::test]
 async fn live_run_and_terminal_defer_cleanup_until_they_end() {
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) { return; }
     let fixture = Fixture::new().await;
     fixture.integrated().await;
     let cwd = fixture.child.join("subdirectory");
@@ -174,6 +177,7 @@ async fn live_run_and_terminal_defer_cleanup_until_they_end() {
 
 #[tokio::test]
 async fn manual_worktrees_and_unknown_integration_evidence_are_retained() {
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) { return; }
     let fixture = Fixture::new().await;
     fixture.integrated().await;
     fixture.database.execute_unprepared("UPDATE worktrees SET ephemeral=0,pull_request_url='https://github.com/fixture/project/pull/1'").await.unwrap();
@@ -211,6 +215,7 @@ impl Fixture {
 
 #[tokio::test]
 async fn partial_removal_converges_through_the_journal_on_restart() {
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) { return; }
     for branch_removed in [false, true] {
         let fixture = Fixture::new().await;
         fixture.integrated().await;
@@ -242,6 +247,7 @@ async fn partial_removal_converges_through_the_journal_on_restart() {
 
 #[tokio::test]
 async fn journal_recovery_preserves_new_work_after_preparation() {
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) { return; }
     let fixture = Fixture::new().await;
     fixture.integrated().await;
     fixture.prepare_automatic_removal().await;
@@ -257,6 +263,7 @@ async fn journal_recovery_preserves_new_work_after_preparation() {
 
 #[tokio::test]
 async fn cleanup_keeps_remote_branch() {
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) { return; }
     let fixture = Fixture::new().await;
     fixture.integrated().await;
     let remote = fixture._directory.path().join("remote.git");
@@ -274,6 +281,7 @@ async fn cleanup_keeps_remote_branch() {
 
 #[tokio::test]
 async fn recovery_preserves_a_branch_advanced_after_checkout_removal() {
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) { return; }
     let fixture = Fixture::new().await;
     fixture.integrated().await;
     fixture.prepare_automatic_removal().await;
@@ -297,6 +305,7 @@ async fn recovery_preserves_a_branch_advanced_after_checkout_removal() {
 
 #[tokio::test]
 async fn automatic_cleanup_preserves_pipeline_lifecycle_and_merge_history() {
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) { return; }
     for lifecycle in ["running", "held"] {
         let fixture = Fixture::new().await;
         fixture.integrated().await;

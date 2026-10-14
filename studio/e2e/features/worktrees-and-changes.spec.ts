@@ -7,7 +7,7 @@ import { ModuleVersionControlDocument } from "../../src/features/agents/worktree
 import { CurrentWorktreesDocument } from "../../src/features/agents/worktrees/generated/currentWorktrees.documents";
 import { getWorkspace, graphql, openWorkItem, type ModuleRow, type WorkItemRow } from "../support";
 import { ensureCampaignWorkflow } from "../graph-campaign-workflow-support";
-import { runWorktreeFixture } from "../run-worktree-support";
+import { integrateRunWorktree, runWorktreeFixture } from "../run-worktree-support";
 import {
   checkoutOption,
   commitFile,
@@ -131,10 +131,39 @@ featureSuite("worktrees-and-changes", () => {
       const options = workspace.getByRole("listbox", { name: "Current worktree checkouts" });
       const option = checkoutOption(options, campaign.child);
       await expect(option).toContainText("Run");
-      const listed = (await graphql(request, CurrentWorktreesDocument, { moduleId: campaign.module.id.replaceAll("-", "") })).worktrees.nodes;
+      const listed = (await graphql(request, CurrentWorktreesDocument, { moduleId: campaign.module.id.replaceAll("-", ""), editionFilter: {} })).worktrees.nodes;
       const row = listed.find(worktree => worktree.issue?.sequenceId === campaign.child.sequence_id)!;
       expect(row).toBeTruthy();
       await expect(option).toContainText(`${row.project!.slug}-${campaign.child.sequence_id}`);
+      await expect(option).not.toContainText("Integrated");
+      await commitFile(status.path!, "integrated-child.txt", "Real retained child integration\n", "Browser retained integration");
+      await integrateRunWorktree(request, fixture.projectId, campaign.child.id);
+      // The listbox stays mounted throughout the real pipeline event. The live
+      // provider retains this checkout, so deletion cannot mask stale holdings.
+      await expect(option).toContainText("Integrated · cleanup pending");
+      expect((await worktreeStatus(request, campaign.child.id)).state).toBe("integrated");
+      expect(await exists(status.path!)).toBe(true);
+      const integratedRows = (await graphql(request, CurrentWorktreesDocument, { moduleId: campaign.module.id.replaceAll("-", ""), editionFilter: {} })).worktrees.nodes;
+      expect(integratedRows.find(worktree => worktree.id === row.id)?.status).toBe("integrated");
+      const integratedTip = (await git(status.path!, "rev-parse", "HEAD")).trim();
+      // Real filesystem changes must refresh the already-open switcher. Its
+      // integrated identity remains unchanged throughout these transitions.
+      await writeFile(join(status.path!, "post-integration.txt"), "Retained checkout work\n");
+      await expect(option).toContainText("Work after integration");
+      await expect(option).not.toContainText("cleanup pending");
+      expect(await worktreeStatus(request, campaign.child.id)).toMatchObject({
+        state: "integrated", dirty: true, reason: "Work after integration",
+      });
+      await rm(join(status.path!, "post-integration.txt"));
+      await expect(option).toContainText("Integrated · cleanup pending");
+
+      await commitFile(status.path!, "post-integration.txt", "Committed retained checkout work\n", "Browser work after integrated tip");
+      expect((await git(status.path!, "rev-list", "--count", `${integratedTip}..HEAD`)).trim()).toBe("1");
+      await expect(option).toContainText("Work after integration");
+      await expect(option).not.toContainText("cleanup pending");
+      expect(await worktreeStatus(request, campaign.child.id)).toMatchObject({
+        state: "integrated", clean: true, reason: "Work after integration",
+      });
       await option.click();
       await expect(workspace.getByTestId("task-worktree-changes")).toBeVisible();
 
@@ -143,6 +172,8 @@ featureSuite("worktrees-and-changes", () => {
       await openWorkItem(page, "Recognisable parallel campaign");
       await page.getByTestId("child-issues").getByRole("button", { name: new RegExp(campaign.child.name) }).click();
       await expect(block).toContainText("Parallel run worktree");
+      await block.getByRole("button", { name: "Show worktree details" }).click();
+      await expect(details).toContainText("Work after integration");
       expect((await worktreeStatus(request, campaign.child.id)).path).toBe(status.path);
     } catch (error) {
       assertionError = error;
@@ -258,6 +289,8 @@ featureSuite("worktrees-and-changes", () => {
     await expect(worktree).toContainText("↑1");
     await worktree.getByRole("button", { name: "Show worktree details" }).click();
     await expect(worktree.getByTestId("worktree-details")).toContainText("Clean");
+    await selectState(page, "Implement");
+    // Re-selecting the current state must also work after Pocock's real edge.
     await selectState(page, "Implement");
     // An already-open menu must still transition rather than mistake its option
     // for the selected trigger.
@@ -834,8 +867,9 @@ featureSuite("worktrees-and-changes", () => {
     await expect(trigger).toContainText("Module checkout");
     await expect(workspace.getByTestId("module-version-control")).toBeVisible();
 
-    const listed = (await graphql(request, CurrentWorktreesDocument, { moduleId: changesModule.id.replaceAll("-", "") })).worktrees.nodes;
+    const listed = (await graphql(request, CurrentWorktreesDocument, { moduleId: changesModule.id.replaceAll("-", ""), editionFilter: process.env.TICKETRY_EDITION === "core" ? {} : { ephemeral: { eq: false } } })).worktrees.nodes;
     expect(listed.map((node) => node.issue?.name).sort()).toEqual([names.clean, names.review].sort());
+    expect(listed.every((node) => !node.ephemeral)).toBe(true);
     await page.reload();
     await openModuleTab(page, names.changesModule);
     await openChanges(page);

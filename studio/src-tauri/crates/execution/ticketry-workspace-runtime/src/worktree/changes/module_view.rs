@@ -68,7 +68,8 @@ pub struct CurrentWorktreeView {
 pub struct ModuleVersionControlView {
     pub module_id: String,
     pub checkout: ModuleCheckoutChangesView,
-    /// The module checkout is always first, followed by active task worktrees.
+    /// The module checkout is always first, followed by current task worktrees,
+    /// including retained integrated checkouts.
     pub worktrees: Vec<CurrentWorktreeView>,
     pub worktrees_truncated: bool,
 }

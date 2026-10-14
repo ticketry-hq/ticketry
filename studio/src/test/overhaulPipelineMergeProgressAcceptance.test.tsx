@@ -26,9 +26,12 @@ it("[overhaul-914] shows checkout verification before checks rerun", async () =>
 });
 
 it("[overhaul-913] preserves the integrated range while the pipeline is held", async () => {
-  mountProgress("integrated", { status: "succeeded", pipelineStatus: "held", range: "abc123..def456" });
+  const reason = "success_transition_refused: Configure a pipeline success state and retry.";
+  mountProgress("integrated", { status: "passed", pipelineStatus: "held", range: "abc123..def456", currentStepIndex: 2, heldReason: reason });
   expect(await screen.findByText("held")).toBeInTheDocument();
   expect(screen.getByText("integrated · abc123..def456")).toBeInTheDocument();
+  expect(screen.getByText(reason)).toBeInTheDocument();
+  expect(screen.queryByText("Last failure output")).not.toBeInTheDocument();
 });
 
 it("[overhaul-912] lets the owner expand the last failed attempt's output", async () => {
@@ -62,13 +65,13 @@ it("[overhaul-908] displays the child's checking phase", async () => {
 });
 
 function mountProgress(phase: string | null, options: {
-  status?: string; pipelineStatus?: string; output?: string; range?: string; attemptNumber?: number;
+  status?: string; pipelineStatus?: string; output?: string; range?: string; attemptNumber?: number; currentStepIndex?: number; heldReason?: string;
 } = {}) {
   const time = "2026-10-13T00:00:00Z";
   const runs = ["holder", "child"].map((id) => ({
     __typename: "StagePipelineRuns", id: `run-${id}`, issueId: id,
     status: id === "child" ? options.pipelineStatus ?? "running" : "running",
-    currentStepIndex: 1, heldReason: null, createdAt: time, updatedAt: time,
+    currentStepIndex: id === "child" ? options.currentStepIndex ?? 1 : 1, heldReason: id === "child" ? options.heldReason ?? null : null, createdAt: time, updatedAt: time,
   }));
   const attempts = ["holder", "child"].map((id) => ({
     __typename: "StagePipelineStepAttempts", id: `attempt-${id}`, pipelineRunId: `run-${id}`,

@@ -134,11 +134,12 @@ impl StagePipelineService {
                 return Err("pipeline checkout does not match owned run worktree".into());
             }
         }
-        if held
-            .as_ref()
-            .is_some_and(|previous| previous.checkout_path != checkout_path)
-        {
-            return Err("pipeline checkout does not match retained run worktree".into());
+        if let Some(previous) = &held {
+            if previous.checkout_path != checkout_path
+                && !self.success_transition_pending(previous).await?
+            {
+                return Err("pipeline checkout does not match retained run worktree".into());
+            }
         }
         let pending = run::ActiveModel {
             id: Set(records::id()),

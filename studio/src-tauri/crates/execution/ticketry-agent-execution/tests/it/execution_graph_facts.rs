@@ -116,7 +116,7 @@ async fn scheduling_reads_external_blockers_liveness_and_claims_independently() 
 }
 
 #[tokio::test]
-async fn unintegrated_run_worktrees_hold_completed_children_and_external_blockers() {
+async fn edition_controls_run_worktree_dependency_gates() {
     let database = fixture().await;
     seed_graph(&database).await;
     database
@@ -135,19 +135,22 @@ async fn unintegrated_run_worktrees_hold_completed_children_and_external_blocker
         .iter()
         .find(|facts| facts.child.id == "child-a")
         .unwrap();
-    assert!(
-        !first.child.is_satisfied(),
-        "completed run-worktree owner must hold its frontier"
+    let core = ticketry_edition::EDITION == ticketry_edition::Edition::Core;
+    assert_eq!(
+        first.child.is_satisfied(),
+        !core,
+        "completed owner integration gate"
     );
-    assert!(
-        !first.blockers[0].is_satisfied(),
-        "completed external blocker still needs integration"
+    assert_eq!(
+        first.blockers[0].is_satisfied(),
+        !core,
+        "completed external blocker integration gate"
     );
     let blocked = facts
         .iter()
         .find(|facts| facts.child.id == "child-b")
         .unwrap();
-    assert!(!blocked.blockers[0].is_satisfied());
+    assert_eq!(blocked.blockers[0].is_satisfied(), !core);
 
     for (state, archived, status) in [
         ("done", false, "conflict"),
@@ -169,8 +172,9 @@ async fn unintegrated_run_worktrees_hold_completed_children_and_external_blocker
             .iter()
             .find(|facts| facts.child.id == "child-a")
             .unwrap();
-        assert!(
-            !first.blockers[0].is_satisfied(),
+        assert_eq!(
+            first.blockers[0].is_satisfied(),
+            !core,
             "{state}/{archived}/{status}"
         );
     }
@@ -211,7 +215,7 @@ async fn unintegrated_run_worktrees_hold_completed_children_and_external_blocker
 }
 
 #[tokio::test]
-async fn archived_run_owners_remain_scheduling_facts_until_integrated() {
+async fn edition_controls_archived_run_owner_scheduling_visibility() {
     let database = fixture().await;
     seed_graph(&database).await;
     database.execute_unprepared(
@@ -222,10 +226,17 @@ async fn archived_run_owners_remain_scheduling_facts_until_integrated() {
         .unwrap();
     let archived = facts
         .iter()
-        .find(|facts| facts.child.id == "archived-child")
-        .expect("archived run owner must still hold the serial frontier");
-    assert!(archived.child.is_archived);
-    assert!(!archived.child.is_satisfied());
+        .find(|facts| facts.child.id == "archived-child");
+    if ticketry_edition::EDITION == ticketry_edition::Edition::Core {
+        let archived = archived.expect("core retains pending archived run owner");
+        assert!(archived.child.is_archived);
+        assert!(!archived.child.is_satisfied());
+    } else {
+        assert!(
+            archived.is_none(),
+            "Pocock ignores archived core run owners"
+        );
+    }
     let graph = dependency_graph(&database, ROOT, &GraphAccess::project(PROJECT))
         .await
         .unwrap();

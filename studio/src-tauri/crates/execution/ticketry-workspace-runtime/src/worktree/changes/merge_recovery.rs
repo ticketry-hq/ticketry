@@ -15,7 +15,7 @@ impl WorktreeChangesService {
         &self,
         task_id: &str,
     ) -> Result<Option<WorktreeMergeResult>, WorktreeChangesError> {
-        let owner = status::owner::resolve(self.status().work_items(), task_id).await?;
+        let owner = status::owner::resolve_mutation(self.status().work_items(), task_id).await?;
         let Some(operation) = WorkspaceOperationJournal::new(self.status().work_items().clone())
             .find_latest_conflicted(
                 WorkspaceOperationKind::WorktreeMerge,
@@ -235,7 +235,7 @@ impl WorktreeChangesService {
         task_id: &str,
         operation_id: &str,
     ) -> Result<(MergeIntent, Option<WorktreeMergeResult>), WorktreeChangesError> {
-        let owner = status::owner::resolve(self.status().work_items(), task_id).await?;
+        let owner = status::owner::resolve_mutation(self.status().work_items(), task_id).await?;
         let operation = WorkspaceOperationJournal::new(self.status().work_items().clone())
             .find(operation_id)
             .await

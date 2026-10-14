@@ -83,7 +83,7 @@ impl WorktreeDiscardService {
     ) -> Result<WorktreeDiscardResult, WorktreeDiscardError> {
         // Ownership is derived, never submitted: a child discards the parent's
         // shared checkout, and a module is refused before anything else runs.
-        let owner = owner::resolve(self.executor.work_items(), task_id).await?;
+        let owner = owner::resolve_mutation(self.executor.work_items(), task_id).await?;
 
         let Some(row) = worktree::Entity::find()
             .filter(worktree::Column::TaskId.eq(owner.top_level_row_id()))
@@ -109,7 +109,7 @@ impl WorktreeDiscardService {
         if !confirmed {
             return Err(WorktreeDiscardError::cleanup_confirmation_required());
         }
-        let owner = owner::resolve(self.executor.work_items(), task_id).await?;
+        let owner = owner::resolve_mutation(self.executor.work_items(), task_id).await?;
         if let Some(operation) = self.executor.journal().find(operation_id).await? {
             let existing = operation
                 .intent_payload()

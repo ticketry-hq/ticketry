@@ -8,6 +8,9 @@ use ticketry_work_management::StagePipelineStepKind;
 
 impl StagePipelineService {
     pub async fn advance(&self, run_id: &str) -> Result<run::Model, String> {
+        if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+            return Err("edition_feature_unavailable".into());
+        }
         let _guard = lock(run_id).await;
         self.advance_locked(run_id).await
     }
@@ -29,19 +32,7 @@ impl StagePipelineService {
                 if self.get(run_id).await?.status != "running" {
                     return self.get(run_id).await;
                 }
-                match self
-                    .agent
-                    .success(&decision, &pipeline.success_state_id)
-                    .await
-                {
-                    Ok(()) => run.status = "succeeded".into(),
-                    Err(error) => {
-                        run.status = "held".into();
-                        run.current_step_index = (pipeline.steps.len() - 1) as i32;
-                        run.held_reason = Some(format!("success_transition_refused: {error}"));
-                    }
-                }
-                return records::save_run(&self.database, run).await;
+                return self.finish_success(run).await;
             };
             let previous = records::current(&self.database, &run).await?;
             let mut row = match previous {
@@ -183,6 +174,9 @@ impl StagePipelineService {
         success: bool,
         summary: Option<String>,
     ) -> Result<run::Model, String> {
+        if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+            return Err("edition_feature_unavailable".into());
+        }
         let candidate = run::Entity::find()
             .filter(run::Column::AgentRunId.eq(agent_run_id))
             .filter(run::Column::Status.eq("running"))

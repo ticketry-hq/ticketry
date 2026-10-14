@@ -227,3 +227,71 @@ async fn recompose_acquired_turn_before_phase_save_releases_pending_holder() {
         && r["requestedAt"] == requested
         && r["attemptNumber"] == 1));
 }
+
+#[tokio::test]
+async fn pocock_public_pipeline_commands_preserve_retained_core_run() {
+    use sea_orm::{EntityTrait, Set};
+    use ticketry_entities::{stage_pipeline_run as run, stage_pipeline_step_attempt as attempt};
+    if ticketry_edition::EDITION == ticketry_edition::Edition::Core {
+        return;
+    }
+    let f = Fixture::new().await;
+    let child = f.child("retained", "module").await;
+    let decision = f.decision("retained", "module");
+    run::Entity::insert(run::ActiveModel {
+        id: Set("retained-pipeline".into()),
+        decision_id: Set(decision.decision_id.clone()),
+        issue_id: Set("retained".into()),
+        issue_type_id: Set("type".into()),
+        state_id: Set("implement".into()),
+        workflow_revision: Set(1),
+        agent_run_id: Set(Some("agent-retained".into())),
+        worktree_id: Set(Some("tree-retained".into())),
+        checkout_path: Set(child.to_string_lossy().into_owned()),
+        launch_configuration: Set(serde_json::to_string(&decision).unwrap()),
+        pipeline_snapshot: Set(serde_json::to_string(decision.pipeline.as_ref().unwrap()).unwrap()),
+        status: Set("running".into()),
+        current_step_index: Set(0),
+        created_at: Set("2026-10-14T00:00:00Z".into()),
+        updated_at: Set("2026-10-14T00:00:00Z".into()),
+        ..Default::default()
+    })
+    .exec(&f.db)
+    .await
+    .unwrap();
+    attempt::Entity::insert(attempt::ActiveModel {
+        id: Set("retained-attempt".into()),
+        pipeline_run_id: Set("retained-pipeline".into()),
+        step_id: Set("build".into()),
+        step_index: Set(0),
+        attempt_number: Set(1),
+        step_kind: Set("agent".into()),
+        purpose: Set("primary".into()),
+        status: Set("running".into()),
+        agent_run_id: Set(Some("agent-retained".into())),
+        created_at: Set("2026-10-14T00:00:00Z".into()),
+        updated_at: Set("2026-10-14T00:00:00Z".into()),
+        ..Default::default()
+    })
+    .exec(&f.db)
+    .await
+    .unwrap();
+    let service = StagePipelineService::with_agent(f.db.clone(), f.agent.clone());
+    let before = service.get("retained-pipeline").await.unwrap();
+    assert_eq!(
+        service.advance(&before.id).await.unwrap_err(),
+        "edition_feature_unavailable"
+    );
+    assert_eq!(
+        service
+            .complete("agent-retained", false, Some("failure".into()))
+            .await
+            .unwrap_err(),
+        "edition_feature_unavailable"
+    );
+    assert_eq!(service.get(&before.id).await.unwrap(), before);
+    assert!(service.reconcile_startup().await.is_empty());
+    assert!(service.reconcile().await.is_empty());
+    assert_eq!(service.get(&before.id).await.unwrap(), before);
+    assert!(child.is_dir());
+}

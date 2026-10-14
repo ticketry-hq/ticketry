@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createBrowserRuntime, initializeStudioRuntime } from "../../../../runtime";
 import { studioApolloClient } from "../../../../shared/apollo/client";
 import { CurrentWorktreesDocument } from "../../worktrees/generated/currentWorktrees.documents";
+import { ModuleVersionControlDocument } from "../../worktrees/generated/moduleVersionControl.documents";
 import { WorktreeRunRecoveryDocument } from "../../worktrees/generated/worktreeRunRecovery.documents";
 import { WorktreeStatusDocument } from "../../worktrees/generated/worktreeStatus.documents";
 import {
@@ -16,6 +17,18 @@ afterEach(() => {
 });
 
 describe("converging worktree holdings through Apollo", () => {
+  it.each(["worktree", "pipeline"])("refreshes active module checkout summaries after a %s change", (source) => {
+    const refetch = vi.spyOn(studioApolloClient(), "refetchQueries").mockResolvedValue([]);
+    const invalidator = createWorktreeInvalidator();
+    if (source === "worktree") invalidator.record("owner-1");
+    else invalidator.recordPipeline("owner-1");
+    invalidator.flush();
+
+    const options = refetch.mock.calls[0][0] as { onQueryUpdated: (query: unknown) => unknown };
+    const reread = vi.fn();
+    options.onQueryUpdated({ queryName: "ModuleVersionControl", variables: { moduleId: "module-1" }, refetch: reread });
+    expect(reread).toHaveBeenCalledOnce();
+  });
   it("refreshes active Merge queue reads when a pipeline changes", () => {
     const refetch = vi.spyOn(studioApolloClient(), "refetchQueries").mockResolvedValue([]);
     const invalidator = createWorktreeInvalidator();
@@ -43,7 +56,7 @@ describe("converging worktree holdings through Apollo", () => {
     }));
   });
 
-  it("refreshes every active worktree status and current-worktrees query through Apollo", async () => {
+  it("refreshes active worktree and module checkout holdings through Apollo on reconnect", async () => {
     const refetch = vi
       .spyOn(studioApolloClient(), "refetchQueries")
       .mockResolvedValue([]);
@@ -51,7 +64,7 @@ describe("converging worktree holdings through Apollo", () => {
     await refreshWorktreeHoldings();
 
     expect(refetch).toHaveBeenCalledWith({
-      include: [WorktreeStatusDocument, CurrentWorktreesDocument, WorktreeRunRecoveryDocument, "ExecutionModuleMergeQueueItems", "ExecutionModuleMergeQueueRuns", "ExecutionModuleMergeQueueAttempts"],
+      include: [WorktreeStatusDocument, CurrentWorktreesDocument, ModuleVersionControlDocument, WorktreeRunRecoveryDocument, "ExecutionModuleMergeQueueItems", "ExecutionModuleMergeQueueRuns", "ExecutionModuleMergeQueueAttempts"],
       updateCache: expect.any(Function),
     });
   });

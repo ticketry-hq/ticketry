@@ -73,6 +73,7 @@ impl WorktreeStatusService {
     ) -> Result<Option<worktree::Model>, WorktreeStatusError> {
         Ok(worktree::Entity::find()
             .filter(worktree::Column::TaskId.eq(owner.top_level_row_id()))
+            .filter(crate::worktree::edition_policy::visible_rows())
             .one(&self.work_items)
             .await?)
     }
@@ -95,6 +96,7 @@ impl WorktreeStatusService {
         )
         .await?;
         let mut work_after_integration = row.status == "integrated" && row.ephemeral && facts.dirty;
+        let mut integration_evidence_unavailable = false;
         if row.status == "integrated" && row.ephemeral && !facts.dirty {
             // Missing evidence must retain the checkout without inventing a
             // post-integration work claim (including legacy fixture schemas).
@@ -107,16 +109,22 @@ impl WorktreeStatusService {
                 let tip = self
                     .git
                     .run(&["rev-parse", "--verify", &reference], &repository)
-                    .await?;
-                work_after_integration = tip.succeeded
-                    && !tip.stdout_truncated
-                    && tip.stdout_valid_utf8
-                    && tip.trimmed_stdout() != expected;
+                    .await;
+                match tip {
+                    Ok(tip) if tip.succeeded && !tip.stdout_truncated && tip.stdout_valid_utf8 => {
+                        work_after_integration = tip.trimmed_stdout() != expected;
+                    }
+                    _ => integration_evidence_unavailable = true,
+                }
+            } else {
+                integration_evidence_unavailable = true;
             }
         }
         let mut view = WorktreeStatusView::worktree(owner, &row, facts);
         if work_after_integration {
             view.reason = Some("Work after integration".into());
+        } else if integration_evidence_unavailable {
+            view.reason = Some("Integration evidence unavailable".into());
         }
         Ok(view)
     }

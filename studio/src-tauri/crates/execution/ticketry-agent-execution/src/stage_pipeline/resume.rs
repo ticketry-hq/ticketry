@@ -1,4 +1,4 @@
-//! Resume with retained checkout identity and immutable evidence from the exhausted budget.
+//! Retry failed steps in their checkout, or only the held final workflow move.
 use super::{
     records,
     service::{lock, StagePipelineService},
@@ -8,8 +8,8 @@ use ticketry_entities::stage_pipeline_run as run;
 use ticketry_work_management::StagePipelineStepKind;
 
 impl StagePipelineService {
-    /// Retry the current held step using a fresh pipeline budget. The previous
-    /// pipeline remains durable evidence; its checkout and snapshot are reused.
+    /// Failed steps receive a fresh budget with retained checkout and snapshot.
+    /// A completed pipeline retries only its state move, keeping passed evidence.
     pub async fn retry(&self, run_id: &str) -> Result<run::Model, String> {
         if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
             return Err("edition_feature_unavailable".into());
@@ -24,6 +24,17 @@ impl StagePipelineService {
             return Err(
                 "pipeline_not_held: Only a held pipeline can retry its current step.".into(),
             );
+        }
+        if self.success_transition_pending(&previous).await? {
+            let mut resumed = previous;
+            resumed.current_step_index = Self::definition(&resumed)?.steps.len() as i32;
+            resumed.status = "running".into();
+            resumed.held_reason = None;
+            let resumed = records::save_run(&self.database, resumed).await?;
+            drop(_run_guard);
+            drop(_issue_guard);
+            drop(_admission_guard);
+            return self.advance(&resumed.id).await;
         }
         if !std::path::Path::new(&previous.checkout_path).is_dir() {
             return Err("checkout_unavailable: The retained run worktree is unavailable.".into());

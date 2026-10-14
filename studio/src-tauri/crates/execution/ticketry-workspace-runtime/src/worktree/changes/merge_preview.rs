@@ -19,6 +19,7 @@ impl WorktreeChangesService {
     ) -> Result<WorktreeMergePreviewView, WorktreeChangesError> {
         let owner = status::owner::resolve(self.status().work_items(), task_id).await?;
         let row = worktree::Entity::find()
+            .filter(crate::worktree::edition_policy::visible_rows())
             .filter(worktree::Column::TaskId.eq(owner.top_level_row_id()))
             .one(self.status().work_items())
             .await?

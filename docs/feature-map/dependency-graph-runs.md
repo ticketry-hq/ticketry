@@ -75,9 +75,11 @@ project; the Plan/Sprints UI is edition-gated (`sprintPlanning`) separately from
   includes deeper descendants. Declared blockers must be satisfied, including
   blockers outside the subtree; the root's own blockers do not gate children.
   Archived, completed-group, cancelled-group and **Review** items satisfy a
-  dependency only when they own no run worktree outside the `integrated` state.
-  An unintegrated run worktree keeps serial frontiers and external blockers
-  waiting even after its owner reaches Review. Candidates sort by stored sequence then ID. Parallel claims all
+  dependency in Core only when they own no run worktree outside the `integrated`
+  state. An unintegrated run worktree keeps Core serial frontiers and external
+  blockers waiting even after its owner reaches Review. Pocock ignores retained
+  Core run-worktree rows when reading scheduling facts, including archived owners;
+  manual worktrees never hold dependency satisfaction. Candidates sort by stored sequence then ID. Parallel claims all
   eligible children; serial selects the first and holds its frontier until the
   child is satisfied and both run and terminal are inactive. An ended,
   unsatisfied child requires a deliberate press. Durable claims prevent
@@ -129,12 +131,23 @@ project; the Plan/Sprints UI is edition-gated (`sprintPlanning`) separately from
   generation, so replay converges on the same checkout. Its branch is
   `wt/CODIN-<sequence>-<slug>` and its checkout is under the worktrees directory
   (including `MUXED_WORKTREES_DIR`) and repository name. The recorded base is the
-  shared checkout's branch and committed HEAD, including detached HEAD.
+  shared checkout's named branch and committed HEAD. Detached shared HEAD is
+  refused before preparing a new creation operation or creating a checkout;
+  select a named branch and start a new run. Previously recorded detached
+  origins and existing run rows are preserved without guessing a branch.
+  Ordinary manual worktree creation still supports detached HEAD.
   Uncommitted base changes are excluded; the press returns `dirty_base_task_ids`
   and Studio reports that run worktrees contain committed changes only.
   Serial, lone parallel children, Run item, Run Now and transition-driven
   launches preserve their existing shared checkout; Pocock never creates run
-  worktrees even when advancing a persisted parallel campaign. Top-level
+  worktrees even when advancing a persisted parallel campaign. Retained Core
+  run-worktree rows do not select Pocock launch paths or hold its dependency
+  frontier, including archived run owners; ordinary manual worktrees retain
+  their existing behavior. Pocock refuses direct pipeline advancement and
+  completion and skips startup/periodic pipeline recovery, preserving Core
+  pipelines for the next Core reopen. Public `scheduling_facts` edition tests
+  and the retained-pipeline service regression cover this policy with SQLite
+  and temporary Git fixtures; they do not establish native rendering. Top-level
   **+ Worktree** remains unchanged. Source: claim-time placement and Worktree
   create service; real-Git coverage in the graph-run harness.
 - `execute_dependency_graph` arms a serial campaign in Pocock and describes
@@ -164,6 +177,8 @@ covers that retention and live status convergence through generated reads.
 ## Verifying it
 
 Merge restart, queue position, attempt budgets, timeout cleanup and retained-worktree resume are covered by the public-service tests under `studio/src-tauri/crates/execution/ticketry-agent-execution/tests/it/`, including `stage_pipeline_recovery.rs`, `stage_pipeline_merge.rs` and `stage_pipeline_lifecycle.rs`. Run `CARGO_INCREMENTAL=0 cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-agent-execution --features ticketry-edition/edition-core --test it stage_pipeline`. Browser graph cases do not simulate an in-flight Git integration crash.
+
+Edition preservation is covered by `execution_graph_facts::edition_controls_run_worktree_dependency_gates`, `execution_graph_facts::edition_controls_archived_run_owner_scheduling_visibility`, and `stage_pipeline_startup::pocock_public_pipeline_commands_preserve_retained_core_run`. The scheduling tests run in both editions; the Pocock pipeline case reopens retained Core records and proves public advance/completion refuse while startup and periodic reconciliation preserve them. These service tests do not establish browser or native execution.
 
 Browser feature cases live in `studio/e2e/features/dependency-graph-runs.spec.ts`;
 only passing runner evidence verifies the cells below.

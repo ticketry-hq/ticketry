@@ -1,7 +1,8 @@
-query CurrentWorktrees($moduleId: String!) {
+query CurrentWorktrees($moduleId: String!, $editionFilter: WorktreesFilterInput!) {
   worktrees(
     filters: {
       moduleId: { eq: $moduleId }
+      and: [$editionFilter]
       or: [
         { status: { is_in: ["active", "conflict"] } }
         { status: { eq: "integrated" }, ephemeral: { eq: true } }

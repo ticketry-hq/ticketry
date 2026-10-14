@@ -95,7 +95,13 @@ impl CreateExecutor {
         &self,
         intent: &CreateIntent,
     ) -> Result<Result<CreatePlan, WorkspaceOperationOutcome>, WorktreeCreateError> {
-        let owner = owner::resolve(&self.work_items, &intent.top_level_row_id).await?;
+        if crate::worktree::edition_policy::protected(intent.ephemeral) {
+            return Err(WorktreeCreateError::new(
+                super::error::WorktreeCreateErrorCode::OperationInvalid,
+                "This run worktree is preserved for the Core edition.",
+            ));
+        }
+        let owner = owner::resolve_mutation(&self.work_items, &intent.top_level_row_id).await?;
         let repository = match repository_resolution::resolve(
             &self.work_items,
             &self.git,
@@ -183,6 +189,14 @@ impl CreateExecutor {
         {
             return Ok(Converged::Existing(row));
         }
+        super::run_base::validate(intent.ephemeral, &intent.base_ref, &intent.base_commit)
+            .map_err(|error| {
+                conflicted(
+                    error.code_str(),
+                    &error.to_string(),
+                    json!({"baseRef": intent.base_ref, "baseCommit": intent.base_commit}),
+                )
+            })?;
         let observation =
             git_effects::observe(self.git(), &plan.repository, &plan.checkout, &plan.branch)
                 .await

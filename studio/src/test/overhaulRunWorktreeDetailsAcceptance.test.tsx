@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { statusStreamFeed } from "../features/agents/status/stream/statusStreamFeed";
+import { WorktreeSwitcher } from "../features/agents/worktrees/changes/WorktreeSwitcher";
 import { WorktreeBlock } from "../features/agents/worktrees";
 import { createDesktopRuntime } from "../runtime/desktopRuntime";
 import { initializeStudioRuntime } from "../runtime";
@@ -16,15 +17,32 @@ const status = {
   state: "active", clean: true, dirty: false, ahead: 2, behind: 1,
   conflict: false, checkout_present: true, ephemeral: true, reason: null,
 };
-async function mount(overrides = {}, heldReason: string | null = null, live: boolean | string = false, pipelineStatus = "held", stepKind = "merge") {
+async function mount(overrides = {}, heldReason: string | null = null, live: boolean | string = false, pipelineStatus = "held", stepKind = "merge", showSwitcher = false) {
   const requests: string[] = [];
+  const checkout = { ...status, ...overrides };
   const pipeline = { reason: heldReason, status: pipelineStatus };
   initializeStudioRuntime(await createDesktopRuntime({
     invoke: vi.fn().mockResolvedValue({ status: "already_trusted", approval: null, serviceHealth: { state: "ready", service: "backend", message: null, logPointer: null }, initialNotices: [] }),
     createGraphQlProxy: () => ({ graphql_execute: async (json: string) => {
       const { operationName } = JSON.parse(json);
       requests.push(operationName);
-      if (operationName === "WorktreeStatus") return JSON.stringify({ data: { worktree_status: { ...status, ...overrides } } });
+      if (operationName === "WorktreeStatus") return JSON.stringify({ data: { worktree_status: { ...checkout } } });
+      if (operationName === "CurrentWorktrees") return JSON.stringify({ data: { worktrees: { __typename: "WorktreesConnection", nodes: [
+        { __typename: "Worktrees", id: "retained-run", taskId, branch: checkout.branch, ephemeral: true, status: checkout.state,
+          issue: { __typename: "WorktrackerIssue", id: taskId, name: "Parallel child", sequenceId: 850 },
+          project: { __typename: "WorktrackerProject", id: "recovery-project", slug: "CODING" } },
+      ] } } });
+      if (operationName === "ModuleVersionControl") return JSON.stringify({ data: { module_version_control: {
+        __typename: "ModuleVersionControlView", module_id: "module", worktrees_truncated: false,
+        checkout: { __typename: "ModuleCheckoutChangesView", available: true, reason: null,
+          branch: "main", default_branch: "main", committed_count: 0, pull_request_creation_eligible: false,
+          baseline: "main", baseline_kind: "upstream", clean: true, dirty: false, unpushed_count: 0,
+          truncated: false, files: [], insertions: 0, deletions: 0 },
+        worktrees: [{ __typename: "CurrentWorktreeView", kind: "task", task_id: taskId,
+          task_key: "CODING-850", task_name: "Parallel child", branch: checkout.branch,
+          available: true, clean: checkout.clean, dirty: checkout.dirty,
+          unpushed_count: checkout.ahead, pull_request_state: "none", reason: checkout.reason }],
+      } } });
       if (operationName === "WorktreeRunRecovery") return JSON.stringify({ data: { stagePipelineRuns: { __typename: "StagePipelineRunsConnection", nodes: pipeline.reason ? [{ __typename: "StagePipelineRuns", id: "held", status: pipeline.status, heldReason: pipeline.reason, currentStepIndex: 0, pipelineSnapshot: JSON.stringify({ steps: [{ kind: stepKind }] }) }] : [] } } });
       if (operationName === "WorktreeDiscard") return JSON.stringify({ data: { worktree_discard: { removed: true, reason: "", status: { ...status, kind: "none", ephemeral: false } } } });
       throw new Error(`Unexpected ${operationName}`);
@@ -35,10 +53,13 @@ async function mount(overrides = {}, heldReason: string | null = null, live: boo
     replaceAgentStatusSnapshot("project", [{ agent_run_id: "live", task_id: typeof live === "string" ? live : taskId.replace(/-/g, ""), module_id: "module", scope: "task", state: "working", updated_at: "2026-10-13T00:00:00Z" }], []);
   }
   const changes = vi.fn();
-  render(<WorktreeBlock taskId={taskId} onViewChanges={changes} />);
+  render(<>
+    <WorktreeBlock taskId={taskId} onViewChanges={changes} />
+    {showSwitcher && <WorktreeSwitcher moduleId="module" selectedTaskId={taskId} onOpenModule={() => undefined} onOpenTask={changes} />}
+  </>);
   await screen.findByRole("button", { name: "Show worktree details" });
   fireEvent.click(screen.getByRole("button", { name: "Show worktree details" }));
-  return { requests, changes, pipeline };
+  return { requests, changes, pipeline, checkout };
 }
 beforeEach(() => { edition.core = true; statusStreamFeed.resetCursors("recovery-project"); });
 afterEach(() => { statusStreamFeed.stop(); });
@@ -52,10 +73,12 @@ describe("run worktree Details acceptance", () => {
     expect(screen.getByText("Removed after its Merge step integrates")).toBeTruthy();
     expect(screen.queryByText("Completion keeps the worktree")).toBeNull();
   });
-  it("[overhaul-897] retains integrated checkouts with cleanup and subsequent-work copy", async () => {
-    await mount({ state: "integrated" });
-    expect(screen.getByText("Integrated · cleanup pending")).toBeTruthy();
-  });
+  it.each([null, "Work after integration", "Integration evidence unavailable"])(
+    "[overhaul-897] retains integrated checkouts with authoritative retention copy: %s", async (reason) => {
+      await mount({ state: "integrated", reason });
+      expect(screen.getByText(reason ?? "Integrated · cleanup pending")).toBeTruthy();
+      if (reason) expect(screen.queryByText("Integrated · cleanup pending")).toBeNull();
+    });
   it.each([taskId, taskId.replace(/-/g, "")])("[overhaul-898] disables discard while owner %s has a live run", async (liveTaskId) => {
     const { requests } = await mount({}, null, liveTaskId);
     expect(screen.getByRole("button", { name: "Discard" })).toBeDisabled();
@@ -112,6 +135,58 @@ describe("run worktree Details acceptance", () => {
     expect(screen.getByText("Shared with its parent work item")).toBeTruthy();
     expect(screen.queryByText("Held at Merge")).toBeNull();
     expect(screen.queryByRole("button", { name: "Discard" })).toBeNull();
+  });
+  it("[overhaul-921] refreshes already-open Details and Changes after Merge retains an integrated checkout", async () => {
+    const { checkout, requests } = await mount({}, null, false, "running", "merge", true);
+    fireEvent.click(screen.getByRole("button", { name: "Choose checkout" }));
+    const option = await screen.findByRole("option", { name: "Open CODING-850 Parallel child Changes" });
+    const details = screen.getByTestId("worktree-details");
+    expect(within(details).getByText("/runs/child")).toBeInTheDocument();
+    expect(within(option).queryByText("Integrated · cleanup pending")).toBeNull();
+    expect(within(details).queryByText("Integrated · cleanup pending")).toBeNull();
+
+    let deliver: ((event: string) => void) | undefined;
+    statusStreamFeed.start("recovery-project", { createProxy: () => ({
+      graphql_execute: vi.fn(async () => "{}"),
+      graphql_subscribe: async (_id: string, _request: string, onEvent: (event: string) => void) => {
+        deliver = onEvent;
+        return '{"type":"accepted"}';
+      },
+      graphql_unsubscribe: vi.fn(async () => true),
+    }) as never });
+    await waitFor(() => expect(deliver).toBeDefined());
+    const send = (frame: unknown) => deliver?.(JSON.stringify({ type: "next", payload: { data: { run_status_stream: frame } } }));
+    await act(async () => {
+      send({ __typename: "RunStatusSnapshot", project_id: "recovery-project", cursor: 1, at: "2026-10-13T00:00:00Z", runs: [], automation_attempts: [] });
+      send({ __typename: "RunStatusCaughtUp", project_id: "recovery-project", cursor: 1 });
+    });
+    // Catch-up also refreshes these holdings. Let its active responses settle
+    // before changing transport state so it cannot accidentally prove the event.
+    await waitFor(() => {
+      expect(requests.filter(name => name === "WorktreeStatus")).toHaveLength(2);
+      expect(requests.filter(name => name === "CurrentWorktrees")).toHaveLength(2);
+    });
+    expect(within(details).queryByText("Integrated · cleanup pending")).toBeNull();
+    expect(within(option).queryByText("Integrated · cleanup pending")).toBeNull();
+    // The transport now reports an integrated checkout that still exists;
+    // only the durable pipeline fact tells the mounted consumers to re-read it.
+    checkout.state = "integrated";
+    await act(async () => {
+      send({
+        __typename: "RunStatusEvent", cursor: 2, event_id: "merge-retained", project_id: "recovery-project",
+        event_kind: "stage_pipeline_changed", payload_version: 1, subject_kind: "stage_pipeline_run", subject_id: "retained-pipeline",
+        agent_run_id: null, automation_attempt_id: null, work_item_id: taskId.replace(/-/g, ""),
+        payload: { pipelineRunId: "retained-pipeline", status: "running" }, committed_at: "2026-10-13T00:01:00Z",
+      });
+    });
+    await waitFor(() => {
+      expect(within(details).getByText("Integrated · cleanup pending")).toBeInTheDocument();
+      expect(within(option).getByText("Integrated · cleanup pending")).toBeInTheDocument();
+    }, { timeout: 4000 });
+    expect(screen.getByTestId("worktree-details")).toBe(details);
+    expect(screen.getByRole("option", { name: "Open CODING-850 Parallel child Changes" })).toBe(option);
+    expect(within(details).getByText("/runs/child")).toBeInTheDocument();
+    expect(requests).not.toContain("WorktreeDiscard");
   });
   it("[overhaul-905] refreshes held recovery and resume through durable pipeline events", async () => {
     const { pipeline } = await mount();

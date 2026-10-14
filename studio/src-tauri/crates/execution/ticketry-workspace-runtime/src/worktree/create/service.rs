@@ -103,6 +103,12 @@ impl WorktreeCreateService {
         task_id: &str,
         operation_id: &str,
     ) -> Result<RunWorktreeCreateResult, WorktreeCreateError> {
+        if !crate::worktree::edition_policy::run_worktrees_enabled() {
+            return Err(WorktreeCreateError::new(
+                WorktreeCreateErrorCode::OperationInvalid,
+                "Run worktrees require the Core edition.",
+            ));
+        }
         let plan =
             match super::run_plan::derive(self.executor.work_items(), self.executor.git(), task_id)
                 .await?
@@ -161,6 +167,7 @@ impl WorktreeCreateService {
                 (origin.base_ref, origin.commit)
             }
         };
+        super::run_base::validate(plan.ephemeral, &base_ref, &base_commit)?;
         let prepared = self
             .executor
             .journal()

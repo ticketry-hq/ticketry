@@ -58,10 +58,16 @@ export function withCheckoutStatus(
   row: Omit<WorktreeCheckoutRow, "summary" | "tone">,
   status?: WorktreeCheckoutStatus | null,
 ): WorktreeCheckoutRow {
-  if (row.integrated) return { ...row, summary: "Integrated · cleanup pending", tone: "success" };
   if (!status) return { ...row, summary: null, tone: "muted" };
   if (!status.available) {
     return { ...row, summary: status.reason ?? "unavailable", tone: "danger" };
+  }
+  if (row.integrated) {
+    if (status.dirty || status.reason === "Work after integration") {
+      return { ...row, summary: "Work after integration", tone: "attention" };
+    }
+    if (status.reason) return { ...row, summary: status.reason, tone: "attention" };
+    return { ...row, summary: "Integrated · cleanup pending", tone: "success" };
   }
   const pullRequest = PULL_REQUEST_TONE[status.pull_request_state];
   if (pullRequest) return { ...row, ...pullRequest };

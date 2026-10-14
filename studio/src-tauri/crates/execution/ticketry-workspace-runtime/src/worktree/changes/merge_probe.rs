@@ -52,6 +52,11 @@ impl WorkspaceStateProbe for MergeProbe {
                 }
             }
         };
+        if crate::worktree::edition_policy::protected(row.ephemeral) {
+            return ExternalObservation::Uncertain {
+                detail: "This run worktree is preserved for the Core edition.".to_owned(),
+            };
+        }
         let repository = match repository::recorded_repository(&row.repo_root) {
             Ok(repository) => repository,
             Err(error) => {

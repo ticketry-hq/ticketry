@@ -27,10 +27,13 @@ _Avoid_: Task checkout, ticket branch, agent worktree
 **Run worktree**:
 A child-owned task worktree created for a concurrent claim in a core parallel
 campaign. Its `ephemeral = true` flag means Ticketry removes it after integration.
-Its recorded base is the committed HEAD and branch of the nearest usable
-ancestor checkout, otherwise the module checkout; a detached base records the
-commit. Uncommitted base changes are reported but never copied. A subtree reset
-preserves the checkout and record.
+Its recorded base is the committed HEAD and named branch of the nearest usable
+ancestor checkout, otherwise the module checkout. Detached HEAD is refused
+before preparing a new creation operation or creating a checkout; choose a
+named branch and start a new run. Previously recorded detached origins and
+existing run rows are preserved without guessing a branch. Ordinary manual
+worktree creation still supports detached HEAD. Uncommitted base changes are
+reported but never copied. A subtree reset preserves the checkout and record.
 _Avoid_: Shared campaign checkout, temporary terminal folder
 
 **Merge turn**:

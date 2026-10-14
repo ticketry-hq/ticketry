@@ -4,10 +4,13 @@ use std::{
     path::{Path, PathBuf},
     process::Command,
 };
-use ticketry_entities::{issue, stage_pipeline_run, stage_pipeline_step_attempt, worktree};
-use ticketry_workspace_runtime::WorktreeStatusService;
+use ticketry_entities::{
+    issue, project, stage_pipeline_run, stage_pipeline_step_attempt, worktree,
+};
+use ticketry_workspace_runtime::{WorktreeChangesService, WorktreeStatusService};
 
 const TASK: &str = "60000000000000000000000000000001";
+const MODULE: &str = "60000000000000000000000000000003";
 fn git(path: &Path, args: &[&str]) -> String {
     let output = Command::new("git")
         .arg("-C")
@@ -30,6 +33,27 @@ struct Fixture {
     base: String,
 }
 impl Fixture {
+    async fn module_listing(&self) -> ticketry_workspace_runtime::ModuleVersionControlView {
+        let backend = self.database.get_database_backend();
+        self.database
+            .execute_raw(
+                backend.build(&Schema::new(backend).create_table_from_entity(project::Entity)),
+            )
+            .await
+            .unwrap();
+        self.database.execute_unprepared(&format!(r#"
+            INSERT INTO worktracker_project (id,name,slug,description,seq_counter,state_revision,created_at,updated_at,onboarding_required)
+            VALUES ('project','Project','CODIN','',3000,1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0);
+            INSERT INTO worktracker_issue (id,project_id,type,issue_type_id,state_revision,name,sequence_id,is_archived,rank,description,workspace_tab_order,created_at,updated_at)
+            VALUES ('{MODULE}','project','module','type',1,'Module',2800,0,'a','','[]',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP);
+            UPDATE worktracker_issue SET module_id='{MODULE}',parent_id='{MODULE}' WHERE id='{TASK}';
+            UPDATE worktrees SET module_id='{MODULE}';
+        "#)).await.unwrap();
+        WorktreeChangesService::from_status(self.service.clone())
+            .module_version_control(MODULE, true)
+            .await
+            .unwrap()
+    }
     async fn record_merge(&self) {
         self.database.execute_unprepared(&format!(r#"
             INSERT INTO stage_pipeline_runs (id,decision_id,issue_id,issue_type_id,state_id,workflow_revision,worktree_id,checkout_path,launch_configuration,pipeline_snapshot,status,current_step_index,created_at,updated_at)
@@ -84,7 +108,51 @@ impl Fixture {
     }
 }
 #[tokio::test]
+async fn module_listing_reports_retained_dirty_integrated_checkout() {
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) {
+        return;
+    }
+    let fixture = Fixture::new().await;
+    std::fs::write(fixture.checkout.join("owner-work.md"), "new work\n").unwrap();
+    let listing = fixture.module_listing().await;
+    let row = listing
+        .worktrees
+        .iter()
+        .find(|row| row.kind == "task")
+        .expect("retained integrated checkout must remain in module status");
+    assert!(row.available);
+    assert_eq!(row.dirty, Some(true));
+    assert_eq!(row.reason.as_deref(), Some("Work after integration"));
+}
+
+#[tokio::test]
+async fn integrated_checkout_without_merge_evidence_reports_uncertainty() {
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) {
+        return;
+    }
+    let fixture = Fixture::new().await;
+    let status = fixture.service.status(TASK).await.unwrap();
+    assert_eq!(status.clean, Some(true));
+    assert_eq!(
+        status.reason.as_deref(),
+        Some("Integration evidence unavailable")
+    );
+    let listing = fixture.module_listing().await;
+    let row = listing
+        .worktrees
+        .iter()
+        .find(|row| row.kind == "task")
+        .unwrap();
+    assert_eq!(
+        row.reason.as_deref(),
+        Some("Integration evidence unavailable")
+    );
+}
+#[tokio::test]
 async fn dirty_integrated_run_checkout_reports_work_after_integration() {
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) {
+        return;
+    }
     let fixture = Fixture::new().await;
     std::fs::write(fixture.checkout.join("owner-work.md"), "new work\n").unwrap();
     let status = fixture.service.status(TASK).await.unwrap();
@@ -95,6 +163,9 @@ async fn dirty_integrated_run_checkout_reports_work_after_integration() {
 
 #[tokio::test]
 async fn commits_after_the_recorded_integrated_tip_report_work_after_integration() {
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) {
+        return;
+    }
     let fixture = Fixture::new().await;
     fixture.record_merge().await;
     assert_eq!(fixture.service.status(TASK).await.unwrap().reason, None);
@@ -107,4 +178,53 @@ async fn commits_after_the_recorded_integrated_tip_report_work_after_integration
     let status = fixture.service.status(TASK).await.unwrap();
     assert_eq!(status.clean, Some(true));
     assert_eq!(status.reason.as_deref(), Some("Work after integration"));
+    let listing = fixture.module_listing().await;
+    let row = listing
+        .worktrees
+        .iter()
+        .find(|row| row.kind == "task")
+        .unwrap();
+    assert!(row.available);
+    assert_eq!(row.dirty, Some(false));
+    assert_eq!(row.reason.as_deref(), Some("Work after integration"));
+}
+
+#[tokio::test]
+async fn reopening_core_rows_obeys_the_compiled_edition() {
+    let fixture = Fixture::new().await;
+    for state in ["active", "conflict", "integrated"] {
+        fixture
+            .database
+            .execute_unprepared(&format!("UPDATE worktrees SET status='{state}'"))
+            .await
+            .unwrap();
+        let status = WorktreeStatusService::new(fixture.database.clone())
+            .status(TASK)
+            .await
+            .unwrap();
+        if ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) {
+            assert_eq!(status.state.as_deref(), Some(state));
+        } else {
+            assert_ne!(status.kind, "worktree");
+            assert_eq!(status.path, None);
+        }
+    }
+}
+
+#[tokio::test]
+async fn generated_worktree_reads_scope_core_rows_before_pagination() {
+    let fixture = Fixture::new().await;
+    fixture.database.execute_unprepared("UPDATE worktrees SET ticket_seq=1; INSERT INTO worktrees (id,task_id,repo_root,path,branch,base_branch,base_commit,status,ephemeral,ticket_seq,created_at,updated_at) SELECT 'manual','manual-task',repo_root,path,'manual',base_branch,base_commit,'active',0,2,created_at,updated_at FROM worktrees").await.unwrap();
+    let schema =
+        ticketry_graphql_schema::generated_contract_schema(fixture.database.clone()).unwrap();
+    let response = schema.execute("{ worktrees(orderBy:{ticketSeq:ASC},pagination:{offset:{offset:0,limit:1}}) { nodes { id } } }").await;
+    assert!(response.errors.is_empty(), "{:?}", response.errors);
+    let value = serde_json::to_value(response.data).unwrap();
+    let expected =
+        if ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) {
+            "worktree"
+        } else {
+            "manual"
+        };
+    assert_eq!(value["worktrees"]["nodes"][0]["id"], expected);
 }

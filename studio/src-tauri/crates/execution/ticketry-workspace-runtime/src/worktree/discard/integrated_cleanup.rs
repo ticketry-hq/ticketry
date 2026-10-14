@@ -10,6 +10,9 @@ impl WorktreeDiscardService {
     /// Sweep completed run worktrees, retaining manual and unproven records.
     pub async fn sweep_integrated(&self) -> Result<usize, WorktreeDiscardError> {
         self.reconciler().reconcile().await?;
+        if !crate::worktree::edition_policy::run_worktrees_enabled() {
+            return Ok(0);
+        }
         let rows = worktree::Entity::find()
             .filter(worktree::Column::Status.eq("integrated"))
             .filter(worktree::Column::Ephemeral.eq(true))

@@ -68,7 +68,13 @@ export async function runWorkspaceProvider(root, args) {
   // application state is injected by this fixture.
   if (!control || control.mode === "hold") { for (;;) await delay(250); }
   if (!["success", "failure"].includes(control.mode)) throw new Error("Invalid interactive fixture mode");
+  let signalIndex = 0;
   for (let attempt = 0; ; attempt++) {
+    const signal = control.signalCalls?.[signalIndex];
+    if (signal && await access(join(root, `${runId}.${signal.signal}`)).then(() => true, () => false)) {
+      await recordCalls(signal.calls);
+      signalIndex++;
+    }
     const released = await Promise.any([access(join(root, `${runId}.release`)), access(join(root, "agent.release"))]).then(() => true, () => false);
     if (released || control.autoRelease) break;
     if (attempt > 1200) throw new Error("Interactive fixture release timed out");

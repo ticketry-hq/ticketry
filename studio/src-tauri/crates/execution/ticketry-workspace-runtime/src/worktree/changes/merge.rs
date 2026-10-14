@@ -38,7 +38,7 @@ impl WorktreeChangesService {
         confirmation_token: &str,
     ) -> Result<WorktreeMergeResult, WorktreeChangesError> {
         let journal = WorkspaceOperationJournal::new(self.status().work_items().clone());
-        let owner = status::owner::resolve(self.status().work_items(), task_id).await?;
+        let owner = status::owner::resolve_mutation(self.status().work_items(), task_id).await?;
         let existing = journal
             .find(operation_id)
             .await
@@ -113,6 +113,7 @@ impl WorktreeChangesService {
                     "merge"
                 };
                 let row = worktree::Entity::find()
+                    .filter(crate::worktree::edition_policy::visible_rows())
                     .filter(worktree::Column::TaskId.eq(owner.top_level_row_id()))
                     .one(self.status().work_items())
                     .await?
@@ -186,6 +187,7 @@ impl WorktreeChangesService {
         task_id: &str,
     ) -> Result<(PathBuf, worktree::Model), WorktreeChangesError> {
         let row = worktree::Entity::find()
+            .filter(crate::worktree::edition_policy::visible_rows())
             .filter(worktree::Column::TaskId.eq(task_id))
             .one(self.status().work_items())
             .await?

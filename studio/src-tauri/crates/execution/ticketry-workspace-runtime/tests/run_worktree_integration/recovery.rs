@@ -2,6 +2,7 @@ use super::*;
 
 #[tokio::test]
 async fn recovery_adopts_applied_git_effect_once_without_redoing_merge() {
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) { return; }
     let fixture = Fixture::new().await;
     let verified = fixture.service.verify("run", &fixture.base).await.unwrap();
     let operation = "00000000-0000-0000-0000-000000000020";
@@ -70,6 +71,7 @@ async fn abandoned_integration(fixture: &Fixture) -> String {
 
 #[tokio::test]
 async fn recovery_probes_git_before_adopting_an_unsettled_integration() {
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) { return; }
     let fixture = Fixture::new().await;
     let operation = abandoned_integration(&fixture).await;
     ticketry_workspace_runtime::WorkspaceOperationJournal::new(fixture.database.clone())
@@ -96,6 +98,7 @@ async fn recovery_probes_git_before_adopting_an_unsettled_integration() {
 
 #[tokio::test]
 async fn recovery_retires_unapplied_intent_without_changing_git() {
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) { return; }
     use ticketry_workspace_runtime::WorkspaceOperationJournal;
     let fixture = Fixture::new().await;
     let operation = abandoned_integration(&fixture).await;
@@ -117,6 +120,7 @@ async fn recovery_retires_unapplied_intent_without_changing_git() {
 
 #[tokio::test]
 async fn workspace_startup_does_not_replay_an_unapplied_pipeline_integration() {
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) { return; }
     use ticketry_workspace_runtime::WorktreeChangesService;
     let fixture = Fixture::new().await;
     abandoned_integration(&fixture).await;
@@ -130,6 +134,7 @@ async fn workspace_startup_does_not_replay_an_unapplied_pipeline_integration() {
 
 #[tokio::test]
 async fn unchecked_out_base_integration_persists_immutable_recovery_intent() {
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) { return; }
     use ticketry_workspace_runtime::WorkspaceOperationJournal;
     let fixture = Fixture::new().await;
     git(&fixture.repo, &["checkout", "--detach"]);
@@ -154,6 +159,7 @@ async fn unchecked_out_base_integration_persists_immutable_recovery_intent() {
 
 #[tokio::test]
 async fn recovery_probes_unchecked_out_base_after_cas_before_settlement() {
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) { return; }
     let fixture = Fixture::new().await;
     git(&fixture.repo, &["checkout", "--detach"]);
     let operation = abandoned_integration(&fixture).await;
@@ -174,6 +180,7 @@ async fn recovery_probes_unchecked_out_base_after_cas_before_settlement() {
 
 #[tokio::test]
 async fn recovery_releases_unapplied_turn_when_owner_dirties_the_base() {
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) { return; }
     let fixture = Fixture::new().await;
     let operation = abandoned_integration(&fixture).await;
     std::fs::write(fixture.repo.join("base"), "owner edit").unwrap();
@@ -194,6 +201,7 @@ async fn recovery_releases_unapplied_turn_when_owner_dirties_the_base() {
 
 #[tokio::test]
 async fn recovery_adopts_applied_effect_while_owner_rebases_the_base() {
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) { return; }
     let fixture = Fixture::new().await;
     let operation = abandoned_integration(&fixture).await;
     let child_tip = git(&fixture.child, &["rev-parse", "HEAD"]);
@@ -225,6 +233,7 @@ async fn recovery_adopts_applied_effect_while_owner_rebases_the_base() {
 
 #[tokio::test]
 async fn applied_git_and_journal_survive_metadata_failure_until_repair() {
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) { return; }
     let fixture = Fixture::new().await;
     let verified = fixture.service.verify("run", &fixture.base).await.unwrap();
     fixture.database.execute_unprepared("CREATE TRIGGER refuse_integrated_metadata BEFORE UPDATE OF status ON worktrees WHEN NEW.status='integrated' BEGIN SELECT RAISE(ABORT, 'fixture metadata unavailable'); END").await.unwrap();

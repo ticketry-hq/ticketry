@@ -41,9 +41,10 @@ impl WorktreeChangesService {
         let mut worktrees = vec![module_row(&checkout)];
 
         let mut rows = worktree::Entity::find()
+            .filter(crate::worktree::edition_policy::visible_rows())
             .find_also_related(issue::Entity)
             .filter(worktree::Column::ModuleId.eq(&module_id))
-            .filter(worktree::Column::Status.is_in(["active", "conflict"]))
+            .filter(worktree::Column::Status.is_in(["active", "conflict", "integrated"]))
             .order_by_asc(worktree::Column::TicketSeq)
             .limit(MAX_CURRENT_TASK_WORKTREES + 1)
             .all(self.status().work_items())
@@ -77,6 +78,7 @@ impl WorktreeChangesService {
         };
         let _guard = self.status().repository_locks().acquire(&lock_key).await;
         let Ok(Some(row)) = worktree::Entity::find_by_id(&row.id)
+            .filter(crate::worktree::edition_policy::visible_rows())
             .one(self.status().work_items())
             .await
         else {
@@ -271,8 +273,11 @@ fn task_row(
                 unpushed_count: available.then_some(live.ahead).flatten(),
                 pull_request_state: pull_request.state.clone(),
                 pull_request,
-                reason: (!available)
-                    .then(|| "This task worktree checkout is unavailable.".to_owned()),
+                reason: if available {
+                    live.reason
+                } else {
+                    Some("This task worktree checkout is unavailable.".to_owned())
+                },
             }
         }
         Err(error) => CurrentWorktreeView {

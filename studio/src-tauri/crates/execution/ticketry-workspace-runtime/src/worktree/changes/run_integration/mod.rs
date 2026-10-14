@@ -7,7 +7,7 @@ mod ref_landing;
 mod verification;
 use super::{repository, WorktreeChangesError};
 use crate::worktree::status::{RepositoryLocks, WorktreeStatusService};
-use sea_orm::{ActiveModelTrait, EntityTrait, Set};
+use sea_orm::{ActiveModelTrait, EntityTrait, QueryFilter, Set};
 use ticketry_entities::worktree;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -36,7 +36,14 @@ impl RunWorktreeIntegrationService {
         }
     }
     async fn row(&self, id: &str) -> Result<worktree::Model, WorktreeChangesError> {
+        if !crate::worktree::edition_policy::run_worktrees_enabled() {
+            return Err(WorktreeChangesError::merge_blocked(
+                "run_worktree_edition_unavailable",
+                "This run worktree is preserved for the Core edition.",
+            ));
+        }
         let row = worktree::Entity::find_by_id(id)
+            .filter(crate::worktree::edition_policy::visible_rows())
             .one(self.status.work_items())
             .await?
             .ok_or_else(WorktreeChangesError::not_found)?;

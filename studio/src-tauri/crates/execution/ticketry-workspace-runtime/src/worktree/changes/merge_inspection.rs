@@ -1,3 +1,4 @@
+use sea_orm::QueryFilter;
 use std::path::PathBuf;
 
 use sea_orm::EntityTrait;
@@ -29,6 +30,7 @@ impl MergeExecutor {
         require_current_source: bool,
     ) -> Result<MergeState, WorktreeChangesError> {
         let row = worktree::Entity::find_by_id(&intent.worktree_id)
+            .filter(crate::worktree::edition_policy::visible_rows())
             .one(self.status.work_items())
             .await?
             .ok_or_else(|| stale("The source worktree record changed."))?;

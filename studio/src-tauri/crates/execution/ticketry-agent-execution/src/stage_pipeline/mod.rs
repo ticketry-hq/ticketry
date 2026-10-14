@@ -11,6 +11,7 @@ mod recovery;
 mod recovery_migration;
 mod resume;
 mod resume_storage;
+mod success_transition;
 pub(crate) mod service;
 mod shell;
 pub(crate) mod storage_migration;

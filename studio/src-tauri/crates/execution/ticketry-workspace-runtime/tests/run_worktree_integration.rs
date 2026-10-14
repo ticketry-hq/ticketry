@@ -94,6 +94,7 @@ impl Fixture {
 
 #[tokio::test]
 async fn integrates_unchecked_out_base_with_compare_and_swap() {
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) { return; }
     let fixture = Fixture::new().await;
     git(&fixture.repo, &["checkout", "--detach"]);
     let verified = fixture.service.verify("run", &fixture.base).await.unwrap();
@@ -114,6 +115,7 @@ async fn integrates_unchecked_out_base_with_compare_and_swap() {
 
 #[tokio::test]
 async fn verification_retains_exact_dirty_output_and_keeps_base_unchanged() {
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) { return; }
     let fixture = Fixture::new().await;
     std::fs::write(fixture.child.join("uncommitted"), "dirty").unwrap();
     let error = fixture
@@ -128,6 +130,7 @@ async fn verification_retains_exact_dirty_output_and_keeps_base_unchanged() {
 
 #[tokio::test]
 async fn checked_out_base_is_fast_forwarded_through_the_operation_journal() {
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) { return; }
     let fixture = Fixture::new().await;
     let verified = fixture.service.verify("run", &fixture.base).await.unwrap();
     fixture
@@ -145,6 +148,7 @@ async fn checked_out_base_is_fast_forwarded_through_the_operation_journal() {
 
 #[tokio::test]
 async fn verification_reports_wrong_branch_operation_and_missing_rebase() {
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) { return; }
     let fixture = Fixture::new().await;
     git(&fixture.child, &["checkout", "-b", "wrong"]);
     let error = fixture
@@ -181,6 +185,7 @@ async fn verification_reports_wrong_branch_operation_and_missing_rebase() {
 
 #[tokio::test]
 async fn integration_rechecks_base_after_checks_and_accepts_rebased_retry() {
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) { return; }
     let fixture = Fixture::new().await;
     let verified = fixture.service.verify("run", &fixture.base).await.unwrap();
     std::fs::write(fixture.repo.join("advanced"), "new base").unwrap();
@@ -209,6 +214,7 @@ async fn integration_rechecks_base_after_checks_and_accepts_rebased_retry() {
 
 #[tokio::test]
 async fn replay_keeps_integrated_record_and_preserves_checkout_and_branch() {
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) { return; }
     let fixture = Fixture::new().await;
     let verified = fixture.service.verify("run", &fixture.base).await.unwrap();
     let operation = "00000000-0000-0000-0000-000000000005";
@@ -232,6 +238,7 @@ async fn replay_keeps_integrated_record_and_preserves_checkout_and_branch() {
 
 #[tokio::test]
 async fn two_modules_sharing_a_base_reject_the_slower_verified_tip_then_retry() {
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) { return; }
     let fixture = Fixture::new().await;
     let sibling = fixture._directory.path().join("sibling");
     git(
@@ -300,6 +307,7 @@ async fn two_modules_sharing_a_base_reject_the_slower_verified_tip_then_retry() 
 
 #[tokio::test]
 async fn checks_cannot_leave_changes_and_dirty_base_is_not_advanced() {
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) { return; }
     let fixture = Fixture::new().await;
     let verified = fixture.service.verify("run", &fixture.base).await.unwrap();
     std::fs::write(fixture.child.join("check-output"), "dirty").unwrap();
@@ -324,6 +332,7 @@ async fn checks_cannot_leave_changes_and_dirty_base_is_not_advanced() {
 
 #[tokio::test]
 async fn resolved_rebase_with_retained_rebase_head_is_ready_to_integrate() {
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) { return; }
     let fixture = Fixture::new().await;
     std::fs::write(fixture.child.join("base"), "child change\n").unwrap();
     git(&fixture.child, &["add", "base"]);
@@ -365,6 +374,7 @@ async fn resolved_rebase_with_retained_rebase_head_is_ready_to_integrate() {
 
 #[tokio::test]
 async fn dirty_base_blocks_before_agent_turn_and_recovers_when_clean() {
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) { return; }
     let fixture = Fixture::new().await;
     std::fs::write(fixture.repo.join("base"), "owner edit").unwrap();
     let error = fixture.service.base_tip("run").await.unwrap_err();

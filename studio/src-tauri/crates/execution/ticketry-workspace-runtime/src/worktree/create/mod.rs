@@ -37,6 +37,7 @@ pub(crate) mod identity;
 mod naming;
 mod plan;
 mod probe;
+mod run_base;
 mod run_plan;
 mod service;
 mod settlement;

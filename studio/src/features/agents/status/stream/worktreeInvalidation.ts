@@ -29,6 +29,7 @@ import { WorktreeRunRecoveryDocument } from "../../worktrees/generated/worktreeR
 import { invalidateModuleInspections } from "../../../module-manager";
 import { studioApolloClient } from "../../../../shared/apollo/client";
 import { CurrentWorktreesDocument } from "../../worktrees/generated/currentWorktrees.documents";
+import { ModuleVersionControlDocument } from "../../worktrees/generated/moduleVersionControl.documents";
 import {
   WorktreeStatusDocument,
   type WorktreeStatusQuery,
@@ -86,14 +87,19 @@ export function createWorktreeInvalidator(
               ? observableQuery.refetch() : false;
           }
           if (owners.length === 0) return false;
+          // Owner facts omit module identity; refresh mounted module summaries
+          // so retained checkout evidence also reaches the Changes switcher.
+          if (observableQuery.queryName === "ModuleVersionControl") return observableQuery.refetch();
           if (observableQuery.queryName === "CurrentWorktrees") return observableQuery.refetch();
           if (observableQuery.queryName !== "WorktreeStatus") return false;
           const variables = observableQuery.variables as { taskId?: unknown };
           const data = observableQuery.getCurrentResult().data as
             | WorktreeStatusQuery
             | undefined;
-          const matches = owners.some((owner) => variables.taskId === owner
-            || data?.worktree_status.top_level_task_id === owner);
+          const taskId = typeof variables.taskId === "string" ? compactWorktrackerId(variables.taskId) : null;
+          const reportedOwner = data?.worktree_status.top_level_task_id;
+          const matches = owners.some((owner) => compactWorktrackerId(owner) === taskId
+            || (reportedOwner != null && compactWorktrackerId(owner) === compactWorktrackerId(reportedOwner)));
           return matches ? observableQuery.refetch() : false;
         },
       }).catch(() => undefined);
@@ -107,6 +113,9 @@ export function createWorktreeInvalidator(
     },
     recordPipeline(workItemId) {
       pipelines.add(workItemId);
+      // Merge updates the owner's lifecycle without a separate worktree fact.
+      // Refresh its mounted status (including shared descendants) and lists.
+      pending.add(workItemId);
       timer ??= setTimeout(flush, windowMs);
     },
     flush,
@@ -131,7 +140,7 @@ export function createWorktreeInvalidator(
  */
 export function refreshWorktreeHoldings(): Promise<void> {
   return Promise.all([invalidateModuleInspections(), studioApolloClient().refetchQueries({
-    include: [WorktreeStatusDocument, CurrentWorktreesDocument, WorktreeRunRecoveryDocument, ...MERGE_QUEUE_READS],
+    include: [WorktreeStatusDocument, CurrentWorktreesDocument, ModuleVersionControlDocument, WorktreeRunRecoveryDocument, ...MERGE_QUEUE_READS],
     updateCache(cache) {
       cache.evict({ id: "ROOT_QUERY", fieldName: "worktrees" });
     },

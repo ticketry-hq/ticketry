@@ -54,21 +54,25 @@ impl Fixture {
 #[tokio::test]
 async fn a_child_with_its_own_checkout_launches_there() {
     let fixture = fixture().await;
-    fixture.index_worktree("active").await;
+    let parent_checkout = fixture.index_worktree("active").await;
     let child_checkout = fixture.index_child_worktree("active").await;
 
     let paths = fixture.resolve(task_request(CHILD_TASK)).await;
 
     assert_eq!(
         paths["working_directory"],
-        child_checkout.display().to_string()
+        if ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) {
+            child_checkout.display().to_string()
+        } else {
+            parent_checkout.display().to_string()
+        }
     );
 }
 
 #[tokio::test]
 async fn a_descendant_launches_in_the_nearest_child_owned_checkout() {
     let fixture = fixture().await;
-    fixture.index_worktree("active").await;
+    let parent_checkout = fixture.index_worktree("active").await;
     let child_checkout = fixture.index_child_worktree("active").await;
     fixture.add_grandchild().await;
 
@@ -76,7 +80,11 @@ async fn a_descendant_launches_in_the_nearest_child_owned_checkout() {
 
     assert_eq!(
         paths["working_directory"],
-        child_checkout.display().to_string()
+        if ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) {
+            child_checkout.display().to_string()
+        } else {
+            parent_checkout.display().to_string()
+        }
     );
 }
 

@@ -107,6 +107,12 @@ impl DiscardExecutor {
         else {
             return Ok(Subject::Absent);
         };
+        if crate::worktree::edition_policy::protected(row.ephemeral) {
+            return Err(WorktreeDiscardError::new(
+                super::error::WorktreeDiscardErrorCode::OperationInvalid,
+                "This run worktree is preserved for the Core edition.",
+            ));
+        }
         let plan = DiscardPlan::for_row(&row);
         if !intent.matches(&plan) {
             return Ok(Subject::Mismatched(conflicted(

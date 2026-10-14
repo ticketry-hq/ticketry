@@ -2,6 +2,7 @@ use super::*;
 
 #[tokio::test]
 async fn conflicted_base_rebase_blocks_while_git_has_detached_head() {
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) { return; }
     let fixture = Fixture::new().await;
     std::fs::write(fixture.child.join("base"), "child change\n").unwrap();
     git(&fixture.child, &["add", "base"]);

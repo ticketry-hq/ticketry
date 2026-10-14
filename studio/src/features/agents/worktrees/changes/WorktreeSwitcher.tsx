@@ -25,12 +25,12 @@ export function WorktreeSwitcher({ moduleId, selectedTaskId, onOpenModule, onOpe
   onOpenModule: () => void;
   onOpenTask: (taskId: string) => void;
 }) {
-  const { rows, loading, failed, truncated } = useWorktreeCheckouts(moduleId);
+  const [open, setOpen] = useState(false);
+  const { rows, loading, failed, truncated } = useWorktreeCheckouts(moduleId, open);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const optionRefs = useRef(new Map<string, HTMLButtonElement>());
   const ownsFocusRef = useRef(false);
-  const [open, setOpen] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
   const rowId = (taskId: string | null) => taskId === null ? "module" : compactWorktrackerId(taskId);
   const isSelected = (taskId: string | null) => taskId === null

@@ -23,8 +23,9 @@ impl WorktreeChangesService {
         operation_id: &str,
     ) -> Result<RepositoryCommandResult, WorktreeChangesError> {
         validate_operation(operation_id)?;
-        let owner = status::owner::resolve(self.status().work_items(), task_id).await?;
+        let owner = status::owner::resolve_mutation(self.status().work_items(), task_id).await?;
         let row = worktree::Entity::find()
+            .filter(crate::worktree::edition_policy::visible_rows())
             .filter(worktree::Column::TaskId.eq(owner.top_level_row_id()))
             .one(self.status().work_items())
             .await?
@@ -47,8 +48,9 @@ impl WorktreeChangesService {
         operation_id: &str,
     ) -> Result<RepositoryCommandResult, WorktreeChangesError> {
         validate_operation(operation_id)?;
-        let owner = status::owner::resolve(self.status().work_items(), task_id).await?;
+        let owner = status::owner::resolve_mutation(self.status().work_items(), task_id).await?;
         let row = worktree::Entity::find()
+            .filter(crate::worktree::edition_policy::visible_rows())
             .filter(worktree::Column::TaskId.eq(owner.top_level_row_id()))
             .one(self.status().work_items())
             .await?
@@ -71,8 +73,9 @@ impl WorktreeChangesService {
         operation_id: &str,
     ) -> Result<RepositoryCommandResult, WorktreeChangesError> {
         validate_operation(operation_id)?;
-        let owner = status::owner::resolve(self.status().work_items(), task_id).await?;
+        let owner = status::owner::resolve_mutation(self.status().work_items(), task_id).await?;
         let row = worktree::Entity::find()
+            .filter(crate::worktree::edition_policy::visible_rows())
             .filter(worktree::Column::TaskId.eq(owner.top_level_row_id()))
             .one(self.status().work_items())
             .await?

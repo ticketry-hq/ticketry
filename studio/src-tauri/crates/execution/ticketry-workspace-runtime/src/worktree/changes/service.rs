@@ -47,6 +47,7 @@ impl WorktreeChangesService {
         let owner = status::owner::resolve(self.status.work_items(), task_id).await?;
         for _attempt in 0..3 {
             let row = worktree::Entity::find()
+                .filter(crate::worktree::edition_policy::visible_rows())
                 .filter(worktree::Column::TaskId.eq(owner.top_level_row_id()))
                 .one(self.status.work_items())
                 .await?
@@ -55,6 +56,7 @@ impl WorktreeChangesService {
             let (repository, checkout) = repository::recorded_paths(&row.repo_root, &row.path)?;
             let guard = self.status.repository_locks().acquire(&repository).await;
             let row = worktree::Entity::find_by_id(&row.id)
+                .filter(crate::worktree::edition_policy::visible_rows())
                 .one(self.status.work_items())
                 .await?
                 .ok_or_else(WorktreeChangesError::not_found)?;
@@ -69,6 +71,7 @@ impl WorktreeChangesService {
 
             let _guard = self.status.repository_locks().acquire(&repository).await;
             let current = worktree::Entity::find_by_id(&row.id)
+                .filter(crate::worktree::edition_policy::visible_rows())
                 .one(self.status.work_items())
                 .await?
                 .ok_or_else(WorktreeChangesError::not_found)?;
@@ -224,6 +227,7 @@ impl WorktreeChangesService {
     ) -> Result<super::file_diff::FileDiffView, WorktreeChangesError> {
         let owner = status::owner::resolve(self.status.work_items(), task_id).await?;
         let row = worktree::Entity::find()
+            .filter(crate::worktree::edition_policy::visible_rows())
             .filter(worktree::Column::TaskId.eq(owner.top_level_row_id()))
             .one(self.status.work_items())
             .await?
@@ -231,6 +235,7 @@ impl WorktreeChangesService {
         let (repository, checkout) = repository::recorded_paths(&row.repo_root, &row.path)?;
         let _guard = self.status.repository_locks().acquire(&repository).await;
         let current = worktree::Entity::find_by_id(&row.id)
+            .filter(crate::worktree::edition_policy::visible_rows())
             .one(self.status.work_items())
             .await?
             .ok_or_else(WorktreeChangesError::not_found)?;

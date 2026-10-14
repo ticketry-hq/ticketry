@@ -43,7 +43,9 @@ async fn scoped_root_with_policy(
         })?;
     validate_root(database, &root, access).await?;
     let mut visible = Condition::any().add(issue::Column::IsArchived.eq(false));
-    if include_pending_integration {
+    if include_pending_integration
+        && ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns)
+    {
         visible = visible.add(
             issue::Column::Id.in_subquery(
                 worktree::Entity::find()

@@ -73,7 +73,7 @@ fn step(id: &str, kind: StagePipelineStepKind) -> StagePipelineStep {
         timeout_seconds: None,
     }
 }
-fn decision(id: &str, repo: &Path) -> LaunchPolicyDecision {
+pub(super) fn decision(id: &str, repo: &Path) -> LaunchPolicyDecision {
     LaunchPolicyDecision {
         version: 3,
         decision_id: format!("decision-{id}"),
@@ -108,7 +108,7 @@ fn decision(id: &str, repo: &Path) -> LaunchPolicyDecision {
         }),
     }
 }
-async fn database(root: &Path, repo: &Path) -> DatabaseConnection {
+pub(super) async fn database(root: &Path, repo: &Path) -> DatabaseConnection {
     legacy::provision_current(root).await;
     ticketry_runs::adopt(root).await.unwrap();
     ticketry_terminal::adopt_terminal_persistence(root)
@@ -163,7 +163,7 @@ async fn database(root: &Path, repo: &Path) -> DatabaseConnection {
         .unwrap();
     db
 }
-async fn child(db: &DatabaseConnection, repo: &Path, root: &Path, id: &str) -> PathBuf {
+pub(super) async fn child(db: &DatabaseConnection, repo: &Path, root: &Path, id: &str) -> PathBuf {
     let path = root.join(id);
     git(repo, &["worktree", "add", "-b", id, path.to_str().unwrap()]);
     worktree::Entity::insert(worktree::ActiveModel {

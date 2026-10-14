@@ -1015,14 +1015,14 @@ Cases overhaul-870 through overhaul-874 cover the Conversations editor’s delay
 | 894 | An integrated run checkout with work after integration reports that status and preserves the owner's confirmed discard and cancel controls. |
 | 895 | A live-agent discard refusal displays the reason and retains the checkout and discard controls. |
 | 896 | Core Details identifies an owned parallel run worktree with its recorded base branch and short commit, cleanliness, counts and Merge cleanup copy. |
-| 897 | Integrated run worktrees report that cleanup is pending. |
+| 897 | Integrated run worktrees show authoritative cleanup-pending, subsequent-work or unavailable-evidence copy. |
 | 898 | A live child run disables worktree discard before confirmation. |
 | 899 | A child held at Merge retains its path, hold reason, Open Changes and confirmed discard with cancel. |
 | 900 | Manual worktree Details retains its existing summary and discard behavior. |
 | 901 | Run worktree Details identifies work retained after integration. |
 | 902 | The core Changes switcher identifies run checkouts by a Run badge and child key and opens the child checkout. |
-| 903 | Integrated run checkouts remain in the switcher with cleanup-pending status. |
-| 904 | Pocock shows no run-worktree copy or badges even when run-worktree rows exist. |
+| 903 | Integrated run checkouts refresh in the open switcher; dirty work and later commits show Work after integration, unavailable evidence overrides cleanup-pending, and eligible clean rows show cleanup pending. |
+| 904 | Pocock hides indexed active, conflict and integrated run-worktree controls and checkout rows while preserving manual worktree selection and confirmed discard. |
 | 905 | Durable pipeline events refresh held Merge recovery and remove the hold after resume without reopening Details. |
 | 906 | A waiting Merge row names its FIFO position and the module's holder. |
 | 907 | Merge progress displays rebasing. |
@@ -1039,3 +1039,4 @@ Cases overhaul-870 through overhaul-874 cover the Conversations editor’s delay
 | 918 | A dirty-base pause retains the child's original FIFO request order. |
 | 919 | Compiled Pocock omits both Merge surfaces and their pipeline reads. |
 | 920 | External facts read fresh task and module snapshots despite older pending reads, and late stale responses cannot undo the updated title. |
+| 921 | A pipeline integration event refreshes mounted Details and Changes checkout holdings while the integrated checkout remains retained. |

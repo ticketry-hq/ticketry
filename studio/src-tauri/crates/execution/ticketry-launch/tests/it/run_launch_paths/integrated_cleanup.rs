@@ -112,6 +112,9 @@ fn assert_integrated_work(paths: &serde_json::Value, destination: &Path, tip: &s
 
 #[tokio::test]
 async fn review_after_cleanup_uses_the_ancestor_checkout_with_integrated_commits() {
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) {
+        return; // Integration and automatic cleanup are Core capabilities.
+    }
     let fixture = fixture().await;
     let ancestor = fixture.index_worktree("active").await;
     let tip = integrate_and_cleanup(&fixture, &ancestor).await;
@@ -126,6 +129,9 @@ async fn review_after_cleanup_uses_the_ancestor_checkout_with_integrated_commits
 
 #[tokio::test]
 async fn review_after_cleanup_uses_the_module_checkout_with_integrated_commits() {
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) {
+        return; // Integration and automatic cleanup are Core capabilities.
+    }
     let fixture = fixture().await;
     let module = fixture.module_folder();
     let tip = integrate_and_cleanup(&fixture, &module).await;

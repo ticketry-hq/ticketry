@@ -117,11 +117,14 @@ export function WorktreeBlock({
     client,
     variables: { taskId },
   });
-  const status = statusQuery.data
+  const reportedStatus = statusQuery.data
     ? adaptWorktreeStatus(
       statusQuery.data.worktree_status as WorktreeStatusPayload,
     )
     : null;
+  const status = reportedStatus?.ephemeral && !editionHas("parallelSubtreeRuns")
+    ? null
+    : reportedStatus;
   const error =
     trustError ?? mutationError ??
     (statusQuery.error ? "Could not load worktree status" : null);
@@ -248,7 +251,7 @@ export function WorktreeBlock({
     ? "bg-text-muted"
     : status.conflict
       ? "bg-lifecycle-danger"
-      : status.dirty || (isRunWorktree && status.reason === "Work after integration")
+      : status.dirty || (isRunWorktree && status.state === "integrated" && Boolean(status.reason))
         ? "bg-lifecycle-attention"
         : "bg-lifecycle-success";
 

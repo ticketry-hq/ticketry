@@ -120,7 +120,7 @@ export async function removeRepository(folder: string | undefined) {
   if (folder) await rm(folder, { recursive: true, force: true });
 }
 
-/** Moves the selected ticket through one permitted workflow edge and proves the server accepted it. */
+/** Ensures the selected state, proving server acceptance whenever a transition is needed. */
 export async function selectState(page: Page, stateName: string) {
   const picker = page.getByTestId("state-picker");
   await expect(picker).toBeVisible();
@@ -138,7 +138,7 @@ export async function selectState(page: Page, stateName: string) {
   }).toPass({ timeout: 10_000 });
   const envelope = await (await saved).json();
   expect(envelope.errors, JSON.stringify(envelope.errors)).toBeUndefined();
-  await expect(picker).toContainText(stateName);
+  await expect(picker.getByRole("button").first()).toHaveAccessibleName(stateName);
 }
 
 /** Opts a task into a real checkout through the production create operation. */

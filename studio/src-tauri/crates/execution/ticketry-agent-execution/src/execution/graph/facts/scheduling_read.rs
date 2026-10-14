@@ -45,17 +45,22 @@ pub async fn scheduling_facts(
     let mut all_rows = children.clone();
     all_rows.extend(blocker_rows.iter().cloned());
     let states = states_by_id(database, &all_rows).await?;
-    let unintegrated_run_worktrees = worktree::Entity::find()
-        .select_only()
-        .column(worktree::Column::TaskId)
-        .filter(worktree::Column::TaskId.is_in(all_rows.iter().map(|row| row.id.clone())))
-        .filter(worktree::Column::Ephemeral.eq(true))
-        .filter(worktree::Column::Status.ne("integrated"))
-        .into_tuple::<String>()
-        .all(database)
-        .await?
-        .into_iter()
-        .collect::<HashSet<_>>();
+    let unintegrated_run_worktrees =
+        if ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) {
+            worktree::Entity::find()
+                .select_only()
+                .column(worktree::Column::TaskId)
+                .filter(worktree::Column::TaskId.is_in(all_rows.iter().map(|row| row.id.clone())))
+                .filter(worktree::Column::Ephemeral.eq(true))
+                .filter(worktree::Column::Status.ne("integrated"))
+                .into_tuple::<String>()
+                .all(database)
+                .await?
+                .into_iter()
+                .collect::<HashSet<_>>()
+        } else {
+            HashSet::new()
+        };
     let blocker_facts = blocker_rows
         .into_iter()
         .map(|row| {

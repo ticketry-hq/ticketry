@@ -142,10 +142,12 @@ impl LaunchPathsService {
         &self,
         owner: &WorktreeOwner,
     ) -> Result<(Option<PathBuf>, WorktreeUse), LaunchPathsError> {
-        let row = worktree::Entity::find()
-            .filter(worktree::Column::TaskId.eq(owner.top_level_row_id()))
-            .one(&self.database)
-            .await?;
+        let mut query =
+            worktree::Entity::find().filter(worktree::Column::TaskId.eq(owner.top_level_row_id()));
+        if !ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) {
+            query = query.filter(worktree::Column::Ephemeral.eq(false));
+        }
+        let row = query.one(&self.database).await?;
         let top_level = owner.top_level_task_id.clone();
         let Some(row) = row else {
             return Ok((

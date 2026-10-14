@@ -1,5 +1,6 @@
 use async_trait::async_trait;
 use sea_orm::EntityTrait;
+use sea_orm::QueryFilter;
 use serde_json::json;
 use ticketry_entities::worktree;
 
@@ -41,6 +42,7 @@ impl MergeExecutor {
                 .await;
         };
         let repository = match worktree::Entity::find_by_id(&intent.worktree_id)
+            .filter(crate::worktree::edition_policy::visible_rows())
             .one(self.status.work_items())
             .await
         {
@@ -174,6 +176,7 @@ impl MergeExecutor {
         intent: &MergeIntent,
     ) -> Result<WorktreeMergeResult, WorktreeChangesError> {
         let row = worktree::Entity::find_by_id(&intent.worktree_id)
+            .filter(crate::worktree::edition_policy::visible_rows())
             .one(self.status.work_items())
             .await?
             .ok_or_else(|| stale("The source worktree record changed."))?;

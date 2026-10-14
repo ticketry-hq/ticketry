@@ -72,8 +72,9 @@ impl WorktreeChangesService {
         kind: TaskPullRequestKind,
     ) -> Result<PullRequestCreationResult, WorktreeChangesError> {
         super::command::validate_operation(operation_id)?;
-        let owner = status::owner::resolve(self.status().work_items(), task_id).await?;
+        let owner = status::owner::resolve_mutation(self.status().work_items(), task_id).await?;
         let row = worktree::Entity::find()
+            .filter(crate::worktree::edition_policy::visible_rows())
             .filter(worktree::Column::TaskId.eq(owner.top_level_row_id()))
             .one(self.status().work_items())
             .await?
@@ -89,6 +90,7 @@ impl WorktreeChangesService {
         // Re-read under the repository lock so concurrent requests cannot both
         // create from an unmapped snapshot.
         let row = worktree::Entity::find_by_id(&row.id)
+            .filter(crate::worktree::edition_policy::visible_rows())
             .one(self.status().work_items())
             .await?
             .ok_or_else(WorktreeChangesError::not_found)?;

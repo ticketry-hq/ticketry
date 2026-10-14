@@ -17,6 +17,8 @@ Open the project Plan tab (`workspace-tab-plan`), choose a sprint card's Plan bu
 
 ## Prerequisites
 
+Browser cases needing task/workflow state explicitly provision their disposable catalogue through `ensureWorkflowFixture` in `studio/e2e/workflow-fixture.ts`, using public generated workflow writes. Core product defaults remain Module-only with no workflow states; empty-catalogue cases omit this fixture.
+
 `TICKETRY_EDITION=core` must select the core edition (`__TICKETRY_EDITION__`; the default is `pocock`). Pocock-edition builds omit the Plan tab, Sprints workspace, move rows and their feedback; runtime settings cannot expose them. Select a sprint and epic with an eligible top-level backlog Story. Incoming moves require an uncompleted sprint and the active epic's eligible Backlog workflow state; outgoing moves require membership in that sprint. See `studio/src/features/sprints/planning/planMovePolicy.ts` and the [planner service reference](../planner-service.md) for the separate discovery contract.
 
 ## Expected behavior

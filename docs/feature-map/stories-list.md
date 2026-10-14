@@ -25,6 +25,8 @@ Editions: pocock, core
 
 ## Prerequisites
 
+Browser cases needing task/workflow state explicitly provision their disposable catalogue through `ensureWorkflowFixture` in `studio/e2e/workflow-fixture.ts`, using public generated workflow writes. Core product defaults remain Module-only with no workflow states; empty-catalogue cases omit this fixture.
+
 Select a project and module and await module-tree, item and workflow-catalog reads. Inline capture requires a task-level issue type named **Story**, and the tree needs a project with at least one state and one task-level issue type (core-edition projects start without either; see [Projects](projects.md)); capture does not require a linked folder or provider execution. Use roots with children for expansion, two roots for reorder, and configured workflow transitions for cross-state drops. Sprint filtering requires a core-edition build and authoritative sprint/root membership; test ordinary reorder with empty search and, in the core edition, **All sprints**; Pocock never restricts Stories by sprint. Use [baseline disposable profiles](README.md#baseline-preconditions).
 
 ## Expected behavior

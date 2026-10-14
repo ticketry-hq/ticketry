@@ -1,3 +1,4 @@
+import { ensureWorkflowFixture } from "./workflow-fixture";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
@@ -5,12 +6,12 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import { TaskTerminalSessionsDocument } from "../src/features/agents/terminal/generated/terminalSessions.documents";
-import { configureCodexDefault, createModule, createWorkItem, getWorkflowCatalog, getWorkspace, graphql, selectModuleForProfile } from "./support";
+import { configureCodexDefault, createModule, createWorkItem, getWorkspace, graphql, selectModuleForProfile } from "./support";
 
 /** One linked disposable folder and a uniquely named module for the suite. */
 export async function terminalFixture(request: APIRequestContext) {
   const project = await getWorkspace(request);
-  const catalog = await getWorkflowCatalog(request, project.id);
+  const catalog = await ensureWorkflowFixture(request, project.id);
   const moduleType = catalog.issue_types.nodes.find((type) => type.level === "module")!;
   const storyType = catalog.issue_types.nodes.find((type) => type.name === "Story")!;
   const folder = await mkdtemp(join(tmpdir(), "ticketry-ticket-terminals-"));

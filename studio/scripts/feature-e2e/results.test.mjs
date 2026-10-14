@@ -76,6 +76,49 @@ test('source changes, interruptions, drift and empty selections fail overall evi
   }
 });
 
+test('source-drifted passing cases invalidate feature evidence while preserving raw pass counts', () => {
+  const input = fixture(); input.manifest.sourceChanged = true;
+  const result = analyzeFeatureResults(input);
+  assert.equal(result.verified, false);
+  assert.equal(result.successful, false);
+  assert.equal(result.cases[0].status, 'invalidated');
+  assert.deepEqual(result.cases[0].evidenceProblems, ['Revision inputs changed during browser execution']);
+  assert.equal(result.features[0].status, 'invalidated');
+  assert.equal(result.features[0].passed, 0);
+  assert.deepEqual(result.totals, { passed: 2, failed: 0, skipped: 0, flaky: 0, tests: 2 });
+});
+
+test('source drift invalidates every owned invocation but preserves unowned and edition classifications', () => {
+  const input = mixedSuite();
+  input.manifest.sourceChanged = true;
+  input.manifest.selection.complete = false;
+  input.registry.features[0].cases.push(
+    { ids: ['unselected'], tags: ['@case-unselected'], title: 'Unselected' },
+    { ids: ['unowned'], tags: ['@case-unowned'], title: 'Unowned' },
+    { ids: ['core-only'], tags: ['@case-core-only'], title: 'Core only', editionTags: ['@edition-core'] },
+  );
+  input.manifest.selection.caseIds.push('unowned');
+  input.manifest.selection.skippedByEdition = { features: [], cases: ['core-only'] };
+  const other = fixture();
+  other.registry.features[0].id = 'other';
+  other.registry.features[0].cases[0].ids = ['other'];
+  other.registry.features[0].cases[0].tags = ['@case-other'];
+  input.registry.features.push(other.registry.features[0]);
+  input.manifest.selection.featureIds.push('other');
+  input.manifest.selection.caseIds.push('other');
+  input.manifest.invocations.push({ ...other.manifest.invocations[0], id: 'other', featureId: 'other', caseIds: ['other'] });
+  other.reports.pilot.suites[1].tags = ['@feature-other'];
+  other.reports.pilot.suites[1].suites[0].specs[0].tags = ['@case-other'];
+  input.reports.other = other.reports.pilot;
+  const result = analyzeFeatureResults(input);
+  assert.deepEqual(Object.fromEntries(result.cases.map((row) => [row.id, row.status])), {
+    works: 'invalidated', broken: 'invalidated', peer: 'invalidated',
+    unselected: 'unrun', unowned: 'unrun', 'core-only': 'not in edition', other: 'invalidated',
+  });
+  assert.deepEqual(result.features.map((row) => [row.status, row.passed]), [['invalidated', 0], ['invalidated', 0]]);
+  assert.deepEqual(result.totals, { passed: 5, failed: 1, skipped: 0, flaky: 0, tests: 6 });
+});
+
 test('Playwright rootDir resolution accepts exact sources and rejects another tree', () => {
   const input = fixture(); input.reports.pilot.config = { rootDir: '/fixture/studio/e2e' };
   input.reports.pilot.suites[0].specs[0].file = 'onboarding.setup.ts';

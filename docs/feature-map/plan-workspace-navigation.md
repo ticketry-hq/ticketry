@@ -18,6 +18,8 @@ On the top strip, unmodified Left/Right wrap and activate enabled tabs; Home/End
 
 ## Prerequisites
 
+Browser cases needing task/workflow state explicitly provision their disposable catalogue through `ensureWorkflowFixture` in `studio/e2e/workflow-fixture.ts`, using public generated workflow writes. Core product defaults remain Module-only with no workflow states; empty-catalogue cases omit this fixture.
+
 Use a selected project and a core-edition build. `TICKETRY_EDITION` (`pocock` default, `core`) is resolved at build time into `__TICKETRY_EDITION__`; changing runtime settings or the URL cannot enable sprint planning in a Pocock build, and changing the edition requires a rebuild. In the Pocock edition, the Plan tab, Sprints collection, sprint Plan view, goal editor, discovery controls and lifecycle dialogs are absent; ordinary module workspaces remain. A planned sprint is needed for a focused visit; an empty project can still open the collection. See [Planner service](../planner-service.md) for the underlying planning contracts.
 
 This build gate applies to the sprint workspace. The independent [N-key agent Plan flow](agent-launch.md) requires a selected project and module and remains available in a compiled-off build; it does not require a sprint or selected work item.

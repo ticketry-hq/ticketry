@@ -1,3 +1,4 @@
+import { ensureWorkflowFixture } from "./workflow-fixture";
 import { execFile } from "node:child_process";
 import { access, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -7,7 +8,7 @@ import { expect, type APIRequestContext, type Locator, type Page, type Route } f
 import { WorktreeStatusDocument } from "../src/features/agents/worktrees/generated/worktreeStatus.documents";
 import { WorktreeDiscardDocument } from "../src/features/agents/worktrees/generated/worktreeDiscard.documents";
 import { WorktreeCreateDocument } from "../src/features/agents/worktrees/generated/worktreeCreate.documents";
-import { createModule, createWorkItem, getWorkflowCatalog, getWorkspace, graphql, selectModuleForProfile, type ModuleRow, type WorkItemRow } from "./support";
+import { createModule, createWorkItem, getWorkspace, graphql, selectModuleForProfile, type ModuleRow, type WorkItemRow } from "./support";
 
 const execFileAsync = promisify(execFile);
 const gitEnvironment = {
@@ -52,7 +53,7 @@ export interface WorktreeFixture {
 
 export async function worktreeFixture(request: APIRequestContext): Promise<WorktreeFixture> {
   const project = await getWorkspace(request);
-  const types = (await getWorkflowCatalog(request, project.id)).issue_types.nodes;
+  const types = (await ensureWorkflowFixture(request, project.id)).issue_types.nodes;
   const moduleType = types.find((type) => type.level === "module")!;
   const storyType = types.find((type) => type.name === "Story")!;
   const implementationType = types.find((type) => type.name === "Implementation")!;

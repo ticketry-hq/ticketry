@@ -25,6 +25,8 @@ Editions: pocock, core
 
 ## Prerequisites
 
+Browser cases that need task records explicitly provision their disposable project catalogue through the public generated workflow writes in `studio/e2e/workflow-fixture.ts`. This fixture supplies Story and Implementation workflows in both editions; core product defaults remain Module-only.
+
 Select a project with unarchived modules and wait for module/presentation reads. A linked folder is needed to complete module selection; folder setup is covered by [Module folders and trust](module-folders-and-trust.md). Hide at least one unarchived module to exercise Restore choices. Use a desktop runtime for position shortcuts and a core-edition build with sprint-assigned root Stories for sprint filtering. Close modal and Module Manager takeovers before testing ordinary keyboard routing. Open a disposable ticket document or terminal for Close Tab.
 
 ## Expected behavior

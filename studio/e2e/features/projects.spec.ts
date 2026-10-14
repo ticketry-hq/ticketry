@@ -1,6 +1,7 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type APIRequestContext } from "@playwright/test";
 import { resolveEdition } from "../../scripts/edition-build-policy.mjs";
 import { featureSuite } from "./featureSuite";
+import { ensureWorkflowFixture } from "../workflow-fixture";
 import {
   CreateWorkTrackerProjectDocument,
   DeleteWorkTrackerProjectDocument,
@@ -9,10 +10,12 @@ import {
 import {
   createProject,
   createWorkItem,
+  getModules,
   getProjects,
   getWorkflowCatalog,
   graphql,
   graphqlRefusal,
+  openWorkItem,
 } from "../support";
 
 /**
@@ -41,6 +44,16 @@ const REVIEWED_STATES = [
   ["Done", "completed"],
   ["Cancelled", "cancelled"],
 ];
+
+/** Task-bearing navigation cases opt in after the default-catalogue assertion. */
+async function navigationStory(request: APIRequestContext, projectId: string, name: string) {
+  const catalog = await ensureWorkflowFixture(request, projectId);
+  const type = catalog.issue_types.nodes.find(row => row.name === "Story")!;
+  const module = (await getModules(request, projectId)).find(row => row.name === "Onboarding Tour Module")!;
+  expect(module, "the real module created during onboarding").toBeTruthy();
+  const story = await createWorkItem(request, projectId, { name, parent_id: module.id, issue_type_id: type.id });
+  return { module, story };
+}
 
 featureSuite("projects", () => {
   test("provisions its edition's catalogue when a project is created", { tag: "@case-projects-provision-catalogue" }, async ({
@@ -170,11 +183,12 @@ featureSuite("projects", () => {
 
   test("renames the project through Rust and shows it in the visible breadcrumb", { tag: "@case-projects-rename-breadcrumb" }, async ({ page, request }) => {
     const project = (await getProjects(request)).find((row) => row.slug === "CDN")!;
+    const fixture = await navigationStory(request, project.id, "Projects breadcrumb Story");
     const renamed = "Projects suite renamed default";
     const crumb = page.getByTestId("crumb-project");
     const openStory = async () => {
-      await page.getByRole("tab", { name: "Onboarding Tour Module", exact: true }).click();
-      await page.getByRole("treeitem", { name: /Story created during the onboarding tour/ }).click();
+      await page.getByRole("tab", { name: fixture.module.name, exact: true }).click();
+      await openWorkItem(page, fixture.story.name);
     };
     await page.goto("/");
     await openStory();
@@ -220,10 +234,11 @@ featureSuite("projects", () => {
   test("resolves CDN ahead of unrelated projects and restores its workspace after reload", { tag: "@case-projects-default-selection" }, async ({ page, request }) => {
     await createProject(request, { name: "Projects unrelated selection", slug: "PUS" });
     const project = (await getProjects(request)).find((row) => row.slug === "CDN")!;
+    const fixture = await navigationStory(request, project.id, "Projects default selection Story");
     await page.goto("/");
-    const module = page.getByRole("tab", { name: "Onboarding Tour Module", exact: true });
+    const module = page.getByRole("tab", { name: fixture.module.name, exact: true });
     await module.click();
-    await page.getByRole("treeitem", { name: /Story created during the onboarding tour/ }).click();
+    await openWorkItem(page, fixture.story.name);
     await expect(page.getByTestId("crumb-project")).toHaveText(project.name);
     await page.reload();
     await expect(module).toHaveAttribute("aria-selected", "true");

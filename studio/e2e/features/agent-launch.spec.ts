@@ -2,6 +2,9 @@ import { readFile, writeFile, realpath } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test, type Locator } from "@playwright/test";
 import { featureSuite } from "./featureSuite";
+import { planningCommitmentAndReload } from "../agent-planning-success";
+import { planningFolderGateAndCancel, planningBlankPrompt, planningEmptyProviders } from "../agent-planning-gates";
+import { planningCreateRecovery, planningProviderReadRecovery } from "../agent-planning-recovery";
 import { names, fixture, seedProject, cleanupWorkItemsFixture, openFeatureModule as openModule } from "../work-items-migration-support";
 import { configureCodexDefault, CODEX_TEST_MODEL, CODEX_TEST_REASONING, graphql, openWorkItem, selectModuleForProfile, createWorkItem, getWorkItem, getProviderCatalog, getWorkflowCatalog } from "../support";
 import { CreateWorkTrackerTransitionDocument, UpdateWorkTrackerTransitionDocument } from "../../src/features/workflows/generated/workflows.documents";
@@ -19,6 +22,24 @@ featureSuite("agent-launch", { isolation: "case" }, () => {
     await writeFile(join(process.env.TICKETRY_E2E_PROVIDER_DIR!, "agent-control.json"), JSON.stringify({ mode: "success" }));
   });
   test.afterAll(async () => { await cleanupWorkItemsFixture(); });
+  test("commits an N-key planning run and retains its durable identity after reload", { tag: "@case-launch-planning-commitment" }, async ({ page, request }) => {
+    await planningCommitmentAndReload({ page, request });
+  });
+  test("requires a module folder before N-key planning and cancels without a run", { tag: "@case-launch-planning-folder-cancel" }, async ({ page, request }) => {
+    await planningFolderGateAndCancel({ page, request });
+  });
+  test("commits N-key planning with a blank prompt after provider choice", { tag: "@case-launch-planning-blank-prompt" }, async ({ page, request }) => {
+    await planningBlankPrompt({ page, request });
+  });
+  test("keeps N-key planning uncommitted without activated providers and recovers", { tag: "@case-launch-planning-empty-providers" }, async ({ page, request }) => {
+    await planningEmptyProviders({ page, request });
+  });
+  test("recovers N-key planning after a refused create", { tag: "@case-launch-planning-create-recovery" }, async ({ page, request }) => {
+    await planningCreateRecovery({ page, request });
+  });
+  test("recovers N-key planning after a refused bundled project/catalog read", { tag: "@case-launch-planning-provider-read-recovery" }, async ({ page, request }) => {
+    await planningProviderReadRecovery({ page, request });
+  });
   test("opens and cancels keyboard launch dialogs without starting a run", { tag: "@case-launch-dialog-cancel" }, async ({
     page,
   }) => {

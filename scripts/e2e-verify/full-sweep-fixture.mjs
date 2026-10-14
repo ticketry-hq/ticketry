@@ -8,13 +8,13 @@ const areaResult = { status: 'unchanged', filesChanged: [], subFeatures: { added
 const checked = () => ({ mapViolations: [], counterpartGaps: [] });
 const verified = async () => ({ status: 'verified', exitCode: 0, counts: { pass: 1, fail: 0, skip: 0, flaky: 0 }, artifacts: [] });
 
-export async function fullSweepFixture(t, { count = 4, desktop = false, behavior = {}, agentWaitFor = {}, acquireFailure = false, baseline = checked(), files = {}, writes = {}, refreshedInventory } = {}) {
+export async function fullSweepFixture(t, { count = 4, desktop = false, behavior = {}, agentWaitFor = {}, acquireFailure = false, baseline = checked(), files = {}, writes = {}, results = {}, configureAreas = areas => areas, refreshedInventory } = {}) {
   const repoDir = await mkdtemp(path.join(tmpdir(), 'full-sweep-'));
   t.after(() => rm(repoDir, { recursive: true, force: true }));
   await mkdir(path.join(repoDir, 'bin'));
   await mkdir(path.join(repoDir, 'docs/feature-map'), { recursive: true });
   await writeFile(path.join(repoDir, '.gitignore'), '.ticketry-dev/\nbin/\n');
-  const areas = Array.from({ length: count }, (_, index) => ({ id: `area-${index}`, entryPath: `docs/feature-map/area-${index}.md`, suitePaths: [], relevantCode: ['docs/feature-map/'], surfaces: desktop ? ['browser', 'desktop'] : ['browser'], manual: false, subFeatures: [], selection: { specFiles: [], tags: [] } }));
+  const areas = configureAreas(Array.from({ length: count }, (_, index) => ({ id: `area-${index}`, entryPath: `docs/feature-map/area-${index}.md`, suitePaths: [], relevantCode: ['docs/feature-map/'], surfaces: desktop ? ['browser', 'desktop'] : ['browser'], manual: false, subFeatures: [], selection: { specFiles: [], tags: [] } })));
   for (const area of areas) await writeFile(path.join(repoDir, area.entryPath), 'fixture\n');
   for (const [name, contents] of Object.entries(files)) {
     await mkdir(path.dirname(path.join(repoDir, name)), { recursive: true });
@@ -39,6 +39,7 @@ let prompt='';process.stdin.on('data',part=>prompt+=part);process.stdin.on('end'
     const writes=${JSON.stringify(writes)}[id]??{};
     for(const [name,contents] of Object.entries(writes)){fs.mkdirSync(require('node:path').dirname(name),{recursive:true});fs.writeFileSync(name,contents);}
     const result=id==='reconciler'?{status:'unchanged',filesChanged:[],unresolved:[]}:${JSON.stringify(areaResult)};
+    Object.assign(result,${JSON.stringify(results)}[id]??{});
     if(Object.keys(writes).length){result.status='updated';result.filesChanged=Object.keys(writes).map(path=>({path,reason:'inventory repair'}));}
     fs.writeFileSync(args[args.indexOf('-o')+1],JSON.stringify(result));
   },behavior==='slow'?800:150);

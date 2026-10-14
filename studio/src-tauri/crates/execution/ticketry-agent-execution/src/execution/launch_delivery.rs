@@ -161,9 +161,13 @@ async fn execute_traced(
     .await
     .map_err(|error| error.to_string())?;
     if decision.handoff {
-        if let Some(live) = handoff::live_agent_session(database, &decision.task_id)
-            .await
-            .map_err(|error| error.to_string())?
+        if let Some(live) = handoff::live_agent_session_in_directory(
+            database,
+            &decision.task_id,
+            paths.working_directory.as_deref(),
+        )
+        .await
+        .map_err(|error| error.to_string())?
         {
             super::stage_skills::record_for_handoff(database, &live, &decision.stage_skills)
                 .await?;

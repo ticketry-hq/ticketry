@@ -1,3 +1,4 @@
+import { ensureWorkflowFixture } from "../workflow-fixture";
 import {
   mkdir,
   mkdtemp,
@@ -72,7 +73,7 @@ featureSuite("descriptions-and-documents", () => {
         description: "",
       });
     projectId = project.id;
-    const issueTypes = (await getWorkflowCatalog(request, project.id))
+    const issueTypes = (await ensureWorkflowFixture(request, project.id))
       .issue_types.nodes;
     const moduleType = issueTypes.find((row) => row.name === "Module");
     const storyType = issueTypes.find((row) => row.name === "Story");

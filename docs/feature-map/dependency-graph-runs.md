@@ -243,16 +243,26 @@ Suite: studio/e2e/features/dependency-graph-runs.spec.ts
 | `dependency-graph-serial-run` | @case-graph-serial-launch @case-graph-frontier-blockers | n/a: Serial launch has no confirmation or cancel dialog. | @case-graph-empty-recovery | @case-graph-empty-recovery @case-graph-empty-disabled | @case-graph-serial-launch | @case-graph-serial-launch @case-graph-frontier-blockers |
 | `dependency-graph-active-run` | @case-graph-serial-launch | n/a: Open subtree run focuses an existing run without confirmation. | n/a: The active affordance is a read-only projection; campaign request refusals are covered by the serial and parallel rows. | @case-graph-empty-disabled | @case-graph-serial-launch | @case-graph-serial-launch |
 | `dependency-graph-planning-read` | @case-graph-factual-planning @case-graph-frontier-blockers | n/a: Factual graph reads do not mutate or launch work. | @case-graph-empty-disabled | @case-graph-empty-disabled | @case-graph-factual-planning | @case-graph-factual-planning |
-| `dependency-graph-agent-execution` | desktop-only: Browser MCP execute_dependency_graph reaches the real campaign service, but the browser case proves only the closed-door refusal; an MCP success launch is not exercised in the browser. | n/a: MCP reset clears claims and is not process cancellation. | @case-graph-mcp-reset | desktop-only: A childless-root MCP press is not exercised in the browser. | @case-graph-mcp-reset | @case-graph-mcp-reset |
+| `dependency-graph-agent-execution` | @case-graph-mcp-execute | n/a: MCP reset clears claims and is not process cancellation. | @case-graph-mcp-reset | @case-graph-mcp-empty | @case-graph-mcp-execute @case-graph-mcp-reset @case-graph-mcp-empty | @case-graph-mcp-execute @case-graph-mcp-reset @case-graph-mcp-empty |
 | `dependency-graph-planning-projection` | @case-graph-apollo-projection @case-graph-projection-empty-recovery | n/a: The project planning projection is a read-only query. | @case-graph-projection-empty-recovery | @case-graph-projection-empty-recovery | @case-graph-apollo-projection | @case-graph-apollo-projection @case-graph-projection-empty-recovery |
 
 All cases run in a browser with the real Rust GraphQL/MCP adapter.
-Browser UI campaigns launch real providers. The adapter starts its MCP runtime
-with a terminal-launch service, so MCP execute and reset reach the same campaign
-service; the refusal case leaves the Story binding's subtree-run door closed and
-checks that both presses refuse with `subtree_run_not_enabled` and leave the
-authoritative campaign unchanged. Graph
-mutation requests are observed, never replaced with successful responses.
+Browser UI and enabled MCP campaigns use the disposable provider through the
+real terminal-launch service. The suite provisions its minimal Story and
+Implementation workflow through public GraphQL operations when Core's catalogue
+is empty; Story subtree execution stays disabled until each case enables it.
+`@case-graph-mcp-execute` enables the Story binding, executes through MCP and
+checks the edition's mode (`serial` in Pocock, `parallel` in core). It checks
+that repeated presses and reset-and-execute preserve live provider and terminal
+identities without duplicate launches, while reset recreates the campaign
+header; authoritative Graph Run, Agent Run and Terminal Session reads establish
+state and cleanup. `@case-graph-mcp-empty` covers childless execute/reset refusals
+and accepted empty launch frontiers without runs or terminals through the same
+MCP entry point. `@case-graph-mcp-reset` retains the closed-door refusal: execute and reset
+both return `subtree_run_not_enabled` and leave the authoritative campaign
+unchanged. These are automated coverage declarations; passing runner evidence
+is required to establish execution. Graph mutation requests are observed, never
+replaced with successful responses.
 The shared cases (`@case-graph-serial-launch`, `@case-graph-empty-recovery`,
 `@case-graph-empty-disabled` and `@case-graph-frontier-blockers`) own
 **Run subtree serially**, **Open subtree run** and the planning read, and every

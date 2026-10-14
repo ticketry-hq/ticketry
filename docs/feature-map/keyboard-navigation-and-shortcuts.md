@@ -24,6 +24,8 @@ Editions: pocock, core
 
 ## Prerequisites
 
+Browser cases that need task records explicitly provision their disposable project catalogue through the public generated workflow writes in `studio/e2e/workflow-fixture.ts`. This fixture supplies Story and Implementation workflows in both editions; core product defaults remain Module-only.
+
 A selected module and a navigable ticket workspace are needed for zone/tab routes. Open documents or terminal sessions to exercise their cycling and close paths. The panel contributes a zone only while showing. Close Module Manager, Plan, Changes, and modals to test ordinary edit-view routing; each takeover owns its local keyboard behavior. Existing saved overrides can change configurable chords, so inspect effective bindings before asserting defaults. Numeric `modules.select-position-1` through `modules.select-position-10` are desktop-only (Cmd+1–9 and Cmd+Shift+0).
 
 ## Expected behavior

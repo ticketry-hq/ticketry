@@ -28,6 +28,8 @@ no separate configurable keymap action for suggestion review.
 
 ## Prerequisites
 
+Browser cases needing task/workflow state explicitly provision their disposable catalogue through `ensureWorkflowFixture` in `studio/e2e/workflow-fixture.ts`, using public generated workflow writes. Core product defaults remain Module-only with no workflow states; empty-catalogue cases omit this fixture.
+
 Use a selected project, a non-completed sprint with goals, and published waiting
 suggestions; [background discovery and recovery](background-discovery-and-recovery.md)
 describes how to obtain them. Open their epic tabs, including No epic for

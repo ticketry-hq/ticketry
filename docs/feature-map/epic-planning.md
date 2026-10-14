@@ -21,6 +21,8 @@ Epic cycling uses local Plan keyboard handling: Alt+[ / Alt+] (`BracketLeft` / `
 
 ## Prerequisites
 
+Browser cases needing task/workflow state explicitly provision their disposable catalogue through `ensureWorkflowFixture` in `studio/e2e/workflow-fixture.ts`, using public generated workflow writes. Core product defaults remain Module-only with no workflow states; empty-catalogue cases omit this fixture.
+
 The core edition must be selected at build time: `TICKETRY_EDITION=core` resolves to the compiled `__TICKETRY_EDITION__` constant read only by `studio/src/shared/config/edition.ts` (`editionHas("sprintPlanning")`); the default is `pocock`. In a Pocock-edition build the Plan tab, Sprints workspace, epic controls and suggestion review are absent; runtime settings cannot enable them. A project and sprint must exist; new epics require an available Epic creation type. Suggestion scenarios require published waiting suggestions. Use the [planner service reference](../planner-service.md) for discovery execution and provider setup.
 
 ## Expected behavior

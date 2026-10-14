@@ -32,6 +32,8 @@ Unmodified Up/Down navigate group/module/Story controls; Left/Right collapse/exp
 
 ## Prerequisites
 
+Browser cases needing task/workflow state explicitly provision their disposable catalogue through `ensureWorkflowFixture` in `studio/e2e/workflow-fixture.ts`, using public generated workflow writes. Core product defaults remain Module-only with no workflow states; empty-catalogue cases omit this fixture.
+
 Select a project to manage its modules; without one the manager says **Choose a project to manage its modules.** A selected module is unnecessary for opening the manager. Use active, hidden, archived and out-of-sprint fixture modules to exercise all groups. Definitive Open/Restore/Close tab navigation waits for complete module/presentation and applicable sprint-eligibility reads. Reorder requires an unrestricted, complete projection and no active search, rename or pending manager action.
 
 The build-time `TICKETRY_EDITION` choice (`pocock` default, `core`) requires rebuilding to change. In the core edition, select a restricted or unsprinted sprint intent to exercise Not in sprint and filter clearing. In the Pocock edition, effective tabs use all modules regardless of retained sprint intent, and details omit Sprint membership (asserted by `studio/src/test/overhaulPocockEditionSurfacesAcceptance.test.tsx`). Inline creation additionally needs an absolute usable folder and any provider trust approval; see [module folders and trust](module-folders-and-trust.md).
@@ -93,6 +95,8 @@ All listed sub-features have automated fixture or projection coverage; this is n
 Suite: studio/e2e/features/module-manager.spec.ts
 
 Browser cases use the production Module Manager and typed folder paths. Browser prevalidation checks absolute-path syntax only; a missing absolute directory is refused when its link is saved, potentially after record creation, so that recovery belongs to the folder-link suite. CODING-2643 removed the Modules pane. The migrated workspace (`@case-manager-workspace`) and drag (`@case-manager-reorder`) cases retain their exact titles and behavioral assertions while the drag case drives current Manager rows; CODING-2720 deleted their legacy originals.
+
+`@case-manager-detail-overflow` launches disposable Codex fixture processes through the public terminal launch operation on twelve distinct real work items. It reads authoritative run-status and persisted terminal identities, verifies distinct run/task/provider-session identities, and lets the production subscription populate the detail list. Both short wide and narrow layouts must actually overflow and scroll to the last provider and the bottom recovery button. Only the failed inspection read is refused at the network boundary; Retry reaches the real adapter. Fixture cleanup stops every provider process before removing its folder. This proves disposable-provider lifecycle and browser geometry, not paid-provider execution or native terminal rendering. Synthetic acceptance fixtures remain supplementary and do not satisfy browser coverage cells.
 
 | Sub-feature | Success | Cancel | Error | Empty | Entry points | Persistence |
 | --- | --- | --- | --- | --- | --- | --- |

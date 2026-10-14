@@ -2,6 +2,7 @@ import { resolveEdition } from "../../scripts/edition-build-policy.mjs";
 import { lstatSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
+import { resolveEdition } from "../../scripts/edition-build-policy.mjs";
 import { featureSuite } from "./featureSuite";
 import { createProject, createWorkItem, getWorkflowCatalog, getWorkItem, getWorkItems, graphql, openWorkItem } from "../support";
 import { TaskResumableTerminalSessionsDocument, TaskTerminalSessionsDocument } from "../../src/features/agents/terminal/generated/terminalSessions.documents";

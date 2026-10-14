@@ -18,6 +18,9 @@ import { refuseNext } from "../module-manager-support";
 import { createRepository, discardWorktrees, git, removeRepository, worktreeStatus } from "../worktrees-and-changes-support";
 import { emitMergeChanged, installMergeStatusFeed, mockModuleMergeQueue } from "../merge-status-support";
 import { compactWorktrackerId, publicWorktrackerId } from "../../src/shared/api/generatedWorktracker";
+import { runMcpCampaign } from "../graph-mcp-campaigns";
+import { verifyMcpEmptyCampaigns } from "../graph-mcp-empty";
+import { prepareGraphCampaignWorkflow } from "../graph-campaign-workflow";
 
 /** The run's compiled edition; only core offers the parallel **Run subtree** control. */
 const parallelSubtreeRuns = resolveEdition().edition === "core";
@@ -68,7 +71,11 @@ async function pressNormalRun(page: Page) {
 }
 
 featureSuite("dependency-graph-runs", { isolation: "case" }, () => {
-  test.beforeAll(async ({ request }) => { await seedProject(request); await configureCodexDefault(request); });
+  test.beforeAll(async ({ request }) => {
+    if (parallelSubtreeRuns) await prepareGraphCampaignWorkflow(request);
+    await seedProject(request);
+    await configureCodexDefault(request);
+  });
   test.afterAll(cleanupWorkItemsFixture);
 
   test("shows the root module Merge queue in FIFO order and converges on status", { tag: ["@case-graph-merge-queue", "@edition-core"] }, async ({ page }) => {
@@ -367,6 +374,15 @@ featureSuite("dependency-graph-runs", { isolation: "case" }, () => {
       await discardWorktrees(request, children);
       await removeRepository(folder);
     }
+  });
+
+  test("executes enabled MCP campaigns and resets without duplicate active launches", { tag: "@case-graph-mcp-execute" }, async ({ page, request }) => {
+    test.setTimeout(150_000);
+    await runMcpCampaign(page, request);
+  });
+
+  test("executes enabled MCP empty roots and completed frontiers without launching work", { tag: "@case-graph-mcp-empty" }, async ({ page, request }) => {
+    await verifyMcpEmptyCampaigns({ page, request });
   });
 
   test("reports the browser adapter's MCP execution and reset refusal without changing a campaign", { tag: "@case-graph-mcp-reset" }, async ({ page, request }) => {

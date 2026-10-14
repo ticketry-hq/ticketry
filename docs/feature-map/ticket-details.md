@@ -28,6 +28,8 @@ Editions: pocock, core
 
 ## Prerequisites
 
+Browser cases needing task/workflow state explicitly provision their disposable catalogue through `ensureWorkflowFixture` in `studio/e2e/workflow-fixture.ts`, using public generated workflow writes. Core product defaults remain Module-only with no workflow states; empty-catalogue cases omit this fixture.
+
 Use the index's disposable browser/desktop profile, a selected project/module and a persisted work item. Issue types, states and workflow transitions come from that project's catalogue. Child creation needs a task-level type; blocker and parent choices depend on loaded project items. Attachment rendering needs existing server attachment records. Use a leaf for delete success and a parent with children for the disabled path. Review findings and descriptions have their own Work items entries in the index.
 
 ## Expected behavior

@@ -32,6 +32,7 @@ mod launch_reconciliation;
 mod launch_scan;
 mod lifecycle;
 mod lifecycle_types;
+mod runtime_directory;
 mod ownership_manifest;
 mod queries;
 mod readiness;

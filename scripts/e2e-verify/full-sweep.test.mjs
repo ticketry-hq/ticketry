@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runSweep } from './orchestrator.mjs';
 import { fullSweepFixture } from './full-sweep-fixture.mjs';
+import { readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 
 function peak(events, start, stop) {
   let active = 0, maximum = 0;
@@ -14,6 +17,54 @@ function peak(events, start, stop) {
   assert.equal(active, 0);
   return maximum;
 }
+
+for (const helperName of ['module-manager-support.ts', 'agent-launch-support.ts']) {
+test(`two areas reconcile ${helperName}, preserve its original dirty backup, and verify all consuming suites`, async t => {
+  const helper = `studio/e2e/${helperName}`;
+  const request = { requestedSharedFileChanges: [{ path: helper, reason: 'Both suites need the repaired shared value' }] };
+  const suite = `import test from 'node:test'; import assert from 'node:assert/strict'; import { value } from '../${helperName}'; test('shared repair is visible', () => assert.equal(value, 'repaired'));\n`;
+  const f = await fullSweepFixture(t, {
+    count: 3,
+    configureAreas: areas => areas.map(area => ({ ...area, suitePaths: [`studio/e2e/features/${area.id}.spec.ts`] })),
+    files: { [helper]: "export const value = 'baseline';\n", 'studio/e2e/features/area-0.spec.ts': suite, 'studio/e2e/features/area-1.spec.ts': suite, 'studio/e2e/features/area-2.spec.ts': suite },
+    results: { 'area-0': request, 'area-1': request },
+    writes: { reconciler: { [helper]: "export const value = 'repaired';\n" } },
+  });
+  const original = "export const value = 'developer edit';\n";
+  await writeFile(path.join(f.repoDir, helper), original);
+  f.services.verifyArea = async ({ repoDir, area }) => {
+    execFileSync(process.execPath, ['--test', ...area.suitePaths], { cwd: repoDir, stdio: 'pipe' });
+    return { status: 'verified', exitCode: 0, counts: { pass: 1 }, artifacts: [] };
+  };
+  const out = await runSweep([], f);
+  assert.equal(out.exitCode, 0, JSON.stringify(out.report));
+  const changed = out.report.changedFiles.find(file => file.path === helper);
+  assert.equal(changed.preexisting, true);
+  assert.equal(await readFile(changed.backupPath, 'utf8'), original);
+  assert.equal(await readFile(path.join(f.repoDir, helper), 'utf8'), "export const value = 'repaired';\n");
+  assert.deepEqual(out.report.verification.map(row => [row.areaId, row.status]).sort(), [['area-0', 'verified'], ['area-1', 'verified'], ['area-2', 'verified']]);
+  assert.deepEqual(out.report.guard.violations, []);
+  assert.ok(out.report.reconciliation.writeSet.includes(helper));
+});
+}
+
+test('unsupported shared requests stay unresolved even when the reconciler claims no findings', async t => {
+  const targets = ['studio/src/features/settings/model.ts', 'package.json', 'studio/package.json', 'studio/e2e/unrelated.ts', 'studio/e2e/helpers/../../../package.json'];
+  const f = await fullSweepFixture(t, {
+    count: 1,
+    results: { 'area-0': { requestedSharedFileChanges: targets.map(path => ({ path, reason: 'unsupported requested repair' })) } },
+  });
+  const out = await runSweep([], f);
+  assert.equal(out.exitCode, 1);
+  assert.equal(out.report.reconciliation.status, 'incomplete');
+  assert.deepEqual(out.report.reconciliation.passes[0].result.unresolved, []);
+  for (const target of targets) {
+    assert.ok(!out.report.reconciliation.writeSet.includes(target));
+    assert.ok(out.report.reconciliation.unresolved.findings.some(finding => finding.includes(target) && finding.includes('unsupported requested repair')));
+  }
+  assert.deepEqual(out.report.changedFiles, []);
+  assert.deepEqual(out.report.guard.violations, []);
+});
 
 test('full sweep bounds fan-out, owns distinct stacks and ports, then reconciles released areas', async t => {
   const f = await fullSweepFixture(t);

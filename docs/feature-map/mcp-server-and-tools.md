@@ -51,6 +51,10 @@ execution and remain outside browser proof.
 
 ## Prerequisites
 
+`@case-mcp-global-reads` leaves its second project unprovisioned and verifies each edition's product defaults: Module-only in core and the reviewed catalogue in Pocock.
+
+Browser cases needing task/workflow state explicitly provision their disposable catalogue through `ensureWorkflowFixture` in `studio/e2e/workflow-fixture.ts`, using public generated workflow writes. Core product defaults remain Module-only with no workflow states; empty-catalogue cases omit this fixture.
+
 The target Ticketry instance must be running, own the selected data directory
 and have finished reconciliation. Calls use that directory's `mcp.sock`; there
 is no MCP TCP port. Use the index's isolated desktop profile for test writes.

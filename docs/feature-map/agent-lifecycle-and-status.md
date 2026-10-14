@@ -23,6 +23,8 @@ Editions: pocock, core
 
 ## Prerequisites
 
+Browser cases needing task/workflow state explicitly provision their disposable catalogue through `ensureWorkflowFixture` in `studio/e2e/workflow-fixture.ts`, using public generated workflow writes. Core product defaults remain Module-only with no workflow states; empty-catalogue cases omit this fixture.
+
 - A selected project and runs/automation attempts in its status holding. Empty holdings intentionally produce no agent chips. Module chips need matching module identity; scratch chips additionally need matching project identity and Plan/Instant scope.
 - Actual agent lifecycle execution requires working launch services, a linked/trusted module folder and a provider executable. The desktop harness requires the desktop build; the browser feature suite also uses the approved disposable Codex-compatible provider. Component/status tests inject durable frames and require no provider.
 - To inspect failure/retry, use an isolated failed Automation Attempt. Retry is allowed only when its authoritative `retryable` flag permits it, with no pending attempt on the displayed subtree. A working status transport is required; browser development has that transport through the Rust GraphQL adapter.
@@ -33,10 +35,20 @@ Editions: pocock, core
 - Terminal labels distinguish **Working**, **Needs input**, **Permission required**, **Done**, **Quiet**, **Stalled**, **Reconnecting**, **Exited**, **Session lost** and **Error**. **Done** means the agent finished its turn and awaits the user; it is not proof the WorkItem reached Done. **Stalled** means unchanged output for 60 seconds while the session is live. Terminal outcomes and explicit waiting-for-user states outrank this heuristic; changed output restores the latest provider state (`terminal/lifecycle.ts`, `status/runPresentation.ts`).
 - `automation-delivery-chicklet` carries `data-delivery-mode="continued"` and **Continued**, or `started_fresh` and **Fresh**, selected from the newest delivered attempt across the displayed subtree. Pending undelivered attempts and ordinary launches with no automation lineage show no delivery chip. Continued delivery does not mint a fresh run (`status/automationDelivery.ts`). The chip survives reload: `automation_attempts` and the `run_status_stream` snapshot keep each lineage's newest attempt while it is unresolved, and keep a settled success only when it recorded a delivery mode, so reload rebuilds the chip from durable attempts rather than from in-session events (`ticketry-runs` `persistence/attempt_queries.rs`, CODING-2765).
 - `automation-failure-chicklet` shows failed count and error reasons in its title. Retry targets eligible failed attempts, stops row-click propagation and disables further requests while local retry or a subtree attempt is pending. Text becomes **Retrying…**, **Retry failed** on rejection, or disabled **Fix required** for nonretryable failures. A successful retry response immediately updates the Apollo attempt holding; later stream facts reconcile it. A launch failure does not itself roll the committed WorkItem state back; see the [one-live-agent ADR](../../studio/docs/adr/0013-one-live-agent-per-work-item-decided-by-the-edge.md).
+- A handoff edge can report **Fresh** when the live session's recorded Agent Run working directory differs from the resolved destination. In particular, Review after child integration starts in the shared checkout rather than continuing an Implement session in the integrated child's isolated checkout. Matching-directory handoffs retain **Continued** delivery, including pipeline bindings.
 - Claude attention remains passive until clicked. Its action focuses or reattaches the existing run; it does not launch another agent or manufacture trust approval. Generic startup attention is distinct from the folder-trust reason (`ClaudeStartupAttentionAction.tsx`; acceptance cases 392–395).
 - The feed reads typed `run_status_stream` snapshots and committed events, retains a monotonic cursor per project and excludes superseded/foreign-project frames. Reconnect retries use exponential backoff (1-second base, 15-second base cap, plus jitter). Online/visibility recovery replaces the subscription. Reload starts a fresh snapshot with a unique subscription identity. A refused replay baseline causes canonical refresh before accepting the reset cursor; failed refresh retries without baselining stale holdings. A WorkItem entity or module-collection refresh that fails (for example while offline) stays owed and is retried at the next flush, at the latest the reconnect's caught-up boundary, because the cursor advances independently of the failed read; a reset or project switch drops owed reads because the reset refetches every canonical holding (`stream/workItemInvalidation.ts`, CODING-2764). Run discovery, work-item/workflow refresh and related terminal/document/worktree invalidation converge through Apollo (`statusStreamClient.ts`, `stream/statusStreamFeed.ts`, `stream/authoritativeReset.ts`).
 
 ## Verifying it
+
+The post-integration handoff regression in
+`ticketry-agent-execution/tests/it/post_integration_handoff.rs` covers fresh
+replacement when the live checkout differs from the Review destination, with
+persisted Agent Run working-directory readback and sibling work in the shared
+checkout. Run
+`RUST_MIN_STACK=16777216 CARGO_INCREMENTAL=0 cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-agent-execution --features ticketry-edition/edition-core --test it post_integration_handoff`. The debug pipeline regression requires a 16 MiB worker stack.
+It proves runtime checkout selection; the browser delivery cases below remain
+the evidence for chip rendering and reload persistence.
 
 Browser feature cases live in `studio/e2e/features/agent-lifecycle-and-status.spec.ts`;
 only passing runner evidence verifies the cells below.

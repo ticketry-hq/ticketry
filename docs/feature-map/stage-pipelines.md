@@ -36,6 +36,13 @@ outgoing edge, synthesis still launches the two steps. After integration, the
 pipeline is Held with an instruction to configure a pipeline success state;
 Ticketry never chooses an arbitrary successor.
 
+When the success edge hands off to Review, delivery resolves the checkout again
+after integration. A live Implement session continues only when its recorded
+Agent Run working directory matches that destination. Otherwise Ticketry uses
+fresh launch and replacement in the shared ancestor or module checkout, including
+when Review has its own pipeline. Later sibling integrations therefore remain
+visible from the shared checkout.
+
 Merge attempts wait FIFO for their module's turn without typing into the agent
 session. They rebase, verify the real checkout, rerun earlier shell checks, and
 fast-forward the recorded base. Attempt reads expose phase, base tip and
@@ -56,6 +63,13 @@ integration before adopting `integrated` or restoring `waiting_for_turn`.
 A held Merge retry retains its checkout and starts with a fresh budget.
 
 ## Verifying it
+
+`ticketry-agent-execution/tests/it/post_integration_handoff.rs` covers an
+integrated child entering Review in the shared checkout with sibling work and
+authoritative Agent Run working-directory readback, plus a Review pipeline
+replacing a live agent in the integrated checkout. Run
+`RUST_MIN_STACK=16777216 CARGO_INCREMENTAL=0 cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-agent-execution --features ticketry-edition/edition-core --test it post_integration_handoff`. The debug pipeline regression requires a 16 MiB worker stack.
+This runtime regression does not establish native rendering or browser delivery.
 
 Merge recovery is exercised through the public service in `ticketry-agent-execution/tests/it/stage_pipeline_{recovery,startup,base,orphan,cleanup,lifecycle,schema_upgrade}.rs`: injected-clock leases and hold ceilings, composition restart, applied-effect adoption, dirty-base interruption, lifecycle races, cleanup failure and schema upgrades. Run `CARGO_INCREMENTAL=0 cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-agent-execution --features ticketry-edition/edition-core --test it stage_pipeline`. These runtime tests do not establish browser or native provider acceptance.
 

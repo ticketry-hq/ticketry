@@ -1,3 +1,4 @@
+import { ensureWorkflowFixture } from "../workflow-fixture";
 import { expect, test, type Page } from "@playwright/test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -57,7 +58,7 @@ featureSuite("module-tabs", { isolation: "case" }, () => {
     names = { first: `Tabs first ${suffix}`, second: `Tabs second ${suffix}`, story: `Tabs Story ${suffix}` };
     const project = await getWorkspace(request);
     projectId = project.id;
-    const types = (await getWorkflowCatalog(request, projectId)).issue_types.nodes;
+    const types = (await ensureWorkflowFixture(request, projectId)).issue_types.nodes;
     const moduleType = types.find(row => row.name === "Module")!;
     const first = await createModule(request, projectId, { name: names.first, issue_type_id: moduleType.id });
     const second = await createModule(request, projectId, { name: names.second, issue_type_id: moduleType.id });

@@ -40,6 +40,8 @@ The following fixed local bindings are defined in `studio/src/app/navigation/key
 
 ## Prerequisites
 
+Browser cases that need task records explicitly provision their disposable project catalogue through the public generated workflow writes in `studio/e2e/workflow-fixture.ts`. This fixture supplies Story and Implementation workflows in both editions; core product defaults remain Module-only.
+
 - Select a module to enable its Changes tab. A linked local Git repository is required for meaningful checkout/diff operations; a non-Git module offers no false **+ Worktree** control. A task worktree must exist before reviewing its isolated checkout. See [Module folders and trust](module-folders-and-trust.md).
 - Use disposable local repositories for creation, discard, commits, merges and cleanup. Publishing requires a configured remote and credentials; pull-request operations additionally need the runtime's GitHub facilities. Mocked acceptance tests do not establish those external integrations.
 - Local merge requires the task checkout to still match its recorded source branch, a valid different local destination branch checked out locally, clean source/destination checkouts, no in-progress Git operation in either checkout, and shared Git history. A verified recorded origin is the default; a detached, missing or unverifiable origin requires an explicit destination. A remote or pull request is not required for this local operation. Sources: `studio/src-tauri/crates/execution/ticketry-workspace-runtime/src/worktree/changes/merge_preview.rs` and `studio/src/features/agents/worktrees/changes/WorktreeMergePreview.tsx`.

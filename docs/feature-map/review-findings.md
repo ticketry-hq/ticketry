@@ -19,6 +19,8 @@ Select a module, select a Story in **Review**, then open its [Details tab](ticke
 
 ## Prerequisites
 
+Browser cases that need task records explicitly provision their disposable project catalogue through the public generated workflow writes in `studio/e2e/workflow-fixture.ts`. This fixture supplies Story and Implementation workflows in both editions; core product defaults remain Module-only.
+
 Use a project with catalog types named **Story** and **Implementation**, states named **Review** and **Implement**, and a state in the `cancelled` group. The selected parent must be a Story in Review with direct Implementation children; use an unresolved child for Cancel. Configure a permitted cancellation transition, because the server's workflow guards still apply. A location needs a description containing separate `Path: <repository-relative path>` and `Lines: <start>-<end>` lines. Use disposable profiles; do not create review findings against live work just to populate the panel.
 
 ## Expected behavior

@@ -50,7 +50,7 @@ The feature suite below now drives browser startup and breadcrumbs plus retained
 
 Suite: studio/e2e/features/projects.spec.ts
 
-The retained lifecycle contracts have no shell form; their migrated cases use public GraphQL against the browser runner's disposable profile. The rename case keeps its exact title and assertions and uses the onboarded Story as its breadcrumb fixture. The cascade case removes the legacy expected-failure annotation so a real defect cannot count as verified.
+The retained lifecycle contracts have no shell form; their migrated cases use public GraphQL against the browser runner's disposable profile. The rename and default-selection cases explicitly provision the shared task workflow and create their own Story in the real onboarded module through public GraphQL. They do not depend on Pocock's onboarding Story; fresh-project catalogue assertions retain their edition-specific empty/default checks. The cascade case removes the legacy expected-failure annotation so a real defect cannot count as verified.
 
 | Sub-feature | Success | Cancel | Error | Empty | Entry points | Persistence |
 | --- | --- | --- | --- | --- | --- | --- |

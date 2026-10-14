@@ -23,6 +23,8 @@ Editions: pocock, core
 
 ## Prerequisites
 
+Browser cases that need task records explicitly provision their disposable project catalogue through the public generated workflow writes in `studio/e2e/workflow-fixture.ts`. This fixture supplies Story and Implementation workflows in both editions; core product defaults remain Module-only.
+
 - A selected project/module and persisted Story are needed for description writes. Description drafts are keyed by the concrete ticket ID; create two Stories for isolation checks.
 - Document discovery needs a module linked to an authorized local folder and files in that ticket's canonical design directory. Use the design directory supplied by Ticketry rather than constructing a live-data path. The browser document fixture creates disposable directories and refreshes the Rust registry before opening tabs.
 - External-change checks need a second writer: change the Story through the server, or change a registered file on disk. Observe an authoritative refresh/subscription result before asserting a notice.

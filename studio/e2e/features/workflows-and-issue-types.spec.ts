@@ -503,7 +503,11 @@ featureSuite("workflows-and-issue-types", { profile: "first-run", isolation: "ca
     request,
   }) => {
     const protectedState = fixture.states.find((state) => state.is_protected);
-    expect(protectedState, "a protected seeded state").toBeTruthy();
+    if (parallelSubtreeRuns) {
+      expect(protectedState, "publicly provisioned core fixture states are unprotected").toBeUndefined();
+    } else {
+      expect(protectedState, "a protected Pocock default state").toBeTruthy();
+    }
     const origin = fixture.states.find((state) =>
       state.id === (fixture.storyType.start_state as string | null)
     );
@@ -519,17 +523,17 @@ featureSuite("workflows-and-issue-types", { profile: "first-run", isolation: "ca
       return story!.workflow_revision;
     };
 
-    // A reviewed default state is protected, so deletion is refused outright.
-    const refusedProtected = await graphqlRefusal(
-      request,
-      DeleteWorkTrackerStateDocument,
-      { id: protectedState!.id },
-    );
-    expect(refusedProtected.message).toContain("protected");
-
-    // The last-state-in-group guard is unreachable from here: every group the
-    // schema allows is already seeded, and the single-occupant groups hold
-    // protected states, so the protected guard always answers first.
+    // Protection belongs to Pocock's product defaults; public core fixture
+    // writes cannot create protected states. Both editions exercise the
+    // referenced-state and removal guards below.
+    if (protectedState) {
+      const refusedProtected = await graphqlRefusal(
+        request,
+        DeleteWorkTrackerStateDocument,
+        { id: protectedState.id },
+      );
+      expect(refusedProtected.message).toContain("protected");
+    }
     const created = (await graphql(request, CreateWorkTrackerStateDocument, {
       projectId: fixture.project.id,
       name: disposable,

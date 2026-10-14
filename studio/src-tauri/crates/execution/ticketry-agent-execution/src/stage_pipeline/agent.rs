@@ -63,9 +63,25 @@ impl StagePipelineAgent for TerminalPipelineAgent {
             .map(|s| s.agent_run_id);
         }
         if let Some(live) = if existing_run_id.is_some() || decision.handoff {
-            crate::execution::handoff::live_agent_session(&self.database, &decision.task_id)
+            let paths = ticketry_launch::LaunchPathsService::new(self.database.clone())
+                .resolve(ticketry_launch::LaunchPathsRequest {
+                    version: 1,
+                    scope: ticketry_launch::LaunchScope::Task,
+                    agent_run_id: attempt_id.to_owned(),
+                    project_id: decision.project_id.clone(),
+                    module_id: Some(decision.module_link.module_id.clone()),
+                    task_id: Some(decision.task_id.clone()),
+                    document_id: None,
+                })
                 .await
-                .map_err(|e| e.to_string())?
+                .map_err(|e| e.to_string())?;
+            crate::execution::handoff::live_agent_session_in_directory(
+                &self.database,
+                &decision.task_id,
+                paths.working_directory.as_deref(),
+            )
+            .await
+            .map_err(|e| e.to_string())?
         } else {
             None
         } {

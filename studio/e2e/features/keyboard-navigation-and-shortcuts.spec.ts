@@ -1,9 +1,10 @@
+import { ensureWorkflowFixture } from "../workflow-fixture";
 import { expect, test, type Page, type Locator } from "@playwright/test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { featureSuite } from "./featureSuite";
-import { createModule, createWorkItem, getWorkspace, getWorkflowCatalog, openWorkItem, selectModuleForProfile, refreshTaskDocuments } from "../support";
+import { createModule, createWorkItem, getWorkspace, openWorkItem, selectModuleForProfile, refreshTaskDocuments } from "../support";
 
 let folder: string;
 const suffix = `${Date.now()}-${process.pid}`;
@@ -29,7 +30,7 @@ async function searchBinding(page: Page) {
 featureSuite("keyboard-navigation-and-shortcuts", () => {
   test.beforeAll(async ({ request }) => {
     const project = await getWorkspace(request);
-    const types = (await getWorkflowCatalog(request, project.id)).issue_types.nodes;
+    const types = (await ensureWorkflowFixture(request, project.id)).issue_types.nodes;
     const module = await createModule(request, project.id, { name: names.module, issue_type_id: types.find(row => row.name === "Module")!.id });
     const story = await createWorkItem(request, project.id, { name: names.parent, parent_id: module.id, issue_type_id: types.find(row => row.name === "Story")!.id });
     folder = await mkdtemp(join(tmpdir(), "ticketry-keyboard-"));

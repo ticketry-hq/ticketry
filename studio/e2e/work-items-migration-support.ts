@@ -1,4 +1,3 @@
-import { ensureAuthoredCoreWorkflow } from "./core-workflow-fixture";
 import { callSocketMcpTool } from "../scripts/mcp-socket-client.mjs";
 import { execFile } from "node:child_process";
 import { access, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -51,7 +50,6 @@ import {
   getProjects,
   getWorkItem,
   getWorkItems,
-  getWorkflowCatalog,
   graphql,
   graphqlRefusal,
   openModule,
@@ -62,6 +60,7 @@ import {
   type ProjectRow,
   type WorkItemRow,
 } from "./support";
+import { ensureWorkflowFixture } from "./workflow-fixture";
 
 type IssueTypeRow = ApiRow & { level: "task" | "module" };
 type StateRow = ApiRow & {
@@ -154,8 +153,7 @@ export async function seedProject(request: APIRequestContext): Promise<void> {
       description: "",
     });
 
-  await ensureAuthoredCoreWorkflow(request, fixture.project.id);
-  const catalog = await getWorkflowCatalog(request, fixture.project.id);
+  const catalog = await ensureWorkflowFixture(request, fixture.project.id);
   const issueTypes = catalog.issue_types.nodes;
   const moduleType = issueTypes.find((issueType) =>
     issueType.level === "module" || issueType.name === "Module"

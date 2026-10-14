@@ -25,6 +25,8 @@ Workflow and issue-type configuration is reached from workspace configuration, n
 
 ## Prerequisites
 
+Browser cases needing task/workflow state explicitly provision their disposable catalogue through `ensureWorkflowFixture` in `studio/e2e/workflow-fixture.ts`, using public generated workflow writes. Core product defaults remain Module-only with no workflow states; empty-catalogue cases omit this fixture.
+
 Beyond the [index baseline](README.md), Models requires successful provider catalog and configurable-capability reads. Provider credentials are unnecessary to edit configuration; saved configuration alone does not prove runnable credentials. No selected project is needed for the host-level Models or Conversations settings. Workflow catalog consumers require the project described in the workflow entry.
 
 Use a wide viewport to inspect the Applied changes log: the sidebar ledger is hidden at the modal's narrow-layout breakpoint. To verify native occlusion, present a native terminal before opening Settings.

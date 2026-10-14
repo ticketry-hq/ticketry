@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { featureSuite } from "./featureSuite";
+import { ensureWorkflowFixture } from "../workflow-fixture";
+import { createWorkItem, getModules, getWorkItem, getWorkspace } from "../support";
 
 featureSuite("startup-and-service-health", () => {
   test("recovers bootstrap after the local Rust adapter is initially unavailable", { tag: "@case-startup-bootstrap-retry" }, async ({ page }) => {
@@ -66,15 +68,30 @@ featureSuite("startup-and-service-health", () => {
     await expect(page.getByRole("tablist", { name: "Project module tabs" })).toBeVisible();
   });
 
-  test("restores the linked module and selected Story after reload", { tag: "@case-startup-workspace-reload" }, async ({ page }) => {
+  test("restores the linked module and selected Story after reload", { tag: "@case-startup-workspace-reload" }, async ({ page, request }) => {
+    const project = await getWorkspace(request);
+    const catalog = await ensureWorkflowFixture(request, project.id);
+    const linkedModule = (await getModules(request, project.id))
+      .find((row) => row.name === "Onboarding Tour Module")!;
+    expect(linkedModule, "the onboarded linked module").toBeTruthy();
+    const storyType = catalog.issue_types.nodes.find((row) => row.name === "Story")!;
+    const story = await createWorkItem(request, project.id, {
+      name: "Startup restoration Story", parent_id: linkedModule.id, issue_type_id: storyType.id,
+    });
+    expect(await getWorkItem(request, story.id)).toMatchObject({
+      name: story.name, parent_id: linkedModule.id, issue_type_id: storyType.id,
+    });
     await page.goto("/");
     const module = page.getByRole("tab", { name: "Onboarding Tour Module", exact: true });
     await module.click();
-    await page.getByRole("treeitem", { name: /Story created during the onboarding tour/ }).click();
-    await expect(page.getByTestId("issue-name")).toContainText("Story created during the onboarding tour");
+    await page.getByRole("treeitem", { name: new RegExp(story.name) }).click();
+    await expect(page.getByTestId("issue-name")).toContainText(story.name);
     await page.reload();
     await expect(module).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByTestId("issue-name")).toContainText("Story created during the onboarding tour");
+    await expect(page.getByTestId("issue-name")).toContainText(story.name);
+    expect(await getWorkItem(request, story.id)).toMatchObject({
+      name: story.name, parent_id: linkedModule.id, issue_type_id: storyType.id,
+    });
     await expect(page.getByRole("form", { name: "Create module", exact: true })).toHaveCount(0);
   });
 

@@ -9,7 +9,7 @@
 
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder};
 
-use ticketry_entities::session;
+use ticketry_entities::{agent_run, session};
 use ticketry_launch::{provider_contract, Provider};
 use ticketry_terminal::TmuxAdapter;
 use ticketry_terminal::{
@@ -57,6 +57,32 @@ pub(crate) async fn live_agent_session(
             .flatten()
             .or(fallback),
     )
+}
+
+/// Continue only in the checkout the destination now owns. Integrated child
+/// runs retain their recorded CWD, even after launches resolve to an ancestor.
+pub(crate) async fn live_agent_session_in_directory(
+    database: &DatabaseConnection,
+    task_id: &str,
+    destination: Option<&str>,
+) -> Result<Option<LiveAgentSession>, sea_orm::DbErr> {
+    let Some(live) = live_agent_session(database, task_id).await? else {
+        return Ok(None);
+    };
+    let recorded = agent_run::Entity::find_by_id(&live.agent_run_id)
+        .one(database)
+        .await?
+        .and_then(|run| run.cwd);
+    let directory = |value: Option<&str>| {
+        value
+            .filter(|path| !path.trim().is_empty())
+            .and_then(|path| std::fs::canonicalize(path).ok())
+            .filter(|path| path.is_dir())
+    };
+    Ok(match (directory(recorded.as_deref()), directory(destination)) {
+        (Some(recorded), Some(destination)) if recorded == destination => Some(live),
+        _ => None,
+    })
 }
 
 /// Type the composed destination prompt into a live session.

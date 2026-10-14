@@ -43,6 +43,8 @@ native terminal).
 
 ## Prerequisites
 
+Browser cases needing task/workflow state explicitly provision their disposable catalogue through `ensureWorkflowFixture` in `studio/e2e/workflow-fixture.ts`, using public generated workflow writes. Core product defaults remain Module-only with no workflow states; empty-catalogue cases omit this fixture.
+
 A selected project supplies its catalog; a core-edition project starts with none beyond `Module` (see Expected behavior). A state configuration panel needs a
 state with workflow membership for at least one task-level issue type; it
 prefers Story, then the first eligible type. Otherwise it says
@@ -169,7 +171,9 @@ include `State catalog`, `State name`, `State group`, `State color for <name>`,
   `@case-workflow-issue-type-reorder`, `@case-workflow-state-rename-recolour`,
   `@case-workflow-issue-type-lifecycle`, `@case-workflow-state-delete-guard`
   and `@case-workflow-prune-unreachable-edge` cases test GraphQL/catalog
-  convergence, not a catalog editor reached from Settings. The same suite's
+  convergence, not a catalog editor reached from Settings. State deletion
+  checks protected product defaults in Pocock; core's public fixture states
+  remain unprotected, and both editions check referenced-state removal. The same suite's
   State validation and exact-project-set reorder refusals are
   `@case-workflow-state-name-guard`, `@case-workflow-state-group-guard`,
   `@case-workflow-state-reorder-guard`, `@case-workflow-issue-type-reorder-guard`
@@ -293,9 +297,13 @@ CODING-2939), Stage and
 Required skills, real disposable module skill directories, revision conflicts
 and guarded policy writes. Retained catalog/topology editors remain unmounted;
 the migrated catalog cases exercise public GraphQL and visible convergence.
-The case-isolated suite uses first-run profiles: the tour case walks provider,
-module and Story onboarding, while ordinary cases provision and acknowledge
-real provider/catalog state before creating their existing fixtures. That
+The case-isolated suite uses first-run profiles: Pocock's tour case walks
+provider, module and Story onboarding. Core first completes its untouched
+Module-only tour, checks the empty task catalogue and persisted acknowledgement,
+then explicitly provisions the test workflow and captures a Story through the
+visible control to exercise the ordinary Details guide without writes. Other
+cases provision and acknowledge real provider/catalog state before creating
+their existing fixtures. That
 first-run setup has a bounded 90-second hook budget; browser cases and assertions
 retain the normal Playwright deadlines.
 Runtime results and passing claims belong to the feature runner's recorded run.
@@ -376,9 +384,10 @@ workflow, and state-group Configure only exposes eligible task-level types.
 The source-only retained editors are not evidence of reachable Settings tabs.
 
 The guide's familiar-stage explanations supplement configured data; they do
-not promise a fixed Ideas → Done pipeline, which only Pocock seeds. Root Rust
-suites and browser journeys that create work items in a fresh project assume
-the reviewed catalog and pass only under Pocock until CODING-2790 lands. Launch settings, entry automation,
+not promise a fixed Ideas → Done pipeline, which only Pocock seeds. Browser journeys that need tasks explicitly provision missing Story and
+Implementation workflows through `studio/e2e/workflow-fixture.ts`; existing
+workflows and fresh-project empty-catalogue assertions remain unchanged.
+Root Rust suites must still select the edition appropriate to their assertions. Launch settings, entry automation,
 transition permission and handoff are separate controls. Browser state-policy
 editing cannot prove desktop launch/delivery. Live or installed behavior beyond
 the cited tests is unverified by this map-authoring task.

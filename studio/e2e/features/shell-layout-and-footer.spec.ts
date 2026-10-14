@@ -1,8 +1,9 @@
+import { ensureWorkflowFixture } from "../workflow-fixture";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { createModule, createWorkItem, getModules, getWorkItems, getWorkflowCatalog, getWorkspace, selectModuleForProfile } from "../support";
+import { createModule, createWorkItem, getModules, getWorkItems, getWorkspace, selectModuleForProfile } from "../support";
 import { featureSuite } from "./featureSuite";
 
 const moduleName = "Shell chrome coverage module";
@@ -24,7 +25,7 @@ const footer = (page: Page) => page.locator("[data-studio-status-bar]");
 featureSuite("shell-layout-and-footer", () => {
   test.beforeAll(async ({ request }) => {
     projectId = (await getWorkspace(request)).id;
-    const catalog = await getWorkflowCatalog(request, projectId);
+    const catalog = await ensureWorkflowFixture(request, projectId);
     const moduleType = catalog.issue_types.nodes.find((row) => row.level === "module")!;
     storyTypeId = catalog.issue_types.nodes.find((row) => row.name === "Story")!.id;
     moduleFolder = await mkdtemp(join(tmpdir(), "ticketry-shell-e2e-"));

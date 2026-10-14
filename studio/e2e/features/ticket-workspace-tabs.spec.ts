@@ -1,3 +1,4 @@
+import { ensureWorkflowFixture } from "../workflow-fixture";
 import { TaskTerminalSessionsDocument } from "../../src/features/agents/terminal/generated/terminalSessions.documents";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -74,7 +75,7 @@ featureSuite("ticket-workspace-tabs", () => {
         slug: "CDN",
         description: "",
       });
-    const issueTypes = (await getWorkflowCatalog(request, project.id))
+    const issueTypes = (await ensureWorkflowFixture(request, project.id))
       .issue_types.nodes;
     const moduleType = issueTypes.find((row) => row.name === "Module");
     const storyType = issueTypes.find((row) => row.name === "Story");

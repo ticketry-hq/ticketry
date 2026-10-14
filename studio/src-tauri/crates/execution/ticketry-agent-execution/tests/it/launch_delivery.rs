@@ -232,7 +232,6 @@ async fn a_rejected_preparation_leaves_the_live_agent_alone() {
 #[tokio::test]
 async fn continued_handoff_checks_the_live_provider_and_its_persisted_directory() {
     let directory = tempfile::tempdir().unwrap();
-    let module_folder = tempfile::tempdir().unwrap();
     let live_folder = tempfile::tempdir().unwrap();
     execution_legacy_fixture::provision_current(directory.path()).await;
     ticketry_runs::adopt(directory.path()).await.unwrap();
@@ -261,7 +260,7 @@ async fn continued_handoff_checks_the_live_provider_and_its_persisted_directory(
         .await
         .unwrap();
     ticketry_work_management::ModuleLinkStore::new(database.clone())
-        .set(MODULE, module_folder.path().to_str().unwrap())
+        .set(MODULE, live_folder.path().to_str().unwrap())
         .await
         .unwrap();
     let run_id = uuid::Uuid::new_v4().to_string();
@@ -272,7 +271,7 @@ async fn continued_handoff_checks_the_live_provider_and_its_persisted_directory(
         "INSERT INTO agent_runs (id, issue_id, agent, status, started_at, scope, cwd) VALUES ('{run_id}', '{CLAIMED_CHILD}', 'claude', 'running', '2026-08-19 12:30:00', 'task', '{}'); INSERT INTO agent_terminal_sessions (agent_run_id, tmux_session_name, task_id, module_id, project_id, created_at, scope, agent) VALUES ('{run_id}', '{session_name}', '{CLAIMED_CHILD}', '{MODULE}', '{PROJECT}', '2026-08-19 12:30:00', 'task', 'claude');", live_folder.path().display()
     )).await.unwrap();
     let name = format!("ticketry-disposable-stage-skill-{}", uuid::Uuid::new_v4());
-    let wrong_provider_skill = module_folder.path().join(".agents/skills").join(&name);
+    let wrong_provider_skill = live_folder.path().join(".agents/skills").join(&name);
     std::fs::create_dir_all(&wrong_provider_skill).unwrap();
     std::fs::write(
         wrong_provider_skill.join("SKILL.md"),

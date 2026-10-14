@@ -79,6 +79,9 @@ export function selectFeatures(registry, args = [], { edition = 'pocock' } = {})
     file: feature.suitePath, project: feature.profile === 'first-run' ? 'first-run' : 'chromium',
   }))).filter(item => !caseIds.length || caseIds.includes(item.id)).filter(item => greps.every(grep => grep.test(identities.get(item.id))));
   if (!cases.length) throw new Error(`Empty selection: no feature cases match in the ${edition} edition`);
+  if (!args.length) for (const feature of features) {
+    if (!cases.some(item => item.featureId === feature.id)) throw new Error(`No matching cases for required feature: ${feature.id} in the ${edition} edition`);
+  }
   for (const id of featureIds) {
     if (!cases.some(item => item.featureId === id)) throw new Error(`No matching cases for selected feature: ${id}`);
   }

@@ -6,6 +6,8 @@
 mod execution_graph_facts;
 mod launch_delivery;
 mod launch_delivery_replay;
+mod post_integration_handoff;
+mod post_integration_workflow;
 mod run_now_conversion;
 mod run_now_fixture;
 mod run_now_service;

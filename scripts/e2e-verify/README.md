@@ -30,6 +30,14 @@ result contracts while honoring those private ports.
 After all agents stop, a full sweep runs one shared-file reconciler with up
 to two repair passes for remaining map/counterpart violations. The orchestrator
 verifies changed runnable areas, all suites through I5, and Studio tests.
+Shared requests permit the map index, feature-map test/runner directories,
+E2E `support.ts`, `support/`, `helpers/`, `fixtures/`, and root E2E
+`<kebab-name>-support.ts` helpers. Existing root helpers enter the original
+dirty-file backup plan before workers start; requested helpers enter the
+reconciler's write set after workers stop. Unsupported shared requests remain
+unresolved even if the agent reports no findings. Product source and unrelated
+package changes stay excluded. Any shared-file change triggers verification
+of every runnable area, including consumers that did not request the change.
 A filtered sweep verifies its changed areas and reports shared-file requests
 as gaps; its report states that the full suite was not run.
 Reports, original dirty-file backups, prompts, agent logs and verification

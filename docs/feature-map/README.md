@@ -239,6 +239,13 @@ imported alias of `test`, or the extended test passed through `test`. Other
 `.test(...)` methods inside a case, such as `RegExp.test`, are ordinary code.
 The runner refuses to plan a selection that has a case without exactly one
 `@case-` identity and names the offending suite and case.
+Every non-excluded mapped suite must contain at least one case, even when all
+coverage cells have reasoned `n/a` values. An unfiltered run fails if any mapped
+feature in the built edition has no eligible cases. Report analysis independently
+checks every eligible mapped feature and case before accepting a complete-map
+claim; selection lists and edition-skip claims cannot hide missing coverage.
+`studio/scripts/feature-e2e/complete-map-contract.test.mjs` exercises this
+derive/check/select/analyze contract, including legal edition exclusions.
 
 ### Commands
 
@@ -331,6 +338,16 @@ in the same invocation stays verified. Missing or errored reports, failed
 onboarding, unexpected identities, dirty cleanup, source changes and a nonzero
 Playwright exit that no failing case explains invalidate every case the
 invocation owns.
+
+When `manifest.sourceChanged` is true, every selected, invocation-owned case
+has status `invalidated` and an `evidenceProblems` reason identifying changed
+revision inputs, regardless of its execution outcome. Its feature and coverage
+cells cannot be labeled `verified`. Unselected cases and edition exclusions
+retain their existing classifications. Raw first-attempt Playwright totals
+(including onboarding) remain available for diagnosis; a raw pass is not valid
+evidence. Feature `passed` counts include only cases whose evidence remains
+`verified`.
+
 The runner tests are `node --test studio/scripts/run-feature-e2e.test.mjs
 studio/scripts/feature-e2e/*.test.mjs`. `feature-e2e/devServerWatch.test.mjs`
 keeps each stack's dev server from watching `src-tauri/**`. Crawling the shared

@@ -1,3 +1,4 @@
+import { ensureWorkflowFixture } from "./workflow-fixture";
 /**
  * Arrow-hold selection profile.
  *
@@ -16,7 +17,6 @@ import {
   createWorkItem,
   getModules,
   getProjects,
-  getWorkflowCatalog,
   getWorkItems,
   selectModuleForProfile,
 } from "./support";
@@ -49,7 +49,7 @@ test.beforeAll(async ({ request }) => {
   await acknowledgeOnboarding(request);
   const project = (await getProjects(request)).find((p) => p.slug === "CDN")
     ?? await createProject(request, { name: "Coding", slug: "CDN", description: "" });
-  const catalog = await getWorkflowCatalog(request, project.id);
+  const catalog = await ensureWorkflowFixture(request, project.id);
   const types = catalog.issue_types.nodes;
   const moduleType = types.find((t) => t.level === "module" || t.name === "Module")!;
   const storyType = types.find((t) => t.name === "Story")!;

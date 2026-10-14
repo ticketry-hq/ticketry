@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { getModules, getWorkItem } from "../support";
 import { featureSuite } from "./featureSuite";
-import { managerFixture, refuseNext, visitManager, readManagerModule, streamLiveAgents } from "../module-manager-support";
+import { managerFixture, refuseNext, visitManager, readManagerModule, launchManagerAgents } from "../module-manager-support";
 
 featureSuite("module-manager", { isolation: "case" }, () => {
   test("creates, switches, and searches the visible module workspace", { tag: "@case-manager-workspace" }, async ({ page, request }) => {
@@ -334,19 +334,27 @@ featureSuite("module-manager", { isolation: "case" }, () => {
   });
 
   test("scrolls long details to the last agent and bottom recovery in short wide and narrow windows", { tag: "@case-manager-detail-overflow" }, async ({ page, request }) => {
+    test.setTimeout(180_000);
     const fixture = await managerFixture(request, "overflow");
+    let agents: Awaited<ReturnType<typeof launchManagerAgents>> | undefined;
     try {
-      const agents = await streamLiveAgents(page, fixture.first.id, fixture.story.id, 30);
+      agents = await launchManagerAgents(request, fixture, 12);
+      expect(new Set(agents.runs.map((run) => run.runId)).size).toBe(12);
+      expect(new Set(agents.runs.map((run) => run.taskId)).size).toBe(12);
+      expect(new Set(agents.runs.map((run) => run.providerSessionId)).size).toBe(12);
+      await agents.assertLive();
       for (const viewport of [{ width: 1100, height: 520 }, { width: 700, height: 520 }]) {
         await page.setViewportSize(viewport);
         const metadataRefusal = await refuseNext(page, "ModuleManagerInspectionStories", true);
         const manager = await visitManager(page, fixture.first.name);
         await manager.getByRole("button", { name: `Inspect ${fixture.first.name}`, exact: true }).click();
         const details = manager.getByRole("region", { name: `Module details: ${fixture.first.name}`, exact: true });
-        const lastAgent = details.getByText(agents.at(-1)!, { exact: true });
+        const liveProviders = details.getByText("codex", { exact: true });
+        const lastAgent = liveProviders.last();
         const retry = details.getByRole("button", { name: "Retry module details", exact: true });
-        await expect(details.getByText(/^Overflow agent \d+$/)).toHaveCount(agents.length);
+        await expect(liveProviders).toHaveCount(agents.runs.length);
         await expect(retry).toBeVisible();
+        expect(await details.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
         const bounds = (await details.boundingBox())!;
         expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewport.height);
         for (const control of [lastAgent, retry]) {
@@ -359,8 +367,12 @@ featureSuite("module-manager", { isolation: "case" }, () => {
         await retry.click();
         await expect(retry).toHaveCount(0);
         await expect(lastAgent).toBeAttached();
+        await agents.assertLive();
       }
-    } finally { await fixture.cleanup(); }
+    } finally {
+      try { await agents?.cleanup(); }
+      finally { await fixture.cleanup(); }
+    }
   });
   test("opens empty-workspace recovery and restores an explicitly hidden module", { tag: "@case-manager-empty-entry" }, async ({ page, request }) => {
     const fixture = await managerFixture(request, "empty-entry");

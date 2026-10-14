@@ -27,6 +27,8 @@ journey uses Escape then Enter to reopen the workspace during execution.
 
 ## Prerequisites
 
+Browser cases needing task/workflow state explicitly provision their disposable catalogue through `ensureWorkflowFixture` in `studio/e2e/workflow-fixture.ts`, using public generated workflow writes. Core product defaults remain Module-only with no workflow states; empty-catalogue cases omit this fixture.
+
 Use a selected project and non-completed sprint with at least one goal and an
 unarchived project module. The Rust host requires an activated Codex default
 model in Settings and an available Codex executable; it runs in its temporary

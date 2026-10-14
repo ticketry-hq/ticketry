@@ -23,6 +23,8 @@ Default capture actions `workspace-tab-next` / `workspace-tab-previous` use Cmd+
 
 ## Prerequisites
 
+Browser cases that need task records explicitly provision their disposable project catalogue through the public generated workflow writes in `studio/e2e/workflow-fixture.ts`. This fixture supplies Story and Implementation workflows in both editions; core product defaults remain Module-only.
+
 - A selected work-item bucket; the empty public workspace component renders **No task selected**, while the Studio host collapses its unselected ticket pane; an empty module shows every state bucket at 0 (core also reports **0 of 0 stories** in its Sprint filter status) with no workspace tab strip. Conversations can be terminal-only and omit Details/documents, so use an ordinary Story for mixed-tab verification.
 - Registered documents and an existing disposable terminal/run for the corresponding tabs. A resumable conversation requires server-reported resumability; terminated history is not a resume action.
 - A hydrated WorkItem and authoritative saved order before drag reorder is enabled. Scratch buckets without a WorkItem identity cannot save this order.

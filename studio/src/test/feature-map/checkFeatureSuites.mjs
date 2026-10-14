@@ -36,6 +36,7 @@ export function validateFeatureSuites(registry, existingPaths) {
       for (const id of rowIds) if (!feature.subFeatures.includes(id)) report(6, feature.path, `extra coverage row ${id}`);
       for (const id of new Set(rowIds)) if (rowIds.filter((item) => item === id).length > 1) report(6, feature.path, `duplicate coverage row ${id}`);
       const suite = registry.suites.find((item) => item.path === feature.suite.path);
+      if (suite && suite.cases.length === 0) report(3, feature.suite.path, "mapped suite has zero cases; add browser cases or declare a reasoned exclusion");
       const citedCases = new Set(feature.cellCitations.flatMap((cell) => cell.ids));
       const ownCases = new Set((suite?.cases ?? []).flatMap((item) => item.ids));
       for (const id of ownCases) if (!citedCases.has(id)) report(8, feature.suite.path, `uncited case @case-${id}; missing citation in ${feature.path}`);

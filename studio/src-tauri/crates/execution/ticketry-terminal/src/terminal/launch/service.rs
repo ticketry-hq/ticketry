@@ -302,7 +302,28 @@ impl TerminalLaunchService {
             None => self.resolve_launch_state(&request).await?,
         };
         let warning = self.stage_skill_warning(&request).await;
-        let material = PreparedMaterial::new(&request, launch_state, warning);
+        let working_directory = if matches!(
+            request.kind,
+            ticketry_launch::TerminalLaunchKind::Task
+                | ticketry_launch::TerminalLaunchKind::Automation
+        ) {
+            ticketry_launch::LaunchPathsService::new(self.database.clone())
+                .resolve(ticketry_launch::LaunchPathsRequest {
+                    version: 1,
+                    scope: ticketry_launch::LaunchScope::Task,
+                    agent_run_id: request.agent_run_id(),
+                    project_id: request.project_id.clone(),
+                    module_id: Some(request.module_id.clone()),
+                    task_id: Some(request.issue_id.clone()),
+                    document_id: None,
+                })
+                .await
+                .ok()
+                .and_then(|paths| paths.working_directory)
+        } else {
+            None
+        };
+        let material = PreparedMaterial::new(&request, launch_state, warning, working_directory);
         self.checkpoints
             .checkpoint(TerminalLaunchBoundary::MaterialPrepared)
             .await?;

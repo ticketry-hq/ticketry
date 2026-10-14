@@ -23,6 +23,8 @@ The **Sprint name** form submits with Enter; Escape or **Cancel** closes it when
 
 ## Prerequisites
 
+Browser cases needing task/workflow state explicitly provision their disposable catalogue through `ensureWorkflowFixture` in `studio/e2e/workflow-fixture.ts`, using public generated workflow writes. Core product defaults remain Module-only with no workflow states; empty-catalogue cases omit this fixture.
+
 Select a project in a core-edition build. The build input `TICKETRY_EDITION` (`pocock` default, `core`) becomes `__TICKETRY_EDITION__`; in the Pocock edition, Plan, Sprints, goals, discovery controls, focused sprint views and lifecycle dialogs are absent, and retained planning records do not enable them. The Pocock-edition harness is `studio/vitest.pocock.config.ts`. A planned sprint is required to Start and an active sprint to Complete; unfinished Stories and another planned sprint exercise carryover. Goals plus the baseline provider setup are needed for discovery. See [Planner service](../planner-service.md) for service contracts rather than duplicating them here.
 
 ## Expected behavior

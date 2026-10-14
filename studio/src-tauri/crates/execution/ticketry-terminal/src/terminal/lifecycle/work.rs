@@ -476,6 +476,7 @@ impl TerminalLaunchRuntime for InteractiveTerminalLaunchRuntime {
                 path.to_string_lossy().into_owned(),
             );
         }
+        let runtime_directory = launch.working_directory.to_string_lossy().into_owned();
         let command = ApprovedArgv::for_tool(
             tool,
             launch.argv.into_iter().skip(1),
@@ -483,6 +484,10 @@ impl TerminalLaunchRuntime for InteractiveTerminalLaunchRuntime {
             launch.environment,
         )
         .map_err(|_| invalid_launch("The provider command is unavailable."))?;
+        ticketry_runs::RunsServices::new(authority.database.clone())
+            .lifecycle()
+            .record_runtime_directory(&material.agent_run_id, &runtime_directory)
+            .await?;
         let spawned = create_tmux_runtime(material, checkpoint, command).await;
         record_prompt_delivery(material.prompt.as_deref(), &spawned);
         spawned

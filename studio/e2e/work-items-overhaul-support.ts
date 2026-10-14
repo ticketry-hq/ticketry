@@ -13,12 +13,12 @@ import {
   createWorkItem,
   getModules,
   getProjects,
-  getWorkflowCatalog,
   getWorkItem,
   getWorkItems,
   graphql,
   selectModuleForProfile,
 } from "./support";
+import { ensureWorkflowFixture } from "./workflow-fixture";
 
 let legacyProductApiRequests: string[] = [];
 
@@ -64,7 +64,7 @@ test.beforeAll(async ({ request }) => {
     await createProject(request, { name: "Coding", slug: "CDN", description: "" });
   ids.project = project.id;
 
-  const types = (await getWorkflowCatalog(request, project.id)).issue_types.nodes;
+  const types = (await ensureWorkflowFixture(request, project.id)).issue_types.nodes;
   const moduleType = types.find((row) => row.name === "Module");
   const storyType = types.find((row) => row.name === "Story");
   const implementationType = types.find((row) => row.name === "Implementation");

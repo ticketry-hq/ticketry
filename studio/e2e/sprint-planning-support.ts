@@ -1,4 +1,3 @@
-import { ensureAuthoredCoreWorkflow } from "./core-workflow-fixture";
 import { expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import { access, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -7,7 +6,8 @@ import type { TypedDocumentNode } from "../src/graphql-foundation/typedDocument"
 import { PlanningGraphDocument } from "../src/features/planning-graph/generated/planningGraph.documents";
 import { SprintGoalsDocument } from "../src/features/sprints/goals/generated/goals.documents";
 import { SprintSuggestionExecutionDocument, SprintSuggestionsDocument } from "../src/features/sprints/generated/sprints.documents";
-import { configureCodexDefault, createModule, createWorkItem, getWorkflowCatalog, getWorkspace, graphql } from "./support";
+import { configureCodexDefault, createModule, createWorkItem, getWorkspace, graphql } from "./support";
+import { ensureWorkflowFixture } from "./workflow-fixture";
 
 type ExecutionEvidence = {
   agentExecutions: { nodes: Pick<AgentExecutions, "id" | "agentRunId" | "outputType" | "state" | "error" | "cancelRequested">[] };
@@ -29,8 +29,7 @@ export async function executionRecords(request: APIRequestContext, sprintId: str
 export async function planningFixture(request: APIRequestContext, { prefix = "Planning" } = {}) {
   await configureCodexDefault(request);
   const project = await getWorkspace(request);
-  await ensureAuthoredCoreWorkflow(request, project.id);
-  const catalog = await getWorkflowCatalog(request, project.id);
+  const catalog = await ensureWorkflowFixture(request, project.id);
   const epicType = catalog.issue_types.nodes.find((row) => row.level === "module");
   const storyType = catalog.issue_types.nodes.find((row) => row.name === "Story");
   if (!epicType || !storyType) throw new Error("Missing provisioned planning types");

@@ -45,6 +45,8 @@ Editions: pocock, core
 
 ## Prerequisites
 
+Browser cases that need task records explicitly provision their disposable project catalogue through the public generated workflow writes in `studio/e2e/workflow-fixture.ts`. This fixture supplies Story and Implementation workflows in both editions; core product defaults remain Module-only.
+
 - Use the isolated data, provider onboarding, selectors and proof rules in [the index](README.md). This map campaign adds no live walkthroughs or new runnable journeys; those belong to CODING-2685.
 - Creation/run/restart needs macOS, Rust/Tauri prerequisites, tmux, a writable disposable module folder and the desktop harness's disposable Codex-compatible provider. Workflow edges and agent-allowed transitions must permit the requested moves; human-only gates remain enforced. Browser compatibility checks are not paid-provider or native execution evidence.
 - Sprint close/restore needs a core-edition build, authoritative sprint/root membership, linked modules and hidden/restorable presentations. In the Pocock edition, report this variant unavailable and use ordinary hide/restore coverage instead.

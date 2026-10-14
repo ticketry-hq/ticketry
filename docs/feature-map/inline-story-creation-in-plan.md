@@ -16,6 +16,8 @@ Open the project Plan tab (`workspace-tab-plan`), choose a sprint card's Plan bu
 
 ## Prerequisites
 
+Browser cases needing task/workflow state explicitly provision their disposable catalogue through `ensureWorkflowFixture` in `studio/e2e/workflow-fixture.ts`, using public generated workflow writes. Core product defaults remain Module-only with no workflow states; empty-catalogue cases omit this fixture.
+
 The build-time `TICKETRY_EDITION` choice must be `core` (`__TICKETRY_EDITION__` compiled as core; the default is `pocock`). Pocock-edition builds omit the Plan tab, Sprints workspace and these inline editors; runtime URL or settings cannot enable them. Select an epic (or available No epic), use an uncompleted sprint and an available Story creation type, and wait for the planning graph. The [planner service reference](../planner-service.md) documents discovery execution separately; manual creation does not require a discovery run.
 
 ## Expected behavior

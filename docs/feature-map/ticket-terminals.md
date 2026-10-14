@@ -23,6 +23,8 @@ Default capture actions `cycle-terminal-forward` (Cmd+Backslash) and `cycle-term
 
 ## Prerequisites
 
+Browser cases that need task records explicitly provision their disposable project catalogue through the public generated workflow writes in `studio/e2e/workflow-fixture.ts`. This fixture supplies Story and Implementation workflows in both editions; core product defaults remain Module-only.
+
 - A selected work item and a discovered or newly launched terminal session. Use disposable runs: closing a persisted terminal can terminate its underlying run.
 - Desktop native proof requires supported macOS, the pinned libghostty library/resources, tmux and the desktop runtime. Use the isolated baseline profile in [the index](README.md); browser mode does not provide native views. Browser launch authority and its unverified provider-execution coverage are described in [Agent launch](agent-launch.md).
 - Reclaim requires the same session to have foreground ownership on another surface. Resume requires server-reported resumability; terminated history is not automatically resumable.

@@ -25,6 +25,8 @@ Editions: pocock, core
 
 ## Prerequisites
 
+Browser cases that need task records explicitly provision their disposable project catalogue through the public generated workflow writes in `studio/e2e/workflow-fixture.ts`. This fixture supplies Story and Implementation workflows in both editions; core product defaults remain Module-only.
+
 Select a project and a module to inspect the normal two-pane workspace. A selected module is required for the terminal toggle; its linked folder and shell readiness are separate terminal prerequisites. Close Module Manager, Plan, and Changes takeovers before measuring the Stories/workspace split. Use disposable records for confirmation and error paths, following the index's data rules.
 
 ## Expected behavior

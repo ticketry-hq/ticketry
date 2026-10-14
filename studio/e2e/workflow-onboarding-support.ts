@@ -1,11 +1,14 @@
 import { resolve } from "node:path";
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
+import { resolveEdition } from "../scripts/edition-build-policy.mjs";
+import { ensureWorkflowFixture } from "./workflow-fixture";
 import {
   CODEX_TEST_MODEL,
   CODEX_TEST_REASONING,
   getWorkspace,
   getWorkItems,
   getWorkflowCatalog,
+  openWorkItem,
 } from "./support";
 
 /** Drive the production first-run tour and its workflow-guide entry. */
@@ -35,6 +38,10 @@ export async function proveTourWorkflowGuide({ page, request }: {
   await form.getByRole("textbox", { name: "Module folder", exact: true }).fill(resolve(".."));
   await form.getByRole("button", { name: "Create module", exact: true }).click();
   await expect(form).toHaveCount(0);
+  if (resolveEdition().edition === "core") {
+    await proveCoreWorkflowGuide(page, request, workspace.id);
+    return;
+  }
   const storyName = "Workflow tour captured Story";
   const idea = page.getByRole("textbox", { name: "Capture an idea" });
   await idea.fill(storyName);
@@ -77,4 +84,60 @@ export async function proveTourWorkflowGuide({ page, request }: {
   await expect(guide).toContainText(`For Story: ${storyName}`);
   expect((await getWorkItems(request, workspace.id)).find((row) => row.id === story.id)?.state_id)
     .toBe(currentState.id);
+}
+
+/** Core finishes its unchanged Module-only tour before any test provisioning. */
+async function proveCoreWorkflowGuide(page: Page, request: APIRequestContext, projectId: string) {
+  const tour = page.getByRole("dialog", { name: "Your first module is ready", exact: true });
+  await expect(tour).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Your first story is ready", exact: true })).toHaveCount(0);
+  await expect(page.getByTestId("onboarding-story-workflow-guide")).toHaveCount(0);
+  const untouched = await getWorkflowCatalog(request, projectId);
+  expect(untouched.states.nodes).toEqual([]);
+  expect(untouched.issue_types.nodes.map(type => [type.name, type.level, type.start_state]))
+    .toEqual([["Module", "module", null]]);
+  expect(await getWorkItems(request, projectId)).toEqual([]);
+  await tour.getByTestId("onboarding-finish").click();
+  await expect(tour).toHaveCount(0);
+  expect((await getWorkspace(request)).onboarding_required).toBe(false);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Open Module Manager", exact: true })).toBeVisible();
+  await expect(page.getByTestId("onboarding-welcome")).toHaveCount(0);
+  await expect(tour).toHaveCount(0);
+  expect((await getWorkspace(request)).onboarding_required).toBe(false);
+  expect(await getWorkItems(request, projectId)).toEqual([]);
+
+  await ensureWorkflowFixture(request, projectId);
+  await page.reload();
+  const storyName = "Workflow tour captured Story";
+  const idea = page.getByRole("textbox", { name: "Capture an idea" });
+  await idea.fill(storyName);
+  await idea.press("Enter");
+  await openWorkItem(page, storyName);
+  const story = (await getWorkItems(request, projectId)).find(row => row.name === storyName)!;
+  expect(story).toBeTruthy();
+  const catalog = await getWorkflowCatalog(request, projectId);
+  const currentState = catalog.states.nodes.find(row => row.id === story.state_id)!;
+  expect(currentState).toBeTruthy();
+  const writes: string[] = [];
+  const trackWrites = (sent: { url(): string; postDataJSON(): { query?: string; operationName?: string } | null }) => {
+    if (!sent.url().endsWith("/graphql")) return;
+    const body = sent.postDataJSON();
+    if (body?.query?.trimStart().startsWith("mutation")) writes.push(body.operationName ?? "");
+  };
+  const trigger = page.getByRole("button", { name: "Story workflow guide", exact: true });
+  const guide = page.getByRole("dialog", { name: "Story workflow guide", exact: true });
+  page.on("request", trackWrites);
+  await trigger.click();
+  await expect(guide).toContainText(`For Story: ${storyName}`);
+  await expect(guide.locator(`li[data-state-id="${currentState.id}"]`)).toContainText("Current state");
+  await expect(guide).toContainText("This guide does not start work.");
+  await guide.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(guide).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await expect(guide).toContainText(`For Story: ${storyName}`);
+  expect(writes).toEqual([]);
+  page.off("request", trackWrites);
+  expect((await getWorkItems(request, projectId)).find(row => row.id === story.id)?.state_id).toBe(currentState.id);
 }

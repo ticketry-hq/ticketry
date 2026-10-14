@@ -1,3 +1,4 @@
+import { ensureWorkflowFixture } from "./workflow-fixture";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -5,14 +6,14 @@ import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { CreateSprintDocument } from "../src/features/sprints/generated/sprints.documents";
 import { CreateWorkTrackerWorkItemDocument } from "../src/features/work-items/generated/workItems.documents";
 import { TaskTerminalSessionsDocument } from "../src/features/agents/terminal/generated/terminalSessions.documents";
-import { configureCodexDefault, createModule, getWorkflowCatalog, getWorkItems, getWorkspace, graphql, selectModuleForProfile } from "./support";
+import { configureCodexDefault, createModule, getWorkItems, getWorkspace, graphql, selectModuleForProfile } from "./support";
 
 const providerRoot = () => process.env.TICKETRY_E2E_PROVIDER_DIR!;
 
 /** One uniquely named, disposable linked folder per journey. */
 export async function journeyFixture(request: APIRequestContext, label: string) {
   const project = await getWorkspace(request);
-  const catalog = await getWorkflowCatalog(request, project.id);
+  const catalog = await ensureWorkflowFixture(request, project.id);
   const moduleType = catalog.issue_types.nodes.find((type) => type.level === "module")!;
   const storyType = catalog.issue_types.nodes.find((type) => type.name === "Story")!;
   const folder = await mkdtemp(join(tmpdir(), "ticketry-journey-"));

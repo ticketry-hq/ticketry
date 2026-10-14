@@ -16,7 +16,7 @@ function testsIn(suites, rootDir, inherited = {}) {
 const firstPass = (test) => test.results?.length === 1 && test.results[0].status === 'passed' && (test.results[0].retry ?? 0) === 0 && test.status !== 'flaky';
 const outcome = (test) => test.status === 'flaky' || test.results?.length > 1 || (test.results?.[0]?.retry ?? 0) > 0 ? 'flaky'
   : test.results?.at(-1)?.status === 'skipped' ? 'skipped' : firstPass(test) ? 'verified' : test.results?.length ? 'failing' : 'unrun';
-const aggregate = (statuses) => ['failing', 'flaky', 'skipped', 'unrun'].find((status) => statuses.includes(status)) ?? (statuses.length ? 'verified' : 'unrun');
+const aggregate = (statuses) => ['invalidated', 'failing', 'flaky', 'skipped', 'unrun'].find((status) => statuses.includes(status)) ?? (statuses.length ? 'verified' : 'unrun');
 
 export function analyzeFeatureResults({ manifest, registry, reports }) {
   const problems = [];
@@ -73,6 +73,13 @@ export function analyzeFeatureResults({ manifest, registry, reports }) {
       problems.push(`${row.id}: expected one execution across reports, got ${executions} executions`);
     }
   }
+  // Source hashes cover the whole run, so no owned case can verify changed inputs.
+  // Keep raw Playwright totals above separate from evidence-valid case counts.
+  if (manifest.sourceChanged) for (const row of cases) {
+    if (!selected.has(row.id) || !manifest.invocations.some((item) => item.featureId === row.featureId && item.caseIds.includes(row.id))) continue;
+    row.status = 'invalidated';
+    row.evidenceProblems = ['Revision inputs changed during browser execution'];
+  }
   // Edition-skipped work is reported as such, never as unrun or verified.
   const skipped = manifest.selection.skippedByEdition ?? { features: [], cases: [] };
   for (const row of cases) if (skipped.features.includes(row.featureId) || skipped.cases.includes(row.id)) row.status = 'not in edition';
@@ -84,6 +91,19 @@ export function analyzeFeatureResults({ manifest, registry, reports }) {
     return { ...feature, required, passed: mapped.filter((row) => row.status === 'verified').length, status };
   });
   const selectedFeatures = features.filter((feature) => featureIds.has(feature.id));
+  if (manifest.selection.complete === true) {
+    const edition = manifest.edition?.edition ?? 'pocock';
+    // Reconcile against the map and built edition, independently of the planner's
+    // feature list and skippedByEdition claims (including zero-case suites).
+    for (const feature of registry.features) {
+      if (feature.suite?.exclusion || (feature.editions && !feature.editions.includes(edition))) continue;
+      const required = feature.cases.filter(item => edition === 'core' || !(item.editionTags ?? []).includes('@edition-core'));
+      if (!feature.suitePath || !featureIds.has(feature.id) || !required.length || required.some(item =>
+        item.ids.length !== 1 || !selected.has(item.ids[0]) || !cases.some(row => row.featureId === feature.id && row.id === item.ids[0] && row.status === 'verified'))) {
+        problems.push(`Complete-map coverage missing required feature or cases: ${feature.id} in the ${edition} edition`);
+      }
+    }
+  }
   const successful = featureIds.size > 0 && selected.size > 0 && !problems.length && selectedFeatures.length === featureIds.size && selectedFeatures.every((feature) => feature.status === 'verified');
   return { verified: successful && manifest.selection.complete === true, successful, complete: manifest.selection.complete === true, totals, cases, features, problems };
 }

@@ -20,6 +20,7 @@ pub(super) struct PreparedMaterial {
     request: CreateTerminalSession,
     launch_state: Option<String>,
     stage_skill_availability: Option<String>,
+    working_directory: Option<String>,
     pub(super) effect_id: String,
     pub(super) agent_run_id: String,
 }
@@ -34,11 +35,13 @@ impl PreparedMaterial {
         request: &CreateTerminalSession,
         launch_state: Option<String>,
         stage_skill_availability: Option<String>,
+        working_directory: Option<String>,
     ) -> Self {
         Self {
             request: request.clone(),
             launch_state,
             stage_skill_availability,
+            working_directory,
             effect_id: request.effect_id(),
             agent_run_id: request.agent_run_id(),
         }
@@ -60,6 +63,7 @@ impl PreparedMaterial {
                 policy_reference: self.request.policy_reference.clone(),
             },
             snapshot: RunSnapshot {
+                cwd: self.working_directory.clone(),
                 stage_skill_availability: self.stage_skill_availability.clone(),
                 model: self.request.model.clone(),
                 reasoning: self.request.reasoning.clone(),

@@ -1,3 +1,4 @@
+import { ensureWorkflowFixture } from "../workflow-fixture";
 import { openFeatureModule as openModule } from "../work-items-migration-support";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -38,7 +39,7 @@ featureSuite("review-findings", () => {
   test.beforeAll(async ({ request }) => {
     fixture.folder = await mkdtemp(join(tmpdir(), "ticketry-findings-feature-"));
     fixture.project = (await getProjects(request)).find(row => row.slug === "CDN")!;
-    const catalog = await getWorkflowCatalog(request, fixture.project.id);
+    const catalog = await ensureWorkflowFixture(request, fixture.project.id);
     const moduleType = catalog.issue_types.nodes.find(row => row.name === "Module")!;
     const module = await createModule(request, fixture.project.id, { name: names.module, issue_type_id: moduleType.id });
     fixture.module = module;

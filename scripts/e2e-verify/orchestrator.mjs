@@ -20,6 +20,7 @@ import { areaResultSchema } from './area-result.mjs';
 import { renderAreaPrompt } from './area-prompt.mjs';
 import { writeReport, determineExitCode } from './report.mjs';
 import { planReconciliationWriteSet, runReconciliation } from './reconciliation.mjs';
+import { discoverSharedHelpers, isSharedFile } from './shared-file-policy.mjs';
 
 /** Public command seam. Only external process/stack boundaries are replaceable in tests. */
 export async function runSweep(argv, { repoDir = process.cwd(), services = {}, signal: externalSignal } = {}) {
@@ -92,7 +93,7 @@ export async function runSweep(argv, { repoDir = process.cwd(), services = {}, s
     progress(`Scope: ${areas.map(area => area.id).join(', ')}; planned agents: ${areas.length + (full ? 1 : 0)}; model: ${report.model}; concurrency: ${options.concurrency}`);
     report.scope.areas = areas.map(area => area.id);
     const planned = computeWriteSets(areas, path.relative(repoDir, runDir).split(path.sep).join("/"));
-    const shared = full ? planReconciliationWriteSet({ inventory: expanded }) : [];
+    const shared = full ? planReconciliationWriteSet({ inventory: expanded, sharedHelperPaths: await discoverSharedHelpers(repoDir) }) : [];
     snapshot = await snapshotCheckout({ repoDir, runDir, writeSets: [...planned.flatMap(area => area.writeSet), ...shared, ...(full ? ['docs/feature-map/', 'studio/e2e/features/'] : [])] });
     await mkdir(runDir, { recursive: true });
     await writeFile(path.join(runDir, 'checkout-snapshot.json'), JSON.stringify(snapshot, null, 2));
@@ -208,9 +209,11 @@ export async function runSweep(argv, { repoDir = process.cwd(), services = {}, s
       try { verificationAreas = selectSweepInventory(await api.loadInventory(repoDir), { edition: report.edition }).areas; }
       catch (error) { report.verification.push({ status: 'failed', error: error.message, counts: {}, artifacts: [] }); }
     }
+    // Shared helpers can have consumers beyond the requesting areas. Verify every runnable area.
+    const sharedChanged = report.changedFiles.some(file => isSharedFile(file.path));
     if (!signal.aborted) for (const area of verificationAreas) {
       const row = report.areas.find(row => row.id === area.id) ?? { id: area.id };
-      if (area.manual || area.exclusion || !report.changedFiles.some(file => [area.entryPath, ...area.suitePaths].includes(file.path))) continue;
+      if (area.manual || area.exclusion || (!sharedChanged && !report.changedFiles.some(file => [area.entryPath, ...area.suitePaths].includes(file.path)))) continue;
       progress(`${area.id}: authoritative verification`);
       const artifactDir = path.join(runDir, 'areas', area.id, 'verification');
       const env = await privateEnvironment(artifactDir);

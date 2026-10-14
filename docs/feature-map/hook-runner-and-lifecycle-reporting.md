@@ -34,6 +34,8 @@ exercises this path through **Run item**; that launch UI is mapped in
 
 ## Prerequisites
 
+Browser cases needing task/workflow state explicitly provision their disposable catalogue through `ensureWorkflowFixture` in `studio/e2e/workflow-fixture.ts`, using public generated workflow writes. Core product defaults remain Module-only with no workflow states; empty-catalogue cases omit this fixture.
+
 A running Ticketry desktop instance needs the packaged helper, a validated real
 spool directory and an existing Agent Run for lifecycle acceptance. Startup
 resolves the helper beside the executable or in packaged resource locations.

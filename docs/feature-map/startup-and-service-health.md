@@ -23,6 +23,8 @@ Use the visible Retry button when bootstrap reports provisioning or an unavailab
 
 Use disposable data when deliberately interrupting startup. For restoration checks, first select a module with a saved folder link and a Story or scratch workspace. A remembered module must still exist and have a visible tab presentation and folder link.
 
+The selected-Story reload case explicitly provisions its disposable task catalogue through `studio/e2e/workflow-fixture.ts` and creates a Story through the public generated WorkItem write. It reads that identity back before and after reload in both editions; it does not depend on onboarding creating a Story or change core's empty product catalogue default. Other startup cases retain the ordinary onboarded Module profile.
+
 Service-health recovery requires a runtime that publishes recovering and ready health events. The stock browser runtime has no native supervision and reports restart recovery; it cannot prove desktop service supervision.
 
 ## Expected behavior

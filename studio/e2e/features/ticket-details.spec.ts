@@ -1,3 +1,4 @@
+import { ensureWorkflowFixture } from "../workflow-fixture";
 import { expect, test } from "@playwright/test";
 import { ArchiveWorkTrackerWorkItemDocument, DeleteWorkTrackerWorkItemDocument, UpdateWorkTrackerWorkItemDocument } from "../../src/features/work-items/generated/workItems.documents";
 import { createWorkItem, getModules, getProjects, getWorkflowCatalog, getWorkItems, graphqlRefusal, type ProjectRow, type WorkItemRow } from "../support";
@@ -443,7 +444,7 @@ test.beforeAll(async ({ request }) => {
   const seeded = (await getProjects(request)).find((row) => row.slug === "CDN");
   expect(seeded, "the seeded CDN project").toBeTruthy();
   project = seeded!;
-  const catalog = await getWorkflowCatalog(request, project.id);
+  const catalog = await ensureWorkflowFixture(request, project.id);
   const moduleType = catalog.issue_types.nodes
     .find((issueType) => issueType.level === "module");
   const storyType = catalog.issue_types.nodes

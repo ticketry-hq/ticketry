@@ -3,8 +3,8 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { runCodex } from './codex-runner.mjs';
 import { checkContracts as defaultCheckContracts } from './preflight.mjs';
 import { validateWriteSets } from './checkout-paths.mjs';
+import { sharedPaths, isSharedFile } from './shared-file-policy.mjs';
 
-const sharedPaths = ['docs/feature-map/README.md', 'studio/src/test/feature-map/', 'studio/scripts/feature-e2e/', 'studio/e2e/support.ts', 'studio/e2e/support/', 'studio/e2e/helpers/', 'studio/e2e/fixtures/'];
 const strings = { type: 'array', items: { type: 'string' } };
 const resultSchema = { type: 'object', additionalProperties: false, required: ['status', 'filesChanged', 'unresolved'], properties: {
   status: { type: 'string', enum: ['updated', 'unchanged', 'incomplete'] },
@@ -25,9 +25,20 @@ function crossTargets(inventory, areaResults) {
   return { targets: [...new Set(targets)], unsupported };
 }
 
+function sharedTargets(areaResults) {
+  const targets = [], unsupported = [];
+  for (const row of areaResults) for (const request of row.result?.requestedSharedFileChanges ?? []) {
+    if (isSharedFile(request.path)) targets.push(request.path);
+    else unsupported.push(`Unsupported shared-file target ${request.path} requested by ${row.id}: ${request.reason}`);
+  }
+  return { targets: [...new Set(targets)], unsupported };
+}
+
 /** Shared targets are declared before fan-out; cross-area targets become writable only after it. */
-export function planReconciliationWriteSet({ inventory = [], areaResults = [], runnerRequiresPackageScripts = false } = {}) {
+export function planReconciliationWriteSet({ inventory = [], areaResults = [], sharedHelperPaths = [], runnerRequiresPackageScripts = false } = {}) {
   const paths = new Set(sharedPaths);
+  for (const name of sharedHelperPaths) if (isSharedFile(name)) paths.add(name);
+  for (const name of sharedTargets(areaResults).targets) paths.add(name);
   if (runnerRequiresPackageScripts) { paths.add('package.json'); paths.add('studio/package.json'); }
   for (const suite of inventory.orphanSuites ?? []) {
     const name = typeof suite === 'string' ? suite : suite.path;
@@ -43,6 +54,7 @@ export async function runReconciliation({ repoDir, runDir, inventory, areaResult
   signal, preexisting = [], checkContracts = defaultCheckContracts, beforePass = async () => {}, afterPass = async () => {}, runnerRequiresPackageScripts = false }) {
   const writeSet = planReconciliationWriteSet({ inventory, areaResults, runnerRequiresPackageScripts });
   const cross = crossTargets(inventory, areaResults);
+  const unsupported = [...cross.unsupported, ...sharedTargets(areaResults).unsupported];
   const passes = []; let after = contracts, stopped = false;
   for (let pass = 0; pass <= 2; pass++) {
     if (signal?.aborted) { stopped = true; break; }
@@ -60,6 +72,6 @@ export async function runReconciliation({ repoDir, runDir, inventory, areaResult
     if (!after.mapViolations.length && !after.counterpartGaps.length) break;
   }
   const last = passes.at(-1);
-  const complete = !signal?.aborted && passes.length > 0 && passes.every(agent => agent.status === 'complete' && agent.result.status !== 'incomplete') && !cross.unsupported.length && !last?.result?.unresolved?.length && !after.mapViolations.length && !after.counterpartGaps.length && !stopped;
-  return { status: complete ? 'complete' : 'incomplete', cancelled: !!signal?.aborted, passes, after, unresolved: { ...after, findings: [...(last?.result?.unresolved ?? []), ...cross.unsupported] }, writeSet, crossAreaTargets: cross.targets };
+  const complete = !signal?.aborted && passes.length > 0 && passes.every(agent => agent.status === 'complete' && agent.result.status !== 'incomplete') && !unsupported.length && !last?.result?.unresolved?.length && !after.mapViolations.length && !after.counterpartGaps.length && !stopped;
+  return { status: complete ? 'complete' : 'incomplete', cancelled: !!signal?.aborted, passes, after, unresolved: { ...after, findings: [...(last?.result?.unresolved ?? []), ...unsupported] }, writeSet, crossAreaTargets: cross.targets };
 }

@@ -15,6 +15,15 @@ const REVIEW: &str = "40000000000000000000000000000002";
 
 async fn integrate_and_cleanup(fixture: &Fixture, destination: &Path) -> String {
     let child = fixture.index_child_worktree("active").await;
+    let base_branch = git(&["symbolic-ref", "--short", "HEAD"], destination);
+    let base_commit = git(&["rev-parse", "HEAD"], destination);
+    fixture
+        .database
+        .execute_unprepared(&format!(
+            "UPDATE worktrees SET base_branch='{base_branch}', base_commit='{base_commit}' WHERE id='{CHILD_WORKTREE}'"
+        ))
+        .await
+        .expect("record the intended integration destination before child work");
     std::fs::write(child.join("reviewed-change.txt"), "integrated child work\n")
         .expect("write the child's implementation");
     git(&["add", "reviewed-change.txt"], &child);
@@ -118,6 +127,11 @@ async fn review_after_cleanup_uses_the_ancestor_checkout_with_integrated_commits
     let fixture = fixture().await;
     let ancestor = fixture.index_worktree("active").await;
     let tip = integrate_and_cleanup(&fixture, &ancestor).await;
+    assert_eq!(
+        git(&["rev-parse", "refs/heads/main"], &fixture.repository_root),
+        fixture.base_commit,
+        "ancestor integration must not advance the unrelated main branch"
+    );
 
     let paths = fixture.resolve(task_request(CHILD_TASK)).await;
 

@@ -1,6 +1,6 @@
 query ExecutionModuleMergeQueueItems($moduleId: String!) {
   items: worktrackerIssue(filters: { moduleId: { eq: $moduleId }, type: { eq: "task" } }) {
-    nodes { id sequenceId project { slug } }
+    nodes { id sequenceId project { id slug } }
   }
 }
 

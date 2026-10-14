@@ -11,7 +11,7 @@ Editions: pocock, core
 - worktree-details: inspect branch, path, cleanliness, divergence, conflict and parent sharing.
 - worktree-discard-and-trust: confirm explicit discard and recover declined or failed directory trust.
 - worktree-parallel-run-recovery (core): recognise owned run checkouts in Details and Changes, retain integrated or held worktrees, and confirm recovery discard after live runs end.
-- changes-independent-workspace: enter review without changing the planning selection and return to its origin.
+- changes-independent-workspace: enter review without changing the planning selection and return to its origin, including after merge-queue refresh and a refused checkout read.
 - changes-checkout-switcher: select the module checkout or a current task worktree with pointer or local keys.
 - changes-branch-inspector: reveal branch status, publishing, pull-request, local-merge and cleanup controls.
 - changes-file-navigation: traverse directories and changed files without selecting a file merely by focusing it.

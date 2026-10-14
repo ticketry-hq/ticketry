@@ -2,8 +2,32 @@ import { gql, InMemoryCache } from "@apollo/client";
 import { describe, expect, it } from "vitest";
 
 import { typePolicies } from "./typePolicies";
+import { ExecutionModuleMergeQueueItemsDocument } from "../../features/execution/generated/moduleMergeQueue.documents";
 
 describe("Apollo normalized entity identities", () => {
+  it("keeps an issue's project identity after the merge queue refreshes", () => {
+    const cache = new InMemoryCache({ typePolicies });
+    const fragment = gql`fragment MergeQueueOriginProject on WorktrackerIssue {
+      id project { id slug }
+    }`;
+    const id = cache.identify({ __typename: "WorktrackerIssue", id: "origin" })!;
+    cache.writeFragment({ id, fragment, data: {
+      __typename: "WorktrackerIssue", id: "origin",
+      project: { __typename: "WorktrackerProject", id: "project", slug: "CODING" },
+    } });
+    cache.writeQuery({ query: ExecutionModuleMergeQueueItemsDocument,
+      variables: { moduleId: "module" }, data: {
+        items: { __typename: "WorktrackerIssueConnection", nodes: [{
+          __typename: "WorktrackerIssue", id: "origin", sequenceId: 42,
+          project: { __typename: "WorktrackerProject", id: "project", slug: "CODING" },
+        }] },
+      },
+    });
+    expect(cache.readFragment({ id, fragment })).toMatchObject({
+      project: { id: "project", slug: "CODING" },
+    });
+  });
+
   it("uses schema identities for shared server entities", () => {
     const cache = new InMemoryCache({ typePolicies });
 

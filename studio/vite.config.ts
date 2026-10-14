@@ -1,4 +1,5 @@
-import { editionDefine } from "./scripts/edition-build-policy.mjs";
+import { fileURLToPath } from "node:url";
+import { editionDefine, resolveEdition } from "./scripts/edition-build-policy.mjs";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { devProxy } from "./vite.proxy";
@@ -7,6 +8,9 @@ import { webFrontendLogPlugin } from "./scripts/web-frontend-log-plugin.mjs";
 // Studio dev server (:5174) and its single default-entry production build.
 export default defineConfig({
   define: editionDefine(process.env),
+  // Linked dependencies and concurrent editions must not replace another
+  // server's optimized modules while its browser is loading them.
+  cacheDir: fileURLToPath(new URL(`../.ticketry-dev/vite/${resolveEdition(process.env).edition}`, import.meta.url)),
   plugins: [react(), webFrontendLogPlugin()],
   resolve: {
     // CodeMirror packages are deduped so the dark theme Studio passes into

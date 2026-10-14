@@ -3,6 +3,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync }
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { resolveConfig } from "vite";
 import { buildWebHookRunnerCommand } from "../../../scripts/web-dev.mjs";
 import { resolveEditionBuild } from "../edition-build-policy.mjs";
 import { buildStackBinaries } from "./stackServer.mjs";
@@ -62,4 +64,22 @@ test("debug servers use the subtree harness stack default and preserve explicit 
   const profile = { dataDirectory: "/tmp/profile", providerDirectory: "/tmp/profile/provider", frontendPort: 1, edition: "core" };
   assert.equal(stackServerEnvironment({ ...profile, environment: {} }).RUST_MIN_STACK, "16777216");
   assert.equal(stackServerEnvironment({ ...profile, environment: { RUST_MIN_STACK: "33554432" } }).RUST_MIN_STACK, "33554432");
+});
+
+test("concurrent editions own separate optimizer caches inside the checkout even with linked dependencies", async () => {
+  const previous = process.env.TICKETRY_EDITION;
+  const root = fileURLToPath(new URL("../../", import.meta.url));
+  const caches = [];
+  try {
+    for (const edition of ["core", "pocock"]) {
+      process.env.TICKETRY_EDITION = edition;
+      const config = await resolveConfig({ root, configFile: join(root, "vite.config.ts"), logLevel: "silent" }, "serve");
+      caches.push(config.cacheDir);
+      assert.ok(config.cacheDir.startsWith(`${join(root, "..", ".ticketry-dev")}/`));
+    }
+    assert.notEqual(caches[0], caches[1]);
+  } finally {
+    if (previous === undefined) delete process.env.TICKETRY_EDITION;
+    else process.env.TICKETRY_EDITION = previous;
+  }
 });

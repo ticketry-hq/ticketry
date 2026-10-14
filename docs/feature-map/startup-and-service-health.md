@@ -116,6 +116,7 @@ retired the web-app browser spec.
 
 ## Gotchas
 
+- Browser development optimizer caches belong to the checkout and compiled edition (`studio/vite.config.ts`). Concurrent edition checks and linked dependencies must not share optimized modules; an `Outdated Optimize Dep` response is a development-server cache failure, not Rust service-health evidence.
 - A served frontend is not evidence that the Rust adapter is available. Bootstrap unavailable and service-health failed are distinct states with different recovery actions.
 - CODING-2708 recorded the legacy browser baseline as setup-blocked by removed-sidebar selectors. CODING-2711 migrated the shared setup to Module Manager; the feature suite retains the exact bootstrap case title and verifies the current path.
 - The desktop planner harness builds the supported xterm fallback without default native features and uses direct GraphQL calls rather than Plan UI. Its startup/bind-failure and same-profile restart assertions are authored coverage, not execution evidence from this map task; they make no native libghostty rendering claim.

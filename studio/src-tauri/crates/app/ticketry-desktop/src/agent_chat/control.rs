@@ -176,15 +176,12 @@ pub(crate) async fn hide_returning_keyboard<R: Runtime>(app: &AppHandle<R>, view
     }
 }
 
-/// Gives the keyboard to the run's chat when it is the one shown.
+/// Gives the keyboard to the run's chat: now when it is the one shown, or
+/// when the guard next shows it if it is selected but still hidden.
 pub(crate) fn focus<R: Runtime>(app: &AppHandle<R>, run_id: &str) -> Result<(), String> {
     let state = app.state::<AgentChatState>();
-    let views = state.views();
-    let shown = views
-        .selected_view()
-        .filter(|view| view.shown && view.run_id == run_id)
-        .and_then(|view| app.get_webview(&view.label));
-    if let Some(view) = shown {
+    let focus_now = state.views().request_focus(run_id);
+    if let Some(view) = focus_now.and_then(|label| app.get_webview(&label)) {
         view.set_focus().map_err(|error| error.to_string())?;
     }
     Ok(())

@@ -6,21 +6,40 @@ import {
 import { TEMP_TASK_ID } from "../types";
 import { useClientStore } from "../../../state/clientStore";
 
-/** The terminal session shown for the selected Story, when its terminal tab is active. */
-export function selectedRunSession(): SessionMeta | null {
+/** The selected Story's workspace bucket, when a Story is selected. */
+function selectedBucket(): string | null {
   const workspace = useClientStore.getState();
   if (!workspace.selectedTaskId) return null;
-  const bucket = workspace.selectedTaskId === TEMP_TASK_ID
+  return workspace.selectedTaskId === TEMP_TASK_ID
     ? bucketFor(null, workspace.selectedModuleId)
     : bucketFor(workspace.selectedTaskId, workspace.selectedModuleId);
-  if (workspace.workspaces[bucket]?.active !== "terminal") return null;
-  const sessionId = workspace.activeByTask[bucket];
+}
+
+/** The bucket's selected terminal session; it stays selected under a chat tab. */
+function selectedSessionIn(bucket: string): SessionMeta | null {
+  const sessionId = useClientStore.getState().activeByTask[bucket];
   return (sessionId && useTerminalStore.getState().sessions[sessionId]) || null;
 }
 
-/** The agent run whose terminal is currently in front of the user. */
+/**
+ * The terminal session shown for the selected Story, when its terminal tab is
+ * active. Terminal input and terminal focus use this, so a chat tab in front
+ * of the run does not count.
+ */
+export function selectedRunSession(): SessionMeta | null {
+  const bucket = selectedBucket();
+  if (!bucket) return null;
+  if (useClientStore.getState().workspaces[bucket]?.active !== "terminal") return null;
+  return selectedSessionIn(bucket);
+}
+
+/** The agent run in front of the user: its terminal tab or its chat tab is shown. */
 export function readSelectedAgentRunId(): string | null {
-  return selectedRunSession()?.agentRunId ?? null;
+  const bucket = selectedBucket();
+  if (!bucket) return null;
+  const active = useClientStore.getState().workspaces[bucket]?.active;
+  if (active !== "terminal" && active !== "chat") return null;
+  return selectedSessionIn(bucket)?.agentRunId ?? null;
 }
 
 export function subscribeSelectedAgentRun(listener: () => void): () => void {

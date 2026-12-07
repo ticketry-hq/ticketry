@@ -2,7 +2,9 @@ export type WorkspaceTabIdentity =
   | { kind: "details" }
   | { kind: "changes" }
   | { kind: "doc"; id: string }
-  | { kind: "terminal"; id: string };
+  | { kind: "terminal"; id: string }
+  /** Presentation-only chat tab keyed by agent run; never persisted. */
+  | { kind: "chat"; id: string };
 
 export interface WorkspaceTabOrder {
   readonly order: readonly WorkspaceTabIdentity[];
@@ -24,21 +26,25 @@ function parseIdentity(value: unknown): WorkspaceTabIdentity | null {
   return null;
 }
 
+/**
+ * Identities that are never saved: the retired task-local Changes tab and the
+ * chat tab. One leaked into the stored order is dropped rather than wiping the
+ * whole order.
+ */
+function isPresentationOnlyIdentity(value: unknown): boolean {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const kind = (value as Record<string, unknown>).kind;
+  if (kind === "changes") return !("id" in value);
+  return kind === "chat";
+}
+
 /** Narrow the generated JSON scalar to the server's validated identity list. */
 export function workspaceTabOrderFromJson(value: unknown): WorkspaceTabOrder {
   if (!Array.isArray(value)) return { order: [] };
   const order: WorkspaceTabIdentity[] = [];
   const keys = new Set<string>();
   for (const valueIdentity of value) {
-    if (
-      valueIdentity &&
-      typeof valueIdentity === "object" &&
-      !Array.isArray(valueIdentity) &&
-      (valueIdentity as Record<string, unknown>).kind === "changes" &&
-      !("id" in valueIdentity)
-    ) {
-      continue;
-    }
+    if (isPresentationOnlyIdentity(valueIdentity)) continue;
     const identity = parseIdentity(valueIdentity);
     if (!identity) return { order: [] };
     const key = identity.kind === "details" || identity.kind === "changes"
@@ -55,5 +61,7 @@ export function workspaceTabOrderFromJson(value: unknown): WorkspaceTabOrder {
 export function workspaceTabOrderForPersistence(
   order: readonly WorkspaceTabIdentity[],
 ): WorkspaceTabIdentity[] {
-  return order.filter((identity) => identity.kind !== "changes");
+  return order.filter(
+    (identity) => identity.kind !== "changes" && identity.kind !== "chat",
+  );
 }

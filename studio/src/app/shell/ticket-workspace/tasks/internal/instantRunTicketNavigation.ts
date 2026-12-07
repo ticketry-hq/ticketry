@@ -1,10 +1,18 @@
 import { useTerminalStore } from "../../../../../features/agents/terminal/appNavigation";
 import { scratchBucketId } from "../../../../../features/agents/terminal";
-import { TEMP_TASK_ID } from "../../../../../features/agents/types";
+import { TEMP_TASK_ID, type TabKind } from "../../../../../features/agents/types";
 import { useClientStore } from "../../../../../state/clientStore";
 import { rememberStudioWorkspaceTarget } from "../../../../../features/workspace-state/studioWorkspaceTarget";
 
 const INSTANT_ROW_PREFIX = "__instant_run__:";
+
+/**
+ * A run's terminal and chat tabs both present the run: the chat tab keeps the
+ * run's terminal session selected underneath it, so the row still follows.
+ */
+function presentsRun(active: TabKind | undefined): boolean {
+  return active === "terminal" || active === "chat";
+}
 
 export function instantRunPlanningRowId(runId: string): string {
   return `${INSTANT_ROW_PREFIX}${runId}`;
@@ -63,7 +71,7 @@ export function currentPlanningRowId(): string | null {
   if (selectedTaskId !== TEMP_TASK_ID || !moduleId) return selectedTaskId;
 
   const bucket = scratchBucketId(moduleId);
-  if (ui.workspaces[bucket]?.active !== "terminal") return TEMP_TASK_ID;
+  if (!presentsRun(ui.workspaces[bucket]?.active)) return TEMP_TASK_ID;
   const sessionId = ui.activeByTask[bucket];
   const session = sessionId
     ? useTerminalStore.getState().sessions[sessionId]
@@ -92,7 +100,7 @@ export function useSelectedPlanningRowId(): string | null {
 
   if (
     selectedTaskId === TEMP_TASK_ID &&
-    activeKind === "terminal" &&
+    presentsRun(activeKind) &&
     activeInstantRunId
   ) {
     return instantRunPlanningRowId(activeInstantRunId);
@@ -114,7 +122,7 @@ export function useSelectedInstantRunId(): string | null {
   return useTerminalStore((state) => {
     if (
       selectedTaskId !== TEMP_TASK_ID ||
-      activeKind !== "terminal" ||
+      !presentsRun(activeKind) ||
       !activeSessionId
     ) {
       return null;

@@ -1040,3 +1040,4 @@ Cases overhaul-870 through overhaul-874 cover the Conversations editor’s delay
 | 919 | Compiled Pocock omits both Merge surfaces and their pipeline reads. |
 | 920 | External facts read fresh task and module snapshots despite older pending reads, and late stale responses cannot undo the updated title. |
 | 921 | A pipeline integration event refreshes mounted Details and Changes checkout holdings while the integrated checkout remains retained. |
+| 922 | A Ticketry modal hides a live agent chat view and shows its skeleton; closing the modal, or leaving the chat while it is open, reports the overlay closed. |

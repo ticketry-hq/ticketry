@@ -2,17 +2,19 @@ import { useCallback, useEffect, useRef, type ReactNode, type RefObject } from "
 import type { DesignDoc, TabKind } from "../../agents/types";
 import {
   isLiveTerminalState,
-  LifecycleBadge,
   presentTerminalRuns,
-  providerToneClasses,
   type SessionTab,
 } from "../../agents/terminal";
+import { ChatWorkspaceTab, closeChatTab } from "../../agent-chat";
 import type { EditViewZone } from "../../../state/clientStore";
 import { WorkspaceTab } from "./WorkspaceTab";
 import type { TaskWorkspaceTabIdentity } from "./useTaskWorkspaceTabNavigation";
 import type { WorkspaceTabReorderDrag } from "../../workspace-tabs/internal/useWorkspaceTabReorderDrag";
 import { workspaceTabIdentityKey } from "../../workspace-tabs/ordering";
 import { WorkspaceLauncher } from "./WorkspaceLauncher";
+import { TerminalWorkspaceTab, terminalTabNames } from "./TerminalWorkspaceTab";
+import { INERT_DRAG_SOURCE, INERT_DROP_TARGET } from "./inertTabDrag";
+import { chatTabDropMarker } from "./chatTabDropMarker";
 import type { WorkspaceLauncherContext } from "../types";
 
 // A run stops being live when it ends; from then on colour is neutral grey
@@ -20,6 +22,13 @@ import type { WorkspaceLauncherContext } from "../types";
 // itself is shared with the dormant chips so the two rows cannot disagree.
 function isLiveTerminal(tab: SessionTab): boolean {
   return isLiveTerminalState(tab.lifecycle);
+}
+
+function isHighlighted(
+  highlightedTab: TaskWorkspaceTabIdentity,
+  identity: TaskWorkspaceTabIdentity,
+): boolean {
+  return workspaceTabIdentityKey(highlightedTab) === workspaceTabIdentityKey(identity);
 }
 
 export function WorkspaceTabStrip({
@@ -116,6 +125,14 @@ export function WorkspaceTabStrip({
       tab.id,
       { tab, presentation: terminalPresentations[index] },
     ]),
+  );
+  const chatRunIds = new Set(
+    orderedTabs.flatMap((identity) => (identity.kind === "chat" ? [identity.id] : [])),
+  );
+  const terminalByRun = new Map(
+    [...terminalById.values()].flatMap((terminal) =>
+      terminal.tab.meta.agentRunId ? [[terminal.tab.meta.agentRunId, terminal] as const] : [],
+    ),
   );
 
   return (
@@ -217,56 +234,59 @@ export function WorkspaceTabStrip({
             />
           );
         }
+        if (identity.kind === "chat") {
+          const terminal = terminalByRun.get(identity.id);
+          if (!terminal) return null;
+          const active = activeKind === "chat" && activeTab.kind === "chat" &&
+            activeTab.id === identity.id;
+          return (
+            <ChatWorkspaceTab
+              key={`chat:${identity.id}`}
+              tab={terminal.tab}
+              terminalLabel={terminalTabNames(
+                terminal.tab, terminal.presentation, conversationTitle,
+              ).label}
+              renderTab={(chat) => (
+                <WorkspaceTab
+                  label={chat.label}
+                  accessibleName={chat.accessibleName}
+                  title={chat.title}
+                  icon={chat.icon}
+                  badge={chat.badge}
+                  active={active}
+                  highlighted={showTabHighlight && isHighlighted(highlightedTab, identity)}
+                  allowHoverEmphasis={allowTabHoverEmphasis}
+                  onClick={() => onSelectTab(identity)}
+                  onClose={() => closeChatTab(bucket, identity.id)}
+                  closeLabel={chat.closeLabel}
+                  dropIntent={chatTabDropMarker(
+                    reorderDrag.dropIntentFor({ kind: "terminal", id: terminal.tab.id }),
+                  )}
+                  registerRef={(node) => registerTabRef(identity, node)}
+                  dragSourceProps={INERT_DRAG_SOURCE}
+                  dropTargetProps={INERT_DROP_TARGET}
+                />
+              )}
+            />
+          );
+        }
         const terminal = terminalById.get(identity.id);
         if (!terminal) return null;
-        const { tab, presentation } = terminal;
-        const active = activeKind === "terminal" && activeTerminalId === tab.id;
-        const acceptedConversationTitle = tab.meta.isInstant
-          ? conversationTitle
-          : null;
-        const label = acceptedConversationTitle ?? presentation.label;
-        const accessibleName = acceptedConversationTitle
-          ? `${acceptedConversationTitle} ${tab.meta.agent ?? "agent"} terminal`
-          : presentation.accessibleName;
         return (
-          <WorkspaceTab
-            key={tab.id}
-            label={label}
-            accessibleName={accessibleName}
-            title={presentation.hoverTitle || undefined}
-            active={active}
-            highlighted={
-              showTabHighlight &&
-              highlightedTab.kind === "terminal" &&
-              highlightedTab.id === tab.id
-            }
+          <TerminalWorkspaceTab
+            key={terminal.tab.id}
+            identity={identity}
+            tab={terminal.tab}
+            presentation={terminal.presentation}
+            conversationTitle={conversationTitle}
+            active={activeKind === "terminal" && activeTerminalId === terminal.tab.id}
+            highlighted={showTabHighlight && isHighlighted(highlightedTab, identity)}
             allowHoverEmphasis={allowTabHoverEmphasis}
-            tone={providerToneClasses({
-              agent: tab.meta.agent,
-              live: isLiveTerminal(tab),
-              selected: active,
-            })}
-            /* Attention axis — its own palette, independent of provider tone. */
-            badge={<LifecycleBadge state={tab.lifecycle} agent={tab.meta.agent} />}
-            onClick={(event) => {
-              if (!reorderDrag.consumePostDropClick(event)) {
-                onActivateTerminal(tab.id);
-              }
-            }}
-            onClose={(event) => {
-              if (!reorderDrag.consumePostDropClick(event)) {
-                onCloseTerminal(tab.id);
-              }
-            }}
-            closeLabel={
-              acceptedConversationTitle
-                ? `Close ${accessibleName}`
-                : presentation.closeName
-            }
-            dropIntent={reorderDrag.dropIntentFor(identity)}
+            reorderDrag={reorderDrag}
+            hasChatTab={chatRunIds.has(terminal.tab.meta.agentRunId ?? "")}
             registerRef={(node) => registerTabRef(identity, node)}
-            dragSourceProps={reorderDrag.dragSourcePropsFor(identity)}
-            dropTargetProps={reorderDrag.dropTargetPropsFor(identity)}
+            onActivate={onActivateTerminal}
+            onClose={onCloseTerminal}
           />
         );
         })}

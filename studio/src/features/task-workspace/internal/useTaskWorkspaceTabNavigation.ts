@@ -85,6 +85,14 @@ export function routeTaskWorkspaceTabAction(
 }
 
 /**
+ * Command-arrow reported by a native view (a chat page holds the keyboard, so
+ * no DOM keydown exists): the same arbitration as a page keydown.
+ */
+export function routeTaskWorkspaceTabChord(actionId: WorkspaceTabActionId): boolean {
+  return routeTaskWorkspaceTabAction(new KeyboardEvent("keydown"), actionId);
+}
+
+/**
  * Exact Command-arrow navigation for one mounted task workspace, arbitrated
  * across every mounted workspace: the caller owns one rendered Details →
  * documents → terminals sequence, and the shared arbiter above guarantees a

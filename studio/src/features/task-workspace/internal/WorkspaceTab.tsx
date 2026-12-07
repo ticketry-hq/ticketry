@@ -21,6 +21,7 @@ export function WorkspaceTab({
   highlighted,
   allowHoverEmphasis,
   tone,
+  icon,
   badge,
   onClick,
   onClose,
@@ -39,6 +40,8 @@ export function WorkspaceTab({
   allowHoverEmphasis: boolean;
   /** Colour classes replacing the neutral chrome (background/border/text). */
   tone?: string;
+  /** Decorative glyph before the label (the chat tab's speech bubble). */
+  icon?: ReactNode;
   badge?: ReactNode;
   onClick: (event: MouseEvent<HTMLElement>) => void;
   onClose?: (event: MouseEvent<HTMLElement>) => void;
@@ -85,6 +88,7 @@ export function WorkspaceTab({
           }`}
         />
       ) : null}
+      {icon}
       <span>{label}</span>
       {badge}
       {onClose && (

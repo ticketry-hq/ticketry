@@ -98,3 +98,4 @@ Browser cases live in `studio/e2e/features/ticket-workspace-tabs.spec.ts`. Brows
 - The [keyboard reference](../../studio/KEYBOARD_NAVIGATION_CURRENT.md) retains retired sidebar wording. Source and current acceptance files govern navigation here.
 
 - Workspace document tabs hydrate after the selected work item. Order and keyboard browser probes await the visible DESIGN and NOTES tabs before capturing their order.
+- A presentation-only **Chat** tab can follow a run's terminal tab (development-gated). It is never saved in the tab order, is not draggable, and a stored chat selection resolves to the run's terminal after reload. See [Agent chat](agent-chat.md).

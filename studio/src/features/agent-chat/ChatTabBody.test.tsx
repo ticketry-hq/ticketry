@@ -1,0 +1,209 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type {
+  AgentChatEndpoint,
+  AgentChatStateEvent,
+  AgentChatViewState,
+} from "../../runtime";
+import { ChatTabBody } from "./ChatTabBody";
+import { resetChatEndpointForTests } from "./chatEndpoint";
+import { resetChatOverlayForTests } from "./useChatOverlayOcclusion";
+import { resetChatViewStateForTests } from "./useChatViewState";
+
+const fake = vi.hoisted(() => {
+  let listener: ((event: AgentChatStateEvent) => void) | null = null;
+  const views = {
+    select: vi.fn(async (_runId: string, _selection: number) => {}),
+    place: vi.fn(async () => {}),
+    deselect: vi.fn(async () => {}),
+    setOverlay: vi.fn(async () => {}),
+    focus: vi.fn(async () => {}),
+    close: vi.fn(async () => {}),
+    subscribeState: vi.fn(async (next: (event: AgentChatStateEvent) => void) => {
+      listener = next;
+      return () => {};
+    }),
+  };
+  const endpoint: AgentChatEndpoint = {
+    origin: "http://127.0.0.1:3773",
+    environmentId: "env-1",
+    threads: { "run-1": "thread-1" },
+  };
+  return {
+    views,
+    endpoint,
+    desktop: true,
+    emit: (event: AgentChatStateEvent) => listener?.(event),
+  };
+});
+
+vi.mock("../../runtime", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../runtime")>()),
+  studioRuntime: () => ({
+    agentChat: {
+      endpoint: async () => fake.endpoint,
+      views: fake.desktop ? fake.views : undefined,
+    },
+  }),
+}));
+
+function lastSelection(): number {
+  return fake.views.select.mock.calls.at(-1)?.[1] ?? 0;
+}
+
+async function selectChat() {
+  const view = render(<ChatTabBody runId="run-1" selected />);
+  await act(async () => {});
+  return view;
+}
+
+function emit(state: AgentChatViewState, selection = lastSelection()) {
+  act(() => fake.emit({ runId: "run-1", selection, state }));
+}
+
+describe("ChatTabBody", () => {
+  beforeEach(() => {
+    fake.desktop = true;
+    vi.clearAllMocks();
+    window.history.replaceState({}, "", "/?agent-chat=1");
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(
+      { left: 0, top: 0, right: 400, bottom: 300, width: 400, height: 300, x: 0, y: 0 } as DOMRect,
+    );
+  });
+
+  afterEach(() => {
+    resetChatViewStateForTests();
+    resetChatOverlayForTests();
+    resetChatEndpointForTests();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("draws the skeleton at once and selects after listening for state", async () => {
+    render(<ChatTabBody runId="run-1" selected />);
+    expect(screen.getByTestId("agent-chat-skeleton")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Loading this chat");
+    await act(async () => {});
+    expect(fake.views.subscribeState.mock.invocationCallOrder[0])
+      .toBeLessThan(fake.views.select.mock.invocationCallOrder[0]);
+    expect(fake.views.select).toHaveBeenCalledWith("run-1", 1);
+    expect(fake.views.place).toHaveBeenCalledWith("run-1", expect.objectContaining({
+      width: expect.any(Number), viewportWidth: expect.any(Number),
+    }));
+  });
+
+  it("draws nothing over a live chat and moves the keyboard into it once", async () => {
+    await selectChat();
+    emit("live");
+    expect(screen.queryByTestId("agent-chat-skeleton")).toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
+    emit("live");
+    expect(fake.views.focus).toHaveBeenCalledTimes(1);
+    expect(fake.views.focus).toHaveBeenCalledWith("run-1");
+  });
+
+  it("ignores state from an older selection", async () => {
+    const view = await selectChat();
+    const first = lastSelection();
+    view.rerender(<ChatTabBody runId="run-1" selected={false} />);
+    view.rerender(<ChatTabBody runId="run-1" selected />);
+    await act(async () => {});
+    expect(lastSelection()).toBeGreaterThan(first);
+    emit("live", first);
+    expect(screen.getByTestId("agent-chat-skeleton")).toBeInTheDocument();
+    expect(fake.views.deselect).toHaveBeenCalledWith("run-1", first);
+  });
+
+  it("adds the sign-in text only after a second", async () => {
+    vi.useFakeTimers();
+    render(<ChatTabBody runId="run-1" selected />);
+    await act(async () => {});
+    emit("signing-in");
+    expect(screen.queryByText("Signing in to the chat host…")).toBeNull();
+    act(() => vi.advanceTimersByTime(1000));
+    expect(screen.getByRole("status")).toHaveTextContent("Signing in to the chat host…");
+  });
+
+  it("offers Retry when the host is unreachable: close, then a fresh select", async () => {
+    await selectChat();
+    const first = lastSelection();
+    emit("host-unreachable");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Chat host is not responding. The agent may still be running.",
+    );
+    expect(screen.getByTestId("agent-chat-icon-error")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(screen.getByTestId("agent-chat-skeleton")).toBeInTheDocument();
+    await act(async () => {});
+    expect(fake.views.close).toHaveBeenCalledWith("run-1");
+    expect(fake.views.close.mock.invocationCallOrder[0])
+      .toBeLessThan(fake.views.select.mock.invocationCallOrder.at(-1)!);
+    expect(lastSelection()).toBeGreaterThan(first);
+  });
+
+  it("brings a wandered chat back to its thread", async () => {
+    await selectChat();
+    emit("wandered");
+    expect(screen.getByRole("status")).toHaveTextContent("This chat left its thread.");
+    expect(screen.getByTestId("agent-chat-skeleton")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Back to this chat" }));
+    await act(async () => {});
+    expect(fake.views.close).toHaveBeenCalledWith("run-1");
+    expect(fake.views.select).toHaveBeenCalledTimes(2);
+  });
+
+  it("names archived and missing threads without a retry", async () => {
+    await selectChat();
+    emit("thread-archived");
+    expect(screen.getByRole("status")).toHaveTextContent("This chat was archived on the chat host.");
+    expect(screen.queryByRole("button")).toBeNull();
+    emit("thread-missing");
+    expect(screen.getByRole("status")).toHaveTextContent("This chat no longer exists on the chat host.");
+  });
+
+  it("explains a refused select and offers Retry", async () => {
+    fake.views.select.mockRejectedValueOnce("this run has no chat thread");
+    await selectChat();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Could not open this chat: this run has no chat thread",
+    );
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+  });
+
+  it("deselects when the tab is no longer selected or goes away", async () => {
+    const view = await selectChat();
+    const selection = lastSelection();
+    view.unmount();
+    expect(fake.views.deselect).toHaveBeenCalledWith("run-1", selection);
+  });
+
+  it("covers the chat while a menu overlaps it, and reports only transitions", async () => {
+    await selectChat();
+    emit("live");
+    const menu = document.createElement("div");
+    menu.setAttribute("role", "menu");
+    await act(async () => {
+      document.body.append(menu);
+      await Promise.resolve();
+    });
+    expect(fake.views.setOverlay.mock.calls).toEqual([[true]]);
+    expect(screen.getByTestId("agent-chat-skeleton")).toBeInTheDocument();
+    await act(async () => {
+      menu.remove();
+      await Promise.resolve();
+    });
+    expect(fake.views.setOverlay.mock.calls).toEqual([[true], [false]]);
+    expect(screen.queryByTestId("agent-chat-skeleton")).toBeNull();
+  });
+
+  it("links to the chat in browser development", async () => {
+    fake.desktop = false;
+    render(<ChatTabBody runId="run-1" selected />);
+    await act(async () => {});
+    const link = screen.getByRole("link", { name: "Open this chat" });
+    expect(link).toHaveAttribute("href", "http://127.0.0.1:3773/env-1/thread-1");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    expect(screen.getByRole("status")).toHaveTextContent("Chat opens in the browser");
+  });
+});

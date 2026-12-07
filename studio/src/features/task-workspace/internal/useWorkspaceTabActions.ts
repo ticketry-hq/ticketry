@@ -19,6 +19,7 @@ import {
 } from "../../../state/clientStore";
 import type { PendingTerminalTarget } from "./useRememberPendingTerminalTarget";
 import { closeTerminalTab } from "./closeTerminalTab";
+import { selectChatTab } from "./selectChatTab";
 import { rememberStudioWorkspaceTarget } from "../../workspace-state/studioWorkspaceTarget";
 import type { TaskWorkspaceTabIdentity } from "./useTaskWorkspaceTabNavigation";
 import type { WorkspaceLauncherContext } from "../types";
@@ -126,6 +127,10 @@ export function useWorkspaceTabActions({
       if (owner === "studio" && relPath) {
         rememberStudioWorkspaceTarget(bucket, { kind: "doc", relPath });
       }
+    } else if (tab.kind === "chat") {
+      const sessionId = useTerminalStore.getState().sessionByRun[tab.id];
+      if (!sessionId) return;
+      selectChatTab({ bucket, owner, runId: tab.id, sessionId });
     } else {
       if (isEditView) useWorkspaceTabsStore.getState().tabSelected(bucket, tab.id);
       else focusSession(tab.id);
@@ -196,7 +201,8 @@ export function useWorkspaceTabActions({
 
   function closeWorkspaceTerminal(sessionId: string): void {
     if (!bucket) return;
-    const wasActive = activeKind === "terminal" && activeTerminalId === sessionId;
+    const wasActive = (activeKind === "terminal" || activeKind === "chat") &&
+      activeTerminalId === sessionId;
     if (wasActive) cancelRestoration();
     if (owner === "studio" && wasActive) {
       const index = terminalIds.indexOf(sessionId);

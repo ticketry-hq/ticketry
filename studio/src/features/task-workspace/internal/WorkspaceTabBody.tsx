@@ -6,6 +6,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { ChatTabBody } from "../../agent-chat";
 import type {
   DesignDoc,
   TabKind,
@@ -15,23 +16,11 @@ import {
   useClientStore,
   type EditViewZone,
 } from "../../../state/clientStore";
-import { KeyChordHint } from "../../../shared/ui/KeyChordHint";
-import { formatChordSymbols } from "../../../shared/navigation/chordLabel";
-import { EDIT_VIEW_BODY_DISENGAGE_CHORD } from "../../../shared/navigation/bodyEngagement";
-import { LazySelectedTicketTerminal } from "../terminals/selectedTicketTerminalLoader";
 import type { TaskWorkspaceTabIdentity } from "./useTaskWorkspaceTabNavigation";
-import {
-  isScratchBucket,
-  isTerminalInputElement,
-} from "../../agents/terminal";
-import { ModuleVersionControl, TaskWorktreeChanges } from "../../agents/worktrees";
-import {
-  openModuleChangesWorkspace,
-  openTaskChangesWorkspace,
-  useChangesCheckoutSelection,
-} from "./openChangesWorkspace";
+import { isTerminalInputElement } from "../../agents/terminal";
 import { DetailsSurfaceActiveContext } from "./detailsSurfaceContext";
-import { useModalStore } from "../../../shared/modal/modalStore";
+import { WorkspaceChangesSurface } from "./WorkspaceChangesSurface";
+import { WorkspaceTerminalHost } from "./WorkspaceTerminalHost";
 
 const WorkspaceDocument = lazy(async () => ({
   default: (await import("../documents/WorkspaceDocument")).WorkspaceDocument,
@@ -93,7 +82,6 @@ export function WorkspaceTabBody({
   onEngageTab: (tab: TaskWorkspaceTabIdentity) => void;
   onSetEditViewZone: (zone: "active-tab-body") => void;
 }) {
-  const pushModal = useModalStore((state) => state.pushModal);
   const [pendingNativeHides, setPendingNativeHides] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
@@ -113,20 +101,6 @@ export function WorkspaceTabBody({
   const terminalEngaged = bodyEngaged && activeKind === "terminal";
   const terminalRingBox =
     activeKind === "terminal" ? "top-0 bottom-0 -left-2 -right-2" : "inset-0";
-  const selectedChangesTaskId = useChangesCheckoutSelection(
-    (state) => moduleId ? state.taskIdByModule[moduleId] : undefined,
-  );
-  // Only the module's scratch bucket follows the remembered checkout; a
-  // ticket's bucket always reviews that ticket's own worktree.
-  const changesTaskId = isScratchBucket(bucket)
-    ? selectedChangesTaskId ?? null
-    : bucket;
-  const openModuleChanges = useCallback(() => {
-    if (moduleId) openModuleChangesWorkspace(moduleId);
-  }, [moduleId]);
-  const openTaskChanges = useCallback((taskId: string) => {
-    if (moduleId) openTaskChangesWorkspace(moduleId, taskId);
-  }, [moduleId]);
 
   return (
     <div
@@ -172,36 +146,11 @@ export function WorkspaceTabBody({
           {details}
         </DetailsSurfaceActiveContext.Provider>
       </div>
-      <div
-        tabIndex={-1}
-        data-testid="workspace-changes-surface"
-        className={
-          activeKind === "changes"
-            ? "absolute inset-0"
-            : "hidden"
-        }
-      >
-        {changesTaskId === null && moduleId ? (
-          <ModuleVersionControl
-            moduleId={moduleId}
-            active={activeKind === "changes"}
-            onOpenModule={openModuleChanges}
-            onOpenTask={openTaskChanges}
-          />
-        ) : (
-          <TaskWorktreeChanges
-            taskId={changesTaskId ?? bucket}
-            moduleId={moduleId}
-            active={activeKind === "changes"}
-            onOpenModule={openModuleChanges}
-            onOpenTask={openTaskChanges}
-            onResolveConflicts={(request) => pushModal({
-              type: "agent-picker",
-              payload: { mode: "instant", ...request },
-            })}
-          />
-        )}
-      </div>
+      <WorkspaceChangesSurface
+        bucket={bucket}
+        moduleId={moduleId}
+        active={activeKind === "changes"}
+      />
       {/* One iframe per open document, kept mounted so switching docs
           or tabs never reloads them; visibility toggles per active doc. */}
       {openDocuments.map((document) => (
@@ -227,62 +176,25 @@ export function WorkspaceTabBody({
           </Suspense>
         </div>
       ))}
-      {/* The single terminal host stays mounted across tab changes. Hidden
-          with `invisible` (visibility:hidden) rather than `hidden`
-          (display:none) so fit() never measures a zero-size container. */}
-      <div
-        data-testid="terminal-host-wrapper"
-        className={
-          activeKind === "terminal"
-            ? "group absolute inset-0 flex flex-col"
-            : "absolute inset-0 flex flex-col invisible pointer-events-none"
-        }
-      >
-        <div className="relative min-h-0 flex-1">
-          <Suspense fallback={null}>
-            <LazySelectedTicketTerminal
-              rendererOverlay={showZoneChrome && terminalEngaged && activeKind === "terminal" ? (
-                <div
-                  data-testid="terminal-mode-tag"
-                  className="pointer-events-none absolute left-0 top-5 z-50 flex items-center gap-2 border border-l-0 border-lifecycle-success/40 bg-pane-bg/90 px-3 py-1.5 text-sm shadow-sm"
-                >
-                  <KeyChordHint
-                    chord={formatChordSymbols(EDIT_VIEW_BODY_DISENGAGE_CHORD)}
-                    label="Disengage Body"
-                    tone="engaged"
-                  />
-                </div>
-              ) : undefined}
-              canFocus={canFocusTerminal ?? undefined}
-              bucket={bucket}
-              owner={owner}
-              active={
-                workspaceActive && terminalIds.length > 0 && activeKind === "terminal"
-              }
-              focusSignal={
-                requestedTerminalId === activeTerminalId
-                  ? terminalFocusSignal
-                  : 0
-              }
-              onNativeVisibilityPendingChange={
-                handleNativeVisibilityPendingChange
-              }
-            />
-          </Suspense>
-        </div>
-        {showZoneChrome && (
-          <div
-            aria-hidden="true"
-            data-testid="terminal-mode-ring"
-            data-terminal-mode={terminalEngaged ? "engaged" : "idle"}
-            className={`pointer-events-none absolute ${terminalRingBox} z-50 ${
-              terminalEngaged
-                ? "ring-2 ring-inset ring-lifecycle-success"
-                : "opacity-0"
-            }`}
-          />
-        )}
-      </div>
+      <WorkspaceTerminalHost
+        bucket={bucket}
+        owner={owner}
+        shown={activeKind === "terminal"}
+        active={workspaceActive && terminalIds.length > 0 && activeKind === "terminal"}
+        engaged={terminalEngaged}
+        showZoneChrome={showZoneChrome}
+        ringBox={terminalRingBox}
+        canFocusTerminal={canFocusTerminal}
+        focusSignal={requestedTerminalId === activeTerminalId ? terminalFocusSignal : 0}
+        onNativeVisibilityPendingChange={handleNativeVisibilityPendingChange}
+      />
+      {activeTab.kind === "chat" ? (
+        <ChatTabBody
+          key={activeTab.id}
+          runId={activeTab.id}
+          selected={workspaceActive}
+        />
+      ) : null}
       {pendingNativeHides.size > 0 ? (
         <div
           aria-hidden="true"

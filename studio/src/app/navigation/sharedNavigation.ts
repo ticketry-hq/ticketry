@@ -24,6 +24,7 @@ import {
 import { getEffectiveModuleTabsSnapshot } from "../../features/module-tabs";
 import { useStudioStore } from "../../features/projects";
 import { useClientStore } from "../../state/clientStore";
+import { closeActiveWorkspaceChat } from "./chatNavigation";
 import { useChangesWorkspace } from "../../features/agents/worktrees";
 import { selectPlanWorkspaceActive, usePlanWorkspace } from "../../features/sprints";
 import { openConversationComposer } from "../../features/conversations";
@@ -202,6 +203,10 @@ function closeActiveWorkspaceTab(ctx: NavigationContext): void {
       workspace.closeDoc(bucket, activeDocId);
       ctx.event.preventDefault();
     }
+    return;
+  }
+  if (active === "chat") {
+    if (closeActiveWorkspaceChat()) ctx.event.preventDefault();
     return;
   }
   if (active !== "terminal") return;

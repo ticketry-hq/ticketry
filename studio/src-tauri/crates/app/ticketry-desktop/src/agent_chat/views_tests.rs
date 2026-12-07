@@ -89,7 +89,8 @@ fn live_shows_and_returning_hides() {
     let now = Instant::now();
     assert_eq!(
         views.decide(&a, RouteVerdict::Live, now),
-        Some((GuardStep::Show, Some(ChatTabState::Live)))
+        Some((GuardStep::Show, None)),
+        "Live is reported by the show, not by the sample"
     );
     assert_eq!(
         views.decide(&a, RouteVerdict::Returning, now),
@@ -214,7 +215,10 @@ fn a_failed_build_removes_only_its_own_view() {
     let first = created(&mut views, "a", 1);
     views.remove("a");
     let second = created(&mut views, "a", 2);
-    assert!(!views.remove_label(&first), "the first view is already gone");
+    assert!(
+        !views.remove_label(&first),
+        "the first view is already gone"
+    );
     assert_eq!(views.selected().unwrap().counter, 2);
     assert!(views.view(&second).is_some());
     assert!(views.remove_label(&second));
@@ -242,4 +246,56 @@ fn a_new_selection_drops_the_pending_refocus() {
     views.refocus_label = Some(a);
     created(&mut views, "b", 2);
     assert_eq!(views.refocus_label, None);
+}
+
+/// A view shown for selection 1, then left (deselected) for another tab.
+fn left_live_view(views: &mut ChatViews) -> String {
+    let a = created(views, "a", 1);
+    views.place("a", frame());
+    views.decide(&a, RouteVerdict::Live, Instant::now());
+    assert!(views.begin_show(&a, 1).is_some());
+    assert_eq!(views.deselect("a", 1), Some(a.clone()));
+    a
+}
+
+#[test]
+fn reselecting_a_hidden_live_view_reports_loading_until_it_is_shown() {
+    let mut views = ChatViews::default();
+    let a = left_live_view(&mut views);
+    views.select("a", "thread-a", 2).unwrap();
+    let view = views.view(&a).unwrap();
+    assert_eq!(
+        view.state,
+        ChatTabState::Loading,
+        "select reports loading, not a stale live"
+    );
+    assert!(
+        view.frame.is_none(),
+        "the last selection's rectangle is dropped"
+    );
+    // The guard's Live sample reports nothing and cannot show it before place.
+    assert_eq!(
+        views.decide(&a, RouteVerdict::Live, Instant::now()),
+        Some((GuardStep::Show, None))
+    );
+    assert!(
+        views.begin_show(&a, 2).is_none(),
+        "no frame for this selection yet"
+    );
+    views.place("a", frame());
+    let showing = views.begin_show(&a, 2).expect("shown once placed");
+    assert_eq!(showing.run_id, "a");
+}
+
+#[test]
+fn reselecting_a_view_that_is_still_shown_keeps_it_live() {
+    let mut views = ChatViews::default();
+    let a = created(&mut views, "a", 1);
+    views.place("a", frame());
+    views.decide(&a, RouteVerdict::Live, Instant::now());
+    views.begin_show(&a, 1).unwrap();
+    views.select("a", "thread-a", 2).unwrap();
+    let view = views.view(&a).unwrap();
+    assert_eq!(view.state, ChatTabState::Live);
+    assert!(view.frame.is_some());
 }

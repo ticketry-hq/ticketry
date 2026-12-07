@@ -11,6 +11,7 @@ import {
 import { createTauRPCProxy } from "../graphql-foundation/generated/taurpc";
 import { desktopDocumentUrl } from "./documentAssetUrl";
 import { desktopLaunchkeyMidi } from "./desktopLaunchkeyMidi";
+import { desktopAgentChat } from "./desktopAgentChat";
 import type { LaunchkeyMidiRuntime } from "./launchkey";
 
 type DesktopCommand =
@@ -26,7 +27,14 @@ type DesktopCommand =
   | "desktop_apply_global_mcp_setup"
   | "desktop_check_global_mcp_connections"
   | "desktop_toggle_handy_transcription"
-  | "viewer_input";
+  | "viewer_input"
+  | "agent_chat_endpoint"
+  | "agent_chat_select"
+  | "agent_chat_place"
+  | "agent_chat_deselect"
+  | "agent_chat_set_overlay"
+  | "agent_chat_focus"
+  | "agent_chat_close";
 
 export type DesktopInvoke = <T>(
   command: DesktopCommand,
@@ -36,7 +44,8 @@ export type DesktopRuntimeListen = (
   event:
     | "desktop-service-health"
     | "desktop-user-notice"
-    | "desktop-update-progress",
+    | "desktop-update-progress"
+    | "agent-chat-state",
   handler: (event: { payload: unknown }) => void,
 ) => Promise<() => void>;
 
@@ -112,6 +121,7 @@ export async function createDesktopRuntime({
       invoke<GlobalMcpSetupResult>("desktop_check_global_mcp_connections"),
     appUpdates: desktopAppUpdates(invoke, listen),
     crashReports: desktopCrashReports(invoke),
+    agentChat: desktopAgentChat(invoke, listen),
     pickFolder: async () =>
       validatePickedFolder(await invoke<unknown>("desktop_pick_folder")),
     retryServices: async () => {

@@ -148,3 +148,10 @@ export {
 } from "./generated/terminalSessions.documents";
 export { TEMP_TASK_ID } from "../types";
 export { modalOcclusionActive, useModalOcclusionActive } from "./internal/modalOcclusion";
+// Placement primitives shared with other native views over a tab body (the
+// agent-chat feature's chat views).
+export {
+  clippedNativeTerminalFrame,
+  type NativeTerminalFrame,
+} from "./internal/nativeTerminalFrame";
+export { WEBVIEW_OVERLAY_SELECTOR } from "./internal/useNativeWebViewSiblingInteraction";

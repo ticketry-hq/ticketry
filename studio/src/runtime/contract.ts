@@ -162,6 +162,68 @@ export interface GlobalMcpSetupResult {
   readonly providers: readonly GlobalMcpProviderResult[];
 }
 
+/**
+ * The public view of a T3 chat endpoint: where its page lives and which thread
+ * each agent run uses. It never carries a credential.
+ */
+export interface AgentChatEndpoint {
+  readonly origin: string;
+  readonly environmentId: string;
+  readonly threads: Readonly<Record<string, string>>;
+}
+
+/** The chat view states the desktop host reports for a run's selection. */
+export type AgentChatViewState =
+  | "loading"
+  | "live"
+  | "returning"
+  | "signing-in"
+  | "sign-in-failed"
+  | "wandered"
+  | "host-unreachable"
+  | "thread-archived"
+  | "thread-missing";
+
+export interface AgentChatStateEvent {
+  readonly runId: string;
+  readonly selection: number;
+  readonly state: AgentChatViewState;
+}
+
+/** Logical CSS pixels of the chat tab body in the main page. */
+export interface AgentChatFrame {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  readonly viewportWidth: number;
+  readonly viewportHeight: number;
+}
+
+/**
+ * Desktop-only native chat views placed over the chat tab body. The host owns
+ * visibility; the page selects, places, deselects and reports overlays.
+ */
+export interface AgentChatViewsRuntime {
+  select(runId: string, selection: number): Promise<void>;
+  place(runId: string, frame: AgentChatFrame): Promise<void>;
+  deselect(runId: string, selection: number): Promise<void>;
+  setOverlay(open: boolean): Promise<void>;
+  focus(runId: string): Promise<void>;
+  close(runId: string): Promise<void>;
+  /** Resolves once the listener is registered; returns its release. */
+  subscribeState(
+    listener: (event: AgentChatStateEvent) => void,
+  ): Promise<() => void>;
+}
+
+export interface AgentChatRuntime {
+  /** The endpoint's public view, or null when this launch has none. */
+  endpoint(): Promise<AgentChatEndpoint | null>;
+  /** Present only where the platform can host a chat view (desktop). */
+  readonly views?: AgentChatViewsRuntime;
+}
+
 /** Platform-neutral boundary consumed by the shared Studio application. */
 export interface StudioRuntime {
   readonly platform: StudioPlatform;
@@ -217,6 +279,8 @@ export interface StudioRuntime {
   /** Offered startup recovery; omitted runtimes require a normal restart. */
   readonly serviceRecovery?: "retry" | "restart";
   retryServices(): Promise<void>;
+  /** Development T3 chat tabs; absent where the platform offers none. */
+  readonly agentChat?: AgentChatRuntime;
   /** Re-read the current listener after background startup or a service failure. */
   plannerEndpoint?(): Promise<PlannerEndpoint | null>;
   startup(): RuntimeStartupConfiguration;

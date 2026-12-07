@@ -2,6 +2,7 @@
 export {
   routeTaskWorkspaceEditViewAction,
   routeTaskWorkspaceTabAction,
+  routeTaskWorkspaceTabChord,
 } from "./internal/useTaskWorkspaceTabNavigation";
 export type {
   WorkspaceTabActionId,

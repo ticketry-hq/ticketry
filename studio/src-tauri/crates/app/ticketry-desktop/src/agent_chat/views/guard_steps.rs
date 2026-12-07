@@ -26,7 +26,9 @@ pub(crate) enum GuardStep {
 }
 
 impl ChatViews {
-    /// Decides one sample. Returns the step and, when it changed, the new state.
+    /// Decides one sample. Returns the step and, when it changed, the new
+    /// state to report. Live is never reported here: it is reported by the
+    /// show that follows a [`GuardStep::Show`] ([`ChatViews::begin_show`]).
     pub(crate) fn decide(
         &mut self,
         label: &str,
@@ -115,7 +117,8 @@ impl ChatViews {
                 unreachable!("only after_standing yields {verdict:?}")
             }
         };
-        let changed = (view.state != before).then_some(view.state);
+        let changed =
+            (view.state != before && view.state != ChatTabState::Live).then_some(view.state);
         Some((step, changed))
     }
 

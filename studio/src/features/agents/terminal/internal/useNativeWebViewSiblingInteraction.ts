@@ -4,7 +4,8 @@ import { type RefObject, useEffect, useRef } from "react";
 import type { NativeTerminalFrame } from "./nativeTerminalFrame";
 import { NATIVE_TERMINAL_INPUT_ATTRIBUTE } from "./terminalInputFocus";
 
-const WEBVIEW_OVERLAY_SELECTOR = [
+/** Page surfaces that float above native views: modals, menus, listboxes, tooltips. */
+export const WEBVIEW_OVERLAY_SELECTOR = [
   '[aria-modal="true"]',
   '[role="menu"]',
   '[role="listbox"]',

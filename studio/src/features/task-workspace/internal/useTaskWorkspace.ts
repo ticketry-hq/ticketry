@@ -32,6 +32,7 @@ import {
 import { useWorkspaceFocusAuthority } from "./useWorkspaceFocusAuthority";
 import { useWorkspacePresentationReturnFocus } from "./useWorkspacePresentationReturnFocus";
 import { useWorkspaceTabPresentation } from "./useWorkspaceTabPresentation";
+import { useChatTabs } from "../../agent-chat";
 import { useWorkspaceTabOrdering } from "../../workspace-tabs/useWorkspaceTabOrdering";
 import { useWorkspaceTabOrder } from "../../workspace-tabs/queries";
 import { useTaskWorktreeChangesTabLifecycle } from "./useTaskWorktreeChangesTabLifecycle";
@@ -254,6 +255,7 @@ export function useTaskWorkspace({
     requestTerminalFocus,
     focusAuthorized,
   });
+  const chatRunIds = useChatTabs(tabs);
   const {
     terminalIds: termIds,
     openDocuments: openDocs,
@@ -276,6 +278,7 @@ export function useTaskWorkspace({
     savedTabOrder: savedTabOrder.order,
     hasChangesTab,
     terminalOnly: Boolean(conversationRunId),
+    chatRunIds,
   });
   const workspaceTabReorder = useWorkspaceTabOrdering({
     workItemId: workspaceTabWorkItemId,
@@ -284,7 +287,8 @@ export function useTaskWorkspace({
     openDocuments: openDocs,
     terminalTabs: tabs,
     resumableSessions,
-    visibleOrder: navigableTabs,
+    // Chat tabs follow their terminal tab and are never part of the order.
+    visibleOrder: navigableTabs.filter((tab) => tab.kind !== "chat"),
     hasChangesTab,
   });
 

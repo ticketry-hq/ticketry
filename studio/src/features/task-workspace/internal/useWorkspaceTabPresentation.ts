@@ -15,6 +15,9 @@ import {
 import { useVisibleTerminalHistory } from "../terminals/useWorkspaceTerminalSessions";
 import type { TaskWorkspaceTabIdentity } from "./useTaskWorkspaceTabNavigation";
 import { orderVisibleWorkspaceTabs } from "../../workspace-tabs/ordering";
+import { resolveActiveWorkspaceTab, withChatTabs } from "./resolveActiveWorkspaceTab";
+
+const NO_CHAT_TABS: ReadonlySet<string> = new Set();
 
 export function useWorkspaceTabPresentation({
   bucket,
@@ -28,6 +31,7 @@ export function useWorkspaceTabPresentation({
   savedTabOrder,
   hasChangesTab,
   terminalOnly = false,
+  chatRunIds = NO_CHAT_TABS,
 }: {
   bucket: string | null;
   projectId: string | null;
@@ -41,6 +45,8 @@ export function useWorkspaceTabPresentation({
   savedTabOrder: readonly TaskWorkspaceTabIdentity[];
   hasChangesTab: boolean;
   terminalOnly?: boolean;
+  /** Runs whose chat tab is shown beside their terminal tab. */
+  chatRunIds?: ReadonlySet<string>;
 }) {
   const workspaces = useTicketWorkspaceStore((state) => state.workspaces);
   const workspace = bucket
@@ -82,19 +88,18 @@ export function useWorkspaceTabPresentation({
     openDocuments[0] ??
     null;
 
-  let activeKind = terminalOnly && activeTerminalId
-    ? "terminal" as const
-    : workspace.active;
-  if (
-    activeKind === "terminal" &&
-    (terminalIds.length === 0 || !activeTerminalId)
-  ) {
-    activeKind = "details";
-  }
-  if (activeKind === "doc" && !activeDocument) activeKind = "details";
-  if (activeKind === "changes" && (!hasChangesTab || terminalOnly)) {
-    activeKind = "details";
-  }
+  const runIdForTerminal = (sessionId: string) =>
+    terminalTabs.find((tab) => tab.id === sessionId)?.meta.agentRunId ?? null;
+  const { activeKind, activeTab } = resolveActiveWorkspaceTab({
+    storedActive: workspace.active,
+    terminalOnly,
+    hasTerminals: terminalIds.length > 0,
+    activeTerminalId,
+    activeTerminalRunId: activeTerminalId ? runIdForTerminal(activeTerminalId) : null,
+    chatRunIds,
+    activeDocumentId: activeDocument?.id ?? null,
+    hasChangesTab,
+  });
 
   const persistentDefaultTabs: TaskWorkspaceTabIdentity[] = [
     ...(terminalOnly
@@ -125,15 +130,6 @@ export function useWorkspaceTabPresentation({
     );
     if (tab) navigableTabs.push({ kind: "terminal", id: tab.id });
   }
-  const activeTab: TaskWorkspaceTabIdentity =
-    activeKind === "changes"
-      ? { kind: "changes" }
-      : activeKind === "doc" && activeDocument
-      ? { kind: "doc", id: activeDocument.id }
-      : activeKind === "terminal" && activeTerminalId
-        ? { kind: "terminal", id: activeTerminalId }
-        : { kind: "details" };
-
   return {
     terminalIds,
     openDocuments,
@@ -142,7 +138,7 @@ export function useWorkspaceTabPresentation({
     dormantChips,
     activeDocument,
     activeKind,
-    navigableTabs,
+    navigableTabs: withChatTabs(navigableTabs, runIdForTerminal, chatRunIds),
     activeTab,
   };
 }

@@ -4,6 +4,12 @@ import type { RuntimeStartupConfiguration, StudioRuntime } from "./contract";
 export type { PlannerEndpoint } from "./plannerEndpoint";
 
 export type {
+  AgentChatEndpoint,
+  AgentChatFrame,
+  AgentChatRuntime,
+  AgentChatStateEvent,
+  AgentChatViewState,
+  AgentChatViewsRuntime,
   AppUpdateCheckErrorCode,
   AppUpdateCheckResult,
   AppUpdateOperationErrorCode,

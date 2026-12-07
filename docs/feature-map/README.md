@@ -78,6 +78,7 @@ CODING-2685; this campaign adds structural checks only.
 - [Ticket terminals](ticket-terminals.md): native and browser renderers, retained viewers, reclaim and terminal durability.
 - [Module terminal panel](module-terminal-panel.md): shell tabs, lifecycle actions, panel sizing and keyboard cycling.
 - [Conversations](conversations.md): instant launch, composer, rename and conversation terminal.
+- [Agent chat](agent-chat.md): development-gated chat tab showing a run's T3 chat page beside its terminal.
 - [Worktrees and changes](worktrees-and-changes.md): checkout selection, branch inspection, files, diffs and patches.
 - [Dependency-graph runs](dependency-graph-runs.md): persisted parallel/serial campaigns and factual planning reads.
 

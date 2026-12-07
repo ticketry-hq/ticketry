@@ -6,13 +6,14 @@
 //! reloads when it is selected again. Nothing here shows a view. The guard
 //! asks [`ChatViews::decide`] what a sample means and shows a view only when
 //! the answer is [`GuardStep::Show`] for the current selection with no overlay
-//! open.
+//! open, and reports Live only once it has shown it ([`ChatViews::begin_show`]).
 
 use std::time::{Duration, Instant};
 
 use crate::native_terminal::frames::NativeTerminalFrame;
 
 mod guard_steps;
+mod show_steps;
 pub(crate) use guard_steps::GuardStep;
 
 /// Chat web views alive at once.
@@ -115,8 +116,9 @@ pub(crate) struct ChatViews {
     next_label: u64,
     uses: u64,
     pub(crate) overlay_open: bool,
-    /// The view that held the keyboard when it was hidden for an overlay or a
-    /// drift; it takes the keyboard back only when that view is shown again.
+    /// The view that takes the keyboard when it is next shown for this
+    /// selection: it held the keyboard when it was hidden for an overlay or a
+    /// drift, or the page asked for focus before it was shown.
     pub(crate) refocus_label: Option<String>,
 }
 
@@ -175,6 +177,16 @@ impl ChatViews {
             Some(index) => {
                 let view = &mut self.views[index];
                 view.last_selected = self.uses;
+                if !view.shown {
+                    // The last selection's rectangle may be stale: the view
+                    // waits for this selection's place before it is shown.
+                    view.frame = None;
+                    // Live means shown; until the guard shows it again the
+                    // page keeps its skeleton.
+                    if view.state == ChatTabState::Live {
+                        view.state = ChatTabState::Loading;
+                    }
+                }
                 if view.thread_id != thread_id {
                     // The run's thread changed: the old view is closed and rebuilt.
                     outcome.evict.push(view.label.clone());

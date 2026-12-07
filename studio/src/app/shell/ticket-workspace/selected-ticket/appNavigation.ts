@@ -2,6 +2,7 @@
 export {
   routeTaskWorkspaceEditViewAction,
   routeTaskWorkspaceTabAction,
+  routeTaskWorkspaceTabChord,
   closeTerminalTab,
 } from "../../../../features/task-workspace/navigation";
 export { useClientStore as useTicketWorkspaceStore } from "../../../../state/clientStore";

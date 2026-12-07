@@ -28,6 +28,7 @@ import { isNativeTerminalKeyboardOwner } from "../../runtime/nativeTerminalKeybo
 import { openModuleManager, useModuleManagerStore } from "../../features/module-manager/state";
 import { studioKeymapRegistry } from "./keymapRegistry";
 import { useTerminalStore } from "../../features/agents/terminal/appNavigation";
+import { isAgentChatHandle, runChatChord } from "./nativeChatChords";
 
 /** Emitted by the native host for one recognised chord. */
 export const NATIVE_TERMINAL_CHORD_EVENT = "native-terminal-chord";
@@ -38,6 +39,9 @@ export type NativeTerminalChord =
   | "settings"
   | "close-tab"
   | "module-manager"
+  // Reported only from a chat view (`agent-chat-` handle): Command-arrow.
+  | "workspace-tab-next"
+  | "workspace-tab-previous"
   | "body-disengage"
   | "zoom-in"
   | "zoom-out"
@@ -65,6 +69,11 @@ function modulePositionFromChord(
 }
 
 function runChord(payload: NativeTerminalChordEvent["payload"]): void {
+  // A chat view reports on the same event; its chords never reach a terminal.
+  if (isAgentChatHandle(payload?.handle)) {
+    runChatChord(payload);
+    return;
+  }
   if (useModuleManagerStore.getState().active) return;
   const chord = payload?.chord;
   if (chord === "module-manager") {

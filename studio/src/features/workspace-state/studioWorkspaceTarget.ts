@@ -14,7 +14,29 @@ export type StudioWorkspaceTarget =
   | { kind: "details" }
   | { kind: "changes" }
   | { kind: "doc"; relPath: string }
-  | { kind: "terminal"; agentRunId: string };
+  | { kind: "terminal"; agentRunId: string }
+  /** Presentation-only: stored as the run's terminal, never as chat. */
+  | { kind: "chat"; agentRunId: string };
+
+type DurableStudioWorkspaceTarget = Exclude<
+  StudioWorkspaceTarget,
+  { kind: "changes" } | { kind: "chat" }
+>;
+
+/**
+ * The one mapping from a selected surface to what is saved: Changes restores
+ * as Details and a chat tab restores as its run's terminal, so a reload lands
+ * on the terminal tab.
+ */
+export function durableWorkspaceTarget(
+  target: StudioWorkspaceTarget,
+): DurableStudioWorkspaceTarget {
+  if (target.kind === "changes") return { kind: "details" };
+  if (target.kind === "chat") {
+    return { kind: "terminal", agentRunId: target.agentRunId };
+  }
+  return target;
+}
 
 function parseStudioWorkspaceTarget(
   value: unknown,
@@ -28,7 +50,12 @@ function parseStudioWorkspaceTarget(
   if (target.kind === "doc" && typeof target.relPath === "string") {
     return { kind: "doc", relPath: target.relPath };
   }
-  if (target.kind === "terminal" && typeof target.agentRunId === "string") {
+  if (
+    (target.kind === "terminal" || target.kind === "chat") &&
+    typeof target.agentRunId === "string"
+  ) {
+    // A chat entry can only come from an older or foreign writer; it still
+    // restores as the run's terminal.
     return { kind: "terminal", agentRunId: target.agentRunId };
   }
   return null;
@@ -87,9 +114,7 @@ export function rememberStudioWorkspaceTarget(
     // Re-insert the touched bucket last (insertion order = recency), then
     // drop the oldest entries beyond the cap.
     delete current[bucket];
-    const durableTarget = target.kind === "changes"
-      ? { kind: "details" as const }
-      : target;
+    const durableTarget = durableWorkspaceTarget(target);
     const entries = [
       ...Object.entries(current),
       [bucket, durableTarget] as const,

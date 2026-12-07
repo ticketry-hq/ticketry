@@ -5,8 +5,9 @@
 //! selected this task reads that object every 250 ms with `eval_with_callback`,
 //! asks [`ticketry_chat_host::route_verdict`] what it means and lets
 //! [`ChatViews::decide`](super::views::ChatViews::decide) choose the step. Only a
-//! Live sample for the current selection, with no overlay open, shows the view.
-//! A sample taken for an older selection is dropped.
+//! Live sample for the current selection, with no overlay open and a frame
+//! placed, shows the view, and Live is reported to the page only once the view
+//! is shown. A sample taken for an older selection is dropped.
 
 use std::time::{Duration, Instant};
 
@@ -183,7 +184,8 @@ async fn tick<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
-/// Shows the view at its frame if it is still the selection and nothing covers it.
+/// Shows the view at its frame if it is still the selection and nothing
+/// covers it, then reports Live: the page draws nothing over a Live chat.
 pub(crate) fn show_if_current<R: Runtime>(
     app: &AppHandle<R>,
     webview: &Webview<R>,
@@ -191,23 +193,19 @@ pub(crate) fn show_if_current<R: Runtime>(
     counter: u64,
 ) {
     let state = app.state::<AgentChatState>();
-    // Shown under the lock, so a deselect or select cannot slip in between
-    // the decision and the show.
-    let mut views = state.views();
-    if views.overlay_open || !views.is_current(label, counter) {
-        return;
-    }
-    let Some(frame) = views.view(label).and_then(|view| view.frame) else {
-        return;
+    let run_id = {
+        // Shown under the lock, so a deselect or select cannot slip in
+        // between the decision and the show.
+        let mut views = state.views();
+        let Some(showing) = views.begin_show(label, counter) else {
+            return;
+        };
+        let _ = webview.set_bounds(frame_bounds(showing.frame));
+        let _ = webview.show();
+        if showing.take_keyboard {
+            let _ = webview.set_focus();
+        }
+        showing.run_id
     };
-    if views.view(label).is_some_and(|view| view.shown) {
-        return;
-    }
-    views.mark_shown(label, true);
-    let _ = webview.set_bounds(frame_bounds(frame));
-    let _ = webview.show();
-    if views.refocus_label.as_deref() == Some(label) {
-        views.refocus_label = None;
-        let _ = webview.set_focus();
-    }
+    emit_state(app, &run_id, counter, ChatTabState::Live);
 }

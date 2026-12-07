@@ -49,4 +49,9 @@ export const SCRATCH_RUN_TASK_ID = "00000000-0000-0000-0000-000000000000";
  * existing agent-workspace consumers keep one import site. */
 export type { DesignDoc } from "../documents/types";
 
-export type TabKind = "details" | "changes" | "doc" | "terminal";
+/**
+ * `chat` is the presentation-only T3 chat tab beside a Conversation's terminal
+ * (features/agent-chat). It is never persisted; its durable target is the run's
+ * terminal.
+ */
+export type TabKind = "details" | "changes" | "doc" | "terminal" | "chat";

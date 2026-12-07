@@ -17,6 +17,9 @@
 //! transaction with every T3 id journaled before the first send, sends and
 //! settles `launchThread`, and [`ChatLaunchRecovery`] resolves any launch,
 //! follow-up or cleanup left without an answer by reading T3 first.
+//! [`ChatWatcherRuntime`] owns recovery on every Ready transition and tick,
+//! maps each live chat run's T3 snapshot to lifecycle facts, ends a run whose
+//! thread the host closed, and marks activity on ended chats.
 //!
 //! Nothing here ever logs or returns a bearer token, a WebSocket ticket or a
 //! pairing credential except [`PairingToken::expose_for_url_fragment`], whose
@@ -37,12 +40,15 @@ mod launch_recovery;
 mod launch_send;
 mod launch_service;
 mod launch_settlement;
+mod lifecycle_mapping;
 mod orchestration_commands;
+mod outside_activity;
 mod pairing;
 mod pin;
 mod route_verdict;
 mod rpc_connection;
 mod rpc_envelope;
+mod run_end;
 mod run_interrupt;
 mod run_threads;
 mod runtime_record;
@@ -51,8 +57,10 @@ mod settings_patch;
 mod sidecar_process;
 mod supervisor;
 mod t3_project;
+mod t3_watch_store;
 mod thread_projection;
 mod thread_snapshot;
+mod watcher;
 mod ws_ticket;
 
 #[cfg(test)]
@@ -77,3 +85,4 @@ pub use pin::{T3Pin, T3_PIN};
 pub use route_verdict::{route_verdict, RouteReport, RouteVerdict};
 pub use supervisor::ChatHostSupervisor;
 pub use thread_snapshot::{fetch_thread_standing, ThreadStanding};
+pub use watcher::ChatWatcherRuntime;

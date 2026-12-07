@@ -78,6 +78,7 @@ ticketry-chat-host|ChatHostStatusReason|enum|
 ticketry-chat-host|ChatHostSupervisor|struct|
 ticketry-chat-host|ChatLaunchRecovery|struct|
 ticketry-chat-host|ChatRunHost|struct|
+ticketry-chat-host|ChatWatcherRuntime|struct|
 ticketry-chat-host|DEV_ENDPOINT_VARIABLE|const|
 ticketry-chat-host|DevEndpoint|struct|
 ticketry-chat-host|DevEndpointError|enum|

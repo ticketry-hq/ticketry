@@ -41,6 +41,8 @@ mod runtime_configuration;
 
 #[path = "ticketry_graphql_adapter/agent_chat_dev.rs"]
 mod agent_chat_dev;
+#[path = "ticketry_graphql_adapter/chat_recovery.rs"]
+mod chat_recovery;
 
 #[derive(Clone)]
 struct AdapterState {

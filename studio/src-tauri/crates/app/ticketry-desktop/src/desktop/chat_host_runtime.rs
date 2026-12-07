@@ -89,6 +89,14 @@ pub(crate) fn restart_chat_host(state: &DesktopServiceState) -> Result<(), Strin
 
 /// Stops supervision; the sidecar keeps running for the next launch to adopt.
 pub(crate) fn stop_chat_host(state: &DesktopServiceState) {
+    let watcher = state
+        .chat_watcher
+        .lock()
+        .expect("chat watcher lock poisoned")
+        .take();
+    if let Some(watcher) = watcher {
+        tauri::async_runtime::block_on(watcher.shutdown());
+    }
     let supervisor = state
         .chat_host
         .lock()

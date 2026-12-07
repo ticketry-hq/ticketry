@@ -107,7 +107,9 @@ export type AgentRunHolding = {
 };
 
 export type AgentRunUpdateInput = {
-  conversationTitle: Scalars['String']['input'];
+  acknowledgeOutsideActivity?: InputMaybe<Scalars['Boolean']['input']>;
+  conversationTitle?: InputMaybe<Scalars['String']['input']>;
+  end?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
 export type AgentRunViewerLeases = {

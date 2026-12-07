@@ -88,8 +88,8 @@ pub fn launch_rust_runtime(
         }
     };
     startup_trace.record("mcp-listener-started");
-    // The chat host starts after MCP and never gates startup. Chat launch
-    // recovery runs on the supervisor's Ready transitions, not once here.
+    // The chat host starts after MCP and never gates startup. Its watcher runs
+    // launch recovery on the supervisor's Ready transitions, not once here.
     #[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
     {
         let guard = ownership
@@ -103,11 +103,16 @@ pub fn launch_rust_runtime(
                 &data_directory,
             ) {
                 startup_trace.record("chat-host-started");
-                crate::desktop::chat_launch_runtime::install_chat_launches(
+                if let Some(watcher) = crate::desktop::chat_launch_runtime::install_chat_launches(
                     &supervisor,
                     &composed.chat_host_slot(),
                     database.clone(),
-                );
+                ) {
+                    *state
+                        .chat_watcher
+                        .lock()
+                        .expect("chat watcher lock poisoned") = Some(watcher);
+                }
             }
         }
     }

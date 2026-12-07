@@ -76,3 +76,74 @@ async fn a_missing_token_file_is_unreachable_without_a_request() {
         ThreadStanding::Unreachable
     );
 }
+
+const SNAPSHOTS: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../../../../docs/plans/2026-12-07-t3-chat-host-phase0/snapshots"
+);
+
+/// `codex-shell-after.json` is a list of thread summaries, not a snapshot.
+const NOT_SNAPSHOTS: &[&str] = &["codex-shell-after.json"];
+
+#[test]
+fn every_phase_zero_snapshot_parses_with_its_runs_and_requests() {
+    let mut read = 0;
+    for entry in std::fs::read_dir(SNAPSHOTS).unwrap() {
+        let path = entry.unwrap().path();
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        if NOT_SNAPSHOTS.contains(&name.as_str()) {
+            continue;
+        }
+        let body = std::fs::read(&path).unwrap();
+        let SnapshotRead::Present(snapshot) = snapshot_from_answer(200, &body) else {
+            panic!("{name} did not parse");
+        };
+        assert!(snapshot.sequence > 0, "{name}");
+        assert!(!snapshot.projection.runs.is_empty(), "{name}");
+        for run in &snapshot.projection.runs {
+            assert!(run.ordinal > 0 && run.requested_at.is_some(), "{name}");
+            assert!(
+                !matches!(run.status, RunStatus::Other(_) | RunStatus::Unknown),
+                "{name}: {:?}",
+                run.status
+            );
+            assert_eq!(run.status.is_final(), run.completed_at.is_some(), "{name}");
+        }
+        for request in &snapshot.projection.runtime_requests {
+            assert!(!matches!(request.status, RequestStatus::Other(_)), "{name}");
+            assert!(request.created_at.is_some(), "{name}");
+        }
+        read += 1;
+    }
+    assert!(read >= 20, "read {read} snapshots");
+}
+
+#[test]
+fn an_approval_cancelled_by_a_restart_reads_as_cancelled_and_not_resumable() {
+    let body = std::fs::read(format!("{SNAPSHOTS}/approval-after-th-appro.json")).unwrap();
+    let SnapshotRead::Present(snapshot) = snapshot_from_answer(200, &body) else {
+        panic!("did not parse");
+    };
+    let request = &snapshot.projection.runtime_requests[0];
+    assert_eq!(request.status, RequestStatus::Cancelled);
+    assert_eq!(request.kind, "file-change");
+    assert_eq!(
+        request.response_capability.as_ref().unwrap()["type"],
+        "not_resumable"
+    );
+    assert_eq!(snapshot.projection.runs[0].status, RunStatus::Cancelled);
+    assert_eq!(snapshot.projection.thread.closure(), ThreadClosure::Open);
+}
+
+#[test]
+fn unknown_statuses_stay_open() {
+    assert_eq!(
+        RunStatus::from("paused".to_owned()),
+        RunStatus::Other("paused".into())
+    );
+    assert_eq!(
+        RunStatus::from("rolled_back".to_owned()),
+        RunStatus::RolledBack
+    );
+    assert!(!RunStatus::Other("paused".into()).is_final());
+}

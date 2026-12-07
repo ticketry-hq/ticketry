@@ -4,8 +4,13 @@
 //! agent instructions. This capability publishes only a title derived from
 //! the user's request plus the existing Agent Run identity and start time.
 
+#[cfg(test)]
+#[path = "../../../../../../tests/common/chat_run_fixture.rs"]
+mod chat_test_store;
+mod end;
 mod graphql;
 mod operation_registry;
+mod outside_activity;
 mod query;
 mod thread_title;
 mod title;

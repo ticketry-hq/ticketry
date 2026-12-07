@@ -1,0 +1,116 @@
+//! The end rules: Ticketry's End and its cleanup, and the host closing a
+//! thread.
+
+use super::*;
+
+#[tokio::test]
+async fn an_end_while_the_host_is_down_is_cleaned_up_on_ready() {
+    let fixture = ChatFixture::start().await;
+    let (run, _) = launched(&fixture, "req-1").await;
+    let (status, receiver) = watch::channel(ChatHostStatus::Starting);
+    let runtime =
+        ChatWatcherRuntime::start_with(Watcher::new(fixture.host.clone()), receiver, HOUR, HOUR);
+    end_by_ticketry(&fixture, &run).await;
+    assert_eq!(
+        column(&fixture, &run, "status").await.as_deref(),
+        Some("terminated")
+    );
+    assert_eq!(
+        fixture
+            .text("SELECT state FROM t3_cleanup_journal")
+            .await
+            .as_deref(),
+        Some("pending")
+    );
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(fixture.chat.interrupts.load(Ordering::SeqCst), 0);
+
+    status.send(ChatHostStatus::Ready).unwrap();
+    eventually(async || fixture.chat.interrupts.load(Ordering::SeqCst) == 1).await;
+    eventually(async || {
+        fixture
+            .text("SELECT state FROM t3_cleanup_journal")
+            .await
+            .as_deref()
+            == Some("confirmed")
+    })
+    .await;
+    runtime.shutdown().await;
+}
+
+#[tokio::test]
+async fn an_end_while_ready_is_cleaned_up_on_the_next_live_poll() {
+    let fixture = ChatFixture::start().await;
+    let (run, _) = launched(&fixture, "req-1").await;
+    let (_status, receiver) = watch::channel(ChatHostStatus::Ready);
+    let runtime = ChatWatcherRuntime::start_with(
+        Watcher::new(fixture.host.clone()),
+        receiver,
+        Duration::from_millis(50),
+        HOUR,
+    );
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(fixture.chat.interrupts.load(Ordering::SeqCst), 0);
+    end_by_ticketry(&fixture, &run).await;
+    eventually(async || fixture.chat.interrupts.load(Ordering::SeqCst) == 1).await;
+    eventually(async || {
+        CommandJournal::pending_cleanups(&fixture.database)
+            .await
+            .unwrap()
+            .is_empty()
+    })
+    .await;
+    runtime.shutdown().await;
+}
+
+#[tokio::test]
+async fn an_unsettled_launch_whose_thread_is_missing_is_never_ended() {
+    let fixture = ChatFixture::start().await;
+    let prepared = fixture.prepare("req-1", "reply with ok").await.unwrap();
+    let run = &prepared.effect.agent_run_id;
+    let pass = Watcher::new(fixture.host.clone()).reconcile_once().await;
+    assert_eq!(pass.polled, 0);
+    assert_eq!(column(&fixture, run, "ended_at").await, None);
+}
+
+#[tokio::test]
+async fn a_settled_run_whose_thread_is_gone_is_lost() {
+    let fixture = ChatFixture::start().await;
+    let (run, thread) = launched(&fixture, "req-1").await;
+    fixture.chat.threads.lock().unwrap().remove(&thread);
+    let pass = Watcher::new(fixture.host.clone()).reconcile_once().await;
+    assert_eq!(pass.ended, 1);
+    assert_eq!(
+        column(&fixture, &run, "status").await.as_deref(),
+        Some("lost")
+    );
+}
+
+#[tokio::test]
+async fn archive_ends_terminated_and_delete_ends_lost() {
+    let fixture = ChatFixture::start().await;
+    let (archived, archived_thread) = launched(&fixture, "req-a").await;
+    let (deleted, deleted_thread) = launched(&fixture, "req-d").await;
+    fixture.chat.edit_thread(&archived_thread, |projection| {
+        projection["thread"]["archivedAt"] = json!(t3(5, 0, 0));
+    });
+    fixture.chat.edit_thread(&deleted_thread, |projection| {
+        projection["thread"]["deletedAt"] = json!(t3(6, 0, 0));
+    });
+    let pass = Watcher::new(fixture.host.clone()).reconcile_once().await;
+    assert_eq!(pass.ended, 2);
+    assert_eq!(
+        column(&fixture, &archived, "status").await.as_deref(),
+        Some("terminated")
+    );
+    assert_eq!(
+        column(&fixture, &deleted, "status").await.as_deref(),
+        Some("lost")
+    );
+    assert_eq!(
+        column(&fixture, &archived, "ended_at").await.as_deref(),
+        Some(stored(&t3(5, 0, 0))).as_deref(),
+        "the host's own time"
+    );
+    assert_eq!(fixture.chat.interrupts.load(Ordering::SeqCst), 0);
+}

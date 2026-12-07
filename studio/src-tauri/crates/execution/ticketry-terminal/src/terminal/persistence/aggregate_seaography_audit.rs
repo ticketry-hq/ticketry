@@ -124,7 +124,7 @@ pub const CUSTOM_MUTATIONS: &[CustomField] = &[
         field: "update_agent_run",
         kind: CustomFieldKind::Mutation,
         returns: "AgentRuns",
-        override_reason: "require a concrete single run identity and a title-only input, validating the existing instant launch material and run eligibility before an ActiveModel update",
+        override_reason: "require a concrete single run identity and exactly one of three exclusive patches: conversationTitle (validated against the instant launch material before an ActiveModel update), end (a chat run's Terminated fact and cleanup journal row in one transaction) or acknowledgeOutsideActivity (clears only a chat run's outside-activity mark)",
         evidence: "studio/src-tauri/crates/execution/ticketry-terminal/src/terminal/instant_run_ticket/update-audit.md",
     },
     CustomField {

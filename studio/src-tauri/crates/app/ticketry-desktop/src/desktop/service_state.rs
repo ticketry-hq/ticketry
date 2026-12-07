@@ -17,6 +17,9 @@ pub struct DesktopServiceState {
     /// The supervised chat host; agent-chat builds only.
     #[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
     pub chat_host: Mutex<Option<std::sync::Arc<ticketry_chat_host::ChatHostSupervisor>>>,
+    /// The chat watcher (recovery included); agent-chat builds only.
+    #[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
+    pub chat_watcher: Mutex<Option<ticketry_chat_host::ChatWatcherRuntime>>,
     pub mcp_runtime: Mutex<Option<ticketry_mcp::McpRuntime>>,
     pub terminal_runtime:
         Mutex<Option<std::sync::Arc<ticketry_terminal::TerminalLifecycleRuntime>>>,
@@ -38,6 +41,8 @@ impl DesktopServiceState {
             planner_runtime: Mutex::new(None),
             #[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
             chat_host: Mutex::new(None),
+            #[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
+            chat_watcher: Mutex::new(None),
             mcp_runtime: Mutex::new(None),
             terminal_runtime: Mutex::new(None),
             hook_spool_runtime: Mutex::new(None),

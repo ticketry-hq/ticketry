@@ -25,6 +25,8 @@ pub enum EndOfLifeOrigin {
     ProviderProcessExit,
     /// A runtime-liveness sweep found it dead and ended it.
     RuntimeLivenessSweep,
+    /// The chat host archived or deleted the run's thread.
+    HostThreadClosed,
     /// Nothing could be established.
     #[default]
     Unattributed,
@@ -38,6 +40,7 @@ impl EndOfLifeOrigin {
             Self::WorkflowDecision => "workflow_decision",
             Self::ProviderProcessExit => "provider_process_exit",
             Self::RuntimeLivenessSweep => "runtime_liveness_sweep",
+            Self::HostThreadClosed => "host_thread_closed",
             Self::Unattributed => "unattributed",
         }
     }
@@ -143,6 +146,7 @@ mod tests {
             EndOfLifeOrigin::WorkflowDecision,
             EndOfLifeOrigin::ProviderProcessExit,
             EndOfLifeOrigin::RuntimeLivenessSweep,
+            EndOfLifeOrigin::HostThreadClosed,
             EndOfLifeOrigin::Unattributed,
         ];
         let mut names: Vec<&str> = origins

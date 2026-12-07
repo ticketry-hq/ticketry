@@ -1,0 +1,289 @@
+//! [`ChatWatcherRuntime`]: keeps each chat run's lifecycle in step with T3.
+//!
+//! It holds the host's status. On every transition into Ready (the cold
+//! start's first included) it runs [`ChatLaunchRecovery`], then one reconcile
+//! poll of every live run, then the regular loop: live runs every
+//! [`LIVE_POLL`], recovery and the ended chats every [`SLOW_TICK`]. A live
+//! poll that finds a new End cleanup journaled runs recovery first, so a
+//! person's End stops the T3 turn within one live poll while the host stays
+//! Ready. While the host is not Ready nothing is polled and nothing ends.
+//! Errors are logged per run and never propagate.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use sea_orm::TransactionTrait;
+use ticketry_runs::{LifecycleFact, RunsPersistenceError};
+use tokio::sync::{watch, Notify};
+use tokio::task::JoinHandle;
+
+use crate::chat_endpoint::ChatEndpoint;
+use crate::host_status::ChatHostStatus;
+use crate::launch_recovery::ChatLaunchRecovery;
+use crate::launch_service::ChatRunHost;
+use crate::lifecycle_mapping::{map_snapshot, state_of, MappedFact, WatchCursor};
+use crate::outside_activity::{outside_turn, record};
+use crate::run_end::end_by_host;
+use crate::t3_watch_store::{ended_runs, has_new_end_cleanup, live_runs, save_cursor, WatchedRun};
+use crate::thread_snapshot::{fetch_snapshot, SnapshotRead, ThreadClosure, ThreadStanding};
+
+/// Proposed live poll interval.
+const LIVE_POLL: Duration = Duration::from_secs(2);
+/// Proposed interval for recovery and the ended chats.
+const SLOW_TICK: Duration = Duration::from_secs(60);
+/// Proposed bound on the ended chats polled for outside activity.
+const ENDED_CHATS: u64 = 20;
+const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(3);
+
+fn log(context: &str, error: impl std::fmt::Display) {
+    eprintln!("[chat-host] watcher {context}: {error}");
+}
+
+/// What one poll did, for tests and logs.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct WatchPass {
+    pub(crate) polled: usize,
+    pub(crate) facts: usize,
+    pub(crate) ended: usize,
+    pub(crate) marked: usize,
+}
+
+/// The watcher for one chat host.
+pub struct ChatWatcherRuntime {
+    stop: Arc<Notify>,
+    worker: JoinHandle<()>,
+}
+
+impl std::fmt::Debug for ChatWatcherRuntime {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ChatWatcherRuntime").finish_non_exhaustive()
+    }
+}
+
+impl ChatWatcherRuntime {
+    /// Starts watching `host` while `status` says Ready; recovery runs here.
+    pub fn start(host: Arc<ChatRunHost>, status: watch::Receiver<ChatHostStatus>) -> Self {
+        Self::start_with(Watcher::new(host), status, LIVE_POLL, SLOW_TICK)
+    }
+
+    fn start_with(
+        watcher: Watcher,
+        mut status: watch::Receiver<ChatHostStatus>,
+        live_every: Duration,
+        slow_every: Duration,
+    ) -> Self {
+        let stop_handle = Arc::new(Notify::new());
+        let stop = stop_handle.clone();
+        let worker = tokio::spawn(async move {
+            let now = tokio::time::Instant::now();
+            let mut live = tokio::time::interval_at(now + live_every, live_every);
+            let mut slow = tokio::time::interval_at(now + slow_every, slow_every);
+            let mut was_ready = false;
+            loop {
+                let ready = *status.borrow_and_update() == ChatHostStatus::Ready;
+                if ready && !was_ready {
+                    watcher.on_ready().await;
+                }
+                was_ready = ready;
+                tokio::select! {
+                    biased;
+                    _ = stop.notified() => break,
+                    changed = status.changed() => if changed.is_err() { break },
+                    _ = live.tick() => if was_ready { watcher.live_pass().await; },
+                    _ = slow.tick() => if was_ready { watcher.slow_pass().await; },
+                }
+            }
+        });
+        Self {
+            stop: stop_handle,
+            worker,
+        }
+    }
+
+    /// Stops the loop; an in-flight poll is dropped after a short wait.
+    pub async fn shutdown(mut self) {
+        self.stop.notify_one();
+        if tokio::time::timeout(SHUTDOWN_TIMEOUT, &mut self.worker)
+            .await
+            .is_err()
+        {
+            self.worker.abort();
+        }
+    }
+}
+
+pub(crate) struct Watcher {
+    host: Arc<ChatRunHost>,
+    recovery: Arc<ChatLaunchRecovery>,
+}
+
+impl Watcher {
+    pub(crate) fn new(host: Arc<ChatRunHost>) -> Self {
+        Self {
+            recovery: ChatLaunchRecovery::new(host.clone()),
+            host,
+        }
+    }
+
+    /// Recovery, then a reconcile poll of every live run, then the ended chats.
+    pub(crate) async fn on_ready(&self) -> WatchPass {
+        self.recovery.reconcile().await;
+        let mut pass = self.reconcile_once().await;
+        pass.marked += self.poll_ended().await.marked;
+        pass
+    }
+
+    /// Recovery when a new End cleanup is journaled, then a reconcile poll.
+    async fn live_pass(&self) {
+        match has_new_end_cleanup(&self.host.database).await {
+            Ok(true) => self.recovery.reconcile().await,
+            Ok(false) => {}
+            Err(error) => log("cleanup scan", error),
+        }
+        self.reconcile_once().await;
+    }
+
+    async fn slow_pass(&self) {
+        self.recovery.reconcile().await;
+        self.poll_ended().await;
+    }
+
+    /// One poll of every live chat run whose launch has settled.
+    pub(crate) async fn reconcile_once(&self) -> WatchPass {
+        let mut pass = WatchPass::default();
+        let Ok(endpoint) = self.host.ready_endpoint() else {
+            return pass;
+        };
+        let runs = match live_runs(&self.host.database).await {
+            Ok(runs) => runs,
+            Err(error) => {
+                log("scan", error);
+                return pass;
+            }
+        };
+        let bearer = endpoint.bearer_token();
+        for run in runs {
+            let read = fetch_snapshot(endpoint.origin(), &bearer, &run.thread_id).await;
+            pass.polled += 1;
+            if let Err(error) = self.follow(&run, read, &mut pass).await {
+                log("run", error);
+            }
+        }
+        pass
+    }
+
+    async fn follow(
+        &self,
+        run: &WatchedRun,
+        read: SnapshotRead,
+        pass: &mut WatchPass,
+    ) -> Result<(), RunsPersistenceError> {
+        let lifecycle = self.host.runs.lifecycle();
+        let (standing, host_time) = match read {
+            SnapshotRead::Unreachable => return Ok(()),
+            SnapshotRead::Missing => (ThreadStanding::Missing, None),
+            SnapshotRead::Present(snapshot) => {
+                let (facts, cursor) = map_snapshot(&run.cursor, &snapshot);
+                pass.facts += self.apply(run, facts, &cursor).await?;
+                match snapshot.projection.thread.closure() {
+                    ThreadClosure::Open => return Ok(()),
+                    ThreadClosure::Archived(at) => (ThreadStanding::Archived, at),
+                    ThreadClosure::Deleted(at) => (ThreadStanding::Deleted, at),
+                }
+            }
+        };
+        if end_by_host(lifecycle, &run.id, standing, host_time).await? {
+            pass.ended += 1;
+        }
+        Ok(())
+    }
+
+    /// Applies `facts` and stores `cursor` in one transaction. A fact that
+    /// would not change the state is skipped, so no event repeats one.
+    async fn apply(
+        &self,
+        run: &WatchedRun,
+        facts: Vec<MappedFact>,
+        cursor: &WatchCursor,
+    ) -> Result<usize, RunsPersistenceError> {
+        if facts.is_empty() && *cursor == run.cursor {
+            return Ok(0);
+        }
+        let lifecycle = self.host.runs.lifecycle();
+        let transaction = self.host.database.begin().await?;
+        let mut current = run.lifecycle_state.clone();
+        let mut applied = 0;
+        for fact in facts {
+            if current.as_deref() == Some(state_of(fact.kind)) {
+                continue;
+            }
+            let acceptance = lifecycle
+                .apply_lifecycle_fact_in(
+                    &transaction,
+                    LifecycleFact {
+                        agent_run_id: run.id.clone(),
+                        kind: fact.kind.to_owned(),
+                        occurred_at: fact.at,
+                        provider_session_id: None,
+                    },
+                )
+                .await?;
+            if acceptance.applied {
+                applied += 1;
+                current = acceptance.state;
+            }
+        }
+        save_cursor(&transaction, &run.id, cursor).await?;
+        transaction.commit().await?;
+        if applied > 0 {
+            lifecycle.events().wake_committed();
+        }
+        Ok(applied)
+    }
+
+    /// The most recent ended chats: a turn started after the end marks them.
+    pub(crate) async fn poll_ended(&self) -> WatchPass {
+        let mut pass = WatchPass::default();
+        let Ok(endpoint) = self.host.ready_endpoint() else {
+            return pass;
+        };
+        let runs = match ended_runs(&self.host.database, ENDED_CHATS).await {
+            Ok(runs) => runs,
+            Err(error) => {
+                log("ended scan", error);
+                return pass;
+            }
+        };
+        let bearer = endpoint.bearer_token();
+        for run in runs {
+            let SnapshotRead::Present(snapshot) =
+                fetch_snapshot(endpoint.origin(), &bearer, &run.thread_id).await
+            else {
+                continue;
+            };
+            pass.polled += 1;
+            let (at, cursor) = outside_turn(&run, &snapshot);
+            if at.is_none() && cursor == run.cursor {
+                continue;
+            }
+            match record(
+                &self.host.runs,
+                &self.host.database,
+                &run,
+                at.as_deref(),
+                &cursor,
+            )
+            .await
+            {
+                Ok(true) => pass.marked += 1,
+                Ok(false) => {}
+                Err(error) => log("outside activity", error),
+            }
+        }
+        pass
+    }
+}
+
+#[cfg(test)]
+#[path = "watcher_tests.rs"]
+mod tests;

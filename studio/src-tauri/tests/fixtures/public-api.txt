@@ -79,6 +79,7 @@ ticketry-chat-host|ChatHostStatusReason
 ticketry-chat-host|ChatHostSupervisor
 ticketry-chat-host|ChatLaunchRecovery
 ticketry-chat-host|ChatRunHost
+ticketry-chat-host|ChatWatcherRuntime
 ticketry-chat-host|DEV_ENDPOINT_VARIABLE
 ticketry-chat-host|DevEndpoint
 ticketry-chat-host|DevEndpointError

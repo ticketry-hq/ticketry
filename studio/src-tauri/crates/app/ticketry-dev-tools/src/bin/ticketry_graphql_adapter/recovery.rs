@@ -1,5 +1,6 @@
 use std::{path::Path, sync::Arc, time::Duration};
 
+use super::chat_recovery::ChatRuntimes;
 use ticketry_agent_execution::{
     ExecutionReconciliationConfig, ExecutionReconciliationRuntime, ExecutionReconciliationService,
 };
@@ -14,6 +15,7 @@ pub(super) struct RecoveryRuntimes {
     execution: ExecutionReconciliationRuntime,
     hooks: HookSpoolRuntime,
     terminal: Arc<TerminalLifecycleRuntime>,
+    chat: Option<ChatRuntimes>,
 }
 
 impl RecoveryRuntimes {
@@ -74,14 +76,24 @@ impl RecoveryRuntimes {
                 return Err(error.into());
             }
         };
+        let chat = ChatRuntimes::start(composed, data_directory);
         Ok(Self {
             execution,
             hooks,
             terminal,
+            chat,
         })
     }
 
+    /// Whether the chat host and its watcher run in this adapter.
+    pub(super) fn runs_chat(&self) -> bool {
+        self.chat.is_some()
+    }
+
     pub(super) async fn shutdown(self) {
+        if let Some(chat) = self.chat {
+            chat.shutdown().await;
+        }
         self.execution.shutdown().await;
         self.hooks.shutdown().await;
         stop_terminal(&self.terminal).await;
@@ -145,6 +157,13 @@ mod tests {
         let recovery = RecoveryRuntimes::start(&adopted.runtime, directory.path())
             .await
             .unwrap();
+        if std::env::var_os("TICKETRY_T3_EXECUTABLE").is_none() {
+            assert!(
+                !recovery.runs_chat(),
+                "no chat runtimes without the variable"
+            );
+            assert!(adopted.runtime.chat_host_slot().host().is_none());
+        }
         assert_eq!(
             service
                 .create(request.clone())

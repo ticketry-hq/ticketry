@@ -80,7 +80,19 @@ async fn title_update_contract_is_identity_bound_and_title_only() {
         .split('}')
         .next()
         .unwrap();
-    assert_eq!(input.trim(), "conversationTitle: String!");
+    let fields: Vec<&str> = input
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .collect();
+    assert_eq!(
+        fields,
+        [
+            "conversationTitle: String",
+            "end: Boolean",
+            "acknowledgeOutsideActivity: Boolean"
+        ]
+    );
     for protected in [
         "status",
         "providerSessionId",
@@ -151,4 +163,55 @@ async fn blank_titles_and_ineligible_scopes_are_rejected_without_writes() {
     }
     let response = execute(&endpoint, "instant", "Valid title").await;
     assert_eq!(response["errors"], serde_json::Value::Null);
+}
+
+async fn code_of(endpoint: &GraphQlEndpoint, input: &str, id: &str) -> String {
+    let response = endpoint
+        .execute_json(
+            &serde_json::json!({
+                "query": format!("mutation {{ update_agent_run(id: \"{id}\", input: {input}) {{ id }} }}")
+            })
+            .to_string(),
+        )
+        .await;
+    let response: serde_json::Value = serde_json::from_str(&response).unwrap();
+    response["errors"][0]["extensions"]["code"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{input} was accepted: {response}"))
+        .to_owned()
+}
+
+#[tokio::test]
+async fn exactly_one_patch_is_accepted_and_null_or_false_is_invalid() {
+    let (endpoint, _) = schema(database("sqlite::memory:").await).await;
+    for input in [
+        "{}",
+        "{conversationTitle: \"A\", end: true}",
+        "{end: true, acknowledgeOutsideActivity: true}",
+        "{conversationTitle: \"A\", acknowledgeOutsideActivity: true}",
+        "{conversationTitle: null}",
+        "{end: false}",
+        "{end: null}",
+        "{acknowledgeOutsideActivity: false}",
+        "{acknowledgeOutsideActivity: null}",
+    ] {
+        assert_eq!(
+            code_of(&endpoint, input, "instant").await,
+            "invalid_input",
+            "{input}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn end_and_acknowledge_refuse_a_terminal_run() {
+    let (endpoint, _) = schema(database("sqlite::memory:").await).await;
+    assert_eq!(
+        code_of(&endpoint, "{end: true}", "instant").await,
+        "agent_run_end_unsupported"
+    );
+    assert_eq!(
+        code_of(&endpoint, "{acknowledgeOutsideActivity: true}", "instant").await,
+        "agent_run_outside_activity_unsupported"
+    );
 }

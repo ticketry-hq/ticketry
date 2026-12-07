@@ -141,7 +141,9 @@ impl ChatFake {
         }
         match self.threads.lock().unwrap().get(id) {
             Some(projection) => {
-                Json(json!({"snapshotSequence": 1, "projection": projection})).into_response()
+                let sequence = self.sequence.load(Ordering::SeqCst) + 1;
+                Json(json!({"snapshotSequence": sequence, "projection": projection}))
+                    .into_response()
             }
             None => (
                 StatusCode::NOT_FOUND,
@@ -163,6 +165,13 @@ impl ChatFake {
             "id": body["projectId"], "workspaceRoot": body["workspaceRoot"], "deletedAt": null,
         }));
         Json(json!({"sequence": self.next_sequence()})).into_response()
+    }
+
+    /// Changes a thread as T3 would, moving the snapshot sequence on.
+    pub(crate) fn edit_thread(&self, thread_id: &str, edit: impl FnOnce(&mut Value)) {
+        let mut threads = self.threads.lock().unwrap();
+        edit(threads.get_mut(thread_id).unwrap());
+        self.next_sequence();
     }
 
     /// Ends the thread's first turn, as T3 does when the agent finishes.

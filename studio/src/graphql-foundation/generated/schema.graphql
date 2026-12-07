@@ -91,7 +91,9 @@ type AgentRunHolding {
 }
 
 input AgentRunUpdateInput {
-	conversationTitle: String!
+	conversationTitle: String
+	end: Boolean
+	acknowledgeOutsideActivity: Boolean
 }
 
 type AgentRunViewerLeases {

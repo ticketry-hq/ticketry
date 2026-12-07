@@ -1,17 +1,17 @@
-//! Chat launches in the desktop: the chat host as a run host, plus recovery.
+//! Chat launches in the desktop: the chat host as a run host, plus its watcher.
 //!
 //! Compiled only with the `agent-chat-dev` build switch. Once the supervisor
 //! exists its [`ChatRunHost`] is installed into the composed schema's chat
 //! slot, so `agent_run_create` can launch through it, and a
-//! [`ChatLaunchRecovery`] settles unanswered launches and follow-ups on every
-//! Ready transition and on its own tick while Ready. Startup never waits on
-//! either.
+//! [`ChatWatcherRuntime`] runs launch recovery on every Ready transition and
+//! tick, then keeps each chat run's lifecycle in step with T3. Startup never
+//! waits on either.
 
 use std::sync::Arc;
 
 use sea_orm::DatabaseConnection;
 use tauri::Manager;
-use ticketry_chat_host::{ChatHostConfig, ChatHostSupervisor, ChatLaunchRecovery, ChatRunHost};
+use ticketry_chat_host::{ChatHostConfig, ChatHostSupervisor, ChatRunHost, ChatWatcherRuntime};
 use ticketry_launch::ChatHostSlot;
 
 use super::launch_runtime::DesktopLaunchRuntime;
@@ -30,25 +30,25 @@ pub(crate) fn with_run_store(
     }
 }
 
-/// Installs the chat run host into `slot` and starts its recovery. A slot that
-/// already holds a host is left alone, so a second call never starts a
-/// second recovery loop.
+/// Installs the chat run host into `slot` and starts its watcher, which owns
+/// recovery. A slot that already holds a host is left alone, so a second call
+/// never starts a second loop.
 pub(crate) fn install_chat_launches(
     supervisor: &Arc<ChatHostSupervisor>,
     slot: &ChatHostSlot,
     database: DatabaseConnection,
-) -> bool {
+) -> Option<ChatWatcherRuntime> {
     if slot.host().is_some() {
-        return false;
+        return None;
     }
     let host = ChatRunHost::new(supervisor.clone(), database);
     slot.install(host.clone());
-    let recovery = ChatLaunchRecovery::new(host);
-    let status = supervisor.subscribe_status();
-    tauri::async_runtime::spawn(async move {
-        let _ = recovery.spawn(status).await;
-    });
-    true
+    let runtime = tauri::async_runtime::handle();
+    let _context = runtime.inner().enter();
+    Some(ChatWatcherRuntime::start(
+        host,
+        supervisor.subscribe_status(),
+    ))
 }
 
 #[cfg(test)]
@@ -62,10 +62,11 @@ mod tests {
         let supervisor = ChatHostSupervisor::start(config);
         let database = sea_orm::Database::connect("sqlite::memory:").await.unwrap();
         let slot = ChatHostSlot::new();
-        assert!(install_chat_launches(&supervisor, &slot, database.clone()));
+        let watcher = install_chat_launches(&supervisor, &slot, database.clone()).unwrap();
         assert!(slot.host().is_some());
         assert!(!slot.is_ready());
-        assert!(!install_chat_launches(&supervisor, &slot, database));
+        assert!(install_chat_launches(&supervisor, &slot, database).is_none());
+        watcher.shutdown().await;
         supervisor.shutdown().await;
     }
 }

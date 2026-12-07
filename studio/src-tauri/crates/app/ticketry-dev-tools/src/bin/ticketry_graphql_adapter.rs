@@ -39,6 +39,9 @@ mod recovery;
 #[path = "ticketry_graphql_adapter/runtime_configuration.rs"]
 mod runtime_configuration;
 
+#[path = "ticketry_graphql_adapter/agent_chat_dev.rs"]
+mod agent_chat_dev;
+
 #[derive(Clone)]
 struct AdapterState {
     api: TransportApiImpl,
@@ -163,6 +166,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let app = Router::new()
         .route("/graphql", post(execute))
         .merge(runtime_configuration::routes())
+        .merge(agent_chat_dev::routes())
         .route("/graphql/subscribe", post(subscribe))
         .route("/documents/{document_id}/{*asset_path}", get(document))
         .route("/ws/terminal", get(terminal_socket))

@@ -13,6 +13,7 @@ import {
 } from "../../scripts/product-identity.mjs";
 import { awaitStartupRegressionReport } from "../../scripts/startup-trace-regression.mjs";
 import { prepareDesktopHookRunner } from "./desktop-hook-runner.mjs";
+import { agentChatDescription } from "./agent-chat-build-policy.mjs";
 import { buildTauriDevArguments, createDesktopDevEnvironment } from "./desktop-dev-launch-plan.mjs";
 import { resolveEditionBuild } from "./edition-build-policy.mjs";
 
@@ -323,6 +324,8 @@ export async function main({
   } = boundaries;
   const options = parseDesktopDevOptions(argv);
   console.log(editionBuild.description);
+  const agentChat = agentChatDescription(editionBuild.environment);
+  if (agentChat) console.log(agentChat);
   const { dataDirectory, tmuxSocket } = resolveProfile({ options, environment: launchEnvironment });
   const logPath = prepareDevelopmentLog();
   const startupTrace = createStartupTrace({ logPath });

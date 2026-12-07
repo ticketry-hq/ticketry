@@ -67,6 +67,7 @@ serde.workspace = true
 serde_json.workspace = true
 tauri-graphql.workspace = true
 ticketry-agent-execution.workspace = true
+ticketry-chat-host.workspace = true
 ticketry-data-directory.workspace = true
 ticketry-diagnostics.workspace = true
 ticketry-documents.workspace = true

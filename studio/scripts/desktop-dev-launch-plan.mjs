@@ -1,8 +1,13 @@
+import { agentChatFeatureArguments, agentChatPageEnvironment } from "./agent-chat-build-policy.mjs";
 import { editionFeatureArguments } from "./edition-build-policy.mjs";
 
-/** `tauri dev` arguments for one resolved edition; Core adds its Cargo feature. */
+/**
+ * `tauri dev` arguments for one resolved edition; Core adds its Cargo feature
+ * and TICKETRY_AGENT_CHAT=1 adds `agent-chat-dev`.
+ */
 export function buildTauriDevArguments({ tauriCli, config, editionBuild }) {
-  return [tauriCli, "dev", "--no-watch", ...editionFeatureArguments(editionBuild), "--config", config];
+  const features = editionFeatureArguments(editionBuild, agentChatFeatureArguments(editionBuild.environment));
+  return [tauriCli, "dev", "--no-watch", ...features, "--config", config];
 }
 
 /**
@@ -19,6 +24,7 @@ export function createDesktopDevEnvironment({
 }) {
   return {
     ...editionBuild.environment,
+    ...agentChatPageEnvironment(editionBuild.environment),
     MUXED_DATA_DIR: dataDirectory,
     MUXED_DEVELOPMENT_LOG_PATH: logPath,
     MUXED_STARTUP_TRACE_ID: startupTraceId,

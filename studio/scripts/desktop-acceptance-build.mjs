@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { captureProcessTree, signalProcessTree, waitProcessTree } from "../../scripts/e2e-verify/process-tree.mjs";
+import { agentChatDescription, agentChatFeatureArguments, agentChatPageEnvironment } from "./agent-chat-build-policy.mjs";
 import { resolveEditionBuild, editionFeatureArguments } from "./edition-build-policy.mjs";
 
 const studioRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -36,10 +37,18 @@ export async function runDesktopBuildCommand(command, args, { signal, environmen
   });
 }
 
+/** `--features` for the acceptance build: the harness feature, the edition's, and chat when asked. */
+export function desktopAcceptanceFeatureArguments(environment) {
+  const edition = resolveEditionBuild(environment);
+  return editionFeatureArguments(edition, ["desktop-acceptance", ...agentChatFeatureArguments(edition.environment)]);
+}
+
 /** Shared debug acceptance build; callers decide when to warm it up. */
 export async function buildDesktopAcceptance({ signal, environment = process.env } = {}) {
   const edition = resolveEditionBuild(environment);
-  environment = edition.environment;
+  environment = { ...edition.environment, ...agentChatPageEnvironment(edition.environment) };
+  const agentChat = agentChatDescription(environment);
+  if (agentChat) console.log(agentChat);
   // Native libghostty ships as a default Cargo feature.
   await runDesktopBuildCommand("npm", ["run", "libghostty:prepare"], { signal, environment });
   // Tauri's externalBin resource must exist in a fresh checkout.
@@ -48,7 +57,7 @@ export async function buildDesktopAcceptance({ signal, environment = process.env
     'import { prepareDesktopHookRunner } from "./scripts/desktop-hook-runner.mjs"; '
       + `prepareDesktopHookRunner({ root: ${JSON.stringify(path.resolve(studioRoot, ".."))} });`], { signal, environment });
   await runDesktopBuildCommand("npm", ["exec", "tauri", "build", "--", "--debug",
-    "--no-bundle", ...editionFeatureArguments(edition, ["desktop-acceptance"])], { signal, environment });
+    "--no-bundle", ...desktopAcceptanceFeatureArguments(environment)], { signal, environment });
 }
 
 export function stageNativeGhosttyResources(applicationDirectory) {

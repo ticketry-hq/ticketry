@@ -99,6 +99,21 @@ impl CommandJournal {
             None => PayloadSave::NotPending,
         })
     }
+
+    /// Whether the row is already accepted, as a step resent after a crash
+    /// finds it when its first answer was recorded.
+    pub(crate) async fn is_accepted<C: ConnectionTrait>(
+        connection: &C,
+        command_id: &str,
+    ) -> Result<bool, DbErr> {
+        Ok(connection
+            .query_one_raw(statement(
+                "SELECT 1 FROM t3_thread_commands WHERE command_id = ? AND state = 'accepted'",
+                vec![command_id.into()],
+            ))
+            .await?
+            .is_some())
+    }
 }
 
 #[cfg(test)]

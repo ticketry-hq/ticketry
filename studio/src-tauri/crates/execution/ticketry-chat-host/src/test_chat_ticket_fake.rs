@@ -3,7 +3,8 @@
 //! blank, as t3@0.1.14 answered in the Phase 3 probe), `thread.create`
 //! (the same command id answers the same sequence) and
 //! `thread.tool-overrides.set`, with switches for refusals, lost replies and
-//! a hook run when a server is registered. Also the fixture's ticket launch.
+//! a hook run when a server is registered. Also the fixture's ticket launch,
+//! over a grant store that can be made to fail.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -32,6 +33,9 @@ pub(crate) struct TicketFake {
     pub(crate) drop_register_reply: AtomicBool,
     pub(crate) drop_create_reply: AtomicBool,
     pub(crate) refuse_remove: AtomicBool,
+    /// Refuses every registration, counted in `register_refusals`.
+    pub(crate) refuse_register: AtomicBool,
+    pub(crate) register_refusals: AtomicUsize,
     /// Run once, after the next registration is applied.
     pub(crate) on_register: Mutex<Option<Hook>>,
     create_sequences: Mutex<HashMap<String, usize>>,
@@ -76,6 +80,9 @@ impl TicketFake {
                     }
                     servers.remove(name);
                     self.removes.fetch_add(1, Ordering::SeqCst);
+                } else if self.refuse_register.load(Ordering::SeqCst) {
+                    self.register_refusals.fetch_add(1, Ordering::SeqCst);
+                    return Some(ChatAnswer::Refuse("The server is not allowed.".into()));
                 } else {
                     servers.insert(name.clone(), server.clone());
                     self.registers.fetch_add(1, Ordering::SeqCst);
@@ -159,9 +166,20 @@ impl ChatFixture {
     /// A fixture whose host takes ticket launches: a ticket authority over
     /// the store, and run-server names reconciled.
     pub(crate) async fn start_ticketed() -> Self {
+        Self::ticketed(RunAuthority::new).await
+    }
+
+    /// As `start_ticketed`, with grants persisted in `grants`, so a test can
+    /// make the authority's store fail by making the folder read-only.
+    pub(crate) async fn start_ticketed_in(grants: &std::path::Path) -> Self {
+        let grants = grants.to_owned();
+        Self::ticketed(move |database| RunAuthority::persistent(database, &grants).unwrap()).await
+    }
+
+    async fn ticketed(authority: impl FnOnce(sea_orm::DatabaseConnection) -> RunAuthority) -> Self {
         let fixture = Self::start_with(|database| {
             Some(TicketRunAuthority {
-                run_authority: RunAuthority::new(database),
+                run_authority: authority(database),
                 operations: vec!["get_work_item".into()],
                 hook_runner: "/opt/ticketry/ticketry-hook".into(),
                 data_directory: "/data".into(),
@@ -170,6 +188,20 @@ impl ChatFixture {
         .await;
         fixture.host.names.set();
         fixture
+    }
+
+    /// Makes the grant folder read-only (`true`) or writable again.
+    pub(crate) fn lock_grants(grants: &std::path::Path, locked: bool) {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = if locked { 0o500 } else { 0o700 };
+        std::fs::set_permissions(grants, std::fs::Permissions::from_mode(mode)).unwrap();
+    }
+
+    /// T3 loses every thread and what it remembered of their creation, as a
+    /// reset T3 home would.
+    pub(crate) fn forget_threads(&self) {
+        self.chat.threads.lock().unwrap().clear();
+        self.chat.ticket.create_sequences.lock().unwrap().clear();
     }
 
     pub(crate) async fn prepare_ticket(
@@ -186,7 +218,7 @@ impl ChatFixture {
             agent_run_id: effect.agent_run_id.clone(),
             effect_id: effect.effect_id.clone(),
             lease_owner: "launch-owner".into(),
-            project_id: super::PROJECT.into(),
+            project_id: crate::test_store::PROJECT.into(),
             worktree_path: self.folder(),
             provider: "claude".into(),
             model: None,

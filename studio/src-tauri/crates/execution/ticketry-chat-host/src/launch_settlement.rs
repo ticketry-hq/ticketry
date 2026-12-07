@@ -141,6 +141,15 @@ pub(crate) async fn withdraw_ended(
         )
         .await
         .map_err(storage)?;
+    record_cleanup(database, agent_run_id).await
+}
+
+/// Records that an ended run's T3 cleanup is still to be confirmed, so the
+/// recovery drain removes its server (`record_chat_cleanup_in`).
+pub(crate) async fn record_cleanup(
+    database: &DatabaseConnection,
+    agent_run_id: &str,
+) -> Result<(), RunHostError> {
     let transaction = database
         .begin()
         .await

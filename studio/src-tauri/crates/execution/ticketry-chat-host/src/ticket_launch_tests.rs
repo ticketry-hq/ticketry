@@ -213,3 +213,30 @@ async fn names_and_the_authority_gate_ticket_launches() {
     bare.host.names.set();
     assert!(!bare.host.accepts_ticket_launches());
 }
+
+/// A grant the authority's store cannot save is not the run's end: the
+/// launch stops before register, the run stays live and the lease is left.
+#[tokio::test]
+async fn a_grant_store_failure_leaves_a_live_launch_leased() {
+    let grants = tempfile::tempdir().unwrap();
+    let fixture = ChatFixture::start_ticketed_in(grants.path()).await;
+    let prepared = fixture.prepare_ticket("req-grant-store").await.unwrap();
+    ChatFixture::lock_grants(grants.path(), true);
+    let stopped = fixture.launch_ticket(&prepared).await.unwrap_err();
+    ChatFixture::lock_grants(grants.path(), false);
+    assert!(
+        matches!(stopped, RunHostError::Pending { .. }),
+        "{stopped:?}"
+    );
+    assert_eq!(fixture.effect_state(&prepared).await, "leased");
+    assert_eq!(fixture.chat.ticket.registers.load(Ordering::SeqCst), 0);
+    let run = &prepared.effect.agent_run_id;
+    assert_eq!(
+        fixture
+            .count(&format!(
+                "SELECT COUNT(*) FROM agent_runs WHERE id = '{run}' AND ended_at IS NULL"
+            ))
+            .await,
+        1
+    );
+}

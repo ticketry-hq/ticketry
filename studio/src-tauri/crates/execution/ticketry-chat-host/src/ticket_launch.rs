@@ -3,11 +3,14 @@
 //! worktree, then the first message, each T3 step behind a fence.
 //!
 //! A lost lease sends nothing more and leaves the effect to recovery. An
-//! ended run (seen by a fence, a refused grant, or a create whose row the
-//! end rejected meanwhile) has whatever was created interrupted and the
-//! effect settled `run_ended_before_launch` under the held lease. Recovery
-//! (`launch_recovery_ticket.rs`) resumes from the same steps with the
-//! saved ids. Conversations keep `send_launch` (Phase 2 D-13).
+//! ended run (seen by a fence, a grant refused for a run that has ended, or
+//! a step whose row the end rejected meanwhile) has whatever was created
+//! interrupted and the effect settled `run_ended_before_launch` under the
+//! held lease. A grant that could not be issued for a live run stops the
+//! launch pending. A step whose row is already accepted, resent after a
+//! crash, goes on. Recovery (`launch_recovery_ticket.rs`) resumes from the
+//! same steps with the saved ids. Conversations keep `send_launch` (Phase 2
+//! D-13).
 
 use serde_json::Value;
 use ticketry_launch::{ChatStartRequest, RunHostError};
@@ -22,8 +25,7 @@ use crate::launch_settlement::settle_failed;
 use crate::model_selection::model_selection;
 use crate::rpc_connection::{RpcConnection, RpcError};
 use crate::run_cleanup::stop_thread_work;
-use crate::run_grant::issue_grant;
-use crate::run_servers::{register, server_for_run};
+use crate::run_servers::server_for_run;
 use crate::run_threads::has_ended;
 use crate::t3_project::{ensure_project, ProjectError};
 use crate::thread_projection::{read_projection, ProjectionRead};
@@ -169,7 +171,8 @@ impl<'a> TicketSend<'a> {
     }
 
     /// Sends one journaled step's payload and records the answer. `false`
-    /// when the end rejected the row before the answer was recorded.
+    /// when the end rejected the row before the answer was recorded; a row
+    /// already accepted (the step resent after a crash) is `true`.
     async fn send_step(
         &self,
         command_id: &str,
@@ -188,7 +191,14 @@ impl<'a> TicketSend<'a> {
         // A test may drop the reply here, as a crash after T3 accepted would.
         self.host.after_reply().await?;
         let sequence = reply.get("sequence").and_then(Value::as_i64);
-        CommandJournal::mark_accepted(&self.host.database, command_id, sequence)
+        let database = &self.host.database;
+        if CommandJournal::mark_accepted(database, command_id, sequence)
+            .await
+            .map_err(storage)?
+        {
+            return Ok(Ok(true));
+        }
+        CommandJournal::is_accepted(database, command_id)
             .await
             .map(Ok)
             .map_err(storage)
@@ -319,27 +329,12 @@ pub(crate) async fn send_ticket_launch(
         PayloadSave::NotPending => return Err(send.ended(false).await?),
         PayloadSave::Saved | PayloadSave::Unchanged => {}
     }
-    let Ok(grant) = issue_grant(authority, &request.agent_run_id).await else {
-        return Err(send.ended(false).await?);
-    };
-    let spec = authority.server_spec(&request.agent_run_id);
-    if let Err(error) = register(
-        &send.connection,
-        &host.database,
-        &send.server,
-        &spec,
-        &grant,
-    )
-    .await
-    {
-        return match error {
-            RunHostError::Rejected { message } => {
-                Err(send.refuse("chat_server_rejected", message).await)
-            }
-            other => Err(other),
-        };
+    match send.register_server(authority).await? {
+        ServerStep::Registered => {}
+        ServerStep::RunEnded(stopped)
+        | ServerStep::Refused(stopped)
+        | ServerStep::NoGrant(stopped) => return Err(stopped),
     }
-    drop(grant);
     send.fence(false).await?.proceed()?;
     send.send_create(create).await?.proceed()?;
     send.fence(true).await?.proceed()?;
@@ -350,6 +345,10 @@ pub(crate) async fn send_ticket_launch(
 #[path = "ticket_launch_payloads.rs"]
 mod payloads;
 use payloads::{payloads, save_payloads};
+
+#[path = "ticket_launch_server.rs"]
+mod server;
+pub(crate) use server::ServerStep;
 
 #[cfg(test)]
 #[path = "ticket_launch_tests.rs"]

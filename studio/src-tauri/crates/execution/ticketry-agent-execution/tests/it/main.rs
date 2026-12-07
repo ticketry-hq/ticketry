@@ -7,6 +7,7 @@ mod chat_host_fake;
 mod execution_graph_facts;
 mod launch_delivery;
 mod launch_delivery_replay;
+mod launch_delivery_routing;
 mod post_integration_handoff;
 mod post_integration_workflow;
 mod run_now_conversion;

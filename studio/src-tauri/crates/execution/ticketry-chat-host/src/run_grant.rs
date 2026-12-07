@@ -11,7 +11,7 @@
 use std::path::PathBuf;
 
 use ticketry_launch::{mcp_server_spec, McpServerSpec, RunHostError};
-use ticketry_runs::RunAuthority;
+use ticketry_runs::{AuthorizationFailure, RunAuthority};
 
 use crate::secret::BearerToken;
 
@@ -59,7 +59,9 @@ impl std::fmt::Debug for RunGrant {
     }
 }
 
-/// Issues a grant for an active run; an ended run is refused.
+/// Issues a grant for an active run. Only a run the authority finds ended
+/// or unknown is `Rejected`; any other failure (its run read or its grant
+/// store failed) is `Pending`, with the authority's code, for a later pass.
 pub(crate) async fn issue_grant(
     authority: &TicketRunAuthority,
     agent_run_id: &str,
@@ -69,9 +71,20 @@ pub(crate) async fn issue_grant(
         .issue(agent_run_id, authority.operations.iter().cloned())
         .await
         .map(|value| RunGrant(BearerToken::new(value)))
-        .map_err(|_| RunHostError::Rejected {
-            message: "The run cannot be given Ticketry tools: it is not active.".into(),
-        })
+        .map_err(|failure| grant_error(&failure))
+}
+
+fn grant_error(failure: &AuthorizationFailure) -> RunHostError {
+    let field = |name: &str| failure.0[name].as_str().unwrap_or_default().to_owned();
+    let (error, reason) = (field("error"), field("reason"));
+    match error.as_str() {
+        "caller_run_unbound" | "caller_run_unknown" => RunHostError::Rejected {
+            message: format!("The run cannot be given Ticketry tools: {reason}."),
+        },
+        _ => RunHostError::Pending {
+            message: format!("The run's Ticketry tools could not be issued: {error} ({reason})."),
+        },
+    }
 }
 
 #[cfg(test)]
@@ -115,6 +128,33 @@ mod tests {
             .await
             .unwrap_err();
         assert!(matches!(refused, RunHostError::Rejected { .. }));
+    }
+
+    #[test]
+    fn only_an_ended_or_unknown_run_is_refused() {
+        let failure = |error: &str, reason: &str| {
+            grant_error(&AuthorizationFailure(
+                serde_json::json!({"ok": false, "error": error, "reason": reason}),
+            ))
+        };
+        for (error, reason) in [
+            ("caller_run_unbound", "caller_run_inactive"),
+            ("caller_run_unknown", "caller_run_unknown"),
+        ] {
+            assert!(matches!(
+                failure(error, reason),
+                RunHostError::Rejected { .. }
+            ));
+        }
+        for reason in [
+            "authorization_unavailable",
+            "authorization_persistence_failed",
+        ] {
+            let pending = failure("run_control_unavailable", reason);
+            assert!(
+                matches!(&pending, RunHostError::Pending { message } if message.contains(reason))
+            );
+        }
     }
 
     #[test]

@@ -1,6 +1,6 @@
 //! A ticket run prepared for the chat host: refusals write nothing, a Ready
-//! host receives one start with the ticket material, and the lease is the
-//! chat lease and is never revived.
+//! host receives one start with the ticket material, only a refused start
+//! is an error, and the lease is the chat lease and is never revived.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -41,6 +41,8 @@ impl TerminalLaunchRuntime for UnusedRuntime {
 struct FakeChatHost {
     accepting: AtomicBool,
     starts: Mutex<Vec<ChatStartRequest>>,
+    /// What `start` answers instead of `Ok`.
+    answer: Mutex<Option<RunHostError>>,
 }
 
 #[async_trait]
@@ -68,7 +70,7 @@ impl RunHost for FakeChatHost {
     }
     async fn start(&self, request: ChatStartRequest) -> Result<(), RunHostError> {
         self.starts.lock().unwrap().push(request);
-        Ok(())
+        self.answer.lock().unwrap().clone().map_or(Ok(()), Err)
     }
     async fn end_and_confirm(&self, _run: &str) -> Result<(), RunHostError> {
         Ok(())
@@ -305,6 +307,35 @@ mod chat_ticket_launch {
         assert_eq!(ticket.reasoning.as_deref(), Some("low"));
         assert!(!start.worktree_path.is_empty());
         assert_eq!(start.prompt, "Implement this Story.");
+    }
+
+    /// Once the lease is held, recovery sends or settles the launch, so a
+    /// start that is not refused is a launching run, even with no host.
+    #[tokio::test]
+    async fn only_a_refused_start_is_an_error() {
+        let fixture = fixture().await;
+        fixture.host.accepting.store(true, Ordering::SeqCst);
+        let decision = decision("codex", None);
+        let prepared = fixture
+            .service
+            .prepare_chat_ticket(request(&decision), &decision, None)
+            .await
+            .unwrap();
+        let storage = RunHostError::Storage {
+            message: "busy".into(),
+        };
+        for answer in [RunHostError::Unavailable, storage] {
+            *fixture.host.answer.lock().unwrap() = Some(answer);
+            let started = fixture.service.start_chat_ticket(prepared.clone()).await;
+            assert_eq!(started.unwrap().agent_run_id, prepared.agent_run_id);
+        }
+        let bare = TerminalLaunchService::new(fixture.database.clone(), Arc::new(UnusedRuntime));
+        assert!(bare.start_chat_ticket(prepared.clone()).await.is_ok());
+        let refused = RunHostError::Rejected {
+            message: "no".into(),
+        };
+        *fixture.host.answer.lock().unwrap() = Some(refused);
+        assert!(fixture.service.start_chat_ticket(prepared).await.is_err());
     }
 
     #[tokio::test]

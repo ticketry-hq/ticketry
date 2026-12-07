@@ -154,8 +154,11 @@ impl TerminalLaunchService {
             })
     }
 
-    /// Hands a prepared ticket run to the chat host. A pending or unavailable
-    /// start leaves the leased effect for recovery; only a refusal is final.
+    /// Hands a prepared ticket run to the chat host. The lease is held and
+    /// the launch journaled, so recovery sends or settles whatever the start
+    /// leaves: only a refusal is an error. Any other outcome (pending, no
+    /// host, an unavailable host, a storage failure) is a launching run, as
+    /// in `launch_chat`.
     pub async fn start_chat_ticket(
         &self,
         prepared: PreparedChatTicket,
@@ -164,10 +167,12 @@ impl TerminalLaunchService {
             agent_run_id: prepared.agent_run_id,
             provider: prepared.start.provider.clone(),
         };
-        let host = self.chat_host.host().ok_or_else(unavailable)?;
+        let Some(host) = self.chat_host.host() else {
+            return Ok(launched);
+        };
         match host.start(prepared.start).await {
-            Ok(()) | Err(RunHostError::Pending { .. }) => Ok(launched),
-            Err(error) => Err(host_error(error)),
+            Err(error @ RunHostError::Rejected { .. }) => Err(host_error(error)),
+            Ok(()) | Err(_) => Ok(launched),
         }
     }
 

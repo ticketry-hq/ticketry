@@ -6,7 +6,9 @@
 //! sent: the effect fails `chat_launch_interrupted` (retryable) and both rows
 //! are rejected, so a sender that comes back finds its fence Lost. A missing
 //! thread gets a new grant, the same server name re-registered and the saved
-//! `thread.create` resent; a thread without its first message gets the saved
+//! `thread.create` resent (a grant that cannot be issued for the live run
+//! defers the launch; a refused registration fails it once, as the sender
+//! does); a thread without its first message gets the saved
 //! dispatch; a thread with both is adopted. A re-created thread keeps its id,
 //! so no second agent appears in the worktree.
 
@@ -17,11 +19,9 @@ use super::{log, ChatLaunchRecovery, RecoveryPass};
 use crate::chat_endpoint::{ChatEndpoint, SupervisedEndpoint};
 use crate::command_journal::{CommandJournal, LaunchSteps};
 use crate::launch_participant::launch_inputs;
-use crate::run_grant::issue_grant;
-use crate::run_servers::register;
 use crate::run_threads::has_ended;
 use crate::thread_projection::{read_projection, ProjectionRead};
-use crate::ticket_launch::{saved_payload, TicketSend};
+use crate::ticket_launch::{saved_payload, ServerStep, TicketSend};
 
 const INTERRUPTED_CODE: &str = "chat_launch_interrupted";
 
@@ -103,14 +103,21 @@ impl ChatLaunchRecovery {
                     .await;
                     return Ok(());
                 };
-                let Ok(grant) = issue_grant(authority, &effect.agent_run_id).await else {
-                    send.ended(false).await?;
-                    pass.withdrawn += 1;
-                    return Ok(());
-                };
-                let spec = authority.server_spec(&effect.agent_run_id);
-                register(&send.connection, database, &send.server, &spec, &grant).await?;
-                drop(grant);
+                match send.register_server(authority).await? {
+                    ServerStep::Registered => {}
+                    ServerStep::RunEnded(_) => {
+                        pass.withdrawn += 1;
+                        return Ok(());
+                    }
+                    // Settled: the caller counts it failed once.
+                    ServerStep::Refused(refused) => return Err(refused),
+                    ServerStep::NoGrant(error) => {
+                        let message = error.to_string();
+                        self.defer(&effect.effect_id, "chat_grant_unavailable", &message, pass)
+                            .await;
+                        return Ok(());
+                    }
+                }
                 send.fence(false).await?.proceed()?;
                 send.send_create(create).await?.proceed()?;
                 send.fence(true).await?.proceed()?;

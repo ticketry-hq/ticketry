@@ -1,18 +1,22 @@
 //! Watching a Ready sidecar, spawned or adopted alike, and publishing what is
 //! seen: the status and the endpoint travel together, so the endpoint is
 //! offered only while the status is Ready.
+//!
+//! A poll is healthy only when [`identify`] still finds this sidecar: its pid
+//! in the runtime record, its environment id, the pinned release. Anything
+//! else on the port counts as a failed poll.
 
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use tokio::sync::{mpsc, watch};
 
-use crate::auth_session::{issue_session, revoke_session, Scopes};
+use crate::auth_session::{Scopes, SessionLedger};
 use crate::chat_endpoint::{ChatEndpoint, SupervisedEndpoint};
 use crate::host_bring_up::RunningHost;
 use crate::host_config::ChatHostConfig;
 use crate::host_status::ChatHostStatus;
-use crate::pin::fetch_environment;
+use crate::runtime_record::{identify, AdoptDecision};
 use crate::sidecar_process::pid_alive;
 
 /// What the supervisor task is asked to do.
@@ -90,10 +94,22 @@ fn has_died(running: &mut RunningHost) -> bool {
     }
 }
 
-/// Polls until the sidecar dies, stops answering, or the task is told to stop.
+/// True when the sidecar on the port is still `running`, unchanged.
+async fn answers_as_itself(running: &RunningHost, config: &ChatHostConfig) -> bool {
+    match identify(config, Some(running.pid)).await {
+        AdoptDecision::Adopt { descriptor, .. } => {
+            descriptor.environment_id == running.endpoint.environment_id()
+        }
+        AdoptDecision::Spawn(_) | AdoptDecision::VersionMismatch { .. } => false,
+    }
+}
+
+/// Polls until the sidecar dies, stops answering as itself, or the task is
+/// told to stop. Counts healthy polls on `running`.
 pub(crate) async fn watch_health(
     running: &mut RunningHost,
     config: &ChatHostConfig,
+    ledger: &SessionLedger,
     signals: &HostSignals,
     control: &mut mpsc::UnboundedReceiver<Control>,
 ) -> HealthEnd {
@@ -112,11 +128,9 @@ pub(crate) async fn watch_health(
         if has_died(running) {
             return HealthEnd::Died;
         }
-        if fetch_environment(&config.origin(), timing.descriptor_timeout)
-            .await
-            .is_some()
-        {
+        if answers_as_itself(running, config).await {
             failed_polls = 0;
+            running.healthy_polls = running.healthy_polls.saturating_add(1);
             signals.ready(running.endpoint.clone());
         } else {
             failed_polls += 1;
@@ -127,7 +141,7 @@ pub(crate) async fn watch_health(
             continue;
         }
         if running.issued_at.elapsed() >= timing.session_reissue_after {
-            reissue_session(running, config, signals).await;
+            reissue_session(running, config, ledger, signals).await;
         }
     }
 }
@@ -136,9 +150,10 @@ pub(crate) async fn watch_health(
 async fn reissue_session(
     running: &mut RunningHost,
     config: &ChatHostConfig,
+    ledger: &SessionLedger,
     signals: &HostSignals,
 ) {
-    let Ok(session) = issue_session(config, Scopes::ORCHESTRATION).await else {
+    let Ok(session) = ledger.issue(config, Scopes::ORCHESTRATION).await else {
         return;
     };
     let previous = running.endpoint.clone();
@@ -150,5 +165,5 @@ async fn reissue_session(
     ));
     running.issued_at = Instant::now();
     signals.ready(running.endpoint.clone());
-    revoke_session(config, previous.session_id()).await;
+    ledger.revoke(config, previous.session_id()).await;
 }

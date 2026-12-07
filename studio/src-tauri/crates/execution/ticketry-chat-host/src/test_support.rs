@@ -294,8 +294,9 @@ async fn send(socket: &mut WebSocket, frame: Value) -> bool {
 }
 
 /// Answers by request tag: `test.chunks` streams two chunks, `test.fail` and
-/// `test.die` fail, `test.ping` pings first, `test.silent` never answers;
-/// anything else succeeds with an echo of its payload.
+/// `test.die` fail, `test.ping` pings first, `test.silent` never answers,
+/// `test.close` drops the socket; anything else succeeds with an echo of its
+/// payload.
 async fn serve_socket(mut socket: WebSocket, state: Arc<FakeServerState>) {
     while let Some(Ok(message)) = socket.recv().await {
         let Message::Text(text) = message else {
@@ -325,6 +326,7 @@ async fn serve_socket(mut socket: WebSocket, state: Arc<FakeServerState>) {
         };
         let reply = match tag.as_str() {
             "test.silent" => continue,
+            "test.close" => break,
             "test.chunks" => {
                 for value in [1, 2] {
                     send(

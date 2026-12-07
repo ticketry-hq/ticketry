@@ -2,13 +2,19 @@
 //!
 //! The task brings the sidecar up (adopt or spawn, descriptor, pin, session,
 //! settings patch), then watches it. A death or three failed polls restart it
-//! under backoff (100 ms doubling to 1.6 s, five attempts), then `GaveUp`. The
-//! give-up is resettable: [`ChatHostSupervisor::restart`] or the 60 s probe
-//! starts the loop again. A version mismatch spawns nothing and is reported.
+//! under backoff: five restarts, 100 ms doubling to 1.6 s, then `GaveUp`. The
+//! count resets only once a restarted sidecar passes a health poll, so one
+//! that dies right after Ready still gives up. The give-up is resettable:
+//! [`ChatHostSupervisor::restart`] or the 60 s probe starts the loop again. A
+//! version mismatch spawns nothing and is reported until a Retry.
 //! Status is the host's own and never Studio's service health.
 //!
-//! [`ChatHostSupervisor::shutdown`] stops the task and revokes the session but
-//! leaves the sidecar running, so the next start adopts it.
+//! Every session dies with the watch that used it: it is revoked when the
+//! sidecar dies, stops answering, is restarted or Ticketry stops, and after a
+//! bring-up that was cancelled or failed.
+//!
+//! [`ChatHostSupervisor::shutdown`] stops the task and revokes the sessions
+//! but leaves the sidecar running, so the next start adopts it.
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -16,20 +22,24 @@ use std::time::Duration;
 use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
 
-use crate::auth_session::revoke_session;
+use crate::auth_session::SessionLedger;
 use crate::chat_endpoint::SupervisedEndpoint;
-use crate::host_bring_up::{bring_up, BringUpError};
+use crate::host_bring_up::{bring_up, BringUpError, RunningHost};
 use crate::host_config::{ChatHostConfig, SupervisorTiming};
 use crate::host_health::{watch_health, Control, HealthEnd, HostSignals};
 use crate::host_status::{ChatHostStatus, ChatHostStatusReason};
-use crate::sidecar_process::stop_owned;
+use crate::runtime_record::read_runtime_record;
+use crate::sidecar_process::{stop_owned, stop_recorded};
 
-const SHUTDOWN_WAIT: Duration = Duration::from_secs(5);
+/// How long quitting waits for the concurrent revokes. A session still
+/// unrevoked then lapses at its TTL: 24 hours, or 10 minutes for settings.
+const SHUTDOWN_WAIT: Duration = Duration::from_secs(2);
 
 /// The handle to one profile's supervised sidecar.
 pub struct ChatHostSupervisor {
     config: ChatHostConfig,
     signals: Arc<HostSignals>,
+    ledger: SessionLedger,
     control: mpsc::UnboundedSender<Control>,
     task: Mutex<Option<JoinHandle<()>>>,
 }
@@ -47,11 +57,18 @@ impl ChatHostSupervisor {
     /// Starts supervising. Must be called inside a Tokio runtime.
     pub fn start(config: ChatHostConfig) -> Arc<Self> {
         let signals = Arc::new(HostSignals::new(ChatHostStatus::Starting));
+        let ledger = SessionLedger::default();
         let (control, commands) = mpsc::unbounded_channel();
-        let task = tokio::spawn(supervise(config.clone(), signals.clone(), commands));
+        let task = tokio::spawn(supervise(
+            config.clone(),
+            signals.clone(),
+            ledger.clone(),
+            commands,
+        ));
         Arc::new(Self {
             config,
             signals,
+            ledger,
             control,
             task: Mutex::new(Some(task)),
         })
@@ -75,12 +92,17 @@ impl ChatHostSupervisor {
         self.signals.endpoint()
     }
 
-    /// Brings the host up again now, clearing any give-up.
+    /// Brings the host up again now, clearing any give-up. An owned sidecar
+    /// is stopped first. Over a version mismatch, the server recorded in this
+    /// profile's T3 home is stopped once verified as the configured binary on
+    /// the configured port, and the pinned release is spawned.
     pub fn restart(&self) {
         let _ = self.control.send(Control::Restart);
     }
 
-    /// Stops supervising and revokes the session; the sidecar keeps running.
+    /// Stops supervising and revokes every session; the sidecar keeps
+    /// running. Waits at most [`SHUTDOWN_WAIT`]; the revokes still running
+    /// then are abandoned, counted in the log and left to lapse at their TTL.
     pub async fn shutdown(&self) {
         let _ = self.control.send(Control::Shutdown);
         let task = self.task.lock().unwrap().take();
@@ -90,6 +112,11 @@ impl ChatHostSupervisor {
                 .is_err()
             {
                 task.abort();
+                let abandoned = self.ledger.outstanding().len();
+                eprintln!(
+                    "[chat-host] shutdown abandoned {abandoned} session revoke(s); \
+                     they lapse at their TTL"
+                );
             }
         }
     }
@@ -105,7 +132,10 @@ pub(crate) fn restart_delay(timing: &SupervisorTiming, attempt: u32) -> Duration
 }
 
 enum Next {
-    Continue,
+    /// A person asked for a Retry.
+    Restart,
+    /// The slow probe fired.
+    Probe,
     Stop,
 }
 
@@ -116,16 +146,17 @@ async fn wait_for_reset(
 ) -> Next {
     tokio::select! {
         command = control.recv() => match command {
-            Some(Control::Restart) => Next::Continue,
+            Some(Control::Restart) => Next::Restart,
             Some(Control::Shutdown) | None => Next::Stop,
         },
-        () = tokio::time::sleep(timing.give_up_probe) => Next::Continue,
+        () = tokio::time::sleep(timing.give_up_probe) => Next::Probe,
     }
 }
 
 async fn supervise(
     config: ChatHostConfig,
     signals: Arc<HostSignals>,
+    ledger: SessionLedger,
     mut control: mpsc::UnboundedReceiver<Control>,
 ) {
     let timing = config.timing;
@@ -133,55 +164,70 @@ async fn supervise(
     loop {
         signals.not_ready(ChatHostStatus::Starting);
         let outcome = tokio::select! {
-            outcome = bring_up(&config) => outcome,
-            command = control.recv() => match command {
-                Some(Control::Restart) => { attempts = 0; continue; }
-                Some(Control::Shutdown) | None => return,
-            },
+            outcome = bring_up(&config, &ledger) => outcome,
+            command = control.recv() => {
+                // The cancelled attempt may have issued sessions.
+                ledger.revoke_all(&config).await;
+                match command {
+                    Some(Control::Restart) => { attempts = 0; continue; }
+                    Some(Control::Shutdown) | None => return,
+                }
+            }
         };
-        let blocked = match outcome {
+        let failure = match outcome {
             Ok(mut running) => {
-                attempts = 0;
                 signals.ready(running.endpoint.clone());
-                let end = watch_health(&mut running, &config, &signals, &mut control).await;
+                let end =
+                    watch_health(&mut running, &config, &ledger, &signals, &mut control).await;
                 signals.not_ready(ChatHostStatus::Unreachable);
+                // The session lives no longer than this watch, whatever ended it.
+                ledger.revoke_all(&config).await;
+                if running.healthy_polls > 0 {
+                    attempts = 0;
+                }
                 match end {
-                    HealthEnd::Shutdown => {
-                        revoke_session(&config, running.endpoint.session_id()).await;
-                        return;
-                    }
+                    HealthEnd::Shutdown => return,
                     HealthEnd::Restart => {
-                        revoke_session(&config, running.endpoint.session_id()).await;
-                        continue;
-                    }
-                    HealthEnd::Unresponsive => {
                         if let Some(child) = running.child.as_mut() {
                             stop_owned(child).await;
                         }
+                        attempts = 0;
+                        continue;
                     }
+                    HealthEnd::Unresponsive => stop_unresponsive(&config, &mut running).await,
                     HealthEnd::Died => {}
                 }
-                None
+                Failure::Retry(ChatHostStatusReason::GaveUp)
             }
-            Err(BringUpError::VersionMismatch { found, expected }) => {
-                Some(ChatHostStatus::VersionMismatch { found, expected })
+            Err(error) => {
+                ledger.revoke_all(&config).await;
+                match error {
+                    BringUpError::VersionMismatch { found, expected } => {
+                        Failure::Blocked(ChatHostStatus::VersionMismatch { found, expected })
+                    }
+                    BringUpError::Failed(reason) => {
+                        Failure::Blocked(ChatHostStatus::Failed(reason))
+                    }
+                    BringUpError::Transient(reason) => Failure::Retry(reason),
+                }
             }
-            Err(BringUpError::Failed(reason)) => Some(ChatHostStatus::Failed(reason)),
-            Err(BringUpError::Transient) => None,
         };
-        if blocked.is_none() {
-            attempts += 1;
-        }
-        let blocked = blocked.or_else(|| {
-            (attempts >= timing.max_restart_attempts)
-                .then_some(ChatHostStatus::Failed(ChatHostStatusReason::GaveUp))
-        });
+        let blocked = match failure {
+            Failure::Blocked(status) => Some(status),
+            Failure::Retry(reason) => {
+                attempts += 1;
+                (attempts > timing.max_restart_attempts).then_some(ChatHostStatus::Failed(reason))
+            }
+        };
         if let Some(status) = blocked {
+            let mismatch = matches!(status, ChatHostStatus::VersionMismatch { .. });
             signals.not_ready(status);
             match wait_for_reset(&timing, &mut control).await {
-                Next::Continue => attempts = 0,
+                Next::Restart if mismatch => replace_mismatched(&config).await,
+                Next::Restart | Next::Probe => {}
                 Next::Stop => return,
             }
+            attempts = 0;
             continue;
         }
         tokio::select! {
@@ -191,6 +237,45 @@ async fn supervise(
             },
             () = tokio::time::sleep(restart_delay(&timing, attempts)) => {}
         }
+    }
+}
+
+/// How one pass of the loop ended.
+enum Failure {
+    /// Waits for a Retry or the slow probe.
+    Blocked(ChatHostStatus),
+    /// Counts toward the give-up, which reports this reason.
+    Retry(ChatHostStatusReason),
+}
+
+/// Stops a sidecar that stopped answering: an owned child directly, an
+/// adopted one only once it is verified as this home's sidecar.
+async fn stop_unresponsive(config: &ChatHostConfig, running: &mut RunningHost) {
+    match running.child.as_mut() {
+        Some(child) => stop_owned(child).await,
+        None => {
+            if !stop_recorded(config, running.pid).await {
+                eprintln!(
+                    "[chat-host] left pid {} running: not verified as this home's sidecar",
+                    running.pid
+                );
+            }
+        }
+    }
+}
+
+/// On an explicit Retry over a version mismatch: the server recorded in
+/// Ticketry's own T3 home is stopped, once verified, so the pinned release
+/// can be spawned. Nothing is stopped without a Retry.
+async fn replace_mismatched(config: &ChatHostConfig) {
+    let Some(record) = read_runtime_record(&config.runtime_record_path()) else {
+        return;
+    };
+    if !stop_recorded(config, record.pid).await {
+        eprintln!(
+            "[chat-host] left pid {} running: not verified as this home's sidecar",
+            record.pid
+        );
     }
 }
 

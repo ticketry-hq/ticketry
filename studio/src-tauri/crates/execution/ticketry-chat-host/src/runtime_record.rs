@@ -2,9 +2,16 @@
 //!
 //! T3 writes `<T3CODE_HOME>/userdata/server-runtime.json` (`{version, pid,
 //! host, port, origin, startedAt, serverVersion, …}`) and holds an ownership
-//! lock on the home, so a second server on the same home exits 78. A record
-//! is adopted only when its pid is alive, it names this profile's port, the
-//! port answers the environment descriptor, and the descriptor passes the pin.
+//! lock on the home, so a second server on the same home exits 78.
+//!
+//! [`identify`] is the one identity predicate. Adoption, the wait for a
+//! spawned child and every health poll use it. A server is ours only when:
+//! - the record's pid is alive and signalable by this user (and, when a pid is
+//!   expected, is that pid);
+//! - the record names this profile's port, and the port answers the descriptor;
+//! - the descriptor's environment id equals the home's `environment-id` file
+//!   whenever that file exists;
+//! - the descriptor passes the pin.
 //!
 //! A live server that answers but fails the pin is never adopted and never
 //! spawned over: it is reported as a version mismatch. Only a missing record,
@@ -32,6 +39,9 @@ pub(crate) enum SpawnReason {
     NoRecord,
     DeadPid,
     OtherPort,
+    /// The record names a pid other than the one expected (the spawned child
+    /// or the sidecar being watched).
+    OtherPid,
     NotAnswering,
     /// Something answers on the port, but not with this home's environment.
     OtherServer,
@@ -55,7 +65,7 @@ pub(crate) fn read_runtime_record(path: &Path) -> Option<RuntimeRecord> {
     serde_json::from_slice(&text).ok()
 }
 
-fn read_environment_id(home: &Path) -> Option<String> {
+pub(crate) fn read_environment_id(home: &Path) -> Option<String> {
     let text = std::fs::read_to_string(home.join("userdata").join("environment-id")).ok()?;
     let id = text.trim();
     (!id.is_empty()).then(|| id.to_owned())
@@ -65,6 +75,7 @@ fn read_environment_id(home: &Path) -> Option<String> {
 pub(crate) fn decide(
     record: Option<&RuntimeRecord>,
     configured_port: u16,
+    expected_pid: Option<u32>,
     alive: bool,
     descriptor: Option<&EnvironmentDescriptor>,
     home_environment_id: Option<&str>,
@@ -72,6 +83,9 @@ pub(crate) fn decide(
     let Some(record) = record else {
         return AdoptDecision::Spawn(SpawnReason::NoRecord);
     };
+    if expected_pid.is_some_and(|pid| pid != record.pid) {
+        return AdoptDecision::Spawn(SpawnReason::OtherPid);
+    }
     if !alive {
         return AdoptDecision::Spawn(SpawnReason::DeadPid);
     }
@@ -96,12 +110,22 @@ pub(crate) fn decide(
     }
 }
 
-/// Reads the record, checks the pid and asks the port once.
+/// Whatever answers for this home now, with no pid expected.
 pub(crate) async fn assess(config: &ChatHostConfig) -> AdoptDecision {
+    identify(config, None).await
+}
+
+/// Reads the record, checks the pid and asks the port once. With
+/// `expected_pid`, only that process can be Adopted.
+pub(crate) async fn identify(config: &ChatHostConfig, expected_pid: Option<u32>) -> AdoptDecision {
     let record = read_runtime_record(&config.runtime_record_path());
     let alive = record.as_ref().is_some_and(|record| pid_alive(record.pid));
     let descriptor = match &record {
-        Some(record) if alive && record.port == config.port() => {
+        Some(record)
+            if alive
+                && record.port == config.port()
+                && expected_pid.is_none_or(|pid| pid == record.pid) =>
+        {
             fetch_environment(&config.origin(), config.timing.descriptor_timeout).await
         }
         _ => None,
@@ -109,6 +133,7 @@ pub(crate) async fn assess(config: &ChatHostConfig) -> AdoptDecision {
     decide(
         record.as_ref(),
         config.port(),
+        expected_pid,
         alive,
         descriptor.as_ref(),
         read_environment_id(&config.t3_home()).as_deref(),
@@ -140,46 +165,25 @@ mod tests {
         let spawn = AdoptDecision::Spawn;
         type Row<'a> = (
             Option<&'a RuntimeRecord>,
+            Option<u32>,
             bool,
             Option<&'a EnvironmentDescriptor>,
             Option<&'a str>,
             AdoptDecision,
         );
-        let rows: [Row<'_>; 8] = [
-            (None, false, None, None, spawn(SpawnReason::NoRecord)),
+        let rows: [Row<'_>; 10] = [
+            (None, None, false, None, None, spawn(SpawnReason::NoRecord)),
             (
                 Some(&record),
-                false,
-                Some(&pinned),
-                None,
-                spawn(SpawnReason::DeadPid),
-            ),
-            (
-                Some(&record),
-                true,
-                None,
-                None,
-                spawn(SpawnReason::NotAnswering),
-            ),
-            (
-                Some(&record),
-                true,
-                Some(&pinned),
-                Some("other"),
-                spawn(SpawnReason::OtherServer),
-            ),
-            (
-                Some(&record),
+                Some(7),
                 true,
                 Some(&pinned),
                 None,
-                AdoptDecision::Adopt {
-                    pid: 42,
-                    descriptor: pinned.clone(),
-                },
+                spawn(SpawnReason::OtherPid),
             ),
             (
                 Some(&record),
+                Some(42),
                 true,
                 Some(&pinned),
                 Some("env"),
@@ -190,6 +194,53 @@ mod tests {
             ),
             (
                 Some(&record),
+                None,
+                false,
+                Some(&pinned),
+                None,
+                spawn(SpawnReason::DeadPid),
+            ),
+            (
+                Some(&record),
+                None,
+                true,
+                None,
+                None,
+                spawn(SpawnReason::NotAnswering),
+            ),
+            (
+                Some(&record),
+                None,
+                true,
+                Some(&pinned),
+                Some("other"),
+                spawn(SpawnReason::OtherServer),
+            ),
+            (
+                Some(&record),
+                None,
+                true,
+                Some(&pinned),
+                None,
+                AdoptDecision::Adopt {
+                    pid: 42,
+                    descriptor: pinned.clone(),
+                },
+            ),
+            (
+                Some(&record),
+                None,
+                true,
+                Some(&pinned),
+                Some("env"),
+                AdoptDecision::Adopt {
+                    pid: 42,
+                    descriptor: pinned.clone(),
+                },
+            ),
+            (
+                Some(&record),
+                None,
                 true,
                 Some(&newer),
                 None,
@@ -200,17 +251,18 @@ mod tests {
             ),
             (
                 Some(&RuntimeRecord { pid: 42, port: 1 }),
+                None,
                 true,
                 Some(&pinned),
                 None,
                 spawn(SpawnReason::OtherPort),
             ),
         ];
-        for (index, (record, alive, descriptor, environment, expected)) in
+        for (index, (record, expected_pid, alive, descriptor, environment, expected)) in
             rows.into_iter().enumerate()
         {
             assert_eq!(
-                decide(record, 47830, alive, descriptor, environment),
+                decide(record, 47830, expected_pid, alive, descriptor, environment),
                 expected,
                 "row {index}"
             );
@@ -292,6 +344,7 @@ mod tests {
         let decision = decide(
             Some(&record),
             record.port,
+            None,
             alive,
             descriptor.as_ref(),
             read_environment_id(&home).as_deref(),

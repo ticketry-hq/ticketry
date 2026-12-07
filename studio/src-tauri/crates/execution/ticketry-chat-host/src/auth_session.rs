@@ -4,11 +4,19 @@
 //! The output is read straight into [`IssuedSession`], whose token is a
 //! redacting [`BearerToken`]; the raw output is never logged, written to disk
 //! or sent to the frontend. The pinned CLI accepts `--ttl` and offers
-//! `auth session revoke <id>`, so sessions are issued for 24 hours, replaced
-//! before they lapse, and revoked when superseded or when Ticketry stops.
+//! `auth session revoke <id>`. The orchestration session is issued for 24
+//! hours and replaced before it lapses; the settings session for 10 minutes.
+//!
+//! Every session is issued through a [`SessionLedger`], which outlives any
+//! one bring-up. A session leaves the ledger only once its revoke has run, so
+//! one issued inside a bring-up that was cancelled, or held by a sidecar that
+//! died, is still revoked by [`SessionLedger::revoke_all`], and a revoke cut
+//! short at quit is still counted. A revoke that fails or is cut short leaves
+//! the session to lapse at its TTL.
 
 use std::fmt;
 use std::process::Stdio;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde::Deserialize;
@@ -18,21 +26,29 @@ use crate::secret::BearerToken;
 use crate::sidecar_process::t3_command;
 
 const CLI_TIMEOUT: Duration = Duration::from_secs(15);
-const SESSION_TTL: &str = "24h";
 const SESSION_LABEL: &str = "ticketry-chat-host";
 
-/// The scopes one session is issued with.
+/// The scopes one session is issued with, and how long it lives.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Scopes(&'static [&'static str]);
+pub(crate) struct Scopes {
+    names: &'static [&'static str],
+    ttl: &'static str,
+}
 
 impl Scopes {
     /// Reading threads and sending orchestration commands.
-    pub(crate) const ORCHESTRATION: Self = Self(&["orchestration:read", "orchestration:operate"]);
+    pub(crate) const ORCHESTRATION: Self = Self {
+        names: &["orchestration:read", "orchestration:operate"],
+        ttl: "24h",
+    };
     /// Writing server settings: held only for the start-up settings patch.
-    pub(crate) const PROVIDERS_MANAGE: Self = Self(&["settings:write", "providers:manage"]);
+    pub(crate) const PROVIDERS_MANAGE: Self = Self {
+        names: &["settings:write", "providers:manage"],
+        ttl: "10m",
+    };
 
     pub(crate) fn names(&self) -> &'static [&'static str] {
-        self.0
+        self.names
     }
 }
 
@@ -97,7 +113,7 @@ async fn run_cli(config: &ChatHostConfig, args: &[&str]) -> Result<Vec<u8>, Auth
     Ok(output.stdout)
 }
 
-/// `t3 auth session issue --json --ttl 24h --scope …`.
+/// `t3 auth session issue --json --ttl <ttl> --scope …`.
 pub(crate) async fn issue_session(
     config: &ChatHostConfig,
     scopes: Scopes,
@@ -108,7 +124,7 @@ pub(crate) async fn issue_session(
         "issue",
         "--json",
         "--ttl",
-        SESSION_TTL,
+        scopes.ttl,
         "--label",
         SESSION_LABEL,
     ];
@@ -129,7 +145,43 @@ pub(crate) async fn issue_session(
 /// lapse at its TTL.
 pub(crate) async fn revoke_session(config: &ChatHostConfig, session_id: &str) {
     if let Err(error) = run_cli(config, &["auth", "session", "revoke", session_id]).await {
-        eprintln!("[chat-host] could not revoke a superseded session: {error}");
+        eprintln!("[chat-host] could not revoke session {session_id}: {error}");
+    }
+}
+
+/// The ids of every session issued and not yet revoked. Clones share it.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct SessionLedger(Arc<Mutex<Vec<String>>>);
+
+impl SessionLedger {
+    /// Issues a session and records its id before returning it, with no await
+    /// in between, so a cancelled caller cannot lose track of it.
+    pub(crate) async fn issue(
+        &self,
+        config: &ChatHostConfig,
+        scopes: Scopes,
+    ) -> Result<IssuedSession, AuthError> {
+        let session = issue_session(config, scopes).await?;
+        self.0.lock().unwrap().push(session.session_id.clone());
+        Ok(session)
+    }
+
+    /// Revokes one session, then forgets it.
+    pub(crate) async fn revoke(&self, config: &ChatHostConfig, session_id: &str) {
+        revoke_session(config, session_id).await;
+        self.0.lock().unwrap().retain(|id| id != session_id);
+    }
+
+    /// Revokes every session still recorded, all at once, each within the
+    /// CLI timeout.
+    pub(crate) async fn revoke_all(&self, config: &ChatHostConfig) {
+        let ids = self.outstanding();
+        futures_util::future::join_all(ids.iter().map(|id| self.revoke(config, id))).await;
+    }
+
+    /// The ids not yet revoked.
+    pub(crate) fn outstanding(&self) -> Vec<String> {
+        self.0.lock().unwrap().clone()
     }
 }
 
@@ -150,7 +202,7 @@ mod tests {
         assert!(debug.contains("[redacted]"), "{debug}");
         let args = fake.read("auth.args");
         assert!(
-            args.contains("--ttl 24h")
+            args.contains("--ttl 24h --label ticketry-chat-host")
                 && args.contains("--scope orchestration:read --scope orchestration:operate"),
             "{args}"
         );
@@ -183,5 +235,48 @@ mod tests {
             .invocations()
             .iter()
             .any(|line| line.starts_with(&format!("auth session revoke {}", first.session_id))));
+    }
+
+    #[tokio::test]
+    async fn the_settings_session_lives_ten_minutes() {
+        let fake = FakeT3::new();
+        issue_session(&fake.config(1), Scopes::PROVIDERS_MANAGE)
+            .await
+            .unwrap();
+        let args = fake.read("auth.args");
+        assert!(
+            args.contains("--ttl 10m")
+                && args.contains("--scope settings:write --scope providers:manage"),
+            "{args}"
+        );
+    }
+
+    #[tokio::test]
+    async fn the_ledger_revokes_what_it_issued_and_forgets_what_was_revoked() {
+        let fake = FakeT3::new();
+        let config = fake.config(1);
+        let ledger = SessionLedger::default();
+        let first = ledger.issue(&config, Scopes::ORCHESTRATION).await.unwrap();
+        let second = ledger
+            .issue(&config, Scopes::PROVIDERS_MANAGE)
+            .await
+            .unwrap();
+        assert_eq!(
+            ledger.outstanding(),
+            [first.session_id.clone(), second.session_id.clone()]
+        );
+        ledger.revoke(&config, &first.session_id).await;
+        assert_eq!(ledger.outstanding(), [second.session_id.clone()]);
+        ledger.revoke_all(&config).await;
+        assert!(ledger.outstanding().is_empty());
+        let revoked: Vec<String> = fake
+            .invocations()
+            .into_iter()
+            .filter_map(|line| {
+                let id = line.strip_prefix("auth session revoke ")?;
+                id.split_whitespace().next().map(str::to_owned)
+            })
+            .collect();
+        assert_eq!(revoked, [first.session_id, second.session_id]);
     }
 }

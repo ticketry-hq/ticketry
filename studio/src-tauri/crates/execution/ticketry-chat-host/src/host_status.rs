@@ -16,6 +16,9 @@ pub enum ChatHostStatusReason {
     SpawnFailed,
     /// Restarts failed five times in a row; Retry or the slow probe resumes.
     GaveUp,
+    /// The host settings patch (no thread continuation after a T3 update)
+    /// failed on every attempt; Retry or the slow probe resumes.
+    SettingsRefused,
 }
 
 impl ChatHostStatusReason {
@@ -26,6 +29,7 @@ impl ChatHostStatusReason {
             Self::SignInRefused => "signInRefused",
             Self::SpawnFailed => "spawnFailed",
             Self::GaveUp => "gaveUp",
+            Self::SettingsRefused => "settingsRefused",
         }
     }
 }
@@ -121,6 +125,10 @@ mod tests {
             (
                 ChatHostStatus::Failed(ChatHostStatusReason::GaveUp),
                 r#"{"state":"failed","reason":"gaveUp","found":null,"expected":null}"#,
+            ),
+            (
+                ChatHostStatus::Failed(ChatHostStatusReason::SettingsRefused),
+                r#"{"state":"failed","reason":"settingsRefused","found":null,"expected":null}"#,
             ),
             (
                 ChatHostStatus::VersionMismatch {

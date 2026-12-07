@@ -1,8 +1,10 @@
+use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 
 use super::*;
 use crate::chat_endpoint::ChatEndpoint;
 use crate::sidecar_process::pid_alive;
+use crate::sidecar_process::tests::FakeHostProcess;
 use crate::test_support::{eventually, write_runtime_record, FakeServer, FakeT3};
 
 const LIMIT: Duration = Duration::from_secs(10);
@@ -142,6 +144,59 @@ async fn three_failed_polls_publish_unreachable_then_restart() {
     supervisor.shutdown().await;
 }
 
+/// Shuts down, then waits until every fake sidecar started so far has
+/// recorded its pid, so the fake's drop can stop it.
+async fn shut_down(supervisor: &ChatHostSupervisor, fake: &FakeT3) {
+    supervisor.shutdown().await;
+    // A spawn may be in flight: give its script time to count itself.
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    eventually(Duration::from_secs(2), || {
+        sidecar_pids(fake).len() >= fake.serve_count() as usize
+    })
+    .await;
+}
+
+fn revoked(fake: &FakeT3) -> Vec<String> {
+    fake.invocations()
+        .into_iter()
+        .filter_map(|line| {
+            let id = line.strip_prefix("auth session revoke ")?;
+            id.split_whitespace().next().map(str::to_owned)
+        })
+        .collect()
+}
+
+/// A `t3` that waits `seconds` before running the fake on any call whose
+/// arguments contain `pattern`.
+fn slow_t3(fake: &FakeT3, folder: &std::path::Path, pattern: &str, seconds: f32) -> PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+    let script = folder.join("slow-t3");
+    std::fs::write(
+        &script,
+        format!(
+            "#!/bin/sh\ncase \"$*\" in *\"{pattern}\"*) sleep {seconds} ;; esac\nexec \"{}\" \"$@\"\n",
+            fake.executable().display()
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o700)).unwrap();
+    script
+}
+
+fn config_with_executable(fake: &FakeT3, executable: PathBuf, port: u16) -> ChatHostConfig {
+    let template = fake.config(port);
+    let mut config = ChatHostConfig::new(executable, port, &fake.data_dir()).unwrap();
+    config.managed_policy_path = template.managed_policy_path.clone();
+    config.timing = template.timing;
+    config
+}
+
+fn write_home_environment_id(config: &ChatHostConfig, id: &str) {
+    let folder = config.t3_home().join("userdata");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("environment-id"), id).unwrap();
+}
+
 #[tokio::test]
 async fn exit_78_without_an_adoptable_server_is_home_in_use() {
     let server = FakeServer::start().await;
@@ -194,7 +249,7 @@ async fn five_failures_give_up_and_restart_resets() {
         ChatHostStatus::Failed(ChatHostStatusReason::GaveUp),
     )
     .await;
-    assert_eq!(fake.serve_count(), 5);
+    assert_eq!(fake.serve_count(), 6, "the first try and five restarts");
     fake.clear("serve-exit");
     supervisor.restart();
     reach(&supervisor, ChatHostStatus::Ready).await;
@@ -290,3 +345,8 @@ async fn shutdown_revokes_the_session_and_leaves_the_sidecar_running() {
     assert_eq!(fake.serve_count(), 1, "the next start adopts");
     next.shutdown().await;
 }
+
+#[path = "supervisor_identity_tests.rs"]
+mod identity;
+#[path = "supervisor_recovery_tests.rs"]
+mod recovery;

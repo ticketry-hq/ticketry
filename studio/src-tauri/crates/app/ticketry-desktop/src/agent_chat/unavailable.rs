@@ -99,3 +99,8 @@ pub(crate) async fn agent_chat_close<R: Runtime>(
 ) -> Result<(), String> {
     unavailable(&webview)
 }
+
+#[tauri::command]
+pub(crate) async fn agent_chat_host_restart<R: Runtime>(webview: Webview<R>) -> Result<(), String> {
+    unavailable(&webview)
+}

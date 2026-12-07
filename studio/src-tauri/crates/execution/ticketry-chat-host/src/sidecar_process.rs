@@ -18,8 +18,9 @@ use std::ffi::OsString;
 use std::fmt;
 use std::fs::{DirBuilder, File, OpenOptions};
 use std::io;
+use std::os::unix::ffi::OsStringExt;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
 
@@ -142,7 +143,8 @@ pub(crate) fn spawn_serve(config: &ChatHostConfig) -> Result<Child, SpawnError> 
         .map_err(|error| SpawnError::Start(error.kind()))
 }
 
-/// True while `pid` names a process, including one owned by another user.
+/// True while `pid` names a process this user may signal. A pid held by
+/// another user's process (EPERM) is not a sidecar of ours, so it is not alive.
 pub(crate) fn pid_alive(pid: u32) -> bool {
     let Ok(pid) = libc::pid_t::try_from(pid) else {
         return false;
@@ -151,8 +153,125 @@ pub(crate) fn pid_alive(pid: u32) -> bool {
         return false;
     }
     // SAFETY: signal 0 performs only the existence and permission check.
-    let answer = unsafe { libc::kill(pid, 0) };
-    answer == 0 || io::Error::last_os_error().raw_os_error() == Some(libc::EPERM)
+    unsafe { libc::kill(pid, 0) == 0 }
+}
+
+/// The executable `pid` is running, as the kernel reports it.
+#[cfg(target_os = "macos")]
+pub(crate) fn executable_of(pid: u32) -> Option<PathBuf> {
+    let pid = libc::c_int::try_from(pid).ok().filter(|pid| *pid > 0)?;
+    let mut buffer = vec![0u8; libc::PROC_PIDPATHINFO_MAXSIZE as usize];
+    // SAFETY: the buffer is writable for the length passed.
+    let length =
+        unsafe { libc::proc_pidpath(pid, buffer.as_mut_ptr().cast(), buffer.len() as u32) };
+    let length = usize::try_from(length).ok().filter(|length| *length > 0)?;
+    buffer.truncate(length);
+    Some(PathBuf::from(std::ffi::OsString::from_vec(buffer)))
+}
+
+#[cfg(not(target_os = "macos"))]
+pub(crate) fn executable_of(_pid: u32) -> Option<PathBuf> {
+    None
+}
+
+/// True when `pid` holds a TCP listener on 127.0.0.1:`port`.
+pub(crate) async fn listens_on(pid: u32, port: u16) -> bool {
+    let output = Command::new("/usr/sbin/lsof")
+        .args(["-nP", "-a", "-t", "-sTCP:LISTEN"])
+        .arg(format!("-p{pid}"))
+        .arg(format!("-iTCP@127.0.0.1:{port}"))
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .kill_on_drop(true)
+        .output();
+    let Ok(Ok(output)) = tokio::time::timeout(STOP_GRACE, output).await else {
+        return false;
+    };
+    String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .any(|line| line.trim() == pid.to_string())
+}
+
+/// The sidecar recorded in Ticketry's own T3 home is Ticketry's to stop only
+/// when it is still the configured binary listening on the configured port.
+pub(crate) async fn is_our_sidecar(config: &ChatHostConfig, pid: u32) -> bool {
+    if !pid_alive(pid) {
+        return false;
+    }
+    let (Some(running), Ok(configured)) = (
+        executable_of(pid).and_then(|path| path.canonicalize().ok()),
+        expected_binary(config).canonicalize(),
+    ) else {
+        return false;
+    };
+    running == configured && listens_on(pid, config.port()).await
+}
+
+/// The binary a sidecar on this configuration runs: the configured executable.
+#[cfg(not(test))]
+fn expected_binary(config: &ChatHostConfig) -> PathBuf {
+    config.executable().to_path_buf()
+}
+
+/// Tests run a shell-script `t3`, so a test names the binary its listener
+/// process really runs, per port.
+#[cfg(test)]
+fn expected_binary(config: &ChatHostConfig) -> PathBuf {
+    test_binaries::lookup(config.port()).unwrap_or_else(|| config.executable().to_path_buf())
+}
+
+#[cfg(test)]
+pub(crate) mod test_binaries {
+    use std::collections::HashMap;
+    use std::path::PathBuf;
+    use std::sync::Mutex;
+
+    static BY_PORT: Mutex<Option<HashMap<u16, PathBuf>>> = Mutex::new(None);
+
+    pub(crate) fn set(port: u16, binary: PathBuf) {
+        BY_PORT
+            .lock()
+            .unwrap()
+            .get_or_insert_with(HashMap::new)
+            .insert(port, binary);
+    }
+
+    pub(crate) fn lookup(port: u16) -> Option<PathBuf> {
+        BY_PORT.lock().unwrap().as_ref()?.get(&port).cloned()
+    }
+}
+
+/// Stops a sidecar this supervisor did not spawn, after [`is_our_sidecar`]
+/// confirms it: SIGTERM (and SIGCONT, in case it is stopped) to its group
+/// when it leads one, else to the pid; SIGKILL after 5 s. False, and nothing
+/// signalled, when the check fails.
+pub(crate) async fn stop_recorded(config: &ChatHostConfig, pid: u32) -> bool {
+    if !is_our_sidecar(config, pid).await {
+        return false;
+    }
+    let Ok(raw) = libc::pid_t::try_from(pid) else {
+        return false;
+    };
+    // SAFETY: getpgid only reads the process group of `raw`.
+    let target = if unsafe { libc::getpgid(raw) } == raw {
+        -raw
+    } else {
+        raw
+    };
+    let signal = |signal| {
+        // SAFETY: `target` is the checked sidecar or the group it leads.
+        unsafe { libc::kill(target, signal) };
+    };
+    signal(libc::SIGTERM);
+    signal(libc::SIGCONT);
+    let deadline = tokio::time::Instant::now() + STOP_GRACE;
+    while pid_alive(pid) && tokio::time::Instant::now() < deadline {
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    if pid_alive(pid) {
+        signal(libc::SIGKILL);
+    }
+    true
 }
 
 fn signal_group(pid: u32, signal: libc::c_int) {
@@ -182,4 +301,4 @@ pub(crate) async fn stop_owned(child: &mut Child) {
 
 #[cfg(test)]
 #[path = "sidecar_process_tests.rs"]
-mod tests;
+pub(crate) mod tests;

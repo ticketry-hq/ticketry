@@ -69,6 +69,23 @@ pub(crate) fn start_chat_host(
     Some(supervisor)
 }
 
+/// Why Retry did nothing.
+pub(crate) const NO_CHAT_HOST: &str = "no supervised chat host is running";
+
+/// Retry: asks the running supervisor to bring the host up again now. The
+/// supervisor stops an owned sidecar first, and over a version mismatch
+/// replaces the server in this profile's T3 home once verified as its own.
+pub(crate) fn restart_chat_host(state: &DesktopServiceState) -> Result<(), String> {
+    let supervisor = state
+        .chat_host
+        .lock()
+        .expect("chat host lock poisoned")
+        .clone()
+        .ok_or_else(|| NO_CHAT_HOST.to_owned())?;
+    supervisor.restart();
+    Ok(())
+}
+
 /// Stops supervision; the sidecar keeps running for the next launch to adopt.
 pub(crate) fn stop_chat_host(state: &DesktopServiceState) {
     let supervisor = state
@@ -169,6 +186,7 @@ mod tests {
             ChatHostStatus::Failed(ChatHostStatusReason::HomeInUse),
             ChatHostStatus::Failed(ChatHostStatusReason::SignInRefused),
             ChatHostStatus::Failed(ChatHostStatusReason::SpawnFailed),
+            ChatHostStatus::Failed(ChatHostStatusReason::SettingsRefused),
         ] {
             assert!(notice_for(&quiet).is_none(), "{quiet:?}");
         }
@@ -212,5 +230,34 @@ mod tests {
         let seen = seen.lock().unwrap();
         assert_eq!(seen.first(), Some(&ChatHostStatus::Starting));
         assert_eq!(seen.last(), Some(&gave_up));
+    }
+
+    #[test]
+    fn retry_without_a_supervisor_is_refused() {
+        let state = DesktopServiceState::new();
+        assert_eq!(restart_chat_host(&state), Err(NO_CHAT_HOST.to_owned()));
+    }
+
+    /// Retry reaches the running supervisor and clears its give-up.
+    #[tokio::test]
+    async fn retry_restarts_the_running_supervisor() {
+        let data = tempfile::tempdir().unwrap();
+        let config = ChatHostConfig::new("/usr/bin/false".into(), 47398, data.path()).unwrap();
+        let supervisor = ChatHostSupervisor::start(config);
+        let gave_up = ChatHostStatus::Failed(ChatHostStatusReason::GaveUp);
+        let mut status = supervisor.subscribe_status();
+        tokio::time::timeout(Duration::from_secs(30), status.wait_for(|s| *s == gave_up))
+            .await
+            .expect("gave up")
+            .unwrap();
+        let state = DesktopServiceState::new();
+        *state.chat_host.lock().unwrap() = Some(supervisor.clone());
+        status.borrow_and_update();
+        assert_eq!(restart_chat_host(&state), Ok(()));
+        tokio::time::timeout(Duration::from_secs(5), status.wait_for(|s| *s != gave_up))
+            .await
+            .expect("Retry left the give-up")
+            .unwrap();
+        supervisor.shutdown().await;
     }
 }

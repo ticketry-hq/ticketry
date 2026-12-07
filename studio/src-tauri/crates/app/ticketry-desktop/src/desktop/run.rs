@@ -69,6 +69,7 @@ macro_rules! native_invoke_handler {
             agent_chat::agent_chat_set_overlay,
             agent_chat::agent_chat_focus,
             agent_chat::agent_chat_close,
+            agent_chat::agent_chat_host_restart,
             $($acceptance_command),*
         ]
     };
@@ -220,9 +221,7 @@ pub fn run(context: tauri::Context, file_logging_requested: bool, app_version: &
                         feature = "agent-chat-dev",
                         feature = "desktop-acceptance"
                     ))]
-                    crate::agent_chat::run_agent_chat_acceptance_if_requested(
-                        webview.app_handle(),
-                    );
+                    crate::agent_chat::run_agent_chat_acceptance_if_requested(webview.app_handle());
                 }
             }
         })

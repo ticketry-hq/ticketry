@@ -111,6 +111,7 @@ describe("desktop shell security contract", () => {
         "allow-agent-chat-set-overlay",
         "allow-agent-chat-focus",
         "allow-agent-chat-close",
+        "allow-agent-chat-host-restart",
         "launchkey-adaptor:default",
         "opener:default",
         "core:event:allow-listen",

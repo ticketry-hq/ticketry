@@ -11,7 +11,9 @@ use ticketry_chat_host::PublicChatEndpoint;
 
 use super::control;
 use super::state::AgentChatState;
+use crate::desktop::chat_host_runtime::{restart_chat_host, NO_CHAT_HOST};
 use crate::desktop::main_webview::require_main_webview;
+use crate::desktop::service_state::DesktopServiceState;
 use crate::native_terminal::frames::NativeTerminalFrame;
 
 const REFUSAL: &str = "agent chat commands are restricted to Ticketry's main web view";
@@ -83,4 +85,17 @@ pub(crate) async fn agent_chat_close<R: Runtime>(
     require_main_webview(&webview, REFUSAL)?;
     control::close(webview.app_handle(), &run_id);
     Ok(())
+}
+
+/// Retry for the supervised chat host: brings it up again now and clears any
+/// give-up. An owned sidecar is stopped first; over a version mismatch, the
+/// server in this profile's T3 home is replaced once verified as Ticketry's.
+#[tauri::command]
+pub(crate) async fn agent_chat_host_restart<R: Runtime>(webview: Webview<R>) -> Result<(), String> {
+    require_main_webview(&webview, REFUSAL)?;
+    let state = webview
+        .app_handle()
+        .try_state::<DesktopServiceState>()
+        .ok_or_else(|| NO_CHAT_HOST.to_owned())?;
+    restart_chat_host(&state)
 }

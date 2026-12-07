@@ -132,3 +132,40 @@ async fn a_refused_connect_never_formats_the_ticket() {
     );
     assert_eq!(error, RpcError::AuthExpired);
 }
+
+#[tokio::test]
+async fn after_the_reader_ends_calls_fail_fast_with_transport() {
+    let server = FakeServer::start().await;
+    let connection = RpcConnection::open(&server.origin(), &bearer())
+        .await
+        .unwrap();
+    let fast = Duration::from_secs(2);
+    let waiting = tokio::time::timeout(fast, connection.call("test.close", json!({})))
+        .await
+        .expect("the waiting call is failed when the server closes");
+    assert_eq!(waiting, Err(RpcError::Transport));
+    let later = tokio::time::timeout(fast, connection.call("test.echo", json!({})))
+        .await
+        .expect("a call on an ended connection does not wait its 30 s timeout");
+    assert_eq!(later, Err(RpcError::Transport));
+}
+
+#[tokio::test]
+async fn after_read_silence_a_new_call_fails_fast() {
+    let server = FakeServer::start().await;
+    let timing = RpcTiming {
+        read_timeout: Duration::from_millis(100),
+        ..RpcTiming::default()
+    };
+    let connection = RpcConnection::open_with(&server.origin(), &bearer(), timing)
+        .await
+        .unwrap();
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    let later = tokio::time::timeout(
+        Duration::from_secs(2),
+        connection.call("test.echo", json!({})),
+    )
+    .await
+    .expect("no 30 s wait");
+    assert_eq!(later, Err(RpcError::Transport));
+}

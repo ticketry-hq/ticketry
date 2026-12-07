@@ -1,8 +1,119 @@
 use std::collections::HashMap;
+use std::process::Stdio as StdStdio;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::time::Duration;
 
 use super::*;
-use crate::test_support::FakeT3;
+use crate::test_support::{eventually, FakeServer, FakeT3};
+
+/// Names the folder that turns [`fake_host_process`] into a fake T3 server.
+const FAKE_HOST_DIR: &str = "TICKETRY_CHAT_HOST_TEST_FAKE_HOST_DIR";
+const FAKE_HOST_TEST: &str = "sidecar_process::tests::fake_host_process";
+
+/// A fake T3 server in a process of its own (this test binary, re-run as
+/// [`fake_host_process`]), so it has a pid that listens on its port, as a real
+/// sidecar does. It answers the descriptor with the version given, and stops
+/// answering once marked unhealthy. A thread reaps it, so it never lingers as
+/// a zombie.
+pub(crate) struct FakeHostProcess {
+    dir: tempfile::TempDir,
+    pid: u32,
+    port: u16,
+    exited: Arc<AtomicBool>,
+}
+
+impl FakeHostProcess {
+    pub(crate) async fn start(version: &str) -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("version"), version).unwrap();
+        let mut child = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([FAKE_HOST_TEST, "--exact", "--nocapture", "--test-threads=1"])
+            .env(FAKE_HOST_DIR, dir.path())
+            .stdin(StdStdio::null())
+            .stdout(StdStdio::null())
+            .stderr(StdStdio::null())
+            .spawn()
+            .unwrap();
+        let pid = child.id();
+        let exited = Arc::new(AtomicBool::new(false));
+        let flag = exited.clone();
+        std::thread::spawn(move || {
+            let _ = child.wait();
+            flag.store(true, Ordering::SeqCst);
+        });
+        let port_file = dir.path().join("port");
+        assert!(
+            eventually(Duration::from_secs(20), || port_file.exists()).await,
+            "the fake host process published its port"
+        );
+        let port = std::fs::read_to_string(&port_file)
+            .unwrap()
+            .trim()
+            .parse()
+            .unwrap();
+        Self {
+            dir,
+            pid,
+            port,
+            exited,
+        }
+    }
+
+    pub(crate) fn pid(&self) -> u32 {
+        self.pid
+    }
+
+    pub(crate) fn port(&self) -> u16 {
+        self.port
+    }
+
+    pub(crate) fn alive(&self) -> bool {
+        !self.exited.load(Ordering::SeqCst)
+    }
+
+    /// Lets the identity check accept this process as the configured binary
+    /// on its port.
+    pub(crate) fn vouch(&self) {
+        test_binaries::set(self.port, std::env::current_exe().unwrap());
+    }
+
+    pub(crate) fn set_unhealthy(&self) {
+        std::fs::write(self.dir.path().join("unhealthy"), "").unwrap();
+    }
+}
+
+impl Drop for FakeHostProcess {
+    fn drop(&mut self) {
+        if self.alive() {
+            // SAFETY: the pid is this fake's own child, not yet reaped.
+            unsafe { libc::kill(self.pid as libc::pid_t, libc::SIGKILL) };
+        }
+    }
+}
+
+/// Does nothing in an ordinary test run. Re-run by [`FakeHostProcess`] with
+/// its folder set, it serves a fake T3 until that folder is removed.
+#[test]
+fn fake_host_process() {
+    let Some(dir) = std::env::var_os(FAKE_HOST_DIR).map(PathBuf::from) else {
+        return;
+    };
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    runtime.block_on(async move {
+        let server = FakeServer::start().await;
+        let version = std::fs::read_to_string(dir.join("version")).unwrap();
+        server.set_version(version.trim());
+        std::fs::write(dir.join("port.tmp"), server.port().to_string()).unwrap();
+        std::fs::rename(dir.join("port.tmp"), dir.join("port")).unwrap();
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(120);
+        while dir.is_dir() && tokio::time::Instant::now() < deadline {
+            let unhealthy = dir.join("unhealthy").exists();
+            server.state.unhealthy.store(unhealthy, Ordering::SeqCst);
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    });
+}
 
 fn recorded_env(text: &str) -> HashMap<String, String> {
     text.lines()
@@ -139,4 +250,45 @@ fn liveness_of_absent_and_present_pids() {
     assert!(pid_alive(std::process::id()));
     assert!(!pid_alive(0));
     assert!(!pid_alive(u32::MAX));
+}
+
+#[test]
+fn another_users_process_is_not_alive() {
+    // launchd belongs to root: signal 0 answers EPERM.
+    assert!(!pid_alive(1));
+}
+
+#[tokio::test]
+async fn a_verified_sidecar_is_stopped() {
+    let host = FakeHostProcess::start("0.1.14").await;
+    host.vouch();
+    let fake = FakeT3::new();
+    let config = fake.config(host.port());
+    assert!(listens_on(host.pid(), host.port()).await);
+    assert!(stop_recorded(&config, host.pid()).await);
+    assert!(eventually(Duration::from_secs(5), || !host.alive()).await);
+}
+
+#[tokio::test]
+async fn a_process_running_another_binary_is_never_stopped() {
+    let host = FakeHostProcess::start("0.1.14").await;
+    let fake = FakeT3::new();
+    let config = fake.config(host.port());
+    assert!(!is_our_sidecar(&config, host.pid()).await);
+    assert!(!stop_recorded(&config, host.pid()).await);
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert!(host.alive());
+}
+
+#[tokio::test]
+async fn a_process_not_listening_on_the_port_is_never_stopped() {
+    let host = FakeHostProcess::start("0.1.14").await;
+    let other = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let other_port = other.local_addr().unwrap().port();
+    test_binaries::set(other_port, std::env::current_exe().unwrap());
+    let fake = FakeT3::new();
+    let config = fake.config(other_port);
+    assert!(!stop_recorded(&config, host.pid()).await);
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert!(host.alive());
 }

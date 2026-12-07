@@ -8,6 +8,10 @@
 //! connection. Commands are never retried here: a retry belongs to the caller,
 //! which reuses its saved command ids.
 //!
+//! Once the reader ends, every waiting call gets the reason it ended and every
+//! later call fails at once with [`RpcError::Transport`]; nothing waits out
+//! its call timeout on a dead connection.
+//!
 //! Errors name nothing from the connect URL; its query carries the ticket.
 
 use std::collections::HashMap;
@@ -71,7 +75,15 @@ impl Default for RpcTiming {
     }
 }
 
-type Pending = Arc<Mutex<HashMap<String, oneshot::Sender<Result<Value, RpcError>>>>>;
+/// The calls awaiting an `Exit`, and why the reader ended once it has. Both
+/// sit under one lock, so a call is either drained by the reader or refused.
+#[derive(Default)]
+struct Waiters {
+    open: HashMap<String, oneshot::Sender<Result<Value, RpcError>>>,
+    ended: Option<RpcError>,
+}
+
+type Pending = Arc<Mutex<Waiters>>;
 
 pub(crate) struct RpcConnection {
     outgoing: mpsc::UnboundedSender<Message>,
@@ -107,8 +119,11 @@ fn frame_message(frame: &ClientFrame) -> Message {
     Message::Text(frame.to_json().to_string().into())
 }
 
+/// Marks the connection ended and fails every waiting call with `error`.
 fn fail_all(pending: &Pending, error: RpcError) {
-    for (_, sender) in pending.lock().unwrap().drain() {
+    let mut waiters = pending.lock().unwrap();
+    waiters.ended = Some(error.clone());
+    for (_, sender) in waiters.open.drain() {
         let _ = sender.send(Err(error.clone()));
     }
 }
@@ -168,7 +183,7 @@ impl RpcConnection {
                 };
                 match ServerFrame::decode(&text) {
                     Some(ServerFrame::Exit { request_id, exit }) => {
-                        let waiter = reader_pending.lock().unwrap().remove(&request_id);
+                        let waiter = reader_pending.lock().unwrap().open.remove(&request_id);
                         if let Some(waiter) = waiter {
                             let _ = waiter.send(outcome(exit));
                         }
@@ -198,21 +213,27 @@ impl RpcConnection {
     pub(crate) async fn call(&self, tag: &str, payload: Value) -> Result<Value, RpcError> {
         let id = self.next_id.fetch_add(1, Ordering::Relaxed).to_string();
         let (sender, answer) = oneshot::channel();
-        self.pending.lock().unwrap().insert(id.clone(), sender);
+        {
+            let mut waiters = self.pending.lock().unwrap();
+            if waiters.ended.is_some() {
+                return Err(RpcError::Transport);
+            }
+            waiters.open.insert(id.clone(), sender);
+        }
         let request = ClientFrame::Request {
             id: id.clone(),
             tag: tag.to_owned(),
             payload,
         };
         if self.outgoing.send(frame_message(&request)).is_err() {
-            self.pending.lock().unwrap().remove(&id);
+            self.pending.lock().unwrap().open.remove(&id);
             return Err(RpcError::Transport);
         }
         match tokio::time::timeout(self.timing.call_timeout, answer).await {
             Ok(Ok(result)) => result,
             Ok(Err(_)) => Err(RpcError::Transport),
             Err(_) => {
-                self.pending.lock().unwrap().remove(&id);
+                self.pending.lock().unwrap().open.remove(&id);
                 let _ = self
                     .outgoing
                     .send(frame_message(&ClientFrame::Interrupt { request_id: id }));

@@ -19,6 +19,7 @@ fn chat_app() -> ChildWebviews {
             agent_chat_set_overlay,
             agent_chat_focus,
             agent_chat_close,
+            agent_chat_host_restart,
         ],
     )
 }
@@ -45,6 +46,7 @@ fn every_command() -> Vec<(&'static str, Value)> {
         ("agent_chat_set_overlay", json!({ "open": true })),
         ("agent_chat_focus", json!({ "runId": "run-1" })),
         ("agent_chat_close", json!({ "runId": "run-1" })),
+        ("agent_chat_host_restart", Value::Null),
     ]
 }
 
@@ -70,5 +72,13 @@ fn without_an_endpoint_the_main_page_sees_no_chat() {
         json!({ "runId": "run-1", "selection": 1 }),
     )
     .expect_err("no chat to select");
+    assert!(!error.contains(REFUSAL), "{error}");
+}
+
+#[test]
+fn without_a_supervised_host_retry_is_refused_plainly() {
+    let app = chat_app();
+    let error =
+        invoke(&app.main, "agent_chat_host_restart", Value::Null).expect_err("no host to restart");
     assert!(!error.contains(REFUSAL), "{error}");
 }

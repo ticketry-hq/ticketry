@@ -358,7 +358,7 @@
     "crumb": "T3 chat host · Phase 1 · LLD",
     "title": "A chat tab on a Conversation (development only)",
     "summary": "In a development desktop build opted in with TICKETRY_AGENT_CHAT=1, a Conversation whose run has a T3 thread shows T3's own chat page in a Chat tab. The sidecar and the thread are still made by hand and named in a development file. The page is shown only when it is signed in, its route is the selected tab's thread, and no Ticketry overlay is open.",
-    "status": "revision 1 · 2026-12-07"
+    "status": "revision 2 · 2026-12-07 · as built"
   },
   "scope": {
     "lede": "Phase 1 of docs/plans/2026-12-07-t3-chat-host-plan.md, section 6, with G3's open parts as its first exit tests (Q9, user's go-ahead recorded on the plan).",
@@ -369,7 +369,8 @@
       "Sign-in from /pair with a fresh one-time pairing token in the URL fragment",
       "Navigation policy, new-window handler, named data store",
       "Overlay hiding and focus restore; Studio chords from inside the chat through a native key monitor",
-      "Presentation-only chat tab kind, browser-development link, feature map, e2e suite, overhaul case 922, desktop harness case"
+      "Presentation-only chat tab kind, browser-development link, feature map, e2e suite, overhaul case 922, desktop harness case",
+      "Revision 2 (as built): review fixes C0–C7, the control.rs and views/guard_steps.rs splits, an in-app acceptance driver in place of WebDriver for chat, and the build policy in its own studio/scripts/agent-chat-build-policy.mjs"
     ],
     "boundaries": [
       "No sidecar supervision, launch or run records (Phase 2); the development file stands in",
@@ -832,7 +833,8 @@
         "No navigation to arbitrary URLs: the thread comes from the endpoint lookup, not the caller"
       ],
       "implementation": [
-        "Frames are logical CSS pixels in main's coordinates, like native_terminal_set_frame"
+        "Frames are logical CSS pixels in main's coordinates, like native_terminal_set_frame",
+        "Revision 2: each command checks the caller and then calls control.rs; commands.rs holds no Tauri view logic"
       ],
       "verification": [
         "Commands are generic over R: Runtime (no Wry-typed arguments), so mock-runtime tests invoke each one from a chat child and see it refused; a contract test also checks every agent_chat_* body starts with require_main_webview"
@@ -993,8 +995,8 @@
     },
     {
       "id": "dev-launch",
-      "path": "studio/scripts/desktop-dev-launch-plan.mjs",
-      "action": "modify",
+      "path": "studio/scripts/agent-chat-build-policy.mjs",
+      "action": "create",
       "layer": "scripts",
       "purpose": "TICKETRY_AGENT_CHAT=1 adds the agent-chat-dev feature to desktop:dev and to the acceptance build, and VITE_TICKETRY_AGENT_CHAT=1 for the page.",
       "symbols": [
@@ -1007,7 +1009,8 @@
         "No change when the variable is unset"
       ],
       "implementation": [
-        "Logs 'Agent chat: on' once"
+        "Logs 'Agent chat: on' once",
+        "Revision 2: the policy lives in its own module, agent-chat-build-policy.mjs, which desktop-dev-launch-plan.mjs and desktop-acceptance-build.mjs both import, as edition-build-policy.mjs already does for editions"
       ],
       "verification": [
         "desktop-dev.test.mjs and acceptance-build test cases for both settings"
@@ -1672,12 +1675,15 @@
         "Other harness cases keep WebDriver; they never build agent-chat-dev"
       ],
       "implementation": [
-        "Needs a running sidecar and two threads named in the dev file; skipped with a stated reason otherwise"
+        "Needs a running sidecar and two threads named in the dev file; skipped with a stated reason otherwise",
+        "Revision 2: npm script test:e2e:desktop:agent-chat. It shares the debug target directory (a separate one would need about 27 GiB); every WebDriver case rebuilds its own binary first",
+        "The report assertions are a pure function, agentChatReportFailures, unit-tested in desktop-agent-chat-acceptance.test.mjs"
       ],
       "verification": [],
       "dependencies": "",
       "tests": [
-        "bun run --cwd studio test:e2e:desktop -- agent-chat"
+        "bun run --cwd studio test:e2e:desktop:agent-chat",
+        "node --test studio/scripts/desktop-agent-chat-acceptance.test.mjs"
       ],
       "trace": [
         "AC-2",
@@ -1696,13 +1702,14 @@
         "run_agent_chat_acceptance"
       ],
       "responsibilities": [
-        "Drive main through eval (select tabs, open a modal), sample each chat view (hidden, URL via eval_with_callback, first responder via with_webview) on every switch cycle, post real NSEvents through [NSApp postEvent:] for ⌘→ ⌘← ⌘W ⌘K ⌘N, push drift into a chat page, write JSON and quit"
+        "Drive main through eval (select tabs, open a modal), sample each chat view (hidden, URL via eval_with_callback, first responder via with_webview) on every switch cycle, post real NSEvents through [NSApp postEvent:] for ⌘→ ⌘← ⌘W ⌘= and a plain a (revision 2: ⌘K and ⌘N are not Studio chords, and ⌘N makes T3 start a thread), push drift into a chat page, write JSON and quit"
       ],
       "nonResponsibilities": [
         "Never compiled into desktop:dev or release builds"
       ],
       "implementation": [
-        "Samples are taken mid-switch (every 16 ms for 400 ms after each select), not only after settling"
+        "Samples are taken mid-switch (every 16 ms for 400 ms after each select), not only after settling",
+        "Revision 2: scenarios in acceptance_scenarios.rs, AppKit access in acceptance_probe.rs; the driver drives the control layer directly rather than through main-page eval, so it measures the native views without depending on the frontend build"
       ],
       "verification": [
         "The .mjs asserts on its report"
@@ -1717,6 +1724,265 @@
         "AC-5",
         "AC-6",
         "AC-11"
+      ]
+    },
+    {
+      "id": "chat-control",
+      "action": "create",
+      "path": "studio/src-tauri/crates/app/ticketry-desktop/src/agent_chat/control.rs",
+      "layer": "app · desktop",
+      "purpose": "Revision 2: the Tauri half of every chat command, so commands.rs stays a thin gate layer.",
+      "symbols": [
+        "select",
+        "place",
+        "deselect",
+        "set_overlay",
+        "focus",
+        "close",
+        "reset_for_page_load",
+        "hide_returning_keyboard",
+        "frame_bounds"
+      ],
+      "responsibilities": [
+        "Creates, shows, hides and closes chat views while holding the registry lock, so a switch can never show another selection's page",
+        "Closes a view that finishes building after its caller timed out; a failed build removes only its own label",
+        "Returns the keyboard to the main page when a focused chat is hidden, and records which view to refocus"
+      ],
+      "nonResponsibilities": [
+        "No caller check: commands.rs gates every command on the main web view first"
+      ],
+      "implementation": [
+        "Split out of commands.rs during review (findings C1, C2, C3, C7) to keep both files under 300 lines",
+        "Off the main thread, show and hide only post a message, so calling them under a std Mutex cannot deadlock"
+      ],
+      "verification": [
+        "views_tests.rs: a failed build removes only its own view; a new selection drops the pending refocus"
+      ],
+      "dependencies": "Called by commands.rs, route_guard.rs and the acceptance driver.",
+      "tests": [
+        "cargo test -p ticketry-desktop --features agent-chat-dev --lib"
+      ],
+      "trace": [
+        "AC-3",
+        "AC-5"
+      ]
+    },
+    {
+      "id": "chat-guard-steps",
+      "action": "create",
+      "path": "studio/src-tauri/crates/app/ticketry-desktop/src/agent_chat/views/guard_steps.rs",
+      "layer": "app · desktop",
+      "purpose": "Revision 2: the guard's pure decisions (GuardStep, decide, settle_from_standing) moved out of views.rs, which had passed 400 lines.",
+      "symbols": [
+        "GuardStep",
+        "ChatViews::decide",
+        "ChatViews::settle_from_standing"
+      ],
+      "responsibilities": [
+        "Maps a route verdict and the time to one guard step and a tab state"
+      ],
+      "nonResponsibilities": [
+        "No Tauri calls"
+      ],
+      "implementation": [
+        "Moved verbatim; behaviour unchanged"
+      ],
+      "verification": [
+        "views_tests.rs guard cases"
+      ],
+      "dependencies": "Used by route_guard.rs.",
+      "tests": [
+        "cargo test -p ticketry-desktop --features agent-chat-dev --lib views"
+      ],
+      "trace": [
+        "AC-4"
+      ]
+    },
+    {
+      "id": "chat-channel",
+      "action": "create",
+      "path": "studio/src-tauri/crates/app/ticketry-desktop/src/agent_chat/channel_payloads.rs",
+      "layer": "app · desktop",
+      "purpose": "Revision 2 (review finding C4): in chat builds, Tauri channel payloads go straight to the page that owns the channel instead of through the shared fetch queue.",
+      "symbols": [
+        "deliver_to_owner",
+        "delivery_script"
+      ],
+      "responsibilities": [
+        "Evaluates Tauri's own runCallback({message, index}) shape in the owning web view: JSON as is, bytes as an ArrayBuffer"
+      ],
+      "nonResponsibilities": [
+        "Default builds are unchanged: the interceptor is registered only with agent-chat-dev"
+      ],
+      "implementation": [
+        "Tauri's plugin:__TAURI_CHANNEL__|fetch hands a queued payload to any caller that names its id, and ids are small integers, so a chat page could collect the main page's large payloads",
+        "Registered through Builder::channel_interceptor in desktop/run.rs, behind a cfg gate"
+      ],
+      "verification": [
+        "a_chat_page_cannot_collect_the_main_pages_channel_payloads: without the interceptor the chat collects 1 payload; with it, 0"
+      ],
+      "dependencies": "Registered in desktop/run.rs.",
+      "tests": [
+        "cargo test -p ticketry-desktop --features agent-chat-dev --lib channel_payloads"
+      ],
+      "trace": [
+        "AC-8"
+      ]
+    },
+    {
+      "id": "doc-scheme",
+      "action": "modify",
+      "path": "studio/src-tauri/crates/app/ticketry-desktop/src/desktop/document_protocol.rs",
+      "layer": "app · desktop",
+      "purpose": "Revision 2 (review finding C5): the ticketrydoc scheme answers only the main page.",
+      "symbols": [
+        "serves_webview"
+      ],
+      "responsibilities": [
+        "Responds not_found to any other web view label"
+      ],
+      "nonResponsibilities": [
+        "No change to what the main page can load"
+      ],
+      "implementation": [
+        "Only the main page builds ticketrydoc URLs (studio/src/runtime/documentAssetUrl.ts)"
+      ],
+      "verification": [
+        "only_the_main_page_is_served"
+      ],
+      "dependencies": "Uses MAIN_WEBVIEW_LABEL.",
+      "tests": [
+        "cargo test -p ticketry-desktop --lib document_protocol"
+      ],
+      "trace": [
+        "AC-8"
+      ]
+    },
+    {
+      "id": "run-hooks",
+      "action": "modify",
+      "path": "studio/src-tauri/crates/app/ticketry-desktop/src/desktop/run.rs",
+      "layer": "app · desktop",
+      "purpose": "Revision 2: the channel interceptor, a registry reset when the main page starts loading (review finding C0), and the acceptance driver hook.",
+      "symbols": [
+        "reset_agent_chat_for_page_load",
+        "run_agent_chat_acceptance_if_requested"
+      ],
+      "responsibilities": [
+        "A main-page reload closes every chat view and forgets the selection, counter and overlay"
+      ],
+      "nonResponsibilities": [
+        "No chat code in default builds: unavailable.rs supplies a no-op reset"
+      ],
+      "implementation": [
+        "Labels are never reused across a reset, so a view still closing cannot collide with a new one"
+      ],
+      "verification": [
+        "a_page_reload_starts_the_registry_over"
+      ],
+      "dependencies": "Calls agent_chat.",
+      "tests": [
+        "cargo check -p ticketry --features agent-chat-dev"
+      ],
+      "trace": [
+        "AC-1"
+      ]
+    },
+    {
+      "id": "acceptance-scenarios",
+      "action": "create",
+      "path": "studio/src-tauri/crates/app/ticketry-desktop/src/agent_chat/acceptance_scenarios.rs",
+      "layer": "app · desktop (acceptance only)",
+      "purpose": "Revision 2: the measured scenarios the in-app driver runs: switching, overlay, chords, drift and window.open.",
+      "symbols": [
+        "switching",
+        "overlay",
+        "chords",
+        "drift",
+        "new_window"
+      ],
+      "responsibilities": [
+        "Samples AppKit's hidden flag every 16 ms and records any wrong or off-thread page on screen",
+        "Posts real key events and records the chords the monitor reports"
+      ],
+      "nonResponsibilities": [
+        "No WebDriver: tauri-plugin-wdio-webdriver cannot reach a window with a second web view"
+      ],
+      "implementation": [
+        "Chord keys are ⌘→, ⌘← and ⌘W (reported to Studio), and ⌘= and a plain a (passed to the page). The plan named ⌘K and ⌘N, but neither is a Studio chord, and ⌘N makes T3 start a thread"
+      ],
+      "verification": [
+        "studio/scripts/desktop-agent-chat-acceptance.test.mjs checks the report assertions"
+      ],
+      "dependencies": "Built with desktop-acceptance and agent-chat-dev.",
+      "tests": [
+        "bun run --cwd studio test:e2e:desktop:agent-chat"
+      ],
+      "trace": [
+        "AC-3",
+        "AC-5",
+        "AC-6",
+        "AC-9"
+      ]
+    },
+    {
+      "id": "acceptance-probe",
+      "action": "create",
+      "path": "studio/src-tauri/crates/app/ticketry-desktop/src/agent_chat/acceptance_probe.rs",
+      "layer": "app · desktop (acceptance only)",
+      "purpose": "Revision 2: AppKit reads and key posting for the driver, backed by native/agent_chat_acceptance_probe.m.",
+      "symbols": [
+        "is_hidden",
+        "press",
+        "page_path"
+      ],
+      "responsibilities": [
+        "Reads whether a native view is hidden, on the main thread; posts NSEvent keyDowns at the end of the queue"
+      ],
+      "nonResponsibilities": [
+        "Compiled only with desktop-acceptance"
+      ],
+      "implementation": [
+        "build.rs compiles the Objective-C probe when CARGO_FEATURE_DESKTOP_ACCEPTANCE is set"
+      ],
+      "verification": [
+        "Exercised by the driver run"
+      ],
+      "dependencies": "Used by acceptance_scenarios.rs.",
+      "tests": [
+        "cargo check -p ticketry-desktop --features agent-chat-dev,desktop-acceptance"
+      ],
+      "trace": [
+        "AC-5"
+      ]
+    },
+    {
+      "id": "macos14",
+      "action": "modify",
+      "path": "studio/src-tauri/crates/app/ticketry-desktop/src/agent_chat/state.rs",
+      "layer": "app · desktop",
+      "purpose": "Revision 2 (review finding C6): below macOS 14 the development endpoint is ignored, because WKWebsiteDataStore(forIdentifier:) does not exist there.",
+      "symbols": [
+        "admit_endpoint"
+      ],
+      "responsibilities": [
+        "Logs one line and turns chat off"
+      ],
+      "nonResponsibilities": [
+        "No fallback to the default data store: that would share cookies with the main page"
+      ],
+      "implementation": [
+        "libghostty_chat_key_monitor.m exports muxed_chat_data_store_supported(), which uses @available(macOS 14.0, *)"
+      ],
+      "verification": [
+        "without_a_separate_data_store_chat_is_off"
+      ],
+      "dependencies": "Read by from_environment.",
+      "tests": [
+        "cargo test -p ticketry-desktop --features agent-chat-dev --lib state"
+      ],
+      "trace": [
+        "AC-7"
       ]
     },
     {
@@ -1800,6 +2066,11 @@
       "title": "Feature map, e2e, harness",
       "detail": "agent-chat.md, agent-chat.spec.ts, desktop-agent-chat-acceptance.mjs.",
       "gate": "test:e2e:feature agent-chat; drift check; desktop harness"
+    },
+    {
+      "title": "Review fixes and measured acceptance (revision 2)",
+      "detail": "Apply the eight confirmed review findings (C0–C7), each with a regression test; build the acceptance app with TICKETRY_AGENT_CHAT=1 and assert on the driver's report.",
+      "gate": "bun run --cwd studio test:e2e:desktop:agent-chat"
     },
     {
       "title": "Review",

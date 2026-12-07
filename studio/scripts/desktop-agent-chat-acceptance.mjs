@@ -3,9 +3,9 @@
  *
  * WebDriver cannot reach a window that holds a second web view
  * (tauri-plugin-wdio-webdriver finds its target through webview_windows()), so
- * this case builds the acceptance app with TICKETRY_AGENT_CHAT=1 into its own
- * Cargo target directory — the WebDriver cases' binary never gets chat — then
- * launches it with TICKETRY_AGENT_CHAT_ACCEPTANCE=<report>. The in-app driver
+ * this case builds the acceptance app with TICKETRY_AGENT_CHAT=1 and launches it
+ * with TICKETRY_AGENT_CHAT_ACCEPTANCE=<report>. It shares the debug target
+ * directory; the WebDriver cases rebuild their own binary before they run. The in-app driver
  * (agent_chat/acceptance_driver.rs) drives two chats, measures what AppKit
  * shows, writes the report and quits; this script asserts on the report.
  *
@@ -20,9 +20,8 @@ import process from "node:process";
 import { fileURLToPath } from "node:url";
 
 import { buildDesktopAcceptance } from "./desktop-acceptance-build.mjs";
+import { defaultDesktopBinary } from "./desktop-webdriver-session.mjs";
 
-const studioRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const targetDirectory = path.join(studioRoot, "src-tauri", "target", "agent-chat-acceptance");
 const RUN_LIMIT_MS = 240_000;
 
 const EXPECTED_CHORDS = {
@@ -98,12 +97,12 @@ async function main() {
     console.log("SKIPPED agent-chat desktop acceptance: set TICKETRY_AGENT_CHAT_DEV to a development file naming two runs on a running T3 sidecar.");
     return;
   }
-  const environment = { ...process.env, TICKETRY_AGENT_CHAT: "1", CARGO_TARGET_DIR: targetDirectory };
+  const environment = { ...process.env, TICKETRY_AGENT_CHAT: "1" };
   if (process.env.TICKETRY_DESKTOP_ACCEPTANCE_SKIP_BUILD !== "1") await buildDesktopAcceptance({ environment });
   const root = mkdtempSync(path.join(os.tmpdir(), "ticketry-agent-chat-"));
   const reportPath = path.join(root, "report.json");
   try {
-    const code = await runOnce(path.join(targetDirectory, "debug", "ticketry"), {
+    const code = await runOnce(defaultDesktopBinary({ environment }), {
       ...environment,
       MUXED_DATA_DIR: path.join(root, "data"),
       MUXED_FORCE_SQLITE: "true",

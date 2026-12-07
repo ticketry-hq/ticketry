@@ -15,8 +15,13 @@ import { TEMP_TASK_ID } from "../../agents/types";
 import {
   launchFailureMessage,
   launchInstantConversation,
+  resolveRunHost,
+  type RunHost,
   type TerminalProvider,
 } from "../../agents/terminal";
+import { chatAvailable } from "../../agent-chat";
+import { openConversationComposer } from "../../conversations/composer/conversationComposerStore";
+import { readDefaultHost } from "../../settings";
 import { useStudioStore } from "../../projects";
 import { useClientStore } from "../../../state/clientStore";
 import { getWorkItemSnapshot } from "../../work-items";
@@ -89,60 +94,94 @@ export function startPlanFlow(): void {
   beginTerminalCreate(req, studioPlanFlow());
 }
 
+/** Tells the person a Conversation did not start, with the reason. */
+export function notifyConversationLaunchFailure(message: string): void {
+  useModalStore.getState().notifyUser({
+    id: `conversation-launch:${crypto.randomUUID()}`,
+    severity: "error",
+    title: "Conversation did not start",
+    message,
+    acknowledgementLabel: "Close",
+  });
+}
+
 function launchSelectedConversation(
   projectId: string,
   moduleId: string,
   options: InstantConversationOptions,
 ): void {
-  void launchInstantConversation({ projectId, moduleId, ...options }).catch((error) => {
-    const message = launchFailureMessage(error);
-    useModalStore.getState().notifyUser({
-      id: `conversation-launch:${crypto.randomUUID()}`,
-      severity: "error",
-      title: "Conversation did not start",
-      message,
-      acknowledgementLabel: "Close",
-    });
+  void launchInstantConversation({
+    projectId,
+    moduleId,
+    provider: options.provider,
+    prompt: options.prompt,
+  }).catch((error) => {
+    notifyConversationLaunchFailure(launchFailureMessage(error));
   });
 }
 
 export interface InstantConversationOptions {
   provider?: TerminalProvider;
   prompt?: string;
+  /** The host already resolved by the caller; omitted, the saved default decides. */
+  host?: RunHost;
 }
 
 /**
- * Launch an Instant conversation. With no options it uses the configured
- * global default and the user types in its terminal; the inline composer
- * passes its chosen provider and first message.
+ * Runs `launch` for the selected module once it has a folder: at once, or
+ * after the module-folder gate saves one. Returns false when no project or
+ * module is selected, so nothing can launch.
  */
-export function startInstantChangeFlow(
-  options: InstantConversationOptions = {},
-): void {
+export function withSelectedModuleFolder(
+  launch: (projectId: string, moduleId: string) => void,
+): boolean {
   const tasks = {
     ...useStudioStore.getState(),
     ...useClientStore.getState(),
   };
   const { selectedProjectId, selectedModuleId } = tasks;
-  if (!selectedProjectId || !selectedModuleId) return;
-  const folder = getModuleFolder(selectedModuleId);
-
-  if (!folder) {
+  if (!selectedProjectId || !selectedModuleId) return false;
+  if (!getModuleFolder(selectedModuleId)) {
     useModalStore.getState().pushModal({
       type: "module-folder",
       payload: {
         moduleId: selectedModuleId,
-        onSaved: () => launchSelectedConversation(
-          selectedProjectId,
-          selectedModuleId,
-          options,
-        ),
+        onSaved: () => launch(selectedProjectId, selectedModuleId),
       },
+    });
+    return true;
+  }
+  launch(selectedProjectId, selectedModuleId);
+  return true;
+}
+
+function startTerminalConversation(options: InstantConversationOptions): void {
+  withSelectedModuleFolder((projectId, moduleId) =>
+    launchSelectedConversation(projectId, moduleId, options)
+  );
+}
+
+/**
+ * Launch an Instant conversation. With no options it uses the configured
+ * global default and the user types in its terminal; the inline composer
+ * passes its chosen provider and first message. A chat needs a first message,
+ * so an entry with no prompt whose saved default host is Chat opens the
+ * composer preset to Chat instead of launching.
+ */
+export function startInstantChangeFlow(
+  options: InstantConversationOptions = {},
+): void {
+  if (!options.prompt && !options.host && chatAvailable()) {
+    void readDefaultHost().then((defaultHost) => {
+      if (resolveRunHost(null, defaultHost, true) === "t3_thread") {
+        openConversationComposer({ host: "t3_thread" });
+        return;
+      }
+      startTerminalConversation(options);
     });
     return;
   }
-
-  launchSelectedConversation(selectedProjectId, selectedModuleId, options);
+  startTerminalConversation(options);
 }
 
 function selectedTaskLaunchContext(): {

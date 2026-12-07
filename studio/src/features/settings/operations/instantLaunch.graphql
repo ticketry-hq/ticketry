@@ -21,3 +21,22 @@ mutation UpdateInstantLaunchSetting(
     updated_at
   }
 }
+
+# A separate document, not an optional variable: the server reads a declared
+# but unsupplied variable as null, and refuses a null host.
+mutation UpdateInstantLaunchDefaultHost(
+  $initialPrompt: String!
+  $autoClose: Boolean!
+  $defaultHost: String!
+) {
+  update_instant_launch_setting(
+    initial_prompt: $initialPrompt
+    auto_close: $autoClose
+    default_host: $defaultHost
+  ) {
+    scope
+    key
+    value
+    updated_at
+  }
+}

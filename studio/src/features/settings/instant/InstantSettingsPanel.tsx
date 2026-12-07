@@ -3,6 +3,8 @@ import { executeDeclaredMutation } from "../../../shared/apollo/declaredMutation
 import { DescriptorEditor } from "../../../shared/editorLifecycle";
 import { SETTINGS_SECTION_HEADING_CLASS } from "../../../shared/ui/SettingsPrimitives";
 import { DEFAULT_INSTANT_LAUNCH_SETTINGS } from "../instantLaunchSettings";
+import { DefaultHostControl } from "./DefaultHostControl";
+import { enqueueInstantLaunchSave } from "./instantLaunchSaveQueue";
 import { useInstantLaunchSettingQuery } from "./instantLaunchSettingQuery";
 import { instantLaunchSettingUpdate } from "./instantLaunchSettingUpdate";
 import { starterPromptEditor, type StarterPromptDraft } from "./starterPromptEditor";
@@ -44,13 +46,22 @@ export function InstantSettingsPanel({
         mode="commit"
         focusFirstField={focusPrompt}
         save={async (draft) => {
-          // Auto-close has no control; the stored value passes through unchanged.
-          const persisted = await executeDeclaredMutation(instantLaunchSettingUpdate, {
-            initialPrompt: draft.initialPrompt,
-            autoClose: saved?.autoClose ?? false,
-          });
+          // Auto-close has no control; the stored value passes through
+          // unchanged. The host is left out, so the server keeps its own.
+          const persisted = await enqueueInstantLaunchSave(() =>
+            executeDeclaredMutation(instantLaunchSettingUpdate, {
+              initialPrompt: draft.initialPrompt,
+              autoClose: saved?.autoClose ?? false,
+            })
+          );
           return { initialPrompt: persisted.initialPrompt };
         }}
+      />
+      <DefaultHostControl
+        saved={setting.data?.defaultHost}
+        loading={setting.loading}
+        loadError={setting.error}
+        onRetryLoad={setting.retry}
       />
     </div>
   );

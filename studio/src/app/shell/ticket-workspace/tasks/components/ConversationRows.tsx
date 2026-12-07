@@ -15,7 +15,11 @@ import type { DragSourceProps } from "../../../../../shared/dragDrop/useAxisDrag
 import { instantRunPlanningRowId } from "../internal/instantRunTicketNavigation";
 import { PlanningRowView } from "./PlanningRowView";
 import { ClaudeStartupAttentionAction } from "../../../../../features/agents/lifecycle";
-import { endedChatState, OutsideActivityMark } from "../../../../../features/agent-chat";
+import {
+  EndChatControl,
+  endedChatState,
+  OutsideActivityMark,
+} from "../../../../../features/agent-chat";
 
 // The backend's name for a conversation whose title has not been generated.
 const FALLBACK_TITLE = "Untitled instant chat";
@@ -99,6 +103,9 @@ export function InstantRunPlanningRow({
       trailing={
         <>
           <ClaudeStartupAttentionAction runId={row.runId} />
+          {row.hosted && !row.ended && isSelected ? (
+            <EndChatControl runId={row.runId} title={row.name} />
+          ) : null}
           {row.outsideActivityAt ? <OutsideActivityMark /> : null}
           {row.ended ? (
             <span

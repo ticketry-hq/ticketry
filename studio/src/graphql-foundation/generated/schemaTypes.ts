@@ -1158,6 +1158,7 @@ export type MutationUpdate_Global_Mcp_Setup_SettingArgs = {
 
 export type MutationUpdate_Instant_Launch_SettingArgs = {
   auto_close: Scalars['Boolean']['input'];
+  default_host?: InputMaybe<Scalars['String']['input']>;
   initial_prompt: Scalars['String']['input'];
 };
 

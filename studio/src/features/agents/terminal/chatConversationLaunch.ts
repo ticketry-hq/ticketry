@@ -26,11 +26,18 @@ const HOST_NOT_RUNNING: ChatLaunchRefusal = {
 };
 
 /**
- * Which host a new Conversation runs on: the explicit choice, else the
- * terminal. (The launch setting's default host arrives with Settings.)
+ * Which host a new Conversation runs on: the composer's choice, else the
+ * saved default host, else a terminal. A build without chat always runs in a
+ * terminal and ignores both. Nothing here falls back from Chat to a
+ * terminal: a Chat that cannot start is refused, visibly.
  */
-export function resolveRunHost(choice?: RunHost | null): RunHost {
-  return choice ?? "terminal";
+export function resolveRunHost(
+  choice: RunHost | null | undefined,
+  defaultHost: RunHost | null | undefined,
+  chatOffered: boolean,
+): RunHost {
+  if (!chatOffered) return "terminal";
+  return choice ?? defaultHost ?? "terminal";
 }
 
 /**

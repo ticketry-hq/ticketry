@@ -97,6 +97,7 @@ export function useDerivedStoriesTree() {
           moduleId: selectedModuleId,
           name: ticket.title,
           startedAt: ticket.startedAt,
+          hosted: ticket.host === "t3_thread",
           ended: ticket.endedAt !== null,
           endKind: ticket.endKind,
           outsideActivityAt: ticket.outsideActivityAt,

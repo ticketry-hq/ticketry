@@ -767,7 +767,7 @@ type Mutation {
 	remove_state_from_issue_type_workflow(issue_type_id: String!, state_id: String!, workflow_revision: Int!): Boolean!
 	upsert_issue_type_launch_binding(issue_type_id: String!, state_id: String!, workflow_revision: Int!, prompt: String, required_skills: [String!], stage_skills: [String!], pipeline: Json, profile: String, model_id: String, reasoning_id: String, auto_start: Boolean, subtree_run_enabled: Boolean): WorktrackerLaunchbinding!
 	update_global_mcp_setup_setting(decision: String!): KeybindingSetting!
-	update_instant_launch_setting(initial_prompt: String!, auto_close: Boolean!): KeybindingSetting!
+	update_instant_launch_setting(initial_prompt: String!, auto_close: Boolean!, default_host: String): KeybindingSetting!
 	update_keybinding_setting(value: Json!): KeybindingSetting!
 	update_provider_catalog(activated_providers: [String!]!, codex_profiles: [String!]!, default_provider: String, default_profile: String, default_model: String, default_reasoning: String): ProviderCatalog!
 	retry_automation_attempt(attempt_id: String!): AutomationAttemptProjection!

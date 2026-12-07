@@ -10,15 +10,17 @@ import {
 /**
  * The saved instant launch setting, watched in Apollo. `data` is `undefined`
  * until the read lands; the update declaration writes its authoritative
- * response back into this read.
+ * response back into this read. `retry` reads it again after a failure.
  */
 export function useInstantLaunchSettingQuery(): {
   data: InstantLaunchSettings | undefined;
   loading: boolean;
   error: unknown;
+  retry: () => void;
 } {
   const query = useQuery(LoadInstantLaunchSettingDocument, {
     client: studioApolloClient(),
+    notifyOnNetworkStatusChange: true,
   });
   const data = useMemo(
     () => query.data
@@ -26,5 +28,18 @@ export function useInstantLaunchSettingQuery(): {
       : undefined,
     [query.data],
   );
-  return { data, loading: query.loading, error: query.error };
+  const { refetch } = query;
+  const retry = useMemo(
+    () => () => {
+      void refetch().catch(() => undefined);
+    },
+    [refetch],
+  );
+  return { data, loading: query.loading, error: query.error, retry };
+}
+
+/** The saved setting as the cache holds it now, or `undefined` before the read. */
+export function cachedInstantLaunchSettings(): InstantLaunchSettings | undefined {
+  const cached = studioApolloClient().readQuery({ query: LoadInstantLaunchSettingDocument });
+  return cached ? decodeInstantLaunchSettings(cached.instant_launch_setting?.value) : undefined;
 }

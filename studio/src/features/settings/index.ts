@@ -16,6 +16,9 @@ export {
 } from "./queries";
 export { useSettingsStore } from "./store";
 export { InstantSettingsPanel } from "./instant/InstantSettingsPanel";
+export { useInstantLaunchSettingQuery } from "./instant/instantLaunchSettingQuery";
+export { readDefaultHost } from "./instant/defaultHostRead";
+export type { DefaultHost } from "./instantLaunchSettings";
 export { ConversationConfigurationPanel } from "./instant/ConversationConfigurationPanel";
 export {
   LoadKeybindingSettingDocument,

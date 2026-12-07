@@ -2,7 +2,7 @@ import { useStudioStore, setModuleTabHidden } from "../../projects";
 import { getEffectiveModuleTabsSnapshot, getModulePresentationsSnapshot, hiddenModuleIds } from "../../module-tabs";
 import { prepareExplicitStoryReveal, getStorySprintFilterGeneration } from "../../work-items";
 import { isChatHostedRun, readAgentRun } from "../status";
-import { scratchBucketId } from "../terminal";
+import { endChatConversation, scratchBucketId } from "../terminal";
 import {
   bucketFor,
   foregroundKey,
@@ -106,6 +106,21 @@ function focusChatRun(runId: string, moduleId: string): boolean {
   workspace.selectTask(TEMP_TASK_ID);
   workspace.setEditViewZone("active-tab-body");
   workspace.setEditViewBodyEngaged(true);
+  return true;
+}
+
+/**
+ * Ends a run by its host. A chat run ends through `update_agent_run{end}`
+ * (its turn stops, the chat stays readable) and the lists are read again. A
+ * terminal run is ended by closing its terminal, so this declines it. The
+ * caller may name the host when the run is not in the status holding.
+ */
+export async function endAgentRun(
+  runId: string,
+  host: string | undefined = readAgentRun(runId)?.host,
+): Promise<boolean> {
+  if (!isChatHostedRun({ host })) return false;
+  await endChatConversation(runId);
   return true;
 }
 

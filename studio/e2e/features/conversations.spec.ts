@@ -2,6 +2,8 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { featureSuite } from "./featureSuite";
+import { graphql } from "../support";
+import { LoadInstantLaunchSettingDocument, UpdateInstantLaunchDefaultHostDocument } from "../../src/features/settings/generated/instantLaunch.documents";
 import { completedConversations, conversationRows, createConversationModule, fixtureConversation, observeConversationLaunch, releaseConversation, removeConversationModule } from "../conversation-support";
 
 featureSuite("conversations", { isolation: "case" }, () => {
@@ -106,6 +108,52 @@ featureSuite("conversations", { isolation: "case" }, () => {
     await expect(input).toHaveValue("");
     await input.press("Escape");
     await releaseConversation(runId);
+  });
+
+  test("refuses a chat when the chat host is not running and starts a terminal instead", { tag: "@case-conversation-composer-chat-refused" }, async ({ page, request }) => {
+    // The browser never runs a chat host, so it reports Off: Chat stays
+    // choosable, says why it cannot start, and offers a terminal.
+    const chatCreates: string[] = [];
+    page.on("request", (sent) => {
+      if (sent.url().endsWith("/graphql") && sent.postDataJSON()?.operationName === "CreateAgentRun") chatCreates.push(sent.url());
+    });
+    await page.keyboard.press("Meta+Shift+i");
+    const input = page.getByRole("textbox", { name: "First message for the new conversation" });
+    const hosts = page.getByRole("radiogroup", { name: "Where the conversation runs" });
+    await expect(hosts.getByRole("radio", { name: "Default (Terminal)" })).toHaveAttribute("aria-checked", "true");
+    await hosts.getByRole("radio", { name: "Chat", exact: true }).click();
+    await expect(page.getByText("Chat host is not running", { exact: true })).toBeVisible();
+    await input.fill("Chat refusal prompt");
+    await page.getByRole("button", { name: "Start", exact: true }).click();
+    const refusal = page.getByRole("alert").filter({ hasText: "Chat host is not running" });
+    await expect(refusal).toBeFocused();
+    await expect(input).toHaveValue("Chat refusal prompt");
+    expect(await conversationRows(request, context.project.id, context.module.id)).toEqual([]);
+    const { runId, variables } = await observeConversationLaunch(page, () => refusal.getByRole("button", { name: "Start in a terminal instead" }).click());
+    expect(variables).toMatchObject({ kind: "instant", prompt: "Chat refusal prompt" });
+    await expect(input).toHaveCount(0);
+    expect(chatCreates).toEqual([]);
+    await expect.poll(() => conversationRows(request, context.project.id, context.module.id)).toEqual(expect.arrayContaining([expect.objectContaining({ agent_run_id: runId })]));
+    await releaseConversation(runId);
+  });
+
+  test("opens the composer on Chat when the default host is Chat and no prompt was given", { tag: "@case-conversation-chat-default" }, async ({ page, request }) => {
+    const saved = (await graphql(request, LoadInstantLaunchSettingDocument, {})).instant_launch_setting?.value as { initial_prompt?: string; auto_close?: boolean } | null;
+    const restore = { initialPrompt: saved?.initial_prompt ?? "", autoClose: saved?.auto_close ?? false };
+    await graphql(request, UpdateInstantLaunchDefaultHostDocument, { ...restore, defaultHost: "t3_thread" });
+    try {
+      await page.reload();
+      await page.getByRole("tab", { name: context.module.name, exact: true }).click();
+      await page.getByRole("treeitem", { name: /^New conversation/ }).click();
+      const hosts = page.getByRole("radiogroup", { name: "Where the conversation runs" });
+      await expect(hosts.getByRole("radio", { name: "Chat", exact: true })).toHaveAttribute("aria-checked", "true");
+      await expect(hosts.getByRole("radio", { name: "Default (Chat)" })).toBeVisible();
+      await expect(page.getByRole("textbox", { name: "First message for the new conversation" })).toBeFocused();
+      expect(await conversationRows(request, context.project.id, context.module.id)).toEqual([]);
+      await page.keyboard.press("Escape");
+    } finally {
+      await graphql(request, UpdateInstantLaunchDefaultHostDocument, { ...restore, defaultHost: "terminal" });
+    }
   });
 
   test("recovers a failed conversation launch without inventing a successful run", { tag: "@case-conversation-launch-recovery" }, async ({ page, request }) => {

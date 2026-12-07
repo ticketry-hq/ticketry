@@ -1,12 +1,18 @@
 import { createApolloStore } from "../../../shared/apollo/localState";
 import { useClientStore } from "../../../state/clientStore";
+import type { RunHost } from "../../agents/terminal";
 import { CONVERSATIONS_SECTION_ID } from "../../work-items";
 
 interface ConversationComposerState {
   open: boolean;
   /** Kept across close so an accidental Escape never loses a typed prompt. */
   draft: string;
-  openComposer: () => void;
+  /**
+   * The host the composer opens with, for an entry that resolved Chat before
+   * any prompt existed. `null` opens on Default. Never remembered past close.
+   */
+  presetHost: RunHost | null;
+  openComposer: (presetHost?: RunHost | null) => void;
   closeComposer: () => void;
   setDraft: (draft: string) => void;
 }
@@ -17,17 +23,18 @@ export const useConversationComposerStore = createApolloStore<ConversationCompos
   (set) => ({
     open: false,
     draft: "",
-    openComposer: () => set({ open: true }),
-    closeComposer: () => set({ open: false }),
+    presetHost: null,
+    openComposer: (presetHost = null) => set({ open: true, presetHost }),
+    closeComposer: () => set({ open: false, presetHost: null }),
     setDraft: (draft) => set({ draft }),
   }),
 );
 
 /** Open the composer, expanding a collapsed Conversations section to show it. */
-export function openConversationComposer(): void {
+export function openConversationComposer(options: { host?: RunHost } = {}): void {
   const ui = useClientStore.getState();
   if (ui.collapsedStateIds.has(CONVERSATIONS_SECTION_ID)) {
     ui.toggleStateCollapsed(CONVERSATIONS_SECTION_ID);
   }
-  useConversationComposerStore.getState().openComposer();
+  useConversationComposerStore.getState().openComposer(options.host ?? null);
 }

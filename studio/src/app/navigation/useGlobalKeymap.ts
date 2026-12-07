@@ -45,7 +45,9 @@ function isConversationRenameActivation(event: KeyboardEvent): boolean {
   return !hasModifier(event) &&
     (event.key === "Enter" || event.key === " ") &&
     event.target instanceof HTMLElement &&
-    event.target.closest("button[data-conversation-rename]") !== null;
+    // Rename and End are buttons on the selected Conversations row: their own
+    // Enter and Space activate them, not the row.
+    event.target.closest("button[data-conversation-rename], button[data-conversation-end]") !== null;
 }
 
 function isChangesEntryActivation(event: KeyboardEvent): boolean {

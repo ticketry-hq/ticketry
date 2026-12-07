@@ -6,7 +6,7 @@ import {
   getProviderCatalog,
   graphql,
 } from "../support";
-import { LoadInstantLaunchSettingDocument } from "../../src/features/settings/generated/instantLaunch.documents";
+import { LoadInstantLaunchSettingDocument, UpdateInstantLaunchDefaultHostDocument } from "../../src/features/settings/generated/instantLaunch.documents";
 import {
   LoadGlobalMcpSetupSettingDocument,
   UpdateGlobalMcpSetupSettingDocument,
@@ -703,6 +703,51 @@ featureSuite("settings", { isolation: "case" }, () => {
     const stored = (await graphql(request, LoadInstantLaunchSettingDocument, {}))
       .instant_launch_setting?.value as { initial_prompt?: string } | null;
     expect(stored?.initial_prompt).toBe(retried);
+  });
+
+  test("saves the default host, restores it after a failed save and keeps it after reload", { tag: "@case-settings-conversation-default-host" }, async ({
+    page,
+    request,
+  }) => {
+    const stored = async () => (await graphql(request, LoadInstantLaunchSettingDocument, {}))
+      .instant_launch_setting?.value as { initial_prompt?: string; auto_close?: boolean; default_host?: string } | null;
+    const before = await stored();
+    const restore = { initialPrompt: before?.initial_prompt ?? "", autoClose: before?.auto_close ?? false };
+    const openDefaultHost = async () => {
+      const dialog = await openSettings(page);
+      await dialog.getByRole("tab", { name: "Conversations" }).click();
+      const hosts = dialog.getByRole("radiogroup", { name: "Default host" });
+      await expect(hosts.getByRole("radio", { name: "Terminal" })).toBeEnabled();
+      return { dialog, hosts };
+    };
+    try {
+      await openModule(page, names.module);
+      let { dialog, hosts } = await openDefaultHost();
+      await expect(hosts.getByRole("radio", { name: "Terminal" })).toHaveAttribute("aria-checked", "true");
+      // The browser runs no chat host; Chat stays choosable with a note.
+      await expect(dialog.getByText(/Chat host is not running\./)).toBeVisible();
+
+      const releaseSave = await failGraphqlOperation(page, "UpdateInstantLaunchDefaultHost");
+      await hosts.getByRole("radio", { name: "Chat" }).click();
+      await expect(dialog.getByText(/The default host was not saved, so it is still Terminal\./)).toBeVisible();
+      await expect(hosts.getByRole("radio", { name: "Terminal" })).toHaveAttribute("aria-checked", "true");
+      await releaseSave();
+      await dialog.getByRole("button", { name: "Retry", exact: true }).click();
+      await expect(hosts.getByRole("radio", { name: "Chat" })).toHaveAttribute("aria-checked", "true");
+      await expect.poll(async () => (await stored())?.default_host).toBe("t3_thread");
+      expect((await stored())?.initial_prompt ?? "").toBe(restore.initialPrompt);
+
+      await page.reload();
+      ({ dialog, hosts } = await openDefaultHost());
+      await expect(hosts.getByRole("radio", { name: "Chat" })).toHaveAttribute("aria-checked", "true");
+      await hosts.getByRole("radio", { name: "Chat" }).focus();
+      await page.keyboard.press("ArrowLeft");
+      await expect(hosts.getByRole("radio", { name: "Terminal" })).toHaveAttribute("aria-checked", "true");
+      await expect(hosts.getByRole("radio", { name: "Terminal" })).toBeFocused();
+      await expect.poll(async () => (await stored())?.default_host).toBe("terminal");
+    } finally {
+      await graphql(request, UpdateInstantLaunchDefaultHostDocument, { ...restore, defaultHost: "terminal" });
+    }
   });
 
   test("edits the starter prompt from the Conversations section header", { tag: "@case-settings-conversation-header-entry" }, async ({

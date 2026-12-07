@@ -39,9 +39,24 @@ function hostedRow(agentRunId: string, title: string, ended: boolean) {
 // list, and answers the acknowledge patch itself, counting the calls.
 async function serveHostedChats(page: Page, moduleId: string) {
   const acknowledged: string[] = [];
+  const ends: string[] = [];
   let outsideActivity = true;
+  // The first End is refused, as a database error would be; the next ends the live chat.
+  let refuseEnd = true;
+  let liveEnded = false;
   const handler = async (route: Route) => {
     const body = route.request().postDataJSON();
+    if (body?.operationName === "EndChatConversation") {
+      ends.push(body.variables.id);
+      if (refuseEnd) {
+        refuseEnd = false;
+        await route.fulfill({ contentType: "application/json", body: JSON.stringify({ errors: [{ message: "Fixture end refused" }] }) });
+        return;
+      }
+      liveEnded = true;
+      await route.fulfill({ contentType: "application/json", body: JSON.stringify({ data: { update_agent_run: { __typename: "AgentRuns", id: body.variables.id, status: "terminated", endedAt: MARKED_AT } } }) });
+      return;
+    }
     if (body?.operationName === "AcknowledgeChatOutsideActivity") {
       acknowledged.push(body.variables.id);
       outsideActivity = false;
@@ -56,15 +71,15 @@ async function serveHostedChats(page: Page, moduleId: string) {
     const envelope = await response.json();
     const ended = hostedRow(ENDED_CHAT, "Ended hosted chat", true);
     if (!outsideActivity) ended.outside_activity_at = null;
-    envelope.data.tickets = [
-      hostedRow(LIVE_CHAT, "Live hosted chat", false),
-      ...envelope.data.tickets,
-      ended,
-    ];
+    const live = hostedRow(LIVE_CHAT, "Live hosted chat", liveEnded);
+    live.outside_activity_at = null;
+    envelope.data.tickets = liveEnded
+      ? [...envelope.data.tickets, live, ended]
+      : [live, ...envelope.data.tickets, ended];
     await route.fulfill({ response, json: envelope });
   };
   await page.route("**/graphql", handler);
-  return { acknowledged };
+  return { acknowledged, ends };
 }
 
 featureSuite("agent-chat", { isolation: "case" }, () => {
@@ -175,6 +190,47 @@ featureSuite("agent-chat", { isolation: "case" }, () => {
     await expect.poll(() => hosted.acknowledged).toEqual([ENDED_CHAT]);
     await expect(endedRow.getByRole("img", { name: "Active outside Ticketry" })).toHaveCount(0);
     await expect(endedRow.locator("[data-conversation-ended]")).toContainText("Ended");
+  });
+
+  test("ends a live hosted chat after asking, keeps a refused end for retry, and lists it ended", { tag: "@case-agent-chat-end" }, async ({ page }) => {
+    const hosted = await serveHostedChats(page, context.module.id);
+    await page.goto("/");
+    await page.getByRole("tab", { name: context.module.name, exact: true }).click();
+    const liveRow = page.locator(`[data-task-id="__instant_run__:${LIVE_CHAT}"]`);
+    const terminalRow = page.locator(`[data-task-id="__instant_run__:${runId}"]`);
+
+    // End is offered on the selected live chat only, never on a terminal Conversation.
+    await terminalRow.click();
+    await expect(page.getByRole("button", { name: /^End chat: / })).toHaveCount(0);
+    await liveRow.click();
+    await expect(liveRow).toHaveAttribute("aria-selected", "true");
+
+    // The keyboard reaches End like Rename: Tab from the title, Enter asks, Escape cancels.
+    await liveRow.getByRole("button", { name: "Rename conversation: Live hosted chat" }).focus();
+    await page.keyboard.press("Tab");
+    await expect(liveRow.getByRole("button", { name: "End chat: Live hosted chat" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(liveRow.getByRole("button", { name: "End chat", exact: true })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(liveRow).toBeFocused();
+    await expect(liveRow).toHaveAttribute("aria-selected", "true");
+
+    // Keep cancels and sends nothing.
+    await liveRow.getByRole("button", { name: "End chat: Live hosted chat" }).click();
+    await expect(liveRow.getByRole("button", { name: "End chat", exact: true })).toBeFocused();
+    await liveRow.getByRole("button", { name: "Keep", exact: true }).click();
+    await expect(liveRow).toBeFocused();
+    expect(hosted.ends).toEqual([]);
+
+    // A refused end stays on the row with Retry; Retry ends it.
+    await liveRow.getByRole("button", { name: "End chat: Live hosted chat" }).click();
+    await liveRow.getByRole("button", { name: "End chat", exact: true }).click();
+    await expect(liveRow.getByRole("alert")).toContainText("Not ended");
+    await liveRow.getByRole("button", { name: "Retry ending Live hosted chat" }).click();
+    await expect.poll(() => hosted.ends).toEqual([LIVE_CHAT, LIVE_CHAT]);
+    await expect(liveRow.locator("[data-conversation-ended]")).toContainText("Ended");
+    await expect(liveRow.getByRole("button", { name: /^End chat: / })).toHaveCount(0);
+    await expect(page.getByRole("tablist", { name: "Workspace tabs" }).getByRole("tab", { name: "Chat for Live hosted chat" })).toHaveAttribute("title", /\(ended\)$/);
   });
 
   async function arrowTo(page: Page, row: ReturnType<Page["locator"]>) {

@@ -11,6 +11,8 @@ export interface InstantRunRow {
   moduleId: string;
   name: string;
   startedAt: string;
+  /** A Conversation on the chat host rather than in a terminal. */
+  hosted?: boolean;
   /** A chat Conversation that has ended; listed after the live rows. */
   ended?: boolean;
   /** How an ended chat ended: exited, lost, terminated or failed. */

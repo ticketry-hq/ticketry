@@ -1,0 +1,208 @@
+import { useEffect, useId, useState } from "react";
+import { executeDeclaredMutation } from "../../../shared/apollo/declaredMutation";
+import { SegmentedControl, type SegmentedOption } from "../../../shared/ui/SegmentedControl";
+import {
+  SETTINGS_EYEBROW_CLASS,
+  SettingsStatusLine,
+  settingsButtonClass,
+} from "../../../shared/ui/SettingsPrimitives";
+import { chatAvailable, useChatHostStatus } from "../../agent-chat";
+import type { DefaultHost, InstantLaunchSettings } from "../instantLaunchSettings";
+import { cachedInstantLaunchSettings } from "./instantLaunchSettingQuery";
+import { enqueueInstantLaunchSave } from "./instantLaunchSaveQueue";
+import { instantLaunchDefaultHostUpdate } from "./instantLaunchSettingUpdate";
+
+const HOST_OPTIONS: readonly SegmentedOption<DefaultHost>[] = [
+  { value: "terminal", label: "Terminal" },
+  { value: "t3_thread", label: "Chat" },
+];
+
+/** The spinner waits this long, so a quick save never flickers. */
+export const DEFAULT_HOST_SPINNER_DELAY_MS = 300;
+
+const CHAT_UNAVAILABLE_NOTE =
+  "Chat host is not running. When a chat cannot start, you can start it in a terminal instead.";
+
+type SaveState =
+  | { readonly kind: "idle" }
+  | { readonly kind: "saving"; readonly host: DefaultHost }
+  | { readonly kind: "failed"; readonly host: DefaultHost };
+
+const IDLE: SaveState = { kind: "idle" };
+const SECTION_CLASS = "border-t border-pane-border pt-4";
+
+/**
+ * Saves only the host. The prompt and auto-close sent with it are the saved
+ * ones read from the cache when the save runs, never the editor's draft.
+ */
+async function saveDefaultHost(host: DefaultHost): Promise<InstantLaunchSettings> {
+  return enqueueInstantLaunchSave(() => {
+    const saved = cachedInstantLaunchSettings();
+    if (!saved) throw new Error("The conversation settings are not loaded.");
+    return executeDeclaredMutation(instantLaunchDefaultHostUpdate, {
+      initialPrompt: saved.initialPrompt,
+      autoClose: saved.autoClose,
+      defaultHost: host,
+    });
+  });
+}
+
+/**
+ * Settings > Conversations "Default host": where a Conversation runs when the
+ * composer does not choose. Each change saves at once. Builds without chat
+ * show nothing.
+ */
+export function DefaultHostControl({
+  saved,
+  loading,
+  loadError,
+  onRetryLoad,
+}: {
+  saved: DefaultHost | undefined;
+  loading: boolean;
+  loadError: unknown;
+  onRetryLoad: () => void;
+}) {
+  if (!chatAvailable()) return null;
+  return (
+    <DefaultHostChoice
+      saved={saved}
+      loading={loading}
+      loadError={loadError}
+      onRetryLoad={onRetryLoad}
+    />
+  );
+}
+
+function DefaultHostChoice({
+  saved,
+  loading,
+  loadError,
+  onRetryLoad,
+}: {
+  saved: DefaultHost | undefined;
+  loading: boolean;
+  loadError: unknown;
+  onRetryLoad: () => void;
+}) {
+  const headingId = useId();
+  const noteId = useId();
+  const errorId = useId();
+  const hostStatus = useChatHostStatus().state;
+  const [save, setSave] = useState<SaveState>(IDLE);
+  const [spinner, setSpinner] = useState(false);
+  const saving = save.kind === "saving";
+
+  useEffect(() => {
+    if (!saving) {
+      setSpinner(false);
+      return;
+    }
+    const timer = setTimeout(() => setSpinner(true), DEFAULT_HOST_SPINNER_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [saving]);
+
+  async function choose(host: DefaultHost): Promise<void> {
+    setSave({ kind: "saving", host });
+    try {
+      await saveDefaultHost(host);
+      setSave(IDLE);
+    } catch (error) {
+      console.warn("[settings] default host was not saved", error);
+      setSave({ kind: "failed", host });
+    }
+  }
+
+  const heading = (
+    <h3 id={headingId} className={SETTINGS_EYEBROW_CLASS}>Default host</h3>
+  );
+  const description = (
+    <p className="mb-3 mt-1 text-sm text-text-muted">
+      Where a new conversation runs when the composer does not choose.
+    </p>
+  );
+
+  // Nothing is saveable until the stored value is known: a save here would
+  // send an empty starter prompt over the stored one.
+  if (saved === undefined && loadError && !loading) {
+    return (
+      <section aria-labelledby={headingId} className={SECTION_CLASS}>
+        {heading}
+        {description}
+        <SettingsStatusLine tone="danger" className="flex items-center gap-3">
+          <span>
+            <span aria-hidden="true">! </span>
+            The default host could not be loaded.
+          </span>
+          <button
+            type="button"
+            onClick={onRetryLoad}
+            className={settingsButtonClass("secondary", "py-0.5")}
+          >
+            Retry
+          </button>
+        </SettingsStatusLine>
+      </section>
+    );
+  }
+
+  const shown: DefaultHost = save.kind === "saving" ? save.host : saved ?? "terminal";
+  const chatUnavailable = hostStatus !== "ready" && hostStatus !== "unknown";
+  const describedBy = [
+    chatUnavailable ? noteId : null,
+    save.kind === "failed" ? errorId : null,
+  ].filter(Boolean).join(" ") || undefined;
+
+  return (
+    <section
+      aria-labelledby={headingId}
+      aria-busy={saving || saved === undefined}
+      className={SECTION_CLASS}
+    >
+      {heading}
+      {description}
+      <div className="flex flex-wrap items-center gap-3">
+        <SegmentedControl
+          label="Default host"
+          options={HOST_OPTIONS}
+          value={shown}
+          onChange={(host) => void choose(host)}
+          disabled={saved === undefined}
+          busy={saving}
+          describedBy={describedBy}
+        />
+        {saved === undefined ? (
+          <span role="status" className="text-sm text-text-muted">Loading…</span>
+        ) : null}
+        {spinner ? (
+          <span role="status" className="flex items-center gap-1.5 text-sm text-text-muted">
+            <span
+              aria-hidden="true"
+              className="size-3 border-2 border-text-muted border-t-transparent motion-safe:animate-spin"
+            />
+            Saving…
+          </span>
+        ) : null}
+      </div>
+      {chatUnavailable ? (
+        <p id={noteId} className="mt-2 text-sm text-text-muted">{CHAT_UNAVAILABLE_NOTE}</p>
+      ) : null}
+      {save.kind === "failed" ? (
+        <SettingsStatusLine id={errorId} tone="danger" className="mt-2 flex items-center gap-3">
+          <span>
+            <span aria-hidden="true">! </span>
+            The default host was not saved, so it is still{" "}
+            {shown === "t3_thread" ? "Chat" : "Terminal"}.
+          </span>
+          <button
+            type="button"
+            onClick={() => void choose(save.host)}
+            className={settingsButtonClass("secondary", "py-0.5")}
+          >
+            Retry
+          </button>
+        </SettingsStatusLine>
+      ) : null}
+    </section>
+  );
+}

@@ -10,6 +10,7 @@ mod acknowledgement;
 mod action_compatibility;
 mod authority;
 mod chat_preparation;
+mod chat_ticket_launch;
 mod checkpoint;
 mod execution;
 mod graphql;
@@ -26,6 +27,7 @@ pub use action_compatibility::{
     ActionCompatibilityStage as LaunchActionCompatibilityStage, STAGES as LAUNCH_ACTION_STAGES,
     VERDICT as LAUNCH_ACTION_VERDICT,
 };
+pub use chat_ticket_launch::{LaunchedChatRun, PreparedChatTicket};
 pub use checkpoint::{TerminalLaunchBoundary, TerminalLaunchCheckpoint};
 pub use execution::TerminalLaunchRecoveryReport;
 pub use login_shell::approved_login_shell;

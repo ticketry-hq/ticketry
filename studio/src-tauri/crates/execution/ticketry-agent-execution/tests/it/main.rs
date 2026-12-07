@@ -3,6 +3,7 @@
 //! Every file in `tests/` links its own binary against the whole
 //! dependency graph, so this crate's integration tests share one.
 
+mod chat_host_fake;
 mod execution_graph_facts;
 mod launch_delivery;
 mod launch_delivery_replay;

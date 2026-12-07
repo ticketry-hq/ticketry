@@ -94,6 +94,7 @@ ticketry-chat-host|T3_EXECUTABLE_VARIABLE|const|
 ticketry-chat-host|T3_PIN|const|
 ticketry-chat-host|T3_PORT_VARIABLE|const|
 ticketry-chat-host|ThreadStanding|enum|
+ticketry-chat-host|TicketRunAuthority|struct|
 ticketry-chat-host|fetch_thread_standing|fn|
 ticketry-chat-host|mint_pairing_token|fn|
 ticketry-chat-host|route_verdict|fn|
@@ -516,6 +517,7 @@ ticketry-installation|validate_recovery|fn|
 ticketry-installation|verify_snapshot|fn|
 ticketry-launch|ChatHostSlot|struct|
 ticketry-launch|ChatStartRequest|struct|
+ticketry-launch|ChatTicket|struct|
 ticketry-launch|CreateTerminalSession|struct|
 ticketry-launch|DocumentChatPrompt|struct|
 ticketry-launch|DurableLaunchMaterial|struct|
@@ -535,6 +537,7 @@ ticketry-launch|LaunchPlanningError|struct|
 ticketry-launch|LaunchPlanningErrorCode|enum|
 ticketry-launch|LaunchScope|enum|
 ticketry-launch|MaterializedLaunch|struct|
+ticketry-launch|McpServerSpec|struct|
 ticketry-launch|ModulePromptFacts|struct|
 ticketry-launch|PlanningPrompt|struct|
 ticketry-launch|Provider|enum|
@@ -556,6 +559,7 @@ ticketry-launch|TerminalLaunchKind|enum|
 ticketry-launch|TimeoutUnit|enum|
 ticketry-launch|WorkspaceIdentity|enum|
 ticketry-launch|WorktreeUse|struct|
+ticketry-launch|admit_chat_ticket|fn|
 ticketry-launch|authority_reason|fn|
 ticketry-launch|build_document_chat_prompt|fn|
 ticketry-launch|build_instant_prompt|fn|
@@ -563,6 +567,7 @@ ticketry-launch|build_planning_prompt|fn|
 ticketry-launch|build_task_prompt|fn|
 ticketry-launch|compose_task_prompt|fn|
 ticketry-launch|materialize|fn|
+ticketry-launch|mcp_server_spec|fn|
 ticketry-launch|planning_reason|fn|
 ticketry-launch|provider_contract|fn|
 ticketry-launch|stage_skill_warning|fn|
@@ -633,6 +638,7 @@ ticketry-runs|AutomationAttemptRecord|struct|
 ticketry-runs|COMPACTION_BATCH|const|
 ticketry-runs|COMPACTION_INTERVAL|const|
 ticketry-runs|CURRENT_DJANGO_LEAF|const|
+ticketry-runs|ChatRunEnd|struct|
 ticketry-runs|ClaimedLaunch|struct|
 ticketry-runs|CleanupProgress|enum|
 ticketry-runs|CompactionOutcome|struct|
@@ -647,6 +653,7 @@ ticketry-runs|DjangoGeneration|enum|
 ticketry-runs|DrainReport|struct|
 ticketry-runs|EffectService|struct|
 ticketry-runs|EndOfLifeOrigin|enum|
+ticketry-runs|EndedLaunch|enum|
 ticketry-runs|HookDiagnostic|enum|
 ticketry-runs|HookLifecycleSink|trait|
 ticketry-runs|HookSpool|struct|
@@ -723,6 +730,7 @@ ticketry-runs|TerminalOutcome|enum|
 ticketry-runs|TransitionOccurrence|struct|
 ticketry-runs|VERSION|const|
 ticketry-runs|adopt|fn|
+ticketry-runs|end_chat_run|fn|
 ticketry-runs|ensure_adopted|fn|
 ticketry-runs|ensure_hook_spool_directory|fn|
 ticketry-runs|format_timestamp|fn|
@@ -841,6 +849,7 @@ ticketry-terminal|LAUNCH_MATERIAL_COLUMNS|const|
 ticketry-terminal|LAUNCH_REQUEST_COLUMNS|const|
 ticketry-terminal|LEDGER_TABLE|const|
 ticketry-terminal|LaunchActionCompatibilityStage|struct|
+ticketry-terminal|LaunchedChatRun|struct|
 ticketry-terminal|LiveOutputSweepRuntime|struct|
 ticketry-terminal|MAX_INPUT_BYTES|const|
 ticketry-terminal|NEEDS_PROOF|const|
@@ -849,6 +858,7 @@ ticketry-terminal|NoReconciliationCheckpoints|struct|
 ticketry-terminal|OUTPUT_SWEEP_INTERVAL_ENV|const|
 ticketry-terminal|OwnedSession|struct|
 ticketry-terminal|PersistedSessionName|struct|
+ticketry-terminal|PreparedChatTicket|struct|
 ticketry-terminal|PreparedViewerLeaseWrite|struct|
 ticketry-terminal|PreparedViewerMechanics|trait|
 ticketry-terminal|PreservationCheck|struct|

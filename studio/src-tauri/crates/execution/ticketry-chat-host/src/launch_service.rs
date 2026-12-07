@@ -5,6 +5,10 @@
 //! leased, delivers follow-ups as journaled commands, and stops a run's T3
 //! work. Recovery of launches and follow-ups with no recorded answer is
 //! [`crate::ChatLaunchRecovery`].
+//!
+//! A ticket launch needs the injected [`TicketRunAuthority`] and reconciled
+//! run-server names; without either the host refuses ticket launches while
+//! Conversations go on.
 
 use std::sync::Arc;
 
@@ -21,9 +25,13 @@ use crate::launch_participant::{mint_id, ChatLaunchParticipant};
 use crate::launch_send::{pending, storage};
 use crate::orchestration_commands::dispatch_message;
 use crate::rpc_connection::{RpcConnection, RpcError};
-use crate::run_interrupt::{interrupt_active_runs, Interrupted};
+use crate::run_cleanup::{confirm_cleanup, idle_bound, CleanupConfirmation};
+use crate::run_grant::TicketRunAuthority;
+use crate::run_servers::NamesReconciled;
 use crate::supervisor::ChatHostSupervisor;
+#[cfg(feature = "test-checkpoints")]
 use crate::thread_projection::{read_projection, ProjectionRead};
+use crate::ticket_launch::send_ticket_launch;
 
 /// Called after T3 answers a `launchThread` and before Ticketry records the
 /// answer; returning true drops the answer as a crash would.
@@ -35,6 +43,8 @@ pub struct ChatRunHost {
     pub(crate) access: HostAccess,
     pub(crate) database: DatabaseConnection,
     pub(crate) runs: RunsServices,
+    pub(crate) ticket_authority: Option<TicketRunAuthority>,
+    pub(crate) names: Arc<NamesReconciled>,
     participant: ChatLaunchParticipant,
     #[cfg(feature = "test-checkpoints")]
     after_reply: std::sync::Mutex<Option<AfterReplyCheckpoint>>,
@@ -50,18 +60,33 @@ impl std::fmt::Debug for ChatRunHost {
 
 impl ChatRunHost {
     /// A run host over `supervisor`'s sidecar and the Ticketry `database`.
-    pub fn new(supervisor: Arc<ChatHostSupervisor>, database: DatabaseConnection) -> Arc<Self> {
+    /// `ticket_authority` comes from the MCP runtime; without it the host
+    /// takes Conversations only.
+    pub fn new(
+        supervisor: Arc<ChatHostSupervisor>,
+        database: DatabaseConnection,
+        ticket_authority: Option<TicketRunAuthority>,
+    ) -> Arc<Self> {
         Arc::new(Self::with_access(
             HostAccess::Supervised(supervisor),
             database,
+            ticket_authority,
         ))
     }
 
-    pub(crate) fn with_access(access: HostAccess, database: DatabaseConnection) -> Self {
+    pub(crate) fn with_access(
+        access: HostAccess,
+        database: DatabaseConnection,
+        ticket_authority: Option<TicketRunAuthority>,
+    ) -> Self {
+        let names = Arc::new(NamesReconciled::default());
         Self {
             participant: ChatLaunchParticipant {
                 access: access.clone(),
+                names: names.clone(),
             },
+            ticket_authority,
+            names,
             access,
             runs: RunsServices::new(database.clone()),
             database,
@@ -130,43 +155,41 @@ impl RunHost for ChatRunHost {
         self.access.is_ready()
     }
 
+    /// Ready, run-server names reconciled, and the ticket authority present.
+    fn accepts_ticket_launches(&self) -> bool {
+        self.access.is_ready() && self.names.is_set() && self.ticket_authority.is_some()
+    }
+
     fn preparation_participant(&self) -> Result<&dyn LaunchPreparationParticipant, RunHostError> {
         Ok(&self.participant)
     }
 
     async fn start(&self, request: ChatStartRequest) -> Result<(), RunHostError> {
         let endpoint = self.ready_endpoint()?;
+        if request.ticket.is_some() {
+            if self.ticket_authority.is_none() {
+                return Err(RunHostError::Unavailable);
+            }
+            let steps = CommandJournal::launch_steps(&self.database, &request.agent_run_id)
+                .await
+                .map_err(storage)?
+                .ok_or_else(|| storage("The ticket launch has no journaled steps."))?;
+            return send_ticket_launch(self, &endpoint, &request, &steps).await;
+        }
         let launch = self.journaled_launch(&request.agent_run_id).await?;
         self.send_launch(&endpoint, &request.effect_id, &request.lease_owner, &launch)
             .await
     }
 
-    /// Interrupts every active T3 run of the chat run and confirms none is left.
+    /// Interrupts the run's T3 work, waits for its thread to go idle, then
+    /// switches its server off and removes it. Pending while any step is
+    /// unconfirmed. Callers record the end first (`end_chat_run`).
     async fn end_and_confirm(&self, agent_run_id: &str) -> Result<(), RunHostError> {
         let endpoint = self.ready_endpoint()?;
-        let thread_id = self.thread_of(agent_run_id).await?;
-        let bearer = endpoint.bearer_token();
-        let projection = match read_projection(endpoint.origin(), &bearer, &thread_id).await {
-            ProjectionRead::Present(projection) => projection,
-            ProjectionRead::Missing => return Ok(()),
-            ProjectionRead::Unreachable => return Err(pending("the thread could not be read")),
-        };
-        let connection = RpcConnection::open(endpoint.origin(), &bearer)
-            .await
-            .map_err(pending)?;
-        match interrupt_active_runs(
-            &self.database,
-            &connection,
-            agent_run_id,
-            &thread_id,
-            &projection,
-            "ticketry_run_ended",
-        )
-        .await
-        .map_err(storage)?
-        {
-            Interrupted::Settled { .. } => Ok(()),
-            Interrupted::Unconfirmed => Err(pending("an interrupt was not answered")),
+        self.thread_of(agent_run_id).await?;
+        match confirm_cleanup(self, &endpoint, agent_run_id, idle_bound()).await? {
+            CleanupConfirmation::Done => Ok(()),
+            CleanupConfirmation::Pending(reason) => Err(pending(reason)),
         }
     }
 
@@ -203,6 +226,7 @@ impl RunHost for ChatRunHost {
                 payload_digest: digest(&[&payload]),
                 payload: Some(payload),
                 state: "pending".to_owned(),
+                launch_step: 0,
             },
         )
         .await

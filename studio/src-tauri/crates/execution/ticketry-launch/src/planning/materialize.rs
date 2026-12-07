@@ -1,6 +1,6 @@
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use ticketry_provider::{
     LaunchConstructionRequest, ProviderError, ProviderErrorCode, ProviderLaunchKind,
     ProviderOptions as SharedProviderOptions,
@@ -258,11 +258,36 @@ fn hook_command(provider: Provider, run_id: &str, authority: &ExecutionAuthority
     shell_join(&args)
 }
 
+/// The ticketry-hook stdio server through which a run reaches Ticketry:
+/// command and arguments only. The credential travels separately, as each
+/// host's environment entry.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct McpServerSpec {
+    pub command: String,
+    pub args: Vec<String>,
+}
+
+/// The run's ticketry-hook server, the same one a terminal launch configures.
+pub fn mcp_server_spec(hook_runner: &Path, data_dir: &Path, agent_run_id: &str) -> McpServerSpec {
+    McpServerSpec {
+        command: hook_runner.to_string_lossy().into_owned(),
+        args: vec![
+            "mcp".to_owned(),
+            "--data-dir".to_owned(),
+            data_dir.to_string_lossy().into_owned(),
+            "--agent-run-id".to_owned(),
+            agent_run_id.to_owned(),
+        ],
+    }
+}
+
 fn mcp_server(provider: Provider, run_id: &str, authority: &ExecutionAuthority) -> Value {
-    let mut server = json!({
-        "command": authority.hook_runner,
-        "args": ["mcp", "--data-dir", authority.mcp_data_directory, "--agent-run-id", run_id],
-    });
+    let spec = mcp_server_spec(
+        &authority.hook_runner,
+        &authority.mcp_data_directory,
+        run_id,
+    );
+    let mut server = json!({ "command": spec.command, "args": spec.args });
     if provider == Provider::Codex {
         server["env_vars"] = json!(["TICKETRY_MCP_AUTHORIZATION"]);
         server["required"] = json!(true);

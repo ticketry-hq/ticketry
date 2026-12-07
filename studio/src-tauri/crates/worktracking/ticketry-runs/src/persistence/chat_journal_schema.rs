@@ -1,5 +1,5 @@
-//! The two chat journal tables, owned here so installation and the default
-//! build never depend on the chat host.
+//! The chat journal tables, owned here so installation and the default build
+//! never depend on the chat host.
 //!
 //! `t3_thread_commands` records every T3 command id before its first send, so
 //! a lost reply is resolved by asking T3 rather than by sending again with new
@@ -7,7 +7,12 @@
 //! byte; a launch is rebuilt from its launch material and checked against its
 //! digest. `t3_cleanup_journal` records that an ended chat run still needs its T3
 //! work interrupted; the end transaction writes it, the chat host drains it.
-//! Neither table is in the Runs ownership manifest: the chat-journal
+//! `t3_run_servers` is the ledger of per-run MCP server names: AUTOINCREMENT
+//! never hands a deleted seq out again, so a name is never reused, and
+//! tombstone rows raise the floor past names found in T3's settings. A ticket
+//! launch's own two commands carry `launch_step` 1 (thread.create, kind
+//! `launch_thread`) and 2 (its first message), so follow-up replay skips them.
+//! None of these tables is in the Runs ownership manifest: the chat-journal
 //! installation step owns them.
 
 use sea_orm::{
@@ -48,10 +53,40 @@ CREATE INDEX IF NOT EXISTS t3_cleanup_journal_run_state
     ON t3_cleanup_journal (agent_run_id, state);
 ";
 
-/// Creates both journal tables. Idempotent: a store that has them is unchanged.
+pub(crate) const T3_RUN_SERVERS_DDL: &str = "
+CREATE TABLE IF NOT EXISTS t3_run_servers (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    agent_run_id TEXT UNIQUE NULL REFERENCES agent_runs(id) ON DELETE SET NULL,
+    server_name TEXT NOT NULL UNIQUE,
+    registered_at TEXT NULL,
+    removed_at TEXT NULL,
+    tombstone INTEGER NOT NULL DEFAULT 0
+);
+";
+
+/// Creates the journal tables and the `launch_step` column. Idempotent: a
+/// store that has them is unchanged. The column is always added by ALTER
+/// TABLE, so fresh and upgraded stores end with the same shape.
 pub async fn install_chat_journal_schema(database: &DatabaseConnection) -> Result<(), DbErr> {
     database.execute_unprepared(T3_THREAD_COMMANDS_DDL).await?;
     database.execute_unprepared(T3_CLEANUP_JOURNAL_DDL).await?;
+    database.execute_unprepared(T3_RUN_SERVERS_DDL).await?;
+    let has_launch_step = database
+        .query_one_raw(Statement::from_string(
+            DbBackend::Sqlite,
+            "SELECT 1 FROM pragma_table_info('t3_thread_commands') WHERE name = 'launch_step'"
+                .to_owned(),
+        ))
+        .await?
+        .is_some();
+    if !has_launch_step {
+        database
+            .execute_unprepared(
+                "ALTER TABLE t3_thread_commands
+                 ADD COLUMN launch_step INTEGER NOT NULL DEFAULT 0",
+            )
+            .await?;
+    }
     Ok(())
 }
 
@@ -119,7 +154,7 @@ mod tests {
         install_chat_journal_schema(&database).await.unwrap();
         let first = tables(&database).await;
         install_chat_journal_schema(&database).await.unwrap();
-        assert_eq!(first.len(), 4, "two tables and two indexes");
+        assert_eq!(first.len(), 5, "three tables and two indexes");
         assert_eq!(tables(&database).await, first);
     }
 
@@ -153,7 +188,7 @@ mod tests {
             .map(|(table, _)| *table)
             .chain(super::super::schema::AUTHORED_TABLES.iter().copied())
             .collect::<Vec<_>>();
-        for journal in ["t3_thread_commands", "t3_cleanup_journal"] {
+        for journal in ["t3_thread_commands", "t3_cleanup_journal", "t3_run_servers"] {
             assert!(!manifest.contains(&journal), "{journal} is in the manifest");
         }
     }
@@ -246,6 +281,54 @@ mod tests {
                 "other-run:rejected",
                 "stop:pending"
             ]
+        );
+    }
+
+    #[tokio::test]
+    async fn an_upgraded_journal_keeps_its_rows_with_launch_step_zero() {
+        let database = store().await;
+        database
+            .execute_unprepared(T3_THREAD_COMMANDS_DDL)
+            .await
+            .unwrap();
+        database
+            .execute_unprepared(
+                "INSERT INTO t3_thread_commands
+                 (command_id, agent_run_id, kind, thread_id, payload_digest, created_at)
+                 VALUES ('old', 'run-1', 'dispatch_message', 't', 'd', 'now')",
+            )
+            .await
+            .unwrap();
+        install_chat_journal_schema(&database).await.unwrap();
+        let upgraded = tables(&database).await;
+        assert_eq!(
+            column(
+                &database,
+                "SELECT command_id || ':' || launch_step FROM t3_thread_commands"
+            )
+            .await,
+            ["old:0"]
+        );
+        let fresh = store().await;
+        install_chat_journal_schema(&fresh).await.unwrap();
+        assert_eq!(tables(&fresh).await, upgraded, "fresh and upgraded match");
+    }
+
+    #[tokio::test]
+    async fn a_run_server_seq_is_never_handed_out_again() {
+        let database = store().await;
+        install_chat_journal_schema(&database).await.unwrap();
+        database
+            .execute_unprepared(
+                "INSERT INTO t3_run_servers (server_name) VALUES ('ticketry-r1');
+                 DELETE FROM t3_run_servers;
+                 INSERT INTO t3_run_servers (server_name) VALUES ('ticketry-r2');",
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            column(&database, "SELECT CAST(seq AS TEXT) FROM t3_run_servers").await,
+            ["2"]
         );
     }
 }

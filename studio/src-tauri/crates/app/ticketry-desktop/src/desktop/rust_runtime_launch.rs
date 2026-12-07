@@ -103,10 +103,22 @@ pub fn launch_rust_runtime(
                 &data_directory,
             ) {
                 startup_trace.record("chat-host-started");
+                // Ticket runs get grants the listener knows; with MCP down
+                // the host takes Conversations only.
+                let ticket_authority =
+                    mcp_runtime
+                        .as_ref()
+                        .map(|runtime| ticketry_chat_host::TicketRunAuthority {
+                            run_authority: runtime.authority(),
+                            operations: ticketry_mcp::allowed_provider_operations(),
+                            hook_runner: hook_runner.clone(),
+                            data_directory: data_directory.clone(),
+                        });
                 if let Some(watcher) = crate::desktop::chat_launch_runtime::install_chat_launches(
                     &supervisor,
                     &composed.chat_host_slot(),
                     database.clone(),
+                    ticket_authority,
                 ) {
                     *state
                         .chat_watcher

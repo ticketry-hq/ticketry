@@ -43,6 +43,7 @@ pub(crate) async fn interrupt_active_runs(
                 payload_digest: digest(&[&payload]),
                 payload: Some(payload),
                 state: "pending".to_owned(),
+                launch_step: 0,
             },
         )
         .await?;

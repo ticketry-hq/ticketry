@@ -108,7 +108,7 @@ async fn the_watcher_follows_a_turn_and_end_stops_an_active_one() {
     .await
     .expect("Ready")
     .unwrap();
-    let host: Arc<ChatRunHost> = ChatRunHost::new(supervisor.clone(), database.clone());
+    let host: Arc<ChatRunHost> = ChatRunHost::new(supervisor.clone(), database.clone(), None);
     harness.chat_host_slot().install(host.clone());
     let watcher = ChatWatcherRuntime::start(host.clone(), supervisor.subscribe_status());
 

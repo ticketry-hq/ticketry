@@ -9,14 +9,37 @@
 //! `thread.delete` are never built. The thread snapshot read is
 //! [`crate::thread_snapshot`]'s HTTP route.
 //!
-//! The launch slice (S3) is the first sender; S2 builds and tests the shapes.
+//! Phase 3 adds `thread.create` (D-4), recorded in
+//! `.scratch/t3-chat-host/phase-3/probe/frames.ndjson`: a ticket thread is
+//! created in its worktree with the run's server switched on for it alone,
+//! and its first message follows as `message.dispatch`. Conversations keep
+//! asking for approval; ticket runs run in `auto` mode.
 #![allow(dead_code)]
 
 use serde_json::{json, Value};
 
+use crate::model_selection::ModelSelection;
+
 pub(crate) const LAUNCH_THREAD: &str = "orchestration.launchThread";
 pub(crate) const DISPATCH_COMMAND: &str = "orchestration.dispatchCommand";
-const RUNTIME_MODE: &str = "approval-required";
+
+/// How freely the thread's agent may act.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum RuntimeMode {
+    /// Conversations: the person approves each action.
+    ApprovalRequired,
+    /// Ticket runs.
+    Auto,
+}
+
+impl RuntimeMode {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Self::ApprovalRequired => "approval-required",
+            Self::Auto => "auto",
+        }
+    }
+}
 
 /// One command ready for [`crate::rpc_connection::RpcConnection::call`].
 #[derive(Clone, Debug, PartialEq)]
@@ -45,28 +68,87 @@ impl ProviderInstance {
 pub(crate) struct LaunchThread<'a> {
     pub(crate) command_id: &'a str,
     pub(crate) thread_id: &'a str,
-    pub(crate) message_id: &'a str,
     pub(crate) project_id: &'a str,
     pub(crate) title: &'a str,
     pub(crate) provider: ProviderInstance,
     pub(crate) model: &'a str,
+    pub(crate) runtime_mode: RuntimeMode,
     pub(crate) worktree_path: &'a str,
-    pub(crate) text: &'a str,
+    /// The first message, `(message id, text)`; optional on the wire.
+    pub(crate) initial_message: Option<(&'a str, &'a str)>,
 }
 
 pub(crate) fn launch_thread(launch: &LaunchThread<'_>) -> OrchestrationCommand {
+    let mut payload = json!({
+        "commandId": launch.command_id,
+        "threadId": launch.thread_id,
+        "projectId": launch.project_id,
+        "title": launch.title,
+        "modelSelection": {"instanceId": launch.provider.as_str(), "model": launch.model},
+        "runtimeMode": launch.runtime_mode.as_str(),
+        "interactionMode": "default",
+        "workspaceStrategy": {"type": "existing_worktree", "worktreePath": launch.worktree_path},
+    });
+    if let Some((message_id, text)) = launch.initial_message {
+        payload["initialMessage"] =
+            json!({"messageId": message_id, "text": text, "attachments": []});
+    }
     OrchestrationCommand {
         tag: LAUNCH_THREAD,
+        payload,
+    }
+}
+
+/// A ticket thread: created in the task worktree on its branch, with the
+/// run's MCP server switched on for this thread only.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct CreateThread<'a> {
+    pub(crate) command_id: &'a str,
+    pub(crate) thread_id: &'a str,
+    pub(crate) project_id: &'a str,
+    pub(crate) title: &'a str,
+    pub(crate) selection: &'a ModelSelection,
+    pub(crate) runtime_mode: RuntimeMode,
+    pub(crate) branch: &'a str,
+    pub(crate) worktree_path: &'a str,
+    pub(crate) run_server: &'a str,
+}
+
+pub(crate) fn create_thread(create: &CreateThread<'_>) -> OrchestrationCommand {
+    OrchestrationCommand {
+        tag: DISPATCH_COMMAND,
         payload: json!({
-            "commandId": launch.command_id,
-            "threadId": launch.thread_id,
-            "projectId": launch.project_id,
-            "title": launch.title,
-            "modelSelection": {"instanceId": launch.provider.as_str(), "model": launch.model},
-            "runtimeMode": RUNTIME_MODE,
+            "commandId": create.command_id,
+            "type": "thread.create",
+            "createdBy": "user",
+            "creationSource": "server",
+            "threadId": create.thread_id,
+            "projectId": create.project_id,
+            "title": create.title,
+            "modelSelection": create.selection.to_value(),
+            "runtimeMode": create.runtime_mode.as_str(),
             "interactionMode": "default",
-            "workspaceStrategy": {"type": "existing_worktree", "worktreePath": launch.worktree_path},
-            "initialMessage": {"messageId": launch.message_id, "text": launch.text, "attachments": []},
+            "branch": create.branch,
+            "worktreePath": create.worktree_path,
+            "toolOverrides": {"mcpServers": {create.run_server: true}},
+        }),
+    }
+}
+
+/// Switches one MCP server on or off for one thread.
+pub(crate) fn set_tool_override(
+    command_id: &str,
+    thread_id: &str,
+    server: &str,
+    enabled: bool,
+) -> OrchestrationCommand {
+    OrchestrationCommand {
+        tag: DISPATCH_COMMAND,
+        payload: json!({
+            "type": "thread.tool-overrides.set",
+            "commandId": command_id,
+            "threadId": thread_id,
+            "toolOverrides": {"mcpServers": {server: enabled}},
         }),
     }
 }
@@ -162,21 +244,77 @@ mod tests {
         let built = launch_thread(&LaunchThread {
             command_id: "cmd-f-existing-wt",
             thread_id: "f-existing-wt",
-            message_id: "msg-f-existing-wt",
             project_id: payload["projectId"].as_str().unwrap(),
             title: "PROBE f-existing-wt",
             provider: ProviderInstance::ClaudeAgent,
             model: "claude-haiku-5-5",
+            runtime_mode: RuntimeMode::ApprovalRequired,
             worktree_path: payload["workspaceStrategy"]["worktreePath"]
                 .as_str()
                 .unwrap(),
-            text: payload["initialMessage"]["text"].as_str().unwrap(),
+            initial_message: Some((
+                "msg-f-existing-wt",
+                payload["initialMessage"]["text"].as_str().unwrap(),
+            )),
         });
         assert_eq!(built.tag, recorded["tag"]);
         // The probe ran full-access; Ticketry always asks for approval.
         let mut expected = payload.clone();
         expected["runtimeMode"] = json!("approval-required");
         assert_eq!(built.payload, expected);
+    }
+
+    const PHASE_3: &str =
+        include_str!("../../../../../../.scratch/t3-chat-host/phase-3/probe/frames.ndjson");
+
+    #[test]
+    fn thread_create_matches_the_phase_3_recording() {
+        let recorded = frame(PHASE_3, 35);
+        let payload = &recorded["payload"];
+        let selection = crate::model_selection::model_selection(
+            "claude",
+            Some("claude-haiku-5-5"),
+            Some("low"),
+        )
+        .unwrap();
+        let built = create_thread(&CreateThread {
+            command_id: "p3-cmd-create-2",
+            thread_id: "p3-thread-2",
+            project_id: payload["projectId"].as_str().unwrap(),
+            title: "P3-2 \u{b7} Auto mode",
+            selection: &selection,
+            runtime_mode: RuntimeMode::Auto,
+            branch: "ticket/P3-1",
+            worktree_path: payload["worktreePath"].as_str().unwrap(),
+            run_server: "ticketry-r901",
+        });
+        assert_eq!(built.tag, recorded["tag"]);
+        assert_eq!(&built.payload, payload);
+    }
+
+    #[test]
+    fn switching_a_server_off_matches_the_phase_3_recording() {
+        let recorded = frame(PHASE_3, 53);
+        let built = set_tool_override("p3-cmd-tools-off-1", "p3-thread-1", "ticketry-r901", false);
+        assert_eq!(built.tag, recorded["tag"]);
+        assert_eq!(built.payload, recorded["payload"]);
+    }
+
+    #[test]
+    fn a_launch_without_a_first_message_leaves_it_out() {
+        let built = launch_thread(&LaunchThread {
+            command_id: "c",
+            thread_id: "t",
+            project_id: "p",
+            title: "x",
+            provider: ProviderInstance::Codex,
+            model: "m",
+            runtime_mode: RuntimeMode::Auto,
+            worktree_path: "/w",
+            initial_message: None,
+        });
+        assert!(built.payload.get("initialMessage").is_none());
+        assert_eq!(built.payload["runtimeMode"], "auto");
     }
 
     #[test]

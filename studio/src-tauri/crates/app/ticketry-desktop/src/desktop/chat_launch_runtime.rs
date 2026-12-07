@@ -5,13 +5,16 @@
 //! slot, so `agent_run_create` can launch through it, and a
 //! [`ChatWatcherRuntime`] runs launch recovery on every Ready transition and
 //! tick, then keeps each chat run's lifecycle in step with T3. Startup never
-//! waits on either.
+//! waits on either. The host takes ticket launches only with the ticket
+//! authority the caller built from the MCP runtime.
 
 use std::sync::Arc;
 
 use sea_orm::DatabaseConnection;
 use tauri::Manager;
-use ticketry_chat_host::{ChatHostConfig, ChatHostSupervisor, ChatRunHost, ChatWatcherRuntime};
+use ticketry_chat_host::{
+    ChatHostConfig, ChatHostSupervisor, ChatRunHost, ChatWatcherRuntime, TicketRunAuthority,
+};
 use ticketry_launch::ChatHostSlot;
 
 use super::launch_runtime::DesktopLaunchRuntime;
@@ -37,11 +40,12 @@ pub(crate) fn install_chat_launches(
     supervisor: &Arc<ChatHostSupervisor>,
     slot: &ChatHostSlot,
     database: DatabaseConnection,
+    ticket_authority: Option<TicketRunAuthority>,
 ) -> Option<ChatWatcherRuntime> {
     if slot.host().is_some() {
         return None;
     }
-    let host = ChatRunHost::new(supervisor.clone(), database);
+    let host = ChatRunHost::new(supervisor.clone(), database, ticket_authority);
     slot.install(host.clone());
     let runtime = tauri::async_runtime::handle();
     let _context = runtime.inner().enter();
@@ -52,21 +56,5 @@ pub(crate) fn install_chat_launches(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[tokio::test]
-    async fn the_slot_gets_one_host_and_reports_unready_until_the_sidecar_is() {
-        let data = tempfile::tempdir().unwrap();
-        let config = ChatHostConfig::new("/usr/bin/false".into(), 47397, data.path()).unwrap();
-        let supervisor = ChatHostSupervisor::start(config);
-        let database = sea_orm::Database::connect("sqlite::memory:").await.unwrap();
-        let slot = ChatHostSlot::new();
-        let watcher = install_chat_launches(&supervisor, &slot, database.clone()).unwrap();
-        assert!(slot.host().is_some());
-        assert!(!slot.is_ready());
-        assert!(install_chat_launches(&supervisor, &slot, database).is_none());
-        watcher.shutdown().await;
-        supervisor.shutdown().await;
-    }
-}
+#[path = "chat_launch_runtime_tests.rs"]
+mod tests;

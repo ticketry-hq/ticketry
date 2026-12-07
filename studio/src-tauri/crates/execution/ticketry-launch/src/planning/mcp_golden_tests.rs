@@ -105,3 +105,23 @@ fn packaged_stdio_mcp_keeps_credentials_in_environment_for_every_provider() {
         }
     }
 }
+
+#[test]
+fn the_chat_host_spec_is_the_terminal_server_command_and_args() {
+    let spec = mcp_server_spec(
+        std::path::Path::new("/Applications/Ticketry App/ticketry-hook"),
+        std::path::Path::new("/private/Ticketry Data"),
+        "run-1",
+    );
+    assert_eq!(spec.command, "/Applications/Ticketry App/ticketry-hook");
+    assert_eq!(
+        spec.args,
+        [
+            "mcp",
+            "--data-dir",
+            "/private/Ticketry Data",
+            "--agent-run-id",
+            "run-1"
+        ]
+    );
+}

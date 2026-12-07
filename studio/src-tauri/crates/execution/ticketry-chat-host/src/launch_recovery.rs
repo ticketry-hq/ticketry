@@ -10,22 +10,27 @@
 //! ended is never sent or adopted: it is withdrawn to cleanup, never failed. Passes
 //! run on every Ready transition and on a periodic tick; errors are logged
 //! per item and never propagate.
+//!
+//! Every pass first reconciles the `ticketry-r<n>` run servers against T3's
+//! settings (no ticket launch is allocated a name until one has), and a
+//! ticket launch is resumed step by step in `launch_recovery_ticket.rs`.
 
 use std::sync::Arc;
 use std::time::Duration;
 
-use serde_json::{json, Value};
+use serde_json::json;
 use ticketry_runs::{CleanupProgress, LaunchEffectRecord, RunHostKind};
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
 
 use crate::chat_endpoint::{ChatEndpoint, SupervisedEndpoint};
-use crate::command_journal::{CommandJournal, CommandKind};
+use crate::command_journal::CommandJournal;
 use crate::host_status::ChatHostStatus;
 use crate::launch_service::ChatRunHost;
 use crate::launch_settlement::{settle_failed, withdraw_ended};
-use crate::orchestration_commands::DISPATCH_COMMAND;
-use crate::rpc_connection::{RpcConnection, RpcError};
+use crate::rpc_connection::RpcConnection;
+use crate::run_cleanup::stop_thread_work;
+use crate::run_servers::reconcile;
 use crate::run_threads::has_ended;
 use crate::thread_projection::{read_projection, ProjectionRead};
 
@@ -81,6 +86,10 @@ impl ChatLaunchRecovery {
             let mut was_ready = false;
             loop {
                 let ready = *status.borrow_and_update() == ChatHostStatus::Ready;
+                if !ready && was_ready {
+                    // T3 may come back with other settings: reconcile again.
+                    self.host.names.clear();
+                }
                 if ready && !was_ready {
                     self.reconcile().await;
                 }
@@ -103,6 +112,7 @@ impl ChatLaunchRecovery {
         let Ok(endpoint) = self.host.ready_endpoint() else {
             return pass;
         };
+        self.reconcile_run_servers(&endpoint).await;
         match self
             .host
             .runs
@@ -124,6 +134,18 @@ impl ChatLaunchRecovery {
         self.replay_follow_ups(&endpoint, &mut pass).await;
         self.drain_cleanups(&endpoint, &mut pass, None).await;
         pass
+    }
+
+    /// Run servers first: while the names are unreconciled every pass retries.
+    async fn reconcile_run_servers(&self, endpoint: &SupervisedEndpoint) {
+        let connection =
+            match RpcConnection::open(endpoint.origin(), &endpoint.bearer_token()).await {
+                Ok(connection) => connection,
+                Err(error) => return log("run servers", error),
+            };
+        if let Err(error) = reconcile(&connection, &self.host.database, &self.host.names).await {
+            log("run servers", error);
+        }
     }
 
     async fn defer(&self, effect_id: &str, code: &str, message: &str, pass: &mut RecoveryPass) {
@@ -154,6 +176,25 @@ impl ChatLaunchRecovery {
             // Another pass, or the launch itself, holds it.
             pass.skipped += 1;
             return;
+        }
+        match CommandJournal::launch_steps(&self.host.database, &effect.agent_run_id).await {
+            Ok(Some(steps)) => {
+                return self
+                    .recover_ticket_launch(endpoint, effect, &steps, pass)
+                    .await
+            }
+            Ok(None) => {}
+            Err(error) => {
+                log("ticket steps", error);
+                return self
+                    .defer(
+                        &effect.effect_id,
+                        "chat_launch_storage",
+                        "The chat launch could not be read.",
+                        pass,
+                    )
+                    .await;
+            }
         }
         match has_ended(&self.host.database, &effect.agent_run_id).await {
             Ok(false) => {}
@@ -312,7 +353,7 @@ impl ChatLaunchRecovery {
         effect: &LaunchEffectRecord,
         pass: &mut RecoveryPass,
     ) {
-        let progress = match self.stop_thread_work(endpoint, &effect.agent_run_id).await {
+        let progress = match stop_thread_work(&self.host, endpoint, &effect.agent_run_id).await {
             Some(true) => CleanupProgress::Complete,
             Some(false) => CleanupProgress::Pending {
                 evidence: json!({"t3": "interrupt unconfirmed"}),
@@ -332,99 +373,14 @@ impl ChatLaunchRecovery {
             Err(error) => log("cleanup", error),
         }
     }
-
-    /// Follow-ups and interrupts with no answer: accepted when T3 holds the
-    /// message, else resent with their saved command id.
-    async fn replay_follow_ups(&self, endpoint: &SupervisedEndpoint, pass: &mut RecoveryPass) {
-        let database = &self.host.database;
-        let runs = match CommandJournal::runs_with_pending_follow_ups(database).await {
-            Ok(runs) => runs,
-            Err(error) => return log("follow-ups", error),
-        };
-        let bearer = endpoint.bearer_token();
-        for run in runs {
-            let Ok(commands) = CommandJournal::pending_for_run(database, &run).await else {
-                continue;
-            };
-            let Ok(ended) = has_ended(database, &run).await else {
-                continue;
-            };
-            let mut connection = None;
-            for command in commands
-                .iter()
-                .filter(|c| c.kind != CommandKind::LaunchThread)
-            {
-                if ended && command.kind == CommandKind::DispatchMessage {
-                    // A follow-up for an ended run is never delivered; a
-                    // pending interrupt is still resent, it only stops work.
-                    let _ = CommandJournal::mark_rejected(
-                        database,
-                        &command.command_id,
-                        "The chat run ended.",
-                    )
-                    .await;
-                    continue;
-                }
-                if command.kind == CommandKind::DispatchMessage {
-                    let read =
-                        read_projection(endpoint.origin(), &bearer, &command.thread_id).await;
-                    let held = match &read {
-                        ProjectionRead::Present(projection) => command
-                            .message_id
-                            .as_deref()
-                            .is_some_and(|id| projection.holds_message(id)),
-                        ProjectionRead::Missing => false,
-                        ProjectionRead::Unreachable => break,
-                    };
-                    if held {
-                        if CommandJournal::mark_accepted(database, &command.command_id, None)
-                            .await
-                            .unwrap_or(false)
-                        {
-                            pass.follow_ups += 1;
-                        }
-                        continue;
-                    }
-                }
-                let Some(payload) = command
-                    .payload
-                    .as_deref()
-                    .and_then(|text| serde_json::from_str::<Value>(text).ok())
-                else {
-                    let _ = CommandJournal::mark_rejected(
-                        database,
-                        &command.command_id,
-                        "no saved payload to resend",
-                    )
-                    .await;
-                    continue;
-                };
-                if connection.is_none() {
-                    connection = RpcConnection::open(endpoint.origin(), &bearer).await.ok();
-                }
-                let Some(open) = connection.as_ref() else {
-                    break;
-                };
-                let settled = match open.call(DISPATCH_COMMAND, payload).await {
-                    Ok(reply) => {
-                        let sequence = reply.get("sequence").and_then(Value::as_i64);
-                        CommandJournal::mark_accepted(database, &command.command_id, sequence).await
-                    }
-                    Err(RpcError::Rejected { message, .. }) => {
-                        CommandJournal::mark_rejected(database, &command.command_id, &message).await
-                    }
-                    Err(_) => break,
-                };
-                if settled.unwrap_or(false) {
-                    pass.follow_ups += 1;
-                }
-            }
-        }
-    }
 }
 
 #[path = "launch_end_cleanup.rs"]
 mod end_cleanup;
+#[path = "launch_recovery_follow_ups.rs"]
+mod follow_ups;
+#[path = "launch_recovery_ticket.rs"]
+mod ticket;
 
 #[cfg(test)]
 #[path = "launch_recovery_tests.rs"]

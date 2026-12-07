@@ -49,6 +49,10 @@ pub(crate) struct JournaledCommand {
     /// The whole command payload, kept for follow-ups so a resend is exact.
     pub(crate) payload: Option<String>,
     pub(crate) state: String,
+    /// 0 for every command but a ticket launch's: 1 for its `thread.create`,
+    /// 2 for its first `message.dispatch`. Those two are never replayed as
+    /// follow-ups; ticket launch recovery owns them.
+    pub(crate) launch_step: i64,
 }
 
 /// The sha256 of `parts`, each terminated by a NUL, as lowercase hex.
@@ -86,11 +90,12 @@ fn row(result: &QueryResult) -> Result<Option<JournaledCommand>, DbErr> {
         payload_digest: result.try_get("", "payload_digest")?,
         payload: result.try_get("", "payload")?,
         state: result.try_get("", "state")?,
+        launch_step: result.try_get("", "launch_step")?,
     }))
 }
 
-const COLUMNS: &str =
-    "command_id, agent_run_id, kind, thread_id, message_id, payload_digest, payload, state";
+const COLUMNS: &str = "command_id, agent_run_id, kind, thread_id, message_id, payload_digest, \
+     payload, state, launch_step";
 
 /// One End cleanup still owed.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -142,8 +147,8 @@ impl CommandJournal {
             .execute_raw(statement(
                 "INSERT INTO t3_thread_commands
                  (command_id, agent_run_id, kind, thread_id, message_id, payload_digest,
-                  payload, state, created_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)",
+                  payload, state, created_at, launch_step)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)",
                 vec![
                     command.command_id.clone().into(),
                     command.agent_run_id.clone().into(),
@@ -153,6 +158,7 @@ impl CommandJournal {
                     command.payload_digest.clone().into(),
                     command.payload.clone().into(),
                     now().into(),
+                    command.launch_step.into(),
                 ],
             ))
             .await?;
@@ -234,14 +240,15 @@ impl CommandJournal {
         }
     }
 
-    /// Runs with a follow-up or interrupt still waiting for an answer.
+    /// Runs with a follow-up or interrupt still waiting for an answer. A
+    /// ticket launch's own rows are not follow-ups.
     pub(crate) async fn runs_with_pending_follow_ups<C: ConnectionTrait>(
         connection: &C,
     ) -> Result<Vec<String>, DbErr> {
         let rows = connection
             .query_all_raw(statement(
                 "SELECT DISTINCT agent_run_id FROM t3_thread_commands
-                 WHERE state = 'pending' AND kind <> 'launch_thread'",
+                 WHERE state = 'pending' AND kind <> 'launch_thread' AND launch_step = 0",
                 Vec::new(),
             ))
             .await?;
@@ -324,6 +331,10 @@ impl CommandJournal {
         Self::mark_cleanup(connection, agent_run_id, "confirmed", None).await
     }
 }
+
+#[path = "command_journal_launch.rs"]
+mod launch;
+pub(crate) use launch::{LaunchSteps, PayloadSave};
 
 #[cfg(test)]
 #[path = "command_journal_tests.rs"]

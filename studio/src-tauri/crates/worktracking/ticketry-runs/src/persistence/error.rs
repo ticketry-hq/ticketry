@@ -20,6 +20,8 @@ pub enum RunsPersistenceErrorCode {
     LaunchConflict,
     LaunchEffectNotFound,
     LaunchLeaseNotHeld,
+    /// The chat host refused: it is not Ready or cannot take ticket launches.
+    ChatHostUnavailable,
     Storage,
 }
 
@@ -77,6 +79,7 @@ impl RunsPersistenceError {
             RunsPersistenceErrorCode::LaunchConflict => "launch_conflict",
             RunsPersistenceErrorCode::LaunchEffectNotFound => "launch_effect_not_found",
             RunsPersistenceErrorCode::LaunchLeaseNotHeld => "launch_lease_not_held",
+            RunsPersistenceErrorCode::ChatHostUnavailable => "chat_host_unavailable",
             RunsPersistenceErrorCode::Storage => "runs_storage_failed",
         }
     }
@@ -99,5 +102,20 @@ impl std::error::Error for RunsPersistenceError {
 impl From<DbErr> for RunsPersistenceError {
     fn from(source: DbErr) -> Self {
         Self::storage("Runs storage operation failed", source)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_chat_host_refusal_has_its_own_code() {
+        let error = RunsPersistenceError::new(
+            RunsPersistenceErrorCode::ChatHostUnavailable,
+            "The chat host is not running.",
+        );
+        assert_eq!(error.code(), RunsPersistenceErrorCode::ChatHostUnavailable);
+        assert_eq!(error.code_str(), "chat_host_unavailable");
     }
 }

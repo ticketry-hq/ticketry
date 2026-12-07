@@ -27,6 +27,8 @@ pub fn authority_reason(code: LaunchAuthorityErrorCode) -> &'static str {
         LaunchAuthorityErrorCode::PolicyRejected => "policy_rejected",
         LaunchAuthorityErrorCode::Unresolvable => "unresolvable_launch_material",
         LaunchAuthorityErrorCode::UnusableFolder => "unusable_module_folder",
+        LaunchAuthorityErrorCode::ChatProviderUnsupported => "chat_provider_unsupported",
+        LaunchAuthorityErrorCode::ChatProfileUnsupported => "chat_profile_unsupported",
         LaunchAuthorityErrorCode::Storage => "storage_failure",
     }
 }
@@ -53,9 +55,19 @@ mod tests {
             LaunchAuthorityErrorCode::PolicyRejected,
             LaunchAuthorityErrorCode::Unresolvable,
             LaunchAuthorityErrorCode::UnusableFolder,
+            LaunchAuthorityErrorCode::ChatProviderUnsupported,
+            LaunchAuthorityErrorCode::ChatProfileUnsupported,
             LaunchAuthorityErrorCode::Storage,
         ] {
             assert!(!authority_reason(code).is_empty());
         }
+        assert_eq!(
+            authority_reason(LaunchAuthorityErrorCode::ChatProviderUnsupported),
+            "chat_provider_unsupported"
+        );
+        assert_eq!(
+            authority_reason(LaunchAuthorityErrorCode::ChatProfileUnsupported),
+            "chat_profile_unsupported"
+        );
     }
 }

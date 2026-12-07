@@ -310,7 +310,7 @@ async fn apply(
     Ok(())
 }
 
-async fn fail(
+pub(crate) async fn fail(
     transaction: &DatabaseTransaction,
     effect_id: &str,
     code: &str,

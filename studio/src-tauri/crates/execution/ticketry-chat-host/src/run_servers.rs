@@ -1,0 +1,279 @@
+//! The per-run T3 MCP servers named `ticketry-r<n>`: allocated in the launch
+//! transaction, registered disabled environment-wide, switched on for one
+//! thread by `thread.create`, and removed at cleanup.
+//!
+//! Names come from `t3_run_servers`' AUTOINCREMENT sequence and are never
+//! handed out twice. Because T3's settings file can outlive Ticketry's
+//! database, nothing is allocated until a reconcile has read T3's settings
+//! and tombstoned every name found there ([`NamesReconciled`]). The grant is
+//! sent once, as a sensitive environment entry, and never stored or logged.
+
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use sea_orm::{ConnectionTrait, DatabaseTransaction, DbBackend, DbErr, Statement};
+use serde_json::{json, Map, Value};
+use ticketry_launch::{McpServerSpec, RunHostError};
+use ticketry_runs::{RunsPersistenceError, RunsPersistenceErrorCode};
+
+use crate::launch_send::{pending, storage};
+use crate::rpc_connection::{RpcConnection, RpcError};
+use crate::run_grant::RunGrant;
+use crate::settings_patch::UPDATE_SETTINGS;
+
+pub(crate) const GET_SETTINGS: &str = "server.getSettings";
+const PREFIX: &str = "ticketry-r";
+const AUTHORIZATION_VARIABLE: &str = "TICKETRY_MCP_AUTHORIZATION";
+
+/// Set once a reconcile's tombstones commit; cleared at process start and
+/// when the host stops being Ready. Allocation is refused while clear.
+#[derive(Debug, Default)]
+pub(crate) struct NamesReconciled(AtomicBool);
+
+impl NamesReconciled {
+    pub(crate) fn is_set(&self) -> bool {
+        self.0.load(Ordering::SeqCst)
+    }
+
+    pub(crate) fn set(&self) {
+        self.0.store(true, Ordering::SeqCst);
+    }
+
+    pub(crate) fn clear(&self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
+}
+
+/// A run's server.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct RunServer {
+    pub(crate) name: String,
+    pub(crate) agent_run_id: String,
+}
+
+/// What one reconcile did.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Reconciled {
+    pub(crate) tombstoned: usize,
+    pub(crate) removed: usize,
+    pub(crate) failed: usize,
+}
+
+fn statement(sql: &str, values: Vec<sea_orm::Value>) -> Statement {
+    Statement::from_sql_and_values(DbBackend::Sqlite, sql, values)
+}
+
+fn now() -> String {
+    chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
+}
+
+fn sequence_of(name: &str) -> Option<i64> {
+    name.strip_prefix(PREFIX)
+        .filter(|digits| !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()))
+        .and_then(|digits| digits.parse().ok())
+}
+
+/// Allocates the run's server name inside the launch transaction.
+pub(crate) async fn allocate_in(
+    transaction: &DatabaseTransaction,
+    agent_run_id: &str,
+    names: &NamesReconciled,
+) -> Result<RunServer, RunsPersistenceError> {
+    if !names.is_set() {
+        return Err(RunsPersistenceError::new(
+            RunsPersistenceErrorCode::ChatHostUnavailable,
+            "The chat host has not reconciled its run servers yet.".to_owned(),
+        ));
+    }
+    let failed = |error: DbErr| {
+        RunsPersistenceError::new(RunsPersistenceErrorCode::Storage, error.to_string())
+    };
+    let seq: i64 = transaction
+        .query_one_raw(statement(
+            "INSERT INTO t3_run_servers (agent_run_id, server_name)
+             VALUES (?, 'allocating:' || ?) RETURNING seq",
+            vec![agent_run_id.into(), agent_run_id.into()],
+        ))
+        .await
+        .map_err(failed)?
+        .ok_or_else(|| failed(DbErr::RecordNotInserted))?
+        .try_get("", "seq")
+        .map_err(failed)?;
+    let name = format!("{PREFIX}{seq}");
+    transaction
+        .execute_raw(statement(
+            "UPDATE t3_run_servers SET server_name = ? WHERE seq = ?",
+            vec![name.clone().into(), seq.into()],
+        ))
+        .await
+        .map_err(failed)?;
+    Ok(RunServer {
+        name,
+        agent_run_id: agent_run_id.to_owned(),
+    })
+}
+
+/// The run's server name, if it has one.
+pub(crate) async fn server_for_run<C: ConnectionTrait>(
+    connection: &C,
+    agent_run_id: &str,
+) -> Result<Option<String>, DbErr> {
+    match connection
+        .query_one_raw(statement(
+            "SELECT server_name FROM t3_run_servers WHERE agent_run_id = ?",
+            vec![agent_run_id.into()],
+        ))
+        .await?
+    {
+        Some(row) => Ok(Some(row.try_get("", "server_name")?)),
+        None => Ok(None),
+    }
+}
+
+/// The settings patch that registers `name`, disabled, with `grant`.
+pub(crate) fn registration(name: &str, spec: &McpServerSpec, grant: &str) -> Value {
+    json!({"patch": {"mcpServers": {name: {
+        "enabled": false,
+        "transport": {
+            "type": "stdio",
+            "command": spec.command,
+            "args": spec.args,
+            "env": [{"name": AUTHORIZATION_VARIABLE, "value": grant, "sensitive": true}],
+        },
+    }}}})
+}
+
+fn rpc_error(error: RpcError) -> RunHostError {
+    match error {
+        RpcError::Rejected { tag, message } => RunHostError::Rejected {
+            message: format!("{tag}: {message}"),
+        },
+        other => pending(other),
+    }
+}
+
+/// Registers the run's server, disabled for every thread, then records it.
+pub(crate) async fn register<C: ConnectionTrait>(
+    connection: &RpcConnection,
+    database: &C,
+    name: &str,
+    spec: &McpServerSpec,
+    grant: &RunGrant,
+) -> Result<(), RunHostError> {
+    connection
+        .call(
+            UPDATE_SETTINGS,
+            registration(name, spec, grant.expose_for_environment()),
+        )
+        .await
+        .map_err(rpc_error)?;
+    database
+        .execute_raw(statement(
+            "UPDATE t3_run_servers SET registered_at = ?, removed_at = NULL WHERE server_name = ?",
+            vec![now().into(), name.into()],
+        ))
+        .await
+        .map_err(storage)?;
+    Ok(())
+}
+
+/// Removes the server from T3's settings, then records it.
+pub(crate) async fn remove<C: ConnectionTrait>(
+    connection: &RpcConnection,
+    database: &C,
+    name: &str,
+) -> Result<(), RunHostError> {
+    connection
+        .call(
+            UPDATE_SETTINGS,
+            json!({"patch": {"mcpServers": {name: Value::Null}}}),
+        )
+        .await
+        .map_err(rpc_error)?;
+    database
+        .execute_raw(statement(
+            "UPDATE t3_run_servers SET removed_at = ? WHERE server_name = ?",
+            vec![now().into(), name.into()],
+        ))
+        .await
+        .map_err(storage)?;
+    Ok(())
+}
+
+/// The `ticketry-r<n>` names in a settings answer.
+fn found_names(settings: &Value) -> Vec<(String, i64)> {
+    let servers = settings
+        .get("mcpServers")
+        .or_else(|| settings.pointer("/settings/mcpServers"))
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_else(Map::new);
+    servers
+        .keys()
+        .filter_map(|name| sequence_of(name).map(|seq| (name.clone(), seq)))
+        .collect()
+}
+
+/// Reads T3's settings first and the table second; tombstones every name
+/// found that the table does not hold, sets `names`, then removes every
+/// found server the table does not know or whose run has ended. A failed
+/// removal is retried on the next pass and never holds the flag back.
+pub(crate) async fn reconcile(
+    connection: &RpcConnection,
+    database: &sea_orm::DatabaseConnection,
+    names: &NamesReconciled,
+) -> Result<Reconciled, RunHostError> {
+    let settings = connection
+        .call(GET_SETTINGS, json!({}))
+        .await
+        .map_err(rpc_error)?;
+    let found = found_names(&settings);
+    let mut reconciled = Reconciled::default();
+    let transaction = sea_orm::TransactionTrait::begin(database)
+        .await
+        .map_err(storage)?;
+    let mut stale = Vec::new();
+    for (name, seq) in &found {
+        let known = transaction
+            .query_one_raw(statement(
+                "SELECT s.agent_run_id IS NOT NULL AND r.ended_at IS NULL AS live
+                 FROM t3_run_servers s LEFT JOIN agent_runs r ON r.id = s.agent_run_id
+                 WHERE s.server_name = ?",
+                vec![name.clone().into()],
+            ))
+            .await
+            .map_err(storage)?;
+        match known {
+            Some(row) if row.try_get::<bool>("", "live").map_err(storage)? => {}
+            Some(_) => stale.push(name.clone()),
+            None => {
+                let inserted = transaction
+                    .execute_raw(statement(
+                        "INSERT OR IGNORE INTO t3_run_servers
+                         (seq, agent_run_id, server_name, registered_at, tombstone)
+                         VALUES (?, NULL, ?, ?, 1)",
+                        vec![(*seq).into(), name.clone().into(), now().into()],
+                    ))
+                    .await
+                    .map_err(storage)?;
+                reconciled.tombstoned += inserted.rows_affected() as usize;
+                stale.push(name.clone());
+            }
+        }
+    }
+    transaction.commit().await.map_err(storage)?;
+    names.set();
+    for name in stale {
+        match remove(connection, database, &name).await {
+            Ok(()) => reconciled.removed += 1,
+            Err(error) => {
+                reconciled.failed += 1;
+                eprintln!("[chat-host] run server {name} was not removed: {error}");
+            }
+        }
+    }
+    Ok(reconciled)
+}
+
+#[cfg(test)]
+#[path = "run_servers_tests.rs"]
+mod tests;

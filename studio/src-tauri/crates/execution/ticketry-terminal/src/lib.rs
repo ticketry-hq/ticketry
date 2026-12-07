@@ -45,10 +45,10 @@ pub use terminal::instant_run_ticket::{
 };
 pub use terminal::launch::{
     approved_login_shell, register_graphql as register_launch_graphql,
-    LaunchActionCompatibilityStage, TerminalLaunchBoundary, TerminalLaunchCheckpoint,
-    TerminalLaunchRecoveryReport, TerminalLaunchRuntime, TerminalLaunchService, TerminalRunHost,
-    TerminalRuntimeObservation, VerifiedTerminalRuntime, LAUNCH_ACTION_STAGES,
-    LAUNCH_ACTION_VERDICT,
+    LaunchActionCompatibilityStage, LaunchedChatRun, PreparedChatTicket, TerminalLaunchBoundary,
+    TerminalLaunchCheckpoint, TerminalLaunchRecoveryReport, TerminalLaunchRuntime,
+    TerminalLaunchService, TerminalRunHost, TerminalRuntimeObservation, VerifiedTerminalRuntime,
+    LAUNCH_ACTION_STAGES, LAUNCH_ACTION_VERDICT,
 };
 pub use terminal::lifecycle::{
     InteractiveTerminalLaunchRuntime, ProductionTerminalLifecycleWork,

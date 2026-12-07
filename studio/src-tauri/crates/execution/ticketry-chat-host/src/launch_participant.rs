@@ -5,6 +5,12 @@
 //! command journal, all in the caller's transaction: a crash after commit and
 //! before the send leaves every id durable for recovery. A reused preparation
 //! (the same client request again) writes and mints nothing.
+//!
+//! A ticket launch (scope `task`) also allocates the run's server name and
+//! journals two steps instead of one: `thread.create` (step 1) and the first
+//! `message.dispatch` (step 2). Their payloads are saved by the sender just
+//! before its first T3 call, since title, branch and reasoning are not known
+//! here; a pending create with no payload was never sent.
 
 use async_trait::async_trait;
 use sea_orm::{sea_query::Expr, ColumnTrait, DatabaseTransaction, EntityTrait, QueryFilter};
@@ -14,12 +20,18 @@ use ticketry_runs::{
     RunsPersistenceErrorCode,
 };
 
+use std::sync::Arc;
+
 use crate::chat_endpoint::ChatEndpoint;
 use crate::command_journal::{digest, CommandJournal, CommandKind, JournaledCommand};
 use crate::host_access::HostAccess;
+use crate::run_servers::{allocate_in, NamesReconciled};
+
+pub(crate) const TICKET_SCOPE: &str = "task";
 
 pub(crate) struct ChatLaunchParticipant {
     pub(crate) access: HostAccess,
+    pub(crate) names: Arc<NamesReconciled>,
 }
 
 /// What the launch command is built from; its digest is journaled.
@@ -38,6 +50,18 @@ impl LaunchInputs {
             &self.folder,
             &self.provider,
             self.model.as_deref().unwrap_or(""),
+        ])
+    }
+
+    /// A ticket launch's digest: the inputs, the scope and the server name.
+    pub(crate) fn ticket_digest(&self, scope: &str, server: &str) -> String {
+        digest(&[
+            &self.prompt,
+            &self.folder,
+            &self.provider,
+            self.model.as_deref().unwrap_or(""),
+            scope,
+            server,
         ])
     }
 }
@@ -134,6 +158,10 @@ impl LaunchPreparationParticipant for ChatLaunchParticipant {
                 "The chat run already names a thread.",
             ));
         }
+        if intent.scope == TICKET_SCOPE {
+            return journal_ticket_steps(transaction, intent, &inputs, thread_id, &self.names)
+                .await;
+        }
         CommandJournal::record_in(
             transaction,
             &JournaledCommand {
@@ -145,11 +173,52 @@ impl LaunchPreparationParticipant for ChatLaunchParticipant {
                 payload_digest: inputs.digest(),
                 payload: None,
                 state: "pending".to_owned(),
+                launch_step: 0,
             },
         )
         .await
         .map_err(storage)
     }
+}
+
+/// Allocates the run's server and journals the create and first message.
+async fn journal_ticket_steps(
+    transaction: &DatabaseTransaction,
+    intent: &LaunchIntent,
+    inputs: &LaunchInputs,
+    thread_id: String,
+    names: &NamesReconciled,
+) -> Result<(), RunsPersistenceError> {
+    let server = allocate_in(transaction, &intent.agent_run_id, names).await?;
+    let payload_digest = inputs.ticket_digest(&intent.scope, &server.name);
+    let steps = [
+        (CommandKind::LaunchThread, "ticketry-create", None, 1),
+        (
+            CommandKind::DispatchMessage,
+            "ticketry-first-message",
+            Some(mint_id("ticketry-message")),
+            2,
+        ),
+    ];
+    for (kind, prefix, message_id, launch_step) in steps {
+        CommandJournal::record_in(
+            transaction,
+            &JournaledCommand {
+                command_id: mint_id(prefix),
+                agent_run_id: intent.agent_run_id.clone(),
+                kind,
+                thread_id: thread_id.clone(),
+                message_id,
+                payload_digest: payload_digest.clone(),
+                payload: None,
+                state: "pending".to_owned(),
+                launch_step,
+            },
+        )
+        .await
+        .map_err(storage)?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]

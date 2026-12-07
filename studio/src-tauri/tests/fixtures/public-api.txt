@@ -95,6 +95,7 @@ ticketry-chat-host|T3_EXECUTABLE_VARIABLE
 ticketry-chat-host|T3_PIN
 ticketry-chat-host|T3_PORT_VARIABLE
 ticketry-chat-host|ThreadStanding
+ticketry-chat-host|TicketRunAuthority
 ticketry-chat-host|fetch_thread_standing
 ticketry-chat-host|mint_pairing_token
 ticketry-chat-host|route_verdict
@@ -481,6 +482,7 @@ ticketry-installation|validate_recovery
 ticketry-installation|verify_snapshot
 ticketry-launch|ChatHostSlot
 ticketry-launch|ChatStartRequest
+ticketry-launch|ChatTicket
 ticketry-launch|CreateTerminalSession
 ticketry-launch|DocumentChatPrompt
 ticketry-launch|DurableLaunchMaterial
@@ -500,6 +502,7 @@ ticketry-launch|LaunchPlanningError
 ticketry-launch|LaunchPlanningErrorCode
 ticketry-launch|LaunchScope
 ticketry-launch|MaterializedLaunch
+ticketry-launch|McpServerSpec
 ticketry-launch|ModulePromptFacts
 ticketry-launch|PlanningPrompt
 ticketry-launch|Provider
@@ -521,6 +524,7 @@ ticketry-launch|TerminalLaunchKind
 ticketry-launch|TimeoutUnit
 ticketry-launch|WorkspaceIdentity
 ticketry-launch|WorktreeUse
+ticketry-launch|admit_chat_ticket
 ticketry-launch|authority_reason
 ticketry-launch|build_document_chat_prompt
 ticketry-launch|build_instant_prompt
@@ -528,6 +532,7 @@ ticketry-launch|build_planning_prompt
 ticketry-launch|build_task_prompt
 ticketry-launch|compose_task_prompt
 ticketry-launch|materialize
+ticketry-launch|mcp_server_spec
 ticketry-launch|planning_reason
 ticketry-launch|provider_contract
 ticketry-launch|stage_skill_warning
@@ -598,6 +603,7 @@ ticketry-runs|AutomationAttemptRecord
 ticketry-runs|COMPACTION_BATCH
 ticketry-runs|COMPACTION_INTERVAL
 ticketry-runs|CURRENT_DJANGO_LEAF
+ticketry-runs|ChatRunEnd
 ticketry-runs|ClaimedLaunch
 ticketry-runs|CleanupProgress
 ticketry-runs|CompactionOutcome
@@ -612,6 +618,7 @@ ticketry-runs|DjangoGeneration
 ticketry-runs|DrainReport
 ticketry-runs|EffectService
 ticketry-runs|EndOfLifeOrigin
+ticketry-runs|EndedLaunch
 ticketry-runs|HookDiagnostic
 ticketry-runs|HookLifecycleSink
 ticketry-runs|HookSpool
@@ -688,6 +695,7 @@ ticketry-runs|TerminalOutcome
 ticketry-runs|TransitionOccurrence
 ticketry-runs|VERSION
 ticketry-runs|adopt
+ticketry-runs|end_chat_run
 ticketry-runs|ensure_adopted
 ticketry-runs|ensure_hook_spool_directory
 ticketry-runs|format_timestamp
@@ -806,6 +814,7 @@ ticketry-terminal|LAUNCH_MATERIAL_COLUMNS
 ticketry-terminal|LAUNCH_REQUEST_COLUMNS
 ticketry-terminal|LEDGER_TABLE
 ticketry-terminal|LaunchActionCompatibilityStage
+ticketry-terminal|LaunchedChatRun
 ticketry-terminal|LiveOutputSweepRuntime
 ticketry-terminal|MAX_INPUT_BYTES
 ticketry-terminal|NEEDS_PROOF
@@ -814,6 +823,7 @@ ticketry-terminal|NoReconciliationCheckpoints
 ticketry-terminal|OUTPUT_SWEEP_INTERVAL_ENV
 ticketry-terminal|OwnedSession
 ticketry-terminal|PersistedSessionName
+ticketry-terminal|PreparedChatTicket
 ticketry-terminal|PreparedViewerLeaseWrite
 ticketry-terminal|PreparedViewerMechanics
 ticketry-terminal|PreservationCheck

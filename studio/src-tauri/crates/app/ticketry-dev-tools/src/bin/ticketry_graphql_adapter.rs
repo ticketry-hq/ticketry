@@ -112,7 +112,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .configure(TerminalRuntimeAuthority {
             database: database.clone(),
             paths: LaunchPathsService::new(database.clone()),
-            hook_runner,
+            hook_runner: hook_runner.clone(),
             hook_spool_directory,
             mcp_data_directory: None,
             run_authority: RunAuthority::new(database.clone()),
@@ -150,10 +150,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .terminal_runtime()
         .replace_mcp_authority(data_directory.clone(), mcp_runtime.authority())?;
 
+    // Chat ticket runs get grants this adapter's MCP listener knows.
+    let ticket_authority = ticketry_chat_host::TicketRunAuthority {
+        run_authority: mcp_runtime.authority(),
+        operations: ticketry_mcp::allowed_provider_operations(),
+        hook_runner,
+        data_directory: data_directory.clone(),
+    };
     let recovery = recovery::RecoveryRuntimes::start(
         &adopted.runtime,
         &data_directory,
         chat_recovery::chat_host_requested_by_environment(),
+        Some(ticket_authority),
     )
     .await?;
     publish_development_readiness(&data_directory)?;

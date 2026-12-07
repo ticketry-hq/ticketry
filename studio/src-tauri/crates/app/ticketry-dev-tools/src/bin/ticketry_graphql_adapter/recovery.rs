@@ -4,6 +4,7 @@ use super::chat_recovery::ChatRuntimes;
 use ticketry_agent_execution::{
     ExecutionReconciliationConfig, ExecutionReconciliationRuntime, ExecutionReconciliationService,
 };
+use ticketry_chat_host::TicketRunAuthority;
 use ticketry_graphql_schema::ComposedCommandRuntime;
 use ticketry_runs::{HookSpool, HookSpoolRuntime, RunsServices};
 use ticketry_terminal::{
@@ -25,6 +26,7 @@ impl RecoveryRuntimes {
         composed: &ComposedCommandRuntime,
         data_directory: &Path,
         chat_host: bool,
+        ticket_authority: Option<TicketRunAuthority>,
     ) -> Result<Self, Box<dyn std::error::Error>> {
         let database = composed.commands().clone();
         let spool = HookSpool::new(
@@ -79,7 +81,7 @@ impl RecoveryRuntimes {
                 return Err(error.into());
             }
         };
-        let chat = ChatRuntimes::start(composed, data_directory, chat_host);
+        let chat = ChatRuntimes::start(composed, data_directory, chat_host, ticket_authority);
         Ok(Self {
             execution,
             hooks,
@@ -157,7 +159,7 @@ mod tests {
                 .code_str(),
             "execution_reconciliation_unavailable"
         );
-        let recovery = RecoveryRuntimes::start(&adopted.runtime, directory.path(), false)
+        let recovery = RecoveryRuntimes::start(&adopted.runtime, directory.path(), false, None)
             .await
             .unwrap();
         assert!(

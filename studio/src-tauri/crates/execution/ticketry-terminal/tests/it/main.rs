@@ -4,6 +4,7 @@
 //! dependency graph, so this crate's integration tests share one.
 
 mod chat_host_launch_guard;
+mod chat_ticket_launch;
 mod crash_safe_launch_reconciliation;
 mod dispatch_acknowledgement;
 #[path = "../../../../../tests/common/execution_legacy_fixture.rs"]

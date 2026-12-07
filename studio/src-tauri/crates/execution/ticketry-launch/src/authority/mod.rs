@@ -25,6 +25,7 @@ mod service;
 mod sources;
 mod task_prompt;
 
+pub use chat_launch::admit_chat_ticket;
 pub use error::{LaunchAuthorityError, LaunchAuthorityErrorCode};
 pub use material::ResolvedLaunchMaterial;
 pub use service::{InteractiveLaunchAuthority, LaunchAuthorityService};

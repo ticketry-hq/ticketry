@@ -24,6 +24,7 @@
 //! planning types here without reaching into implementation modules.
 
 mod authority;
+mod chat_ticket;
 mod paths;
 mod planning;
 mod run_host;
@@ -32,20 +33,21 @@ mod terminal_session;
 mod trace_reasons;
 
 pub use authority::{
-    compose_task_prompt, InteractiveLaunchAuthority, LaunchAuthorityError,
+    admit_chat_ticket, compose_task_prompt, InteractiveLaunchAuthority, LaunchAuthorityError,
     LaunchAuthorityErrorCode, LaunchAuthorityService, ResolvedLaunchMaterial, TaskPromptSource,
 };
+pub use chat_ticket::ChatTicket;
 pub use paths::{
     LaunchPathsError, LaunchPathsErrorCode, LaunchPathsRequest, LaunchPathsService,
     LaunchPathsView, LaunchScope, WorktreeUse,
 };
 pub use planning::{
     build_document_chat_prompt, build_instant_prompt, build_planning_prompt, build_task_prompt,
-    materialize, provider_contract, DocumentChatPrompt, DurableLaunchMaterial, ExecutionAuthority,
-    InstantPrompt, LaunchKind, LaunchPlanningError, LaunchPlanningErrorCode, MaterializedLaunch,
-    ModulePromptFacts, PlanningPrompt, Provider, ProviderContract, ProviderOptions,
-    RuntimeSettings, StartupScreen, TaskPromptFacts, TaskPromptInput, TaskSummary, TimeoutUnit,
-    WorkspaceIdentity,
+    materialize, mcp_server_spec, provider_contract, DocumentChatPrompt, DurableLaunchMaterial,
+    ExecutionAuthority, InstantPrompt, LaunchKind, LaunchPlanningError, LaunchPlanningErrorCode,
+    MaterializedLaunch, McpServerSpec, ModulePromptFacts, PlanningPrompt, Provider,
+    ProviderContract, ProviderOptions, RuntimeSettings, StartupScreen, TaskPromptFacts,
+    TaskPromptInput, TaskSummary, TimeoutUnit, WorkspaceIdentity,
 };
 pub use run_host::{ChatHostSlot, ChatStartRequest, RunHost, RunHostError, RunHosts};
 pub use stage_skill_warning::stage_skill_warning;

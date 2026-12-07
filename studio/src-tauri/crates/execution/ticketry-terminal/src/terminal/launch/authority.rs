@@ -85,12 +85,18 @@ fn note_resolved_material(request: &CreateTerminalSession) {
     }
 }
 
-fn authority_error(error: LaunchAuthorityError) -> TerminalLaunchError {
+pub(super) fn authority_error(error: LaunchAuthorityError) -> TerminalLaunchError {
     let code = match error.code {
         LaunchAuthorityErrorCode::PolicyRejected | LaunchAuthorityErrorCode::Unresolvable => {
             TerminalLaunchErrorCode::InvalidRequest
         }
         LaunchAuthorityErrorCode::UnusableFolder => TerminalLaunchErrorCode::UnusableFolder,
+        LaunchAuthorityErrorCode::ChatProviderUnsupported => {
+            TerminalLaunchErrorCode::ChatProviderUnsupported
+        }
+        LaunchAuthorityErrorCode::ChatProfileUnsupported => {
+            TerminalLaunchErrorCode::ChatProfileUnsupported
+        }
         LaunchAuthorityErrorCode::Storage => TerminalLaunchErrorCode::Storage,
     };
     TerminalLaunchError::new(code, error.to_string())

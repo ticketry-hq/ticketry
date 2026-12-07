@@ -1,17 +1,16 @@
 //! The `end` patch of `update_agent_run`: Ticketry ends a chat run.
 //!
-//! One transaction records the Terminated fact (a person's stop) and the
-//! chat cleanup journal row, so the end stands even while the chat host is
-//! down. No T3 call is made here: the chat host drains the journal and stops
-//! the T3 turn when it is Ready. A terminal run ends through
+//! `ticketry_runs::end_chat_run` records the Terminated fact (a person's
+//! stop), the chat cleanup journal row and the settlement of any launch still
+//! in flight in one transaction, so the end stands even while the chat host
+//! is down. No T3 call is made here: the chat host drains the journal and
+//! stops the T3 turn when it is Ready. A terminal run ends through
 //! `terminal_session_update`, the existing seam.
 
-use sea_orm::{DatabaseConnection, EntityTrait, TransactionTrait};
+use sea_orm::{DatabaseConnection, EntityTrait};
 use seaography::async_graphql::Result;
 use ticketry_entities::agent_run;
-use ticketry_runs::{
-    record_chat_cleanup_in, EndOfLifeOrigin, RunsServices, TerminalFact, TerminalOutcome,
-};
+use ticketry_runs::EndOfLifeOrigin;
 
 use super::update::{chat_run, typed};
 
@@ -29,29 +28,9 @@ pub(super) async fn end_chat_run(
     if run.ended_at.is_some() {
         return Ok(run);
     }
-    let runs = RunsServices::new(database.clone());
-    let transaction = database.begin().await.map_err(write_failed)?;
-    let acceptance = runs
-        .lifecycle()
-        .apply_terminal_fact_in_attributed(
-            &transaction,
-            TerminalFact {
-                agent_run_id: id.to_owned(),
-                outcome: TerminalOutcome::Terminated,
-                occurred_at: chrono::Utc::now().to_rfc3339(),
-                exit_code: None,
-            },
-            EndOfLifeOrigin::PersonStopAction,
-        )
+    ticketry_runs::end_chat_run(database, id, EndOfLifeOrigin::PersonStopAction, None)
         .await
         .map_err(write_failed)?;
-    record_chat_cleanup_in(&transaction, id)
-        .await
-        .map_err(write_failed)?;
-    transaction.commit().await.map_err(write_failed)?;
-    if acceptance.applied {
-        runs.lifecycle().events().wake_committed();
-    }
     agent_run::Entity::find_by_id(id)
         .one(database)
         .await

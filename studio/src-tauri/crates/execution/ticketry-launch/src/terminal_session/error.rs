@@ -1,5 +1,7 @@
 use ticketry_runs::RunsPersistenceError;
 
+use crate::run_host::RunHostError;
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TerminalLaunchErrorCode {
     InvalidRequest,
@@ -20,6 +22,12 @@ pub enum TerminalLaunchErrorCode {
     ResumeAlreadyResumed,
     Storage,
     InjectedStop,
+    /// The chat host is not running or cannot take a ticket launch now.
+    ChatHostUnavailable,
+    /// The chat host cannot run the launch's provider.
+    ChatProviderUnsupported,
+    /// A profile governs the launch; the chat host cannot honour one.
+    ChatProfileUnsupported,
 }
 
 #[derive(Debug)]
@@ -66,6 +74,9 @@ impl TerminalLaunchError {
             TerminalLaunchErrorCode::ResumeAlreadyResumed => "resume_already_resumed",
             TerminalLaunchErrorCode::Storage => "terminal_launch_storage_failed",
             TerminalLaunchErrorCode::InjectedStop => "terminal_launch_injected_stop",
+            TerminalLaunchErrorCode::ChatHostUnavailable => "chat_host_unavailable",
+            TerminalLaunchErrorCode::ChatProviderUnsupported => "chat_provider_unsupported",
+            TerminalLaunchErrorCode::ChatProfileUnsupported => "chat_profile_unsupported",
         }
     }
 }
@@ -77,7 +88,23 @@ impl From<RunsPersistenceError> for TerminalLaunchError {
             RunsPersistenceErrorCode::LaunchConflict => TerminalLaunchErrorCode::Conflict,
             RunsPersistenceErrorCode::LaunchLeaseNotHeld => TerminalLaunchErrorCode::EffectBusy,
             RunsPersistenceErrorCode::Storage => TerminalLaunchErrorCode::Storage,
+            RunsPersistenceErrorCode::ChatHostUnavailable => {
+                TerminalLaunchErrorCode::ChatHostUnavailable
+            }
             _ => TerminalLaunchErrorCode::InvalidRequest,
+        };
+        Self::new(code, error.to_string())
+    }
+}
+
+impl From<RunHostError> for TerminalLaunchError {
+    fn from(error: RunHostError) -> Self {
+        let code = match &error {
+            RunHostError::Unavailable => TerminalLaunchErrorCode::ChatHostUnavailable,
+            RunHostError::Storage { .. } => TerminalLaunchErrorCode::Storage,
+            RunHostError::Rejected { .. }
+            | RunHostError::Unsupported
+            | RunHostError::Pending { .. } => TerminalLaunchErrorCode::RuntimeStartFailed,
         };
         Self::new(code, error.to_string())
     }
@@ -90,3 +117,34 @@ impl std::fmt::Display for TerminalLaunchError {
 }
 
 impl std::error::Error for TerminalLaunchError {}
+
+#[cfg(test)]
+mod tests {
+    use ticketry_runs::RunsPersistenceErrorCode;
+
+    use super::*;
+
+    #[test]
+    fn chat_refusals_keep_their_codes() {
+        let outage = TerminalLaunchError::from(RunsPersistenceError::new(
+            RunsPersistenceErrorCode::ChatHostUnavailable,
+            "down",
+        ));
+        assert_eq!(outage.code, TerminalLaunchErrorCode::ChatHostUnavailable);
+        assert_eq!(outage.code_str(), "chat_host_unavailable");
+        let host = TerminalLaunchError::from(RunHostError::Unavailable);
+        assert_eq!(host.code_str(), "chat_host_unavailable");
+        for (code, name) in [
+            (
+                TerminalLaunchErrorCode::ChatProviderUnsupported,
+                "chat_provider_unsupported",
+            ),
+            (
+                TerminalLaunchErrorCode::ChatProfileUnsupported,
+                "chat_profile_unsupported",
+            ),
+        ] {
+            assert_eq!(TerminalLaunchError::new(code, "no").code_str(), name);
+        }
+    }
+}

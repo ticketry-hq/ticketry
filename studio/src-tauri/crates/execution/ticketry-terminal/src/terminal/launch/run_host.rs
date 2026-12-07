@@ -76,6 +76,7 @@ mod tests {
                 provider: "claude".into(),
                 model: None,
                 prompt: "hi".into(),
+                ticket: None,
             })
             .await,
             Err(RunHostError::Unsupported)

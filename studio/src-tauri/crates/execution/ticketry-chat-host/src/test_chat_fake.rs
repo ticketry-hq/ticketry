@@ -25,9 +25,14 @@ use crate::chat_endpoint::SupervisedEndpoint;
 use crate::host_access::{FixedHost, HostAccess};
 use crate::launch_service::ChatRunHost;
 use crate::orchestration_commands::{DISPATCH_COMMAND, LAUNCH_THREAD};
+use crate::run_grant::TicketRunAuthority;
 use crate::secret::BearerToken;
 use crate::test_store::{self, MODULE, PROJECT};
 use crate::test_support::{FakeServer, FakeT3};
+
+#[path = "test_chat_ticket_fake.rs"]
+mod ticket;
+pub(crate) use ticket::TicketFake;
 
 pub(crate) enum ChatAnswer {
     Reply(Value),
@@ -58,15 +63,19 @@ pub(crate) struct ChatFake {
     pub(crate) dispatches: AtomicUsize,
     pub(crate) interrupts: AtomicUsize,
     pub(crate) reads: AtomicUsize,
+    pub(crate) ticket: TicketFake,
     sequence: AtomicUsize,
 }
 
 impl ChatFake {
-    fn next_sequence(&self) -> usize {
+    pub(crate) fn next_sequence(&self) -> usize {
         self.sequence.fetch_add(1, Ordering::SeqCst) + 1
     }
 
     pub(crate) fn answer(&self, tag: &str, payload: &Value) -> Option<ChatAnswer> {
+        if let Some(answer) = self.ticket.answer(self, tag, payload) {
+            return Some(answer);
+        }
         match (tag, payload["type"].as_str()) {
             (LAUNCH_THREAD, _) => Some(self.launch(payload)),
             (DISPATCH_COMMAND, Some("message.dispatch")) => Some(self.dispatch(payload)),
@@ -124,6 +133,20 @@ impl ChatFake {
             .as_array_mut()
             .unwrap()
             .push(json!({"id": payload["messageId"], "role": "user"}));
+        // A created thread has no run until its first message starts one.
+        let runs = thread["runs"].as_array_mut().unwrap();
+        if runs.is_empty() {
+            let thread_id = payload["threadId"].as_str().unwrap_or_default();
+            let status = self
+                .turn_status
+                .lock()
+                .unwrap()
+                .clone()
+                .unwrap_or_else(|| "running".into());
+            runs.push(json!({"id": format!("run:thread:{thread_id}:ordinal:1"),
+                             "status": status, "requestedAt": "2026-12-07T10:00:00.000Z",
+                             "userMessageId": payload["messageId"]}));
+        }
         if self.drop_dispatch_reply.load(Ordering::SeqCst) {
             return ChatAnswer::Drop;
         }
@@ -202,6 +225,7 @@ impl ChatFake {
 struct WithMaterial<'a> {
     host: &'a ChatRunHost,
     prompt: &'a str,
+    scope: &'a str,
 }
 
 #[async_trait]
@@ -220,7 +244,7 @@ impl LaunchPreparationParticipant for WithMaterial<'_> {
                      (effect_id, agent_run_id, schema_version, request_id, issue_id, project_id,
                       module_id, task_id, provider, prompt, scope, working_directory_identity,
                       initial_columns, initial_rows, host)
-                     VALUES (?, ?, 1, ?, ?, ?, ?, ?, 'claude', ?, 'instant', 'module:x', 80, 24,
+                     VALUES (?, ?, 1, ?, ?, ?, ?, ?, 'claude', ?, ?, 'module:x', 80, 24,
                              't3_thread')",
                     vec![
                         intent.effect_id.clone().into(),
@@ -231,6 +255,7 @@ impl LaunchPreparationParticipant for WithMaterial<'_> {
                         MODULE.into(),
                         MODULE.into(),
                         self.prompt.into(),
+                        self.scope.into(),
                     ],
                 ))
                 .await
@@ -267,6 +292,12 @@ impl ChatFixture {
     }
 
     pub(crate) async fn start() -> Self {
+        Self::start_with(|_| None).await
+    }
+
+    pub(crate) async fn start_with(
+        authority: impl FnOnce(DatabaseConnection) -> Option<TicketRunAuthority>,
+    ) -> Self {
         let server = FakeServer::start().await;
         let chat = Arc::new(ChatFake::default());
         *server.state.chat.lock().unwrap() = Some(chat.clone());
@@ -285,6 +316,7 @@ impl ChatFixture {
         let host = Arc::new(ChatRunHost::with_access(
             HostAccess::Fixed(fixed.clone()),
             database.clone(),
+            authority(database.clone()),
         ));
         Self {
             server,
@@ -309,6 +341,15 @@ impl ChatFixture {
         client_request: &str,
         prompt: &str,
     ) -> Result<PreparedLaunch, RunsPersistenceError> {
+        self.prepare_scoped(client_request, prompt, "instant").await
+    }
+
+    pub(crate) async fn prepare_scoped(
+        &self,
+        client_request: &str,
+        prompt: &str,
+        scope: &str,
+    ) -> Result<PreparedLaunch, RunsPersistenceError> {
         let hex = |seed: &str| {
             let digest = crate::command_journal::digest(&[seed]);
             digest[..32].to_owned()
@@ -321,7 +362,7 @@ impl ChatFixture {
                 request_id: client_request.to_owned(),
                 project_id: PROJECT.to_owned(),
                 issue_id: MODULE.to_owned(),
-                scope: "instant".to_owned(),
+                scope: scope.to_owned(),
                 provider: Some("claude".to_owned()),
                 target_kind: "module".to_owned(),
                 target_id: MODULE.to_owned(),
@@ -341,6 +382,7 @@ impl ChatFixture {
                 &WithMaterial {
                     host: &self.host,
                     prompt,
+                    scope,
                 },
             )
             .await
@@ -381,6 +423,7 @@ impl ChatFixture {
                 provider: "claude".into(),
                 model: None,
                 prompt: String::new(),
+                ticket: None,
             },
         )
         .await

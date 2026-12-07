@@ -1,6 +1,7 @@
 use std::sync::atomic::Ordering;
 
 use super::*;
+use crate::command_journal::CommandKind;
 use crate::test_chat_fake::ChatFixture;
 use sea_orm::ConnectionTrait;
 use ticketry_launch::{RunHost, RunHostError};
@@ -128,7 +129,12 @@ async fn a_launch_never_sent_is_sent_by_recovery_with_its_journaled_ids() {
     let pass = recovery(&fixture).pass().await;
     assert_eq!(pass.resent, 1, "{pass:?}");
     assert_eq!(fixture.effect_state(&prepared).await, "applied");
-    let sent = &fixture.server.requests()[0].1;
+    let requests = fixture.server.requests();
+    let sent = &requests
+        .iter()
+        .find(|(tag, _)| tag == crate::orchestration_commands::LAUNCH_THREAD)
+        .unwrap()
+        .1;
     assert_eq!(sent["commandId"], command.command_id);
     assert_eq!(sent["threadId"], command.thread_id);
     assert_eq!(
@@ -240,6 +246,7 @@ async fn a_follow_up_never_received_is_resent_with_its_saved_ids() {
             payload_digest: crate::command_journal::digest(&[&payload]),
             payload: Some(payload),
             state: "pending".into(),
+            launch_step: 0,
         },
     )
     .await

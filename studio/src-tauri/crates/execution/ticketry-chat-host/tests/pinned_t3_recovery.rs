@@ -149,7 +149,7 @@ async fn a_lost_launch_reply_is_adopted_after_turn_one_without_a_second_send() {
     .unwrap();
 
     // The first host loses T3's answer.
-    let first = ChatRunHost::new(supervisor.clone(), database.clone());
+    let first = ChatRunHost::new(supervisor.clone(), database.clone(), None);
     let dropped = Arc::new(AtomicBool::new(false));
     let flag = dropped.clone();
     first.set_after_reply_checkpoint(Some(Arc::new(move || !flag.swap(true, Ordering::SeqCst))));
@@ -198,6 +198,7 @@ async fn a_lost_launch_reply_is_adopted_after_turn_one_without_a_second_send() {
             provider: "claude".into(),
             model: None,
             prompt: PROMPT.into(),
+            ticket: None,
         })
         .await;
     assert!(
@@ -208,7 +209,7 @@ async fn a_lost_launch_reply_is_adopted_after_turn_one_without_a_second_send() {
     drop(first);
 
     // A restarted host waits for turn 1 to finish, then recovers.
-    let second = ChatRunHost::new(supervisor.clone(), database.clone());
+    let second = ChatRunHost::new(supervisor.clone(), database.clone(), None);
     let mut finished = None;
     for _ in 0..90 {
         if let Some(statuses) = second.t3_run_statuses(&effect.agent_run_id).await {

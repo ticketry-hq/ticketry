@@ -10,6 +10,10 @@ pub enum LaunchAuthorityErrorCode {
     Unresolvable,
     /// The module has no usable local folder to launch in.
     UnusableFolder,
+    /// The chat host cannot run this provider (it runs Claude and Codex).
+    ChatProviderUnsupported,
+    /// A profile governs the launch; the chat host cannot honour one.
+    ChatProfileUnsupported,
     Storage,
 }
 

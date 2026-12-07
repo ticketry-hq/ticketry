@@ -72,7 +72,7 @@ async fn agent_run_create_launches_a_claude_chat_on_the_pinned_t3() {
     .await
     .expect("Ready")
     .unwrap();
-    let host: Arc<ChatRunHost> = ChatRunHost::new(supervisor.clone(), database.clone());
+    let host: Arc<ChatRunHost> = ChatRunHost::new(supervisor.clone(), database.clone(), None);
     harness.chat_host_slot().install(host);
 
     let response = harness

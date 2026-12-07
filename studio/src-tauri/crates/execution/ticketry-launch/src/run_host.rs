@@ -15,6 +15,8 @@ use std::sync::{Arc, RwLock};
 use async_trait::async_trait;
 use ticketry_runs::LaunchPreparationParticipant;
 
+use crate::chat_ticket::ChatTicket;
+
 /// What a chat host needs to send the first prompt of a prepared, leased
 /// launch. Every T3 id was minted and journaled during preparation; this
 /// request names none of them.
@@ -29,6 +31,8 @@ pub struct ChatStartRequest {
     pub provider: String,
     pub model: Option<String>,
     pub prompt: String,
+    /// Present for a ticket launch, absent for a Conversation.
+    pub ticket: Option<ChatTicket>,
 }
 
 /// Why a host could not do what was asked.
@@ -68,6 +72,13 @@ pub trait RunHost: Send + Sync + 'static {
     /// True while the host can take a launch now.
     fn is_ready(&self) -> bool {
         true
+    }
+
+    /// True while the host can take a ticket launch now. A host that needs
+    /// more than readiness for a ticket (a run authority, reconciled names)
+    /// says so here.
+    fn accepts_ticket_launches(&self) -> bool {
+        self.is_ready()
     }
 
     /// The participant that joins the Terminal Launch preparation transaction.
@@ -113,6 +124,12 @@ impl ChatHostSlot {
     /// True only when a host is installed and Ready.
     pub fn is_ready(&self) -> bool {
         self.host().is_some_and(|host| host.is_ready())
+    }
+
+    /// True only when a host is installed and accepts ticket launches now.
+    pub fn accepts_ticket_launches(&self) -> bool {
+        self.host()
+            .is_some_and(|host| host.accepts_ticket_launches())
     }
 
     /// The installed host when it is Ready, else [`RunHostError::Unavailable`].
@@ -215,6 +232,7 @@ mod tests {
             provider: "claude".into(),
             model: None,
             prompt: "reply with ok".into(),
+            ticket: None,
         }
     }
 
@@ -237,5 +255,19 @@ mod tests {
         assert!(slot.is_ready());
         assert_eq!(slot.start(request()).await, Ok(()));
         assert_eq!(host.starts.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn only_a_ready_host_accepts_ticket_launches() {
+        let slot = ChatHostSlot::new();
+        assert!(!slot.accepts_ticket_launches(), "no host installed");
+        let host = Arc::new(FakeHost::default());
+        slot.install(host.clone());
+        assert!(!slot.accepts_ticket_launches(), "not Ready");
+        host.ready.store(true, Ordering::SeqCst);
+        assert!(
+            slot.accepts_ticket_launches(),
+            "the default follows is_ready"
+        );
     }
 }

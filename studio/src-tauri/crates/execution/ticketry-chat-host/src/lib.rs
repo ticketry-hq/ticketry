@@ -21,6 +21,11 @@
 //! maps each live chat run's T3 snapshot to lifecycle facts, ends a run whose
 //! thread the host closed, and marks activity on ended chats.
 //!
+//! A ticket run launches on the chat host with its own MCP server,
+//! `ticketry-r<n>`, registered disabled in T3's settings and switched on for
+//! its thread alone, carrying a run grant minted from the injected
+//! [`TicketRunAuthority`].
+//!
 //! Nothing here ever logs or returns a bearer token, a WebSocket ticket or a
 //! pairing credential except [`PairingToken::expose_for_url_fragment`], whose
 //! caller puts it straight into a navigation. The bearer type is never
@@ -35,12 +40,14 @@ mod host_bring_up;
 mod host_config;
 mod host_health;
 mod host_status;
+mod launch_fence;
 mod launch_participant;
 mod launch_recovery;
 mod launch_send;
 mod launch_service;
 mod launch_settlement;
 mod lifecycle_mapping;
+mod model_selection;
 mod orchestration_commands;
 mod outside_activity;
 mod pairing;
@@ -48,9 +55,13 @@ mod pin;
 mod route_verdict;
 mod rpc_connection;
 mod rpc_envelope;
+mod run_cleanup;
 mod run_end;
+mod run_grant;
 mod run_interrupt;
+mod run_servers;
 mod run_threads;
+mod run_tools_preamble;
 mod runtime_record;
 mod secret;
 mod settings_patch;
@@ -60,6 +71,7 @@ mod t3_project;
 mod t3_watch_store;
 mod thread_projection;
 mod thread_snapshot;
+mod ticket_launch;
 mod watcher;
 mod ws_ticket;
 
@@ -83,6 +95,7 @@ pub use launch_service::ChatRunHost;
 pub use pairing::{mint_pairing_token, PairingError, PairingToken};
 pub use pin::{T3Pin, T3_PIN};
 pub use route_verdict::{route_verdict, RouteReport, RouteVerdict};
+pub use run_grant::TicketRunAuthority;
 pub use supervisor::ChatHostSupervisor;
 pub use thread_snapshot::{fetch_thread_standing, ThreadStanding};
 pub use watcher::ChatWatcherRuntime;

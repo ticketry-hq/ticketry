@@ -91,6 +91,7 @@ pub(super) async fn launch_chat(
             provider: run.agent.clone().unwrap_or_default(),
             model: run.launch_model.clone(),
             prompt: run.initial_prompt.clone().unwrap_or_default(),
+            ticket: None,
         })
         .await;
     // Once the lease is held the launch is journaled and recovery will send

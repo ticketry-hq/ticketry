@@ -7,7 +7,7 @@
 use chrono::{Duration, Utc};
 use sea_orm::{
     sea_query::{Expr, ExprTrait},
-    ColumnTrait, Condition, EntityTrait, QueryFilter, TransactionTrait,
+    ColumnTrait, Condition, DatabaseTransaction, EntityTrait, QueryFilter, TransactionTrait,
 };
 
 use super::entities::launch_effect as launch_effect_entity;
@@ -36,12 +36,7 @@ impl EffectService {
         lease_seconds: i64,
     ) -> Result<ClaimedLaunch, RunsPersistenceError> {
         validate_owner(lease_owner)?;
-        if !(1..=MAX_LEASE_SECONDS).contains(&lease_seconds) {
-            return Err(RunsPersistenceError::new(
-                RunsPersistenceErrorCode::InvalidLaunchIntent,
-                "The launch lease duration is outside the supported bound.",
-            ));
-        }
+        validate_lease_seconds(lease_seconds)?;
         let effect_id = database_uuid(effect_id);
         let now = Utc::now();
         let claimed_at = timestamp::database_format(now);
@@ -110,6 +105,88 @@ impl EffectService {
             attempt_count: effect.attempt_count,
         })
     }
+
+    /// Extends a lease its owner still holds. It fails closed: an expired
+    /// lease, or one held by another owner, is never revived and changes
+    /// nothing.
+    pub async fn renew(
+        &self,
+        effect_id: &str,
+        lease_owner: &str,
+        lease_seconds: i64,
+    ) -> Result<ClaimedLaunch, RunsPersistenceError> {
+        let transaction = self.database().begin().await?;
+        let renewed = self
+            .renew_in(&transaction, effect_id, lease_owner, lease_seconds)
+            .await?;
+        transaction.commit().await?;
+        Ok(renewed)
+    }
+
+    /// [`EffectService::renew`] inside the caller's transaction.
+    pub async fn renew_in(
+        &self,
+        transaction: &DatabaseTransaction,
+        effect_id: &str,
+        lease_owner: &str,
+        lease_seconds: i64,
+    ) -> Result<ClaimedLaunch, RunsPersistenceError> {
+        validate_owner(lease_owner)?;
+        validate_lease_seconds(lease_seconds)?;
+        let effect_id = database_uuid(effect_id);
+        let now = Utc::now();
+        let renewed_at = timestamp::database_format(now);
+        let expires_at = timestamp::database_format(now + Duration::seconds(lease_seconds));
+        let renewed = launch_effect_entity::Entity::update_many()
+            .col_expr(
+                launch_effect_entity::Column::LeaseExpiresAt,
+                Expr::value(expires_at.clone()),
+            )
+            .col_expr(
+                launch_effect_entity::Column::UpdatedAt,
+                Expr::value(renewed_at.clone()),
+            )
+            .filter(launch_effect_entity::Column::EffectId.eq(&effect_id))
+            .filter(launch_effect_entity::Column::State.eq("leased"))
+            .filter(launch_effect_entity::Column::LeaseOwner.eq(lease_owner))
+            .filter(launch_effect_entity::Column::LeaseExpiresAt.gt(renewed_at))
+            .exec(transaction)
+            .await?
+            .rows_affected
+            == 1;
+        if !renewed {
+            return Err(RunsPersistenceError::new(
+                RunsPersistenceErrorCode::LaunchLeaseNotHeld,
+                "The launch lease is no longer held by its owner.",
+            ));
+        }
+        let effect = launch_effect_entity::Entity::find_by_id(&effect_id)
+            .one(transaction)
+            .await?
+            .ok_or_else(|| {
+                RunsPersistenceError::new(
+                    RunsPersistenceErrorCode::LaunchEffectNotFound,
+                    "The Launch Effect does not exist.",
+                )
+            })?;
+        Ok(ClaimedLaunch {
+            effect_id: effect.effect_id,
+            agent_run_id: effect.agent_run_id,
+            lease_owner: lease_owner.to_owned(),
+            lease_expires_at: expires_at,
+            attempt_count: effect.attempt_count,
+        })
+    }
+}
+
+fn validate_lease_seconds(lease_seconds: i64) -> Result<(), RunsPersistenceError> {
+    if !(1..=MAX_LEASE_SECONDS).contains(&lease_seconds) {
+        return Err(RunsPersistenceError::new(
+            RunsPersistenceErrorCode::InvalidLaunchIntent,
+            "The launch lease duration is outside the supported bound.",
+        ));
+    }
+    Ok(())
 }
 
 pub fn validate_owner(lease_owner: &str) -> Result<(), RunsPersistenceError> {

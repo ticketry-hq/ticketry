@@ -21,7 +21,7 @@ mod types;
 pub(crate) use instant_naming::source_reference as codex_instant_source_reference;
 
 pub use error::{LaunchPlanningError, LaunchPlanningErrorCode};
-pub use materialize::{materialize, ExecutionAuthority};
+pub use materialize::{materialize, mcp_server_spec, ExecutionAuthority, McpServerSpec};
 pub use prompt::{
     build_document_chat_prompt, build_instant_prompt, build_planning_prompt, build_task_prompt,
     DocumentChatPrompt, InstantPrompt, ModulePromptFacts, PlanningPrompt, TaskPromptFacts,

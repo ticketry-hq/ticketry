@@ -13,7 +13,9 @@ use std::ffi::OsStr;
 use std::path::Path;
 use std::sync::Arc;
 
-use ticketry_chat_host::{ChatHostConfig, ChatHostSupervisor, ChatRunHost, ChatWatcherRuntime};
+use ticketry_chat_host::{
+    ChatHostConfig, ChatHostSupervisor, ChatRunHost, ChatWatcherRuntime, TicketRunAuthority,
+};
 use ticketry_graphql_schema::ComposedCommandRuntime;
 
 /// The adapter's own opt-in for the chat host.
@@ -36,11 +38,13 @@ pub(super) struct ChatRuntimes {
 
 impl ChatRuntimes {
     /// Starts the chat host when `requested` and the environment configures
-    /// one.
+    /// one. Without `ticket_authority` the host serves Conversations only and
+    /// refuses ticket chats as unavailable.
     pub(super) fn start(
         composed: &ComposedCommandRuntime,
         data_directory: &Path,
         requested: bool,
+        ticket_authority: Option<TicketRunAuthority>,
     ) -> Option<Self> {
         if !requested {
             if std::env::var_os("TICKETRY_T3_EXECUTABLE").is_some() {
@@ -62,7 +66,7 @@ impl ChatRuntimes {
         }
         let database = composed.commands().clone();
         let supervisor = ChatHostSupervisor::start(config.with_run_store(database.clone()));
-        let host = ChatRunHost::new(supervisor.clone(), database);
+        let host = ChatRunHost::new(supervisor.clone(), database, ticket_authority);
         slot.install(host.clone());
         let watcher = ChatWatcherRuntime::start(host, supervisor.subscribe_status());
         eprintln!("[chat-host] supervisor and watcher started");

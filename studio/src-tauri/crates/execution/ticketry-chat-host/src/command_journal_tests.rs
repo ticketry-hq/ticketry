@@ -11,6 +11,7 @@ fn launch(command_id: &str, run: &str) -> JournaledCommand {
         payload_digest: digest(&["a", "b"]),
         payload: None,
         state: "pending".into(),
+        launch_step: 0,
     }
 }
 

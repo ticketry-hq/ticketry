@@ -1,8 +1,8 @@
 //! Sending one prepared, leased chat launch with its journaled ids, and
 //! settling what T3 answered.
 //!
-//! Only `launchThread` is sent (the two-step `thread.create` path is Phase 3,
-//! D-13). An answer settles the launch; a refusal fails it and leaves its
+//! A Conversation sends only `launchThread` (Phase 2 D-13); a ticket run's
+//! two-step `thread.create` path is `ticket_launch`. An answer settles the launch; a refusal fails it and leaves its
 //! command rejected for good; no answer leaves the command pending and the
 //! effect leased, so recovery resolves it after the lease expires. A run
 //! ended before the send is never launched.
@@ -17,29 +17,13 @@ use crate::command_journal::{CommandJournal, JournaledCommand};
 use crate::launch_participant::{launch_inputs, LaunchInputs};
 use crate::launch_service::ChatRunHost;
 use crate::launch_settlement::{settle_failed, settle_started, withdraw_ended};
-use crate::orchestration_commands::{launch_thread, LaunchThread, ProviderInstance};
+use crate::model_selection::{default_model, provider_instance};
+use crate::orchestration_commands::{launch_thread, LaunchThread, RuntimeMode};
 use crate::rpc_connection::{RpcConnection, RpcError};
 use crate::run_interrupt::{interrupt_active_runs, Interrupted};
 use crate::run_threads::has_ended;
 use crate::t3_project::{ensure_project, ProjectError};
 use crate::thread_projection::{read_projection, ProjectionRead, ThreadProjection};
-
-/// The model a chat launch uses when launch authority resolved none. These
-/// are the models Phase 0 ran on the pinned host.
-fn default_model(provider: ProviderInstance) -> &'static str {
-    match provider {
-        ProviderInstance::ClaudeAgent => "claude-haiku-5-5",
-        ProviderInstance::Codex => "gpt-6-luna",
-    }
-}
-
-fn provider_instance(provider: &str) -> Option<ProviderInstance> {
-    match provider {
-        "claude" => Some(ProviderInstance::ClaudeAgent),
-        "codex" => Some(ProviderInstance::Codex),
-        _ => None,
-    }
-}
 
 pub(crate) fn storage(error: impl std::fmt::Display) -> RunHostError {
     RunHostError::Storage {
@@ -168,7 +152,6 @@ impl ChatRunHost {
         let built = launch_thread(&LaunchThread {
             command_id: &command.command_id,
             thread_id: &command.thread_id,
-            message_id,
             project_id: &project,
             title: "Ticketry chat",
             provider,
@@ -176,8 +159,9 @@ impl ChatRunHost {
                 .model
                 .as_deref()
                 .unwrap_or_else(|| default_model(provider)),
+            runtime_mode: RuntimeMode::ApprovalRequired,
             worktree_path: &inputs.folder,
-            text: &inputs.prompt,
+            initial_message: Some((message_id, &inputs.prompt)),
         });
         let reply = match connection.call(built.tag, built.payload).await {
             Ok(reply) => reply,

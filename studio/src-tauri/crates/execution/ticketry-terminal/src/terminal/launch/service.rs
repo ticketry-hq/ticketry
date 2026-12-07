@@ -4,7 +4,7 @@ use sea_orm::{DatabaseConnection, EntityTrait};
 
 use ticketry_diagnostics as trace;
 use ticketry_entities::{issue, session};
-use ticketry_launch::InteractiveLaunchAuthority;
+use ticketry_launch::{ChatHostSlot, InteractiveLaunchAuthority};
 use ticketry_runs::{LaunchPreparationParticipant, RunsServices};
 
 use super::checkpoint::LaunchCheckpoints;
@@ -49,6 +49,8 @@ pub struct TerminalLaunchService {
     pub(super) lease_owner: String,
     pub(super) checkpoints: LaunchCheckpoints,
     pub(super) skill_search_environment: ticketry_provider::SkillSearchEnvironment,
+    /// The shared late-bound chat host; empty unless one is composed in.
+    pub(super) chat_host: ChatHostSlot,
 }
 
 impl TerminalLaunchService {
@@ -61,7 +63,19 @@ impl TerminalLaunchService {
             lease_owner: uuid::Uuid::new_v4().simple().to_string(),
             checkpoints: LaunchCheckpoints::default(),
             skill_search_environment: ticketry_provider::SkillSearchEnvironment::from_process(),
+            chat_host: ChatHostSlot::new(),
         }
+    }
+
+    /// Shares the chat host slot, so every holder of this service reaches it.
+    pub fn with_chat_host(mut self, slot: ChatHostSlot) -> Self {
+        self.chat_host = slot;
+        self
+    }
+
+    /// The chat host slot this service launches chat runs through.
+    pub fn chat_host(&self) -> &ChatHostSlot {
+        &self.chat_host
     }
 
     /// Select the provider-visible user roots for a disposable launch environment.
@@ -252,7 +266,7 @@ impl TerminalLaunchService {
     /// the trace keys on is established. A launch whose surface named itself
     /// keeps that surface; one that did not is traced as unknown rather than
     /// left untraced.
-    async fn prepare_inner(
+    pub(crate) async fn prepare_inner(
         &self,
         request: CreateTerminalSession,
         participant: Option<&dyn LaunchPreparationParticipant>,

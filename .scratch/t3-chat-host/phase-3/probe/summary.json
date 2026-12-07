@@ -1,0 +1,75 @@
+{
+ "approval_required": {
+  "credSha8": "6e48464e",
+  "identityFiles": [
+   {
+    "f": "r901-90457-call.json",
+    "cwdCanonical": "<scratch>/p3-wt",
+    "credentialSha8": "6e48464e",
+    "threadVar": "p3-thread-1",
+    "parent": "claude"
+   },
+   {
+    "f": "r901-90457.json",
+    "cwdCanonical": "<scratch>/p3-wt",
+    "credentialSha8": "6e48464e",
+    "threadVar": "p3-thread-1",
+    "parent": "claude"
+   }
+  ],
+  "final": {
+   "title": "P3-1 \u00b7 Probe stage",
+   "worktreePath": "<scratch>/p3-wt",
+   "branch": "ticket/P3-1",
+   "toolOverrides": {
+    "mcpServers": {
+     "ticketry-r901": true
+    }
+   },
+   "modelSelection": {
+    "instanceId": "claudeAgent",
+    "model": "claude-haiku-5-5",
+    "options": [
+     {
+      "id": "effort",
+      "value": "low"
+     }
+    ]
+   },
+   "runtimeMode": "approval-required",
+   "lastAssistant": [
+    "6e48464e\n<scratch>/p3-wt"
+   ]
+  },
+  "requests": [
+   [
+    "command",
+    "resolved"
+   ]
+  ]
+ },
+ "auto": {
+  "credSha8": "fe30c5f8",
+  "identityFiles": [
+   {
+    "f": "r901-92118-call.json",
+    "cwdCanonical": "<scratch>/p3-wt",
+    "credentialSha8": "fe30c5f8",
+    "threadVar": "p3-thread-2",
+    "parent": "claude"
+   },
+   {
+    "f": "r901-92118.json",
+    "cwdCanonical": "<scratch>/p3-wt",
+    "credentialSha8": "fe30c5f8",
+    "threadVar": "p3-thread-2",
+    "parent": "claude"
+   }
+  ],
+  "runtimeMode": "auto",
+  "requests": [],
+  "lastAssistant": [
+   "fe30c5f8\n<scratch>/p3-wt"
+  ]
+ }
+}

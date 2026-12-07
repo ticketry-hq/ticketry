@@ -3,11 +3,14 @@
 //! It holds the host's status. On every transition into Ready (the cold
 //! start's first included) it runs [`ChatLaunchRecovery`], then one reconcile
 //! poll of every live run, then the regular loop: live runs every
-//! [`LIVE_POLL`], recovery and the ended chats every [`SLOW_TICK`]. A live
-//! poll that finds a new End cleanup journaled runs recovery first, so a
-//! person's End stops the T3 turn within one live poll while the host stays
-//! Ready. While the host is not Ready nothing is polled and nothing ends.
-//! Errors are logged per run and never propagate.
+//! [`LIVE_POLL`], recovery and the ended chats every [`SLOW_TICK`]. A
+//! transition is counted by the host's Ready epoch, so a flap the status
+//! channel collapsed while a pass ran still triggers recovery. Each live poll
+//! first tries the End cleanups it owes: a new one at once, an interrupted or
+//! unreachable one again after [`LIVE_POLL`], twice that, four times that,
+//! then only on the slow tick. A slow live poll delays the next live poll and
+//! never the slow tick. While the host is not Ready nothing is polled and
+//! nothing ends. Errors are logged per run and never propagate.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -16,18 +19,21 @@ use sea_orm::TransactionTrait;
 use ticketry_runs::{LifecycleFact, RunsPersistenceError};
 use tokio::sync::{watch, Notify};
 use tokio::task::JoinHandle;
+use tokio::time::{Instant, MissedTickBehavior};
 
 use crate::chat_endpoint::ChatEndpoint;
+use crate::command_journal::CommandJournal;
 use crate::host_status::ChatHostStatus;
 use crate::launch_recovery::ChatLaunchRecovery;
 use crate::launch_service::ChatRunHost;
+use crate::lifecycle_mapping::stored_time;
 use crate::lifecycle_mapping::{map_snapshot, state_of, MappedFact, WatchCursor};
 use crate::outside_activity::{outside_turn, record};
 use crate::run_end::end_by_host;
-use crate::t3_watch_store::{ended_runs, has_new_end_cleanup, live_runs, save_cursor, WatchedRun};
+use crate::t3_watch_store::{ended_runs, live_runs, save_cursor, WatchedRun};
 use crate::thread_snapshot::{fetch_snapshot, SnapshotRead, ThreadClosure, ThreadStanding};
 
-/// Proposed live poll interval.
+/// Proposed live poll interval, and the first End cleanup retry's wait.
 const LIVE_POLL: Duration = Duration::from_secs(2);
 /// Proposed interval for recovery and the ended chats.
 const SLOW_TICK: Duration = Duration::from_secs(60);
@@ -75,22 +81,36 @@ impl ChatWatcherRuntime {
         let stop_handle = Arc::new(Notify::new());
         let stop = stop_handle.clone();
         let worker = tokio::spawn(async move {
-            let now = tokio::time::Instant::now();
-            let mut live = tokio::time::interval_at(now + live_every, live_every);
-            let mut slow = tokio::time::interval_at(now + slow_every, slow_every);
-            let mut was_ready = false;
+            let mut live = tokio::time::interval_at(Instant::now() + live_every, live_every);
+            live.set_missed_tick_behavior(MissedTickBehavior::Delay);
+            let mut next_slow = Instant::now() + slow_every;
+            let mut seen_epoch = None;
             loop {
                 let ready = *status.borrow_and_update() == ChatHostStatus::Ready;
-                if ready && !was_ready {
-                    watcher.on_ready().await;
+                if ready {
+                    let epoch = watcher.host.ready_epoch();
+                    if seen_epoch != Some(epoch) {
+                        seen_epoch = Some(epoch);
+                        watcher.on_ready().await;
+                        next_slow = Instant::now() + slow_every;
+                    }
+                } else {
+                    seen_epoch = None;
                 }
-                was_ready = ready;
+                // Checked on every turn of the loop, so live polls that run
+                // longer than their interval cannot starve the slow tick.
+                if Instant::now() >= next_slow {
+                    if ready {
+                        watcher.slow_pass().await;
+                    }
+                    next_slow = Instant::now() + slow_every;
+                }
                 tokio::select! {
                     biased;
                     _ = stop.notified() => break,
                     changed = status.changed() => if changed.is_err() { break },
-                    _ = live.tick() => if was_ready { watcher.live_pass().await; },
-                    _ = slow.tick() => if was_ready { watcher.slow_pass().await; },
+                    _ = tokio::time::sleep_until(next_slow) => {}
+                    _ = live.tick() => if ready { watcher.live_pass().await; },
                 }
             }
         });
@@ -115,6 +135,7 @@ impl ChatWatcherRuntime {
 pub(crate) struct Watcher {
     host: Arc<ChatRunHost>,
     recovery: Arc<ChatLaunchRecovery>,
+    cleanup_backoff: Duration,
 }
 
 impl Watcher {
@@ -122,7 +143,14 @@ impl Watcher {
         Self {
             recovery: ChatLaunchRecovery::new(host.clone()),
             host,
+            cleanup_backoff: LIVE_POLL,
         }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn with_cleanup_backoff(mut self, backoff: Duration) -> Self {
+        self.cleanup_backoff = backoff;
+        self
     }
 
     /// Recovery, then a reconcile poll of every live run, then the ended chats.
@@ -133,13 +161,9 @@ impl Watcher {
         pass
     }
 
-    /// Recovery when a new End cleanup is journaled, then a reconcile poll.
+    /// The End cleanups now due, then a reconcile poll.
     async fn live_pass(&self) {
-        match has_new_end_cleanup(&self.host.database).await {
-            Ok(true) => self.recovery.reconcile().await,
-            Ok(false) => {}
-            Err(error) => log("cleanup scan", error),
-        }
+        self.recovery.drain_due_cleanups(self.cleanup_backoff).await;
         self.reconcile_once().await;
     }
 
@@ -199,7 +223,11 @@ impl Watcher {
     }
 
     /// Applies `facts` and stores `cursor` in one transaction. A fact that
-    /// would not change the state is skipped, so no event repeats one.
+    /// would not change the state is skipped, so no event repeats one. So is
+    /// a fact before the batch's last one that is no later than the run's
+    /// stored lifecycle time: a remap of the same turn (a waiting turn maps
+    /// its start and its wait at one instant) would otherwise step the state
+    /// back and forward again.
     async fn apply(
         &self,
         run: &WatchedRun,
@@ -213,8 +241,16 @@ impl Watcher {
         let transaction = self.host.database.begin().await?;
         let mut current = run.lifecycle_state.clone();
         let mut applied = 0;
-        for fact in facts {
+        let settled = run.lifecycle_updated_at.as_deref().and_then(stored_time);
+        let last = facts.len().saturating_sub(1);
+        for (index, fact) in facts.into_iter().enumerate() {
             if current.as_deref() == Some(state_of(fact.kind)) {
+                continue;
+            }
+            let replayed = settled
+                .zip(stored_time(&fact.at))
+                .is_some_and(|(settled, at)| at <= settled);
+            if index < last && replayed {
                 continue;
             }
             let acceptance = lifecycle
@@ -262,7 +298,15 @@ impl Watcher {
                 continue;
             };
             pass.polled += 1;
-            let (at, cursor) = outside_turn(&run, &snapshot);
+            let journaled =
+                match CommandJournal::journaled_message_ids(&self.host.database, &run.id).await {
+                    Ok(ids) => ids,
+                    Err(error) => {
+                        log("outside activity", error);
+                        continue;
+                    }
+                };
+            let (at, cursor) = outside_turn(&run, &snapshot, &journaled);
             if at.is_none() && cursor == run.cursor {
                 continue;
             }

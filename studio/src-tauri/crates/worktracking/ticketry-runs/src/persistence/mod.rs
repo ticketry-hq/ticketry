@@ -16,6 +16,7 @@ mod attempt_commands;
 mod attempt_delivery;
 mod attempt_queries;
 mod chat_journal_schema;
+mod chat_launch_withdrawal;
 use ticketry_entities as entities;
 mod delivery_mode;
 mod end_of_life;

@@ -217,6 +217,15 @@ pub(crate) fn parse(value: &str) -> Option<DateTime<Utc>> {
         .map(|at| at.with_timezone(&Utc))
 }
 
+/// A stored Ticketry time: RFC 3339, or SQLite's `datetime` shape.
+pub(crate) fn stored_time(text: &str) -> Option<DateTime<Utc>> {
+    parse(text).or_else(|| {
+        chrono::NaiveDateTime::parse_from_str(text, "%Y-%m-%d %H:%M:%S%.f")
+            .ok()
+            .map(|time| time.and_utc())
+    })
+}
+
 #[cfg(test)]
 #[path = "lifecycle_mapping_tests.rs"]
 mod tests;

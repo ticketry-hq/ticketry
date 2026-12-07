@@ -92,6 +92,11 @@ impl ChatHostSupervisor {
         self.signals.endpoint()
     }
 
+    /// How many times the host has become Ready (see `HostSignals`).
+    pub(crate) fn ready_epoch(&self) -> u64 {
+        self.signals.ready_epoch()
+    }
+
     /// Brings the host up again now, clearing any give-up. An owned sidecar
     /// is stopped first. Over a version mismatch, the server recorded in this
     /// profile's T3 home is stopped once verified as the configured binary on

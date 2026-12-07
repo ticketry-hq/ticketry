@@ -269,6 +269,9 @@ async fn thread(
         return StatusCode::UNAUTHORIZED.into_response();
     }
     if let Some(chat) = chat_of(&state) {
+        if let Some(delay) = chat.read_delay() {
+            tokio::time::sleep(delay).await;
+        }
         return chat.thread(&id);
     }
     if id == "present" {

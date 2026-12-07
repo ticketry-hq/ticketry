@@ -10,8 +10,8 @@
 //! Two Claude chats with a trivial prompt. The first must read working, then
 //! turn_complete, through the watcher alone. The second is ended through
 //! `update_agent_run(input: {end: true})` right after its launch settles; the
-//! watcher's next live poll must interrupt its T3 turn and confirm the
-//! cleanup. The test prints only states, never ids or credentials. The
+//! watcher's next live poll must interrupt its T3 turn, and a live-poll retry
+//! (2, 4, 8 s) or the 60 s tick confirms the cleanup, so the wait is 60 s. The test prints only states, never ids or credentials. The
 //! sidecar is left running; stop it by hand.
 
 mod common;

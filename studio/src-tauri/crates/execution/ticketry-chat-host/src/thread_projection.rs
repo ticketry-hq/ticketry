@@ -2,9 +2,10 @@
 //! when it was created, its runs and which messages it holds.
 //!
 //! Same route as [`crate::thread_snapshot`] (`GET
-//! /api/orchestration/threads/<id>`, t3@0.1.14). Run statuses seen in Phase 0
-//! are `queued`, `running`, `completed`, `interrupted`, `cancelled` and
-//! `failed`; the first two are active.
+//! /api/orchestration/threads/<id>`, t3@0.1.14). A run is active until its
+//! status is final ([`RunStatus::is_final`]): `preparing`, `starting`,
+//! `waiting` and any status this build does not know count as active, so a
+//! turn T3 is still bringing up is interrupted, never taken for idle.
 
 use std::time::Duration;
 
@@ -13,6 +14,7 @@ use serde_json::Value;
 
 use crate::pin::{PROTOCOL_HEADER, T3_PIN};
 use crate::secret::BearerToken;
+use crate::thread_snapshot::RunStatus;
 
 const PROJECTION_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -37,7 +39,7 @@ pub(crate) struct ProjectedRun {
 
 impl ProjectedRun {
     pub(crate) fn is_active(&self) -> bool {
-        matches!(self.status.as_str(), "queued" | "running")
+        !RunStatus::from(self.status.clone()).is_final()
     }
 }
 
@@ -134,5 +136,34 @@ mod tests {
             projection.thread.created_at.as_deref(),
             Some("2026-12-07T10:45:01.391Z")
         );
+    }
+
+    #[test]
+    fn a_run_is_active_until_its_status_is_final() {
+        let run = |status: &str| ProjectedRun {
+            id: "run-1".into(),
+            status: status.into(),
+            requested_at: None,
+        };
+        for status in [
+            "preparing",
+            "queued",
+            "starting",
+            "running",
+            "waiting",
+            "",
+            "new",
+        ] {
+            assert!(run(status).is_active(), "{status}");
+        }
+        for status in [
+            "completed",
+            "interrupted",
+            "cancelled",
+            "rolled_back",
+            "failed",
+        ] {
+            assert!(!run(status).is_active(), "{status}");
+        }
     }
 }

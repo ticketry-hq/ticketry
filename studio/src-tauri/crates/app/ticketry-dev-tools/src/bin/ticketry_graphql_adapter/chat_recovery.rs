@@ -1,17 +1,33 @@
 //! Browser development: the supervised T3 chat host, its run host and its
-//! watcher, started beside the other recovery runtimes when
-//! `TICKETRY_T3_EXECUTABLE` is set, mirroring the desktop wiring.
+//! watcher, started beside the other recovery runtimes, mirroring the desktop
+//! wiring. A real sidecar is started only on request: `TICKETRY_ADAPTER_CHAT_HOST=1`
+//! as well as `TICKETRY_T3_EXECUTABLE`. The executable alone, often inherited
+//! from a desktop shell, leaves the adapter without a chat host.
 //!
 //! The watcher runs launch recovery on every Ready transition and tick, then
 //! keeps chat runs in step with T3. Nothing here fails adapter startup: a
 //! host that cannot be configured is logged and left off. The browser still
 //! opens chats by link; no web view is involved.
 
+use std::ffi::OsStr;
 use std::path::Path;
 use std::sync::Arc;
 
 use ticketry_chat_host::{ChatHostConfig, ChatHostSupervisor, ChatRunHost, ChatWatcherRuntime};
 use ticketry_graphql_schema::ComposedCommandRuntime;
+
+/// The adapter's own opt-in for the chat host.
+pub(super) const ADAPTER_CHAT_HOST: &str = "TICKETRY_ADAPTER_CHAT_HOST";
+
+/// Whether the adapter was asked to run the chat host: the opt-in is `1`.
+pub(super) fn chat_host_requested(opt_in: Option<&OsStr>) -> bool {
+    opt_in == Some(OsStr::new("1"))
+}
+
+/// Reads [`ADAPTER_CHAT_HOST`] from the adapter's environment.
+pub(super) fn chat_host_requested_by_environment() -> bool {
+    chat_host_requested(std::env::var_os(ADAPTER_CHAT_HOST).as_deref())
+}
 
 pub(super) struct ChatRuntimes {
     supervisor: Arc<ChatHostSupervisor>,
@@ -19,8 +35,19 @@ pub(super) struct ChatRuntimes {
 }
 
 impl ChatRuntimes {
-    /// Starts the chat host when the environment configures one.
-    pub(super) fn start(composed: &ComposedCommandRuntime, data_directory: &Path) -> Option<Self> {
+    /// Starts the chat host when `requested` and the environment configures
+    /// one.
+    pub(super) fn start(
+        composed: &ComposedCommandRuntime,
+        data_directory: &Path,
+        requested: bool,
+    ) -> Option<Self> {
+        if !requested {
+            if std::env::var_os("TICKETRY_T3_EXECUTABLE").is_some() {
+                eprintln!("[chat-host] not started: set {ADAPTER_CHAT_HOST}=1 to run it here");
+            }
+            return None;
+        }
         let config = match ChatHostConfig::from_environment(data_directory) {
             Ok(Some(config)) => config,
             Ok(None) => return None,
@@ -49,5 +76,18 @@ impl ChatRuntimes {
     pub(super) async fn shutdown(self) {
         self.watcher.shutdown().await;
         self.supervisor.shutdown().await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_explicit_opt_in_starts_the_chat_host() {
+        assert!(chat_host_requested(Some(OsStr::new("1"))));
+        for refused in [None, Some(""), Some("0"), Some("true"), Some("yes")] {
+            assert!(!chat_host_requested(refused.map(OsStr::new)), "{refused:?}");
+        }
     }
 }

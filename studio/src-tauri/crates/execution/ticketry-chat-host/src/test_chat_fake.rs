@@ -11,7 +11,10 @@ use async_trait::async_trait;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
-use sea_orm::{ConnectionTrait, DatabaseConnection, DatabaseTransaction, DbBackend, Statement};
+use sea_orm::{
+    ConnectionTrait, DatabaseConnection, DatabaseTransaction, DbBackend, Statement,
+    TransactionTrait,
+};
 use serde_json::{json, Value};
 use ticketry_runs::{
     LaunchIntent, LaunchPreparationParticipant, PrepareLaunchRequest, PreparedLaunch, RunHostKind,
@@ -19,7 +22,7 @@ use ticketry_runs::{
 };
 
 use crate::chat_endpoint::SupervisedEndpoint;
-use crate::host_access::HostAccess;
+use crate::host_access::{FixedHost, HostAccess};
 use crate::launch_service::ChatRunHost;
 use crate::orchestration_commands::{DISPATCH_COMMAND, LAUNCH_THREAD};
 use crate::secret::BearerToken;
@@ -47,9 +50,14 @@ pub(crate) struct ChatFake {
     pub(crate) turn_status: Mutex<Option<String>>,
     /// The status and raw body `project.create` answers instead of creating.
     pub(crate) project_answer: Mutex<Option<(u16, String)>>,
+    /// Interrupts are counted and answered but leave the run as it was.
+    pub(crate) ignore_interrupts: AtomicBool,
+    /// How long each thread read takes.
+    pub(crate) read_delay: Mutex<Option<std::time::Duration>>,
     pub(crate) launches: AtomicUsize,
     pub(crate) dispatches: AtomicUsize,
     pub(crate) interrupts: AtomicUsize,
+    pub(crate) reads: AtomicUsize,
     sequence: AtomicUsize,
 }
 
@@ -94,7 +102,8 @@ impl ChatFake {
             "thread": {"id": thread_id, "worktreePath": folder,
                        "createdAt": "2026-12-07T10:00:00.000Z"},
             "runs": [{"id": format!("run:thread:{thread_id}:ordinal:1"), "status": status,
-                      "requestedAt": "2026-12-07T10:00:00.000Z"}],
+                      "requestedAt": "2026-12-07T10:00:00.000Z",
+                      "userMessageId": payload["initialMessage"]["messageId"]}],
             "messages": [{"id": payload["initialMessage"]["messageId"], "role": "user"}],
         });
         threads.insert(thread_id.clone(), projection.clone());
@@ -127,15 +136,21 @@ impl ChatFake {
         let Some(thread) = threads.get_mut(payload["threadId"].as_str().unwrap_or_default()) else {
             return ChatAnswer::Refuse("Thread not found.".into());
         };
+        let ignore = self.ignore_interrupts.load(Ordering::SeqCst);
         for run in thread["runs"].as_array_mut().unwrap() {
-            if run["id"] == payload["runId"] {
+            if run["id"] == payload["runId"] && !ignore {
                 run["status"] = json!("interrupted");
             }
         }
         ChatAnswer::Reply(json!({"sequence": self.next_sequence()}))
     }
 
+    pub(crate) fn read_delay(&self) -> Option<std::time::Duration> {
+        *self.read_delay.lock().unwrap()
+    }
+
     pub(crate) fn thread(&self, id: &str) -> Response {
+        self.reads.fetch_add(1, Ordering::SeqCst);
         if self.unreadable.load(Ordering::SeqCst) {
             return StatusCode::SERVICE_UNAVAILABLE.into_response();
         }
@@ -240,11 +255,17 @@ pub(crate) struct ChatFixture {
     pub(crate) database: DatabaseConnection,
     pub(crate) host: Arc<ChatRunHost>,
     pub(crate) folder: tempfile::TempDir,
+    fixed: Arc<std::sync::Mutex<FixedHost>>,
     _store: tempfile::TempDir,
     _t3: FakeT3,
 }
 
 impl ChatFixture {
+    /// The host left Ready and came back, unseen by a status subscriber.
+    pub(crate) fn host_became_ready_again(&self) {
+        self.fixed.lock().unwrap().ready_epoch += 1;
+    }
+
     pub(crate) async fn start() -> Self {
         let server = FakeServer::start().await;
         let chat = Arc::new(ChatFake::default());
@@ -257,8 +278,12 @@ impl ChatFixture {
             "sess-1".into(),
             BearerToken::new("tok-launch".into()),
         );
+        let fixed = Arc::new(std::sync::Mutex::new(FixedHost {
+            endpoint: Arc::new(endpoint),
+            ready_epoch: 1,
+        }));
         let host = Arc::new(ChatRunHost::with_access(
-            HostAccess::Fixed(Arc::new(endpoint)),
+            HostAccess::Fixed(fixed.clone()),
             database.clone(),
         ));
         Self {
@@ -267,6 +292,7 @@ impl ChatFixture {
             database,
             host,
             folder: tempfile::tempdir().unwrap(),
+            fixed,
             _store: store,
             _t3: t3,
         }
@@ -325,12 +351,25 @@ impl ChatFixture {
         &self,
         prepared: &PreparedLaunch,
     ) -> Result<(), ticketry_launch::RunHostError> {
-        let effect = &prepared.effect;
+        self.claim(prepared).await;
+        self.start_claimed(prepared).await
+    }
+
+    /// Claims `prepared` for the launch path, as `launch` does first.
+    pub(crate) async fn claim(&self, prepared: &PreparedLaunch) {
         RunsServices::new(self.database.clone())
             .effects()
-            .claim(&effect.effect_id, "launch-owner", 120)
+            .claim(&prepared.effect.effect_id, "launch-owner", 120)
             .await
             .unwrap();
+    }
+
+    /// Starts a launch `claim` took, as `launch` does second.
+    pub(crate) async fn start_claimed(
+        &self,
+        prepared: &PreparedLaunch,
+    ) -> Result<(), ticketry_launch::RunHostError> {
+        let effect = &prepared.effect;
         ticketry_launch::RunHost::start(
             &*self.host,
             ticketry_launch::ChatStartRequest {
@@ -345,6 +384,31 @@ impl ChatFixture {
             },
         )
         .await
+    }
+
+    /// Ends `run` as `update_agent_run` does: the person's terminal fact and
+    /// the cleanup row in one transaction, with no T3 call.
+    pub(crate) async fn end(&self, run: &str) {
+        let transaction = self.database.begin().await.unwrap();
+        self.host
+            .runs
+            .lifecycle()
+            .apply_terminal_fact_in_attributed(
+                &transaction,
+                ticketry_runs::TerminalFact {
+                    agent_run_id: run.to_owned(),
+                    outcome: ticketry_runs::TerminalOutcome::Terminated,
+                    occurred_at: chrono::Utc::now().to_rfc3339(),
+                    exit_code: None,
+                },
+                ticketry_runs::EndOfLifeOrigin::PersonStopAction,
+            )
+            .await
+            .unwrap();
+        ticketry_runs::record_chat_cleanup_in(&transaction, run)
+            .await
+            .unwrap();
+        transaction.commit().await.unwrap();
     }
 
     /// Expires every lease, as time passing would.

@@ -4,11 +4,13 @@
 //! T3's own record of the thread, so every later event the watcher maps is
 //! ordered after it, and no earlier than the run's own `starting` stamp, so
 //! the fact is never discarded as stale. A failed launch is a settled failure; its cleanup is
-//! confirmed only when no T3 run of it is left active.
+//! confirmed only when no T3 run of it is left active. A launch whose run the
+//! person ended is withdrawn, never failed: a failure would record a later
+//! terminal fact and replace the End as the run's outcome.
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use sea_orm::{DatabaseTransaction, EntityTrait};
+use sea_orm::{DatabaseConnection, DatabaseTransaction, EntityTrait, TransactionTrait};
 use serde_json::{json, Value};
 use ticketry_entities::agent_run;
 use ticketry_launch::RunHostError;
@@ -116,6 +118,40 @@ pub(crate) async fn settle_started(
         .await
         .map(|_| ())
         .map_err(storage)
+}
+
+/// Hands a claimed launch of an ended run back to the End's withdrawal: the
+/// claim is released, then the launch moves to cleanup in the same way the
+/// end transaction moves an unclaimed one (`record_chat_cleanup_in`), with
+/// no terminal fact.
+pub(crate) async fn withdraw_ended(
+    runs: &RunsServices,
+    database: &DatabaseConnection,
+    effect_id: &str,
+    lease_owner: &str,
+    agent_run_id: &str,
+) -> Result<(), RunHostError> {
+    runs.effects()
+        .defer_claim(
+            effect_id,
+            lease_owner,
+            "chat_launch_ended",
+            "The chat run ended before its launch was sent.",
+            json!({}),
+        )
+        .await
+        .map_err(storage)?;
+    let transaction = database
+        .begin()
+        .await
+        .map_err(|error| storage(error.into()))?;
+    ticketry_runs::record_chat_cleanup_in(&transaction, agent_run_id)
+        .await
+        .map_err(storage)?;
+    transaction
+        .commit()
+        .await
+        .map_err(|error| storage(error.into()))
 }
 
 /// Settles the effect as a failure the user sees with `message`.

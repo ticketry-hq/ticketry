@@ -3,22 +3,26 @@
 //!
 //! The watch cursor is the watermark. Each poll moves it past every turn it
 //! has seen, so a mark the person acknowledged is never set again by the same
-//! turn; acknowledging clears only the mark, never the cursor.
+//! turn; acknowledging clears only the mark, never the cursor. A turn that
+//! carries a message Ticketry journaled (its launch or a follow-up) is
+//! Ticketry's own, however late T3 ran it, and never marks the chat.
 
-use chrono::{DateTime, NaiveDateTime, Utc};
+use chrono::{DateTime, Utc};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, TransactionTrait};
 use serde_json::json;
 use ticketry_runs::{run_holding_in, NewStatusEvent, RunsPersistenceError, RunsServices};
 
-use crate::lifecycle_mapping::{parse, WatchCursor};
+use crate::lifecycle_mapping::{parse, stored_time, WatchCursor};
 use crate::t3_watch_store::{save_cursor, WatchedRun};
 use crate::thread_snapshot::ThreadSnapshot;
 
-/// The latest turn requested after the run ended and not seen before, and
-/// the cursor past every turn in `snapshot`.
+/// The latest turn requested after the run ended, not seen before and not
+/// carrying one of Ticketry's `journaled` messages, and the cursor past every
+/// turn in `snapshot`.
 pub(crate) fn outside_turn(
     run: &WatchedRun,
     snapshot: &ThreadSnapshot,
+    journaled: &[String],
 ) -> (Option<String>, WatchCursor) {
     if run.cursor.sequence == Some(snapshot.sequence) {
         return (None, run.cursor);
@@ -28,7 +32,12 @@ pub(crate) fn outside_turn(
     let mut ordinal = run.cursor.ordinal;
     for turn in &snapshot.projection.runs {
         ordinal = ordinal.max(turn.ordinal + 1);
-        if turn.ordinal < run.cursor.ordinal {
+        if turn.ordinal < run.cursor.ordinal
+            || turn
+                .user_message_id
+                .as_ref()
+                .is_some_and(|id| journaled.contains(id))
+        {
             continue;
         }
         let Some(text) = turn.requested_at.as_deref() else {
@@ -95,13 +104,4 @@ pub(crate) async fn record(
     transaction.commit().await?;
     runs.lifecycle().events().wake_committed();
     Ok(true)
-}
-
-/// A stored Ticketry time: RFC 3339, or SQLite's `datetime` shape.
-fn stored_time(text: &str) -> Option<DateTime<Utc>> {
-    parse(text).or_else(|| {
-        NaiveDateTime::parse_from_str(text, "%Y-%m-%d %H:%M:%S%.f")
-            .ok()
-            .map(|time| time.and_utc())
-    })
 }

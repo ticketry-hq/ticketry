@@ -6,6 +6,7 @@
 //! in the runtime record, its environment id, the pinned release. Anything
 //! else on the port counts as a failed poll.
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
@@ -39,6 +40,9 @@ pub(crate) enum HealthEnd {
 pub(crate) struct HostSignals {
     status: watch::Sender<ChatHostStatus>,
     endpoint: Mutex<Option<Arc<SupervisedEndpoint>>>,
+    /// How many times the host has become Ready. A subscriber can miss a
+    /// flap (the channel keeps only the latest status); the count cannot.
+    ready_epoch: AtomicU64,
     #[cfg(test)]
     pub(crate) history: Mutex<Vec<ChatHostStatus>>,
 }
@@ -48,6 +52,7 @@ impl HostSignals {
         Self {
             status: watch::Sender::new(initial),
             endpoint: Mutex::new(None),
+            ready_epoch: AtomicU64::new(0),
             #[cfg(test)]
             history: Mutex::default(),
         }
@@ -63,10 +68,20 @@ impl HostSignals {
         });
     }
 
-    /// Offers `endpoint` first, so a subscriber woken by Ready finds it.
+    /// Offers `endpoint` and counts a transition into Ready first, so a
+    /// subscriber woken by Ready finds both. A session reissue while Ready
+    /// is not a transition.
     pub(crate) fn ready(&self, endpoint: Arc<SupervisedEndpoint>) {
         *self.endpoint.lock().unwrap() = Some(endpoint);
+        if self.status() != ChatHostStatus::Ready {
+            self.ready_epoch.fetch_add(1, Ordering::SeqCst);
+        }
         self.send(ChatHostStatus::Ready);
+    }
+
+    /// The number of transitions into Ready so far.
+    pub(crate) fn ready_epoch(&self) -> u64 {
+        self.ready_epoch.load(Ordering::SeqCst)
     }
 
     pub(crate) fn not_ready(&self, status: ChatHostStatus) {
@@ -166,4 +181,32 @@ async fn reissue_session(
     running.issued_at = Instant::now();
     signals.ready(running.endpoint.clone());
     ledger.revoke(config, previous.session_id()).await;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::secret::BearerToken;
+    use crate::test_support::FakeT3;
+
+    #[test]
+    fn the_ready_epoch_counts_transitions_into_ready_not_reissues() {
+        let fake = FakeT3::new();
+        let endpoint = |session: &str| {
+            Arc::new(SupervisedEndpoint::new(
+                fake.config(1),
+                "env-fake".into(),
+                session.into(),
+                BearerToken::new("tok".into()),
+            ))
+        };
+        let signals = HostSignals::new(ChatHostStatus::Starting);
+        assert_eq!(signals.ready_epoch(), 0);
+        signals.ready(endpoint("sess-1"));
+        signals.ready(endpoint("sess-2"));
+        assert_eq!(signals.ready_epoch(), 1, "a reissue stays Ready");
+        signals.not_ready(ChatHostStatus::Unreachable);
+        signals.ready(endpoint("sess-2"));
+        assert_eq!(signals.ready_epoch(), 2);
+    }
 }

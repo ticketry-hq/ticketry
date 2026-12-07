@@ -56,11 +56,14 @@ pub async fn install_chat_journal_schema(database: &DatabaseConnection) -> Resul
 }
 
 /// Records, inside the caller's end transaction, that a chat run's T3 work
-/// still has to be interrupted. A second end of the same run keeps one row.
+/// still has to be interrupted, and withdraws what was never sent: a launch
+/// nobody is sending moves to cleanup and pending follow-ups are refused
+/// (`chat_launch_withdrawal`). A second end of the same run keeps one row.
 pub async fn record_chat_cleanup_in(
     transaction: &DatabaseTransaction,
     agent_run_id: &str,
 ) -> Result<(), RunsPersistenceError> {
+    super::chat_launch_withdrawal::withdraw_unsent_in(transaction, agent_run_id).await?;
     transaction
         .execute_raw(Statement::from_sql_and_values(
             DbBackend::Sqlite,
@@ -85,7 +88,12 @@ mod tests {
             .execute_unprepared(
                 "PRAGMA foreign_keys = ON;
                  CREATE TABLE agent_runs (id TEXT PRIMARY KEY);
-                 INSERT INTO agent_runs VALUES ('run-1');",
+                 INSERT INTO agent_runs VALUES ('run-1');
+                 CREATE TABLE runs_launch_effects (
+                     effect_id TEXT PRIMARY KEY, agent_run_id TEXT NOT NULL,
+                     automation_attempt_id TEXT, host TEXT NOT NULL, state TEXT NOT NULL,
+                     lease_owner TEXT, lease_expires_at TEXT, last_error_code TEXT,
+                     last_error_message TEXT, updated_at TEXT);",
             )
             .await
             .unwrap();
@@ -168,5 +176,76 @@ mod tests {
             .unwrap();
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].try_get::<String>("", "state").unwrap(), "pending");
+    }
+
+    async fn column(database: &DatabaseConnection, sql: &str) -> Vec<String> {
+        database
+            .query_all_raw(Statement::from_string(DbBackend::Sqlite, sql.to_owned()))
+            .await
+            .unwrap()
+            .iter()
+            .map(|row| row.try_get_by_index::<String>(0).unwrap())
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn an_end_withdraws_the_launch_nobody_is_sending_and_refuses_follow_ups() {
+        let database = store().await;
+        install_chat_journal_schema(&database).await.unwrap();
+        let live = super::super::timestamp::database_format(
+            chrono::Utc::now() + chrono::Duration::minutes(2),
+        );
+        database
+            .execute_unprepared(&format!(
+                "INSERT INTO agent_runs VALUES ('run-2'), ('run-3'), ('run-4'), ('run-5');
+                 INSERT INTO runs_launch_effects
+                   (effect_id, agent_run_id, host, state, lease_owner, lease_expires_at)
+                 VALUES ('prepared', 'run-1', 't3_thread', 'prepared', NULL, NULL),
+                        ('expired', 'run-2', 't3_thread', 'leased', 'o', '2000-01-01 00:00:00'),
+                        ('sending', 'run-3', 't3_thread', 'leased', 'o', '{live}'),
+                        ('applied', 'run-4', 't3_thread', 'applied', NULL, NULL),
+                        ('terminal', 'run-5', 'terminal', 'prepared', NULL, NULL);
+                 INSERT INTO t3_thread_commands
+                   (command_id, agent_run_id, kind, thread_id, payload_digest, created_at)
+                 VALUES ('launch', 'run-1', 'launch_thread', 't', 'd', 'now'),
+                        ('follow-up', 'run-1', 'dispatch_message', 't', 'd', 'now'),
+                        ('stop', 'run-1', 'interrupt_run', 't', 'd', 'now'),
+                        ('other-run', 'run-2', 'dispatch_message', 't', 'd', 'now');"
+            ))
+            .await
+            .unwrap();
+        for run in ["run-1", "run-2", "run-3", "run-4", "run-5"] {
+            let transaction = database.begin().await.unwrap();
+            record_chat_cleanup_in(&transaction, run).await.unwrap();
+            transaction.commit().await.unwrap();
+        }
+        assert_eq!(
+            column(
+                &database,
+                "SELECT effect_id || ':' || state || ':' || COALESCE(lease_owner, '-')
+                 FROM runs_launch_effects ORDER BY agent_run_id"
+            )
+            .await,
+            [
+                "prepared:cleanup_pending:-",
+                "expired:cleanup_pending:-",
+                "sending:leased:o",
+                "applied:applied:-",
+                "terminal:prepared:-",
+            ]
+        );
+        assert_eq!(
+            column(
+                &database,
+                "SELECT command_id || ':' || state FROM t3_thread_commands ORDER BY command_id"
+            )
+            .await,
+            [
+                "follow-up:rejected",
+                "launch:pending",
+                "other-run:rejected",
+                "stop:pending"
+            ]
+        );
     }
 }

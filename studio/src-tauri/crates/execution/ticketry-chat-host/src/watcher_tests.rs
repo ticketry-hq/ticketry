@@ -2,7 +2,6 @@ use std::sync::atomic::Ordering;
 
 use sea_orm::ConnectionTrait;
 use serde_json::{json, Value};
-use ticketry_runs::{EndOfLifeOrigin, TerminalFact, TerminalOutcome};
 
 use super::*;
 use crate::command_journal::CommandJournal;
@@ -84,27 +83,7 @@ async fn events(fixture: &ChatFixture, run: &str, kind: &str) -> i64 {
 /// Records Ticketry's End as `update_agent_run` does: the fact and the
 /// cleanup row in one transaction, with no T3 call.
 async fn end_by_ticketry(fixture: &ChatFixture, run: &str) {
-    let transaction = fixture.database.begin().await.unwrap();
-    fixture
-        .host
-        .runs
-        .lifecycle()
-        .apply_terminal_fact_in_attributed(
-            &transaction,
-            TerminalFact {
-                agent_run_id: run.to_owned(),
-                outcome: TerminalOutcome::Terminated,
-                occurred_at: chrono::Utc::now().to_rfc3339(),
-                exit_code: None,
-            },
-            EndOfLifeOrigin::PersonStopAction,
-        )
-        .await
-        .unwrap();
-    ticketry_runs::record_chat_cleanup_in(&transaction, run)
-        .await
-        .unwrap();
-    transaction.commit().await.unwrap();
+    fixture.end(run).await;
 }
 
 async fn eventually(mut check: impl AsyncFnMut() -> bool) {
@@ -348,5 +327,38 @@ async fn a_turn_started_on_an_ended_chat_marks_outside_activity_once() {
     assert_eq!(column(&fixture, &run, "t3_outside_activity_at").await, None);
 }
 
+#[tokio::test]
+async fn a_waiting_turn_remapped_adds_no_event_and_keeps_its_state() {
+    let fixture = ChatFixture::start().await;
+    let (run, thread) = launched(&fixture, "req-1").await;
+    let watcher = Watcher::new(fixture.host.clone());
+    set(
+        &fixture,
+        &thread,
+        vec![turn(1, "waiting", 1, false)],
+        vec![],
+    );
+    watcher.reconcile_once().await;
+    assert_eq!(
+        column(&fixture, &run, "lifecycle_state").await.as_deref(),
+        Some("needs_input")
+    );
+    let before = events(&fixture, &run, "agent_run.lifecycle").await;
+    fixture.chat.edit_thread(&thread, |_| {});
+    assert_eq!(
+        watcher.reconcile_once().await.facts,
+        0,
+        "same turn, remapped"
+    );
+    assert_eq!(events(&fixture, &run, "agent_run.lifecycle").await, before);
+    assert_eq!(
+        column(&fixture, &run, "lifecycle_state").await.as_deref(),
+        Some("needs_input")
+    );
+}
+
 #[path = "watcher_end_tests.rs"]
 mod end;
+
+#[path = "watcher_cadence_tests.rs"]
+mod cadence;

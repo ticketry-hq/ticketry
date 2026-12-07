@@ -101,6 +101,11 @@ impl ChatRunHost {
         }
     }
 
+    /// The host's Ready epoch (see [`HostAccess::ready_epoch`]).
+    pub(crate) fn ready_epoch(&self) -> u64 {
+        self.access.ready_epoch()
+    }
+
     pub(crate) fn ready_endpoint(&self) -> Result<Arc<SupervisedEndpoint>, RunHostError> {
         self.access
             .endpoint()

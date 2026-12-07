@@ -119,10 +119,14 @@ async fn a_cleanup_stays_due_until_confirmed() {
         .await
         .unwrap();
     transaction.commit().await.unwrap();
+    let due = CommandJournal::pending_cleanups(&database).await.unwrap();
     assert_eq!(
-        CommandJournal::pending_cleanups(&database).await.unwrap(),
-        vec!["run-1".to_owned()]
+        due.iter()
+            .map(|row| row.agent_run_id.as_str())
+            .collect::<Vec<_>>(),
+        ["run-1"]
     );
+    assert_eq!((due[0].state.as_str(), due[0].attempts), ("pending", 0));
     CommandJournal::mark_cleanup(&database, "run-1", "interrupted", Some("cmd-9"))
         .await
         .unwrap();
@@ -146,4 +150,31 @@ async fn a_cleanup_stays_due_until_confirmed() {
     )
     .await;
     assert_eq!(attempts, Some(2));
+}
+
+#[test]
+fn a_tried_cleanup_backs_off_on_live_polls_then_waits_for_the_slow_tick() {
+    let base = std::time::Duration::from_secs(2);
+    let tried = chrono::DateTime::parse_from_rfc3339("2026-12-08T10:00:00.000Z")
+        .unwrap()
+        .with_timezone(&chrono::Utc);
+    let row = |attempts: i64, updated_at: &str| super::CleanupRow {
+        agent_run_id: "run-1".into(),
+        state: "interrupted".into(),
+        attempts,
+        updated_at: updated_at.into(),
+    };
+    let at = |seconds: i64| tried + chrono::Duration::seconds(seconds);
+    let stamp = "2026-12-08T10:00:00.000Z";
+    assert!(row(0, "2026-12-08 10:00:00").due_on_live_poll(tried, base));
+    assert!(!row(1, stamp).due_on_live_poll(at(1), base));
+    assert!(row(1, stamp).due_on_live_poll(at(2), base));
+    assert!(!row(2, stamp).due_on_live_poll(at(3), base));
+    assert!(row(2, stamp).due_on_live_poll(at(4), base));
+    assert!(!row(3, stamp).due_on_live_poll(at(7), base));
+    assert!(row(3, stamp).due_on_live_poll(at(8), base));
+    assert!(
+        !row(4, stamp).due_on_live_poll(at(600), base),
+        "slow tick only"
+    );
 }

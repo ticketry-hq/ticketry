@@ -92,6 +92,42 @@ fn row(result: &QueryResult) -> Result<Option<JournaledCommand>, DbErr> {
 const COLUMNS: &str =
     "command_id, agent_run_id, kind, thread_id, message_id, payload_digest, payload, state";
 
+/// One End cleanup still owed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct CleanupRow {
+    pub(crate) agent_run_id: String,
+    pub(crate) state: String,
+    pub(crate) attempts: i64,
+    /// RFC 3339 once tried; the end transaction's own stamp before.
+    pub(crate) updated_at: String,
+}
+
+/// Live polls retry a cleanup after `base`, `2·base`, `4·base`; after that
+/// only the slow tick does.
+pub(crate) const LIVE_CLEANUP_RETRIES: i64 = 3;
+
+impl CleanupRow {
+    /// Whether a live poll at `now` should try this cleanup: an untried one
+    /// at once, a tried one after its backoff, never past the live retries.
+    pub(crate) fn due_on_live_poll(
+        &self,
+        now: chrono::DateTime<chrono::Utc>,
+        base: std::time::Duration,
+    ) -> bool {
+        if self.attempts == 0 {
+            return true;
+        }
+        if self.attempts > LIVE_CLEANUP_RETRIES {
+            return false;
+        }
+        let Some(tried) = crate::lifecycle_mapping::stored_time(&self.updated_at) else {
+            return true;
+        };
+        let wait = base.saturating_mul(1 << (self.attempts - 1));
+        chrono::Duration::from_std(wait).is_ok_and(|wait| now >= tried + wait)
+    }
+}
+
 /// Ledger operations over `t3_thread_commands` and `t3_cleanup_journal`.
 pub(crate) struct CommandJournal;
 
@@ -214,19 +250,27 @@ impl CommandJournal {
             .collect()
     }
 
-    /// Ended chat runs whose T3 work still has to be interrupted.
+    /// Ended chat runs whose T3 work still has to be interrupted, least
+    /// recently tried first.
     pub(crate) async fn pending_cleanups<C: ConnectionTrait>(
         connection: &C,
-    ) -> Result<Vec<String>, DbErr> {
+    ) -> Result<Vec<CleanupRow>, DbErr> {
         let rows = connection
             .query_all_raw(statement(
-                "SELECT agent_run_id FROM t3_cleanup_journal
+                "SELECT agent_run_id, state, attempts, updated_at FROM t3_cleanup_journal
                  WHERE state IN ('pending', 'interrupted') ORDER BY updated_at",
                 Vec::new(),
             ))
             .await?;
         rows.iter()
-            .map(|result| result.try_get::<String>("", "agent_run_id"))
+            .map(|result| {
+                Ok(CleanupRow {
+                    agent_run_id: result.try_get("", "agent_run_id")?,
+                    state: result.try_get("", "state")?,
+                    attempts: result.try_get("", "attempts")?,
+                    updated_at: result.try_get("", "updated_at")?,
+                })
+            })
             .collect()
     }
 
@@ -253,6 +297,23 @@ impl CommandJournal {
             ))
             .await?;
         Ok(())
+    }
+
+    /// Every message id Ticketry journaled for the run, whatever its state.
+    pub(crate) async fn journaled_message_ids<C: ConnectionTrait>(
+        connection: &C,
+        agent_run_id: &str,
+    ) -> Result<Vec<String>, DbErr> {
+        let rows = connection
+            .query_all_raw(statement(
+                "SELECT message_id FROM t3_thread_commands
+                 WHERE agent_run_id = ? AND message_id IS NOT NULL",
+                vec![agent_run_id.into()],
+            ))
+            .await?;
+        rows.iter()
+            .map(|result| result.try_get::<String>("", "message_id"))
+            .collect()
     }
 
     /// The cleanup is done: T3 holds no active run for this Agent Run.

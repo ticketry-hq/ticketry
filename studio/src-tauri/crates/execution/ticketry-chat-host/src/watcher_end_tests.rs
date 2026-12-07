@@ -114,3 +114,29 @@ async fn archive_ends_terminated_and_delete_ends_lost() {
     );
     assert_eq!(fixture.chat.interrupts.load(Ordering::SeqCst), 0);
 }
+
+#[tokio::test]
+async fn a_late_turn_carrying_ticketrys_own_message_is_not_outside_activity() {
+    let fixture = ChatFixture::start().await;
+    let (run, thread) = launched(&fixture, "req-1").await;
+    end_by_ticketry(&fixture, &run).await;
+    // The send was in flight when the person ended the run: T3 requested
+    // the launch's turn after the End.
+    fixture.chat.edit_thread(&thread, |projection| {
+        projection["runs"][0]["requestedAt"] = json!(t3(1, 0, 0));
+    });
+    let watcher = Watcher::new(fixture.host.clone());
+    assert_eq!(watcher.poll_ended().await.marked, 0);
+    assert_eq!(column(&fixture, &run, "t3_outside_activity_at").await, None);
+
+    let mut later = turn(2, "running", 5, false);
+    later["userMessageId"] = json!("msg-typed-in-t3");
+    fixture.chat.edit_thread(&thread, |projection| {
+        projection["runs"].as_array_mut().unwrap().push(later);
+    });
+    assert_eq!(
+        watcher.poll_ended().await.marked,
+        1,
+        "a turn T3 started itself"
+    );
+}

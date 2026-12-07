@@ -355,3 +355,6 @@ async fn a_project_server_error_leaves_the_launch_pending() {
     assert!(matches!(error, RunHostError::Pending { .. }), "{error:?}");
     assert_eq!(fixture.effect_state(&prepared).await, "leased");
 }
+
+#[path = "launch_recovery_end_tests.rs"]
+mod end;

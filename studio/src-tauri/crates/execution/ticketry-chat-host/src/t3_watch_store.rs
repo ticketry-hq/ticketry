@@ -16,12 +16,14 @@ pub(crate) struct WatchedRun {
     pub(crate) thread_id: String,
     pub(crate) cursor: WatchCursor,
     pub(crate) lifecycle_state: Option<String>,
+    pub(crate) lifecycle_updated_at: Option<String>,
     pub(crate) ended_at: Option<String>,
     pub(crate) outside_activity_at: Option<String>,
 }
 
 const COLUMNS: &str = "r.id, r.issue_id, e.project_id, r.t3_thread_id, r.t3_watch_ordinal,
-     r.t3_watch_sequence, r.lifecycle_state, r.ended_at, r.t3_outside_activity_at";
+     r.t3_watch_sequence, r.lifecycle_state, r.ended_at, r.t3_outside_activity_at,
+     r.lifecycle_updated_at";
 
 const SETTLED: &str = "FROM agent_runs r
      JOIN runs_launch_effects e ON e.agent_run_id = r.id AND e.state = 'applied'
@@ -51,22 +53,6 @@ pub(crate) async fn ended_runs(
         vec![(limit as i64).into()],
     )
     .await
-}
-
-/// Whether an End is journaled and not yet tried: the live poll's cue to run
-/// recovery. A cleanup left `interrupted` waits for the slow tick.
-pub(crate) async fn has_new_end_cleanup(database: &impl ConnectionTrait) -> Result<bool, DbErr> {
-    let row = database
-        .query_one_raw(Statement::from_string(
-            DbBackend::Sqlite,
-            "SELECT EXISTS (SELECT 1 FROM t3_cleanup_journal WHERE state = 'pending')",
-        ))
-        .await?;
-    Ok(row
-        .map(|row| row.try_get_by_index::<i64>(0))
-        .transpose()?
-        .unwrap_or(0)
-        != 0)
 }
 
 /// Stores where the watcher stands on `run_id`.
@@ -115,5 +101,6 @@ fn watched(row: &QueryResult) -> Result<WatchedRun, DbErr> {
         lifecycle_state,
         ended_at: row.try_get_by_index(7)?,
         outside_activity_at: row.try_get_by_index(8)?,
+        lifecycle_updated_at: row.try_get_by_index(9)?,
     })
 }

@@ -150,7 +150,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .terminal_runtime()
         .replace_mcp_authority(data_directory.clone(), mcp_runtime.authority())?;
 
-    let recovery = recovery::RecoveryRuntimes::start(&adopted.runtime, &data_directory).await?;
+    let recovery = recovery::RecoveryRuntimes::start(
+        &adopted.runtime,
+        &data_directory,
+        chat_recovery::chat_host_requested_by_environment(),
+    )
+    .await?;
     publish_development_readiness(&data_directory)?;
 
     let port = std::env::var("TICKETRY_GRAPHQL_ADAPTER_PORT")

@@ -4,7 +4,8 @@
 //! Only `launchThread` is sent (the two-step `thread.create` path is Phase 3,
 //! D-13). An answer settles the launch; a refusal fails it and leaves its
 //! command rejected for good; no answer leaves the command pending and the
-//! effect leased, so recovery resolves it after the lease expires.
+//! effect leased, so recovery resolves it after the lease expires. A run
+//! ended before the send is never launched.
 
 use sea_orm::EntityTrait;
 use serde_json::Value;
@@ -15,10 +16,11 @@ use crate::chat_endpoint::{ChatEndpoint, SupervisedEndpoint};
 use crate::command_journal::{CommandJournal, JournaledCommand};
 use crate::launch_participant::{launch_inputs, LaunchInputs};
 use crate::launch_service::ChatRunHost;
-use crate::launch_settlement::{settle_failed, settle_started};
+use crate::launch_settlement::{settle_failed, settle_started, withdraw_ended};
 use crate::orchestration_commands::{launch_thread, LaunchThread, ProviderInstance};
 use crate::rpc_connection::{RpcConnection, RpcError};
 use crate::run_interrupt::{interrupt_active_runs, Interrupted};
+use crate::run_threads::has_ended;
 use crate::t3_project::{ensure_project, ProjectError};
 use crate::thread_projection::{read_projection, ProjectionRead, ThreadProjection};
 
@@ -142,6 +144,26 @@ impl ChatRunHost {
         let connection = RpcConnection::open(endpoint.origin(), &bearer)
             .await
             .map_err(pending)?;
+        // An End may have landed while the project was ensured; an ended run
+        // is never launched. The launch is withdrawn, not failed, so the End
+        // stays the run's outcome, and its cleanup interrupts whatever an
+        // earlier attempt started.
+        if has_ended(&self.database, &command.agent_run_id)
+            .await
+            .map_err(storage)?
+        {
+            withdraw_ended(
+                &self.runs,
+                &self.database,
+                effect_id,
+                lease_owner,
+                &command.agent_run_id,
+            )
+            .await?;
+            return Err(RunHostError::Rejected {
+                message: "The chat run ended before its launch was sent.".into(),
+            });
+        }
         let message_id = command.message_id.as_deref().unwrap_or_default();
         let built = launch_thread(&LaunchThread {
             command_id: &command.command_id,

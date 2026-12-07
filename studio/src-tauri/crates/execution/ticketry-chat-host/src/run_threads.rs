@@ -1,6 +1,7 @@
-//! Which T3 thread hosts a chat run, read from the run row.
+//! Which T3 thread hosts a chat run, and whether the run has ended, read
+//! from the run row.
 
-use sea_orm::{DatabaseConnection, EntityTrait};
+use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, DbErr, EntityTrait, Statement};
 use ticketry_entities::agent_run;
 use ticketry_runs::RunHostKind;
 
@@ -19,6 +20,35 @@ pub(crate) async fn thread_for_run(
         && run.t3_environment_id.as_deref() == Some(environment_id))
     .then_some(run.t3_thread_id)
     .flatten()
+}
+
+/// Whether the run has ended. A run that no longer exists counts as ended:
+/// nothing may be sent for it.
+pub(crate) async fn has_ended(
+    database: &DatabaseConnection,
+    agent_run_id: &str,
+) -> Result<bool, DbErr> {
+    Ok(agent_run::Entity::find_by_id(agent_run_id)
+        .one(database)
+        .await?
+        .is_none_or(|run| run.ended_at.is_some()))
+}
+
+/// Whether the run's launch is still prepared or leased: not sent yet, or
+/// being sent right now.
+pub(crate) async fn launch_unsettled(
+    database: &DatabaseConnection,
+    agent_run_id: &str,
+) -> Result<bool, DbErr> {
+    Ok(database
+        .query_one_raw(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "SELECT 1 FROM runs_launch_effects
+             WHERE agent_run_id = ? AND state IN ('prepared', 'leased')",
+            [agent_run_id.into()],
+        ))
+        .await?
+        .is_some())
 }
 
 #[cfg(test)]

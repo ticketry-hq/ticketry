@@ -19,9 +19,12 @@ pub(super) struct RecoveryRuntimes {
 }
 
 impl RecoveryRuntimes {
+    /// Starts the recovery runtimes; the chat host only when `chat_host` is
+    /// requested (see `chat_recovery`).
     pub(super) async fn start(
         composed: &ComposedCommandRuntime,
         data_directory: &Path,
+        chat_host: bool,
     ) -> Result<Self, Box<dyn std::error::Error>> {
         let database = composed.commands().clone();
         let spool = HookSpool::new(
@@ -76,7 +79,7 @@ impl RecoveryRuntimes {
                 return Err(error.into());
             }
         };
-        let chat = ChatRuntimes::start(composed, data_directory);
+        let chat = ChatRuntimes::start(composed, data_directory, chat_host);
         Ok(Self {
             execution,
             hooks,
@@ -154,16 +157,14 @@ mod tests {
                 .code_str(),
             "execution_reconciliation_unavailable"
         );
-        let recovery = RecoveryRuntimes::start(&adopted.runtime, directory.path())
+        let recovery = RecoveryRuntimes::start(&adopted.runtime, directory.path(), false)
             .await
             .unwrap();
-        if std::env::var_os("TICKETRY_T3_EXECUTABLE").is_none() {
-            assert!(
-                !recovery.runs_chat(),
-                "no chat runtimes without the variable"
-            );
-            assert!(adopted.runtime.chat_host_slot().host().is_none());
-        }
+        assert!(
+            !recovery.runs_chat(),
+            "no chat runtimes unless requested, whatever the environment holds"
+        );
+        assert!(adopted.runtime.chat_host_slot().host().is_none());
         assert_eq!(
             service
                 .create(request.clone())

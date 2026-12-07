@@ -2,6 +2,8 @@
 //! supervisor in every build, or through one fixed endpoint in unit tests.
 
 use std::sync::Arc;
+#[cfg(test)]
+use std::sync::Mutex;
 
 use crate::chat_endpoint::SupervisedEndpoint;
 use crate::host_status::ChatHostStatus;
@@ -11,7 +13,14 @@ use crate::supervisor::ChatHostSupervisor;
 pub(crate) enum HostAccess {
     Supervised(Arc<ChatHostSupervisor>),
     #[cfg(test)]
-    Fixed(Arc<SupervisedEndpoint>),
+    Fixed(Arc<Mutex<FixedHost>>),
+}
+
+/// A test host: always Ready, on one endpoint and Ready epoch the test sets.
+#[cfg(test)]
+pub(crate) struct FixedHost {
+    pub(crate) endpoint: Arc<SupervisedEndpoint>,
+    pub(crate) ready_epoch: u64,
 }
 
 impl HostAccess {
@@ -31,7 +40,17 @@ impl HostAccess {
         match self {
             Self::Supervised(supervisor) => supervisor.endpoint(),
             #[cfg(test)]
-            Self::Fixed(endpoint) => Some(endpoint.clone()),
+            Self::Fixed(host) => Some(host.lock().unwrap().endpoint.clone()),
+        }
+    }
+
+    /// How many times the host has become Ready: a watcher that sees a new
+    /// count runs recovery even if it never saw the host leave Ready.
+    pub(crate) fn ready_epoch(&self) -> u64 {
+        match self {
+            Self::Supervised(supervisor) => supervisor.ready_epoch(),
+            #[cfg(test)]
+            Self::Fixed(host) => host.lock().unwrap().ready_epoch,
         }
     }
 }

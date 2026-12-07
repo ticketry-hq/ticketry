@@ -6,9 +6,10 @@
 //! missing ⇒ resend `launchThread` with the saved ids; present with the first
 //! message ⇒ check the folder and adopt; present without it ⇒ a defect, left
 //! for the next pass. A cleanup-pending effect is never adopted: its active T3
-//! runs are interrupted and its cleanup recorded. Passes run on every Ready
-//! transition and on a periodic tick; errors are logged per item and never
-//! propagate.
+//! runs are interrupted and its cleanup recorded. A launch whose run has
+//! ended is never sent or adopted: it is withdrawn to cleanup, never failed. Passes
+//! run on every Ready transition and on a periodic tick; errors are logged
+//! per item and never propagate.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -22,10 +23,10 @@ use crate::chat_endpoint::{ChatEndpoint, SupervisedEndpoint};
 use crate::command_journal::{CommandJournal, CommandKind};
 use crate::host_status::ChatHostStatus;
 use crate::launch_service::ChatRunHost;
-use crate::launch_settlement::settle_failed;
+use crate::launch_settlement::{settle_failed, withdraw_ended};
 use crate::orchestration_commands::DISPATCH_COMMAND;
 use crate::rpc_connection::{RpcConnection, RpcError};
-use crate::run_interrupt::{interrupt_active_runs, Interrupted};
+use crate::run_threads::has_ended;
 use crate::thread_projection::{read_projection, ProjectionRead};
 
 /// Proposed periodic pass interval while the host stays Ready.
@@ -41,6 +42,8 @@ pub(crate) struct RecoveryPass {
     pub(crate) skipped: usize,
     pub(crate) deferred: usize,
     pub(crate) failed: usize,
+    /// Launches of runs the person ended, handed to the End's cleanup.
+    pub(crate) withdrawn: usize,
     pub(crate) cleaned: usize,
     pub(crate) follow_ups: usize,
 }
@@ -119,7 +122,7 @@ impl ChatLaunchRecovery {
             Err(error) => log("scan", error),
         }
         self.replay_follow_ups(&endpoint, &mut pass).await;
-        self.drain_cleanups(&endpoint, &mut pass).await;
+        self.drain_cleanups(&endpoint, &mut pass, None).await;
         pass
     }
 
@@ -151,6 +154,38 @@ impl ChatLaunchRecovery {
             // Another pass, or the launch itself, holds it.
             pass.skipped += 1;
             return;
+        }
+        match has_ended(&self.host.database, &effect.agent_run_id).await {
+            Ok(false) => {}
+            Ok(true) => {
+                // The person ended the run first. The launch is withdrawn, not
+                // failed, so the End stays the run's outcome; whatever an
+                // earlier attempt started is interrupted by its cleanup.
+                match withdraw_ended(
+                    &self.host.runs,
+                    &self.host.database,
+                    &effect.effect_id,
+                    &self.lease_owner,
+                    &effect.agent_run_id,
+                )
+                .await
+                {
+                    Ok(()) => pass.withdrawn += 1,
+                    Err(error) => log("withdraw", error),
+                }
+                return;
+            }
+            Err(error) => {
+                log("run", error);
+                self.defer(
+                    &effect.effect_id,
+                    "chat_launch_storage",
+                    "The chat run could not be read.",
+                    pass,
+                )
+                .await;
+                return;
+            }
         }
         let launch = match self.host.journaled_launch(&effect.agent_run_id).await {
             Ok(launch) => launch,
@@ -298,81 +333,6 @@ impl ChatLaunchRecovery {
         }
     }
 
-    /// Interrupts the run's active T3 runs. `Some(true)` when none is left,
-    /// `Some(false)` when one may be, `None` when nothing could be read.
-    async fn stop_thread_work(
-        &self,
-        endpoint: &SupervisedEndpoint,
-        agent_run_id: &str,
-    ) -> Option<bool> {
-        let thread_id = crate::run_threads::thread_for_run(
-            &self.host.database,
-            endpoint.environment_id(),
-            agent_run_id,
-        )
-        .await;
-        let Some(thread_id) = thread_id else {
-            return Some(true);
-        };
-        let bearer = endpoint.bearer_token();
-        let projection = match read_projection(endpoint.origin(), &bearer, &thread_id).await {
-            ProjectionRead::Present(projection) => projection,
-            ProjectionRead::Missing => return Some(true),
-            ProjectionRead::Unreachable => return None,
-        };
-        if projection.active_runs().next().is_none() {
-            return Some(true);
-        }
-        let connection = RpcConnection::open(endpoint.origin(), &bearer).await.ok()?;
-        let interrupted = interrupt_active_runs(
-            &self.host.database,
-            &connection,
-            agent_run_id,
-            &thread_id,
-            &projection,
-            "ticketry_cleanup",
-        )
-        .await;
-        match interrupted {
-            Ok(Interrupted::Settled { .. }) => {
-                match read_projection(endpoint.origin(), &bearer, &thread_id).await {
-                    ProjectionRead::Present(after) => Some(after.active_runs().next().is_none()),
-                    ProjectionRead::Missing => Some(true),
-                    ProjectionRead::Unreachable => Some(false),
-                }
-            }
-            Ok(Interrupted::Unconfirmed) => Some(false),
-            Err(error) => {
-                log("interrupt", error);
-                Some(false)
-            }
-        }
-    }
-
-    /// Ended runs recorded by the end transaction: stop their T3 work.
-    async fn drain_cleanups(&self, endpoint: &SupervisedEndpoint, pass: &mut RecoveryPass) {
-        let runs = match CommandJournal::pending_cleanups(&self.host.database).await {
-            Ok(runs) => runs,
-            Err(error) => return log("cleanups", error),
-        };
-        for run in runs {
-            let state = match self.stop_thread_work(endpoint, &run).await {
-                Some(true) => "confirmed",
-                Some(false) => "interrupted",
-                None => continue,
-            };
-            let marked = if state == "confirmed" {
-                pass.cleaned += 1;
-                CommandJournal::mark_cleanup_done(&self.host.database, &run).await
-            } else {
-                CommandJournal::mark_cleanup(&self.host.database, &run, state, None).await
-            };
-            if let Err(error) = marked {
-                log("cleanup mark", error);
-            }
-        }
-    }
-
     /// Follow-ups and interrupts with no answer: accepted when T3 holds the
     /// message, else resent with their saved command id.
     async fn replay_follow_ups(&self, endpoint: &SupervisedEndpoint, pass: &mut RecoveryPass) {
@@ -386,11 +346,25 @@ impl ChatLaunchRecovery {
             let Ok(commands) = CommandJournal::pending_for_run(database, &run).await else {
                 continue;
             };
+            let Ok(ended) = has_ended(database, &run).await else {
+                continue;
+            };
             let mut connection = None;
             for command in commands
                 .iter()
                 .filter(|c| c.kind != CommandKind::LaunchThread)
             {
+                if ended && command.kind == CommandKind::DispatchMessage {
+                    // A follow-up for an ended run is never delivered; a
+                    // pending interrupt is still resent, it only stops work.
+                    let _ = CommandJournal::mark_rejected(
+                        database,
+                        &command.command_id,
+                        "The chat run ended.",
+                    )
+                    .await;
+                    continue;
+                }
                 if command.kind == CommandKind::DispatchMessage {
                     let read =
                         read_projection(endpoint.origin(), &bearer, &command.thread_id).await;
@@ -448,6 +422,9 @@ impl ChatLaunchRecovery {
         }
     }
 }
+
+#[path = "launch_end_cleanup.rs"]
+mod end_cleanup;
 
 #[cfg(test)]
 #[path = "launch_recovery_tests.rs"]

@@ -96,6 +96,9 @@ pub(crate) struct SnapshotRun {
     pub(crate) started_at: Option<String>,
     #[serde(default)]
     pub(crate) completed_at: Option<String>,
+    /// The message that asked for this turn.
+    #[serde(default)]
+    pub(crate) user_message_id: Option<String>,
     #[serde(default)]
     pub(crate) restart_continuation: Option<serde_json::Value>,
 }

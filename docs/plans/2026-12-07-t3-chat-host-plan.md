@@ -292,8 +292,11 @@ Stop conditions:
 
 Full evidence, wire frames and snapshots:
 [`2026-12-07-t3-chat-host-phase0/`](2026-12-07-t3-chat-host-phase0/README.md).
-Run on macOS 27.2.1 from a scratch `T3CODE_HOME`; nothing was written to
-`~/.t3`, `~/.claude`, `~/.codex` or `~/Library/LaunchAgents`.
+Run on macOS 27.2.1 from a scratch `T3CODE_HOME`. The sidecar wrote nothing
+to `~/.t3` or `~/Library/LaunchAgents`. The agents it hosted did write to the
+user's provider homes: session transcripts under `~/.claude*/projects` and
+`~/.codex/sessions`, and two Codex trust entries in `~/.codex/config.toml`
+(removed after review; see "Facts the later phases must absorb").
 
 | Step | Result |
 |---|---|

@@ -136,14 +136,17 @@ impl ChatLaunchRecovery {
         pass
     }
 
-    /// Run servers first: while the names are unreconciled every pass retries.
+    /// Run servers first, over a settings connection (D-3): while the names
+    /// are unreconciled every pass retries.
     async fn reconcile_run_servers(&self, endpoint: &SupervisedEndpoint) {
-        let connection =
-            match RpcConnection::open(endpoint.origin(), &endpoint.bearer_token()).await {
-                Ok(connection) => connection,
-                Err(error) => return log("run servers", error),
-            };
-        if let Err(error) = reconcile(&connection, &self.host.database, &self.host.names).await {
+        let settings = match self.host.access.settings_connection(endpoint).await {
+            Ok(settings) => settings,
+            Err(error) => return log("run servers", error),
+        };
+        let reconciled =
+            reconcile(&settings.connection, &self.host.database, &self.host.names).await;
+        settings.close().await;
+        if let Err(error) = reconciled {
             log("run servers", error);
         }
     }

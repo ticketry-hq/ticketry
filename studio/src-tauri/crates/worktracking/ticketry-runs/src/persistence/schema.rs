@@ -49,6 +49,8 @@ pub const AGENT_RUN_COLUMNS: &[&str] = &[
     "t3_watch_ordinal",
     "t3_watch_sequence",
     "t3_outside_activity_at",
+    "mcp_handshake_at",
+    "mcp_handshake_cwd",
 ];
 
 /// Additive `agent_runs` columns. The definitions are the exact text both
@@ -64,6 +66,11 @@ pub(crate) const AGENT_RUN_RECONCILED_COLUMNS: &[(&str, &str)] = &[
     ("t3_watch_ordinal", "integer NULL"),
     ("t3_watch_sequence", "integer NULL"),
     ("t3_outside_activity_at", "varchar NULL"),
+    // A run's first authenticated MCP handshake and the bridge's folder
+    // (`mcp_handshake.rs`). Internal: written and read by raw SQL only, never
+    // part of the generated entity or the GraphQL contract.
+    ("mcp_handshake_at", "varchar NULL"),
+    ("mcp_handshake_cwd", "text NULL"),
 ];
 
 /// How a copy or digest of `agent_runs` reads a column an older store may
@@ -460,7 +467,9 @@ CREATE TABLE agent_runs__rust (
     t3_thread_id varchar(64) NULL,
     t3_watch_ordinal integer NULL,
     t3_watch_sequence integer NULL,
-    t3_outside_activity_at varchar NULL
+    t3_outside_activity_at varchar NULL,
+    mcp_handshake_at varchar NULL,
+    mcp_handshake_cwd text NULL
 );
 "#;
 

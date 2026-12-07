@@ -35,6 +35,9 @@ pub(crate) struct ToolCall {
     pub(crate) terminal_cleanup: TerminalCleanupService,
     pub(crate) terminal_launch: Option<TerminalLaunchService>,
     pub(crate) codex_titles: Option<InstantRunTicketTitleService>,
+    /// The late-bound chat host: the slot of the lent Terminal Launch service,
+    /// or an empty one. `terminate_current_run` ends chat runs through it.
+    pub(crate) chat_host: ticketry_launch::ChatHostSlot,
 }
 
 /// Typed tool definitions for one capability module, composed into the one

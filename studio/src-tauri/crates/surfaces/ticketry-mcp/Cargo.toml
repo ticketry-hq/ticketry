@@ -21,6 +21,7 @@ ticketry-agent-execution.workspace = true
 ticketry-data-directory.workspace = true
 ticketry-edition.workspace = true
 ticketry-entities.workspace = true
+ticketry-launch.workspace = true
 ticketry-provider.workspace = true
 ticketry-runs.workspace = true
 ticketry-settings.workspace = true

@@ -14,6 +14,8 @@ pub(crate) struct WatchedRun {
     pub(crate) issue_id: String,
     pub(crate) project_id: String,
     pub(crate) thread_id: String,
+    /// `task` for a ticket chat, `instant` for a Conversation.
+    pub(crate) scope: String,
     pub(crate) cursor: WatchCursor,
     pub(crate) lifecycle_state: Option<String>,
     pub(crate) lifecycle_updated_at: Option<String>,
@@ -23,7 +25,7 @@ pub(crate) struct WatchedRun {
 
 const COLUMNS: &str = "r.id, r.issue_id, e.project_id, r.t3_thread_id, r.t3_watch_ordinal,
      r.t3_watch_sequence, r.lifecycle_state, r.ended_at, r.t3_outside_activity_at,
-     r.lifecycle_updated_at";
+     r.lifecycle_updated_at, r.scope";
 
 const SETTLED: &str = "FROM agent_runs r
      JOIN runs_launch_effects e ON e.agent_run_id = r.id AND e.state = 'applied'
@@ -102,5 +104,6 @@ fn watched(row: &QueryResult) -> Result<WatchedRun, DbErr> {
         ended_at: row.try_get_by_index(7)?,
         outside_activity_at: row.try_get_by_index(8)?,
         lifecycle_updated_at: row.try_get_by_index(9)?,
+        scope: row.try_get_by_index(10)?,
     })
 }

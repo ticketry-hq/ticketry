@@ -362,3 +362,6 @@ mod end;
 
 #[path = "watcher_cadence_tests.rs"]
 mod cadence;
+
+#[path = "watcher_first_turn_tests.rs"]
+mod first_turn;

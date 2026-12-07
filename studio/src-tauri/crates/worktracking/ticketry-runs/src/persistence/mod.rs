@@ -36,6 +36,7 @@ mod launch_reconciliation;
 mod launch_scan;
 mod lifecycle;
 mod lifecycle_types;
+mod mcp_handshake;
 mod ownership_manifest;
 mod queries;
 mod readiness;
@@ -84,6 +85,7 @@ pub use launch_reconciliation::{
 pub use lifecycle_types::{
     LifecycleAcceptance, LifecycleFact, TerminalAcceptance, TerminalFact, TerminalOutcome,
 };
+pub use mcp_handshake::record_first_mcp_handshake;
 pub use ownership_manifest::{
     owned_tables as owned_run_tables, ADOPTED_TABLES, ATTEMPT_COLUMNS,
     AUTHORED_TABLES as RUN_OWNED_AUTHORED_TABLES, DJANGO_COMPATIBILITY_PORTS, DJANGO_OWNER_ENV,

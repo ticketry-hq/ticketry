@@ -23,7 +23,9 @@ use tokio::time::{Instant, MissedTickBehavior};
 
 use crate::chat_endpoint::ChatEndpoint;
 use crate::command_journal::CommandJournal;
+use crate::first_turn_check::check_first_turn;
 use crate::host_status::ChatHostStatus;
+use crate::launch_participant::TICKET_SCOPE;
 use crate::launch_recovery::ChatLaunchRecovery;
 use crate::launch_service::ChatRunHost;
 use crate::lifecycle_mapping::stored_time;
@@ -209,6 +211,9 @@ impl Watcher {
             SnapshotRead::Present(snapshot) => {
                 let (facts, cursor) = map_snapshot(&run.cursor, &snapshot);
                 pass.facts += self.apply(run, facts, &cursor).await?;
+                if passed_first_run(run, &snapshot, &cursor) {
+                    self.check_first_turn(run).await;
+                }
                 match snapshot.projection.thread.closure() {
                     ThreadClosure::Open => return Ok(()),
                     ThreadClosure::Archived(at) => (ThreadStanding::Archived, at),
@@ -220,6 +225,14 @@ impl Watcher {
             pass.ended += 1;
         }
         Ok(())
+    }
+
+    /// The ticket chat's first T3 run has ended: did its agent reach
+    /// Ticketry, from the worktree? Logged, never propagated.
+    async fn check_first_turn(&self, run: &WatchedRun) {
+        if let Err(error) = check_first_turn(&self.host.runs, &self.host.database, &run.id).await {
+            log("first turn", error);
+        }
     }
 
     /// Applies `facts` and stores `cursor` in one transaction. A fact that
@@ -326,6 +339,25 @@ impl Watcher {
         }
         pass
     }
+}
+
+/// True once, on the poll whose cursor moves past a ticket chat's first T3
+/// run (it reached a final status).
+fn passed_first_run(
+    run: &WatchedRun,
+    snapshot: &crate::thread_snapshot::ThreadSnapshot,
+    cursor: &WatchCursor,
+) -> bool {
+    let Some(first) = snapshot
+        .projection
+        .runs
+        .iter()
+        .map(|turn| turn.ordinal)
+        .min()
+    else {
+        return false;
+    };
+    run.scope == TICKET_SCOPE && run.cursor.ordinal <= first && cursor.ordinal > first
 }
 
 #[cfg(test)]

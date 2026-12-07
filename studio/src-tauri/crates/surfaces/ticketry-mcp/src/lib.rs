@@ -268,7 +268,7 @@ impl McpRuntime {
             authority.clone(),
             launch_policy,
             graph_runs,
-            ticketry_terminal::TerminalCleanupService::new(database, cleanup_runtime),
+            ticketry_terminal::TerminalCleanupService::new(database.clone(), cleanup_runtime),
             terminal_launch,
             codex_titles,
             data_directory,
@@ -281,6 +281,7 @@ impl McpRuntime {
             bound,
             service,
             authority.clone(),
+            database,
             cancellation.clone(),
         ));
         Ok(Self {

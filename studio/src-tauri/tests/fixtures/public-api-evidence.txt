@@ -746,6 +746,7 @@ ticketry-runs|published_readiness_is_complete|fn|
 ticketry-runs|readiness_open|fn|
 ticketry-runs|readiness_unavailable|fn|
 ticketry-runs|record_chat_cleanup_in|fn|
+ticketry-runs|record_first_mcp_handshake|fn|
 ticketry-runs|record_run_ended|fn|
 ticketry-runs|record_sweep_ended|fn|
 ticketry-runs|register_graphql|fn|

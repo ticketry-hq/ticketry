@@ -1,6 +1,7 @@
-//! Giving a ticket launch its run server: mint the run's grant, then
-//! register the server under the run's name. Shared by the sender and by
-//! recovery's re-registration, so both settle the same way.
+//! Giving a ticket launch its run server: open a settings connection (D-3),
+//! mint the run's grant, then register the server under the run's name.
+//! Shared by the sender and by recovery's re-registration, so both settle
+//! the same way.
 //!
 //! A grant refused for an ended or unknown run settles the launch for the
 //! run's end, but only once the run row says it ended; any other grant
@@ -37,9 +38,16 @@ impl TicketSend<'_> {
         &self,
         authority: &TicketRunAuthority,
     ) -> Result<ServerStep, RunHostError> {
+        // The settings connection first, so a host that cannot give one
+        // leaves no grant behind.
+        let settings = match self.host.access.settings_connection(self.endpoint).await {
+            Ok(settings) => settings,
+            Err(message) => return Ok(ServerStep::NoGrant(pending(message))),
+        };
         let grant = match issue_grant(authority, self.agent_run_id()).await {
             Ok(grant) => grant,
             Err(RunHostError::Rejected { message }) => {
+                settings.close().await;
                 let ended = has_ended(&self.host.database, self.agent_run_id())
                     .await
                     .map_err(storage)?;
@@ -49,17 +57,21 @@ impl TicketSend<'_> {
                     ServerStep::NoGrant(pending(message))
                 });
             }
-            Err(error) => return Ok(ServerStep::NoGrant(error)),
+            Err(error) => {
+                settings.close().await;
+                return Ok(ServerStep::NoGrant(error));
+            }
         };
         let spec = authority.server_spec(self.agent_run_id());
         let registered = register(
-            &self.connection,
+            &settings.connection,
             &self.host.database,
             &self.server,
             &spec,
             &grant,
         )
         .await;
+        settings.close().await;
         drop(grant);
         match registered {
             Ok(()) => Ok(ServerStep::Registered),

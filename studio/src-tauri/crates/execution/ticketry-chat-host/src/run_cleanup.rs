@@ -113,7 +113,14 @@ pub(crate) async fn finish_cleanup(
                 }
             }
         }
-        if remove(&connection, &host.database, &server).await.is_err() {
+        let Ok(settings) = host.access.settings_connection(endpoint).await else {
+            return Ok(CleanupConfirmation::Pending(
+                "the run server was not removed",
+            ));
+        };
+        let removed = remove(&settings.connection, &host.database, &server).await;
+        settings.close().await;
+        if removed.is_err() {
             return Ok(CleanupConfirmation::Pending(
                 "the run server was not removed",
             ));

@@ -28,6 +28,7 @@ fn bridge(directory: &TempDir) -> Child {
             "run-123",
         ])
         .env("TICKETRY_MCP_AUTHORIZATION", AUTHORIZATION)
+        .current_dir(directory.path())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -49,13 +50,16 @@ async fn line(reader: &mut (impl AsyncBufReadExt + Unpin)) -> Value {
 async fn forwards_fragmented_and_concurrent_requests_with_original_ids() {
     let directory = tempfile::tempdir_in("/tmp").unwrap();
     let listener = UnixListener::bind(directory.path().join("mcp.sock")).unwrap();
+    // The bridge reports the folder it was started in, resolved.
+    let cwd = directory.path().canonicalize().unwrap();
+    let cwd = cwd.to_str().unwrap().to_owned();
     let server = tokio::spawn(async move {
         let (stream, _) = listener.accept().await.unwrap();
         let (read, mut write) = stream.into_split();
         let mut read = BufReader::new(read);
         assert_eq!(
             line(&mut read).await,
-            json!({"ticketry_mcp_auth": 1, "mode": "run", "agent_run_id": "run-123", "authorization": AUTHORIZATION})
+            json!({"ticketry_mcp_auth": 1, "mode": "run", "agent_run_id": "run-123", "authorization": AUTHORIZATION, "cwd": cwd})
         );
         write
             .write_all(b"{\"ticketry_mcp_auth\":1,\"ok\":true}\n")

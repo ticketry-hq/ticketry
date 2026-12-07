@@ -102,6 +102,8 @@ ticketry-tool-discovery.workspace = true
 ticketry-work-management = { workspace = true, features = ["test-support"] }
 ticketry-workspace-runtime.workspace = true
 tokio.workspace = true
+# The opt-in G1 live gate's second T3 client (tests/chat_host_g1_live).
+tokio-tungstenite.workspace = true
 uuid.workspace = true
 
 [workspace]

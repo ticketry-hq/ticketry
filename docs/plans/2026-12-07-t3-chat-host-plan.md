@@ -3,8 +3,9 @@
 Status: revision 3, 2026-12-07. Phase 0A, 0B and 0C ran the same day (0C on
 macOS 27 only, in a standalone Tauri spike), an adversarial review corrected
 the gate labels, and Phases 1 to 4 (sections 6 to 11) are revised against the
-results. **Gates: G1 Open, G2 Changed, G3 Split (Changed for chat views on
-macOS 27, Open for the rest).** On 2026-12-07 the user told us to build every
+results. **Gates: G1 Passed (2026-12-08, live on both providers under A″),
+G2 Changed, G3 Split (Changed for chat views on macOS 27, Open for the
+rest).** On 2026-12-07 the user told us to build every
 phase. That answers Q9 (Phase 1 starts with G3's open parts as its first exit
 tests); Q3 and Q10 take their recommended answers, and Q8 has a pending
 default (section 11).
@@ -94,7 +95,7 @@ until its gate is passed in Phase 0.
 
 | Gate | Question | Blocks | Status after Phase 0 |
 |---|---|---|---|
-| G1 | Can Ticketry authenticate an individual run? A thread id is visible in the chat URL and on every paired device, so it can locate a run but must not be the credential. | Phase 3 (ticket automation). Phase 2 can ship Conversations without Ticketry MCP if G1 is still open. | **Open** (delivery shown, authentication not). Candidate A fails. A′ and A″ deliver a per-run credential on both providers; Codex-to-Codex isolation, cross-run refusal, revocation at run end, idempotent terminate and A″ across a restart are untested. The global `ticketry` exposure needs a design decision: neither proposed mitigation closes it. Section 5, "Phase 0 results". |
+| G1 | Can Ticketry authenticate an individual run? A thread id is visible in the chat URL and on every paired device, so it can locate a run but must not be the credential. | Phase 3 (ticket automation). Phase 2 can ship Conversations without Ticketry MCP if G1 is still open. | **Passed 2026-12-08** (Phase 3 S2): F1–F7 pass live on Claude and Codex under A″, after one fix in place; Q8 is an accepted risk, so S-1 and S-2 are recorded only. See [`g1-results.md`](2026-12-07-t3-chat-host-phase0/g1-results.md). Before that: **Open** (delivery shown, authentication not). Candidate A fails. A′ and A″ deliver a per-run credential on both providers; Codex-to-Codex isolation, cross-run refusal, revocation at run end, idempotent terminate and A″ across a restart are untested. The global `ticketry` exposure needs a design decision: neither proposed mitigation closes it. Section 5, "Phase 0 results". |
 | G2 | Can Ticketry recover a launch whose reply was lost? After a crash between T3 accepting the prompt and Ticketry recording the thread, recovery must leave one Ticketry run, one thread and one first prompt. | Phase 2 | **Changed.** Launch dedupe holds by `commandId` (not payload), with T3 alive and across a graceful sidecar restart, for `launchThread` and for `thread.create`. It changes Phase 2: every send persists its `commandId` first; T3 starts runs by itself after a crash unless `continueThreadsAfterServerUpdate` is off; A″ launches in two steps. Untested: T3 SIGKILLed between accept and resend, and any Codex launch. |
 | G3 | Does the tab reliably show the selected thread on every supported Mac? That covers two chats, fast switching, overlays, focus, restart, and macOS 11 through current. | Phase 1 | **Split.** *Changed* for chat web views on macOS 27.2.1 (the user's decision, 2026-12-07, to judge on 27 only): sign-in in place, shared cookie, restart, IPC refusal in Ticketry's shape, chrome, two settled switching end states, focus back to `main`. Changed because Ticketry must guard the route itself and hide the chat under overlays. *Open:* overlays and focus restore, the Ghostty tab, the route guard, the reused-view selection race, visibility during a switch, the committed key filter with real keys, the `WebviewWindow` breakage, macOS 11–26. **The user has not decided whether Phase 1 may start with the Open parts as its first exit tests.** Section 5, "Phase 0 results (0C)". |
 
@@ -317,7 +318,10 @@ the fallback, since it fits `launchThread`), and G1's remaining tests become
 Phase 3's entry condition. G3 is split by 0C (next section). Phases 1 to 4
 are revised in sections 6 to 11.
 
-Still to settle for G1, all needing Ticketry:
+Still to settle for G1, all needing Ticketry. **Settled 2026-12-08 by Phase 3
+S2: every item below passed live on both providers under A″ (F1–F7), and Q8
+made the global exposure an accepted risk. Results and evidence:
+[`g1-results.md`](2026-12-07-t3-chat-host-phase0/g1-results.md).**
 
 - For each provider, two threads at once in one project each act on their own
   run (Codex-to-Codex under A″ in particular).
@@ -845,9 +849,12 @@ bulk.
 
 ## 8. Phase 3 — tickets
 
-**Entry condition: G1 passes.** G1 is Open. It passes when the tests in
-section 5 ("Still to settle for G1") pass against Ticketry, and the user has
-decided the global-authority boundary (Q8).
+**Entry condition: G1 passes.** Met 2026-12-08: the tests in section 5
+("Still to settle for G1") passed against Ticketry on Claude and Codex under
+A″, and Q8 is decided (accepted risk). One fix was made in place: run-server
+settings calls use their own session with `providers:manage` and
+`orchestration:read`. See
+[`g1-results.md`](2026-12-07-t3-chat-host-phase0/g1-results.md).
 
 What the user gets: a ticket stage can run on the Chat host, and the workflow
 advances exactly as it does on the terminal host.

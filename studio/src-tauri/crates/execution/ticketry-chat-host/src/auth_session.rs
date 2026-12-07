@@ -47,6 +47,13 @@ impl Scopes {
         ttl: "10m",
     };
 
+    /// Registering, removing and reconciling run servers (D-3): the settings
+    /// scopes, plus the read `server.getSettings` needs.
+    pub(crate) const RUN_SERVERS: Self = Self {
+        names: &["orchestration:read", "settings:write", "providers:manage"],
+        ttl: "10m",
+    };
+
     pub(crate) fn names(&self) -> &'static [&'static str] {
         self.names
     }
@@ -247,6 +254,22 @@ mod tests {
         assert!(
             args.contains("--ttl 10m")
                 && args.contains("--scope settings:write --scope providers:manage"),
+            "{args}"
+        );
+    }
+
+    #[tokio::test]
+    async fn the_run_server_session_reads_and_writes_settings_for_ten_minutes() {
+        let fake = FakeT3::new();
+        issue_session(&fake.config(1), Scopes::RUN_SERVERS)
+            .await
+            .unwrap();
+        let args = fake.read("auth.args");
+        assert!(
+            args.contains("--ttl 10m")
+                && args.contains(
+                    "--scope orchestration:read --scope settings:write --scope providers:manage"
+                ),
             "{args}"
         );
     }

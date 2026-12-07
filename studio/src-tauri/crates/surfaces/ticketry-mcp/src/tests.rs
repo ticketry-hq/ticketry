@@ -373,6 +373,7 @@ async fn add_task_tags_is_additive_and_idempotent_over_the_socket() {
 }
 
 mod adapter_boundaries;
+mod connection_handshake_record;
 mod connection_sessions;
 mod socket_lifecycle;
 mod typed_dependency_launch_tools;

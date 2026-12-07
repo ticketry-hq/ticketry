@@ -7175,6 +7175,7 @@ dependencies = [
  "ticketry-work-management",
  "ticketry-workspace-runtime",
  "tokio",
+ "tokio-tungstenite",
  "uuid",
 ]
 
@@ -7505,6 +7506,7 @@ dependencies = [
  "ticketry-data-directory",
  "ticketry-edition",
  "ticketry-entities",
+ "ticketry-launch",
  "ticketry-provider",
  "ticketry-runs",
  "ticketry-settings",

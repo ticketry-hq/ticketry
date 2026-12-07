@@ -22,7 +22,7 @@ use std::time::Duration;
 use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
 
-use crate::auth_session::SessionLedger;
+use crate::auth_session::{AuthError, IssuedSession, Scopes, SessionLedger};
 use crate::chat_endpoint::SupervisedEndpoint;
 use crate::host_bring_up::{bring_up, BringUpError, RunningHost};
 use crate::host_config::{ChatHostConfig, SupervisorTiming};
@@ -95,6 +95,17 @@ impl ChatHostSupervisor {
     /// How many times the host has become Ready (see `HostSignals`).
     pub(crate) fn ready_epoch(&self) -> u64 {
         self.signals.ready_epoch()
+    }
+
+    /// Issues a session on this host's ledger, so the watch's revokes cover
+    /// it if its user never revokes it.
+    pub(crate) async fn issue_session(&self, scopes: Scopes) -> Result<IssuedSession, AuthError> {
+        self.ledger.issue(&self.config, scopes).await
+    }
+
+    /// Revokes one session issued by [`Self::issue_session`].
+    pub(crate) async fn revoke_session(&self, session_id: &str) {
+        self.ledger.revoke(&self.config, session_id).await;
     }
 
     /// Brings the host up again now, clearing any give-up. An owned sidecar

@@ -4,6 +4,7 @@
 use std::path::PathBuf;
 
 use rmcp::ServiceExt;
+use sea_orm::DatabaseConnection;
 use tokio::net::UnixListener;
 use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
@@ -18,6 +19,7 @@ pub(super) async fn serve(
     bound: socket_path::BoundSocket,
     service: WorktrackerMcpService,
     authority: RunAuthority,
+    database: DatabaseConnection,
     cancellation: CancellationToken,
 ) {
     let mut connections = JoinSet::new();
@@ -37,6 +39,7 @@ pub(super) async fn serve(
             stream,
             service.clone(),
             authority.clone(),
+            database.clone(),
             cancellation.child_token(),
         ));
         // Reap finished connections so the set does not grow with history.
@@ -51,13 +54,14 @@ async fn serve_connection(
     stream: tokio::net::UnixStream,
     service: WorktrackerMcpService,
     authority: RunAuthority,
+    database: DatabaseConnection,
     cancellation: CancellationToken,
 ) {
     let (read, mut write) = stream.into_split();
     let mut read = tokio::io::BufReader::new(read);
     let connection = tokio::select! {
         _ = cancellation.cancelled() => return,
-        connection = connection_handshake::authenticate(&mut read, &mut write, &authority) => {
+        connection = connection_handshake::authenticate(&mut read, &mut write, &authority, &database) => {
             let Ok(connection) = connection else { return };
             connection
         }

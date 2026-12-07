@@ -101,3 +101,10 @@ bool muxed_chat_view_holds_keyboard(void *view) {
   NSResponder *responder = chat.window.firstResponder;
   return [responder isKindOfClass:[NSView class]] && [(NSView *)responder isDescendantOf:chat];
 }
+
+// WKWebsiteDataStore(forIdentifier:) needs macOS 14. Below it wry ignores the
+// identifier and the chat page would share Ticketry's default cookie store.
+bool muxed_chat_data_store_supported(void) {
+  if (@available(macOS 14.0, *)) return true;
+  return false;
+}

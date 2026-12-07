@@ -1,4 +1,5 @@
 use super::*;
+use ticketry_chat_host::{RouteVerdict, ThreadStanding};
 
 fn frame() -> NativeTerminalFrame {
     NativeTerminalFrame {
@@ -205,4 +206,40 @@ fn removing_the_selected_run_clears_the_selection() {
     assert_eq!(views.remove("a"), Some(a));
     assert!(views.selected().is_none());
     assert!(views.selected_view().is_none());
+}
+
+#[test]
+fn a_failed_build_removes_only_its_own_view() {
+    let mut views = ChatViews::default();
+    let first = created(&mut views, "a", 1);
+    views.remove("a");
+    let second = created(&mut views, "a", 2);
+    assert!(!views.remove_label(&first), "the first view is already gone");
+    assert_eq!(views.selected().unwrap().counter, 2);
+    assert!(views.view(&second).is_some());
+    assert!(views.remove_label(&second));
+    assert!(views.selected().is_none());
+}
+
+#[test]
+fn a_page_reload_starts_the_registry_over() {
+    let mut views = ChatViews::default();
+    let a = created(&mut views, "a", 7);
+    views.overlay_open = true;
+    views.refocus_label = Some(a.clone());
+    assert_eq!(views.reset(), vec![a.clone()]);
+    assert!(views.selected().is_none());
+    assert!(!views.overlay_open);
+    assert_eq!(views.refocus_label, None);
+    let fresh = created(&mut views, "a", 1);
+    assert_ne!(fresh, a, "labels are never reused");
+}
+
+#[test]
+fn a_new_selection_drops_the_pending_refocus() {
+    let mut views = ChatViews::default();
+    let a = created(&mut views, "a", 1);
+    views.refocus_label = Some(a);
+    created(&mut views, "b", 2);
+    assert_eq!(views.refocus_label, None);
 }

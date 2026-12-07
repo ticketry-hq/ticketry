@@ -11,12 +11,11 @@
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
-use tauri::{
-    AppHandle, Emitter, EventTarget, LogicalPosition, LogicalSize, Manager, Rect, Runtime, Webview,
-};
+use tauri::{AppHandle, Emitter, EventTarget, Manager, Runtime, Webview};
 use ticketry_chat_host::{fetch_thread_standing, mint_pairing_token, route_verdict, RouteReport};
 use tokio::sync::oneshot;
 
+use super::control::{frame_bounds, hide_returning_keyboard};
 use super::state::AgentChatState;
 use super::view_builder::thread_url;
 use super::views::{ChatTabState, GuardStep};
@@ -100,7 +99,7 @@ fn current_target(state: &AgentChatState) -> Option<Target> {
     })
 }
 
-async fn sample<R: Runtime>(webview: &Webview<R>) -> Option<RouteReport> {
+pub(crate) async fn sample<R: Runtime>(webview: &Webview<R>) -> Option<RouteReport> {
     let (sender, receiver) = oneshot::channel();
     // The callback is `Fn`; it answers once.
     let sender = std::sync::Mutex::new(Some(sender));
@@ -145,7 +144,7 @@ async fn tick<R: Runtime>(app: &AppHandle<R>) {
         show_if_current(app, &webview, &target.label, target.counter);
         return;
     }
-    hide(&state, &webview, &target.label);
+    hide_returning_keyboard(app, &webview).await;
     match step {
         GuardStep::Show | GuardStep::Hide => {}
         GuardStep::Return => {
@@ -184,14 +183,6 @@ async fn tick<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
-fn hide<R: Runtime>(state: &AgentChatState, webview: &Webview<R>, label: &str) {
-    let was_shown = state.views().view(label).is_some_and(|view| view.shown);
-    if was_shown {
-        let _ = webview.hide();
-        state.views().mark_shown(label, false);
-    }
-}
-
 /// Shows the view at its frame if it is still the selection and nothing covers it.
 pub(crate) fn show_if_current<R: Runtime>(
     app: &AppHandle<R>,
@@ -200,26 +191,23 @@ pub(crate) fn show_if_current<R: Runtime>(
     counter: u64,
 ) {
     let state = app.state::<AgentChatState>();
-    let (frame, refocus) = {
-        let mut views = state.views();
-        if views.overlay_open || !views.is_current(label, counter) {
-            return;
-        }
-        let Some(frame) = views.view(label).and_then(|view| view.frame) else {
-            return;
-        };
-        if views.view(label).is_some_and(|view| view.shown) {
-            return;
-        }
-        views.mark_shown(label, true);
-        (frame, std::mem::take(&mut views.refocus_after_overlay))
+    // Shown under the lock, so a deselect or select cannot slip in between
+    // the decision and the show.
+    let mut views = state.views();
+    if views.overlay_open || !views.is_current(label, counter) {
+        return;
+    }
+    let Some(frame) = views.view(label).and_then(|view| view.frame) else {
+        return;
     };
-    let _ = webview.set_bounds(Rect {
-        position: LogicalPosition::new(frame.x, frame.y).into(),
-        size: LogicalSize::new(frame.width, frame.height).into(),
-    });
+    if views.view(label).is_some_and(|view| view.shown) {
+        return;
+    }
+    views.mark_shown(label, true);
+    let _ = webview.set_bounds(frame_bounds(frame));
     let _ = webview.show();
-    if refocus {
+    if views.refocus_label.as_deref() == Some(label) {
+        views.refocus_label = None;
         let _ = webview.set_focus();
     }
 }

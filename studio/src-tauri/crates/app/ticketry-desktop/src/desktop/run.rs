@@ -168,6 +168,10 @@ pub fn run(context: tauri::Context, file_logging_requested: bool, app_version: &
     .plugin(tauri_plugin_updater::Builder::new().build());
     #[cfg(feature = "desktop-acceptance")]
     let builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
+    // A chat web view shares the window; channel payloads must not wait in
+    // Tauri's app-wide queue where its page could collect them.
+    #[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
+    let builder = builder.channel_interceptor(agent_chat::deliver_channel_payload);
     let native_handler = native_invoke_handler();
     // Registered last so its setup marks the end of plugin initialization.
     // Tauri creates the configured windows right after it and before `setup`,
@@ -199,6 +203,7 @@ pub fn run(context: tauri::Context, file_logging_requested: bool, app_version: &
                 && payload.event() == tauri::webview::PageLoadEvent::Started
             {
                 detach_transient_viewers_for_page_load(webview.app_handle());
+                agent_chat::reset_agent_chat_for_page_load(webview.app_handle());
             }
             if webview.label() == MAIN_WEBVIEW_LABEL
                 && payload.event() == tauri::webview::PageLoadEvent::Finished
@@ -209,6 +214,15 @@ pub fn run(context: tauri::Context, file_logging_requested: bool, app_version: &
                     // Release acceptance drives the real update path from here;
                     // an ordinary launch configures no run and returns at once.
                     app_updates::acceptance::run_if_requested(webview.app_handle());
+                    // Chat tab acceptance, likewise inert unless its harness asked.
+                    #[cfg(all(
+                        target_os = "macos",
+                        feature = "agent-chat-dev",
+                        feature = "desktop-acceptance"
+                    ))]
+                    crate::agent_chat::run_agent_chat_acceptance_if_requested(
+                        webview.app_handle(),
+                    );
                 }
             }
         })

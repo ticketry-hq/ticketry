@@ -23,6 +23,9 @@ impl AgentChatState {
     }
 }
 
+/// Nothing to reset: this build has no chat views.
+pub(crate) fn reset_agent_chat_for_page_load<R: tauri::Runtime>(_app: &tauri::AppHandle<R>) {}
+
 /// Accepts the frame argument without reading it.
 #[derive(Deserialize)]
 pub(crate) struct IgnoredFrame {}

@@ -33,10 +33,16 @@ extern "C" {
     fn muxed_chat_key_monitor_register_view(view: *mut c_void);
     fn muxed_chat_key_monitor_unregister_view(view: *mut c_void);
     fn muxed_chat_view_holds_keyboard(view: *mut c_void) -> bool;
+    fn muxed_chat_data_store_supported() -> bool;
+}
+
+/// Whether this macOS gives each chat view its own data store (macOS 14+).
+pub(crate) fn data_store_supported() -> bool {
+    unsafe { muxed_chat_data_store_supported() }
 }
 
 /// The native WKWebView behind a Tauri web view, read on AppKit's main thread.
-async fn native_view<R: Runtime>(webview: &Webview<R>) -> Option<usize> {
+pub(crate) async fn native_view<R: Runtime>(webview: &Webview<R>) -> Option<usize> {
     let (sender, receiver) = oneshot::channel();
     webview
         .with_webview(move |platform| {

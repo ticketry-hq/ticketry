@@ -11,6 +11,16 @@ use tokio::sync::Notify;
 
 use super::views::ChatViews;
 
+/// Chat is offered only where a chat view gets its own data store; elsewhere
+/// T3's page would share cookies and storage with Ticketry's own page.
+fn admit_endpoint<T>(endpoint: Option<T>, separate_data_store: bool) -> Option<T> {
+    if endpoint.is_some() && !separate_data_store {
+        eprintln!("[agent-chat] development endpoint ignored: chat views need macOS 14 or later");
+        return None;
+    }
+    endpoint
+}
+
 pub(crate) struct AgentChatState {
     endpoint: Option<Arc<DevEndpoint>>,
     views: Mutex<ChatViews>,
@@ -30,6 +40,7 @@ impl AgentChatState {
                 None
             }
         };
+        let endpoint = admit_endpoint(endpoint, super::key_monitor::data_store_supported());
         if endpoint.is_some() {
             eprintln!("[agent-chat] development endpoint configured");
         }
@@ -90,5 +101,17 @@ impl AgentChatState {
             .expect("agent chat native views poisoned")
             .get(&pointer)
             .cloned()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::admit_endpoint;
+
+    #[test]
+    fn without_a_separate_data_store_chat_is_off() {
+        assert_eq!(admit_endpoint(Some(1), false), None);
+        assert_eq!(admit_endpoint(Some(1), true), Some(1));
+        assert_eq!(admit_endpoint(None::<u8>, true), None);
     }
 }

@@ -16,6 +16,7 @@ use tauri::http::{Request, Response, StatusCode};
 use tauri::{Manager, Runtime, UriSchemeContext};
 
 use crate::desktop::launch_runtime::DesktopLaunchRuntime;
+use crate::desktop::main_webview::MAIN_WEBVIEW_LABEL;
 use ticketry_documents::{DocumentAsset, DocumentsService};
 
 /// The URL scheme Studio builds document URLs on.
@@ -27,6 +28,12 @@ pub fn serve_document_request<R: Runtime>(
     request: Request<Vec<u8>>,
     responder: tauri::UriSchemeResponder,
 ) {
+    // Documents belong to Ticketry's own page and the frames inside it. Any
+    // other web view in the window (a T3 chat page) gets the same empty 404.
+    if !serves_webview(context.webview_label()) {
+        responder.respond(not_found());
+        return;
+    }
     let application = context.app_handle().clone();
     tauri::async_runtime::spawn(async move {
         let response = match resolve_service(&application) {
@@ -35,6 +42,10 @@ pub fn serve_document_request<R: Runtime>(
         };
         responder.respond(response);
     });
+}
+
+fn serves_webview(label: &str) -> bool {
+    label == MAIN_WEBVIEW_LABEL
 }
 
 /// Whether the protocol can currently resolve the Documents boundary it serves
@@ -146,6 +157,12 @@ fn not_found() -> Response<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_the_main_page_is_served() {
+        assert!(serves_webview(MAIN_WEBVIEW_LABEL));
+        assert!(!serves_webview("agent-chat-1"));
+    }
 
     #[test]
     fn a_document_url_splits_into_an_identity_and_a_relative_path() {

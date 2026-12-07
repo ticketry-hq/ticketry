@@ -6,8 +6,18 @@
 //! same commands as an unavailable stub, so the invoke surface and the
 //! capability stay identical and no chat code ships by default.
 
+#[cfg(all(target_os = "macos", feature = "agent-chat-dev", feature = "desktop-acceptance"))]
+mod acceptance_driver;
+#[cfg(all(target_os = "macos", feature = "agent-chat-dev", feature = "desktop-acceptance"))]
+mod acceptance_probe;
+#[cfg(all(target_os = "macos", feature = "agent-chat-dev", feature = "desktop-acceptance"))]
+mod acceptance_scenarios;
+#[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
+mod channel_payloads;
 #[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
 mod commands;
+#[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
+mod control;
 #[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
 mod key_monitor;
 #[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
@@ -22,7 +32,13 @@ mod views;
 #[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
 pub(crate) use commands::*;
 #[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
+pub(crate) use channel_payloads::deliver_to_owner as deliver_channel_payload;
+#[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
+pub(crate) use control::reset_for_page_load as reset_agent_chat_for_page_load;
+#[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
 pub(crate) use state::AgentChatState;
+#[cfg(all(target_os = "macos", feature = "agent-chat-dev", feature = "desktop-acceptance"))]
+pub(crate) use acceptance_driver::run_agent_chat_acceptance_if_requested;
 
 #[cfg(not(all(target_os = "macos", feature = "agent-chat-dev")))]
 mod unavailable;

@@ -10,9 +10,10 @@
 
 use std::time::{Duration, Instant};
 
-use ticketry_chat_host::{RouteVerdict, ThreadStanding};
-
 use crate::native_terminal::frames::NativeTerminalFrame;
+
+mod guard_steps;
+pub(crate) use guard_steps::GuardStep;
 
 /// Chat web views alive at once.
 pub(crate) const LIVE_VIEW_CAP: usize = 3;
@@ -71,21 +72,6 @@ impl ChatTabState {
     }
 }
 
-/// What the guard does after one sample.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum GuardStep {
-    /// Show the view if it is still selected and no overlay is open.
-    Show,
-    /// Keep the view hidden and wait for the next sample.
-    Hide,
-    /// Mint a pairing token and navigate to the thread with it.
-    SignIn,
-    /// Navigate the view back to its thread.
-    Return,
-    /// Read the thread's standing, then call [`ChatViews::settle_from_standing`].
-    CheckStanding,
-}
-
 #[derive(Debug)]
 pub(crate) struct ChatView {
     pub(crate) label: String,
@@ -129,7 +115,9 @@ pub(crate) struct ChatViews {
     next_label: u64,
     uses: u64,
     pub(crate) overlay_open: bool,
-    pub(crate) refocus_after_overlay: bool,
+    /// The view that held the keyboard when it was hidden for an overlay or a
+    /// drift; it takes the keyboard back only when that view is shown again.
+    pub(crate) refocus_label: Option<String>,
 }
 
 impl ChatViews {
@@ -175,6 +163,7 @@ impl ChatViews {
             return None;
         }
         self.highest_counter = counter;
+        self.refocus_label = None;
         self.selected = Some(Selection {
             run_id: run_id.to_owned(),
             counter,
@@ -244,6 +233,7 @@ impl ChatViews {
             return None;
         }
         self.selected = None;
+        self.refocus_label = None;
         let view = self.views.iter_mut().find(|view| view.run_id == run_id)?;
         view.shown = false;
         Some(view.label.clone())
@@ -269,6 +259,36 @@ impl ChatViews {
         Some(self.views.remove(index).label)
     }
 
+    /// Removes the view with `label`, if the registry still has it. The
+    /// selection is cleared only when it points at that view.
+    pub(crate) fn remove_label(&mut self, label: &str) -> bool {
+        let Some(index) = self.views.iter().position(|view| view.label == label) else {
+            return false;
+        };
+        let run_id = self.views.remove(index).run_id;
+        if self
+            .selected
+            .as_ref()
+            .is_some_and(|selection| selection.run_id == run_id)
+        {
+            self.selected = None;
+        }
+        true
+    }
+
+    /// Forgets every view, the selection, the counter and the overlay, as a
+    /// main-page reload requires; returns the labels to close. Labels are
+    /// never reused, so a view still closing cannot collide with a new one.
+    pub(crate) fn reset(&mut self) -> Vec<String> {
+        let next_label = self.next_label;
+        let labels = self.views.drain(..).map(|view| view.label).collect();
+        *self = Self {
+            next_label,
+            ..Self::default()
+        };
+        labels
+    }
+
     pub(crate) fn mark_shown(&mut self, label: &str, shown: bool) {
         if let Some(view) = self.view_mut(label) {
             view.shown = shown;
@@ -279,117 +299,6 @@ impl ChatViews {
     pub(crate) fn wants_sample(&self, label: &str) -> bool {
         self.view(label)
             .is_some_and(|view| !view.state.is_settled() && !view.checking)
-    }
-
-    /// Decides one sample. Returns the step and, when it changed, the new state.
-    pub(crate) fn decide(
-        &mut self,
-        label: &str,
-        verdict: RouteVerdict,
-        now: Instant,
-    ) -> Option<(GuardStep, Option<ChatTabState>)> {
-        let view = self.view_mut(label)?;
-        if view.state.is_settled() || view.checking {
-            return Some((GuardStep::Hide, None));
-        }
-        let before = view.state;
-        let step = match verdict {
-            RouteVerdict::Live => {
-                view.loading_since = None;
-                view.sign_in_attempts = 0;
-                view.sign_in_until = None;
-                view.returning_until = None;
-                view.state = ChatTabState::Live;
-                GuardStep::Show
-            }
-            RouteVerdict::Loading => {
-                let since = *view.loading_since.get_or_insert(now);
-                if now.duration_since(since) >= LOADING_LIMIT {
-                    view.loading_since = None;
-                    view.checking = true;
-                    GuardStep::CheckStanding
-                } else {
-                    if view.state != ChatTabState::SigningIn {
-                        view.state = ChatTabState::Loading;
-                    }
-                    GuardStep::Hide
-                }
-            }
-            RouteVerdict::Returning => {
-                view.loading_since = None;
-                view.state = ChatTabState::Returning;
-                GuardStep::Hide
-            }
-            RouteVerdict::SignIn => {
-                view.loading_since = None;
-                if view.sign_in_until.is_some_and(|until| until > now) {
-                    view.state = ChatTabState::SigningIn;
-                    GuardStep::Hide
-                } else if view.sign_in_attempts >= SIGN_IN_ATTEMPTS {
-                    view.state = ChatTabState::SignInFailed;
-                    GuardStep::Hide
-                } else {
-                    view.sign_in_attempts += 1;
-                    view.sign_in_until = Some(now + SIGN_IN_WAIT);
-                    view.state = ChatTabState::SigningIn;
-                    GuardStep::SignIn
-                }
-            }
-            RouteVerdict::Return => {
-                view.loading_since = None;
-                if view.state != ChatTabState::SigningIn {
-                    view.state = ChatTabState::Returning;
-                }
-                if view.returning_until.is_some_and(|until| until > now)
-                    || view.sign_in_until.is_some_and(|until| until > now)
-                {
-                    GuardStep::Hide
-                } else {
-                    view.returns
-                        .retain(|at| now.duration_since(*at) < RETURN_WINDOW);
-                    view.returns.push(now);
-                    if view.returns.len() >= 2 {
-                        view.returns.clear();
-                        view.checking = true;
-                        GuardStep::CheckStanding
-                    } else {
-                        view.returning_until = Some(now + RETURN_WAIT);
-                        GuardStep::Return
-                    }
-                }
-            }
-            RouteVerdict::CheckThread => {
-                view.state = ChatTabState::Returning;
-                view.checking = true;
-                GuardStep::CheckStanding
-            }
-            RouteVerdict::ThreadArchived
-            | RouteVerdict::ThreadMissing
-            | RouteVerdict::Wandered
-            | RouteVerdict::HostUnreachable => {
-                unreachable!("only after_standing yields {verdict:?}")
-            }
-        };
-        let changed = (view.state != before).then_some(view.state);
-        Some((step, changed))
-    }
-
-    /// Settles a view whose page gave up or kept leaving, from the thread's standing.
-    pub(crate) fn settle_from_standing(
-        &mut self,
-        label: &str,
-        standing: ThreadStanding,
-    ) -> Option<ChatTabState> {
-        let view = self.view_mut(label)?;
-        view.checking = false;
-        view.shown = false;
-        view.state = match RouteVerdict::after_standing(standing) {
-            RouteVerdict::ThreadArchived => ChatTabState::ThreadArchived,
-            RouteVerdict::ThreadMissing => ChatTabState::ThreadMissing,
-            RouteVerdict::HostUnreachable => ChatTabState::HostUnreachable,
-            _ => ChatTabState::Wandered,
-        };
-        Some(view.state)
     }
 }
 

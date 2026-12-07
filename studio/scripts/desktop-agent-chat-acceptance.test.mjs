@@ -1,0 +1,62 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { agentChatReportFailures } from "./desktop-agent-chat-acceptance.mjs";
+
+const label = "agent-chat-1";
+const chord = (name) => [{ handle: label, runId: "run-a", chord: name }];
+
+function passingReport() {
+  return {
+    runs: ["run-a", "run-b"],
+    firstLive: { "run-a": { live: true, ms: 900 }, "run-b": { live: true, ms: 700 } },
+    switching: { samples: 120, cycles: [{ run: "run-b", shownAfterMs: 30 }], violations: [] },
+    overlay: { heldKeyboardBefore: true, commandsOk: true, hiddenAtOnce: true, keyboardLeftChat: true, shownAgain: true, keyboardRestored: true },
+    chords: {
+      chatLabel: label,
+      presses: [
+        { key: "⌘→", posted: true, chords: chord("workspace-tab-next") },
+        { key: "⌘←", posted: true, chords: chord("workspace-tab-previous") },
+        { key: "⌘W", posted: true, chords: chord("close-tab") },
+        { key: "⌘=", posted: true, chords: [] },
+        { key: "a", posted: true, chords: [] },
+      ],
+    },
+    drift: [{ push: "in-app route", pushed: true, driftedPageShown: [], returnedLive: true, state: "live" }],
+    newWindow: { asked: true, webviewsBefore: 3, webviewsAfter: 3, windowsBefore: 0, windowsAfter: 0 },
+  };
+}
+
+test("a clean report passes", () => {
+  assert.deepEqual(agentChatReportFailures(passingReport()), []);
+});
+
+test("a wrong page seen mid-switch fails the case", () => {
+  const report = passingReport();
+  report.switching.violations.push({ ms: 32, shownRun: "run-a", selectedRun: "run-b", onThread: true });
+  assert.match(agentChatReportFailures(report).join("\n"), /switching showed the wrong page/);
+});
+
+test("a chat left visible under an overlay fails the case", () => {
+  const report = passingReport();
+  report.overlay.hiddenAtOnce = false;
+  assert.match(agentChatReportFailures(report).join("\n"), /stayed visible under the overlay/);
+});
+
+test("a swallowed page key and a missing tab chord both fail", () => {
+  const report = passingReport();
+  report.chords.presses[0].chords = [];
+  report.chords.presses[3].chords = chord("zoom-in");
+  const failures = agentChatReportFailures(report).join("\n");
+  assert.match(failures, /⌘→ should report workspace-tab-next/);
+  assert.match(failures, /⌘= should reach the page/);
+});
+
+test("a drifted page on screen or a new window fails the case", () => {
+  const report = passingReport();
+  report.drift[0].driftedPageShown = [{ ms: 48, onThread: false }];
+  report.newWindow.webviewsAfter = 4;
+  const failures = agentChatReportFailures(report).join("\n");
+  assert.match(failures, /showed a page off the thread/);
+  assert.match(failures, /window.open created/);
+});

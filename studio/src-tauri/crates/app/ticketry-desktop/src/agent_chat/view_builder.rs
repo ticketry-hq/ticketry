@@ -87,7 +87,10 @@ pub(crate) async fn build_chat_view<R: Runtime>(
                 LogicalSize::new(1.0, 1.0),
             )
             .and_then(|webview| webview.hide().map(|()| webview));
-        let _ = sender.send(created);
+        // The caller gave up waiting (timeout): close the view nobody owns.
+        if let Err(Ok(orphan)) = sender.send(created) {
+            let _ = orphan.close();
+        }
     })
     .map_err(|error| error.to_string())?;
     tokio::time::timeout(Duration::from_secs(5), receiver)

@@ -3,7 +3,8 @@
 //! command as either of them. `tauri/unstable` (dev-dependency) gives
 //! `Window::add_child`.
 
-use tauri::ipc::{CallbackFn, Invoke, InvokeBody};
+use tauri::http::HeaderMap;
+use tauri::ipc::{CallbackFn, Invoke, InvokeBody, InvokeResponseBody};
 use tauri::test::{
     get_ipc_response, mock_builder, mock_context, noop_assets, MockRuntime, INVOKE_KEY,
 };
@@ -83,6 +84,18 @@ pub(crate) fn invoke(
     } else {
         InvokeBody::Json(arguments)
     };
+    invoke_raw(webview, command, body, HeaderMap::new())
+        .map(|body| body.deserialize::<serde_json::Value>().unwrap())
+}
+
+/// Invokes `command` as `webview` with a raw body and headers; the response
+/// body is returned as sent, JSON or bytes.
+pub(crate) fn invoke_raw(
+    webview: &Webview<MockRuntime>,
+    command: &str,
+    body: InvokeBody,
+    headers: HeaderMap,
+) -> Result<InvokeResponseBody, String> {
     get_ipc_response(
         &Caller(webview),
         InvokeRequest {
@@ -91,10 +104,9 @@ pub(crate) fn invoke(
             error: CallbackFn(1),
             url: "tauri://localhost".parse().unwrap(),
             body,
-            headers: Default::default(),
+            headers,
             invoke_key: INVOKE_KEY.to_string(),
         },
     )
-    .map(|body| body.deserialize::<serde_json::Value>().unwrap())
     .map_err(|error| error.to_string())
 }

@@ -1,0 +1,15 @@
+{
+ "label": "projB",
+ "pid": 62237,
+ "ppid": 61326,
+ "parentCommand": "codex",
+ "grandparentCommand": "t3",
+ "cwd": "/private/tmp/claude-501/-Users-karthik-merge-conflicts-ticketry-main/2cdaed5b-584c-49c6-9486-7e97d283e716/scratchpad/repo2",
+ "cwdCanonical": "/private/tmp/claude-501/-Users-karthik-merge-conflicts-ticketry-main/2cdaed5b-584c-49c6-9486-7e97d283e716/scratchpad/repo2",
+ "t3Variables": {
+  "T3CODE_THREAD_ID": "g1-cx-B"
+ },
+ "credentialPresent": true,
+ "credentialSha8": "217c8f3c",
+ "startedAt": "2026-12-07T10:49:44.749Z"
+}

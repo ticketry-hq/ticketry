@@ -1,0 +1,24 @@
+{
+ "label": "run0001",
+ "pid": 64981,
+ "ppid": 64881,
+ "parentCommand": "claude",
+ "grandparentCommand": "t3",
+ "cwd": "/private/tmp/claude-501/-Users-karthik-merge-conflicts-ticketry-main/2cdaed5b-584c-49c6-9486-7e97d283e716/scratchpad/wt-ticket",
+ "cwdCanonical": "/private/tmp/claude-501/-Users-karthik-merge-conflicts-ticketry-main/2cdaed5b-584c-49c6-9486-7e97d283e716/scratchpad/wt-ticket",
+ "t3Variables": {
+  "T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD": "<present>",
+  "T3CODE_CLAUDE_CLI": "<present>",
+  "T3CODE_HOME": "<present>",
+  "T3CODE_HOST": "<present>",
+  "T3CODE_LAN": "<present>",
+  "T3CODE_MODE": "<present>",
+  "T3CODE_NO_BROWSER": "<present>",
+  "T3CODE_PORT": "<present>",
+  "T3CODE_TELEMETRY_ENABLED": "<present>",
+  "T3CODE_THREAD_ID": "f-run-cl"
+ },
+ "credentialPresent": true,
+ "credentialSha8": "063b9933",
+ "startedAt": "2026-12-07T10:52:43.390Z"
+}

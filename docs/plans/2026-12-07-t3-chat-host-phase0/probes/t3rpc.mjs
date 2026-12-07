@@ -7,7 +7,13 @@ const BASE = process.env.T3_BASE ?? "http://127.0.0.1:47313";
 const TOKEN = JSON.parse(fs.readFileSync(S + "secret/session.json", "utf8")).token;
 const FRAMES_LOG = process.env.FRAMES_LOG ?? S + "frames.ndjson";
 
-const redact = (s) => s.split(TOKEN).join("<bearer>");
+// Bearer token, WS tickets in ticket-endpoint replies, and wsTicket= in URLs.
+const redact = (s) =>
+  s
+    .split(TOKEN)
+    .join("<bearer>")
+    .replace(/"ticket":"[^"<][^"]*"/g, '"ticket":"<ws-ticket>"')
+    .replace(/(wsTicket=)[^"&\s<]+/g, "$1<ws-ticket>");
 export const log = (dir, obj) =>
   fs.appendFileSync(
     FRAMES_LOG,

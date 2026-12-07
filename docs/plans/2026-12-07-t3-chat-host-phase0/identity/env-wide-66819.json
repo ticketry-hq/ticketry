@@ -1,0 +1,13 @@
+{
+ "label": "env-wide",
+ "pid": 66819,
+ "ppid": 66741,
+ "parentCommand": "codex",
+ "grandparentCommand": "t3",
+ "cwd": "/private/tmp/claude-501/-Users-karthik-merge-conflicts-ticketry-main/2cdaed5b-584c-49c6-9486-7e97d283e716/scratchpad/repo2",
+ "cwdCanonical": "/private/tmp/claude-501/-Users-karthik-merge-conflicts-ticketry-main/2cdaed5b-584c-49c6-9486-7e97d283e716/scratchpad/repo2",
+ "t3Variables": {},
+ "credentialPresent": false,
+ "credentialSha8": null,
+ "startedAt": "2026-12-07T10:59:07.305Z"
+}

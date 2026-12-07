@@ -1,0 +1,14 @@
+{
+ "label": "projA",
+ "pid": 62205,
+ "ppid": 61326,
+ "parentCommand": "codex",
+ "grandparentCommand": "t3",
+ "cwd": "/private/tmp/claude-501/-Users-karthik-merge-conflicts-ticketry-main/2cdaed5b-584c-49c6-9486-7e97d283e716/scratchpad/repo",
+ "cwdCanonical": "/private/tmp/claude-501/-Users-karthik-merge-conflicts-ticketry-main/2cdaed5b-584c-49c6-9486-7e97d283e716/scratchpad/repo",
+ "t3Variables": {},
+ "credentialPresent": true,
+ "credentialSha8": "bec52050",
+ "startedAt": "2026-12-07T10:50:36.467Z",
+ "calledAt": "2026-12-07T10:50:36.467Z"
+}

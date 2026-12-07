@@ -1,8 +1,12 @@
 # T3 chat host for Ticketry — plan
 
-Status: revision 2, 2026-12-07, with Phase 0A, 0B and 0C results added the
-same day (0C on macOS 27 only, in a standalone Tauri spike). Phases 1 to 4
-are not yet revised. No feature code exists.
+Status: revision 3, 2026-12-07. Phase 0A, 0B and 0C ran the same day (0C on
+macOS 27 only, in a standalone Tauri spike), an adversarial review corrected
+the gate labels, and Phases 1 to 4 (sections 6 to 11) are revised against the
+results. No feature code exists. **Gates: G1 Open, G2 Changed, G3 Split
+(Changed for chat views on macOS 27, Open for the rest).** Phase 1 does not
+start until the user decides whether G3's open parts may become Phase 1's
+first exit tests (section 3).
 Branch: `feature/t3-chat-host-phase0`, created from local `main` at
 `63eaedad` (the plan was first written against `09775ab5`).
 Phase 0 evidence: [`2026-12-07-t3-chat-host-phase0/`](2026-12-07-t3-chat-host-phase0/README.md).
@@ -89,9 +93,9 @@ until its gate is passed in Phase 0.
 
 | Gate | Question | Blocks | Status after Phase 0 |
 |---|---|---|---|
-| G1 | Can Ticketry authenticate an individual run? A thread id is visible in the chat URL and on every paired device, so it can locate a run but must not be the credential. | Phase 3 (ticket automation). Phase 2 can ship Conversations without Ticketry MCP if G1 is still open. | **Changed.** Candidate A fails; A′ and A″ deliver an isolated per-run credential on both providers. Ticketry-side revocation, cross-run refusal and the global `ticketry` exposure are still to test. Section 5, "Phase 0 results". |
-| G2 | Can Ticketry recover a launch whose reply was lost? After a crash between T3 accepting the prompt and Ticketry recording the thread, recovery must leave one Ticketry run, one thread and one first prompt. | Phase 2 | **Passed** at protocol level, on the condition that Ticketry persists `threadId` and `commandId` before sending. |
-| G3 | Does the tab reliably show the selected thread on every supported Mac? That covers two chats, fast switching, overlays, focus, restart, and macOS 11 through current. | Phase 1 | **Changed, on macOS 27.2.1 only** (the user's decision, 2026-12-07; older versions untested). Proven in a standalone Tauri 2.11.5 spike: sign-in, shared cookie, restart, IPC refusal, chrome, two-chat switching, focus, late navigation. Changed because Ticketry must guard the chat's route itself and hide the chat under overlays. **Deferred to Phase 1's exit (not a user decision):** the Ghostty tab, real Ticketry overlays and the `WebviewWindow` command breakage. Section 5, "Phase 0 results (0C)". |
+| G1 | Can Ticketry authenticate an individual run? A thread id is visible in the chat URL and on every paired device, so it can locate a run but must not be the credential. | Phase 3 (ticket automation). Phase 2 can ship Conversations without Ticketry MCP if G1 is still open. | **Open** (delivery shown, authentication not). Candidate A fails. A′ and A″ deliver a per-run credential on both providers; Codex-to-Codex isolation, cross-run refusal, revocation at run end, idempotent terminate and A″ across a restart are untested. The global `ticketry` exposure needs a design decision: neither proposed mitigation closes it. Section 5, "Phase 0 results". |
+| G2 | Can Ticketry recover a launch whose reply was lost? After a crash between T3 accepting the prompt and Ticketry recording the thread, recovery must leave one Ticketry run, one thread and one first prompt. | Phase 2 | **Changed.** Launch dedupe holds by `commandId` (not payload), with T3 alive and across a graceful sidecar restart, for `launchThread` and for `thread.create`. It changes Phase 2: every send persists its `commandId` first; T3 starts runs by itself after a crash unless `continueThreadsAfterServerUpdate` is off; A″ launches in two steps. Untested: T3 SIGKILLed between accept and resend, and any Codex launch. |
+| G3 | Does the tab reliably show the selected thread on every supported Mac? That covers two chats, fast switching, overlays, focus, restart, and macOS 11 through current. | Phase 1 | **Split.** *Changed* for chat web views on macOS 27.2.1 (the user's decision, 2026-12-07, to judge on 27 only): sign-in in place, shared cookie, restart, IPC refusal in Ticketry's shape, chrome, two settled switching end states, focus back to `main`. Changed because Ticketry must guard the route itself and hide the chat under overlays. *Open:* overlays and focus restore, the Ghostty tab, the route guard, the reused-view selection race, visibility during a switch, the committed key filter with real keys, the `WebviewWindow` breakage, macOS 11–26. **The user has not decided whether Phase 1 may start with the Open parts as its first exit tests.** Section 5, "Phase 0 results (0C)". |
 
 ## 4. Evidence
 
@@ -270,6 +274,11 @@ the user's real T3.
 Every gate is marked passed, failed or changed, with the evidence written
 into this file. Phases 1 to 4 are revised before any LLD is written.
 
+Revision 3: this exit is not fully met. G1 is Open and part of G3 is Open.
+They are carried forward as explicit conditions: G1's tests are Phase 3's
+entry condition, and G3's open parts become Phase 1's first exit tests only
+if the user agrees (Q9). Phases 1 to 4 are revised (sections 6 to 11).
+
 Stop conditions:
 
 - Sign-in does not work in a child web view: reopen D3.
@@ -291,37 +300,62 @@ Run on macOS 27.2.1 from a scratch `T3CODE_HOME`; nothing was written to
 | 1 Release | Checksum matches. Migration 130, protocol 2. Built from `c0eed732` (tag `v0.1.14`); provenance names `d0773a65`. |
 | 2 Start | Root command starts the server; prefer `t3 serve`. **Stdout prints an admin sign-in credential.** Nothing written to `~/.t3`, no LaunchAgent. |
 | 3 Re-check | All confirmed. Cookie name contains the port, so keep one stable port per home. Never run `t3 service install` (fixed per-user label). Strip `VITE_DEV_SERVER_URL` when spawning. Pass `--base-dir` as well as `T3CODE_HOME` to CLI calls. |
-| 4 Launch (G2) | **Passed.** An identical resend returns `resumed:true` and creates nothing. A launch whose client died before any reply is found by its pre-chosen id and adopted by an identical resend. Same thread id with a new command id is refused. `message.dispatch` deduplicates by `commandId` only: the same `messageId` under a new `commandId` started a second run. |
+| 4 Launch (G2) | **Changed.** An identical resend returns `resumed:true` and creates nothing. A launch whose client died before reading any reply (T3 alive) is adopted by an identical resend; no GET by id was part of that test. Same thread id with a new command id is refused. Dedupe is by `commandId` (plus `threadId`), not by payload, and a rejected command stays rejected. `message.dispatch` deduplicates by `commandId` only: the same `messageId` under a new `commandId` started a second run and re-bound the message row to it. **Post-review:** `thread.create` dedupes the same way, and both dedupes held across a graceful sidecar restart. |
 | 4 Stop | `thread.stop` and `run.interrupt` both only interrupt the active run; nothing on the thread records a stop, and the user can keep chatting. `thread.archive` sets `archivedAt`, and T3's web client then redirects that thread's page to `/`. `thread.delete` makes the snapshot 404. |
-| 5 Status | Run statuses seen: running, completed, failed, interrupted, cancelled. A pending question or approval shows run `running` plus a pending `runtimeRequests[]` entry of kind `user_input` or `file-change`; `waiting` was not seen. Two turns inside one poll are both visible. Graceful stop during an approval cancels the run and the request (`not_resumable`); no continuation follows. |
-| 6 Kill | Agents exit within about 5 s. On restart T3 cancels the run and **starts a `restart-continuation` run by itself**; the chat continues. |
-| 7 Visibility | Environment servers reach both providers. Claude children get `T3CODE_THREAD_ID`; Codex children of T3-defined servers do not. **T3-hosted agents load the user's own provider config**: the global `ticketry` and `ticketry-pocock` servers, plugins and claude.ai connectors. A project-level `ticketry` entry replaces the global one for that project. |
-| 8 Credential (G1) | **Changed.** A fails (after a restart, old threads receive the newer run's credential). A′ (one T3 project per run) and A″ (one disabled per-run server switched on per thread) both deliver an isolated credential on Claude and Codex. T3 cannot revoke a live session's tools, so Ticketry must revoke on its side. |
-| 9 Folder | `existing_worktree` puts the agent exactly in the worktree; `root` in the project root. Managed `worktree` picks its own folder and branch and must not be used. Use `thread.worktreePath`, not Codex's session cwd. |
+| 5 Status | Claude only; Codex statuses and request kinds were not observed. Run statuses seen: running, completed, failed, interrupted, cancelled. A pending question or approval shows run `running` plus a pending `runtimeRequests[]` entry of kind `user_input` or `file-change`; `waiting` was not seen. Two turns inside one poll are both visible. Graceful stop during an approval cancels the run and the request (`not_resumable`); no continuation follows. |
+| 6 Kill | Agents exit within about 5 s (server log). On restart T3 cancels the run and **starts a `restart-continuation` run by itself**, with a T3-authored user message; the agent repeats work. A follow-up was accepted and queued, not seen to complete. The continuation is controlled by `continueThreadsAfterServerUpdate` (default true, per project). |
+| 7 Visibility | Environment servers reach both providers. Claude children get `T3CODE_THREAD_ID`. **Under Codex it is inconsistent** (4 of 6 on `ticketry`-named project entries, 0 of 5 on other names): never rely on it. **T3-hosted agents load the user's own provider config**: the global `ticketry` and `ticketry-pocock` entries were configured and attempted (both failed to connect, since Ticketry was down), plus plugins and claude.ai connectors. Both providers also get T3's own `t3-code` MCP server, which can change MCP servers in `full-access` mode and start threads that inherit the caller's tool overrides. A project-level `ticketry` entry replaced the global one (seen only while the global one was down). |
+| 8 Credential (G1) | **Open.** A fails (after a restart, old threads receive the newer run's credential). A′ (one T3 project per run) and A″ (one disabled per-run server switched on per thread) both deliver a credential on Claude and Codex. A″ isolation is shown for a Claude control thread and across providers; Codex-to-Codex is untested. A″ needs a two-step launch (`launchThread` has no `toolOverrides`). T3 refuses tool changes while work is unfinished; on an idle thread an override change detaches the session at once. Ticketry revokes on its side regardless. |
+| 9 Folder | `existing_worktree` puts the agent exactly in the worktree; `root` in the project root. Managed `worktree` picks its own folder and branch and must not be used. Use `thread.worktreePath`, not Codex's session cwd. **Post-review:** `thread.create` with `branch` and `worktreePath` records them exactly; no agent turn ran on that path yet. |
 
-**Exit status.** G2 passed. G1 changed: proceed with A″ as the working
-choice (A′ as fallback), and add the Ticketry-side tests below to Phase 3's
-gate. G3 is settled by 0C (next section). Phases 1 to 4 are revised next,
-before any LLD.
+**Exit status.** G2 changed. G1 open: A″ stays the working candidate (A′
+the fallback, since it fits `launchThread`), and G1's remaining tests become
+Phase 3's entry condition. G3 is split by 0C (next section). Phases 1 to 4
+are revised in sections 6 to 11.
 
 Still to settle for G1, all needing Ticketry:
 
-- A run's credential is refused when it claims another run's id.
+- For each provider, two threads at once in one project each act on their own
+  run (Codex-to-Codex under A″ in particular).
+- A run's credential is refused when it claims another run's id, including
+  through T3's `t3-code` tools.
 - Ticketry revokes the credential when the run ends, and a resumed thread of
   an ended run (for example from the phone) can no longer write.
 - `terminate_current_run` stays idempotent.
-- **Global authority.** A T3-hosted agent can see the user's global
-  `ticketry` server, which has cross-project authority with no credential.
-  Options: Ticketry's global mode refuses callers that carry
-  `T3CODE_THREAD_ID` (Claude children carry it; Codex children of a user
-  config server carry it); or the sidecar runs its agents with their own
-  provider homes (`homePath`), which needs separate logins. Decide before
-  Phase 3.
+- A″ across a sidecar restart: an old thread gets its own server or none,
+  never a newer run's. Per-run server names are never reused.
+- **Global authority.** T3-hosted agents are configured with the user's
+  global `ticketry` server, which has cross-project authority. Today's global
+  mode admits a bare `{"ticketry_mcp_auth":1,"mode":"global"}` handshake with
+  no secret. Refusing callers that carry `T3CODE_THREAD_ID` does not close
+  this (the listener cannot see the variable, Codex does not reliably carry it,
+  and a full-access agent can open `<data-dir>/mcp.sock` itself); separate
+  provider homes (`homePath`) remove the config entry but not the socket. A
+  boundary needs global mode to require a credential, or the socket to be
+  unreachable from sidecar agents (a separate OS user or a sandbox). **This is
+  the user's decision (Q8), and it is part of G1's pass condition.**
 
 Facts the later phases must absorb when they are revised:
 
 - **Run end is Ticketry's record, not T3's.** Stop leaves no mark; archive
-  bounces the tab; T3 may add runs by itself after a restart.
+  bounces the tab; T3 may add runs by itself after a restart (unless
+  `continueThreadsAfterServerUpdate` is off).
+- **Sidecar start.** Stdout prints an admin sign-in credential (treat it as
+  secret). Spawn `t3 serve` with `VITE_DEV_SERVER_URL` removed. Keep the port
+  stable (the cookie name contains it). A second server on the same home exits
+  with code 78. A managed-policy profile
+  (`/Library/Managed Preferences/com.t3tools.t3code.plist`) can refuse start.
+  Pass `--base-dir` with `T3CODE_HOME` to every CLI call. Never run
+  `t3 service install`.
+- **T3-hosted agents load the user's provider configuration.** `~/.claude`
+  allow rules override `approval-required` (Bash ran without approval), and
+  plugins, claude.ai connectors and the global `ticketry` entries load.
+- **A Claude MCP registration failure does not stop the session**; wait for
+  the first authenticated handshake before treating a run as authorised.
+- **A″ specifics.** Launch is `thread.create` (with `toolOverrides`, `branch`,
+  `worktreePath`) then `message.dispatch`; tool names become
+  `mcp__ticketry-r<n>__…`; `thread.tool-overrides.set` is refused while the
+  thread is busy; T3 child threads inherit the run's server.
 - **"Needs you" comes from pending `runtimeRequests`**, not run status
   (section 7.4).
 - **Persist `threadId` and `commandId` before every send** and reuse them on
@@ -363,20 +397,22 @@ the disk left (about 10 GiB).
 
 | Step | Result |
 |---|---|
-| 11 Sign-in | **Passed, simpler than planned.** `/<env>/<thread>#token=<pairing token>` lands directly on the thread; the token is exchanged in place and the fragment is removed. Without a cookie, any thread route redirects to `/pair` and loses the thread. One sign-in covers every chat view (shared store). The cookie survives a restart in the default store and in a named store. A named store (`data_store_identifier`, macOS 14+) starts empty. |
-| 12 IPC | **Passed for Ticketry's shape.** `local:true`, `windows:["main"]`, no `remote` refuses both chat views and allows the local page. **A window-scoped capability that names T3's origin grants every chat view in the window.** A web-view-scoped one grants only its view. Tauri injects `__TAURI_INTERNALS__` into T3's page, so the ACL is the only barrier. |
-| 13 Chrome | **Passed, with one more panel.** The key and the planned selectors hide header, sidebar, gap and control. T3 also shows a thread details card (`[data-thread-details-panel]`: machine name, branch, "Publish repository", changes), now hidden too. **`on_navigation` does not see in-app route changes**: `history.pushState` moved a chat to `/draft/<id>` and the policy saw nothing. It does refuse off-origin navigations and `window.open`. A capture-phase key filter in the init script swallows ⌘N and ⌘K before T3 sees them. |
-| 14 Two chats | **Passed for chat views.** Forty hide/show/focus cycles at 40 ms: the visible chat was always the only unhidden view and held AppKit's first responder. Focus moves back to the main web view on request. A chat navigated while hidden stayed hidden throughout and did not take focus. `navigate` retargets a view; closing one leaves the other working. Chat views stack above `main`. **Not covered:** the Ghostty tab, a real Ticketry overlay, real keyboard input. |
+| 11 Sign-in | **Passed, simpler than planned.** `/<env>/<thread>#token=<pairing token>` lands directly on the thread; the token is exchanged in place and the fragment is removed. Without a cookie, any thread route redirects to `/pair` and loses the thread. One sign-in covers every chat view (shared store). The cookie survives a restart in the default store (in a named store too, by run name only). A named store (`data_store_identifier`, macOS 14+) starts empty. In development, Ticketry's page and T3 share the `127.0.0.1` cookie jar in the default store (source only). |
+| 12 IPC | **Passed for Ticketry's shape.** `local:true`, `windows:["main"]`, no `remote` refuses both chat views and allows the local page. **A window-scoped capability that names T3's origin grants every chat view in the window.** A web-view-scoped one grants only its view. Tauri injects `__TAURI_INTERNALS__` into T3's page, so the ACL is the only barrier. A stand-in command was used; the development main page (`127.0.0.1:5174`) case is source only. |
+| 13 Chrome | **CSS passed, with one more panel; key filter partly shown.** The planned selectors hide header, sidebar and control (gap inferred from column width); the collapse key shows as `data-sidebar-state=collapsed`. T3 also shows a thread details card (`[data-thread-details-panel]`: machine name, branch, "Publish repository", changes), now hidden too. **`on_navigation` does not see in-app route changes**: `history.pushState` moved a chat to `/draft/<id>` and the policy saw nothing. It refuses off-origin navigations. `window.open` returned `null` only because no new-window handler is installed. The spike's key filter swallowed a synthetic ⌘N (⌘K had no clean control); the committed filter has not run in a web view. |
+| 14 Two chats | **Settled end states pass.** After forty hide/show/focus cycles at 40 ms and an 800 ms settle, in both end states the last-shown chat was the only unhidden chat view and held AppKit's first responder; nothing was sampled mid-loop. Focus moves back to the main web view on request. A hidden view is not unhidden by its own page load (this does not test the reused-view selection race). `navigate` retargets a view; closing one leaves the other working. Chat views stack above `main`. **Not covered:** the Ghostty tab, a real Ticketry overlay, real keyboard input, mid-switch visibility. |
 | 15 Browser | **Partly covered.** A fresh named store stood in for a fresh profile and followed the token link to the thread. A real browser was not tested (no Playwright here); it moves to Phase 1. |
 
 **Exit status.**
 
-- **G3 changed, on macOS 27.2.1 only,** by the user's decision; older macOS
-  is untested. It is Changed because Phase 1 must add a route guard and hide
-  chats under overlays.
-- **Deferred to Phase 1's exit:** the Ghostty tab, real overlays and the
-  `WebviewWindow` breakage. These are parts of G3 that I deferred; the user
-  did not decide it.
+- **G3 split.** Changed for chat web views on macOS 27.2.1 (the user's
+  decision to judge on 27 only). Phase 1 must add a route guard and hide chats
+  under overlays.
+- **Open:** overlays and focus restore, the Ghostty tab, the route guard, the
+  reused-view selection race, visibility during a switch, the committed key
+  filter with real keys, the `WebviewWindow` breakage, macOS 11–26. Moving
+  these into Phase 1's exit is **not yet the user's decision**; section 3
+  says the gated phase waits for its gate.
 - **The 0C stop conditions did not trigger.** Sign-in works in a child web
   view (D3 stands), and the header hides reliably (D4 stands).
 
@@ -392,8 +428,9 @@ Facts Phase 1 must absorb when it is revised:
     `navigate` back on drift, or lock the route at document start by
     wrapping `pushState`/`replaceState` and handling `popstate`. Decide in
     the LLD, after a test.
-  - Keep the key filter (Cmd only, matched on `e.code`). Keep the
-    `on_navigation` origin policy.
+  - Keep the key filter (Cmd only; letter from `e.key`, `e.code` only when
+    `e.key` is not a Latin letter) and run it with real keys. Keep the
+    `on_navigation` origin policy, and add a new-window handler.
 - **Sign-in.** Navigate to `/<env>/<thread>#token=…` with a fresh one-time
   pairing token whenever a chat lands on `/pair`. There is no root-then-thread
   dance.
@@ -420,27 +457,68 @@ What the user gets: in a development desktop build, a Conversation can show
 T3's chat for a thread in its tab. The sidecar and the thread are still made
 by hand.
 
+**Entry condition.** G3 is split (section 3). Phase 1 starts only when the
+user agrees that G3's open parts become this phase's first exit tests (Q9).
+They are listed under "Exit" and run before anything else is built on the
+tab.
+
 ### Native side (app tier, narrow host commands)
 
-- One chat web view per window, created with `Window::add_child`, reused
-  across chats by navigating. Commands: create, place, show, hide, navigate,
-  close. Modelled on the native terminal placement commands.
-- **It is visible only when three things are true:** it is signed in, its
-  current route is the thread of the **currently selected** tab, and no
-  Ticketry overlay is open. Each navigation carries a selection counter. A
-  page that finishes loading for an older selection is ignored and stays
-  hidden.
-- Sign-in lands on the site root, so the sequence is: sign-in link, wait for
-  the root, navigate to the thread, then show.
-- It runs the Phase 0 injection as an initialization script, refuses
-  navigation outside the sidecar's origin, and hands external links to the
-  system browser.
-- **IPC.** Ticketry's capability is scoped to the main web view. A test
-  proves the chat web view is refused.
-- **Cookies.** The default persistent store is used and treated as an
-  optimisation. A missing or expired cookie leads to a silent new sign-in on
-  every macOS version, so macOS 11 to 13 need no separate path. Browser
-  sessions from earlier launches are revoked at start-up.
+- **One chat web view per open chat tab**, created with `Window::add_child`
+  and hidden while its tab is not selected. This is the shape 0C tested. A
+  single reused view would add a selection race 0C did not exercise. The LLD
+  sets a cap on live views (the oldest hidden one is closed and reloads when
+  reselected). Commands: create, place, show, hide, navigate, close.
+  Modelled on the native terminal placement commands.
+- **It is visible only when three things are true:** it is signed in, the
+  **route guard** reports that its route is the thread of the currently
+  selected tab, and no Ticketry overlay is open. Page-load events are not
+  enough: `on_navigation` does not see in-app route changes (0C step 13).
+- **Route guard.** Ticketry owns it, and it runs continuously while a chat is
+  visible. Phase 1 starts by testing both options and the LLD picks one, or
+  both:
+  - a route lock in the init script: record the thread path at document start,
+    wrap `pushState`/`replaceState` and handle `popstate` to snap back;
+  - a poll of `location.pathname` through `eval_with_callback` while the chat
+    is visible, navigating back on drift. It also catches reloads and a failed
+    lock.
+
+  Drift snaps back on its own (section 9, "Returning"). A drift to `/` while
+  the thread is archived is a run end, not drift.
+- **Sign-in.** Whenever a view lands on `/pair`, navigate it to
+  `/<env>/<thread>#token=<fresh one-time token>`. The token is exchanged in
+  place and the fragment is removed. The `/pair` page is never shown.
+- **Init script and chrome.** Each chat view runs
+  `2026-12-07-t3-chat-host-phase0/chrome/t3-chat-init.t3-0.1.14.js` (the CSS
+  is inlined; the `.css` file is its readable twin). Its key filter has not
+  run in a web view yet; Phase 1 runs it with real keys, including a non-US
+  layout. It leaves some T3 chords to the route guard and blocks composer bold
+  with ⌘B (listed in the file).
+- **Navigation policy.** `on_navigation` refuses anything outside the
+  sidecar's origin. A new-window handler opens http(s) links in the system
+  browser and refuses everything else. Never define `window.desktopBridge`.
+- **IPC.** Every Ticketry capability is scoped by web view label
+  (`"webviews": ["main"]`). No `remote` entry is ever added to a window-scoped
+  capability: 0C showed that grants every chat view in the window. A test
+  proves a chat view is refused, with the main page on the development URL
+  (`127.0.0.1:5174`, same host as T3; refusal there is source only).
+- **Commands move to `tauri::Webview`.** With a child web view in `main`,
+  every command that takes `tauri::WebviewWindow` fails (about 40 uses under
+  `studio/src-tauri`, source only). They move to `tauri::Webview` and gate on
+  the web view label.
+- **Cookies.** Chat views use a named store
+  (`data_store_identifier`, macOS 14+), so T3's session never shares a jar with
+  Ticketry's page (in development both are on `127.0.0.1`). Older macOS uses
+  the default store. A missing or expired cookie leads to an in-place sign-in.
+  Sessions persist across launches; they are not revoked at start-up, or every
+  launch would sign in again. The sidecar port is stable, because the cookie
+  name contains it.
+- **macOS.** 0C ran on macOS 27.2.1 only. Phase 1 is development-only and
+  runs on 27. Before Phase 5 ships, either the oldest supported macOS
+  (`minimumSystemVersion` is 11.0) is tested, or the minimum is raised (Q10).
+- **Bounds.** Taken from the tab body's DOM rectangle. Chat views share the
+  main web view's coordinates, and on macOS 27 content runs under the title
+  bar.
 
 ### Frontend
 
@@ -458,17 +536,28 @@ New folder `studio/src/features/agent-chat/`:
 
 ### Overlays, focus and keyboard
 
-- While a Ticketry modal, popover or command palette is open, the chat web
-  view is hidden with the ordering rules the native terminal already follows
+- Chat views draw above `main`, so no Ticketry overlay can cover one. While a
+  Ticketry modal, popover or command palette is open, the visible chat is
+  hidden, following the ordering rules the native terminal already uses
   (overhaul case 124). When the overlay closes, focus returns to where it was
-  before the overlay opened.
-- Tab-next, tab-previous and close must work while the chat has focus. The
-  mechanism comes from Phase 0C. Remote content must not gain general IPC.
+  before.
+- **Ticketry's chords from inside the chat need a native path.** Ticketry's
+  chords are `keydown` listeners in `main`
+  (`studio/src/app/navigation/useGlobalKeymap.ts`), which never fire while a
+  chat view is first responder, and the chat has no IPC. Reuse the Ghostty
+  precedent: the native terminal classifies Studio chords natively
+  (`native_terminal/chords.rs`, `muxed_ghostty_studio_chord`) and emits the
+  `native-terminal-chord` event that `nativeTerminalChords.ts` handles. Phase
+  1 adds an AppKit local key monitor, active only while a chat view is first
+  responder, that uses the same classifier and event. Tested with real key
+  presses.
 
 ### Browser development (`bun run web`)
 
 There is no second web view and framing is forbidden, so the tab shows a link
-that opens the intended thread in the browser.
+that opens the intended thread in the browser. A real browser's sign-in from
+`/<env>/<thread>#token=…` is checked once here (0C used a named store
+instead).
 
 ### Tests and project rules, in this phase
 
@@ -479,21 +568,38 @@ that opens the intended thread in the browser.
 - A numbered case in `studio/docs/overhaul-acceptance.md` for chat-tab
   occlusion and selection, run through `bun run --cwd studio test:overhaul`.
 - A desktop harness case of its own for the two-chat scenario
-  (`bun run --cwd studio test:e2e:desktop`): native focus, stacking, and that
-  the visible thread is always the selected one.
+  (`bun run --cwd studio test:e2e:desktop`): native focus, stacking, and the
+  visible thread sampled during every switch cycle, not only after.
 - `bun run typecheck`, `bun run --cwd studio test`,
   `bun run --cwd studio build`.
 
 ### Exit
 
+First, G3's open parts, each with a test:
+
+- a Ticketry overlay over a visible chat, and focus restored when it closes;
+- rapid switching between two chats and a Ghostty terminal tab, sampled every
+  cycle: never the wrong thread, never a stray view;
+- a load that finishes after its tab was deselected stays hidden;
+- the route guard snaps back from a thread link, the related-thread control,
+  `history.pushState` and a reload; an archive is reported as a run end;
+- the committed key filter with real key presses, including a non-US layout;
+  ⌘K tested alone;
+- tab-next, tab-previous and close from inside the chat, with real keys;
+- the `WebviewWindow` to `Webview` command migration, with the existing
+  command suites passing;
+- IPC refusal with the main page on the development URL;
+- the new-window handler.
+
+Then the feature:
+
 - The chat tab shows the selected thread; composer and approvals work; chrome
   is hidden.
-- Rapid switching between two chats and a terminal never shows the wrong
-  thread and leaves no stray web view.
 - Terminal tabs behave exactly as before.
 - The section 9 review checklist has been run on the built tab.
 
-Size: medium.
+Size: medium to large. The route guard, the command migration and the native
+chord path were not in the first estimate.
 
 ## 7. Phase 2 — Ticketry owns the sidecar, launch and recovery (Conversations)
 
@@ -501,16 +607,37 @@ What the user gets: starting a Conversation with host "Chat" just works.
 Ticketry starts the sidecar, creates the thread, opens the chat, shows the
 usual status badge, and can find the chat again after it ends.
 
+G2 is Changed (section 3), so this phase carries its changes. G1 is Open, so
+Conversations ship without a per-run Ticketry MCP server. They still load the
+user's global `ticketry` entry (section 5, step 7); see Q8.
+
 ### 7.1 Sidecar supervision
 
 - A new crate in the `execution` tier, named for what it does (for example
   `ticketry-t3-host`), wired in the `app` tier, with public items exported
   only from `lib.rs`.
 - It follows the planner and Codex app-server patterns: started once the
-  data-directory guard is owned; port from an environment variable with a
-  fixed default; endpoint published through `RuntimeStartupConfiguration`;
-  restart with backoff; failure reported through service health.
-- The sidecar home is a folder inside Ticketry's data directory.
+  data-directory guard is owned; endpoint published through
+  `RuntimeStartupConfiguration`; restart with backoff; failure reported
+  through service health.
+- **Spawn.** `t3 serve` (it forces no browser and no project bootstrap),
+  with `T3CODE_HOME` set to a folder inside Ticketry's data directory,
+  `VITE_DEV_SERVER_URL` removed from the environment, and telemetry off.
+- **Port.** From an environment variable with a fixed default, and stable
+  across restarts: T3's cookie name contains the port.
+- **Stdout is secret.** It prints an admin sign-in URL. Log capture redacts
+  it or drops stdout.
+- **Health messages.** Exit code 78 means another server owns the home. A
+  managed-policy profile (`/Library/Managed Preferences/com.t3tools.t3code.plist`)
+  can refuse to start. Both map to their own service-health message.
+- **CLI.** Every `t3` call passes `--base-dir` as well as `T3CODE_HOME`
+  (inside a linked git worktree, bare calls ignore the home). `t3 service
+  install` is never run: its LaunchAgent label is fixed per user.
+- **Continuation after a crash.** T3 starts a restart-continuation run by
+  itself when `continueThreadsAfterServerUpdate` is true (the default), and
+  the agent repeats work. Recommended: set it false in the sidecar's settings
+  and test that no continuation follows a SIGKILL. The watcher still tolerates
+  runs it did not start (7.4).
 - One file holds the pin: version, commit, archive checksum, protocol
   version, migration level. Start-up refuses anything else with a clear
   message.
@@ -522,60 +649,104 @@ usual status badge, and can find the chat again after it ends.
 The CLI is not used to start or stop threads. It has no stop, and its start
 leaves a window in which T3 holds a running thread Ticketry never recorded.
 
-- A small Rust client for T3's WebSocket protocol, limited to three calls:
-  launch a thread, dispatch a command, and read the result. Its frames are
-  the ones recorded in Phase 0A. Version 2 is required exactly.
-- **Order of operations.** Ticketry chooses the thread id, command id and
-  first-message id and saves them with the intended launch **before**
-  dispatch. This extends the existing launch claim and launch effect records.
+- **Client.** A small Rust client for T3's WebSocket protocol, version 2
+  exactly. It mints a WebSocket ticket (`POST /api/auth/websocket-ticket` with
+  the bearer token), answers `Ping` with `Pong`, and acknowledges `Chunk` with
+  `Ack`. Calls, with their recorded frames in the Phase 0 folder:
+  - `orchestration.launchThread`: Conversations in this phase;
+  - `thread.create` then `message.dispatch`: the A″ path (Phase 3), and
+    follow-up messages;
+  - `run.interrupt`, `thread.tool-overrides.set`;
+  - `server.updateSettings` (needs provider-manage scope): seeding provider
+    instances and settings, and A″'s per-run servers in Phase 3;
+  - `GET /api/orchestration/threads/:id` for snapshots.
+- **Order of operations.** Ticketry chooses every id — thread, each
+  `commandId`, each `messageId` — and saves them with the intended launch
+  **before** the first send. This extends the existing launch claim and launch
+  effect records. Dedupe is by `commandId`, so a retry reuses the saved
+  `commandId`. A command T3 rejected stays rejected for that `commandId`; that
+  launch fails visibly, and a new attempt mints new ids.
 - **Recovery.** On restart, a launch with no recorded outcome is resolved by
-  asking T3 for the thread by its pre-chosen id. If it exists it is adopted.
-  If it does not, the same request is sent again with the same ids.
-- **Folder.** Every launch names an explicit workspace. The folder T3 reports
-  must equal the launch decision or the launch is failed and stopped.
-- **Stop.** Ticketry dispatches `thread.stop`, then waits for a snapshot that
-  confirms it. Only a confirmed stop counts as cleanup.
-- The CLI remains for registering projects and minting sign-in links and
-  tokens, always with the sidecar's `T3CODE_HOME`.
+  asking T3 for the thread by its pre-chosen id first (a provider disabled
+  after the crash would refuse a resend):
+  - thread missing: resend the first command with its saved ids;
+  - thread present but no first user message (the A″ two-step can stop
+    between its commands): resend `message.dispatch` with its saved ids;
+  - thread and first message present: adopt.
+- **Folder.** Every launch names an explicit workspace
+  (`existing_worktree`, or `worktreePath` on `thread.create`). Managed
+  `worktree` is never used. The `thread.worktreePath` T3 reports must equal the
+  launch decision or the launch is failed and cleaned up. For Codex,
+  `providerSessions[].cwd` is the shared app-server's and is ignored.
+- **End and cleanup.** A stop is invisible in T3, and the thread stays usable
+  afterwards. So cleanup means: Ticketry records the end; it interrupts any
+  active run with `run.interrupt`; a snapshot confirms no run is active; from
+  Phase 3 it revokes the run's credential on its own side and, once the thread
+  is idle, removes the per-run server with `thread.tool-overrides.set`, which
+  detaches the session at once. Ending does not archive: an archived thread's
+  page redirects to `/`, and the ended chat must stay readable.
 
-Acceptance: simulate a lost reply and a restart; the result is one Ticketry
-run, one thread and one first prompt.
+Acceptance, on Claude and on Codex:
+
+- a lost reply with T3 alive, and with the sidecar SIGKILLed between accept
+  and resend, recovered by GET first: one Ticketry run, one thread, one first
+  prompt, and no continuation run when the setting is off;
+- the same for the two-step `thread.create` path, including a crash between
+  its two commands;
+- a follow-up message resent after a crash creates no second run.
 
 ### 7.3 Host seam and records
 
 D6 lets the data model change freely.
 
 - Launch decision and launch material gain `host`.
-- `agent_run` records the host and, for `t3_thread`, the T3 environment id
-  and thread id. Migration first, then the SeaORM entity, then Seaography
-  registration. No hand edits to generated SDL or bindings.
-- `terminal_session` stays tmux-only. A `t3_thread` run has no session row,
-  so nothing may infer "no session row" as "no agent".
+- `agent_run` records the host and, for `t3_thread`, the T3 environment id,
+  thread id and `cwd` (from `thread.worktreePath`; handoff continues a live run
+  only when `agent_run.cwd` matches). Pending `commandId`s for the launch and
+  every dispatch are recorded before sending. Migration first, then the
+  SeaORM entity, then Seaography registration. No hand edits to generated SDL
+  or bindings.
+- `terminal_session` (`agent_terminal_sessions`) stays tmux-only. A
+  `t3_thread` run has no session row, so nothing may infer "no session row" as
+  "no agent".
 - A host-neutral seam sits above `TerminalLaunchRuntime` with four
-  operations: start a run on its host, find a work item's live runs, stop a
-  run and confirm it is gone, and deliver a follow-up message. Two
-  implementations. The call sites that hard-wire tmux today go through it:
-  `run_now/launcher.rs`, `reconciliation/service.rs`, `replacement.rs`,
-  `handoff.rs`, the merge-preparation launcher and the MCP crate.
+  operations: start a run on its host, find a work item's live runs, end a
+  run and confirm cleanup (7.2), and deliver a follow-up message. Two
+  implementations. Every call site that hard-wires tmux today goes through
+  it; the list is in
+  `2026-12-07-t3-chat-host-phase0/source-reports/read_ticketry-citations.md`
+  (among them `run_now/launcher.rs`, `reconciliation/service.rs`,
+  `replacement.rs`, `execution/live_session_prompt_delivery/mod.rs`,
+  `graph_run_service/pipeline.rs`, `desktop/commands.rs`,
+  `desktop/rust_runtime_launch.rs`, `graphql-schema/query_root.rs`,
+  `temporary_profile/journal.rs`, the development adapter's `recovery.rs`, the
+  merge-preparation launcher and the MCP crate).
 
 ### 7.4 Status and when a run ends
 
 A watcher polls the snapshot endpoint for each live `t3_thread` run, with a
-bearer token and the protocol header. It keeps the last T3 run id and
-snapshot sequence per thread, so two turns between polls are both accounted
+bearer token and the protocol header. T3 run ids are deterministic
+(`run:thread:<threadId>:ordinal:<n>`), so the watcher tracks the last ordinal
+and snapshot sequence per thread; two turns between polls are both accounted
 for. It reports through `LifecycleService::apply_lifecycle_fact`.
 
-Provisional mapping, to be corrected from Phase 0A step 5:
+Mapping, from Phase 0 step 5 (Claude). **Codex's statuses and request kinds
+are observed before the LLD** and added here.
 
-| T3 state | Ticketry lifecycle fact |
+| T3 snapshot | Ticketry lifecycle fact |
 |---|---|
-| T3 run preparing, queued or starting | `session_start`, then `turn_start` |
-| T3 run running | `turn_start` or `tool_use` |
-| T3 run waiting with a pending approval | `permission_required` |
-| T3 run waiting with a pending question | `awaiting_input` |
-| T3 run completed, interrupted or cancelled | `turn_complete` |
-| T3 run failed | `error` |
-| No active T3 run | `idle` |
+| Newest run `preparing`, `queued` or `starting` | `session_start`, then `turn_start` |
+| Newest run `running`, no pending request | `turn_start` or `tool_use` |
+| A pending `runtimeRequests[]` entry of an approval kind (`file-change` seen) | `permission_required` |
+| A pending `runtimeRequests[]` entry of kind `user_input` | `awaiting_input` |
+| Newest run `completed` or `interrupted` | `turn_complete` |
+| Newest run `cancelled`, with requests `cancelled` / `not_resumable` (graceful sidecar stop) | `turn_complete`, and the pending approval is shown as lost |
+| Newest run `failed` | `error` |
+| A run Ticketry did not request (`restartContinuationOfRunId` set, or a message from the phone) | Same rows; it belongs to the same Ticketry run |
+| No active run | `idle` |
+
+"Needs you" comes from pending `runtimeRequests`, never from run status: the
+run stays `running` while it waits.
 
 **A finished turn does not end the Ticketry run.** The thread stays open for
 another message, exactly as a terminal run stays alive while its tmux session
@@ -583,29 +754,37 @@ exists. A Ticketry run on the Chat host ends only in these cases:
 
 | Cause | Who records the end |
 |---|---|
-| Ticketry stops it: the user ends it, replacement, `terminate_current_run`, or a graph run is cancelled | Ticketry, after T3 confirms `thread.stop` |
-| The thread is stopped, archived or deleted from T3 (for example from the phone) | The watcher, once a snapshot confirms it |
+| Ticketry ends it: the user ends it, replacement, `terminate_current_run`, or a graph run is cancelled | Ticketry, then cleanup as in 7.2 |
+| The thread is archived (`archivedAt` set) or deleted (snapshot 404 `thread_not_found`) on T3, for example from the phone | The watcher, once a snapshot shows it |
 
-In both cases the end is published with the existing
-`apply_terminal_fact_attributed`, with an origin that names the host.
+A stop from the phone or T3's web client is **not** an end: T3 records
+nothing, the turn shows as interrupted, and the Ticketry run continues.
+
+The end is published through the transaction variants production already
+uses, `apply_terminal_fact_in` and `apply_terminal_fact_in_observed`, with an
+origin that names the host. (`apply_terminal_fact` and `_attributed` are
+called only from tests.)
 
 **An unreachable sidecar ends nothing.** Liveness is unknown. The run is
 shown as "Chat host unreachable", serial graph runs do not advance, and the
 watcher reconciles when the sidecar is back. A reconciliation pass also runs
 at start-up.
 
-**After a run ends** its MCP credential is revoked and the thread stays
-readable. If someone later sends a message to that thread from the phone, T3
-will run it; stock T3 gives Ticketry no way to refuse. Default behaviour, to
-be confirmed as Q4: the ended run stays ended, the agent has no Ticketry
-authority, and Ticketry marks the chat "Active outside Ticketry". A
-Conversation can be resumed as a new run on the same thread; a ticket cannot.
+**After a run ends** the thread stays readable. If someone later sends a
+message to that thread from the phone, T3 will run it; stock T3 gives
+Ticketry no way to refuse. Default behaviour, to be confirmed as Q4: the
+ended run stays ended and Ticketry marks the chat "Active outside Ticketry".
+Whether that agent still has Ticketry authority depends on Ticketry-side
+revocation (Phase 3) and on the global-authority decision (Q8), not on T3
+settings. A Conversation can be resumed as a new run on the same thread; a
+ticket cannot.
 
 The frontend's "Stalled" rule (60 seconds without terminal output, overhaul
 case 85) does not apply to `t3_thread` runs.
 
-Acceptance: a sidecar outage during a pending approval, and two turns between
-polls.
+Acceptance: a sidecar outage during a pending approval, two turns between
+polls, a phone stop that leaves the run live, and a phone archive that ends
+it.
 
 ### 7.5 Conversations become host-aware
 
@@ -619,13 +798,14 @@ polls.
   remembered through the workspace target.
 - An ended chat can be found again. The active Conversation query leaves out
   ended runs; ended `t3_thread` Conversations stay listed, marked ended, and
-  open a readable transcript.
+  open the readable chat in the tab (ending never archives). A thread archived
+  or deleted on T3 shows the section 9 state instead.
 - The Conversation composer gains a host choice with the default from
   settings. Settings gains the default host.
 - Sign-in is automatic and silent.
 
 Acceptance: switch between a terminal Conversation and a chat Conversation;
-restore the selection after a restart; reopen an ended transcript.
+restore the selection after a restart; reopen an ended chat.
 
 ### 7.6 Project rules
 
@@ -640,40 +820,61 @@ restore the selection after a restart; reopen an ended transcript.
 ### Exit
 
 A Conversation started with the Chat host runs with no manual step, shows
-correct badges through working, waiting, done and failed, survives a lost
-reply and a restart, ends only by the rules in 7.4, and can be reopened after
-it ends.
+correct badges through working, waiting, done and failed on both providers,
+survives a lost reply and a sidecar SIGKILL, ends only by the rules in 7.4,
+and can be reopened after it ends.
 
 Size: large. The protocol client, the seam and the end-of-run rules are the
-bulk. It is larger than the first draft estimated.
+bulk.
 
 ## 8. Phase 3 — tickets
 
-Blocked by Gate G1.
+**Entry condition: G1 passes.** G1 is Open. It passes when the tests in
+section 5 ("Still to settle for G1") pass against Ticketry, and the user has
+decided the global-authority boundary (Q8).
 
 What the user gets: a ticket stage can run on the Chat host, and the workflow
 advances exactly as it does on the terminal host.
 
-- **Run authority.** The mechanism that passed G1 is built. The handshake
-  rule is unchanged: a run id plus an independent credential, delivered
-  before the first prompt can call a tool, never falling back to global. If
-  T3-hosted agents also see the user's global `ticketry` entry (Phase 0B step
-  7), the run-scoped entry must win or the global one must be absent for
-  those agents.
-- **Worktrees.** A ticket's thread is bound to its existing Ticketry
-  worktree with `existing_worktree`, and the reported folder is verified.
-  Each launch folder is a T3 project. If candidate A passed G1, a ticket run
-  on the Chat host requires its own worktree.
+- **Run authority (A″).** Each run gets its own disabled environment server
+  `ticketry-r<n>` holding an independent credential (`sensitive`), switched on
+  for its thread only by `thread.create {toolOverrides}`. Names are never
+  reused. The handshake rule is unchanged: a run id plus that credential,
+  never falling back to global. A Claude MCP registration failure does not
+  stop the session, so **the run counts as authorised only after its first
+  authenticated handshake.** Tool names become `mcp__ticketry-r<n>__…`;
+  prompts and docs that name Ticketry's tools must allow for that. A′ (one T3
+  project per run, with `launchThread`) is the fallback if A″ fails a G1 test.
+- **The credential is run-wide.** Threads the agent creates through T3's own
+  `t3-code` MCP inherit the run's server. Ticketry revokes on its side at run
+  end whatever T3 threads exist. G1's tests include an agent trying
+  `t3_mcp_server_update` to switch on or rewrite another run's server; if
+  that works, ticket runs do not use `full-access`, or T3's own MCP is turned
+  off for sidecar threads if a setting allows it.
+- **Global authority.** Whatever Q8 decides is built before the first ticket
+  run, and tested with Ticketry's global server up, on both providers.
+- **Worktrees.** A ticket's thread goes into the worktree's T3 project with
+  `thread.create {worktreePath, branch}` (A″), and the reported folder and the
+  agent's real cwd are verified on the first turn. Managed `worktree` is never
+  used.
 - **Prompts.** The stage prompt from `compose_task_prompt` is the first
   message. Follow-up handoff prompts go through the seam's deliver operation
-  and become a queued message on the thread.
+  as `message.dispatch`, with the `commandId` and `messageId` saved before
+  sending and reused on retry (a new `commandId` with an old `messageId` starts
+  a second run).
 - **Provider and model.** Launch-binding provider, model, reasoning and
-  profile map to T3's model selection, runtime mode and interaction mode.
-  The sidecar's provider instances are seeded at start-up.
+  profile map to T3's model selection, runtime mode and interaction mode. The
+  sidecar's provider instances are seeded at start-up. **Runtime mode does not
+  enforce approvals:** T3-hosted agents load the user's `~/.claude` and
+  `~/.codex`, whose allow rules override `approval-required`, and whose
+  plugins and connectors load. Whether the sidecar gets its own provider homes
+  (`homePath`, separate logins) is part of Q8.
 - **Replacement.** Replacement asks the seam for the work item's live runs on
-  **both** hosts, stops each, and waits for confirmed cleanup before the new
-  agent starts. Today it looks only at terminal-session rows, so without
-  this change a chat run would keep going beside its replacement.
+  **both** hosts, ends each, and waits for confirmed cleanup (7.2: end
+  recorded, no active run, credential revoked) before the new agent starts.
+  T3 child threads of the old run count as part of it. Today replacement looks
+  only at terminal-session rows, so without this change a chat run would keep
+  going beside its replacement.
 - **Serial progression.** The claim and retry checks read liveness through
   the seam, not through session rows. A sidecar outage means "unknown", which
   blocks progression until reconciled.
@@ -687,10 +888,11 @@ advances exactly as it does on the terminal host.
 Acceptance cases:
 
 - Replacement from terminal to chat, and from chat to terminal. The next
-  agent starts only after Ticketry has confirmed the previous one is gone.
+  agent starts only after Ticketry has confirmed the previous one's cleanup.
 - A serial retry after a sidecar outage.
 - One Story goes from Ideas through its stages to Review on the Chat host,
   including an agent-origin transition through MCP and a human-only gate.
+- An ended run's thread, resumed from the phone, cannot write to Ticketry.
 
 Size: large.
 
@@ -705,68 +907,104 @@ on the Chat host. It must keep what the terminal tab does well: it is always
 clear which run a tab belongs to, and a tab never shows another run's
 content.
 
+Critique of revision 2's table against Phase 0 (interaction-design skill):
+
+- *Visibility.* "Switching" drew a skeleton for every switch. With one view
+  per open chat, an already-loaded chat can be shown at once; the skeleton is
+  for first loads only.
+- *Feedback / mental model.* "Wandered" asked the user to press "Back to this
+  chat" after the page drifted. The route guard can snap back by itself, so
+  the user should not have to repair what Ticketry can detect. The control
+  stays only as a fallback when snapping back keeps failing.
+- *Mapping.* An archive sends T3's page to `/`. Revision 2 would have shown
+  that as Wandered; it is a run end.
+- *Consistency.* Revision 2 assumed tab chords work inside the chat. They need
+  a native path (section 6); without it the chat traps the keyboard.
+- *Protect the user's work.* The key filter blocks ⌘B, which T3's composer
+  uses for bold. Listed as a known cost.
+- *Visibility of system state.* A stop from the phone is not an end; the
+  tab must not show "ended" for it.
+
 ### State table
 
 The live state is T3's page. Every other state is drawn by Ticketry in the
-tab body with the web view hidden.
+tab body with the web view hidden. T3's `/pair` page and any route other than
+the selected thread's are never shown.
 
 | State | What the user sees | Trigger | Leaves when |
 |---|---|---|---|
-| Starting host | "Starting chat host…" with a spinner, at once | Tab opened while the sidecar starts | Ready: Signing in. Failed: Host failed. |
-| Signing in | Same placeholder; no extra message under one second | Host ready, no valid cookie | Signed in: Loading thread. Refused twice: Sign-in failed. |
-| Loading thread | Skeleton in the shape of a chat | Navigating to the selected thread | Route matches the selected thread: Live. Not found: Thread missing. |
-| Switching | The same skeleton, never the previous chat | Another chat tab is selected | The new thread's route is loaded: Live |
-| Live | T3's chat page, chrome hidden | Signed in, route matches selection, no overlay | Tab hidden, overlay, host lost, run ended |
-| Covered | Tab body blank behind the overlay | A Ticketry modal, popover or palette opens | Overlay closes: Live, focus restored |
+| Starting host | "Starting chat host…" with a spinner, at once | Tab opened while the sidecar starts | Ready: Signing in or Loading thread. Failed: Host failed. |
+| Signing in | Same placeholder; no extra message under one second | The view landed on `/pair` | Guard reports the thread's route: Live. Refused twice: Sign-in failed. |
+| Loading thread | Skeleton in the shape of a chat | First load of this tab's view, or a view reloaded after the live-view cap closed it | Guard reports the thread's route: Live. Not found: Thread missing. |
+| Live | T3's chat page, chrome hidden | Signed in, guard reports the selected thread's route, no overlay | Tab deselected, overlay, drift, host lost, thread archived or deleted |
+| Hidden (not selected) | Nothing; another tab is shown | Another tab selected | Reselected: Live at once if the guard still reports its route, otherwise Loading thread |
+| Returning | The skeleton, never the drifted page | Guard sees a route other than the thread's (link, related thread, ⌘Z, reload) | Snapped back: Live. Two failed snaps within 10 s: Wandered. |
+| Wandered (fallback) | Skeleton plus "This chat left its thread" and a "Back to this chat" button | Snapping back failed twice | Button: Returning |
+| Covered | Tab body shows the skeleton behind the overlay | A Ticketry modal, popover or palette opens | Overlay closes: Live, focus restored to where it was |
 | Host unreachable | "Chat host is not responding. The agent may still be running." with Retry | Sidecar stops answering | Reachable again: Loading thread |
-| Host failed | What failed, the reason from service health, Retry | Sidecar will not start | Retry: Starting host |
+| Host failed | What failed, the reason from service health (home in use, blocked by policy, …), Retry | Sidecar will not start | Retry: Starting host |
 | Version mismatch | "Chat host is version X; this build expects Y". No Retry. | Start-up pin check fails | Fixed outside the tab |
-| Sign-in failed | What failed and Retry | Sign-in link refused twice | Retry: Signing in |
-| Thread missing | "This chat no longer exists on the chat host", with the run's end state | Thread deleted on T3 | Final for the tab |
-| Run ended | The page stays readable; the tab badge shows the end state | Run ended by the rules in 7.4 | Tab closed |
+| Sign-in failed | What failed and Retry | Sign-in refused twice | Retry: Signing in |
+| Thread archived | "This chat was archived on the chat host", with the run's end state | Snapshot shows `archivedAt` (T3's page would bounce to `/`) | Final for the tab |
+| Thread missing | "This chat no longer exists on the chat host", with the run's end state | Snapshot 404 | Final for the tab |
+| Run ended | The chat stays live and readable; the tab badge shows the end state | Run ended by Ticketry (7.4); ending never archives | Tab closed |
 | Active outside Ticketry | Ended badge plus "Active outside Ticketry" | A message arrived on an ended run's thread | Activity stops, or the Conversation is resumed |
-| Wandered | A "Back to this chat" control in the tab strip | The page left the selected thread's route | Control pressed: Loading thread |
 | Browser development | "Chat opens in the browser" with a link to the thread | No second web view | — |
+
+A stop from the phone has no state of its own: the turn shows as interrupted
+in T3's page, and the badge goes to `turn_complete` then `idle`.
 
 Rules:
 
-- The web view is never visible while its route differs from the selected
-  tab's thread.
+- The web view is never visible while the guard's route differs from the
+  selected tab's thread.
 - Every non-live state says what happened, why, and what to do next.
 - Opening or switching a tab acknowledges within 100 ms: the placeholder
-  appears before any process or network work.
+  appears before any process or network work, and an already-loaded chat is
+  shown without one.
 - Error states use an icon and text, not colour alone.
 - The tab's badge is Ticketry's lifecycle badge, the same component the
-  terminal tab uses.
-- Focus moves into the chat when its tab is selected, returns to the tab
-  strip on the tab chords, and returns to its previous place when an overlay
-  closes.
+  terminal tab uses. "Needs you" on the badge comes from a pending runtime
+  request.
+- Focus moves into the chat when its tab is selected. Ticketry's tab chords
+  work from inside the chat through the native chord path (section 6). Focus
+  returns to its previous place when an overlay closes.
+- Known cost: ⌘B does not toggle bold in T3's composer.
 
 ### Review checklist to run on the built tab (Phases 1 and 2)
 
-- Flows: happy path clear; each error state has a recovery; no dead end.
-- States: all rows above implemented; loading prevents duplicate launches.
+- Flows: happy path clear; each error state has a recovery; no dead end;
+  drift recovers without the user's help.
+- States: all rows above implemented; loading prevents duplicate launches;
+  `/pair` and drifted pages never visible, checked by sampling during
+  switches.
 - Feedback: acknowledgment within 100 ms; long start-up shows progress.
-- Affordances: Retry and Back look pressable; nothing static looks
-  interactive.
+- Affordances: Retry and "Back to this chat" look pressable; nothing static
+  looks interactive.
 - Motion: none beyond the spinner; `prefers-reduced-motion` respected.
 - Microcopy: verbs on buttons; errors name the cause and the next step.
-- Accessibility: tab chords and close work from inside the chat; focus order
-  follows the tab strip; non-live states are readable by a screen reader.
+- Accessibility: tab chords and close work from inside the chat with real
+  key presses (native path); focus order follows the tab strip; non-live
+  states are readable by a screen reader.
 
 ## 10. Phase 4 — phone, and Phase 5 — shipping
 
 ### Phase 4 — phone
 
+- Entry condition: the global-authority boundary (Q8) is built. A paired
+  phone reaches agents that are configured with the user's global `ticketry`
+  server.
 - Route to the sidecar: Tailscale (`tailscale serve` to the sidecar port), or
   T3 Connect if background push is wanted. Push only comes through T3's
   relay.
-- Pairing: Ticketry Settings shows a pairing QR minted with the T3 CLI, with
-  a narrow scope where the CLI allows it, and lists or revokes paired
-  devices.
+- Pairing: Ticketry Settings shows a pairing QR minted with the T3 CLI
+  (`--base-dir` and the sidecar home), with a narrow scope where the CLI
+  allows it, and lists or revokes paired devices.
 - The sidecar stays bound to loopback; the route is what exposes it.
-- A phone can message, stop, archive or delete a thread. Section 7.4 says
-  what Ticketry does in each case; this phase tests them from a real phone.
+- From a real phone, test each case in 7.4: a message continues the run; a
+  stop only interrupts the turn and the Ticketry run continues; an archive or
+  delete ends the run; a message on an ended run's thread marks it "Active
+  outside Ticketry" and has no Ticketry authority.
 - The phone app updates from the App Store while the sidecar is pinned. T3
   rejects protocol mismatches outright, so check compatibility at each pin.
 
@@ -775,8 +1013,11 @@ Rules:
 - Ship the pinned executable: as a bundled resource, or downloaded on first
   use and verified against the checksum in the pin file. Node is not needed.
   Check signing and the hardened-runtime entitlements the executable needs.
+- The macOS decision (Q10) is made: the oldest supported version is tested,
+  or the minimum is raised.
 - Upgrade procedure for the pin: rerun Phase 0A to 0C as a script, re-check
-  the selectors, the wire frames, the status mapping and phone pairing.
+  the selectors and the init script, the wire frames, the status mapping,
+  phone pairing, and `continueThreadsAfterServerUpdate`.
 
 ## 11. Open questions, risks and related work
 
@@ -784,13 +1025,16 @@ Rules:
 
 | # | Question | Default if unanswered |
 |---|---|---|
-| Q1 | Go-ahead for Phase 0. It downloads the T3 release and runs real agent turns on the user's logins. | Wait. |
+| Q1 | Go-ahead for Phase 0. | Answered: Phase 0 ran, 2026-12-07. |
 | Q2 | D7: is a separate sidecar acceptable, given the user's everyday T3 chats and Ticketry's chats will be two lists on the phone? | Yes, separate sidecar. |
-| Q3 | Does the sidecar stop when Ticketry quits? Terminal runs survive a restart today. | Stops with Ticketry, relying on T3's recovery, unless Phase 0A step 6 fails. |
+| Q3 | Does the sidecar stop when Ticketry quits? Terminal runs survive a restart today. **Re-asked:** quitting is a graceful stop, and Phase 0 showed a graceful stop cancels the in-flight turn and any pending approval (`not_resumable`) with no continuation. | Undecided. Choose between keeping the sidecar running after Ticketry quits, and stopping it and accepting the loss. |
 | Q4 | A message arrives from the phone on a thread whose Ticketry run has ended. | As in 7.4: the run stays ended and is marked "Active outside Ticketry". |
 | Q5 | If only candidate B passes G1, is a run credential visible in the transcript acceptable? | No. Phase 3 waits. |
 | Q6 | Default host once Phase 3 is done. | `terminal` until the user changes it. |
 | Q7 | Is the Chat host desktop-only? | Yes. Browser development shows the link. |
+| Q8 | **Global authority.** T3-hosted agents are configured with the user's global `ticketry` server, and global mode needs no secret. Require a credential for global mode, or make the socket unreachable from sidecar agents (separate OS user or sandbox)? Separate provider homes (`homePath`) only remove the config entry. | Undecided. Blocks Phase 3 and Phase 4; Phase 2 Conversations carry the exposure meanwhile. |
+| Q9 | May Phase 1 start with G3's open parts (overlays, Ghostty tab, route guard, mid-switch sampling, real-key filter, `WebviewWindow` migration) as its first exit tests? | Undecided. Phase 1 waits. |
+| Q10 | macOS support for the Chat host: test the oldest supported version (11.0), or raise the minimum (the named store needs 14)? | Decide before Phase 5. |
 
 ### Risks
 
@@ -798,21 +1042,31 @@ Rules:
   the CLI flags and the page structure are not public API. T3 merges on the
   order of a thousand commits a month in this area. Mitigation: one pin, a
   start-up check, and the Phase 0 script kept as the upgrade test.
-- **Per-run authority may not be achievable with stock T3.** G1 exists
-  because the launch request has no per-thread MCP or environment field. A
-  failure here limits the Chat host to Conversations.
+- **Per-run authority is delivered but not yet authenticated.** A′ and A″
+  deliver a per-run credential. Still open: Codex-to-Codex isolation,
+  cross-run refusal (including through T3's own `t3-code` tools), revocation
+  at run end, A″ across a restart, and the global exposure (Q8). A failure
+  limits the Chat host to Conversations.
+- **Global MCP is exposed from the first chat run.** Every T3-hosted agent is
+  configured with the user's global `ticketry` server, which is
+  unauthenticated on the local socket and can change a human-only gate. This
+  is Q8; closing it is a Phase 3 and Phase 4 entry condition.
+- **T3-hosted agents use the user's provider configuration.** Allow rules
+  bypass `approval-required`; plugins and connectors load.
+- **Continuation repeats work.** After a crash, T3's restart-continuation
+  re-runs the interrupted work unless `continueThreadsAfterServerUpdate` is
+  off (7.1).
 - **Injection is cosmetic.** It hides chrome and does not stop the user from
-  reaching other T3 screens. The "Wandered" state handles it.
+  reaching other T3 screens. The route guard snaps back; "Wandered" is the
+  fallback.
 - **Tauri `unstable`.** The child web view API can change between Tauri
   versions. Ticketry pins Tauri exactly, which contains it.
-- **Native view stacking.** A missed overlay case shows a chat page drawn
-  over a Ticketry menu. Covered by an overhaul case and the desktop harness.
-- **Missed run end.** If the watcher misses a thread ending, the run never
-  ends and serial graph runs stall. Covered by the sequence tracking and the
-  start-up reconciliation.
-- **Global MCP.** It is unauthenticated on the local socket and can change a
-  human-only gate. Opening the sidecar to a phone in Phase 4 makes that worth
-  closing first.
+- **Native view stacking.** Chat views draw above `main`. A missed overlay
+  case shows a chat page drawn over a Ticketry menu. Covered by an overhaul
+  case and the desktop harness.
+- **Missed run end.** If the watcher misses an archive or delete, the run
+  never ends and serial graph runs stall. Covered by the ordinal tracking and
+  the start-up reconciliation.
 - **Two stores.** T3 keeps its own database in the sidecar home. Ticketry
   stores only ids that point into it. Never add tables to T3's database.
 
@@ -842,3 +1096,20 @@ automatic move to Review that no code performs. The `backend-debug` and
 | Replacement and serial runs | Stop call swapped | Seam finds incumbents on both hosts and confirms cleanup before the next start |
 | Tests | Feature map in Phase 2 | Feature map, overhaul case and desktop harness case from Phase 1 |
 | Phase 2 size | Large | Larger: adds a Rust client for T3's protocol |
+
+## 13. What changed in revision 3
+
+| Area | Revision 2 | Now |
+|---|---|---|
+| Gate labels | G1 Changed, G2 Passed, G3 Changed | G1 Open, G2 Changed, G3 Split, after an adversarial review of the evidence |
+| Chat views | One reused view, selection counter | One view per open chat tab (the shape 0C tested), with a cap |
+| Route | Page-load events and a Wandered control | A continuous route guard that snaps back; Wandered is a fallback; archive is a run end |
+| Sign-in | Root, then navigate | In place at `/<env>/<thread>#token=…` whenever the view lands on `/pair` |
+| Cookies | Default store, sessions revoked at start-up | Named store on macOS 14+, sessions kept, stable port |
+| Keyboard | "Mechanism from Phase 0C" | T3 chords filtered in the page; Ticketry chords through the Ghostty native chord path |
+| Sidecar | Generic supervision | `t3 serve`, secret stdout, stripped env, exit 78 and policy health messages, continuation setting |
+| Launch | `launchThread` only | Every id and `commandId` saved first; GET-first recovery that checks the first message; two-step launch for A″ |
+| Stop and cleanup | Confirmed `thread.stop` | Ticketry records the end, interrupts, confirms no active run, revokes; never archives |
+| Status | Run status `waiting` | Pending `runtimeRequests`; T3-started runs; Codex to be observed |
+| Run end | Stop, archive or delete from T3 | Archive or delete only; a phone stop is not an end |
+| Questions | Q1–Q7 | Q1 answered; Q3 re-asked; Q8 global authority, Q9 Phase 1 start, Q10 macOS added |

@@ -39,6 +39,8 @@ mod readiness;
 mod readiness_gate;
 mod records;
 mod repositories;
+mod run_host_kind;
+mod run_host_reconciliation;
 mod schema;
 mod services;
 mod stage_skill_availability;
@@ -84,6 +86,7 @@ pub use readiness::{
     Slice3Readiness, READINESS_FILE,
 };
 pub use readiness_gate::RunsReadinessGate;
+pub use run_host_kind::RunHostKind;
 pub use records::{
     AgentRunHolding, AgentRunRecord, AttemptFailure, AttemptOutcome, AutomationAttemptProjection,
     AutomationAttemptRecord, LaunchEffectRecord, StatusEventRecord, TransitionOccurrence,

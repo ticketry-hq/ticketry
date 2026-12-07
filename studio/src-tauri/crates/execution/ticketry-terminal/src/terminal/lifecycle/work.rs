@@ -563,6 +563,7 @@ mod provider_control_tests {
             initial_columns: 120,
             initial_rows: 40,
             created_at: "2026-09-05T00:00:00Z".to_owned(),
+            host: "terminal".to_owned(),
         }
     }
 

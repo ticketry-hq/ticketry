@@ -77,6 +77,8 @@ type AgentRunHolding {
 	last_output_at: String
 	attention_reason: String
 	stage_skill_availability: String
+	host: String!
+	outside_activity_at: String
 }
 
 input AgentRunUpdateInput {
@@ -152,6 +154,7 @@ type AgentRuns {
 	launchUnattended: Boolean!
 	conversationTitle: String
 	stageSkillAvailability: String
+	host: String!
 	issue: WorktrackerIssue
 	terminalSession(filters: AgentTerminalSessionsFilterInput, orderBy: AgentTerminalSessionsOrderInput, pagination: PaginationInput): AgentTerminalSessionsConnection!
 }
@@ -190,6 +193,7 @@ input AgentRunsFilterInput {
 	launchUnattended: BooleanFilterInput
 	conversationTitle: StringFilterInput
 	stageSkillAvailability: StringFilterInput
+	host: StringFilterInput
 	and: [AgentRunsFilterInput!]
 	or: [AgentRunsFilterInput!]
 	not: AgentRunsFilterInput
@@ -222,6 +226,7 @@ input AgentRunsOrderInput {
 	launchUnattended: OrderByEnum
 	conversationTitle: OrderByEnum
 	stageSkillAvailability: OrderByEnum
+	host: OrderByEnum
 }
 
 type AgentTerminalSessions {

@@ -30,7 +30,9 @@ pub async fn open() -> (tempfile::TempDir, DatabaseConnection) {
             error TEXT, cwd TEXT, provider_session_id TEXT, lifecycle_state TEXT,
             lifecycle_updated_at TEXT, design_dir TEXT, resumed_from TEXT, scope TEXT NOT NULL,
             launch_state TEXT, launch_model TEXT, initial_prompt TEXT,
-            launch_reasoning TEXT, launch_unattended BOOL NOT NULL DEFAULT 0, attention_reason TEXT, conversation_title TEXT, stage_skill_availability TEXT
+            launch_reasoning TEXT, launch_unattended BOOL NOT NULL DEFAULT 0, attention_reason TEXT, conversation_title TEXT, stage_skill_availability TEXT,
+            host TEXT NOT NULL DEFAULT 'terminal', t3_environment_id TEXT, t3_thread_id TEXT,
+            t3_watch_ordinal INTEGER, t3_watch_sequence INTEGER, t3_outside_activity_at TEXT
         );
         CREATE TABLE runs_status_events (
             cursor INTEGER PRIMARY KEY AUTOINCREMENT, event_id TEXT NOT NULL UNIQUE,
@@ -72,7 +74,8 @@ pub async fn open() -> (tempfile::TempDir, DatabaseConnection) {
             lease_owner TEXT, lease_expires_at TEXT, attempt_count INTEGER NOT NULL DEFAULT 0,
             last_error_code TEXT, last_error_message TEXT, runtime_evidence TEXT,
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, applied_at TEXT
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, applied_at TEXT,
+            host TEXT NOT NULL DEFAULT 'terminal'
         );
         INSERT INTO worktracker_issue VALUES
             ('{MODULE}','{PROJECT}','module',NULL),

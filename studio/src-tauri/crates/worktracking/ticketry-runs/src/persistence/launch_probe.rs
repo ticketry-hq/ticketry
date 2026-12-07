@@ -21,6 +21,9 @@ pub struct RuntimeIdentity {
     pub provider: Option<String>,
     pub target_kind: String,
     pub target_id: String,
+    /// Where the runtime lives. A probe refuses an identity whose host is not
+    /// its own rather than reporting it absent.
+    pub host: String,
     /// Durable diagnostics the probe may use to bound its own work. They are
     /// facts about the effect, not permission to act on it.
     pub state: String,
@@ -38,6 +41,7 @@ impl RuntimeIdentity {
             provider: effect.provider.clone(),
             target_kind: effect.target_kind.clone(),
             target_id: effect.target_id.clone(),
+            host: effect.host.clone(),
             state: effect.state.clone(),
             attempt_count: effect.attempt_count,
         }

@@ -81,4 +81,14 @@ impl EffectService {
     pub async fn due(&self, limit: u64) -> Result<Vec<LaunchEffectRecord>, RunsPersistenceError> {
         super::launch_scan::due(self.database(), limit).await
     }
+
+    /// The due backlog of one host only, so each host's recovery pass never
+    /// sees another host's effects.
+    pub async fn due_for_host(
+        &self,
+        host: super::RunHostKind,
+        limit: u64,
+    ) -> Result<Vec<LaunchEffectRecord>, RunsPersistenceError> {
+        super::launch_scan::due_for_host(self.database(), host, limit).await
+    }
 }

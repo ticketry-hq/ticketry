@@ -44,13 +44,7 @@ impl LifecycleHooksInterface for TerminalReadScope {
                     .add(session::Column::RuntimeNamespace.eq(namespace))
                     .add(session::Column::ProjectId.in_subquery(authorized_project_ids())),
             ),
-            (AGENT_RUNS, Some(namespace)) => Some(
-                Condition::all()
-                    .add(agent_run::Column::IssueId.in_subquery(authorized_issue_ids()))
-                    .add(
-                        agent_run::Column::Id.in_subquery(current_runtime_agent_run_ids(namespace)),
-                    ),
-            ),
+            (AGENT_RUNS, namespace) => Some(agent_run_scope(namespace)),
             (VIEWER_LEASES, Some(namespace)) => Some(
                 Condition::all().add(
                     viewer_lease::Column::AgentRunId
@@ -60,13 +54,29 @@ impl LifecycleHooksInterface for TerminalReadScope {
             (TERMINAL_SESSIONS, None) => {
                 Some(Condition::all().add(session::Column::AgentRunId.is_null()))
             }
-            (AGENT_RUNS, None) => Some(Condition::all().add(agent_run::Column::Id.is_null())),
             (VIEWER_LEASES, None) => {
                 Some(Condition::all().add(viewer_lease::Column::AgentRunId.is_null()))
             }
             _ => None,
         }
     }
+}
+
+/// An Agent Run is readable when its WorkItem is authorized and it either
+/// has a terminal in this runtime namespace or lives on the chat host. A chat
+/// run has no tmux session, so a missing namespace must not hide it; a
+/// terminal run from another namespace stays hidden.
+fn agent_run_scope(namespace: Option<String>) -> Condition {
+    let chat_run = agent_run::Column::Host.eq(ticketry_runs::RunHostKind::T3_THREAD);
+    let reachable = match namespace {
+        Some(namespace) => Condition::any()
+            .add(agent_run::Column::Id.in_subquery(current_runtime_agent_run_ids(namespace)))
+            .add(chat_run),
+        None => Condition::all().add(chat_run),
+    };
+    Condition::all()
+        .add(agent_run::Column::IssueId.in_subquery(authorized_issue_ids()))
+        .add(reachable)
 }
 
 fn authorized_project_ids() -> sea_orm::sea_query::SelectStatement {
@@ -90,4 +100,30 @@ fn current_runtime_agent_run_ids(namespace: String) -> sea_orm::sea_query::Selec
         .column(session::Column::AgentRunId)
         .filter(session::Column::RuntimeNamespace.eq(namespace))
         .into_query()
+}
+
+#[cfg(test)]
+mod tests {
+    use sea_orm::{DbBackend, EntityTrait, QueryFilter, QueryTrait};
+    use ticketry_entities::agent_run;
+
+    use super::agent_run_scope;
+
+    fn sql(namespace: Option<String>) -> String {
+        agent_run::Entity::find()
+            .filter(agent_run_scope(namespace))
+            .build(DbBackend::Sqlite)
+            .to_string()
+    }
+
+    #[test]
+    fn agent_run_scope_without_tmux_admits_only_authorized_chat_runs() {
+        let without = sql(None);
+        assert!(without.contains(r#""agent_runs"."host" = 't3_thread'"#), "{without}");
+        assert!(without.contains(r#""agent_runs"."issue_id" IN"#), "{without}");
+        assert!(!without.contains("agent_terminal_sessions"), "{without}");
+        let with = sql(Some("runtime-1".to_owned()));
+        assert!(with.contains("'runtime-1'"), "{with}");
+        assert!(with.contains(r#"OR "agent_runs"."host" = 't3_thread'"#), "{with}");
+    }
 }

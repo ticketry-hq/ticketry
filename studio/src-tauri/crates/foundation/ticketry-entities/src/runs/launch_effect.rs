@@ -17,6 +17,7 @@ pub struct Model {
     pub target_kind: String,
     pub target_id: String,
     pub policy_reference: Option<String>,
+    pub host: String,
     pub state: String,
     pub lease_owner: Option<String>,
     pub lease_expires_at: Option<String>,

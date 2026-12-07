@@ -10,7 +10,7 @@ async fn database(url: &str) -> DatabaseConnection {
           error TEXT, cwd TEXT, provider_session_id TEXT, lifecycle_state TEXT,
           lifecycle_updated_at TEXT, design_dir TEXT, resumed_from TEXT, scope TEXT NOT NULL,
           launch_state TEXT, launch_model TEXT, initial_prompt TEXT, launch_reasoning TEXT,
-          launch_unattended BOOL NOT NULL DEFAULT 0, attention_reason TEXT, conversation_title TEXT, stage_skill_availability TEXT);
+          launch_unattended BOOL NOT NULL DEFAULT 0, attention_reason TEXT, conversation_title TEXT, stage_skill_availability TEXT, host TEXT NOT NULL DEFAULT 'terminal', t3_environment_id TEXT, t3_thread_id TEXT, t3_watch_ordinal INTEGER, t3_watch_sequence INTEGER, t3_outside_activity_at TEXT);
          CREATE TABLE terminal_launch_material (
           effect_id TEXT PRIMARY KEY, agent_run_id TEXT NOT NULL UNIQUE, schema_version INTEGER NOT NULL,
           request_id TEXT NOT NULL UNIQUE, issue_id TEXT NOT NULL, project_id TEXT NOT NULL,
@@ -18,7 +18,8 @@ async fn database(url: &str) -> DatabaseConnection {
           reasoning TEXT, scope TEXT NOT NULL, doc_rel_path TEXT, prompt TEXT,
           resume_from_agent_run_id TEXT, required_skills TEXT NOT NULL,
           working_directory_identity TEXT NOT NULL, design_directory_identity TEXT,
-          initial_columns INTEGER NOT NULL, initial_rows INTEGER NOT NULL, created_at TEXT NOT NULL);
+          initial_columns INTEGER NOT NULL, initial_rows INTEGER NOT NULL, created_at TEXT NOT NULL,
+          host TEXT NOT NULL DEFAULT 'terminal');
          INSERT INTO agent_runs (id, issue_id, agent, status, started_at, provider_session_id, lifecycle_state, scope) VALUES
           ('instant', 'module', 'claude', 'running', '2026-10-07', 'provider-session', 'awaiting_input', 'instant'),
           ('task', 'task', 'codex', 'running', '2026-10-07', NULL, 'running', 'task'),

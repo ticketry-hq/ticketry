@@ -75,6 +75,7 @@ pub const LAUNCH_MATERIAL_COLUMNS: &[&str] = &[
     "initial_columns",
     "initial_rows",
     "created_at",
+    "host",
 ];
 pub const CLEANUP_EFFECT_COLUMNS: &[&str] = &[
     "effect_id",
@@ -356,15 +357,9 @@ pub(crate) async fn reconcile_launch_material_columns(
     database: &impl ConnectionTrait,
 ) -> Result<(), TerminalPersistenceError> {
     let installed = columns(database, "terminal_launch_material").await?;
-    if installed.is_empty() || installed.contains("profile") {
-        return Ok(());
+    for statement in super::launch_material_reconciliation::missing_column_statements(&installed) {
+        database.execute_unprepared(&statement).await.map_err(storage)?;
     }
-    database
-        .execute_unprepared(
-            "ALTER TABLE terminal_launch_material ADD COLUMN profile varchar(255) NULL;",
-        )
-        .await
-        .map_err(storage)?;
     Ok(())
 }
 
@@ -445,6 +440,7 @@ CREATE TABLE terminal_launch_material (
     initial_columns integer NOT NULL DEFAULT 80 CHECK (initial_columns > 0),
     initial_rows integer NOT NULL DEFAULT 24 CHECK (initial_rows > 0),
     created_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    host varchar(16) NOT NULL DEFAULT 'terminal',
     CHECK ((scope = 'docchat') = (doc_rel_path IS NOT NULL))
 );
 CREATE INDEX idx_terminal_launch_material_scope ON terminal_launch_material(project_id, module_id, task_id, scope, created_at);

@@ -43,13 +43,47 @@ pub const AGENT_RUN_COLUMNS: &[&str] = &[
     "attention_reason",
     "conversation_title",
     "stage_skill_availability",
+    "host",
+    "t3_environment_id",
+    "t3_thread_id",
+    "t3_watch_ordinal",
+    "t3_watch_sequence",
+    "t3_outside_activity_at",
 ];
 
+/// Additive `agent_runs` columns. The definitions are the exact text both
+/// the rebuild DDL and `ALTER TABLE … ADD COLUMN` use, so a fresh store and an
+/// upgraded store have one column shape.
 pub(crate) const AGENT_RUN_RECONCILED_COLUMNS: &[(&str, &str)] = &[
     ("attention_reason", "text NULL"),
     ("conversation_title", "text NULL"),
     ("stage_skill_availability", "text NULL"),
+    ("host", "varchar(16) NOT NULL DEFAULT 'terminal'"),
+    ("t3_environment_id", "varchar(64) NULL"),
+    ("t3_thread_id", "varchar(64) NULL"),
+    ("t3_watch_ordinal", "integer NULL"),
+    ("t3_watch_sequence", "integer NULL"),
+    ("t3_outside_activity_at", "varchar NULL"),
 ];
+
+/// How a copy or digest of `agent_runs` reads a column an older store may
+/// lack. A store from before the chat host has only terminal runs, so an
+/// absent `host` reads `'terminal'`, exactly what the reconciled column holds.
+pub(crate) fn agent_run_source_expression(column: &str, installed: &BTreeSet<String>) -> String {
+    if installed.contains(column) {
+        format!("\"{column}\"")
+    } else if column == "launch_model" && installed.contains("model") {
+        "\"model\"".to_owned()
+    } else if column == "launch_reasoning" && installed.contains("reasoning") {
+        "\"reasoning\"".to_owned()
+    } else if column == "launch_unattended" {
+        "0".to_owned()
+    } else if column == "host" {
+        "'terminal'".to_owned()
+    } else {
+        "NULL".to_owned()
+    }
+}
 
 pub(crate) async fn reconcile_agent_run_columns(
     database: &impl ConnectionTrait,
@@ -68,7 +102,7 @@ pub(crate) async fn reconcile_agent_run_columns(
                 .map_err(storage)?;
         }
     }
-    Ok(())
+    super::run_host_reconciliation::reconcile(database).await
 }
 
 pub const ATTEMPT_BASE_COLUMNS: &[&str] = &[
@@ -136,6 +170,9 @@ pub async fn install(
         .execute_unprepared(FOCUSED_SCHEMA)
         .await
         .map_err(storage)?;
+    // The launch-effect table exists only now; its host column and trigger
+    // are added the same way an upgraded store gains them.
+    super::run_host_reconciliation::reconcile(&transaction).await?;
     transaction
         .execute_raw(Statement::from_sql_and_values(
             DbBackend::Sqlite,
@@ -256,19 +293,7 @@ async fn rebuild_premerge_agent_runs(
     let installed = columns(transaction, "agent_runs").await?;
     let select = AGENT_RUN_COLUMNS
         .iter()
-        .map(|column| {
-            if installed.contains(*column) {
-                format!("\"{column}\"")
-            } else if *column == "launch_model" && installed.contains("model") {
-                "\"model\"".to_owned()
-            } else if *column == "launch_reasoning" && installed.contains("reasoning") {
-                "\"reasoning\"".to_owned()
-            } else if *column == "launch_unattended" {
-                "0".to_owned()
-            } else {
-                "NULL".to_owned()
-            }
-        })
+        .map(|column| agent_run_source_expression(column, &installed))
         .collect::<Vec<_>>()
         .join(", ");
     transaction
@@ -400,23 +425,8 @@ CREATE TABLE runs_launch_effects (
 );
 CREATE INDEX idx_runs_launch_effects_reconcile
     ON runs_launch_effects(state, lease_expires_at, created_at, effect_id);
-CREATE TRIGGER runs_launch_effect_intent_immutable
-    BEFORE UPDATE ON runs_launch_effects
-    WHEN OLD.effect_id <> NEW.effect_id
-      OR OLD.intent_version <> NEW.intent_version
-      OR OLD.agent_run_id <> NEW.agent_run_id
-      OR OLD.automation_attempt_id IS NOT NEW.automation_attempt_id
-      OR OLD.request_id <> NEW.request_id
-      OR OLD.project_id <> NEW.project_id
-      OR OLD.issue_id <> NEW.issue_id
-      OR OLD.scope <> NEW.scope
-      OR OLD.provider IS NOT NEW.provider
-      OR OLD.target_kind <> NEW.target_kind
-      OR OLD.target_id <> NEW.target_id
-      OR OLD.policy_reference IS NOT NEW.policy_reference
-    BEGIN
-        SELECT RAISE(ABORT, 'launch intent is immutable');
-    END;
+-- The runs_launch_effect_intent_immutable trigger and the host column are
+-- owned by run_host_reconciliation, so fresh and upgraded stores share them.
 "#;
 
 const AGENT_RUN_SCHEMA: &str = r#"
@@ -444,7 +454,13 @@ CREATE TABLE agent_runs__rust (
     launch_unattended bool NOT NULL DEFAULT 0,
     attention_reason text NULL,
     conversation_title text NULL,
-    stage_skill_availability text NULL
+    stage_skill_availability text NULL,
+    host varchar(16) NOT NULL DEFAULT 'terminal',
+    t3_environment_id varchar(64) NULL,
+    t3_thread_id varchar(64) NULL,
+    t3_watch_ordinal integer NULL,
+    t3_watch_sequence integer NULL,
+    t3_outside_activity_at varchar NULL
 );
 "#;
 

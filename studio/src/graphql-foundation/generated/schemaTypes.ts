@@ -80,11 +80,13 @@ export type AgentRunHolding = {
   agent_run_id: Scalars['String']['output'];
   attention_reason?: Maybe<Scalars['String']['output']>;
   effective_state: Scalars['String']['output'];
+  host: Scalars['String']['output'];
   last_output_at?: Maybe<Scalars['String']['output']>;
   launch_model?: Maybe<Scalars['String']['output']>;
   launch_state?: Maybe<Scalars['String']['output']>;
   module_id: Scalars['String']['output'];
   output_sequence: Scalars['Int']['output'];
+  outside_activity_at?: Maybe<Scalars['String']['output']>;
   project_id: Scalars['String']['output'];
   provider_session_id?: Maybe<Scalars['String']['output']>;
   scope: Scalars['String']['output'];
@@ -156,6 +158,7 @@ export type AgentRuns = {
   endedAt?: Maybe<Scalars['String']['output']>;
   error?: Maybe<Scalars['String']['output']>;
   exitCode?: Maybe<Scalars['Int']['output']>;
+  host: Scalars['String']['output'];
   id: Scalars['String']['output'];
   initialPrompt?: Maybe<Scalars['String']['output']>;
   issue?: Maybe<WorktrackerIssue>;
@@ -204,6 +207,7 @@ export type AgentRunsFilterInput = {
   endedAt?: InputMaybe<StringFilterInput>;
   error?: InputMaybe<StringFilterInput>;
   exitCode?: InputMaybe<IntegerFilterInput>;
+  host?: InputMaybe<StringFilterInput>;
   id?: InputMaybe<StringFilterInput>;
   initialPrompt?: InputMaybe<StringFilterInput>;
   issueId?: InputMaybe<StringFilterInput>;
@@ -235,6 +239,7 @@ export type AgentRunsOrderInput = {
   endedAt?: InputMaybe<OrderByEnum>;
   error?: InputMaybe<OrderByEnum>;
   exitCode?: InputMaybe<OrderByEnum>;
+  host?: InputMaybe<OrderByEnum>;
   id?: InputMaybe<OrderByEnum>;
   initialPrompt?: InputMaybe<OrderByEnum>;
   issueId?: InputMaybe<OrderByEnum>;

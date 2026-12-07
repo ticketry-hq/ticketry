@@ -2,9 +2,9 @@ use std::collections::BTreeSet;
 
 use serde_json::Value;
 
-use super::{RunsPersistenceError, RunsPersistenceErrorCode};
+use super::{RunHostKind, RunsPersistenceError, RunsPersistenceErrorCode};
 
-const ALLOWED_FIELDS: [&str; 11] = [
+const ALLOWED_FIELDS: [&str; 12] = [
     "effectId",
     "agentRunId",
     "automationAttemptId",
@@ -16,6 +16,7 @@ const ALLOWED_FIELDS: [&str; 11] = [
     "targetKind",
     "targetId",
     "policyReference",
+    "host",
 ];
 
 /// Immutable, normalized launch data. It deliberately has no command,
@@ -33,6 +34,9 @@ pub struct LaunchIntent {
     pub target_kind: String,
     pub target_id: String,
     pub policy_reference: Option<String>,
+    /// Where the run lives. It is part of the immutable intent: a resent
+    /// request naming another host is a conflict, not a reuse.
+    pub host: RunHostKind,
 }
 
 impl LaunchIntent {
@@ -61,6 +65,7 @@ impl LaunchIntent {
             target_kind: required(object, "targetKind")?,
             target_id: required(object, "targetId")?,
             policy_reference: optional(object, "policyReference")?,
+            host: host(object)?,
         };
         intent.validate()?;
         Ok(intent)
@@ -132,6 +137,49 @@ fn optional(
     }
 }
 
+/// An intent written before the chat host existed has no host: it is a
+/// terminal launch.
+fn host(object: &serde_json::Map<String, Value>) -> Result<RunHostKind, RunsPersistenceError> {
+    match optional(object, "host")? {
+        None => Ok(RunHostKind::Terminal),
+        Some(value) => RunHostKind::parse(&value)
+            .ok_or_else(|| invalid("launch intent field 'host' is invalid")),
+    }
+}
+
 fn invalid(message: impl Into<String>) -> RunsPersistenceError {
     RunsPersistenceError::new(RunsPersistenceErrorCode::InvalidLaunchIntent, message)
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::{LaunchIntent, RunHostKind};
+
+    fn intent_json() -> serde_json::Value {
+        json!({
+            "effectId": "effect-1", "agentRunId": "run-1", "requestId": "request-1",
+            "projectId": "project-1", "issueId": "issue-1", "scope": "task",
+            "provider": "codex", "targetKind": "terminal", "targetId": "run-1"
+        })
+    }
+
+    #[test]
+    fn launch_intent_without_host_is_a_terminal_launch() {
+        let intent = LaunchIntent::from_json(&intent_json()).unwrap();
+        assert_eq!(intent.host, RunHostKind::Terminal);
+    }
+
+    #[test]
+    fn launch_intent_carries_a_t3_thread_host() {
+        let mut value = intent_json();
+        value["host"] = json!("t3_thread");
+        assert_eq!(
+            LaunchIntent::from_json(&value).unwrap().host,
+            RunHostKind::T3Thread
+        );
+        value["host"] = json!("tmux");
+        assert!(LaunchIntent::from_json(&value).is_err());
+    }
 }

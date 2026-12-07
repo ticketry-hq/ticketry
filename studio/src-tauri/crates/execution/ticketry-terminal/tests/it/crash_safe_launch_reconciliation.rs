@@ -74,6 +74,7 @@ fn intent(seed: u128, attempt: Option<String>) -> LaunchIntent {
         target_kind: "task".to_owned(),
         target_id: fixture_id(super::execution_legacy_fixture::CLAIMED_CHILD),
         policy_reference: None,
+        host: ticketry_runs::RunHostKind::Terminal,
     }
 }
 

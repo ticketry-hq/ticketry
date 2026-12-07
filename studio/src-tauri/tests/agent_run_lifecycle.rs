@@ -19,7 +19,7 @@ async fn fixture() -> (tempfile::TempDir, DatabaseConnection, RunsServices) {
             lifecycle_updated_at TEXT, design_dir TEXT, resumed_from TEXT, scope TEXT NOT NULL,
             launch_state TEXT, launch_model TEXT, initial_prompt TEXT,
             launch_reasoning TEXT, launch_unattended BOOL NOT NULL DEFAULT 0,
-            attention_reason TEXT, conversation_title TEXT, stage_skill_availability TEXT
+            attention_reason TEXT, conversation_title TEXT, stage_skill_availability TEXT, host TEXT NOT NULL DEFAULT 'terminal', t3_environment_id TEXT, t3_thread_id TEXT, t3_watch_ordinal INTEGER, t3_watch_sequence INTEGER, t3_outside_activity_at TEXT
         );
         CREATE TABLE agent_terminal_sessions (
             agent_run_id TEXT PRIMARY KEY, tmux_session_name TEXT NOT NULL,
@@ -56,7 +56,8 @@ async fn fixture() -> (tempfile::TempDir, DatabaseConnection, RunsServices) {
             lease_owner TEXT, lease_expires_at TEXT, attempt_count INTEGER NOT NULL DEFAULT 0,
             last_error_code TEXT, last_error_message TEXT, runtime_evidence TEXT,
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, applied_at TEXT
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, applied_at TEXT,
+            host TEXT NOT NULL DEFAULT 'terminal'
         );
         INSERT INTO worktracker_issue VALUES
             ('module-a','project-a','module',NULL),

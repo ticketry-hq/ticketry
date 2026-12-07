@@ -171,6 +171,79 @@ async fn adopted_store_gains_new_launch_material_columns_without_reownership() {
         .any(|row| row.try_get::<String>("", "name").unwrap() == "profile"));
 }
 
+/// A store opened by main's code has launch material without `host`. Reopening
+/// adds it, every existing row reads `terminal`, and a second reopen leaves the
+/// schema text untouched.
+#[tokio::test]
+async fn adopted_store_gains_launch_material_host_and_reads_terminal() {
+    let directory = tempfile::tempdir().expect("create launch-material host fixture");
+    provision_current(directory.path()).await;
+    ticketry_runs::adopt(directory.path()).await.unwrap();
+    ticketry_terminal::adopt_terminal_persistence(directory.path())
+        .await
+        .unwrap();
+    mutate(
+        directory.path(),
+        "INSERT INTO runs_launch_effects
+           (effect_id, agent_run_id, request_id, project_id, issue_id, scope, provider,
+            target_kind, target_id)
+         VALUES ('00000000000000000000000000002200', 'run-active', 'request-host-upgrade',
+                 '00000000000000000000000000089301', '00000000000000000000000000089307',
+                 'task', 'codex', 'task', '00000000000000000000000000089307');
+         INSERT INTO terminal_launch_material
+           (effect_id, agent_run_id, request_id, issue_id, project_id, module_id, task_id,
+            provider, scope, working_directory_identity)
+         SELECT effect_id, agent_run_id, request_id, issue_id, project_id, issue_id, issue_id,
+                provider, scope, 'module'
+         FROM runs_launch_effects LIMIT 1;
+         ALTER TABLE terminal_launch_material DROP COLUMN host;",
+    )
+    .await;
+
+    ticketry_terminal::ensure_terminal_persistence_adopted(directory.path())
+        .await
+        .unwrap();
+    let first = material_shape(directory.path()).await;
+    ticketry_terminal::ensure_terminal_persistence_adopted(directory.path())
+        .await
+        .unwrap();
+
+    assert_eq!(material_shape(directory.path()).await, first);
+    let (schema, hosts) = first;
+    assert!(schema.contains("host varchar(16) NOT NULL DEFAULT 'terminal'"), "{schema}");
+    assert_eq!(hosts, ["terminal"]);
+}
+
+async fn material_shape(directory: &Path) -> (String, Vec<String>) {
+    let database = Database::connect(format!(
+        "sqlite:{}?mode=ro",
+        directory.join("state.db").display()
+    ))
+    .await
+    .unwrap();
+    let schema = database
+        .query_one_raw(Statement::from_string(
+            DbBackend::Sqlite,
+            "SELECT sql FROM sqlite_master WHERE name='terminal_launch_material'".to_owned(),
+        ))
+        .await
+        .unwrap()
+        .unwrap()
+        .try_get::<String>("", "sql")
+        .unwrap();
+    let hosts = database
+        .query_all_raw(Statement::from_string(
+            DbBackend::Sqlite,
+            "SELECT host FROM terminal_launch_material ORDER BY effect_id".to_owned(),
+        ))
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|row| row.try_get::<String>("", "host").unwrap())
+        .collect();
+    (schema, hosts)
+}
+
 #[tokio::test]
 async fn preflight_refuses_schema_and_semantic_drift_before_mutation() {
     for (label, mutation) in [

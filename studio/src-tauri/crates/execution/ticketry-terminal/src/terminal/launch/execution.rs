@@ -2,7 +2,7 @@ use sea_orm::EntityTrait;
 use serde_json::json;
 
 use ticketry_entities::{automation_attempt, launch_effect, launch_material, session};
-use ticketry_runs::{ClaimedLaunch, LaunchOutcome};
+use ticketry_runs::{ClaimedLaunch, LaunchOutcome, RunHostKind};
 
 use super::settlement::SessionSettlement;
 use super::{
@@ -127,7 +127,12 @@ impl TerminalLaunchService {
     /// Run a bounded recovery pass over terminal-owned launch effects. Other
     /// Runs effects and cleanup-pending launches stay with their owning worker.
     pub async fn reconcile(&self) -> Result<TerminalLaunchRecoveryReport, TerminalLaunchError> {
-        let due = self.runs.effects().due(RECOVERY_BATCH).await?;
+        // Chat-host effects and runs belong to the chat host's own recovery.
+        let due = self
+            .runs
+            .effects()
+            .due_for_host(RunHostKind::Terminal, RECOVERY_BATCH)
+            .await?;
         let mut report = TerminalLaunchRecoveryReport::default();
         for effect in due {
             let Some(material) = launch_material::Entity::find_by_id(&effect.effect_id)
@@ -137,6 +142,9 @@ impl TerminalLaunchService {
             else {
                 continue;
             };
+            if material.host != RunHostKind::TERMINAL {
+                continue;
+            }
             if effect.state == "cleanup_pending" {
                 report.cleanup_pending += 1;
                 continue;

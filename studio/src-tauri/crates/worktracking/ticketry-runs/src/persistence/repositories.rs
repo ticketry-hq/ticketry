@@ -354,6 +354,7 @@ fn agent_run(row: agent_run_entity::Model) -> Option<AgentRunRecord> {
         launch_model: row.launch_model,
         attention_reason: row.attention_reason,
         stage_skill_availability: row.stage_skill_availability,
+        host: row.host,
     })
 }
 
@@ -410,6 +411,7 @@ pub fn launch_effect(row: launch_effect_entity::Model) -> LaunchEffectRecord {
         target_kind: row.target_kind,
         target_id: row.target_id,
         policy_reference: row.policy_reference,
+        host: row.host,
         state: row.state,
         lease_owner: row.lease_owner,
         lease_expires_at: row.lease_expires_at,

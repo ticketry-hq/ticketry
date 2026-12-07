@@ -17,6 +17,32 @@ export async function generateTerminalEntities({ rawDirectory, outputRoot }) {
   agentRun = replace(agentRun, "    pub cwd: Option<String>,", "    #[seaography(ignore)]\n    pub cwd: Option<String>,", "Agent Run cwd protection");
   agentRun = replace(agentRun, "    pub design_dir: Option<String>,", "    #[seaography(ignore)]\n    pub design_dir: Option<String>,", "Agent Run design directory protection");
   agentRun = replace(agentRun, "    pub attention_reason: Option<String>,", "    #[seaography(ignore)]\n    pub attention_reason: Option<String>,", "Agent Run attention reason protection");
+  // Every run written before the chat host existed is a terminal run. The
+  // entity carries the column default so a table built from it, and an
+  // insert that leaves `host` unset, both read `terminal`.
+  agentRun = replace(
+    agentRun,
+    "    pub host: String,",
+    "    #[sea_orm(default_value = \"terminal\")]\n    pub host: String,",
+    "Agent Run host default",
+  );
+  // The chat-host identity and watch cursor are internal. Only `host` is
+  // part of the read contract; the thread reaches the frontend through the
+  // Instant Run ticket, never through AgentRuns.
+  for (const field of [
+    "t3_environment_id",
+    "t3_thread_id",
+    "t3_watch_ordinal",
+    "t3_watch_sequence",
+    "t3_outside_activity_at",
+  ]) {
+    agentRun = replace(
+      agentRun,
+      `    pub ${field}:`,
+      `    #[seaography(ignore)]\n    pub ${field}:`,
+      `Agent Run ${field} protection`,
+    );
+  }
   // The Work Item owns an Agent Run, and the Terminal Session record is what
   // says whether an ended run still has a durable terminal to reattach. Both
   // relations stay so a WorkItem read can answer resumability without a

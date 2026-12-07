@@ -11,6 +11,7 @@ mod child_seaography_handoffs;
 mod column_policy;
 mod error;
 mod graphql_scope;
+mod launch_material_reconciliation;
 mod ownership_manifest;
 mod schema;
 

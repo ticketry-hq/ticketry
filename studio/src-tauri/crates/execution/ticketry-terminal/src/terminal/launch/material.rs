@@ -61,6 +61,7 @@ impl PreparedMaterial {
                 target_kind: self.request.kind.target_kind().to_owned(),
                 target_id: self.request.target_id.clone(),
                 policy_reference: self.request.policy_reference.clone(),
+                host: ticketry_runs::RunHostKind::Terminal,
             },
             snapshot: RunSnapshot {
                 cwd: self.working_directory.clone(),
@@ -136,6 +137,7 @@ impl PreparedMaterial {
             initial_columns: Set(i32::from(self.request.columns)),
             initial_rows: Set(i32::from(self.request.rows)),
             created_at: sea_orm::ActiveValue::NotSet,
+            host: Set(ticketry_runs::RunHostKind::Terminal.as_str().to_owned()),
         }
     }
 

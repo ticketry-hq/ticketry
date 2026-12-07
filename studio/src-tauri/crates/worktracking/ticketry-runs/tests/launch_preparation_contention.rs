@@ -43,6 +43,7 @@ async fn preparation_waits_for_an_existing_writer_instead_of_reporting_an_identi
             target_kind: "task".into(),
             target_id: fixture::TASK.into(),
             policy_reference: None,
+            host: ticketry_runs::RunHostKind::Terminal,
         },
         snapshot: RunSnapshot::default(),
     };

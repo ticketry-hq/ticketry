@@ -660,6 +660,7 @@ ticketry-runs|ReconciliationDecision|enum|
 ticketry-runs|ReconciliationReport|struct|
 ticketry-runs|RecordedLaunch|struct|
 ticketry-runs|RunAuthority|struct|
+ticketry-runs|RunHostKind|enum|
 ticketry-runs|RunPrincipal|struct|
 ticketry-runs|RunSnapshot|struct|
 ticketry-runs|RunStatusCaughtUp|struct|

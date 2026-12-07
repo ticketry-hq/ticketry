@@ -3,6 +3,7 @@
 //! Every file in `tests/` links its own binary against the whole
 //! dependency graph, so this crate's integration tests share one.
 
+mod chat_host_launch_guard;
 mod crash_safe_launch_reconciliation;
 mod dispatch_acknowledgement;
 #[path = "../../../../../tests/common/execution_legacy_fixture.rs"]

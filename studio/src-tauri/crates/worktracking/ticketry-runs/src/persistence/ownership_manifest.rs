@@ -41,6 +41,11 @@ pub const ATTEMPT_COLUMNS: &[&str] = &[
 
 /// The focused tables this slice authors outright. They have never had a
 /// Django writer and never will.
+///
+/// The chat-host journals `t3_thread_commands` and `t3_cleanup_journal` are
+/// owned by the chat-journal step, which installs their DDL itself. They are
+/// deliberately neither listed here nor in the Runs `AUTHORED_TABLES`, so the
+/// Runs adoption never validates or rewrites them.
 pub const AUTHORED_TABLES: &[(&str, &[&str])] = &[
     (
         "runs_status_events",
@@ -78,6 +83,7 @@ pub const AUTHORED_TABLES: &[(&str, &[&str])] = &[
             "target_kind",
             "target_id",
             "policy_reference",
+            "host",
             "state",
             "lease_owner",
             "lease_expires_at",
@@ -148,6 +154,26 @@ mod tests {
             assert!(ATTEMPT_COLUMNS.contains(column), "missing {column}");
         }
         assert!(AGENT_RUN_COLUMNS.contains(&"provider_session_id"));
+    }
+
+    #[test]
+    fn chat_journals_are_owned_by_chat_journal_step_not_the_manifest() {
+        for journal in ["t3_thread_commands", "t3_cleanup_journal"] {
+            assert!(!owned_tables().contains(&journal), "{journal} is listed");
+            assert!(!super::super::schema::AUTHORED_TABLES.contains(&journal));
+        }
+    }
+
+    #[test]
+    fn run_host_columns_are_part_of_the_owned_shape() {
+        for column in ["host", "t3_environment_id", "t3_thread_id", "t3_outside_activity_at"] {
+            assert!(AGENT_RUN_COLUMNS.contains(&column), "missing {column}");
+        }
+        let effects = AUTHORED_TABLES
+            .iter()
+            .find(|(table, _)| *table == "runs_launch_effects")
+            .unwrap();
+        assert!(effects.1.contains(&"host"));
     }
 
     #[test]

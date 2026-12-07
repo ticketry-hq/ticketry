@@ -22,6 +22,7 @@ pub struct AgentRunRecord {
     pub launch_model: Option<String>,
     pub attention_reason: Option<String>,
     pub stage_skill_availability: Option<String>,
+    pub host: String,
 }
 
 /// Scope-safe public projection. Initial prompts, raw run errors, and command
@@ -46,6 +47,11 @@ pub struct AgentRunHolding {
     pub last_output_at: Option<String>,
     pub attention_reason: Option<String>,
     pub stage_skill_availability: Option<String>,
+    /// Where the run lives: `terminal` or `t3_thread`.
+    pub host: String,
+    /// When the chat host last saw activity Ticketry did not start. The
+    /// thread identity itself is not part of the holding.
+    pub outside_activity_at: Option<String>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -159,6 +165,7 @@ pub struct LaunchEffectRecord {
     pub target_kind: String,
     pub target_id: String,
     pub policy_reference: Option<String>,
+    pub host: String,
     pub state: String,
     pub lease_owner: Option<String>,
     pub lease_expires_at: Option<String>,

@@ -91,7 +91,7 @@ pub(super) async fn prepare_projects(directory: &Path) {
                 lifecycle_updated_at varchar, design_dir varchar, resumed_from varchar,
                 scope varchar NOT NULL, launch_state varchar, launch_model varchar,
                 initial_prompt text, launch_reasoning varchar,
-                launch_unattended bool NOT NULL DEFAULT 0, attention_reason text, conversation_title text, stage_skill_availability text
+                launch_unattended bool NOT NULL DEFAULT 0, attention_reason text, conversation_title text, stage_skill_availability text, host text NOT NULL DEFAULT 'terminal', t3_environment_id text, t3_thread_id text, t3_watch_ordinal integer, t3_watch_sequence integer, t3_outside_activity_at text
             );
             INSERT INTO worktracker_project VALUES
                 ('10000000000000000000000000000000',

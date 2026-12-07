@@ -159,6 +159,30 @@ pub(crate) fn invariants() -> Vec<Invariant> {
                 .to_owned(),
         },
         Invariant {
+            code: "chat-run-identity-incomplete",
+            area: Area::EffectHistory,
+            rule: "a chat-host Agent Run names its chat environment and thread",
+            requires: &[
+                "agent_runs.host",
+                "agent_runs.t3_environment_id",
+                "agent_runs.t3_thread_id",
+            ],
+            query: "SELECT id AS identity FROM agent_runs
+                    WHERE host = 't3_thread'
+                      AND (t3_thread_id IS NULL OR t3_environment_id IS NULL)"
+                .to_owned(),
+        },
+        Invariant {
+            code: "launch-effect-host-mismatch",
+            area: Area::EffectHistory,
+            rule: "a launch effect targets the same host as its Agent Run",
+            requires: &["runs_launch_effects.host", "agent_runs.host"],
+            query: "SELECT effect.effect_id AS identity FROM runs_launch_effects effect
+                    JOIN agent_runs run ON run.id = effect.agent_run_id
+                    WHERE effect.host <> run.host"
+                .to_owned(),
+        },
+        Invariant {
             code: "cleanup-effect-state-unknown",
             area: Area::EffectHistory,
             rule: "every terminal cleanup effect holds a state reconciliation understands",

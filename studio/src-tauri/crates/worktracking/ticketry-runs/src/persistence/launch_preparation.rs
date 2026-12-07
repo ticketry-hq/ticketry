@@ -148,6 +148,7 @@ impl EffectService {
             target_kind: Set(intent.target_kind.clone()),
             target_id: Set(intent.target_id.clone()),
             policy_reference: Set(intent.policy_reference.clone()),
+            host: Set(intent.host.as_str().to_owned()),
             state: NotSet,
             lease_owner: NotSet,
             lease_expires_at: NotSet,
@@ -290,7 +291,8 @@ fn validate_reuse(
         && existing.provider == intent.provider
         && existing.target_kind == intent.target_kind
         && existing.target_id == intent.target_id
-        && existing.policy_reference == intent.policy_reference;
+        && existing.policy_reference == intent.policy_reference
+        && existing.host == intent.host.as_str();
     if matches {
         return Ok(());
     }
@@ -343,6 +345,7 @@ async fn mint_or_validate_run(
         if run.issue_id != intent.issue_id
             || run.agent != intent.provider
             || run.scope != intent.scope
+            || run.host != intent.host.as_str()
         {
             return Err(conflict(
                 "The predetermined Agent Run belongs to a different launch.",
@@ -378,6 +381,12 @@ async fn mint_or_validate_run(
         attention_reason: NotSet,
         conversation_title: NotSet,
         stage_skill_availability: Set(request.snapshot.stage_skill_availability.clone()),
+        host: Set(intent.host.as_str().to_owned()),
+        t3_environment_id: NotSet,
+        t3_thread_id: NotSet,
+        t3_watch_ordinal: NotSet,
+        t3_watch_sequence: NotSet,
+        t3_outside_activity_at: NotSet,
     }
     .insert(transaction)
     .await

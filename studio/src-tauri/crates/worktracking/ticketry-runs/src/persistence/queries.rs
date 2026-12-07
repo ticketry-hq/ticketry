@@ -7,7 +7,7 @@ use ticketry_entities::session;
 use super::entities::agent_run;
 use super::work_item_scope::{self, HoldingScope};
 use super::{
-    timestamp, AgentRunHolding, QueryProjectionService, RunsPersistenceError,
+    timestamp, AgentRunHolding, RunHostKind, QueryProjectionService, RunsPersistenceError,
     RunsPersistenceErrorCode,
 };
 
@@ -31,6 +31,8 @@ struct HoldingRow {
     launch_model: Option<String>,
     attention_reason: Option<String>,
     stage_skill_availability: Option<String>,
+    host: String,
+    outside_activity_at: Option<String>,
     output_sequence: i64,
     last_output_at: Option<String>,
 }
@@ -191,7 +193,11 @@ fn project(
     } else {
         row.lifecycle_state.unwrap_or_else(|| "unknown".to_owned())
     };
-    let effective_state = if !matches!(
+    // A chat run has no terminal output to fall silent; its liveness comes
+    // from the chat host, so it is never stalled whatever session row exists.
+    let chat_run = row.host == RunHostKind::T3_THREAD;
+    let effective_state = if !chat_run
+        && !matches!(
         state.as_str(),
         "needs_input" | "permission_required" | "exited" | "lost" | "error"
     ) && output
@@ -218,6 +224,8 @@ fn project(
             launch_model: row.launch_model,
             attention_reason: row.attention_reason,
             stage_skill_availability: row.stage_skill_availability,
+            host: row.host,
+            outside_activity_at: row.outside_activity_at,
             output_sequence: row.output_sequence,
             // Published normalized: the stored baseline may be a zone-less SQLite
             // `datetime`, and clients re-derive the stall deadline from it.
@@ -259,6 +267,8 @@ fn holding_row(
         launch_model: run.launch_model,
         attention_reason: run.attention_reason,
         stage_skill_availability: run.stage_skill_availability,
+        host: run.host,
+        outside_activity_at: run.t3_outside_activity_at,
         output_sequence: terminal.map(|row| row.output_sequence).unwrap_or(0),
         last_output_at: terminal.and_then(|row| row.last_output_at.clone()),
     }
@@ -274,4 +284,49 @@ fn canonical_uuid(value: &str) -> String {
     uuid::Uuid::parse_str(value)
         .map(|identifier| identifier.hyphenated().to_string())
         .unwrap_or_else(|_| value.to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{project, HoldingRow, RunHostKind};
+
+    fn row(host: RunHostKind) -> HoldingRow {
+        HoldingRow {
+            id: "run-1".to_owned(),
+            issue_id: "issue-1".to_owned(),
+            project_id: "project-1".to_owned(),
+            issue_type: "task".to_owned(),
+            module_id: "module-1".to_owned(),
+            agent: Some("codex".to_owned()),
+            scope: "task".to_owned(),
+            started_at: "2026-01-01T00:00:00Z".to_owned(),
+            status: "running".to_owned(),
+            ended_at: None,
+            lifecycle_state: Some("running".to_owned()),
+            lifecycle_updated_at: Some("2026-01-01T00:00:00Z".to_owned()),
+            provider_session_id: None,
+            launch_state: None,
+            launch_model: None,
+            attention_reason: None,
+            stage_skill_availability: None,
+            host: host.as_str().to_owned(),
+            outside_activity_at: None,
+            output_sequence: 1,
+            last_output_at: Some("2026-01-01T00:00:00Z".to_owned()),
+        }
+    }
+
+    #[test]
+    fn queries_never_stall_a_chat_run_and_still_stall_a_silent_terminal() {
+        let now = super::timestamp::parse("2026-01-02T00:00:00Z").unwrap();
+        let chat = project(row(RunHostKind::T3Thread), now).unwrap().value;
+        assert_eq!(chat.effective_state, "running");
+        assert_eq!(chat.host, "t3_thread");
+        let mut without_session = row(RunHostKind::T3Thread);
+        without_session.last_output_at = None;
+        without_session.output_sequence = 0;
+        assert_eq!(project(without_session, now).unwrap().value.effective_state, "running");
+        let terminal = project(row(RunHostKind::Terminal), now).unwrap().value;
+        assert_eq!(terminal.effective_state, "stalled");
+    }
 }

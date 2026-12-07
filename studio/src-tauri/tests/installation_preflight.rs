@@ -77,6 +77,9 @@ async fn the_current_generation_runs_every_rule_its_schema_can_answer() {
                     skipped.missing_requirement.as_str(),
                     "worktracker_project.onboarding_required"
                         | "worktracker_launchbinding.stage_skills"
+                        | "agent_runs.host"
+                        | "agent_runs.t3_environment_id"
+                        | "agent_runs.t3_thread_id"
                 ),
             "{} was skipped on the current generation because {} is absent",
             skipped.code,

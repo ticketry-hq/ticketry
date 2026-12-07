@@ -503,19 +503,7 @@ async fn digest_agent_runs(
     let installed = schema::columns(database, "agent_runs").await?;
     let expressions = AGENT_RUN_COLUMNS
         .iter()
-        .map(|column| {
-            if installed.contains(*column) {
-                format!("\"{column}\"")
-            } else if *column == "launch_model" && installed.contains("model") {
-                "\"model\"".to_owned()
-            } else if *column == "launch_reasoning" && installed.contains("reasoning") {
-                "\"reasoning\"".to_owned()
-            } else if *column == "launch_unattended" {
-                "0".to_owned()
-            } else {
-                "NULL".to_owned()
-            }
-        })
+        .map(|column| schema::agent_run_source_expression(column, &installed))
         .collect::<Vec<_>>();
     digest_expressions(database, "agent_runs", &expressions, hasher).await
 }

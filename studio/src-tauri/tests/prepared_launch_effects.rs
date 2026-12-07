@@ -155,6 +155,7 @@ fn intent(seed: u128, base: u128, attempt: Option<String>) -> LaunchIntent {
         target_kind: "task".to_owned(),
         target_id: id(base + 4),
         policy_reference: None,
+        host: ticketry_runs::RunHostKind::Terminal,
     }
 }
 

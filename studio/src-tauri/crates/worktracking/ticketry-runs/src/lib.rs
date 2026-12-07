@@ -43,7 +43,7 @@ pub use persistence::{
     NewStatusEvent, OutboxService, PrepareLaunchRequest, PreparedLaunch, QueryProjectionService,
     ReconciledEffect, ReconciliationDecision, ReconciliationReport, RecordedLaunch, RunSnapshot,
     RunStatusCaughtUp, RunStatusEvent, RunStatusFailed, RunStatusFrame, RunStatusResetRequired,
-    RunStatusSnapshot, RunsPersistenceError, RunsPersistenceErrorCode, RunsReadinessGate,
+    RunHostKind, RunStatusSnapshot, RunsPersistenceError, RunsPersistenceErrorCode, RunsReadinessGate,
     RunsServices, RuntimeIdentity, RuntimeObservation, Slice3Readiness, SourceClassification,
     StatusCompactionService, StatusEventPayload, StatusEventRecord, StatusEventRepository,
     StatusStreamRequest, StatusStreamService, TerminalAcceptance, TerminalFact, TerminalOutcome,

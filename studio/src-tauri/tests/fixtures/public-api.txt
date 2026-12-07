@@ -627,6 +627,7 @@ ticketry-runs|ReconciliationDecision
 ticketry-runs|ReconciliationReport
 ticketry-runs|RecordedLaunch
 ticketry-runs|RunAuthority
+ticketry-runs|RunHostKind
 ticketry-runs|RunPrincipal
 ticketry-runs|RunSnapshot
 ticketry-runs|RunStatusCaughtUp

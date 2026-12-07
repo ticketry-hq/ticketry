@@ -91,6 +91,7 @@ impl Authorization {
             attention_reason: Set(None),
             conversation_title: Set(None),
             stage_skill_availability: Set(None),
+            ..Default::default()
         }
         .insert(database)
         .await

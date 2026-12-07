@@ -27,6 +27,7 @@ pub struct Model {
     pub initial_columns: i32,
     pub initial_rows: i32,
     pub created_at: String,
+    pub host: String,
     #[sea_orm(belongs_to, from = "effect_id", to = "effect_id")]
     pub launch_effect: BelongsTo<crate::runs::launch_effect::Entity>,
     #[sea_orm(belongs_to, from = "agent_run_id", to = "id")]

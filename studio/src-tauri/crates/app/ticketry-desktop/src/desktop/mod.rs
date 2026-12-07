@@ -18,6 +18,8 @@ pub(crate) mod handy;
 pub(crate) mod launch_runtime;
 pub(crate) mod lifecycle;
 pub(crate) mod main_webview;
+#[cfg(test)]
+pub(crate) mod child_webview_harness;
 pub(crate) mod mcp_runtime;
 #[cfg(target_os = "macos")]
 pub(crate) mod microphone_permission;

@@ -5,7 +5,7 @@
 //! the native surface is only a transient viewer. Other builds expose the same
 //! command surface as an unavailable implementation.
 
-mod chords;
+pub(crate) mod chords;
 mod manager_shortcut;
 pub(crate) use manager_shortcut::*;
 pub(crate) mod focus_trace;

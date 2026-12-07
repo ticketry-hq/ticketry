@@ -22,7 +22,7 @@ use crate::desktop::lifecycle::{
 use crate::desktop::service_state::DesktopServiceState;
 use crate::desktop::startup::{initialize_services, startup_plugin};
 use crate::desktop::startup_trace::DesktopStartupTrace;
-use crate::{app_updates, native_terminal};
+use crate::{agent_chat, app_updates, native_terminal};
 use ticketry_terminal::ViewerCommandState;
 
 macro_rules! native_invoke_handler {
@@ -62,6 +62,13 @@ macro_rules! native_invoke_handler {
             native_terminal::native_terminal_set_webview_interaction,
             native_terminal::native_terminal_detach,
             native_terminal::focus_trace::native_terminal_trace,
+            agent_chat::agent_chat_endpoint,
+            agent_chat::agent_chat_select,
+            agent_chat::agent_chat_place,
+            agent_chat::agent_chat_deselect,
+            agent_chat::agent_chat_set_overlay,
+            agent_chat::agent_chat_focus,
+            agent_chat::agent_chat_close,
             $($acceptance_command),*
         ]
     };
@@ -176,6 +183,7 @@ pub fn run(context: tauri::Context, file_logging_requested: bool, app_version: &
         .manage(DesktopLaunchRuntime::new())
         .manage(ViewerCommandState::new())
         .manage(native_terminal::NativeTerminalState::new())
+        .manage(agent_chat::AgentChatState::from_environment())
         .invoke_handler(ticketry_graphql_schema::combine_with_native_handler(
             edition_peripherals::with_voice_transcription_command(native_handler),
             graphql_api,

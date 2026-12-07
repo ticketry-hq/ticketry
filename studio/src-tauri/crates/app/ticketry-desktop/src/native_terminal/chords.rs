@@ -28,6 +28,10 @@ pub enum StudioChord {
     ZoomReset,
     CloseTab,
     ModuleManager,
+    /// Chat views only (`native/libghostty_chat_key_monitor.m`): ⌘→ and ⌘←,
+    /// which a terminal keeps for itself.
+    TabNext,
+    TabPrevious,
 }
 
 impl StudioChord {
@@ -45,6 +49,8 @@ impl StudioChord {
             16 => Some(Self::ZoomReset),
             17 => Some(Self::CloseTab),
             18 => Some(Self::ModuleManager),
+            19 => Some(Self::TabNext),
+            20 => Some(Self::TabPrevious),
             _ => None,
         }
     }
@@ -71,6 +77,8 @@ impl StudioChord {
             Self::ZoomReset => "zoom-reset",
             Self::CloseTab => "close-tab",
             Self::ModuleManager => "module-manager",
+            Self::TabNext => "workspace-tab-next",
+            Self::TabPrevious => "workspace-tab-previous",
         }
     }
 }
@@ -164,7 +172,12 @@ mod tests {
             StudioChord::from_native(18),
             Some(StudioChord::ModuleManager)
         );
-        assert_eq!(StudioChord::from_native(19), None);
+        // The chat key monitor's two tab chords; the Ghostty view never reports them.
+        assert_eq!(StudioChord::from_native(19), Some(StudioChord::TabNext));
+        assert_eq!(StudioChord::from_native(20), Some(StudioChord::TabPrevious));
+        assert_eq!(StudioChord::TabNext.as_str(), "workspace-tab-next");
+        assert_eq!(StudioChord::TabPrevious.as_str(), "workspace-tab-previous");
+        assert_eq!(StudioChord::from_native(21), None);
     }
 
     #[test]

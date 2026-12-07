@@ -21,6 +21,7 @@
 // These roots are crate-private rather than externally public because Tauri's
 // command macro resolves generated wrappers beside the original functions.
 // The public API below is still the only cross-crate facade.
+pub(crate) mod agent_chat;
 pub(crate) mod app_updates;
 pub(crate) mod desktop;
 pub(crate) mod native_terminal;

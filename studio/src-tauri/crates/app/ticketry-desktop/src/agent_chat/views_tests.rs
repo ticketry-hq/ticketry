@@ -1,0 +1,208 @@
+use super::*;
+
+fn frame() -> NativeTerminalFrame {
+    NativeTerminalFrame {
+        x: 0.0,
+        y: 40.0,
+        width: 800.0,
+        height: 600.0,
+        viewport_width: 800.0,
+        viewport_height: 640.0,
+    }
+}
+
+fn created(views: &mut ChatViews, run: &str, counter: u64) -> String {
+    views
+        .select(run, &format!("thread-{run}"), counter)
+        .expect("current selection")
+        .create
+        .expect("a new view")
+}
+
+#[test]
+fn views_are_created_lazily_and_reused() {
+    let mut views = ChatViews::default();
+    let label = created(&mut views, "a", 1);
+    assert!(label.starts_with(CHAT_VIEW_LABEL_PREFIX));
+    let again = views.select("a", "thread-a", 2).unwrap();
+    assert_eq!(again.create, None);
+    assert!(views.is_current(&label, 2));
+    assert!(!views.is_current(&label, 1));
+}
+
+#[test]
+fn a_stale_selection_is_ignored() {
+    let mut views = ChatViews::default();
+    created(&mut views, "a", 5);
+    assert!(views.select("b", "thread-b", 4).is_none());
+    assert_eq!(views.selected().unwrap().run_id, "a");
+}
+
+#[test]
+fn selecting_hides_every_other_chat_view() {
+    let mut views = ChatViews::default();
+    let a = created(&mut views, "a", 1);
+    views.mark_shown(&a, true);
+    let outcome = views.select("b", "thread-b", 2).unwrap();
+    assert_eq!(outcome.hide, vec![a.clone()]);
+    assert!(!views.view(&a).unwrap().shown);
+}
+
+#[test]
+fn the_cap_closes_the_least_recently_selected_view() {
+    let mut views = ChatViews::default();
+    let a = created(&mut views, "a", 1);
+    created(&mut views, "b", 2);
+    created(&mut views, "c", 3);
+    views.select("a", "thread-a", 4).unwrap();
+    let outcome = views.select("d", "thread-d", 5).unwrap();
+    assert_eq!(outcome.evict.len(), 1);
+    assert_ne!(outcome.evict[0], a, "a was selected more recently than b");
+    assert!(views.view_for_run("b").is_none());
+    assert!(views.view_for_run("a").is_some());
+}
+
+#[test]
+fn deselect_only_clears_the_matching_selection() {
+    let mut views = ChatViews::default();
+    let a = created(&mut views, "a", 1);
+    views.select("a", "thread-a", 2).unwrap();
+    assert_eq!(views.deselect("a", 1), None, "older counter");
+    assert_eq!(views.deselect("a", 2), Some(a));
+    assert!(views.selected().is_none());
+}
+
+#[test]
+fn place_reports_a_shown_view_only() {
+    let mut views = ChatViews::default();
+    let a = created(&mut views, "a", 1);
+    assert_eq!(views.place("a", frame()), None);
+    views.mark_shown(&a, true);
+    assert_eq!(views.place("a", frame()), Some(a));
+}
+
+#[test]
+fn live_shows_and_returning_hides() {
+    let mut views = ChatViews::default();
+    let a = created(&mut views, "a", 1);
+    let now = Instant::now();
+    assert_eq!(
+        views.decide(&a, RouteVerdict::Live, now),
+        Some((GuardStep::Show, Some(ChatTabState::Live)))
+    );
+    assert_eq!(
+        views.decide(&a, RouteVerdict::Returning, now),
+        Some((GuardStep::Hide, Some(ChatTabState::Returning)))
+    );
+}
+
+#[test]
+fn sign_in_is_tried_twice_then_fails() {
+    let mut views = ChatViews::default();
+    let a = created(&mut views, "a", 1);
+    let start = Instant::now();
+    assert_eq!(
+        views.decide(&a, RouteVerdict::SignIn, start).unwrap().0,
+        GuardStep::SignIn
+    );
+    // While the first sign-in may still be running, samples only wait.
+    let soon = start + Duration::from_secs(1);
+    assert_eq!(
+        views.decide(&a, RouteVerdict::SignIn, soon).unwrap().0,
+        GuardStep::Hide
+    );
+    let later = start + SIGN_IN_WAIT;
+    assert_eq!(
+        views.decide(&a, RouteVerdict::SignIn, later).unwrap().0,
+        GuardStep::SignIn
+    );
+    let last = later + SIGN_IN_WAIT;
+    assert_eq!(
+        views.decide(&a, RouteVerdict::SignIn, last),
+        Some((GuardStep::Hide, Some(ChatTabState::SignInFailed)))
+    );
+    assert!(!views.wants_sample(&a));
+}
+
+#[test]
+fn a_second_return_inside_the_window_checks_the_thread() {
+    let mut views = ChatViews::default();
+    let a = created(&mut views, "a", 1);
+    let start = Instant::now();
+    assert_eq!(
+        views.decide(&a, RouteVerdict::Return, start).unwrap().0,
+        GuardStep::Return
+    );
+    let waiting = start + Duration::from_secs(1);
+    assert_eq!(
+        views.decide(&a, RouteVerdict::Return, waiting).unwrap().0,
+        GuardStep::Hide
+    );
+    let again = start + RETURN_WAIT;
+    assert_eq!(
+        views.decide(&a, RouteVerdict::Return, again).unwrap().0,
+        GuardStep::CheckStanding
+    );
+    assert!(!views.wants_sample(&a));
+    assert_eq!(
+        views.settle_from_standing(&a, ThreadStanding::Present),
+        Some(ChatTabState::Wandered)
+    );
+}
+
+#[test]
+fn a_page_that_never_runs_the_lock_is_checked_against_the_host() {
+    let mut views = ChatViews::default();
+    let a = created(&mut views, "a", 1);
+    let start = Instant::now();
+    assert_eq!(
+        views.decide(&a, RouteVerdict::Loading, start).unwrap().0,
+        GuardStep::Hide
+    );
+    assert_eq!(
+        views
+            .decide(&a, RouteVerdict::Loading, start + LOADING_LIMIT)
+            .unwrap()
+            .0,
+        GuardStep::CheckStanding
+    );
+    assert_eq!(
+        views.settle_from_standing(&a, ThreadStanding::Unreachable),
+        Some(ChatTabState::HostUnreachable)
+    );
+}
+
+#[test]
+fn a_page_that_gave_up_settles_from_the_thread_standing() {
+    for (standing, state) in [
+        (ThreadStanding::Archived, ChatTabState::ThreadArchived),
+        (ThreadStanding::Deleted, ChatTabState::ThreadMissing),
+        (ThreadStanding::Missing, ChatTabState::ThreadMissing),
+        (ThreadStanding::Present, ChatTabState::Wandered),
+    ] {
+        let mut views = ChatViews::default();
+        let a = created(&mut views, "a", 1);
+        assert_eq!(
+            views
+                .decide(&a, RouteVerdict::CheckThread, Instant::now())
+                .unwrap()
+                .0,
+            GuardStep::CheckStanding
+        );
+        assert_eq!(views.settle_from_standing(&a, standing), Some(state));
+        assert_eq!(
+            views.decide(&a, RouteVerdict::Live, Instant::now()),
+            Some((GuardStep::Hide, None)),
+            "a settled view is never shown again"
+        );
+    }
+}
+
+#[test]
+fn removing_the_selected_run_clears_the_selection() {
+    let mut views = ChatViews::default();
+    let a = created(&mut views, "a", 1);
+    assert_eq!(views.remove("a"), Some(a));
+    assert!(views.selected().is_none());
+    assert!(views.selected_view().is_none());
+}

@@ -48,6 +48,17 @@ use ticketry_desktop::{
     __tauri_command_name_viewer_scroll, __tauri_command_name_viewer_status,
 };
 
+// Chat tab commands: the real ones with `agent-chat-dev` on macOS, the
+// unavailable stub otherwise. Both builds export the same leaves.
+use ticketry_desktop::{
+    __cmd__agent_chat_close, __cmd__agent_chat_deselect, __cmd__agent_chat_endpoint,
+    __cmd__agent_chat_focus, __cmd__agent_chat_place, __cmd__agent_chat_select,
+    __cmd__agent_chat_set_overlay, __tauri_command_name_agent_chat_close,
+    __tauri_command_name_agent_chat_deselect, __tauri_command_name_agent_chat_endpoint,
+    __tauri_command_name_agent_chat_focus, __tauri_command_name_agent_chat_place,
+    __tauri_command_name_agent_chat_select, __tauri_command_name_agent_chat_set_overlay,
+};
+
 #[cfg(feature = "desktop-acceptance")]
 use ticketry_desktop::{
     __cmd__native_terminal_retention_benchmark,

@@ -7272,6 +7272,7 @@ dependencies = [
  "taurpc",
  "tempfile",
  "ticketry-agent-execution",
+ "ticketry-chat-host",
  "ticketry-data-directory",
  "ticketry-diagnostics",
  "ticketry-documents",

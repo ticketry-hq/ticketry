@@ -98,6 +98,20 @@ ticketry-desktop|SCROLL_DIRECTION_DOWN|const|
 ticketry-desktop|SCROLL_DIRECTION_NONE|const|
 ticketry-desktop|SCROLL_DIRECTION_UP|const|
 ticketry-desktop|ScrollGestureSink|struct|
+ticketry-desktop|__cmd__agent_chat_close|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
+ticketry-desktop|__cmd__agent_chat_close|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
+ticketry-desktop|__cmd__agent_chat_deselect|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
+ticketry-desktop|__cmd__agent_chat_deselect|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
+ticketry-desktop|__cmd__agent_chat_endpoint|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
+ticketry-desktop|__cmd__agent_chat_endpoint|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
+ticketry-desktop|__cmd__agent_chat_focus|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
+ticketry-desktop|__cmd__agent_chat_focus|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
+ticketry-desktop|__cmd__agent_chat_place|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
+ticketry-desktop|__cmd__agent_chat_place|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
+ticketry-desktop|__cmd__agent_chat_select|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
+ticketry-desktop|__cmd__agent_chat_select|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
+ticketry-desktop|__cmd__agent_chat_set_overlay|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
+ticketry-desktop|__cmd__agent_chat_set_overlay|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
 ticketry-desktop|__cmd__desktop_append_frontend_log|macro|
 ticketry-desktop|__cmd__desktop_apply_global_mcp_setup|macro|
 ticketry-desktop|__cmd__desktop_approve_executable_path|macro|
@@ -144,6 +158,20 @@ ticketry-desktop|__cmd__viewer_input|macro|
 ticketry-desktop|__cmd__viewer_resize|macro|
 ticketry-desktop|__cmd__viewer_scroll|macro|
 ticketry-desktop|__cmd__viewer_status|macro|
+ticketry-desktop|__tauri_command_name_agent_chat_close|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
+ticketry-desktop|__tauri_command_name_agent_chat_close|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
+ticketry-desktop|__tauri_command_name_agent_chat_deselect|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
+ticketry-desktop|__tauri_command_name_agent_chat_deselect|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
+ticketry-desktop|__tauri_command_name_agent_chat_endpoint|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
+ticketry-desktop|__tauri_command_name_agent_chat_endpoint|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
+ticketry-desktop|__tauri_command_name_agent_chat_focus|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
+ticketry-desktop|__tauri_command_name_agent_chat_focus|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
+ticketry-desktop|__tauri_command_name_agent_chat_place|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
+ticketry-desktop|__tauri_command_name_agent_chat_place|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
+ticketry-desktop|__tauri_command_name_agent_chat_select|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
+ticketry-desktop|__tauri_command_name_agent_chat_select|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
+ticketry-desktop|__tauri_command_name_agent_chat_set_overlay|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
+ticketry-desktop|__tauri_command_name_agent_chat_set_overlay|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
 ticketry-desktop|__tauri_command_name_desktop_append_frontend_log|macro|
 ticketry-desktop|__tauri_command_name_desktop_apply_global_mcp_setup|macro|
 ticketry-desktop|__tauri_command_name_desktop_approve_executable_path|macro|

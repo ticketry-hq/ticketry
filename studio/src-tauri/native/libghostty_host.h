@@ -56,6 +56,10 @@ typedef enum {
   // Close the active workspace tab (Cmd+W).
   MUXED_GHOSTTY_CHORD_CLOSE_TAB = 17,
   MUXED_GHOSTTY_CHORD_MODULE_MANAGER = 18,
+  // Reported only by the chat key monitor (libghostty_chat_key_monitor.m) for
+  // Cmd+Right and Cmd+Left; a Ghostty view keeps those keys for the terminal.
+  MUXED_GHOSTTY_CHORD_TAB_NEXT = 19,
+  MUXED_GHOSTTY_CHORD_TAB_PREVIOUS = 20,
 } muxed_ghostty_chord_e;
 
 // Reported when the hosted view recognises a Studio chord instead of

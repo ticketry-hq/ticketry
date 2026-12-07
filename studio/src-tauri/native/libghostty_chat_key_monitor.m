@@ -1,0 +1,103 @@
+// Studio chords pressed inside a T3 chat web view (agent-chat-dev builds only).
+//
+// One local keyDown monitor. It acts only when the key window's first responder
+// is inside a registered chat WKWebView that is visible; then a Studio chord
+// (the Ghostty classifier, minus zoom, plus the chat-only Cmd-Left/Cmd-Right tab
+// keys) is reported and swallowed, after the main page is made first responder.
+// Every other key is returned unchanged, so typing, copy and paste, and T3's
+// own keys keep working. The Ghostty classifier itself is not changed: a
+// terminal keeps Cmd-Left/Cmd-Right as today.
+
+#import <AppKit/AppKit.h>
+#include <stdbool.h>
+#include <stdint.h>
+
+extern uint8_t muxed_ghostty_event_studio_chord(NSEvent *event);
+
+typedef void (*muxed_chat_chord_callback)(void *context, uint8_t code, void *view);
+
+enum {
+  MUXED_CHAT_CHORD_ZOOM_IN = 14,
+  MUXED_CHAT_CHORD_ZOOM_OUT = 15,
+  MUXED_CHAT_CHORD_ZOOM_RESET = 16,
+  MUXED_CHAT_CHORD_TAB_NEXT = 19,
+  MUXED_CHAT_CHORD_TAB_PREVIOUS = 20,
+};
+
+static const uint16_t kMuxedLeftArrowKeyCode = 0x7B;
+static const uint16_t kMuxedRightArrowKeyCode = 0x7C;
+
+static id gMonitor;
+static NSHashTable<NSView *> *gChatViews;
+static __weak NSView *gMainView;
+static muxed_chat_chord_callback gCallback;
+static void *gContext;
+
+static NSHashTable<NSView *> *muxed_chat_views(void) {
+  if (!gChatViews) gChatViews = [NSHashTable weakObjectsHashTable];
+  return gChatViews;
+}
+
+static uint8_t muxed_chat_chord(NSEvent *event) {
+  NSEventModifierFlags chord =
+      event.modifierFlags & (NSEventModifierFlagControl | NSEventModifierFlagCommand |
+                             NSEventModifierFlagOption | NSEventModifierFlagShift);
+  if (chord == NSEventModifierFlagCommand) {
+    if (event.keyCode == kMuxedRightArrowKeyCode) return MUXED_CHAT_CHORD_TAB_NEXT;
+    if (event.keyCode == kMuxedLeftArrowKeyCode) return MUXED_CHAT_CHORD_TAB_PREVIOUS;
+  }
+  uint8_t code = muxed_ghostty_event_studio_chord(event);
+  switch (code) {
+    case MUXED_CHAT_CHORD_ZOOM_IN:
+    case MUXED_CHAT_CHORD_ZOOM_OUT:
+    case MUXED_CHAT_CHORD_ZOOM_RESET:
+      return 0;  // zoom stays with the page
+    default:
+      return code;
+  }
+}
+
+static NSView *muxed_chat_view_with_keyboard(NSWindow *window) {
+  NSResponder *responder = window.firstResponder;
+  if (![responder isKindOfClass:[NSView class]]) return nil;
+  for (NSView *view in muxed_chat_views()) {
+    if (view.window == window && !view.isHiddenOrHasHiddenAncestor &&
+        [(NSView *)responder isDescendantOf:view])
+      return view;
+  }
+  return nil;
+}
+
+void muxed_chat_key_monitor_install(muxed_chat_chord_callback callback, void *context,
+                                    void *main_view) {
+  if (gMonitor) return;
+  gCallback = callback;
+  gContext = context;
+  gMainView = (__bridge NSView *)main_view;
+  gMonitor = [NSEvent
+      addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown
+                                   handler:^NSEvent *(NSEvent *event) {
+                                     NSView *chat = muxed_chat_view_with_keyboard(event.window);
+                                     if (!chat) return event;
+                                     uint8_t code = muxed_chat_chord(event);
+                                     if (!code) return event;
+                                     NSView *main = gMainView;
+                                     if (main) [main.window makeFirstResponder:main];
+                                     gCallback(gContext, code, (__bridge void *)chat);
+                                     return nil;
+                                   }];
+}
+
+void muxed_chat_key_monitor_register_view(void *view) {
+  [muxed_chat_views() addObject:(__bridge NSView *)view];
+}
+
+void muxed_chat_key_monitor_unregister_view(void *view) {
+  [muxed_chat_views() removeObject:(__bridge NSView *)view];
+}
+
+bool muxed_chat_view_holds_keyboard(void *view) {
+  NSView *chat = (__bridge NSView *)view;
+  NSResponder *responder = chat.window.firstResponder;
+  return [responder isKindOfClass:[NSView class]] && [(NSView *)responder isDescendantOf:chat];
+}

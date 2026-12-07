@@ -1,0 +1,74 @@
+//! The chat commands in both builds: only Ticketry's main page may call them,
+//! and a launch without a development endpoint reports chat as absent.
+
+use serde_json::{json, Value};
+
+use super::*;
+use crate::desktop::child_webview_harness::{app_with_chat_child, invoke, ChildWebviews};
+
+const REFUSAL: &str = "restricted to Ticketry's main web view";
+
+fn chat_app() -> ChildWebviews {
+    app_with_chat_child(
+        |builder| builder.manage(AgentChatState::disabled()),
+        tauri::generate_handler![
+            agent_chat_endpoint,
+            agent_chat_select,
+            agent_chat_place,
+            agent_chat_deselect,
+            agent_chat_set_overlay,
+            agent_chat_focus,
+            agent_chat_close,
+        ],
+    )
+}
+
+fn every_command() -> Vec<(&'static str, Value)> {
+    let frame = json!({
+        "x": 0.0, "y": 40.0, "width": 800.0, "height": 600.0,
+        "viewportWidth": 800.0, "viewportHeight": 640.0,
+    });
+    vec![
+        ("agent_chat_endpoint", Value::Null),
+        (
+            "agent_chat_select",
+            json!({ "runId": "run-1", "selection": 1 }),
+        ),
+        (
+            "agent_chat_place",
+            json!({ "runId": "run-1", "frame": frame }),
+        ),
+        (
+            "agent_chat_deselect",
+            json!({ "runId": "run-1", "selection": 1 }),
+        ),
+        ("agent_chat_set_overlay", json!({ "open": true })),
+        ("agent_chat_focus", json!({ "runId": "run-1" })),
+        ("agent_chat_close", json!({ "runId": "run-1" })),
+    ]
+}
+
+#[test]
+fn a_chat_view_cannot_call_any_chat_command() {
+    let app = chat_app();
+    for (command, arguments) in every_command() {
+        let refusal = invoke(&app.chat, command, arguments).expect_err(command);
+        assert!(refusal.contains(REFUSAL), "{command}: {refusal}");
+    }
+}
+
+#[test]
+fn without_an_endpoint_the_main_page_sees_no_chat() {
+    let app = chat_app();
+    assert_eq!(
+        invoke(&app.main, "agent_chat_endpoint", Value::Null),
+        Ok(Value::Null)
+    );
+    let error = invoke(
+        &app.main,
+        "agent_chat_select",
+        json!({ "runId": "run-1", "selection": 1 }),
+    )
+    .expect_err("no chat to select");
+    assert!(!error.contains(REFUSAL), "{error}");
+}

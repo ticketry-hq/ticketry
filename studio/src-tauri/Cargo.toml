@@ -31,6 +31,8 @@ development-tools = []
 # build script uses it to stage the resources owned by `tauri.conf.json`.
 desktop-acceptance = ["ticketry-desktop/desktop-acceptance"]
 native-libghostty = ["ticketry-desktop/native-libghostty"]
+# T3 chat tabs for development and acceptance builds (TICKETRY_AGENT_CHAT=1).
+agent-chat-dev = ["ticketry-desktop/agent-chat-dev"]
 # CODING-2851 — builds the Core edition. Pocock is the absence of this feature,
 # so a raw `cargo build` is Pocock and the release manifest's
 # `--no-default-features` refusal stays valid. `ticketry-edition` alone reads

@@ -142,6 +142,7 @@ taurpc = "=0.8.2"
 tempfile = "=3.23.0"
 toml_edit = "=0.25.13"
 ticketry-agent-execution = { path = "crates/execution/ticketry-agent-execution" }
+ticketry-chat-host = { path = "crates/execution/ticketry-chat-host" }
 ticketry-codex-app-server = { path = "crates/execution/ticketry-codex-app-server" }
 ticketry-data-directory = { path = "crates/foundation/ticketry-data-directory" }
 ticketry-desktop = { path = "crates/app/ticketry-desktop" }

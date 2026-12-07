@@ -165,13 +165,14 @@ jobs:
       # The workspace's only default member is the root package, so a bare
       # `cargo test` compiles the slice crates without running their tests.
       # Name the root integration package and every crate that owns an
-      # edition suite; unqualified features reach each selected package that
-      # declares them and unify across the one build.
+      # edition suite, plus the T3 chat-host crate whose route and endpoint
+      # suites have no other runner; unqualified features reach each selected
+      # package that declares them and unify across the one build.
       - name: Rust tests (${{ matrix.edition }})
         run: >-
           cargo test --manifest-path studio/src-tauri/Cargo.toml
           -p ticketry -p ticketry-edition -p ticketry-mcp -p ticketry-desktop
-          -p ticketry-dev-tools -p ticketry-agent-execution
+          -p ticketry-dev-tools -p ticketry-agent-execution -p ticketry-chat-host
           --features ${{ matrix.cargo-features }} --no-fail-fast
 
       - name: Release contract tests (${{ matrix.edition }})

@@ -7210,6 +7210,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "ticketry-chat-host"
+version = "0.0.0"
+dependencies = [
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "ticketry-codex-app-server"
 version = "0.0.0"
 dependencies = [

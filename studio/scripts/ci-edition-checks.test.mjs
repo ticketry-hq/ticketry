@@ -84,6 +84,8 @@ const EDITION_SUITE_OWNERS = {
   "ticketry-desktop": "crates/app/ticketry-desktop/src/desktop/edition_peripherals_tests.rs",
   "ticketry-dev-tools": "crates/app/ticketry-dev-tools/src/bin/ticketry_graphql_adapter/runtime_configuration.rs",
   "ticketry-agent-execution": "crates/execution/ticketry-agent-execution/src/sprint_suggestions/graphql_tests.rs",
+  // Not an edition suite: the T3 chat-host crate's own suites run on every leg.
+  "ticketry-chat-host": "crates/execution/ticketry-chat-host/src/route_verdict_tests.rs",
 };
 
 test("each leg's Rust tests run the root integration package and every edition suite owner", () => {

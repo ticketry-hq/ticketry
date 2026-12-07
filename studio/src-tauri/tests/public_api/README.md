@@ -2,7 +2,7 @@
 
 These modules are a test-internal source contract. They add no shipping service,
 crate exports, or product operation. `public_api_boundary_contract` is the mandatory shipping-workspace guard. It
-resolves all 23 Cargo library roots after facade contraction; compatibility module
+resolves all 24 Cargo library roots after facade contraction; compatibility module
 exports and generic legacy exceptions are forbidden.
 
 Run fixtures independently of desktop dependencies:

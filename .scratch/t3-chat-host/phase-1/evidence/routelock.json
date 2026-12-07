@@ -1,0 +1,240 @@
+{
+  "lock": true,
+  "steps": [
+    {
+      "label": "signed-in-on-A",
+      "path": "/bd74c290-b7f0-4a05-99c7-6df315954b43/g1c-cl-r1",
+      "hashHasToken": false,
+      "hidden": "visible",
+      "guard": {
+        "locked": "/bd74c290-b7f0-4a05-99c7-6df315954b43/g1c-cl-r1",
+        "snaps": 0,
+        "drifts": [],
+        "drift": null,
+        "gaveUp": null,
+        "hidden": false
+      },
+      "composer": true,
+      "heading": "PR\nprobe-repo2\n/\ng1c-cl-r1",
+      "title": "probe-repo2 / g1c-cl-r1 - T3 Code (Beta)"
+    },
+    {
+      "label": "pushState-B+0ms",
+      "path": "/bd74c290-b7f0-4a05-99c7-6df315954b43/g1c-cl-r1",
+      "hashHasToken": false,
+      "hidden": "visible",
+      "guard": {
+        "locked": "/bd74c290-b7f0-4a05-99c7-6df315954b43/g1c-cl-r1",
+        "snaps": 1,
+        "drifts": [
+          1796648075480
+        ],
+        "drift": null,
+        "gaveUp": null,
+        "hidden": false,
+        "lastSnapAt": 1796648075534
+      },
+      "composer": true,
+      "heading": "PR\nprobe-repo2\n/\ng1c-cl-r1",
+      "title": "probe-repo2 / g1c-cl-r1 - T3 Code (Beta)"
+    },
+    {
+      "label": "pushState-B+1500ms",
+      "path": "/bd74c290-b7f0-4a05-99c7-6df315954b43/g1c-cl-r1",
+      "hashHasToken": false,
+      "hidden": "visible",
+      "guard": {
+        "locked": "/bd74c290-b7f0-4a05-99c7-6df315954b43/g1c-cl-r1",
+        "snaps": 1,
+        "drifts": [
+          1796648075480
+        ],
+        "drift": null,
+        "gaveUp": null,
+        "hidden": false,
+        "lastSnapAt": 1796648075534
+      },
+      "composer": true,
+      "heading": "PR\nprobe-repo2\n/\ng1c-cl-r1",
+      "title": "probe-repo2 / g1c-cl-r1 - T3 Code (Beta)"
+    },
+    {
+      "label": "link-B+0ms",
+      "path": "/bd74c290-b7f0-4a05-99c7-6df315954b43/g1c-cl-r1",
+      "hashHasToken": false,
+      "hidden": "visible",
+      "guard": {
+        "locked": "/bd74c290-b7f0-4a05-99c7-6df315954b43/g1c-cl-r1",
+        "snaps": 2,
+        "drifts": [
+          1796648075480,
+          1796648077167
+        ],
+        "drift": null,
+        "gaveUp": null,
+        "hidden": false,
+        "lastSnapAt": 1796648077216
+      },
+      "composer": true,
+      "heading": "PR\nprobe-repo2\n/\ng1c-cl-r1",
+      "title": "probe-repo2 / g1c-cl-r1 - T3 Code (Beta)"
+    },
+    {
+      "label": "link-B+1500ms",
+      "path": "/bd74c290-b7f0-4a05-99c7-6df315954b43/g1c-cl-r1",
+      "hashHasToken": false,
+      "hidden": "visible",
+      "guard": {
+        "locked": "/bd74c290-b7f0-4a05-99c7-6df315954b43/g1c-cl-r1",
+        "snaps": 2,
+        "drifts": [
+          1796648075480,
+          1796648077167
+        ],
+        "drift": null,
+        "gaveUp": null,
+        "hidden": false,
+        "lastSnapAt": 1796648077216
+      },
+      "composer": true,
+      "heading": "PR\nprobe-repo2\n/\ng1c-cl-r1",
+      "title": "probe-repo2 / g1c-cl-r1 - T3 Code (Beta)"
+    },
+    {
+      "label": "cmdN+300ms",
+      "path": "/bd74c290-b7f0-4a05-99c7-6df315954b43/g1c-cl-r1",
+      "hashHasToken": false,
+      "hidden": "visible",
+      "guard": {
+        "locked": "/bd74c290-b7f0-4a05-99c7-6df315954b43/g1c-cl-r1",
+        "snaps": 2,
+        "drifts": [
+          1796648075480,
+          1796648077167
+        ],
+        "drift": null,
+        "gaveUp": null,
+        "hidden": false,
+        "lastSnapAt": 1796648077216
+      },
+      "composer": true,
+      "heading": "PR\nprobe-repo2\n/\ng1c-cl-r1",
+      "title": "probe-repo2 / g1c-cl-r1 - T3 Code (Beta)"
+    },
+    {
+      "label": "cmdN+1800ms",
+      "path": "/bd74c290-b7f0-4a05-99c7-6df315954b43/g1c-cl-r1",
+      "hashHasToken": false,
+      "hidden": "visible",
+      "guard": {
+        "locked": "/bd74c290-b7f0-4a05-99c7-6df315954b43/g1c-cl-r1",
+        "snaps": 2,
+        "drifts": [
+          1796648075480,
+          1796648077167
+        ],
+        "drift": null,
+        "gaveUp": null,
+        "hidden": false,
+        "lastSnapAt": 1796648077216
+      },
+      "composer": true,
+      "heading": "PR\nprobe-repo2\n/\ng1c-cl-r1",
+      "title": "probe-repo2 / g1c-cl-r1 - T3 Code (Beta)"
+    },
+    {
+      "label": "root-x4+1600ms",
+      "path": "/draft/becc014e-b5b7-4988-bb29-98d7a61eb636",
+      "hashHasToken": false,
+      "hidden": "hidden",
+      "guard": {
+        "locked": "/bd74c290-b7f0-4a05-99c7-6df315954b43/g1c-cl-r1",
+        "snaps": 4,
+        "drifts": [
+          1796648075480,
+          1796648077167,
+          1796648082687,
+          1796648083125,
+          1796648083188
+        ],
+        "drift": {
+          "path": "/draft/becc014e-b5b7-4988-bb29-98d7a61eb636",
+          "at": 1796648084144
+        },
+        "gaveUp": "bounced",
+        "hidden": true,
+        "lastSnapAt": 1796648083190,
+        "bounces": 2
+      },
+      "composer": true,
+      "heading": "",
+      "title": "T3 Code (Beta)"
+    },
+    {
+      "label": "goBack",
+      "path": "/draft/becc014e-b5b7-4988-bb29-98d7a61eb636",
+      "hashHasToken": false,
+      "hidden": "hidden",
+      "guard": {
+        "locked": "/bd74c290-b7f0-4a05-99c7-6df315954b43/g1c-cl-r1",
+        "snaps": 4,
+        "drifts": [
+          1796648075480,
+          1796648077167,
+          1796648082687,
+          1796648083125,
+          1796648083188
+        ],
+        "drift": {
+          "path": "/draft/becc014e-b5b7-4988-bb29-98d7a61eb636",
+          "at": 1796648084592
+        },
+        "gaveUp": "bounced",
+        "hidden": true,
+        "lastSnapAt": 1796648083190,
+        "bounces": 2
+      },
+      "composer": true,
+      "heading": "",
+      "title": "T3 Code (Beta)"
+    },
+    {
+      "label": "reload",
+      "path": "/draft/becc014e-b5b7-4988-bb29-98d7a61eb636",
+      "hashHasToken": false,
+      "hidden": "hidden",
+      "guard": {
+        "locked": null,
+        "snaps": 0,
+        "drifts": [],
+        "drift": null,
+        "gaveUp": null,
+        "hidden": true
+      },
+      "composer": true,
+      "heading": "",
+      "title": "T3 Code (Beta)"
+    }
+  ],
+  "linkFound": 1,
+  "navigations": [
+    "/bd74c290-b7f0-4a05-99c7-6df315954b43/g1c-cl-r1",
+    "/bd74c290-b7f0-4a05-99c7-6df315954b43/g1c-cl-r1",
+    "/bd74c290-b7f0-4a05-99c7-6df315954b43/g1c-cl-r1",
+    "/bd74c290-b7f0-4a05-99c7-6df315954b43/g1c-cx-r2",
+    "/bd74c290-b7f0-4a05-99c7-6df315954b43/g1c-cl-r1",
+    "/bd74c290-b7f0-4a05-99c7-6df315954b43/g1c-cx-r2",
+    "/bd74c290-b7f0-4a05-99c7-6df315954b43/g1c-cl-r1",
+    "/",
+    "/bd74c290-b7f0-4a05-99c7-6df315954b43/g1c-cl-r1",
+    "/",
+    "/draft/becc014e-b5b7-4988-bb29-98d7a61eb636",
+    "/bd74c290-b7f0-4a05-99c7-6df315954b43/g1c-cl-r1",
+    "/",
+    "/draft/becc014e-b5b7-4988-bb29-98d7a61eb636",
+    "/",
+    "/draft/becc014e-b5b7-4988-bb29-98d7a61eb636",
+    "/draft/becc014e-b5b7-4988-bb29-98d7a61eb636",
+    "/draft/becc014e-b5b7-4988-bb29-98d7a61eb636"
+  ]
+}

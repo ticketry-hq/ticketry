@@ -96,6 +96,7 @@ export function useWorkspaceTabPresentation({
     hasTerminals: terminalIds.length > 0,
     activeTerminalId,
     activeTerminalRunId: activeTerminalId ? runIdForTerminal(activeTerminalId) : null,
+    activeChatRunId: workspace.activeChatRunId ?? null,
     chatRunIds,
     activeDocumentId: activeDocument?.id ?? null,
     hasChangesTab,

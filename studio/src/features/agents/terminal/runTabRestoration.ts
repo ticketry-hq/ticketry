@@ -1,4 +1,9 @@
-import { isWorkItemShellRun, type AgentStatusData, type RunRecord } from "../status";
+import {
+  isChatHostedRun,
+  isWorkItemShellRun,
+  type AgentStatusData,
+  type RunRecord,
+} from "../status";
 import { isTerminalProvider } from "./presentation/providerPresentation";
 import { isScratchBucket } from "./internal/sessionStore";
 
@@ -23,6 +28,8 @@ export function selectWorkspaceTerminalRuns(
   const scratch = isScratchBucket(bucket);
   return Object.values(holding.runs)
     .filter((run) => {
+      // A chat run lives on the chat host; it is never a terminal tab.
+      if (isChatHostedRun(run)) return false;
       // A Work Item's own shell sits beside its agent terminals; a module
       // shell belongs to the terminal panel and never reaches a workspace.
       if (!scratch) {

@@ -1,0 +1,8 @@
+mutation CreateAgentRun($input: AgentRunCreateInput!) {
+  agent_run_create(input: $input) {
+    id
+    agent
+    host
+    status
+  }
+}

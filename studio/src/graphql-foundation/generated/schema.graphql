@@ -523,6 +523,11 @@ type InstantRunTicket {
 	title: String!
 	user_title: String
 	started_at: String!
+	host: String!
+	t3_thread_id: String
+	ended_at: String
+	end_kind: String
+	outside_activity_at: String
 }
 
 input IntegerFilterInput {

@@ -22,6 +22,8 @@ pub enum WorkspaceTabKind {
     Changes,
     Doc,
     Terminal,
+    /// A chat tab, keyed by its `t3_thread` agent run.
+    Chat,
 }
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize)]
@@ -62,7 +64,7 @@ pub fn parse(value: serde_json::Value) -> Result<Vec<WorkspaceTabIdentity>, Comm
                     id: None,
                 }
             }
-            "doc" | "terminal" => {
+            "doc" | "terminal" | "chat" => {
                 let id = object
                     .get("id")
                     .and_then(serde_json::Value::as_str)
@@ -70,17 +72,17 @@ pub fn parse(value: serde_json::Value) -> Result<Vec<WorkspaceTabIdentity>, Comm
                     .filter(|id| !id.is_empty())
                     .ok_or_else(|| malformed(format!("{kind} tabs require a string id.")))?;
                 WorkspaceTabIdentity {
-                    kind: if kind == "doc" {
-                        WorkspaceTabKind::Doc
-                    } else {
-                        WorkspaceTabKind::Terminal
+                    kind: match kind {
+                        "doc" => WorkspaceTabKind::Doc,
+                        "terminal" => WorkspaceTabKind::Terminal,
+                        _ => WorkspaceTabKind::Chat,
                     },
                     id: Some(id.to_owned()),
                 }
             }
             _ => {
                 return Err(malformed(
-                    "A tab kind must be details, changes, doc, or terminal.",
+                    "A tab kind must be details, changes, doc, terminal, or chat.",
                 ))
             }
         };
@@ -158,6 +160,8 @@ async fn validate_ownership(
     let terminal_ids = ids_for(&order, WorkspaceTabKind::Terminal);
     let documents = owners_for_documents(database, &document_ids).await?;
     let terminals = owners_for_terminals(database, &terminal_ids).await?;
+    let chat_ids = ids_for(&order, WorkspaceTabKind::Chat);
+    let chats = owners_for_chats(database, &chat_ids).await?;
     let mut retained = Vec::with_capacity(order.len());
     for identity in order {
         let owner = match (&identity.kind, identity.id.as_deref()) {
@@ -167,6 +171,7 @@ async fn validate_ownership(
             }
             (WorkspaceTabKind::Doc, Some(id)) => documents.get(id),
             (WorkspaceTabKind::Terminal, Some(id)) => terminals.get(id),
+            (WorkspaceTabKind::Chat, Some(id)) => chats.get(id),
             _ => unreachable!("parse constructs valid identities"),
         };
         match owner {
@@ -235,6 +240,30 @@ async fn owners_for_terminals(
         .collect())
 }
 
+/// Owners of the chat runs among `ids`. A run on another host has no chat tab,
+/// so it is left out and its identity is dropped like a missing run's.
+async fn owners_for_chats(
+    database: &impl ConnectionTrait,
+    ids: &[String],
+) -> Result<HashMap<String, String>, CommandError> {
+    if ids.is_empty() {
+        return Ok(HashMap::new());
+    }
+    Ok(agent_run::Entity::find()
+        .select_only()
+        .column(agent_run::Column::Id)
+        .column(agent_run::Column::IssueId)
+        .filter(agent_run::Column::Id.is_in(ids.iter().cloned()))
+        .filter(agent_run::Column::Host.eq(CHAT_HOST))
+        .into_tuple::<(String, String)>()
+        .all(database)
+        .await?
+        .into_iter()
+        .collect())
+}
+
+const CHAT_HOST: &str = "t3_thread";
+
 fn malformed(message: impl Into<String>) -> CommandError {
     CommandError::field("workspace_tab_order", message)
 }
@@ -277,6 +306,21 @@ mod tests {
     }
 
     #[test]
+    fn parses_a_chat_identity_keyed_by_its_run() {
+        assert_eq!(
+            parse(json!([{"kind": "chat", "id": " run-chat "}])).unwrap(),
+            vec![WorkspaceTabIdentity {
+                kind: WorkspaceTabKind::Chat,
+                id: Some("run-chat".to_owned()),
+            }]
+        );
+        assert_eq!(
+            serde_json::to_value(WorkspaceTabKind::Chat).unwrap(),
+            json!("chat")
+        );
+    }
+
+    #[test]
     fn parses_the_idless_changes_identity() {
         assert_eq!(
             parse(json!([{"kind": "changes"}])).unwrap(),
@@ -295,12 +339,44 @@ mod tests {
             json!([{"kind": "details", "id": null}]),
             json!([{"kind": "doc"}]),
             json!([{"kind": "terminal", "id": ""}]),
+            json!([{"kind": "chat"}]),
+            json!([{"kind": "chat", "id": "  "}]),
             json!([{"kind": "other", "id": "x"}]),
             json!([{"kind": "details", "extra": true}]),
             json!([{"kind": "details"}, {"kind": "details"}]),
         ] {
             assert!(parse(value).is_err());
         }
+    }
+
+    #[tokio::test]
+    async fn keeps_only_the_items_own_chat_runs() {
+        use sea_orm::Database;
+        let database = Database::connect("sqlite::memory:").await.unwrap();
+        database
+            .execute_unprepared(
+                "CREATE TABLE agent_runs (id TEXT PRIMARY KEY, issue_id TEXT NOT NULL, host TEXT NOT NULL);\n\
+                 INSERT INTO agent_runs VALUES\n\
+                   ('run-chat', 'item-1', 't3_thread'),\n\
+                   ('run-terminal', 'item-1', 'terminal'),\n\
+                   ('run-foreign', 'item-2', 't3_thread');",
+            )
+            .await
+            .unwrap();
+        let chat = |id: &str| WorkspaceTabIdentity {
+            kind: WorkspaceTabKind::Chat,
+            id: Some(id.to_owned()),
+        };
+        let kept = validate_ownership(
+            &database,
+            "item-1",
+            vec![chat("run-chat"), chat("run-terminal"), chat("run-missing")],
+        )
+        .await
+        .unwrap();
+        assert_eq!(kept, vec![chat("run-chat")]);
+        let foreign = validate_ownership(&database, "item-1", vec![chat("run-foreign")]).await;
+        assert!(matches!(foreign, Err(CommandError::ForeignScope(_))));
     }
 
     #[test]

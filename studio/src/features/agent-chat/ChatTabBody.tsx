@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { studioRuntime } from "../../runtime";
 import { useChatEndpoint, threadForRun, threadUrl } from "./chatEndpoint";
+import { retryChatHost, useChatHostStatus } from "./chatHostStatus";
 import { ChatSkeleton } from "./ChatSkeleton";
 import { ChatStateIcon } from "./ChatStateIcon";
 import {
   chatTabStateView,
   effectiveChatTabState,
+  hostedChatTabState,
+  type ChatTabAction,
   type ChatTabState,
 } from "./chatTabStates";
 import { useChatOverlayOcclusion } from "./useChatOverlayOcclusion";
@@ -36,7 +39,7 @@ function ChatStatePanel({
   state: ChatTabState;
   reason: string | null;
   stateKey: string;
-  onAction: () => void;
+  onAction: (kind: ChatTabAction) => void;
 }) {
   const view = chatTabStateView(state, reason);
   const delayedText = useDelayedText(stateKey, view.delayed);
@@ -66,7 +69,7 @@ function ChatStatePanel({
           {view.action ? (
             <button
               type="button"
-              onClick={onAction}
+              onClick={() => onAction(view.action!.kind)}
               className="border border-pane-border px-3 py-1 text-sm text-text-primary hover:bg-pane-title focus-visible:outline focus-visible:outline-1 focus-visible:outline-focus-accent"
             >
               {view.action.label}
@@ -99,24 +102,39 @@ function BrowserChatLink({ href }: { href: string }) {
 /**
  * The chat tab's body. On desktop the T3 chat page is a native child web view
  * placed over this element; Ticketry draws only the skeleton, state text and
- * recovery buttons. In browser development the body links to the chat.
+ * recovery buttons. In browser development a development chat links to its
+ * thread; a hosted chat needs the desktop app.
+ *
+ * A hosted chat shows the chat host's state first. An ended hosted chat stays
+ * live and readable here; its tab and row carry the end.
  */
 export function ChatTabBody({
   runId,
   selected,
+  hosted = false,
 }: {
   runId: string;
   /** This chat is the selected tab of the active workspace. */
   selected: boolean;
+  /** A run on the chat host, rather than a terminal run's development thread. */
+  hosted?: boolean;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const views = studioRuntime().agentChat?.views;
   const endpoint = useChatEndpoint();
+  const host = useChatHostStatus();
   const threadId = threadForRun(endpoint, runId);
   const { reopen } = useChatViewPlacement({ runId, selected, hostRef, views });
   const overlayOpen = useChatOverlayOcclusion({ hostRef, selected, views });
   const status = useChatViewState(runId);
-  const state = effectiveChatTabState(status.state, overlayOpen);
+  const viewState = effectiveChatTabState(status.state, overlayOpen);
+  const hostedState = hosted ? hostedChatTabState(host, viewState) : null;
+  const state = hostedState?.state ?? viewState;
+  const reason = hostedState?.reason ?? status.reason;
+  const onAction = (kind: ChatTabAction) => {
+    if (kind === "retry-host") void retryChatHost();
+    else reopen();
+  };
   return (
     <div
       ref={hostRef}
@@ -125,15 +143,22 @@ export function ChatTabBody({
       className="absolute inset-0"
     >
       {!views ? (
-        endpoint && threadId ? (
+        hosted ? (
+          <ChatStatePanel
+            state="browser-hosted"
+            reason={null}
+            stateKey="browser-hosted"
+            onAction={onAction}
+          />
+        ) : endpoint && threadId ? (
           <BrowserChatLink href={threadUrl(endpoint, threadId)} />
         ) : null
       ) : state === "live" ? null : (
         <ChatStatePanel
           state={state}
-          reason={status.reason}
+          reason={reason}
           stateKey={`${status.selection}:${state}`}
-          onAction={reopen}
+          onAction={onAction}
         />
       )}
     </div>

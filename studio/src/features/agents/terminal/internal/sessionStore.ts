@@ -13,6 +13,7 @@ import { useClientStore as useWorkspaceTabsStore } from "../../../../state/clien
 import { readVersionedItem } from "../../../../shared/storage/versioned";
 import { readAgentRun } from "../../status/apolloHolding";
 import { isWorkItemShellRun } from "../../status/runScopes";
+import { assertTerminalHostedRun } from "./attachRunHost";
 import type { RunRecord } from "../../status";
 import { rekeyTerminalFocus } from "./terminalRegistry";
 import { isTerminalProvider } from "../presentation/providerPresentation";
@@ -670,6 +671,7 @@ export const useTerminalStore = createApolloStore<TerminalStoreState>("terminal-
     if (!run) {
       throw new Error(`run projection missing for terminal ${agentRunId}`);
     }
+    assertTerminalHostedRun(run);
     const workItemShell = isWorkItemShellRun(run);
     if (!isTerminalProvider(run.agent) && !workItemShell) {
       // Refused rather than papered over with a substitute provider: an agent

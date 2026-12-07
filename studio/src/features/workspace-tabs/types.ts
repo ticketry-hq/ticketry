@@ -3,7 +3,7 @@ export type WorkspaceTabIdentity =
   | { kind: "changes" }
   | { kind: "doc"; id: string }
   | { kind: "terminal"; id: string }
-  /** Presentation-only chat tab keyed by agent run; never persisted. */
+  /** Chat tab keyed by agent run; the server keeps only the item's own chat runs. */
   | { kind: "chat"; id: string };
 
 export interface WorkspaceTabOrder {
@@ -17,7 +17,7 @@ function parseIdentity(value: unknown): WorkspaceTabIdentity | null {
     return candidate.id === undefined ? { kind: "details" } : null;
   }
   if (
-    (candidate.kind === "doc" || candidate.kind === "terminal") &&
+    (candidate.kind === "doc" || candidate.kind === "terminal" || candidate.kind === "chat") &&
     typeof candidate.id === "string" &&
     candidate.id.length > 0
   ) {
@@ -27,15 +27,13 @@ function parseIdentity(value: unknown): WorkspaceTabIdentity | null {
 }
 
 /**
- * Identities that are never saved: the retired task-local Changes tab and the
- * chat tab. One leaked into the stored order is dropped rather than wiping the
- * whole order.
+ * The identity that is never saved: the retired task-local Changes tab. One
+ * leaked into the stored order is dropped rather than wiping the whole order.
  */
 function isPresentationOnlyIdentity(value: unknown): boolean {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const kind = (value as Record<string, unknown>).kind;
-  if (kind === "changes") return !("id" in value);
-  return kind === "chat";
+  return kind === "changes" && !("id" in value);
 }
 
 /** Narrow the generated JSON scalar to the server's validated identity list. */
@@ -61,7 +59,5 @@ export function workspaceTabOrderFromJson(value: unknown): WorkspaceTabOrder {
 export function workspaceTabOrderForPersistence(
   order: readonly WorkspaceTabIdentity[],
 ): WorkspaceTabIdentity[] {
-  return order.filter(
-    (identity) => identity.kind !== "changes" && identity.kind !== "chat",
-  );
+  return order.filter((identity) => identity.kind !== "changes");
 }

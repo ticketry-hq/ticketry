@@ -1,5 +1,10 @@
 import { useTerminalStore } from "../../../../../features/agents/terminal/appNavigation";
-import { scratchBucketId } from "../../../../../features/agents/terminal";
+import {
+  acknowledgeChatOutsideActivity,
+  instantRunTicketFor,
+  scratchBucketId,
+} from "../../../../../features/agents/terminal";
+import { CHAT_RUN_HOST } from "../../../../../features/agents/status";
 import { TEMP_TASK_ID, type TabKind } from "../../../../../features/agents/types";
 import { useClientStore } from "../../../../../state/clientStore";
 import { rememberStudioWorkspaceTarget } from "../../../../../features/workspace-state/studioWorkspaceTarget";
@@ -7,11 +12,47 @@ import { rememberStudioWorkspaceTarget } from "../../../../../features/workspace
 const INSTANT_ROW_PREFIX = "__instant_run__:";
 
 /**
- * A run's terminal and chat tabs both present the run: the chat tab keeps the
- * run's terminal session selected underneath it, so the row still follows.
+ * A run's terminal and chat tabs both present the run: a development chat tab
+ * keeps the run's terminal session selected underneath it, so the row still
+ * follows.
  */
 function presentsRun(active: TabKind | undefined): boolean {
   return active === "terminal" || active === "chat";
+}
+
+/**
+ * The Conversation a scratch workspace's selected chat presents: a hosted chat
+ * (no terminal session at all) or a development chat on an Instant run's
+ * session. Read from the chat's own run, so it holds while a restored
+ * development chat's terminal is still reattaching.
+ */
+function chatConversationRunId(
+  active: TabKind | undefined,
+  activeChatRunId: string | null | undefined,
+  terminal: {
+    sessions: Readonly<Record<string, { isInstant?: boolean } | undefined>>;
+    sessionByRun: Readonly<Record<string, string>>;
+  },
+): string | null {
+  if (active !== "chat" || !activeChatRunId) return null;
+  const sessionId = terminal.sessionByRun[activeChatRunId];
+  if (sessionId === undefined) return activeChatRunId;
+  return terminal.sessions[sessionId]?.isInstant ? activeChatRunId : null;
+}
+
+/**
+ * Opens a hosted chat row: its chat tab, with no terminal to attach. Opening
+ * the chat is how a person sees outside activity, so it clears the mark.
+ */
+function selectHostedChat(bucket: string, runId: string, outsideActivityAt: string | null): void {
+  const ui = useClientStore.getState();
+  ui.selectChatRun(bucket, runId);
+  rememberStudioWorkspaceTarget(bucket, { kind: "chat", agentRunId: runId });
+  if (outsideActivityAt) {
+    void acknowledgeChatOutsideActivity(runId).catch((error: unknown) => {
+      console.warn("[conversations] outside activity not acknowledged", error);
+    });
+  }
 }
 
 export function instantRunPlanningRowId(runId: string): string {
@@ -44,6 +85,11 @@ export function selectPlanningRowId(
 
   if (!moduleId) return;
   ui.selectTask(TEMP_TASK_ID);
+  const ticket = instantRunTicketFor(runId);
+  if (ticket?.host === CHAT_RUN_HOST) {
+    selectHostedChat(scratchBucketId(moduleId), runId, ticket.outsideActivityAt);
+    return;
+  }
   const terminal = useTerminalStore.getState();
   let sessionId = terminal.sessionByRun[runId] ?? null;
   if (!sessionId) {
@@ -71,7 +117,12 @@ export function currentPlanningRowId(): string | null {
   if (selectedTaskId !== TEMP_TASK_ID || !moduleId) return selectedTaskId;
 
   const bucket = scratchBucketId(moduleId);
-  if (!presentsRun(ui.workspaces[bucket]?.active)) return TEMP_TASK_ID;
+  const view = ui.workspaces[bucket];
+  if (!presentsRun(view?.active)) return TEMP_TASK_ID;
+  const chat = chatConversationRunId(
+    view?.active, view?.activeChatRunId, useTerminalStore.getState(),
+  );
+  if (chat) return instantRunPlanningRowId(chat);
   const sessionId = ui.activeByTask[bucket];
   const session = sessionId
     ? useTerminalStore.getState().sessions[sessionId]
@@ -91,7 +142,12 @@ export function useSelectedPlanningRowId(): string | null {
   const activeSessionId = useClientStore((state) =>
     bucket ? state.activeByTask[bucket] ?? null : null
   );
+  const activeChatRunId = useClientStore((state) =>
+    bucket ? state.workspaces[bucket]?.activeChatRunId ?? null : null
+  );
   const activeInstantRunId = useTerminalStore((state) => {
+    const chat = chatConversationRunId(activeKind, activeChatRunId, state);
+    if (chat) return chat;
     const session = activeSessionId
       ? state.sessions[activeSessionId]
       : null;
@@ -119,12 +175,14 @@ export function useSelectedInstantRunId(): string | null {
   const activeSessionId = useClientStore((state) =>
     bucket ? state.activeByTask[bucket] ?? null : null
   );
+  const activeChatRunId = useClientStore((state) =>
+    bucket ? state.workspaces[bucket]?.activeChatRunId ?? null : null
+  );
   return useTerminalStore((state) => {
-    if (
-      selectedTaskId !== TEMP_TASK_ID ||
-      !presentsRun(activeKind) ||
-      !activeSessionId
-    ) {
+    if (selectedTaskId !== TEMP_TASK_ID || !presentsRun(activeKind)) return null;
+    const chat = chatConversationRunId(activeKind, activeChatRunId, state);
+    if (chat) return chat;
+    if (!activeSessionId) {
       return null;
     }
     const session = state.sessions[activeSessionId];

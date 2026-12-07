@@ -1,5 +1,6 @@
 import type { AgentChatRuntime } from "./contract";
 import { parseAgentChatEndpoint } from "./agentChatEndpoint";
+import { CHAT_HOST_OFF } from "./chatHostStatusPayload";
 
 const AGENT_CHAT_DEV_PATH = "/agent-chat-dev";
 
@@ -10,7 +11,7 @@ const AGENT_CHAT_DEV_PATH = "/agent-chat-dev";
  */
 export function browserAgentChat(graphQlApi: string): AgentChatRuntime {
   const url = `${graphQlApi.replace(/\/graphql\/?$/, "")}${AGENT_CHAT_DEV_PATH}`;
-  return Object.freeze({
+  const runtime: AgentChatRuntime = {
     endpoint: async () => {
       const response = await fetch(url, { cache: "no-store" });
       if (response.status === 404) return null;
@@ -19,5 +20,12 @@ export function browserAgentChat(graphQlApi: string): AgentChatRuntime {
       }
       return parseAgentChatEndpoint(await response.json());
     },
-  });
+    // Hosted chats open in the desktop app; the browser never runs a host.
+    subscribeHostStatus: async (listener) => {
+      listener(CHAT_HOST_OFF);
+      return () => {};
+    },
+    restartHost: async () => false,
+  };
+  return Object.freeze(runtime);
 }

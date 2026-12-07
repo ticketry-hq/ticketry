@@ -27,7 +27,33 @@ function sameTarget(left: StudioWorkspaceTarget | null, right: StudioWorkspaceTa
   if (left?.kind !== right.kind) return false;
   if (left.kind === "doc" && right.kind === "doc") return left.relPath === right.relPath;
   if (left.kind === "terminal" && right.kind === "terminal") return left.agentRunId === right.agentRunId;
+  if (left.kind === "chat" && right.kind === "chat") return left.agentRunId === right.agentRunId;
   return true;
+}
+
+/**
+ * The target an explicit run entry stands for. A chat run is selected as its
+ * chat before the workspace renders (the Conversations row or a restored chat
+ * target), and has no terminal to land on.
+ */
+function explicitRunTarget(bucket: string, runId: string): StudioWorkspaceTarget {
+  const workspace = useClientStore.getState().workspaces[bucket];
+  return workspace?.active === "chat" && workspace.activeChatRunId === runId
+    ? { kind: "chat", agentRunId: runId }
+    : { kind: "terminal", agentRunId: runId };
+}
+
+/**
+ * Restores a chat target as itself. A chat needs no session projection: the
+ * workspace shows its tab once the chat's row is listed and falls back to
+ * Details while it is not. A run that also has a terminal keeps that session
+ * selected underneath, as the chat tab beside it does.
+ */
+function restoreChatTarget(bucket: string, runId: string): void {
+  const workspace = useClientStore.getState();
+  const sessionId = useTerminalStore.getState().sessionByRun[runId];
+  if (sessionId) useWorkspaceTabsStore.getState().tabSelected(bucket, sessionId);
+  workspace.selectChatRun(bucket, runId);
 }
 
 export function useStudioWorkspaceRestoration({
@@ -117,11 +143,15 @@ export function useStudioWorkspaceRestoration({
     // Identity-only conversation entry owns selection just like a remembered
     // target. Resolve it through the same Apollo seam after session projection.
     const target: StudioWorkspaceTarget | null = explicitTerminalRunId
-      ? { kind: "terminal", agentRunId: explicitTerminalRunId }
+      ? explicitRunTarget(bucket, explicitTerminalRunId)
       : readStudioWorkspaceTarget(bucket);
     if (!target) return cancelRestoration;
     if (explicitTerminalRunId) rememberStudioWorkspaceTarget(bucket, target);
     // Keep Details visible while durable targets hydrate.
+    if (target.kind === "chat") {
+      restoreChatTarget(bucket, target.agentRunId);
+      return cancelRestoration;
+    }
     restoreRequestRef.current = { bucket, generation, target };
     setActive(bucket, "details");
     if (target.kind === "details" || target.kind === "changes") {

@@ -454,7 +454,125 @@ async fn launch_material_stays_out_of_the_public_contract() {
     assert!(!ticket_output.contains("required_skills"));
 }
 
+async fn tickets(endpoint: &GraphQlEndpoint, module: &str) -> serde_json::Value {
+    let request = serde_json::json!({
+        "query": "query Tickets($project: String!, $module: String!) { tickets: instant_run_tickets(project_id: $project, module_id: $module) { agent_run_id host t3_thread_id ended_at end_kind outside_activity_at } }",
+        "variables": { "project": PROJECT_ID, "module": module }
+    });
+    let response: serde_json::Value =
+        serde_json::from_str(&endpoint.execute_json(&request.to_string()).await).unwrap();
+    assert_eq!(response["errors"], serde_json::Value::Null);
+    response["data"]["tickets"].clone()
+}
+
+/// Inserts one Instant run with its launch material in `module`.
+async fn insert_instant_run(
+    database: &DatabaseConnection,
+    module: &str,
+    id: &str,
+    host: &str,
+    status: &str,
+    ended_at: Option<&str>,
+    created_at: &str,
+) {
+    let project = PROJECT_ID.replace('-', "");
+    let ended = ended_at.map_or("NULL".to_owned(), |value| format!("'{value}'"));
+    let thread = if host == "t3_thread" {
+        format!("'thread-{id}'")
+    } else {
+        "NULL".to_owned()
+    };
+    database
+        .execute_unprepared(&format!(
+            "INSERT INTO agent_runs (id, issue_id, agent, status, started_at, ended_at, scope, host, t3_thread_id) VALUES\n\
+               ('{id}', 'scratch', 'codex', '{status}', '{created_at}', {ended}, 'instant', '{host}', {thread});\n\
+             INSERT INTO terminal_launch_material (\n\
+               effect_id, agent_run_id, schema_version, request_id, issue_id, project_id, module_id,\n\
+               task_id, provider, scope, prompt, required_skills, working_directory_identity,\n\
+               initial_columns, initial_rows, created_at, host) VALUES\n\
+               ('effect-{id}', '{id}', 1, 'request-{id}', 'scratch', '{project}', '{module}', 'scratch', 'codex', 'instant', 'User''s request:\n  Chat', '[]', '/private/repo', 80, 24, '{created_at}', '{host}');"
+        ))
+        .await
+        .unwrap();
+}
+
+async fn schema_with(database: DatabaseConnection) -> GraphQlEndpoint {
+    let foundation = Database::connect("sqlite::memory:").await.unwrap();
+    let schema = ticketry_graphql_schema::foundation_schema(
+        foundation,
+        Some(database),
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
+    )
+    .unwrap();
+    GraphQlEndpoint::new(schema)
+}
+
 #[tokio::test]
-async fn instant_ticket_projection_is_bounded() {
+async fn instant_ticket_projection_bounds_live_and_ended_separately() {
     assert_eq!(ticketry_terminal::INSTANT_RUN_TICKET_LIMIT, 100);
+    let database = database().await;
+    let module = "dddddddddddddddddddddddddddddddd";
+    for index in 0..100 {
+        let created = format!("2026-09-01T10:{:02}:{:02}Z", index / 60, index % 60);
+        insert_instant_run(&database, module, &format!("live-{index:03}"), "terminal", "running", None, &created).await;
+    }
+    for index in 0..30 {
+        let created = format!("2026-09-01T08:00:{index:02}Z");
+        let ended = format!("2026-09-01T09:00:{index:02}Z");
+        insert_instant_run(&database, module, &format!("ended-{index:03}"), "t3_thread", "terminated", Some(&ended), &created).await;
+    }
+    let endpoint = schema_with(database).await;
+
+    let rows = tickets(&endpoint, module).await;
+    let rows = rows.as_array().unwrap();
+    assert_eq!(rows.len(), 120);
+    assert!(rows[..100].iter().all(|row| row["ended_at"].is_null()));
+    assert_eq!(rows[0]["agent_run_id"], "live-099");
+    let ended: Vec<_> = rows[100..]
+        .iter()
+        .map(|row| row["agent_run_id"].as_str().unwrap().to_owned())
+        .collect();
+    // Most recently ended first; the ten oldest ended chats fall off.
+    let expected: Vec<_> = (10..30).rev().map(|index| format!("ended-{index:03}")).collect();
+    assert_eq!(ended, expected);
+}
+
+#[tokio::test]
+async fn ended_chats_carry_their_end_kind_and_ended_terminals_stay_out() {
+    let database = database().await;
+    let module = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
+    insert_instant_run(&database, module, "chat-live", "t3_thread", "running", None, "2026-09-01T10:00:00Z").await;
+    insert_instant_run(&database, module, "chat-ended", "t3_thread", "terminated", Some("2026-09-01T09:30:00Z"), "2026-09-01T09:00:00Z").await;
+    insert_instant_run(&database, module, "chat-deleted", "t3_thread", "lost", Some("2026-09-01T09:20:00Z"), "2026-09-01T08:50:00Z").await;
+    insert_instant_run(&database, module, "terminal-ended", "terminal", "exited", Some("2026-09-01T09:40:00Z"), "2026-09-01T08:40:00Z").await;
+    database
+        .execute_unprepared("UPDATE agent_runs SET t3_outside_activity_at = '2026-09-01T09:45:00Z' WHERE id = 'chat-ended'")
+        .await
+        .unwrap();
+    let endpoint = schema_with(database).await;
+
+    assert_eq!(
+        tickets(&endpoint, module).await,
+        serde_json::json!([
+            {
+                "agent_run_id": "chat-live", "host": "t3_thread", "t3_thread_id": "thread-chat-live",
+                "ended_at": null, "end_kind": null, "outside_activity_at": null
+            },
+            {
+                "agent_run_id": "chat-ended", "host": "t3_thread", "t3_thread_id": "thread-chat-ended",
+                "ended_at": "2026-09-01T09:30:00Z", "end_kind": "terminated",
+                "outside_activity_at": "2026-09-01T09:45:00Z"
+            },
+            {
+                "agent_run_id": "chat-deleted", "host": "t3_thread", "t3_thread_id": "thread-chat-deleted",
+                "ended_at": "2026-09-01T09:20:00Z", "end_kind": "lost", "outside_activity_at": null
+            }
+        ])
+    );
 }

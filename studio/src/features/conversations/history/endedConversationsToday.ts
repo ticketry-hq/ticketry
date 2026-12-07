@@ -5,12 +5,15 @@
 // terminated, so the module WorkItem restoration read — which keeps only runs
 // with a live tmux session to reattach — drops it. It stays resumable through
 // the provider, and the public resumable-session read is the authority for
-// that. Both reads are Apollo holdings; this only counts their union by run id.
+// that. An ended chat has no terminal at all; its ticket row carries its end.
+// All three reads are Apollo holdings; this only counts their union by run id.
 import { useMemo } from "react";
 
 import {
+  useInstantRunTickets,
   useModuleScratchEndedRuns,
   useResumableTerminalSessions,
+  type InstantRunTicket,
 } from "../../agents/terminal";
 
 const ENDED_CONVERSATION_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -21,8 +24,19 @@ interface EndedConversation {
   readonly endedAt: string | null | undefined;
 }
 
+/** An ended chat's ticket row as an ended Conversation. */
+export function endedChatConversations(
+  tickets: readonly InstantRunTicket[],
+): EndedConversation[] {
+  return tickets.flatMap((ticket) =>
+    ticket.host === "t3_thread" && ticket.endedAt
+      ? [{ agent_run_id: ticket.agentRunId, scope: "instant", endedAt: ticket.endedAt }]
+      : [],
+  );
+}
+
 /** Distinct instant runs that ended at or after `since`. */
-function countEndedConversationsSince(
+export function countEndedConversationsSince(
   conversations: readonly EndedConversation[],
   since: number,
 ): number {
@@ -41,11 +55,13 @@ export function useEndedConversationsToday(
 ): number {
   const reattachable = useModuleScratchEndedRuns(moduleId);
   const resumable = useResumableTerminalSessions(null, projectId, moduleId);
+  const tickets = useInstantRunTickets(projectId, moduleId);
   return useMemo(() => countEndedConversationsSince(
     [
       ...reattachable.map((run) => ({ ...run, endedAt: run.updated_at })),
       ...resumable.map((session) => ({ ...session, endedAt: session.ended_at })),
+      ...endedChatConversations(tickets),
     ],
     Date.now() - ENDED_CONVERSATION_WINDOW_MS,
-  ), [reattachable, resumable]);
+  ), [reattachable, resumable, tickets]);
 }

@@ -9,7 +9,7 @@ import {
   workspaceTabOrderFromJson,
 } from "../features/workspace-tabs/types";
 
-const WORKSPACE_TARGETS_KEY = "studio.activeWorkspaceByBucket:v1";
+const WORKSPACE_TARGETS_KEY = "studio.activeWorkspaceByBucket:v2";
 
 describe("overhaul acceptance, legacy Changes workspace compatibility", () => {
   beforeEach(() => localStorage.clear());

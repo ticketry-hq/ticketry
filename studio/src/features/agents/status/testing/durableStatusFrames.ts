@@ -99,5 +99,7 @@ export function statusRunHolding(run: RunRecord): RunHoldingPayload {
     provider_session_id: run.provider_session_id ?? null,
     output_sequence: run.output_sequence ?? 0,
     last_output_at: run.last_output_at ?? null,
+    host: run.host ?? "terminal",
+    outside_activity_at: run.outside_activity_at ?? null,
   };
 }

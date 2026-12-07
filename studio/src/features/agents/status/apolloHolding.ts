@@ -1,4 +1,5 @@
 import { gql } from "@apollo/client";
+import { cachedRunHost, recordRunHost } from "./holdingRunHost";
 
 import { studioApolloClient } from "../../../shared/apollo/client";
 import { stageSkillObservationGeneration } from "../../../shared/apollo/agentRunStageSkillGuardLink";
@@ -83,6 +84,8 @@ const AgentRunStatusFragment = gql`
     exitCode
     outputSequence @client
     lastOutputAt @client
+    host
+    outsideActivityAt @client
   }
 `;
 
@@ -107,6 +110,8 @@ interface CachedRun {
   exitCode: number | null;
   outputSequence: number;
   lastOutputAt: string | null;
+  host: string;
+  outsideActivityAt: string | null;
 }
 
 interface CachedAttempt {
@@ -172,6 +177,7 @@ function cacheRun(run: RunRecord, observeStageSkills = true): CachedRun {
     exitCode: run.exit_code ?? null,
     outputSequence: run.output_sequence ?? 0,
     lastOutputAt: run.last_output_at ?? null,
+    ...cachedRunHost(run),
   };
 }
 
@@ -195,6 +201,7 @@ function runRecord(run: CachedRun): RunRecord {
     exit_code: run.exitCode,
     output_sequence: run.outputSequence,
     last_output_at: run.lastOutputAt,
+    ...recordRunHost(run),
   };
 }
 

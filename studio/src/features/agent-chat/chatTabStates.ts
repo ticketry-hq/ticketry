@@ -1,18 +1,27 @@
-import type { AgentChatViewState } from "../../runtime";
+import type { AgentChatViewState, ChatHostStatus } from "../../runtime";
 
 /**
- * Every state a chat tab body can show. The host reports the first nine; the
+ * Every state a chat tab body can show. The view reports the first nine; the
  * page derives `covered` (a Ticketry overlay is open while the chat is
  * selected), `browser-development` (no second web view) and `select-failed`
- * (the select command itself was refused).
+ * (the select command itself was refused). A hosted chat also shows the chat
+ * host's own state ahead of the view's: `host-*`, `version-mismatch` and
+ * `browser-hosted` (hosted chats need the desktop app).
  */
 export type ChatTabState =
   | AgentChatViewState
   | "covered"
   | "browser-development"
-  | "select-failed";
+  | "select-failed"
+  | "host-off"
+  | "host-checking"
+  | "host-starting"
+  | "host-failed"
+  | "version-mismatch"
+  | "browser-hosted";
 
-export type ChatTabAction = "retry" | "back-to-chat";
+/** `retry` reopens the view; `retry-host` asks the chat host to come up again. */
+export type ChatTabAction = "retry" | "retry-host" | "back-to-chat";
 
 export interface ChatTabStateView {
   /** Draw the chat-shaped skeleton (the live page is never drawn by Ticketry). */
@@ -29,8 +38,12 @@ export interface ChatTabStateView {
 }
 
 const RETRY = { kind: "retry", label: "Retry" } as const;
+const RETRY_HOST = { kind: "retry-host", label: "Retry" } as const;
 
-const VIEWS: Record<Exclude<ChatTabState, "select-failed">, ChatTabStateView> = {
+/** States whose text carries a detail (a refusal reason, or found and expected versions). */
+type DetailedState = "select-failed" | "host-failed" | "version-mismatch";
+
+const VIEWS: Record<Exclude<ChatTabState, DetailedState>, ChatTabStateView> = {
   loading: {
     skeleton: true, message: null, delayed: null,
     announcement: "Loading this chat", icon: null, action: null,
@@ -78,29 +91,102 @@ const VIEWS: Record<Exclude<ChatTabState, "select-failed">, ChatTabStateView> = 
     skeleton: false, message: "Chat opens in the browser", delayed: null,
     announcement: null, icon: null, action: null,
   },
+  "host-off": {
+    skeleton: false,
+    message: "Chat host is not running. Set TICKETRY_T3_EXECUTABLE to a T3 build and restart Ticketry.",
+    delayed: null, announcement: null, icon: "error", action: null,
+  },
+  "host-checking": {
+    skeleton: false, message: "Checking the chat host…", delayed: null,
+    announcement: null, icon: null, action: RETRY_HOST,
+  },
+  "host-starting": {
+    skeleton: true, message: null,
+    delayed: { afterMs: 1000, text: "Starting the chat host…" },
+    announcement: "Starting the chat host", icon: null, action: null,
+  },
+  "browser-hosted": {
+    skeleton: false, message: "Hosted chats open in the desktop app.", delayed: null,
+    announcement: null, icon: null, action: null,
+  },
 };
 
 export const CHAT_TAB_STATES = [
-  ...(Object.keys(VIEWS) as Exclude<ChatTabState, "select-failed">[]),
+  ...(Object.keys(VIEWS) as Exclude<ChatTabState, DetailedState>[]),
   "select-failed",
+  "host-failed",
+  "version-mismatch",
 ] as const satisfies readonly ChatTabState[];
 
-/** The Phase 1 state table as data: what the tab body draws for a state. */
+/** The state table as data: what the tab body draws for a state. */
 export function chatTabStateView(
   state: ChatTabState,
   reason?: string | null,
 ): ChatTabStateView {
+  const detail = reason?.trim() || null;
   if (state === "select-failed") {
     return {
       skeleton: false,
-      message: `Could not open this chat: ${reason?.trim() || "unknown error"}`,
+      message: `Could not open this chat: ${detail ?? "unknown error"}`,
       delayed: null,
       announcement: null,
       icon: "error",
       action: RETRY,
     };
   }
+  if (state === "host-failed") {
+    return {
+      skeleton: false,
+      message: `Chat host stopped: ${detail ?? "unknown error"}`,
+      delayed: null,
+      announcement: null,
+      icon: "error",
+      action: RETRY_HOST,
+    };
+  }
+  if (state === "version-mismatch") {
+    return {
+      skeleton: false,
+      message: `Chat host version does not match${detail ? `: ${detail}` : ""}. Install the expected T3 build and restart Ticketry.`,
+      delayed: null,
+      announcement: null,
+      icon: "error",
+      action: null,
+    };
+  }
   return VIEWS[state];
+}
+
+/**
+ * A hosted chat's state: the chat host's own state comes first (version
+ * mismatch, failed, off, unreachable, then starting or not yet known), and
+ * only a ready host lets the view's state through.
+ */
+export function hostedChatTabState(
+  host: ChatHostStatus,
+  viewState: ChatTabState,
+): { state: ChatTabState; reason: string | null } {
+  switch (host.state) {
+    case "versionMismatch":
+      return {
+        state: "version-mismatch",
+        reason: host.found && host.expected
+          ? `found ${host.found}, expected ${host.expected}`
+          : null,
+      };
+    case "failed":
+      return { state: "host-failed", reason: host.reason };
+    case "off":
+      return { state: "host-off", reason: null };
+    case "unreachable":
+      return { state: "host-unreachable", reason: null };
+    case "starting":
+      return { state: "host-starting", reason: null };
+    case "unknown":
+      return { state: "host-checking", reason: null };
+    case "ready":
+      return { state: viewState, reason: null };
+  }
 }
 
 /**

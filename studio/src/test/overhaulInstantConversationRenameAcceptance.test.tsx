@@ -88,6 +88,11 @@ describe("overhaul acceptance — instant conversation rename", () => {
               title: savedTitle,
               user_title: userTitle,
               started_at: "2026-08-30T11:00:00Z",
+              host: "terminal",
+              t3_thread_id: null,
+              ended_at: null,
+              end_kind: null,
+              outside_activity_at: null,
             },
             {
               __typename: "InstantRunTicket",
@@ -95,6 +100,11 @@ describe("overhaul acceptance — instant conversation rename", () => {
               title: OTHER_TITLE,
               user_title: null,
               started_at: "2026-08-30T10:00:00Z",
+              host: "terminal",
+              t3_thread_id: null,
+              ended_at: null,
+              end_kind: null,
+              outside_activity_at: null,
             },
           ],
         };

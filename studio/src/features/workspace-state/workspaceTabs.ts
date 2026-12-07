@@ -14,6 +14,7 @@ export function workspaceTabActions(set: SetWorkspaceState, get: GetWorkspaceSta
   | "ensureWorkspace"
   | "invalidateWorkspaceIntent"
   | "setActive"
+  | "selectChatRun"
   | "setActiveDoc"
   | "openDoc"
   | "closeDoc"
@@ -48,6 +49,15 @@ export function workspaceTabActions(set: SetWorkspaceState, get: GetWorkspaceSta
       set((state) => {
         const current = state.workspaces[bucket] ?? DEFAULT_WORKSPACE;
         return { workspaces: { ...state.workspaces, [bucket]: { ...current, active } } };
+      });
+    },
+
+    selectChatRun(bucket, runId) {
+      set((state) => {
+        const current = state.workspaces[bucket] ?? DEFAULT_WORKSPACE;
+        return { workspaces: { ...state.workspaces, [bucket]: {
+          ...current, active: "chat", activeChatRunId: runId,
+        } } };
       });
     },
 

@@ -7,5 +7,10 @@ query InstantRunTickets($projectId: String!, $moduleId: String!) {
     title
     user_title
     started_at
+    host
+    t3_thread_id
+    ended_at
+    end_kind
+    outside_activity_at
   }
 }

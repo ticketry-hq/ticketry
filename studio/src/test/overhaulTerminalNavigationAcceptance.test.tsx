@@ -354,7 +354,7 @@ describe("overhaul acceptance — terminals", () => {
       },
     });
     // The first ticket was last left on Details; the second shows its terminal.
-    localStorage.setItem("studio.activeWorkspaceByBucket:v1", JSON.stringify({
+    localStorage.setItem("studio.activeWorkspaceByBucket:v2", JSON.stringify({
       "story-1": { kind: "details" },
       "story-2": { kind: "terminal", agentRunId: "run-second" },
     }));

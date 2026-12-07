@@ -16,7 +16,9 @@ export function activeWorkspaceChat(): { bucket: string; runId: string } | null 
     taskId === TEMP_TASK_ID ? null : taskId,
     ui.selectedModuleId,
   );
-  if (ui.workspaces[bucket]?.active !== "chat") return null;
+  const workspace = ui.workspaces[bucket];
+  if (workspace?.active !== "chat") return null;
+  if (workspace.activeChatRunId) return { bucket, runId: workspace.activeChatRunId };
   const sessionId = ui.activeByTask[bucket];
   const runId = sessionId
     ? useTerminalStore.getState().sessions[sessionId]?.agentRunId
@@ -26,11 +28,11 @@ export function activeWorkspaceChat(): { bucket: string; runId: string } | null 
 
 /**
  * Closes the selected chat tab: Command-W from the page, or from inside the
- * chat view when `expectedRunId` names the chat that reported it.
+ * chat view when `expectedRunId` names the chat that reported it. A hosted
+ * chat is its Conversation's only tab and does not close.
  */
 export function closeActiveWorkspaceChat(expectedRunId?: string): boolean {
   const chat = activeWorkspaceChat();
   if (!chat || (expectedRunId && chat.runId !== expectedRunId)) return false;
-  closeChatTab(chat.bucket, chat.runId);
-  return true;
+  return closeChatTab(chat.bucket, chat.runId);
 }

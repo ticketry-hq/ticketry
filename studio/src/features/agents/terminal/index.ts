@@ -105,7 +105,22 @@ export {
   ackTerminal,
 } from "./internal/actions";
 export { launchInstantConversation } from "./instantConversationLaunch";
-export { useInstantRunTickets } from "./instantRunTickets";
+export {
+  instantRunTicketFor,
+  useInstantRunTickets,
+  type InstantRunTicket,
+} from "./instantRunTickets";
+export {
+  launchChatConversation,
+  resolveRunHost,
+  type ChatLaunchRefusal,
+  type ChatLaunchResult,
+  type RunHost,
+} from "./chatConversationLaunch";
+export {
+  acknowledgeChatOutsideActivity,
+  endChatConversation,
+} from "./internal/chatConversationTransport";
 export { useInstantRunTicketTitle } from "./instantRunTicketTitle";
 export { UpdateInstantConversationTitleDocument } from "./generated/updateInstantConversationTitle.documents";
 

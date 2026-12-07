@@ -273,6 +273,8 @@ describe("overhaul acceptance — terminals", () => {
           attention_reason: null,
           output_sequence: 1,
           last_output_at: updatedAt,
+          host: "terminal",
+          outside_activity_at: null,
         }],
         automation_attempts: [],
       });

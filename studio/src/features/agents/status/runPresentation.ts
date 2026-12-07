@@ -1,4 +1,5 @@
 import type { RunRecord, RunPresentationState } from "./types";
+import { CHAT_RUN_HOST } from "./holdingRunHost";
 
 /**
  * The one projection from a run's persisted facts to what Studio renders.
@@ -66,6 +67,9 @@ export function isAwaitingUser(state: string): boolean {
  * what is actually rendered.
  */
 export function stallDeadlineAt(run: RunRecord): number | null {
+  // A chat run has no terminal output to go quiet; its status comes from the
+  // chat host's turns, so the inactivity overlay never applies.
+  if (run.host === CHAT_RUN_HOST) return null;
   if (isTerminalOutcome(run.state) || isAwaitingUser(run.state)) return null;
   if (!run.last_output_at) return null;
   const observed = parseServerTimestamp(run.last_output_at);

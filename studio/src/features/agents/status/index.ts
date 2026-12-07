@@ -71,3 +71,8 @@ export type {
   RunPresentationState,
   RunRecord,
 } from "./types";
+export {
+  CHAT_RUN_HOST,
+  TERMINAL_RUN_HOST,
+  isChatHostedRun,
+} from "./holdingRunHost";

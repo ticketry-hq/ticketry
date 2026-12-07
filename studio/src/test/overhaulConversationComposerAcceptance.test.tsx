@@ -46,6 +46,11 @@ function installRuntime() {
         agent_run_id: "instant-run-new",
         title: "Untitled instant chat",
         started_at: "2026-08-30T12:00:00Z",
+        host: "terminal",
+        t3_thread_id: null,
+        ended_at: null,
+        end_kind: null,
+        outside_activity_at: null,
       });
       return {
         terminal_session: {

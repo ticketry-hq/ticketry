@@ -4,7 +4,9 @@ import type {
   AgentChatEndpoint,
   AgentChatStateEvent,
   AgentChatViewState,
+  ChatHostStatus,
 } from "../../runtime";
+import { resetChatHostStatusForTests } from "./chatHostStatus";
 import { ChatTabBody } from "./ChatTabBody";
 import { resetChatEndpointForTests } from "./chatEndpoint";
 import { resetChatOverlayForTests } from "./useChatOverlayOcclusion";
@@ -29,11 +31,18 @@ const fake = vi.hoisted(() => {
     environmentId: "env-1",
     threads: { "run-1": "thread-1" },
   };
+  let hostListener: ((status: ChatHostStatus) => void) | null = null;
   return {
     views,
     endpoint,
     desktop: true,
     emit: (event: AgentChatStateEvent) => listener?.(event),
+    subscribeHostStatus: vi.fn(async (next: (status: ChatHostStatus) => void) => {
+      hostListener = next;
+      return () => {};
+    }),
+    restartHost: vi.fn(async () => true),
+    host: (status: ChatHostStatus) => hostListener?.(status),
   };
 });
 
@@ -43,6 +52,8 @@ vi.mock("../../runtime", async (importOriginal) => ({
     agentChat: {
       endpoint: async () => fake.endpoint,
       views: fake.desktop ? fake.views : undefined,
+      subscribeHostStatus: fake.subscribeHostStatus,
+      restartHost: fake.restartHost,
     },
   }),
 }));
@@ -75,6 +86,7 @@ describe("ChatTabBody", () => {
     resetChatViewStateForTests();
     resetChatOverlayForTests();
     resetChatEndpointForTests();
+    resetChatHostStatusForTests();
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
@@ -205,5 +217,69 @@ describe("ChatTabBody", () => {
     expect(link).toHaveAttribute("target", "_blank");
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
     expect(screen.getByRole("status")).toHaveTextContent("Chat opens in the browser");
+  });
+});
+
+describe("ChatTabBody for a hosted chat", () => {
+  const host = (state: ChatHostStatus["state"], extra: Partial<ChatHostStatus> = {}) =>
+    act(() => fake.host({ state, reason: null, found: null, expected: null, ...extra }));
+
+  beforeEach(() => {
+    fake.desktop = true;
+    vi.clearAllMocks();
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(
+      { left: 0, top: 0, right: 400, bottom: 300, width: 400, height: 300, x: 0, y: 0 } as DOMRect,
+    );
+  });
+
+  afterEach(() => {
+    resetChatViewStateForTests();
+    resetChatOverlayForTests();
+    resetChatEndpointForTests();
+    resetChatHostStatusForTests();
+    vi.restoreAllMocks();
+  });
+
+  async function selectHosted() {
+    render(<ChatTabBody runId="chat-1" selected hosted />);
+    await act(async () => {});
+  }
+
+  it("names what to set when the host is off, with no Retry", async () => {
+    await selectHosted();
+    host("off");
+    expect(screen.getByRole("status")).toHaveAttribute("data-state", "host-off");
+    expect(screen.getByRole("status")).toHaveTextContent("TICKETRY_T3_EXECUTABLE");
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+  });
+
+  it("offers Retry for a stopped host, which asks the host to come up again", async () => {
+    await selectHosted();
+    host("failed", { reason: "gaveUp" });
+    expect(screen.getByRole("status")).toHaveTextContent("Chat host stopped: gaveUp");
+    expect(screen.getByTestId("agent-chat-icon-error")).toBeInTheDocument();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Retry" })));
+    expect(fake.restartHost).toHaveBeenCalledTimes(1);
+  });
+
+  it("names both versions on a mismatch, with no Retry", async () => {
+    await selectHosted();
+    host("versionMismatch", { found: "0.0.21", expected: "0.0.22" });
+    expect(screen.getByRole("status")).toHaveTextContent("found 0.0.21, expected 0.0.22");
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+  });
+
+  it("shows the view's own state once the host is ready", async () => {
+    await selectHosted();
+    host("ready");
+    act(() => fake.emit({ runId: "chat-1", selection: lastSelection(), state: "thread-missing" }));
+    expect(screen.getByRole("status")).toHaveAttribute("data-state", "thread-missing");
+  });
+
+  it("tells a browser that hosted chats need the desktop app", async () => {
+    fake.desktop = false;
+    await selectHosted();
+    expect(screen.getByRole("status")).toHaveTextContent("Hosted chats open in the desktop app.");
+    expect(screen.queryByRole("link")).toBeNull();
   });
 });

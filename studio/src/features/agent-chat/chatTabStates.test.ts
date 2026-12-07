@@ -1,17 +1,24 @@
 import { describe, expect, it } from "vitest";
+import type { ChatHostStatus } from "../../runtime";
 import {
   CHAT_TAB_STATES,
   chatTabStateView,
   effectiveChatTabState,
+  hostedChatTabState,
 } from "./chatTabStates";
 
 const ERROR_STATES = ["host-unreachable", "sign-in-failed", "select-failed"] as const;
 
 describe("chat tab states", () => {
-  it("covers every Phase 1 row of the state table", () => {
+  it("covers every row of the state table", () => {
     expect([...CHAT_TAB_STATES].sort()).toEqual([
       "browser-development",
+      "browser-hosted",
       "covered",
+      "host-checking",
+      "host-failed",
+      "host-off",
+      "host-starting",
       "host-unreachable",
       "live",
       "loading",
@@ -21,6 +28,7 @@ describe("chat tab states", () => {
       "signing-in",
       "thread-archived",
       "thread-missing",
+      "version-mismatch",
       "wandered",
     ]);
   });
@@ -80,5 +88,49 @@ describe("chat tab states", () => {
     expect(effectiveChatTabState("live", true)).toBe("covered");
     expect(effectiveChatTabState("live", false)).toBe("live");
     expect(effectiveChatTabState("host-unreachable", true)).toBe("host-unreachable");
+  });
+});
+
+describe("hosted chat states", () => {
+  const host = (state: ChatHostStatus["state"], extra: Partial<ChatHostStatus> = {}): ChatHostStatus => ({
+    state, reason: null, found: null, expected: null, ...extra,
+  });
+
+  it("puts the host's state ahead of the view's, in order", () => {
+    expect(hostedChatTabState(
+      host("versionMismatch", { found: "0.0.21", expected: "0.0.22" }), "live",
+    )).toEqual({ state: "version-mismatch", reason: "found 0.0.21, expected 0.0.22" });
+    expect(hostedChatTabState(host("failed", { reason: "spawnFailed" }), "live"))
+      .toEqual({ state: "host-failed", reason: "spawnFailed" });
+    expect(hostedChatTabState(host("off"), "live").state).toBe("host-off");
+    expect(hostedChatTabState(host("unreachable"), "live").state).toBe("host-unreachable");
+    expect(hostedChatTabState(host("starting"), "live").state).toBe("host-starting");
+    expect(hostedChatTabState(host("unknown"), "live").state).toBe("host-checking");
+    expect(hostedChatTabState(host("ready"), "thread-missing").state).toBe("thread-missing");
+  });
+
+  it("names what to set when the host is off, with no Retry", () => {
+    const view = chatTabStateView("host-off");
+    expect(view.message).toContain("TICKETRY_T3_EXECUTABLE");
+    expect(view.action).toBeNull();
+  });
+
+  it("offers Retry for a stopped host and for one not yet known, never for a version mismatch", () => {
+    expect(chatTabStateView("host-failed", "gaveUp")).toMatchObject({
+      message: "Chat host stopped: gaveUp",
+      icon: "error",
+      action: { kind: "retry-host" },
+    });
+    expect(chatTabStateView("host-checking").action).toEqual({ kind: "retry-host", label: "Retry" });
+    expect(chatTabStateView("version-mismatch", "found 1, expected 2")).toMatchObject({
+      icon: "error",
+      action: null,
+    });
+    expect(chatTabStateView("version-mismatch", "found 1, expected 2").message)
+      .toContain("found 1, expected 2");
+  });
+
+  it("tells a browser that hosted chats need the desktop app", () => {
+    expect(chatTabStateView("browser-hosted").message).toBe("Hosted chats open in the desktop app.");
   });
 });

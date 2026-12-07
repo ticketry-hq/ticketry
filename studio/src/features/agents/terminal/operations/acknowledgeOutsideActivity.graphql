@@ -1,0 +1,6 @@
+mutation AcknowledgeChatOutsideActivity($id: String!) {
+  update_agent_run(id: $id, input: { acknowledgeOutsideActivity: true }) {
+    id
+    status
+  }
+}

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useModalStore } from "../app/modal/modalStore";
 import { ChatTabBody } from "../features/agent-chat";
-import type { AgentChatStateEvent } from "../runtime";
+import type { AgentChatStateEvent, ChatHostStatus } from "../runtime";
 
 const fake = vi.hoisted(() => {
   let listener: ((event: AgentChatStateEvent) => void) | null = null;
@@ -32,6 +32,11 @@ vi.mock("../runtime", async (importOriginal) => ({
         threads: { "run-1": "thread-1" },
       }),
       views: fake.views,
+      subscribeHostStatus: async (listener: (status: ChatHostStatus) => void) => {
+        listener({ state: "ready", reason: null, found: null, expected: null });
+        return () => {};
+      },
+      restartHost: async () => true,
     },
   }),
 }));

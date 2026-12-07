@@ -5,7 +5,7 @@ import {
 } from "./types";
 
 describe("workspace tab identities", () => {
-  it("strips chat and changes before saving", () => {
+  it("strips only the retired Changes tab before saving", () => {
     expect(
       workspaceTabOrderForPersistence([
         { kind: "details" },
@@ -13,24 +13,34 @@ describe("workspace tab identities", () => {
         { kind: "terminal", id: "run-1" },
         { kind: "chat", id: "run-1" },
       ]),
-    ).toEqual([{ kind: "details" }, { kind: "terminal", id: "run-1" }]);
+    ).toEqual([
+      { kind: "details" },
+      { kind: "terminal", id: "run-1" },
+      { kind: "chat", id: "run-1" },
+    ]);
   });
 
-  it("drops a leaked chat entry on read without wiping the saved order", () => {
+  it("reads a saved chat entry, which the server keeps only for the item's own chat runs", () => {
     expect(
       workspaceTabOrderFromJson([
         { kind: "terminal", id: "run-1" },
         { kind: "chat", id: "run-1" },
+        { kind: "changes" },
         { kind: "details" },
       ]),
     ).toEqual({
-      order: [{ kind: "terminal", id: "run-1" }, { kind: "details" }],
+      order: [
+        { kind: "terminal", id: "run-1" },
+        { kind: "chat", id: "run-1" },
+        { kind: "details" },
+      ],
     });
   });
 
-  it("still rejects an unknown kind", () => {
+  it("still rejects an unknown kind or a chat entry with no run", () => {
     expect(workspaceTabOrderFromJson([{ kind: "mystery", id: "x" }])).toEqual({
       order: [],
     });
+    expect(workspaceTabOrderFromJson([{ kind: "chat" }])).toEqual({ order: [] });
   });
 });

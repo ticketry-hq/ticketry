@@ -111,6 +111,11 @@ describe("overhaul acceptance — Conversations", () => {
               agent_run_id: "instant-run-2",
               title: "Tighten the launch prompt",
               started_at: "2026-08-30T11:00:00Z",
+              host: "terminal",
+              t3_thread_id: null,
+              ended_at: null,
+              end_kind: null,
+              outside_activity_at: null,
             },
             {
               __typename: "InstantRunTicket",
@@ -118,6 +123,11 @@ describe("overhaul acceptance — Conversations", () => {
               agent_run_id: "instant-run-1",
               title: "Itemize temporary chats",
               started_at: "2026-08-30T10:00:00Z",
+              host: "terminal",
+              t3_thread_id: null,
+              ended_at: null,
+              end_kind: null,
+              outside_activity_at: null,
             },
           ],
         } as never;
@@ -490,6 +500,11 @@ describe("overhaul acceptance — Conversations", () => {
               agent_run_id: "instant-run-2",
               title: "Tighten the launch prompt",
               started_at: "2026-08-30T11:00:00Z",
+              host: "terminal",
+              t3_thread_id: null,
+              ended_at: null,
+              end_kind: null,
+              outside_activity_at: null,
             },
             {
               __typename: "InstantRunTicket",
@@ -497,6 +512,11 @@ describe("overhaul acceptance — Conversations", () => {
               agent_run_id: "instant-run-1",
               title: "Itemize temporary chats",
               started_at: "2026-08-30T10:00:00Z",
+              host: "terminal",
+              t3_thread_id: null,
+              ended_at: null,
+              end_kind: null,
+              outside_activity_at: null,
             },
           ],
         } as never;
@@ -648,6 +668,11 @@ describe("overhaul acceptance — Conversations", () => {
       agent_run_id: string;
       title: string;
       started_at: string;
+      host: string;
+      t3_thread_id: string | null;
+      ended_at: string | null;
+      end_kind: string | null;
+      outside_activity_at: string | null;
     }> = [];
     const operations: Array<{ operationName: string; variables: unknown }> = [];
     const terminalExecutor = terminalSessionReadExecutor(emptyTerminalReads);
@@ -664,6 +689,11 @@ describe("overhaul acceptance — Conversations", () => {
           agent_run_id: "instant-run-new",
           title: "Untitled instant chat",
           started_at: "2026-08-30T12:00:00Z",
+          host: "terminal",
+          t3_thread_id: null,
+          ended_at: null,
+          end_kind: null,
+          outside_activity_at: null,
         });
         return {
           terminal_session: {
@@ -785,7 +815,7 @@ describe("overhaul acceptance — Conversations", () => {
   it("focuses the clicked conversation on the first click, not the remembered one", async () => {
     const bucket = scratchBucketId("module-1");
     localStorage.setItem(
-      "studio.activeWorkspaceByBucket:v1",
+      "studio.activeWorkspaceByBucket:v2",
       JSON.stringify({
         [bucket]: { kind: "terminal", agentRunId: "instant-run-1" },
       }),
@@ -830,6 +860,11 @@ describe("overhaul acceptance — Conversations", () => {
             agent_run_id: "instant-run-2",
             title: "Safe launch title",
             started_at: "2026-08-30T11:00:00Z",
+            host: "terminal",
+            t3_thread_id: null,
+            ended_at: null,
+            end_kind: null,
+            outside_activity_at: null,
           }],
         } as never;
       }
@@ -979,6 +1014,11 @@ describe("overhaul acceptance — Conversations", () => {
               agent_run_id: "instant-run-2",
               title: "Safe launch title",
               started_at: "2026-08-30T11:00:00Z",
+              host: "terminal",
+              t3_thread_id: null,
+              ended_at: null,
+              end_kind: null,
+              outside_activity_at: null,
             },
             {
               __typename: "InstantRunTicket",
@@ -986,6 +1026,11 @@ describe("overhaul acceptance — Conversations", () => {
               agent_run_id: "instant-run-1",
               title: "Other conversation",
               started_at: "2026-08-30T10:00:00Z",
+              host: "terminal",
+              t3_thread_id: null,
+              ended_at: null,
+              end_kind: null,
+              outside_activity_at: null,
             },
           ],
         } as never;
@@ -1072,7 +1117,7 @@ describe("overhaul acceptance — Conversations", () => {
       workspaces: {},
       activeByTask: {},
     });
-    expect(localStorage.getItem("studio.activeWorkspaceByBucket:v1"))
+    expect(localStorage.getItem("studio.activeWorkspaceByBucket:v2"))
       .toContain("instant-run-2");
 
     render(
@@ -1110,6 +1155,11 @@ describe("overhaul acceptance — Conversations", () => {
             agent_run_id: "instant-run-2",
             title: "Safe launch title",
             started_at: "2026-08-30T11:00:00Z",
+            host: "terminal",
+            t3_thread_id: null,
+            ended_at: null,
+            end_kind: null,
+            outside_activity_at: null,
           }],
         } as never;
       }
@@ -1266,6 +1316,11 @@ describe("overhaul acceptance — Conversations", () => {
         agent_run_id: "instant-run-2",
         title: "Safe launch title",
         started_at: "2026-08-30T11:00:00Z",
+        host: "terminal",
+        t3_thread_id: null,
+        ended_at: null,
+        end_kind: null,
+        outside_activity_at: null,
       }],
     }));
 
@@ -1289,6 +1344,11 @@ describe("overhaul acceptance — Conversations", () => {
             agent_run_id: "instant-run-2",
             title: "Safe launch title",
             started_at: "2026-08-30T11:00:00Z",
+            host: "terminal",
+            t3_thread_id: null,
+            ended_at: null,
+            end_kind: null,
+            outside_activity_at: null,
           }],
         } as never;
       }
@@ -1380,6 +1440,11 @@ describe("overhaul acceptance — Conversations", () => {
               agent_run_id: "instant-run-2",
               title: "Safe launch title",
               started_at: "2026-08-30T11:00:00Z",
+              host: "terminal",
+              t3_thread_id: null,
+              ended_at: null,
+              end_kind: null,
+              outside_activity_at: null,
             }],
           } as never;
         }

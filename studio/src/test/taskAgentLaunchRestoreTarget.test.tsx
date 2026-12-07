@@ -26,7 +26,7 @@ const OTHER_TASK_CONTEXT = {
 
 describe("launched task run as the studio workspace restore target", () => {
   beforeEach(() => {
-    localStorage.removeItem("studio.activeWorkspaceByBucket:v1");
+    localStorage.removeItem("studio.activeWorkspaceByBucket:v2");
   });
 
   it("restores the run launched from ＋ Agent after leaving and re-entering the ticket", async () => {

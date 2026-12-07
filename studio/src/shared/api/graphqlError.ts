@@ -31,6 +31,7 @@ export function graphQlMutationError(error: unknown): never {
       : error.code === "unauthorized"
         ? 401
         : error.code === "storage_unavailable" ||
+            error.code === "chat_host_unavailable" ||
             error.code === "worktracker_write_unavailable" ||
             error.code === "settings_file_failed" ||
             error.code === "settings_store_unavailable" ||

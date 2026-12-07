@@ -18,6 +18,32 @@ featureSuite("conversations", { isolation: "case" }, () => {
     if (context) await removeConversationModule(context.folder);
   });
 
+  test("lists an ended chat after the live rows, marked ended, outside the live count", { tag: "@case-conversation-chat-rows" }, async ({ page }) => {
+    // No T3 sidecar runs here: the suite adds one ended chat-hosted row to the
+    // module's real ticket list, the way the server lists the 20 latest.
+    await page.route("**/graphql", async (route) => {
+      const body = route.request().postDataJSON();
+      if (body?.operationName !== "InstantRunTickets" || body.variables?.moduleId !== context.module.id) {
+        await route.fallback();
+        return;
+      }
+      const response = await route.fetch();
+      const envelope = await response.json();
+      envelope.data.tickets = [...envelope.data.tickets, {
+        agent_run_id: "chat-e2e-lost", title: "Lost hosted chat", user_title: null,
+        started_at: "2026-12-08T09:00:00Z", host: "t3_thread", t3_thread_id: "thread-lost",
+        ended_at: new Date().toISOString(), end_kind: "lost", outside_activity_at: null,
+      }];
+      await route.fulfill({ response, json: envelope });
+    });
+    await page.reload();
+    const row = page.locator('[data-task-id="__instant_run__:chat-e2e-lost"]');
+    await expect(row.locator("[data-conversation-ended]")).toContainText("Lost");
+    await expect(row.locator("[data-conversation-ended]")).toHaveAttribute("data-conversation-ended", "lost");
+    await expect(page.getByRole("button", { name: "Collapse Conversations" })).toContainText("0");
+    await expect(page.getByRole("button", { name: "1 ended today", exact: true })).toBeVisible();
+  });
+
   test("[web-scratch-01] starts a new conversation through the default launch policy", { tag: "@case-web-scratch-01" }, async ({ page, request }) => {
     test.setTimeout(60_000);
     const { runId, variables: launchVariables } = await observeConversationLaunch(page, () => page.getByRole("treeitem", { name: /^New conversation/ }).click());

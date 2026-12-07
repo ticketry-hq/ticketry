@@ -2,7 +2,10 @@
 //!
 //! Launch material stays private because it contains filesystem context and
 //! agent instructions. This capability publishes only a title derived from
-//! the user's request plus the existing Agent Run identity and start time.
+//! the user's request plus the existing Agent Run identity and start time,
+//! and the chat facts the page needs for a run on the chat host: its host,
+//! thread, how and when it ended, and activity outside Ticketry. Ended chat
+//! runs are listed too, so a chat stays reachable after its run ends.
 
 #[cfg(test)]
 #[path = "../../../../../../tests/common/chat_run_fixture.rs"]
@@ -28,6 +31,16 @@ pub struct InstantRunTicket {
     pub title: String,
     pub user_title: Option<String>,
     pub started_at: String,
+    /// `terminal` or `t3_thread`.
+    pub host: String,
+    /// The chat host's thread; only a `t3_thread` run has one.
+    pub t3_thread_id: Option<String>,
+    pub ended_at: Option<String>,
+    /// `agent_runs.status` once the run has ended (`exited`, `lost`,
+    /// `terminated` or `failed`); null while it is live.
+    pub end_kind: Option<String>,
+    /// A turn started on the chat host after the run ended.
+    pub outside_activity_at: Option<String>,
 }
 
 pub fn register_graphql(builder: seaography::Builder) -> seaography::Builder {

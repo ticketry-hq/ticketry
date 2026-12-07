@@ -35,9 +35,25 @@ describe("resolveActiveWorkspaceTab", () => {
     }).activeKind).toBe("terminal");
   });
 
+  it("shows a hosted chat, which has no terminal, by its recorded run", () => {
+    expect(resolveActiveWorkspaceTab({
+      ...base,
+      storedActive: "chat",
+      terminalOnly: true,
+      hasTerminals: false,
+      activeTerminalId: null,
+      activeTerminalRunId: null,
+      activeChatRunId: "chat-1",
+      chatRunIds: new Set(["chat-1"]),
+    })).toEqual({ activeKind: "chat", activeTab: { kind: "chat", id: "chat-1" } });
+  });
+
   it("falls back to Details when neither the chat nor its terminal is there", () => {
+    // A development chat is offered only beside its terminal, so with the
+    // terminal gone its run is no longer among the offered chats.
     expect(resolveActiveWorkspaceTab({
       ...base, storedActive: "chat", hasTerminals: false, activeTerminalId: null,
+      chatRunIds: new Set(),
     })).toEqual({ activeKind: "details", activeTab: { kind: "details" } });
   });
 
@@ -82,6 +98,19 @@ describe("withChatTabs", () => {
   it("adds nothing for a run without a chat tab", () => {
     const tabs = [{ kind: "terminal" as const, id: "session-1" }];
     expect(withChatTabs(tabs, () => "run-1", new Set())).toEqual(tabs);
-    expect(withChatTabs(tabs, () => null, new Set(["run-1"]))).toEqual(tabs);
+  });
+
+  it("adds a chat whose run has no terminal tab after the rest", () => {
+    expect(withChatTabs([], () => null, new Set(["chat-1"]))).toEqual([
+      { kind: "chat", id: "chat-1" },
+    ]);
+    expect(withChatTabs(
+      [{ kind: "terminal", id: "session-1" }],
+      () => null,
+      new Set(["run-1"]),
+    )).toEqual([
+      { kind: "terminal", id: "session-1" },
+      { kind: "chat", id: "run-1" },
+    ]);
   });
 });

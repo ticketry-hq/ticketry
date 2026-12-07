@@ -61,6 +61,10 @@ export interface RunRecord {
   output_sequence?: number;
   last_output_at?: string | null;
   effective_state?: RunPresentationState;
+  /** `terminal` (the default) or `t3_thread`, a run on the chat host. */
+  host?: string;
+  /** A turn started on the chat host after the run ended. */
+  outside_activity_at?: string | null;
 }
 export interface AgentStatusScope { project_id: string; task_id: string | null }
 export interface AutomationAttemptRecord {

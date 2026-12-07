@@ -1,7 +1,9 @@
 // Versioned key (client-localstorage-schema): bump the suffix on shape
-// changes and migrate in readStudioWorkspacesValue.
-const STUDIO_WORKSPACES_KEY = "studio.activeWorkspaceByBucket:v1";
+// changes and migrate in readStudioWorkspacesValue. v2 stores a chat tab as
+// itself; every v1 entry is a valid v2 entry, so v1 is read as it is.
+const STUDIO_WORKSPACES_KEY = "studio.activeWorkspaceByBucket:v2";
 const LEGACY_STUDIO_WORKSPACES_KEYS = [
+  "studio.activeWorkspaceByBucket:v1",
   "studio.studio.activeWorkspaceByBucket",
   "studio.coding.activeWorkspaceByBucket",
 ];
@@ -15,26 +17,22 @@ export type StudioWorkspaceTarget =
   | { kind: "changes" }
   | { kind: "doc"; relPath: string }
   | { kind: "terminal"; agentRunId: string }
-  /** Presentation-only: stored as the run's terminal, never as chat. */
+  /** A run's chat tab, restored as itself. */
   | { kind: "chat"; agentRunId: string };
 
 type DurableStudioWorkspaceTarget = Exclude<
   StudioWorkspaceTarget,
-  { kind: "changes" } | { kind: "chat" }
+  { kind: "changes" }
 >;
 
 /**
  * The one mapping from a selected surface to what is saved: Changes restores
- * as Details and a chat tab restores as its run's terminal, so a reload lands
- * on the terminal tab.
+ * as Details; everything else, a chat tab included, restores as itself.
  */
 export function durableWorkspaceTarget(
   target: StudioWorkspaceTarget,
 ): DurableStudioWorkspaceTarget {
   if (target.kind === "changes") return { kind: "details" };
-  if (target.kind === "chat") {
-    return { kind: "terminal", agentRunId: target.agentRunId };
-  }
   return target;
 }
 
@@ -54,9 +52,7 @@ function parseStudioWorkspaceTarget(
     (target.kind === "terminal" || target.kind === "chat") &&
     typeof target.agentRunId === "string"
   ) {
-    // A chat entry can only come from an older or foreign writer; it still
-    // restores as the run's terminal.
-    return { kind: "terminal", agentRunId: target.agentRunId };
+    return { kind: target.kind, agentRunId: target.agentRunId };
   }
   return null;
 }

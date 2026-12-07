@@ -128,8 +128,7 @@ export function useWorkspaceTabActions({
         rememberStudioWorkspaceTarget(bucket, { kind: "doc", relPath });
       }
     } else if (tab.kind === "chat") {
-      const sessionId = useTerminalStore.getState().sessionByRun[tab.id];
-      if (!sessionId) return;
+      const sessionId = useTerminalStore.getState().sessionByRun[tab.id] ?? null;
       selectChatTab({ bucket, owner, runId: tab.id, sessionId });
     } else {
       if (isEditView) useWorkspaceTabsStore.getState().tabSelected(bucket, tab.id);

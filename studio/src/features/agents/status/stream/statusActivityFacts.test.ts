@@ -61,6 +61,9 @@ describe("durable terminal activity facts", () => {
         output_sequence: 2,
         last_output_at: "2026-08-15T12:01:00.000Z",
         attention_reason: null,
+        // A frame without host facts is a terminal run with no outside turn.
+        host: "terminal",
+        outside_activity_at: null,
       },
     });
   });

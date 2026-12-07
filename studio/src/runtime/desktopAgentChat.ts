@@ -2,12 +2,59 @@ import type {
   AgentChatFrame,
   AgentChatRuntime,
   AgentChatStateEvent,
+  ChatHostStatus,
 } from "./contract";
 import {
   parseAgentChatEndpoint,
   parseAgentChatStateEvent,
 } from "./agentChatEndpoint";
+import {
+  CHAT_HOST_READY,
+  CHAT_HOST_UNKNOWN,
+  parseChatHostStatus,
+} from "./chatHostStatusPayload";
 import type { DesktopInvoke, DesktopRuntimeListen } from "./desktopRuntime";
+
+const NO_CHAT_HOST = "no supervised chat host is running";
+
+/**
+ * The host reports its status when it starts and on each change; there is no
+ * read for it. A page that loads later asks for the endpoint instead, which
+ * the desktop serves only while the host is Ready, so it learns Ready or
+ * nothing ("unknown") until the next change.
+ */
+async function subscribeHostStatus(
+  invoke: DesktopInvoke,
+  listen: DesktopRuntimeListen | undefined,
+  listener: (status: ChatHostStatus) => void,
+): Promise<() => void> {
+  let heard = false;
+  const release = listen
+    ? await listen("chat-host-status", (event) => {
+      heard = true;
+      listener(parseChatHostStatus(event.payload));
+    })
+    : () => {};
+  invoke<unknown>("agent_chat_endpoint").then(
+    (endpoint) => {
+      if (!heard) listener(endpoint ? CHAT_HOST_READY : CHAT_HOST_UNKNOWN);
+    },
+    () => {
+      if (!heard) listener(CHAT_HOST_UNKNOWN);
+    },
+  );
+  return release;
+}
+
+async function restartHost(invoke: DesktopInvoke): Promise<boolean> {
+  try {
+    await invoke<void>("agent_chat_host_restart");
+    return true;
+  } catch (error) {
+    if (String(error).includes(NO_CHAT_HOST)) return false;
+    throw error;
+  }
+}
 
 /** The desktop host's chat view commands (agent_chat_* in ticketry-desktop). */
 export function desktopAgentChat(
@@ -17,6 +64,9 @@ export function desktopAgentChat(
   return Object.freeze({
     endpoint: async () =>
       parseAgentChatEndpoint(await invoke<unknown>("agent_chat_endpoint")),
+    subscribeHostStatus: (listener: (status: ChatHostStatus) => void) =>
+      subscribeHostStatus(invoke, listen, listener),
+    restartHost: () => restartHost(invoke),
     views: Object.freeze({
       select: (runId: string, selection: number) =>
         invoke<void>("agent_chat_select", { runId, selection }),

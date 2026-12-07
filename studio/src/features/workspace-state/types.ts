@@ -64,6 +64,8 @@ export interface ClientState {
   ensureWorkspace: (bucket: string) => void;
   invalidateWorkspaceIntent: (bucket: string) => void;
   setActive: (bucket: string, active: TabKind) => void;
+  /** Shows one run's chat tab; a chat run needs no terminal session. */
+  selectChatRun: (bucket: string, runId: string) => void;
   setActiveDoc: (bucket: string, docId: string) => void;
   openDoc: (bucket: string, docId: string, select?: boolean) => void;
   closeDoc: (bucket: string, docId: string) => void;
@@ -123,6 +125,8 @@ export interface TicketWorkspaceViewState {
   active: TabKind;
   activeDocId: string | null;
   closedDocIds: string[];
+  /** The run whose chat tab is (or was last) selected in this workspace. */
+  activeChatRunId?: string | null;
 }
 
 export type WorkspaceSelection =

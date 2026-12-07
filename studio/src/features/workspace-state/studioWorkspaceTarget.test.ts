@@ -5,15 +5,16 @@ import {
   rememberStudioWorkspaceTarget,
 } from "./studioWorkspaceTarget";
 
-const KEY = "studio.activeWorkspaceByBucket:v1";
+const KEY = "studio.activeWorkspaceByBucket:v2";
+const V1_KEY = "studio.activeWorkspaceByBucket:v1";
 
 describe("studio workspace target", () => {
   afterEach(() => localStorage.clear());
 
-  it("maps changes to details and chat to the run's terminal", () => {
+  it("maps changes to details and keeps every other target as itself", () => {
     expect(durableWorkspaceTarget({ kind: "changes" })).toEqual({ kind: "details" });
     expect(durableWorkspaceTarget({ kind: "chat", agentRunId: "run-1" })).toEqual({
-      kind: "terminal",
+      kind: "chat",
       agentRunId: "run-1",
     });
     expect(durableWorkspaceTarget({ kind: "doc", relPath: "a.md" })).toEqual({
@@ -22,25 +23,29 @@ describe("studio workspace target", () => {
     });
   });
 
-  it("never saves a chat target, so a reload lands on the terminal tab", () => {
+  it("saves a chat target, so a reload lands on the chat tab", () => {
     rememberStudioWorkspaceTarget("bucket", { kind: "chat", agentRunId: "run-1" });
     expect(JSON.parse(localStorage.getItem(KEY) ?? "{}")).toEqual({
-      bucket: { kind: "terminal", agentRunId: "run-1" },
+      bucket: { kind: "chat", agentRunId: "run-1" },
     });
     expect(readStudioWorkspaceTarget("bucket")).toEqual({
-      kind: "terminal",
+      kind: "chat",
       agentRunId: "run-1",
     });
   });
 
-  it("reads a leaked chat entry as the run's terminal", () => {
+  it("reads the v1 key once and moves it to v2", () => {
     localStorage.setItem(
-      KEY,
-      JSON.stringify({ bucket: { kind: "chat", agentRunId: "run-2" } }),
+      V1_KEY,
+      JSON.stringify({ bucket: { kind: "terminal", agentRunId: "run-2" } }),
     );
     expect(readStudioWorkspaceTarget("bucket")).toEqual({
       kind: "terminal",
       agentRunId: "run-2",
+    });
+    expect(localStorage.getItem(V1_KEY)).toBeNull();
+    expect(JSON.parse(localStorage.getItem(KEY) ?? "{}")).toEqual({
+      bucket: { kind: "terminal", agentRunId: "run-2" },
     });
   });
 });

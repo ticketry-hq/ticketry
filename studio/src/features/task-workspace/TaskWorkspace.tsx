@@ -14,7 +14,7 @@ export function TaskWorkspace(props: TaskWorkspaceProps) {
     paneRef, tabStripRef, launcherTriggerRef, bodyRef, detailsSurfaceRef,
     isEditView, editViewZone, editViewBodyEngaged, navigationModality, setEditViewZone,
     highlightedTab, effActive, activeDoc, activeTermId, openDocs, closedDocs, tabs,
-    navigableTabs, activeTab, workspaceTabReorder, claimPointerZone, selectWorkspaceTab,
+    navigableTabs, activeTab, chatTabs, workspaceTabReorder, claimPointerZone, selectWorkspaceTab,
     activateWorkspaceTerminal, closeWorkspaceDocument, closeWorkspaceTerminal,
     beginTaskAgentLaunch, rememberLaunchedTaskAgent, resumable, dormantChips, resumingRunIds,
     reopenWorkspaceDocument, resumeWorkspaceTerminal, termIds,
@@ -52,6 +52,7 @@ export function TaskWorkspace(props: TaskWorkspaceProps) {
         activeTerminalId={activeTermId}
         documents={openDocs}
         terminalTabs={tabs}
+        chatTabs={chatTabs}
         orderedTabs={navigableTabs}
         activeTab={activeTab}
         reorderDrag={workspaceTabReorder}
@@ -99,6 +100,7 @@ export function TaskWorkspace(props: TaskWorkspaceProps) {
         terminalFocusSignal={terminalFocusSignal}
         canFocusTerminal={canFocusTerminal}
         activeTab={activeTab}
+        chatTabs={chatTabs}
         isEditView={isEditView}
         editViewZone={editViewZone}
         showZoneChrome={showZoneChrome}

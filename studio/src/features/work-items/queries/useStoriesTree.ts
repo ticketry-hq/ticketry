@@ -86,7 +86,8 @@ export function useDerivedStoriesTree() {
         stateId: null,
         stateName: "Conversations",
         stateColor: "",
-        count: instantRunTickets.length,
+        // Live Conversations only; ended chats are listed but not counted.
+        count: instantRunTickets.filter((ticket) => ticket.endedAt === null).length,
       });
       if (!collapsedStateIds.has(CONVERSATIONS_SECTION_ID)) {
         out.push({ kind: "scratch", moduleId: selectedModuleId });
@@ -96,6 +97,9 @@ export function useDerivedStoriesTree() {
           moduleId: selectedModuleId,
           name: ticket.title,
           startedAt: ticket.startedAt,
+          ended: ticket.endedAt !== null,
+          endKind: ticket.endKind,
+          outsideActivityAt: ticket.outsideActivityAt,
         })));
       }
     }

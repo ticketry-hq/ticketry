@@ -19,6 +19,8 @@ fragment RunHoldingFields on AgentRunHolding {
   provider_session_id
   output_sequence
   last_output_at
+  host
+  outside_activity_at
 }
 
 fragment AttemptProjectionFields on AutomationAttemptProjection {

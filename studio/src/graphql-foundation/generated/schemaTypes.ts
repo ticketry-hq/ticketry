@@ -567,7 +567,12 @@ export type IdentityFilterInput = {
 export type InstantRunTicket = {
   __typename?: 'InstantRunTicket';
   agent_run_id: Scalars['String']['output'];
+  end_kind?: Maybe<Scalars['String']['output']>;
+  ended_at?: Maybe<Scalars['String']['output']>;
+  host: Scalars['String']['output'];
+  outside_activity_at?: Maybe<Scalars['String']['output']>;
   started_at: Scalars['String']['output'];
+  t3_thread_id?: Maybe<Scalars['String']['output']>;
   title: Scalars['String']['output'];
   user_title?: Maybe<Scalars['String']['output']>;
 };

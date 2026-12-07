@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -255,7 +256,8 @@ export function useTaskWorkspace({
     requestTerminalFocus,
     focusAuthorized,
   });
-  const chatRunIds = useChatTabs(tabs);
+  const chatTabs = useChatTabs({ terminalTabs: tabs, projectId, moduleId, conversationRunId });
+  const chatRunIds = useMemo(() => new Set(chatTabs.keys()), [chatTabs]);
   const {
     terminalIds: termIds,
     openDocuments: openDocs,
@@ -287,8 +289,11 @@ export function useTaskWorkspace({
     openDocuments: openDocs,
     terminalTabs: tabs,
     resumableSessions,
-    // Chat tabs follow their terminal tab and are never part of the order.
-    visibleOrder: navigableTabs.filter((tab) => tab.kind !== "chat"),
+    // A hosted chat is a durable tab the server keeps for the item's own chat
+    // runs; a development chat follows its terminal and is never saved.
+    visibleOrder: navigableTabs.filter(
+      (tab) => tab.kind !== "chat" || chatTabs.get(tab.id)?.hosted === true,
+    ),
     hasChangesTab,
   });
 
@@ -393,7 +398,7 @@ export function useTaskWorkspace({
     paneRef, tabStripRef, launcherTriggerRef, bodyRef, detailsSurfaceRef,
     isEditView, editViewZone, editViewBodyEngaged, navigationModality, setEditViewZone,
     highlightedTab, effActive, activeDoc, activeTermId, openDocs, closedDocs, tabs,
-    navigableTabs, activeTab, workspaceTabReorder, claimPointerZone, selectWorkspaceTab,
+    navigableTabs, activeTab, chatTabs, workspaceTabReorder, claimPointerZone, selectWorkspaceTab,
     activateWorkspaceTerminal, closeWorkspaceDocument, closeWorkspaceTerminal,
     rememberLaunchedTaskAgent, beginTaskAgentLaunch, resumable, dormantChips, resumingRunIds,
     reopenWorkspaceDocument, resumeWorkspaceTerminal, termIds,

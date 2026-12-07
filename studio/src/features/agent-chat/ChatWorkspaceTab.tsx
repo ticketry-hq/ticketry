@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
-import { LifecycleBadge, type SessionTab } from "../agents/terminal";
 import { ChatTabGlyph } from "./ChatStateIcon";
+import { ChatRunBadge } from "./chatRunBadge";
+import type { ChatTab } from "./chatTabModel";
 
 /** What the workspace strip needs to draw one chat tab. */
 export interface ChatWorkspaceTabPresentation {
@@ -12,36 +13,38 @@ export interface ChatWorkspaceTabPresentation {
   readonly badge: ReactNode;
 }
 
+/**
+ * A development chat is named after the terminal it sits beside; a hosted
+ * chat is its own Conversation and is named after its title.
+ */
 export function chatWorkspaceTabPresentation(
-  tab: SessionTab,
-  terminalLabel: string,
+  chat: ChatTab,
+  terminalLabel: string | null,
 ): ChatWorkspaceTabPresentation {
-  const accessibleName = `Chat for ${terminalLabel}`;
+  const subject = chat.hosted ? chat.label : terminalLabel ?? chat.label;
+  const accessibleName = `Chat for ${subject}`;
   return {
     label: "Chat",
     accessibleName,
-    title: accessibleName,
-    closeLabel: `Close chat for ${terminalLabel}`,
+    title: chat.ended ? `${accessibleName} (ended)` : accessibleName,
+    closeLabel: `Close chat for ${subject}`,
     icon: <ChatTabGlyph />,
-    // The run's lifecycle is the same fact on both tabs, so the chat tab uses
-    // the terminal tab's badge.
-    badge: <LifecycleBadge state={tab.lifecycle} agent={tab.meta.agent} />,
+    badge: <ChatRunBadge chat={chat} />,
   };
 }
 
 /**
- * The chat tab beside a run's terminal tab. The strip supplies its own tab
- * chrome through `renderTab`, so selection, highlight and drop seams match
- * every other workspace tab.
+ * One chat tab. The strip supplies its own tab chrome through `renderTab`, so
+ * selection, highlight and drop seams match every other workspace tab.
  */
 export function ChatWorkspaceTab({
-  tab,
+  chat,
   terminalLabel,
   renderTab,
 }: {
-  tab: SessionTab;
-  terminalLabel: string;
+  chat: ChatTab;
+  terminalLabel: string | null;
   renderTab: (presentation: ChatWorkspaceTabPresentation) => ReactNode;
 }) {
-  return <>{renderTab(chatWorkspaceTabPresentation(tab, terminalLabel))}</>;
+  return <>{renderTab(chatWorkspaceTabPresentation(chat, terminalLabel))}</>;
 }

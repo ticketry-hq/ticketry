@@ -1,35 +1,39 @@
 import { useMemo } from "react";
-import type { SessionTab } from "../agents/terminal";
+import { useInstantRunTickets, type SessionTab } from "../agents/terminal";
 import { threadForRun, useChatEndpoint } from "./chatEndpoint";
 import { useDismissedChatTabs } from "./chatTabDismissals";
+import { chatAvailable, devThreadsMapEnabled } from "./chatTabGate";
+import { chatTabsFor, type ChatTabs } from "./chatTabModel";
 
-/**
- * The runs among `terminalTabs` that get a chat tab beside their terminal tab:
- * the gate is open (folded into the endpoint), the chat host has a thread for
- * the run, and the user has not closed the chat tab in this page.
- */
-export function chatTabRunIds(
-  terminalTabs: readonly SessionTab[],
-  hasThread: (runId: string) => boolean,
-  dismissed: ReadonlySet<string>,
-): ReadonlySet<string> {
-  const runIds = new Set<string>();
-  for (const tab of terminalTabs) {
-    const runId = tab.meta.agentRunId;
-    if (runId && hasThread(runId) && !dismissed.has(runId)) runIds.add(runId);
-  }
-  return runIds;
-}
-
-export function useChatTabs(terminalTabs: readonly SessionTab[]): ReadonlySet<string> {
+export function useChatTabs({
+  terminalTabs,
+  projectId,
+  moduleId,
+  conversationRunId,
+}: {
+  terminalTabs: readonly SessionTab[];
+  projectId: string | null;
+  moduleId: string | null;
+  conversationRunId: string | null;
+}): ChatTabs {
+  const available = chatAvailable();
+  const devMap = devThreadsMapEnabled();
   const endpoint = useChatEndpoint();
   const dismissed = useDismissedChatTabs();
+  // The same module list the Conversations section reads; Apollo shares it.
+  const tickets = useInstantRunTickets(
+    available && conversationRunId ? projectId : null,
+    moduleId,
+  );
   return useMemo(
-    () => chatTabRunIds(
+    () => chatTabsFor({
+      available,
       terminalTabs,
-      (runId) => threadForRun(endpoint, runId) !== null,
+      hasDevThread: (runId) => devMap && threadForRun(endpoint, runId) !== null,
       dismissed,
-    ),
-    [dismissed, endpoint, terminalTabs],
+      conversationRunId,
+      tickets,
+    }),
+    [available, conversationRunId, devMap, dismissed, endpoint, terminalTabs, tickets],
   );
 }

@@ -11,6 +11,12 @@ export interface InstantRunRow {
   moduleId: string;
   name: string;
   startedAt: string;
+  /** A chat Conversation that has ended; listed after the live rows. */
+  ended?: boolean;
+  /** How an ended chat ended: exited, lost, terminated or failed. */
+  endKind?: string | null;
+  /** A turn started on the chat host after the chat ended. */
+  outsideActivityAt?: string | null;
 }
 
 export type PlanningRow = WorkItemRow | ScratchRow | InstantRunRow;

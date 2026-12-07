@@ -1,7 +1,8 @@
 import { useEffect, useSyncExternalStore } from "react";
 import type { AgentChatEndpoint } from "../../runtime";
 import { studioRuntime } from "../../runtime";
-import { isChatTabGateOpen } from "./chatTabGate";
+import { chatAvailable } from "./chatTabGate";
+import { useChatHostStatus } from "./chatHostStatus";
 
 /**
  * The chat endpoint's public view, read once per page through the runtime
@@ -44,14 +45,32 @@ function subscribe(listener: () => void): () => void {
 
 const snapshot = () => load;
 
-/** The endpoint while the gate is open; null until it loads or when absent. */
+/**
+ * The endpoint is null unless the chat host is ready, and a host that comes
+ * up again may listen on a new origin, so each arrival at ready reads it again.
+ */
+let lastHostState: string | null = null;
+
+function followHostState(state: string): void {
+  const arrived = state === "ready" && lastHostState !== null && lastHostState !== "ready";
+  lastHostState = state;
+  if (arrived && load.status === "ready") {
+    load = { status: "idle" };
+    requestEndpoint();
+  }
+}
+
+/** The endpoint in a build with chat; null until it loads or when absent. */
 export function useChatEndpoint(): AgentChatEndpoint | null {
-  const gateOpen = isChatTabGateOpen();
+  const available = chatAvailable();
+  const hostState = useChatHostStatus().state;
   const current = useSyncExternalStore(subscribe, snapshot, snapshot);
   useEffect(() => {
-    if (gateOpen) requestEndpoint();
-  }, [gateOpen]);
-  return gateOpen && current.status === "ready" ? current.endpoint : null;
+    if (!available) return;
+    requestEndpoint();
+    followHostState(hostState);
+  }, [available, hostState]);
+  return available && current.status === "ready" ? current.endpoint : null;
 }
 
 export function threadForRun(
@@ -72,4 +91,5 @@ export function threadUrl(endpoint: AgentChatEndpoint, threadId: string): string
 /** Test seam: forget the loaded endpoint. */
 export function resetChatEndpointForTests(): void {
   load = { status: "idle" };
+  lastHostState = null;
 }

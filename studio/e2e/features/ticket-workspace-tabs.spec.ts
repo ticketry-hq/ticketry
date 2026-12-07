@@ -459,7 +459,7 @@ featureSuite("ticket-workspace-tabs", () => {
     await page.route("**/graphql", refuse);
     await page.reload();
     await expect.poll(() => failures).toBeGreaterThan(0);
-    const intent = await page.evaluate(() => JSON.parse(localStorage.getItem("studio.activeWorkspaceByBucket:v1") ?? "{}"));
+    const intent = await page.evaluate(() => JSON.parse(localStorage.getItem("studio.activeWorkspaceByBucket:v2") ?? "{}"));
     expect(Object.values(intent)).toContainEqual({ kind: "doc", relPath: "DESIGN.md" });
     await page.unroute("**/graphql", refuse);
     await page.reload();

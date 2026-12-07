@@ -65,3 +65,18 @@ describe("closeChatTab", () => {
     expect(close).toHaveBeenCalledWith("run-b");
   });
 });
+
+describe("closeChatTab for a hosted chat", () => {
+  it("changes nothing for a run with no terminal tab", () => {
+    close.mockClear();
+    useTerminalStore.setState({ sessions: {}, sessionByRun: {} });
+    useClientStore.setState({
+      workspaces: {
+        [bucket]: { active: "chat", activeDocId: null, closedDocIds: [], activeChatRunId: "chat-1" },
+      },
+    });
+    expect(closeChatTab(bucket, "chat-1")).toBe(false);
+    expect(useClientStore.getState().workspaces[bucket]?.active).toBe("chat");
+    expect(close).not.toHaveBeenCalled();
+  });
+});

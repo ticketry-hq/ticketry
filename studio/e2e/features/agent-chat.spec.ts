@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
 import { featureSuite } from "./featureSuite";
 import { createConversationModule, fixtureConversation, observeConversationLaunch, releaseConversation, removeConversationModule } from "../conversation-support";
 
@@ -12,6 +12,56 @@ async function serveChatEndpoint(page: Page, reply: { status: number; threads?: 
   await page.route("**/agent-chat-dev", (route) => reply.status === 200
     ? route.fulfill({ contentType: "application/json", body: JSON.stringify({ origin: ORIGIN, environmentId: ENVIRONMENT, threads: reply.threads ?? {} }) })
     : route.fulfill({ status: reply.status, body: "" }));
+}
+
+const LIVE_CHAT = "chat-e2e-live";
+const ENDED_CHAT = "chat-e2e-ended";
+
+function hostedRow(agentRunId: string, title: string, ended: boolean) {
+  return {
+    agent_run_id: agentRunId,
+    title,
+    user_title: null,
+    started_at: "2026-12-08T09:00:00Z",
+    host: "t3_thread",
+    t3_thread_id: `thread-${agentRunId}`,
+    ended_at: ended ? new Date().toISOString() : null,
+    end_kind: ended ? "terminated" : null,
+    outside_activity_at: ended ? new Date().toISOString() : null,
+  };
+}
+
+// No T3 sidecar runs in the e2e stack, so the suite adds two chat-hosted rows
+// (one live, one ended with outside activity) to the module's real ticket
+// list, and answers the acknowledge patch itself, counting the calls.
+async function serveHostedChats(page: Page, moduleId: string) {
+  const acknowledged: string[] = [];
+  let outsideActivity = true;
+  const handler = async (route: Route) => {
+    const body = route.request().postDataJSON();
+    if (body?.operationName === "AcknowledgeChatOutsideActivity") {
+      acknowledged.push(body.variables.id);
+      outsideActivity = false;
+      await route.fulfill({ contentType: "application/json", body: JSON.stringify({ data: { update_agent_run: { __typename: "AgentRuns", id: body.variables.id, status: "terminated" } } }) });
+      return;
+    }
+    if (body?.operationName !== "InstantRunTickets" || body.variables?.moduleId !== moduleId) {
+      await route.fallback();
+      return;
+    }
+    const response = await route.fetch();
+    const envelope = await response.json();
+    const ended = hostedRow(ENDED_CHAT, "Ended hosted chat", true);
+    if (!outsideActivity) ended.outside_activity_at = null;
+    envelope.data.tickets = [
+      hostedRow(LIVE_CHAT, "Live hosted chat", false),
+      ...envelope.data.tickets,
+      ended,
+    ];
+    await route.fulfill({ response, json: envelope });
+  };
+  await page.route("**/graphql", handler);
+  return { acknowledged };
 }
 
 featureSuite("agent-chat", { isolation: "case" }, () => {
@@ -68,13 +118,59 @@ featureSuite("agent-chat", { isolation: "case" }, () => {
     await page.keyboard.press("Meta+ArrowRight");
     await expect(chat).toHaveAttribute("aria-selected", "true");
 
-    // The chat tab is never restored on its own: a reload lands on the terminal.
+    // The chat is a durable target: a reload lands on it again.
     await page.reload();
     const row = page.locator(`[data-task-id="__instant_run__:${runId}"]`);
     await expect(row).toHaveAttribute("aria-selected", "true");
     await expect(all).toHaveCount(2);
-    await expect(all.nth(0)).toHaveAttribute("aria-selected", "true");
-    await expect(all.nth(1)).toHaveAttribute("aria-selected", "false");
+    await expect(all.nth(1)).toHaveAttribute("aria-selected", "true");
+    await expect(all.nth(0)).toHaveAttribute("aria-selected", "false");
+  });
+
+  test("opens a hosted chat on its own, switches with a terminal Conversation, restores it and reopens an ended one", { tag: "@case-agent-chat-hosted" }, async ({ page }) => {
+    const hosted = await serveHostedChats(page, context.module.id);
+    await page.goto("/");
+    await page.getByRole("tab", { name: context.module.name, exact: true }).click();
+    const tabs = page.getByRole("tablist", { name: "Workspace tabs" });
+    const liveRow = page.locator(`[data-task-id="__instant_run__:${LIVE_CHAT}"]`);
+    const endedRow = page.locator(`[data-task-id="__instant_run__:${ENDED_CHAT}"]`);
+    const terminalRow = page.locator(`[data-task-id="__instant_run__:${runId}"]`);
+
+    // The hosted chat is its Conversation's only tab: no terminal, no close.
+    await liveRow.click();
+    await expect(liveRow).toHaveAttribute("aria-selected", "true");
+    const liveChat = tabs.getByRole("tab", { name: "Chat for Live hosted chat" });
+    await expect(tabs.getByRole("tab")).toHaveCount(1);
+    await expect(liveChat).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("button", { name: /^Close chat for / })).toHaveCount(0);
+    await expect(page.getByRole("status").filter({ hasText: "Hosted chats open in the desktop app." })).toBeVisible();
+
+    // Switch terminal ⇄ chat through the rows.
+    await terminalRow.click();
+    await expect(terminalRow).toHaveAttribute("aria-selected", "true");
+    await expect(tabs.getByRole("tab")).toHaveCount(1);
+    await expect(tabs.getByRole("tab")).toHaveAccessibleName(/terminal$/);
+    await expect(page.getByTestId("terminal-host-wrapper")).toBeVisible();
+    await liveRow.click();
+    await expect(liveChat).toHaveAttribute("aria-selected", "true");
+    expect(await fixtureConversation(runId)).toMatchObject({ runId });
+
+    // A restart reopens the hosted chat.
+    await page.reload();
+    await expect(liveRow).toHaveAttribute("aria-selected", "true");
+    await expect(liveChat).toHaveAttribute("aria-selected", "true");
+
+    // An ended chat is listed after the live rows, marked ended with outside
+    // activity, and reopens readable; opening it acknowledges the activity once.
+    await expect(endedRow.locator("[data-conversation-ended]")).toContainText("Ended");
+    await expect(endedRow.getByRole("img", { name: "Active outside Ticketry" })).toBeVisible();
+    await endedRow.click();
+    const endedChat = tabs.getByRole("tab", { name: "Chat for Ended hosted chat" });
+    await expect(endedChat).toHaveAttribute("aria-selected", "true");
+    await expect(endedChat).toHaveAttribute("title", /\(ended\)$/);
+    await expect.poll(() => hosted.acknowledged).toEqual([ENDED_CHAT]);
+    await expect(endedRow.getByRole("img", { name: "Active outside Ticketry" })).toHaveCount(0);
+    await expect(endedRow.locator("[data-conversation-ended]")).toContainText("Ended");
   });
 
   test("closes only the chat tab and returns to the running terminal", { tag: "@case-agent-chat-close" }, async ({ page }) => {

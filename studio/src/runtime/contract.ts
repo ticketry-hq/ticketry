@@ -217,9 +217,41 @@ export interface AgentChatViewsRuntime {
   ): Promise<() => void>;
 }
 
+/**
+ * The supervised chat host's status. `unknown` is the page's own state before
+ * the host has said anything: the host reports its status when it starts and
+ * on each change, and a page that loads later hears only the changes.
+ */
+export type ChatHostState =
+  | "unknown"
+  | "off"
+  | "starting"
+  | "ready"
+  | "unreachable"
+  | "failed"
+  | "versionMismatch";
+
+export interface ChatHostStatus {
+  readonly state: ChatHostState;
+  /** Why it failed: homeInUse, managedPolicy, signInRefused, spawnFailed, gaveUp, settingsRefused. */
+  readonly reason: string | null;
+  /** The release found and the one expected, for a version mismatch. */
+  readonly found: string | null;
+  readonly expected: string | null;
+}
+
 export interface AgentChatRuntime {
   /** The endpoint's public view, or null when this launch has none. */
   endpoint(): Promise<AgentChatEndpoint | null>;
+  /**
+   * The chat host's status, then every change. Resolves once the listener
+   * is registered; returns its release.
+   */
+  subscribeHostStatus(
+    listener: (status: ChatHostStatus) => void,
+  ): Promise<() => void>;
+  /** Retry: bring the chat host up again now. False when no host runs here. */
+  restartHost(): Promise<boolean>;
   /** Present only where the platform can host a chat view (desktop). */
   readonly views?: AgentChatViewsRuntime;
 }

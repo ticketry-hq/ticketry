@@ -34,7 +34,8 @@ type DesktopCommand =
   | "agent_chat_deselect"
   | "agent_chat_set_overlay"
   | "agent_chat_focus"
-  | "agent_chat_close";
+  | "agent_chat_close"
+  | "agent_chat_host_restart";
 
 export type DesktopInvoke = <T>(
   command: DesktopCommand,
@@ -45,7 +46,8 @@ export type DesktopRuntimeListen = (
     | "desktop-service-health"
     | "desktop-user-notice"
     | "desktop-update-progress"
-    | "agent-chat-state",
+    | "agent-chat-state"
+    | "chat-host-status",
   handler: (event: { payload: unknown }) => void,
 ) => Promise<() => void>;
 

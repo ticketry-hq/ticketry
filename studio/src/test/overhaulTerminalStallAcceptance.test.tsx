@@ -4,6 +4,8 @@ import { SelectedTicketContent } from "../app/shell/ticket-workspace/selected-ti
 import { useStudioStore } from "../features/projects/store";
 import { AgentStateBadge } from "../features/agents/lifecycle";
 import {
+  projectRunPresentation,
+  stallDeadlineAt,
   startStallDeadlines,
   stopStallDeadlines,
   STALL_AFTER_MS,
@@ -236,5 +238,16 @@ describe("overhaul acceptance — terminal output stall", () => {
     expect(
       within(terminalTab()).getByLabelText("A permission decision is pending"),
     ).toBeInTheDocument();
+  });
+
+  // Acceptance row 85: a chat run's status comes from the chat host's turns.
+  // It has no terminal output to go quiet, so it never presents as stalled.
+  it("never presents a quiet chat-hosted run as stalled", () => {
+    const chat = run({ host: "t3_thread" });
+    expect(stallDeadlineAt(chat)).toBeNull();
+    expect(
+      projectRunPresentation(chat, Date.parse(LAUNCHED_AT) + STALL_AFTER_MS * 10),
+    ).toBe("working");
+    expect(stallDeadlineAt(run({ host: "terminal" }))).not.toBeNull();
   });
 });

@@ -6,7 +6,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { ChatTabBody } from "../../agent-chat";
+import { ChatTabBody, NO_CHAT_TABS, type ChatTabs } from "../../agent-chat";
 import type {
   DesignDoc,
   TabKind,
@@ -46,6 +46,7 @@ export function WorkspaceTabBody({
   terminalFocusSignal,
   canFocusTerminal,
   activeTab,
+  chatTabs = NO_CHAT_TABS,
   isEditView,
   editViewZone,
   showZoneChrome,
@@ -74,6 +75,8 @@ export function WorkspaceTabBody({
   terminalFocusSignal: number;
   canFocusTerminal: ((target?: HTMLElement | null) => boolean) | null;
   activeTab: TaskWorkspaceTabIdentity;
+  /** The chat tabs shown, keyed by run. */
+  chatTabs?: ChatTabs;
   isEditView: boolean;
   editViewZone: EditViewZone;
   showZoneChrome: boolean;
@@ -193,6 +196,7 @@ export function WorkspaceTabBody({
           key={activeTab.id}
           runId={activeTab.id}
           selected={workspaceActive}
+          hosted={chatTabs.get(activeTab.id)?.hosted ?? false}
         />
       ) : null}
       {pendingNativeHides.size > 0 ? (

@@ -5,6 +5,7 @@
  * shapes. Converting once, here, keeps the rest of the consumer free of
  * generated types and gives the typed failure detail one place to be narrowed.
  */
+import { TERMINAL_RUN_HOST } from "../holdingRunHost";
 import type {
   AgentRunScope,
   AutomationAttemptPayload,
@@ -80,5 +81,7 @@ export function toRunRecord(payload: RunHoldingPayload): RunRecord {
     updated_at: payload.updated_at,
     output_sequence: payload.output_sequence,
     last_output_at: payload.last_output_at,
+    host: payload.host ?? TERMINAL_RUN_HOST,
+    outside_activity_at: payload.outside_activity_at ?? null,
   };
 }

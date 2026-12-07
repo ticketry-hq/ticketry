@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import type { RunRecord } from "../status";
-import { excludeResumableTerminalRuns } from "./runTabRestoration";
+import type { AgentStatusData, RunRecord } from "../status";
+import { scratchBucketId } from "./internal/sessionStore";
+import { assertTerminalHostedRun, ChatRunAttachRefused } from "./internal/attachRunHost";
+import {
+  excludeResumableTerminalRuns,
+  selectWorkspaceTerminalRuns,
+} from "./runTabRestoration";
 
 function run(agentRunId: string, providerSessionId: string): RunRecord {
   return {
@@ -30,5 +35,36 @@ describe("terminal tab restoration", () => {
     expect(excludeResumableTerminalRuns(runs, stopped)).toEqual([
       run("live-successor", "conversation-live"),
     ]);
+  });
+});
+
+describe("chat runs are never terminal tabs", () => {
+  const instant = (id: string, host: string): RunRecord => ({
+    ...run(id, `provider-${id}`),
+    task_id: null,
+    scope: "instant",
+    host,
+  });
+  const holding = {
+    projectId: "project-1",
+    runs: {
+      "term-1": instant("term-1", "terminal"),
+      "chat-1": instant("chat-1", "t3_thread"),
+    },
+    automationAttempts: {},
+    automationByTask: {},
+  } as unknown as AgentStatusData;
+
+  it("restores only the terminal run in a scratch workspace", () => {
+    expect(
+      selectWorkspaceTerminalRuns(holding, scratchBucketId("module-1"), "project-1", "module-1")
+        .map((record) => record.agent_run_id),
+    ).toEqual(["term-1"]);
+  });
+
+  it("refuses to attach a terminal to a chat run", () => {
+    expect(() => assertTerminalHostedRun(instant("chat-1", "t3_thread")))
+      .toThrow(ChatRunAttachRefused);
+    expect(() => assertTerminalHostedRun(instant("term-1", "terminal"))).not.toThrow();
   });
 });

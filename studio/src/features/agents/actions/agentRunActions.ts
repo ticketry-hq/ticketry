@@ -1,7 +1,8 @@
 import { useStudioStore, setModuleTabHidden } from "../../projects";
 import { getEffectiveModuleTabsSnapshot, getModulePresentationsSnapshot, hiddenModuleIds } from "../../module-tabs";
 import { prepareExplicitStoryReveal, getStorySprintFilterGeneration } from "../../work-items";
-import { readAgentRun } from "../status";
+import { isChatHostedRun, readAgentRun } from "../status";
+import { scratchBucketId } from "../terminal";
 import {
   bucketFor,
   foregroundKey,
@@ -60,6 +61,8 @@ async function focusAgentRun(payload?: unknown): Promise<boolean> {
     if (workspace.selectedModuleId !== run.module_id || !isCurrent()) return false;
   }
 
+  if (isChatHostedRun(run)) return focusChatRun(runId, run.module_id);
+
   const terminal = useTerminalStore.getState();
   let sessionId = terminal.sessionByRun[runId] ?? null;
   if (!sessionId || !terminal.sessions[sessionId]) {
@@ -87,6 +90,22 @@ async function focusAgentRun(payload?: unknown): Promise<boolean> {
     .getState()
     .acquire(foregroundKey(session), "studio");
   useTerminalStore.getState().focusSession(sessionId);
+  return true;
+}
+
+/**
+ * A chat run is a Conversation with no terminal: focusing it opens its chat
+ * tab in the module's Conversations workspace.
+ */
+function focusChatRun(runId: string, moduleId: string): boolean {
+  const bucket = scratchBucketId(moduleId);
+  const workspace = useClientStore.getState();
+  workspace.invalidateWorkspaceIntent(bucket);
+  rememberStudioWorkspaceTarget(bucket, { kind: "chat", agentRunId: runId });
+  workspace.selectChatRun(bucket, runId);
+  workspace.selectTask(TEMP_TASK_ID);
+  workspace.setEditViewZone("active-tab-body");
+  workspace.setEditViewBodyEngaged(true);
   return true;
 }
 

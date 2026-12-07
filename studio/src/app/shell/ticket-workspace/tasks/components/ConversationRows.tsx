@@ -15,6 +15,7 @@ import type { DragSourceProps } from "../../../../../shared/dragDrop/useAxisDrag
 import { instantRunPlanningRowId } from "../internal/instantRunTicketNavigation";
 import { PlanningRowView } from "./PlanningRowView";
 import { ClaudeStartupAttentionAction } from "../../../../../features/agents/lifecycle";
+import { endedChatState, OutsideActivityMark } from "../../../../../features/agent-chat";
 
 // The backend's name for a conversation whose title has not been generated.
 const FALLBACK_TITLE = "Untitled instant chat";
@@ -34,7 +35,15 @@ function startedAtLabel(startedAt: string): { short: string; full: string } | nu
   };
 }
 
-/** One live Instant conversation: provider, title, status in words, start time. */
+/** How an ended chat's row names its end. */
+const END_KIND_WORDS: Readonly<Record<string, string>> = {
+  exited: "Ended",
+  terminated: "Ended",
+  lost: "Lost",
+  failed: "Failed",
+};
+
+/** One Instant conversation: provider, title, status in words, start time. An ended chat is marked ended. */
 export function InstantRunPlanningRow({
   row,
   isSelected,
@@ -46,7 +55,7 @@ export function InstantRunPlanningRow({
   const agent = useAgentStatusSelection(
     (holding) => holding.runs[row.runId]?.agent ?? null,
   );
-  const live = isLiveAgentRunState(runState);
+  const live = !row.ended && isLiveAgentRunState(runState);
   const untitled = row.name === FALLBACK_TITLE;
   const started = startedAtLabel(row.startedAt);
   return (
@@ -90,7 +99,17 @@ export function InstantRunPlanningRow({
       trailing={
         <>
           <ClaudeStartupAttentionAction runId={row.runId} />
-          {live && runState ? (
+          {row.outsideActivityAt ? <OutsideActivityMark /> : null}
+          {row.ended ? (
+            <span
+              data-conversation-ended={row.endKind ?? "ended"}
+              title={`This chat ${row.endKind === "lost" ? "was lost" : row.endKind === "failed" ? "failed" : "has ended"}; it stays readable`}
+              className="ml-2 flex shrink-0 items-center gap-1 text-xs text-text-muted"
+            >
+              <LifecycleBadge state={endedChatState(row.endKind ?? null)} showLabel={false} />
+              {END_KIND_WORDS[row.endKind ?? ""] ?? "Ended"}
+            </span>
+          ) : live && runState ? (
             <span className="ml-2">
               <LifecycleBadge
                 state={runState}

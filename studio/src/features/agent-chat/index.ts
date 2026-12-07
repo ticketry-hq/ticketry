@@ -1,7 +1,8 @@
 /**
- * Agent chat: the T3 chat page for a run, shown in a "chat" tab beside the
- * run's terminal tab as a native child web view (desktop) or a link (browser
- * development). Development-gated; see docs/feature-map/agent-chat.md.
+ * Agent chat: the T3 chat page for a run, shown in a "chat" tab as a native
+ * child web view (desktop) or a link (browser). A hosted chat is its own
+ * Conversation; a development thread map adds a chat tab beside a terminal
+ * run's tab. See docs/feature-map/agent-chat.md.
  */
 export { ChatTabBody } from "./ChatTabBody";
 export {
@@ -10,5 +11,13 @@ export {
   type ChatWorkspaceTabPresentation,
 } from "./ChatWorkspaceTab";
 export { useChatTabs } from "./useChatTabs";
-export { isChatTabGateOpen } from "./chatTabGate";
+export { NO_CHAT_TABS, type ChatTab, type ChatTabs } from "./chatTabModel";
+export { chatAvailable, devThreadsMapEnabled } from "./chatTabGate";
+export {
+  currentChatHostStatus,
+  retryChatHost,
+  startChatHostStatus,
+  useChatHostStatus,
+} from "./chatHostStatus";
 export { closeChatTab } from "./closeChatTab";
+export { endedChatState, OutsideActivityMark, OUTSIDE_ACTIVITY_LABEL } from "./chatRunBadge";

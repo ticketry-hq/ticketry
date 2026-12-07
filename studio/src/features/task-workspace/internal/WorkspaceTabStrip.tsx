@@ -5,7 +5,7 @@ import {
   presentTerminalRuns,
   type SessionTab,
 } from "../../agents/terminal";
-import { ChatWorkspaceTab, closeChatTab } from "../../agent-chat";
+import { ChatWorkspaceTab, closeChatTab, type ChatTabs } from "../../agent-chat";
 import type { EditViewZone } from "../../../state/clientStore";
 import { WorkspaceTab } from "./WorkspaceTab";
 import type { TaskWorkspaceTabIdentity } from "./useTaskWorkspaceTabNavigation";
@@ -45,6 +45,7 @@ export function WorkspaceTabStrip({
   activeTerminalId,
   documents,
   terminalTabs,
+  chatTabs,
   orderedTabs,
   activeTab,
   reorderDrag,
@@ -74,6 +75,8 @@ export function WorkspaceTabStrip({
   activeTerminalId: string | null;
   documents: readonly DesignDoc[];
   terminalTabs: readonly SessionTab[];
+  /** The chat tabs `orderedTabs` names, keyed by run. */
+  chatTabs: ChatTabs;
   orderedTabs: readonly TaskWorkspaceTabIdentity[];
   activeTab: TaskWorkspaceTabIdentity;
   reorderDrag: WorkspaceTabReorderDrag;
@@ -235,33 +238,37 @@ export function WorkspaceTabStrip({
           );
         }
         if (identity.kind === "chat") {
-          const terminal = terminalByRun.get(identity.id);
-          if (!terminal) return null;
+          const chat = chatTabs.get(identity.id);
+          if (!chat) return null;
+          const terminal = terminalByRun.get(identity.id) ?? null;
           const active = activeKind === "chat" && activeTab.kind === "chat" &&
             activeTab.id === identity.id;
           return (
             <ChatWorkspaceTab
               key={`chat:${identity.id}`}
-              tab={terminal.tab}
-              terminalLabel={terminalTabNames(
-                terminal.tab, terminal.presentation, conversationTitle,
-              ).label}
-              renderTab={(chat) => (
+              chat={chat}
+              terminalLabel={terminal
+                ? terminalTabNames(terminal.tab, terminal.presentation, conversationTitle).label
+                : null}
+              renderTab={(presented) => (
                 <WorkspaceTab
-                  label={chat.label}
-                  accessibleName={chat.accessibleName}
-                  title={chat.title}
-                  icon={chat.icon}
-                  badge={chat.badge}
+                  label={presented.label}
+                  accessibleName={presented.accessibleName}
+                  title={presented.title}
+                  icon={presented.icon}
+                  badge={presented.badge}
                   active={active}
                   highlighted={showTabHighlight && isHighlighted(highlightedTab, identity)}
                   allowHoverEmphasis={allowTabHoverEmphasis}
                   onClick={() => onSelectTab(identity)}
-                  onClose={() => closeChatTab(bucket, identity.id)}
-                  closeLabel={chat.closeLabel}
-                  dropIntent={chatTabDropMarker(
-                    reorderDrag.dropIntentFor({ kind: "terminal", id: terminal.tab.id }),
-                  )}
+                  // A hosted chat is the Conversation itself: it ends, it is never closed.
+                  onClose={chat.hosted ? undefined : () => closeChatTab(bucket, identity.id)}
+                  closeLabel={chat.hosted ? undefined : presented.closeLabel}
+                  dropIntent={terminal
+                    ? chatTabDropMarker(
+                      reorderDrag.dropIntentFor({ kind: "terminal", id: terminal.tab.id }),
+                    )
+                    : null}
                   registerRef={(node) => registerTabRef(identity, node)}
                   dragSourceProps={INERT_DRAG_SOURCE}
                   dropTargetProps={INERT_DROP_TARGET}

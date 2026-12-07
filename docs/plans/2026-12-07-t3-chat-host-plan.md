@@ -3,10 +3,11 @@
 Status: revision 3, 2026-12-07. Phase 0A, 0B and 0C ran the same day (0C on
 macOS 27 only, in a standalone Tauri spike), an adversarial review corrected
 the gate labels, and Phases 1 to 4 (sections 6 to 11) are revised against the
-results. No feature code exists. **Gates: G1 Open, G2 Changed, G3 Split
-(Changed for chat views on macOS 27, Open for the rest).** Phase 1 does not
-start until the user decides whether G3's open parts may become Phase 1's
-first exit tests (section 3).
+results. **Gates: G1 Open, G2 Changed, G3 Split (Changed for chat views on
+macOS 27, Open for the rest).** On 2026-12-07 the user told us to build every
+phase. That answers Q9 (Phase 1 starts with G3's open parts as its first exit
+tests); Q3 and Q10 take their recommended answers, and Q8 has a pending
+default (section 11).
 Branch: `feature/t3-chat-host-phase0`, created from local `main` at
 `63eaedad` (the plan was first written against `09775ab5`).
 Phase 0 evidence: [`2026-12-07-t3-chat-host-phase0/`](2026-12-07-t3-chat-host-phase0/README.md).
@@ -641,6 +642,13 @@ user's global `ticketry` entry (section 5, step 7); see Q8.
 - **CLI.** Every `t3` call passes `--base-dir` as well as `T3CODE_HOME`
   (inside a linked git worktree, bare calls ignore the home). `t3 service
   install` is never run: its LaunchAgent label is fixed per user.
+- **Adopt a running sidecar (Q3).** The sidecar keeps running after Ticketry
+  quits. On start, Ticketry reads `<T3CODE_HOME>/userdata/server-runtime.json`.
+  If the pid there is alive and answers on the pinned port and version, it
+  adopts that server instead of spawning a second one (which would exit 78).
+  A stale file, a dead pid or a version mismatch means spawn. An adopted
+  server's stdout is not Ticketry's, so the bearer token comes from the CLI,
+  not from stdout.
 - **Continuation after a crash.** T3 starts a restart-continuation run by
   itself when `continueThreadsAfterServerUpdate` is true (the default), and
   the agent repeats work. Recommended: set it false in the sidecar's settings
@@ -1035,14 +1043,14 @@ Rules:
 |---|---|---|
 | Q1 | Go-ahead for Phase 0. | Answered: Phase 0 ran, 2026-12-07. |
 | Q2 | D7: is a separate sidecar acceptable, given the user's everyday T3 chats and Ticketry's chats will be two lists on the phone? | Yes, separate sidecar. |
-| Q3 | Does the sidecar stop when Ticketry quits? Terminal runs survive a restart today. **Re-asked:** quitting is a graceful stop, and Phase 0 showed a graceful stop cancels the in-flight turn and any pending approval (`not_resumable`) with no continuation. | Undecided. Choose between keeping the sidecar running after Ticketry quits, and stopping it and accepting the loss. |
+| Q3 | Does the sidecar stop when Ticketry quits? Terminal runs survive a restart today. A graceful stop cancels the in-flight turn and any pending approval (`not_resumable`) with no continuation. | **Answered 2026-12-07 (recommended default, under the user's "do all the phases"): keep it running.** Ticketry adopts a running sidecar on start (7.1). |
 | Q4 | A message arrives from the phone on a thread whose Ticketry run has ended. | As in 7.4: the run stays ended and is marked "Active outside Ticketry". |
 | Q5 | If only candidate B passes G1, is a run credential visible in the transcript acceptable? | No. Phase 3 waits. |
 | Q6 | Default host once Phase 3 is done. | `terminal` until the user changes it. |
 | Q7 | Is the Chat host desktop-only? | Yes. Browser development shows the link. |
-| Q8 | **Global authority.** T3-hosted agents are configured with the user's global `ticketry` server, and global mode needs no secret. Require a credential for global mode, or make the socket unreachable from sidecar agents (separate OS user or sandbox)? Separate provider homes (`homePath`) only remove the config entry. | Undecided. Blocks Phase 3 and Phase 4; Phase 2 Conversations carry the exposure meanwhile. |
-| Q9 | May Phase 1 start with G3's open parts (overlays, Ghostty tab, route guard, mid-switch sampling, real-key filter, `WebviewWindow` migration) as its first exit tests? | Undecided. Phase 1 waits. |
-| Q10 | macOS support for the Chat host: test the oldest supported version (11.0), or raise the minimum (the named store needs 14)? | Decide before Phase 5. |
+| Q8 | **Global authority.** T3-hosted agents are configured with the user's global `ticketry` server, and global mode needs no secret. Require a credential for global mode, or make the socket unreachable from sidecar agents (separate OS user or sandbox)? Separate provider homes (`homePath`) only remove the config entry. | **Pending default:** sidecar agents are configured with their per-run server only (no global entry), if a separate provider home still authenticates. This does not close the exposure: the socket stays reachable from any same-user process, so G1 stays Open and the risk stays listed. Requiring a credential for global mode changes the documented global-mode contract and is the user's call; it is raised when Phase 3 starts, only if the per-run-only configuration proves insufficient. |
+| Q9 | May Phase 1 start with G3's open parts (overlays, Ghostty tab, route guard, mid-switch sampling, real-key filter, `WebviewWindow` migration) as its first exit tests? | **Answered 2026-12-07: yes** (the user: "Do all the phases"). |
+| Q10 | macOS support for the Chat host: test the oldest supported version (11.0), or raise the minimum (the named store needs 14)? | **Answered 2026-12-07 (recommended default): the Chat host needs macOS 14 or later.** The terminal host keeps Ticketry's existing minimum; on older macOS the Chat host is not offered. |
 
 ### Risks
 

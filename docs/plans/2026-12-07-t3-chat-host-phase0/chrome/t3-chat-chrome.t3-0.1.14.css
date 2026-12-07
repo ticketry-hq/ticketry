@@ -1,0 +1,25 @@
+/* ticketry: T3 chat chrome, pinned to t3@0.1.14 (T3 Code commit d0773a65).
+ * Re-verify every selector on any T3 upgrade (plan section 10, Phase 5).
+ * Injected at document start by t3-chat-init.t3-0.1.14.js. Cosmetic only: it hides
+ * chrome and does not stop a determined user. The route guard is Ticketry's (see README, 0C).
+ *
+ * "Runtime" = seen working in the Phase 0C spike (spike0c/reports). "Source" = read only.
+ */
+
+/* Left sidebar, desktop layout (>= 768px). Runtime: sidebar and control report hidden. */
+[data-slot="sidebar"][data-side="left"] { display: none !important; }
+[data-slot="sidebar-gap"]               { display: none !important; }
+[data-slot="sidebar-restore-edge"]      { display: none !important; }
+[data-sidebar-control]                  { display: none !important; }
+
+/* Thread header. Runtime: header hidden, chat column fills the view (1100x720). */
+[data-chat-header] { display: none !important; }
+[data-chat-column] { --chat-header-height: 0px !important; }
+
+/* Thread details panel (machine name, "Open in …", branch, "Publish repository", changes).
+ * Found in 0C: an absolutely positioned <aside data-thread-details-panel="inline">.
+ * Ticketry owns the worktree, so this panel is hidden. Runtime: hidden in every run after r3. */
+[data-thread-details-panel] { display: none !important; }
+
+/* Mobile layout (< 768px, portal). Source only, not exercised: keep the tab >= 768px wide. */
+[data-slot="sidebar"][data-mobile="true"] { display: none !important; }

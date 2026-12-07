@@ -4,7 +4,7 @@ Evidence for [the plan](../2026-12-07-t3-chat-host-plan.md), section 5.
 Gathered 2026-12-07 on macOS 27.2.1 (arm64), against T3 Code `t3@0.1.14`
 run from a scratch `T3CODE_HOME`. Nothing in this folder is product code.
 
-Status: **0A and 0B done. 0C not started** (see the end of this file).
+Status: **0A, 0B and 0C done** (0C on macOS 27 only, in a standalone Tauri spike; see the end of this file).
 
 ## What is in this folder
 
@@ -13,6 +13,8 @@ Status: **0A and 0B done. 0C not started** (see the end of this file).
 | `frames/*.ndjson` | Every HTTP and WebSocket frame the probe client sent and received, one JSON object per line, in order. Bearer tokens, WebSocket tickets and sign-in tokens are replaced by `<bearer>`, `<ws-ticket>` and `<redacted>`. Probe credentials are fake labels (`cred-run-A-0001`) or `<redacted>`. |
 | `snapshots/*.json` | Thread snapshots (`GET /api/orchestration/threads/:id`) saved at the moments the status table below describes. |
 | `probes/` | The throwaway scripts: `t3rpc.mjs` (HTTP and WebSocket client), `launch.mjs`, `g2-launch.mjs`, `dispatch*.mjs`, `status.mjs`, `settings.mjs`, `identity-mcp.mjs` (the identity probe MCP server), and `t3w.sh` (the guard that refuses to run `t3` without the scratch home). They read the bearer token from a scratch file that is not committed. |
+| `spike0c/` | The 0C standalone Tauri app (Ticketry's pinned Tauri versions, `unstable`), its per-run JSON reports and two screenshots. See "0C" below. |
+| `chrome/` | The chat chrome CSS and document-start init script, tagged `t3-0.1.14` (step 13's output). |
 | `source-reports/` | Source readings of T3 at the release and of Ticketry at this branch, each followed by an adversarial re-check (`verify_*`). Cited below by file name. |
 
 The frame files map to steps as follows: `smoke` (0A.4 first contact),
@@ -248,17 +250,184 @@ idempotency, and the global-`ticketry` exposure above.
 For Codex, `providerSessions[].cwd` reports the shared app-server's cwd, not
 the thread's. Use `thread.worktreePath`.
 
-## 0C — not started
+## 0C — the desktop tab, with two chats (macOS 27 only)
 
-0C needs a cold `bun install` and a debug Tauri build in this worktree. The
-disk had 12 GiB free when 0A/0B finished, which is not enough headroom to risk.
-It also needs a person at the machine for parts of steps 11 to 14. Inputs
-are ready:
+**How it was run.** A cold `bun install` plus a full Ticketry debug build
+would not fit in the disk left (about 10 GiB free). So 0C ran in a standalone
+Tauri app instead of `bun run desktop:dev`. That app is in `spike0c/`.
 
-- `source-reports/read_ticketry-desktop-harness.md`: what `unstable` changes,
-  why a second web view breaks every Ticketry command that takes a
-  `WebviewWindow`, the capability change, a throwaway patch sketch, and why
-  the WebDriver harness cannot see a child web view.
-- `source-reports/read_web-chrome.md`: the sidebar and header selectors
-  (`[data-chat-header]` exists), the localStorage key, every way out of a
-  thread, and a draft selector file.
+- **Pinned to Ticketry's versions.** It uses Ticketry's exact versions:
+  Ticketry's `Cargo.lock`, so tauri 2.11.5, tauri-runtime-wry 2.11.4, wry
+  0.55.1 and tauri-utils 2.9.3. It turns on the `unstable` feature.
+- **What it does.** It opens one window, `main`. A local page draws a 40 px
+  tab strip. Two child web views, `t3-chat-a` and `t3-chat-b`, are added with
+  `Window::add_child` below the strip, and each loads a real T3 thread
+  (`g1c-cl-r1` on Claude and `g1c-cx-r2` on Codex).
+- **How it was driven.** A background thread drove each run with no person
+  at the machine: `eval_with_callback` read the page state, and AppKit (via
+  `with_webview`) read the first responder and which views were hidden.
+- **Reports.** Each run wrote a JSON report to `spike0c/reports/`. Sign-in
+  tokens were read from a scratch file; reports strip URL fragments, and no
+  report contains a token.
+- **The same probe for every chat.** Each chat view had the same
+  document-start script: the chrome CSS and the sidebar key. It also had the
+  same `on_navigation` policy, which allows only `http://127.0.0.1:47313`.
+
+| Run | What it varied |
+|---|---|
+| r1 `fresh-none` | First start, default store. B opened before sign-in; A opened at `/<env>/<thread>#token=<one-time pairing token>`. Static capability `local`, `webviews:["main"]`. |
+| r2 `restart-windows` | Restart, no token. Added at runtime: a capability naming T3's origin and scoped to `windows:["main"]`. |
+| r3 `restart-webviews` | Restart. Added at runtime: the same capability scoped to `webviews:["t3-chat-a"]`. Details panel hidden from here on. |
+| r4 `restart-ticketry-shape` | Restart. Static capability shaped exactly like Ticketry's `studio-main.json`: `local:true`, `windows:["main"]`, no remote. |
+| r5 / r6 `named-store-*` | A named persistent store (`data_store_identifier`, macOS 14+). First start with a fresh token, then a restart. This stands in for step 15's "fresh profile". |
+| r7 `restart-hidden-nav` | B hidden, then navigated. Sampled every 500 ms for 5 s. |
+| r8 `restart-route-escape` | Synthetic ⌘N and `history.pushState` in A. |
+| r9 `keys-nofilter` / `keys-filter` | ⌘N and ⌘K, without and with a capture-phase key filter in the init script. |
+
+### 11. Sign-in and storage — passed, with a change to the plan
+
+- **Without a cookie,** T3 redirects any thread route to `/pair`
+  (r1 `b_beforeSignIn`, r5). The thread in the URL is lost.
+- **The pairing token works in place.** Opening `/<env>/<thread>#token=…`
+  exchanges the token there and lands on the thread, with its composer
+  visible. The fragment is gone from `location.href` afterwards (r1
+  `a_afterSignIn`, r5).
+  - The plan's "land on the site root, then navigate" step is not needed.
+- **One sign-in covers every chat view.** After A signed in, reloading B
+  showed its thread: the chat views share one cookie store (r1
+  `b_afterReload`).
+- **The cookie survives a restart** in both the default store (r2, r3, r4,
+  r7–r9 needed no token) and a named store (r6).
+- **A named store starts empty.** It showed `/pair` even though the default
+  store was signed in (r5). Ticketry can therefore keep T3's session out of
+  its own page's store, on macOS 14 and later.
+- **Older macOS: not tested.**
+
+### 12. IPC — passed for Ticketry's shape; one shape is dangerous
+
+- **Tauri injects `window.__TAURI_INTERNALS__` into T3's page** (`object` in
+  every chat probe). The page can try `invoke`; only the ACL stands in the
+  way.
+- **Ticketry's own capability shape refuses the chat** (r4):
+  `local:true`, `windows:["main"]`, no `remote`.
+  - The local main page got `SECRET-REACHED`.
+  - Both chat views were refused: "spike_secret not allowed on window
+    "main", webview "t3-chat-a", URL: http://127.0.0.1:47313/ … allowed on:
+    [windows: "main", URL: local]".
+  - r1 (`webviews:["main"]`) gives the same result.
+- **A window-scoped capability that names T3's origin hands T3 every
+  permission it lists** (r2). Both chat views reached the command.
+  - Rule for Phase 1: never add a `remote` entry to a window-scoped
+    capability. Scope capabilities to web view labels.
+- **A web-view-scoped remote capability reaches only that view** (r3). Chat A
+  was allowed; B was refused.
+
+### 13. Chrome — passed, with one more panel to hide
+
+- **The planned chrome is hidden.** The localStorage key and the planned CSS
+  hide the header, the left sidebar, its gap and its control. The chat column
+  fills the view (`visible:1100x720`). `sidebarPref` reads back `"false"`.
+- **The planned list missed one panel.** T3 also shows a thread details card
+  at the top right, `aside[data-thread-details-panel="inline"]`. It holds the
+  machine name, "Open in …", "Add project script", the branch, "Publish
+  repository" and uncommitted changes.
+  - Ticketry owns the worktree, so this panel is hidden from r3 on.
+- **Selector files, tagged with the release:**
+  `chrome/t3-chat-chrome.t3-0.1.14.css` and
+  `chrome/t3-chat-init.t3-0.1.14.js`.
+- **Leaving the thread.** The ways to leave are listed in
+  `source-reports/read_web-chrome.md` ("Every way to leave the current
+  thread"). The runtime results:
+  - **`on_navigation` does not see in-app route changes.** In r8,
+    `history.pushState('/')` moved A to `/draft/<id>`, and `on_navigation`
+    recorded nothing (`inAppRouteChangesSeenByOnNavigation: 0`). It only
+    stops real navigations: `location.href = 'https://example.com/…'` was
+    refused and the page stayed put, and `window.open` returned `null`
+    without opening a window.
+  - **Ticketry must guard the route itself.** It reads `location.pathname`
+    with `eval_with_callback` before showing a chat and after it regains
+    focus. If the route has drifted, it navigates back.
+  - **The key filter works.** A capture-phase `keydown` filter in the init
+    script swallows the chords before T3's listeners. Without it, ⌘N opened
+    the "new thread in" palette. With it, ⌘N and ⌘K were blocked and no
+    dialog opened (r9). Only ⌘N and ⌘K were exercised.
+  - **Cmd+number thread jumps** stay inactive while `window.desktopBridge`
+    is undefined (`desktopBridge: "undefined"` in every probe).
+
+### 14. Two chats — passed for chat views; Ghostty and overlays open
+
+- **Fast switching.** 40 hide/show/`set_focus` cycles ran at 40 ms (1.7 s in
+  total), ending on A and then on B. Each time the visible view was the only
+  one not hidden, and AppKit's first responder was that view's `WryWebView`.
+  `document.hasFocus()` was true only there, and the hidden chat reported
+  `visibilityState: "hidden"`.
+- **Focus back to Ticketry.** `set_focus` on the main web view moved the
+  first responder to `main` while chat B stayed visible above it.
+- **A late navigation stays hidden.** B was hidden, then navigated
+  (r7 `hiddenNav_*`):
+  - B stayed `hidden` throughout, sampled every 500 ms for 5 s;
+  - A kept the first responder;
+  - B's page loaded with `visibilityState: "hidden"`.
+- **Retargeting a view to another thread works.** `Webview::navigate` loaded
+  the new thread (r1 `lateNav_b`).
+- **Closing a chat view** left the window and the other chat working
+  (r1 `afterCloseA_*`).
+- **Stacking.** Subview order is `main`, then the chat views in creation
+  order. Chat views sit above `main`, so a Ticketry overlay drawn in `main`
+  cannot cover a visible chat. Phase 1 must hide the chat while an overlay is
+  open.
+- **Restart.** Every restart run reopened both chats signed in.
+- **Not covered here:**
+  - switching to a Ghostty terminal tab (Ghostty's native view was not in the
+    spike);
+  - a real Ticketry overlay;
+  - typing from a real keyboard (the first responder and `hasFocus` were
+    checked instead).
+
+  These move to Phase 1's exit tests.
+
+### 15. Browser fallback — partly covered
+
+- **Standing in for a fresh browser profile:** the named store in r5
+  started empty and followed `/<env>/<thread>#token=…` straight to the
+  thread.
+- **Not tested:** a real browser (Safari or Chrome). Playwright and its
+  browsers are not installed here, and the disk left was too small to add
+  them. The code path is the same web client, but this stays a Phase 1 check.
+
+### G3 verdict
+
+**Passed on macOS 27.2.1 for chat web views:** sign-in, the shared cookie,
+restart, IPC refusal in Ticketry's capability shape, chrome, two-chat
+switching, focus, and late navigation.
+
+By the user's decision, G3 is marked on macOS 27 only; older versions are
+untested. Three parts move to Phase 1's exit, to be tested inside Ticketry:
+
+- the Ghostty tab;
+- Ticketry overlays;
+- the `WebviewWindow` command breakage, which was confirmed by source reading
+  only, since the spike has no Ticketry commands.
+
+### Files
+
+- `spike0c/`: `Cargo.toml`, `build.rs`, `tauri.conf.json`,
+  `capabilities/main-local.json` (r4's shape; r1–r3 used
+  `webviews:["main"]`), `dist/index.html`, `src/main.rs`.
+  - Build it with Ticketry's `studio/src-tauri/Cargo.lock` copied next to
+    `Cargo.toml`. A fresh resolve pulls a `tauri-runtime` that does not
+    compile with tauri 2.11.5.
+  - `src/main.rs` is the final version. It includes r7–r9's steps; the
+    `SPIKE_STORE` and `SPIKE_KEYFILTER` switches select the store and the
+    key filter.
+- `spike0c/reports/r*.json`: one report per run.
+- `spike0c/screenshots/`: chat A after sign-in in a fresh named store, and
+  chat B after the switching loop, both with the chrome CSS applied.
+  - Screenshot coordinates: a macOS 27 window draws its content under the
+    title bar, so most of the 40 px strip sits beneath it. Chat views share
+    the main web view's coordinates, so Phase 1 should take the chat's
+    bounds from the tab body's DOM rectangle.
+- `chrome/`: the selector files above.
+- **Cleanup.** The spike wrote these, which are removed after the run:
+  `~/Library/WebKit/spike0c`, `~/Library/HTTPStorages/spike0c.binarycookies`
+  and `~/Library/Caches/spike0c`.

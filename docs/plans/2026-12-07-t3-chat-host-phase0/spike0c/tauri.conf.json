@@ -1,0 +1,10 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "spike0c",
+  "identifier": "dev.spike0c.chathost",
+  "build": { "frontendDist": "dist" },
+  "app": {
+    "windows": [{ "label": "main", "title": "spike0c", "width": 1100, "height": 760, "resizable": true }],
+    "security": { "csp": null }
+  }
+}

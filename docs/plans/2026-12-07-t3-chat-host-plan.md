@@ -1,7 +1,8 @@
 # T3 chat host for Ticketry — plan
 
-Status: revision 2, 2026-12-07, with Phase 0A and 0B results added the same
-day. Phase 0C has not run. No feature code exists.
+Status: revision 2, 2026-12-07, with Phase 0A, 0B and 0C results added the
+same day (0C on macOS 27 only, in a standalone Tauri spike). Phases 1 to 4
+are not yet revised. No feature code exists.
 Branch: `feature/t3-chat-host-phase0`, created from local `main` at
 `63eaedad` (the plan was first written against `09775ab5`).
 Phase 0 evidence: [`2026-12-07-t3-chat-host-phase0/`](2026-12-07-t3-chat-host-phase0/README.md).
@@ -90,7 +91,7 @@ until its gate is passed in Phase 0.
 |---|---|---|---|
 | G1 | Can Ticketry authenticate an individual run? A thread id is visible in the chat URL and on every paired device, so it can locate a run but must not be the credential. | Phase 3 (ticket automation). Phase 2 can ship Conversations without Ticketry MCP if G1 is still open. | **Changed.** Candidate A fails; A′ and A″ deliver an isolated per-run credential on both providers. Ticketry-side revocation, cross-run refusal and the global `ticketry` exposure are still to test. Section 5, "Phase 0 results". |
 | G2 | Can Ticketry recover a launch whose reply was lost? After a crash between T3 accepting the prompt and Ticketry recording the thread, recovery must leave one Ticketry run, one thread and one first prompt. | Phase 2 | **Passed** at protocol level, on the condition that Ticketry persists `threadId` and `commandId` before sending. |
-| G3 | Does the tab reliably show the selected thread on every supported Mac? That covers two chats, fast switching, overlays, focus, restart, and macOS 11 through current. | Phase 1 | **Open.** 0C has not run. By the user's decision (2026-12-07) it will be marked on macOS 27 only; older versions stay untested. |
+| G3 | Does the tab reliably show the selected thread on every supported Mac? That covers two chats, fast switching, overlays, focus, restart, and macOS 11 through current. | Phase 1 | **Passed on macOS 27.2.1 only**, by the user's decision (2026-12-07); older versions are untested. Proven in a standalone Tauri 2.11.5 spike: sign-in, shared cookie, restart, IPC refusal, chrome, two-chat switching, focus, late navigation. The Ghostty tab, real Ticketry overlays and the `WebviewWindow` command breakage move to Phase 1's exit. Section 5, "Phase 0 results (0C)". |
 
 ## 4. Evidence
 
@@ -115,7 +116,7 @@ release commit unless a row says otherwise.
 | Every page forbids framing, so an iframe cannot work. | `apps/server/src/http.ts:717-718` |
 | No embed or single-thread mode. `/threads/<environmentId>/<threadId>` only redirects to the normal thread route `/<environmentId>/<threadId>`. | `apps/web/src/routes/threads.$environmentId.$threadId.tsx` |
 | Sidebar markers `data-slot="sidebar"` and `sidebar-wrapper`; its open state is stored under localStorage key `chat_thread_sidebar_open` as JSON `false`/`true`, read once at load. **Corrected in Phase 0:** the chat header has a stable marker, `<header data-chat-header>`, which T3's own code queries. | `apps/web/src/components/ui/sidebar.tsx:253-260,400-409`, `AppSidebarLayout.tsx:480`, `ChatView.tsx:3810-3812` |
-| A successful pairing on `/pair` redirects to the site root, not to a thread. **Phase 0 source reading:** a `#token=` on any other path is exchanged in place, so a link to `/<env>/<thread>#token=…` may land on the thread. Needs the 0C runtime check. | `apps/web/src/routes/pair.tsx:48-53`, `apps/web/src/environments/primary/auth.ts:360-407` |
+| A successful pairing on `/pair` redirects to the site root, not to a thread. **Phase 0 source reading:** a `#token=` on any other path is exchanged in place, so a link to `/<env>/<thread>#token=…` may land on the thread. **Confirmed at runtime in 0C:** it lands on the thread and the fragment is removed. Without a cookie, any thread route redirects to `/pair` and loses the thread. | `apps/web/src/routes/pair.tsx:48-53`, `apps/web/src/environments/primary/auth.ts:360-407` |
 | The CLI has `thread list`, `start`, `send` and `show`. It has no stop. `thread start` returns the thread id only after the prompt is submitted. | `apps/server/src/cli/thread.ts:966-1199` |
 | The CLI starts threads through T3's own MCP endpoint (`/mcp`) using a session it mints from the server's secret store. | `apps/server/src/cli/thread.ts:262-290` |
 | The launch request accepts a caller-chosen `commandId`, an optional caller-chosen `threadId`, `reuseExistingThread`, and an optional `initialMessage` with its own `messageId`. It has no per-thread environment or MCP field. | `packages/contracts/src/orchestrationV2.ts:4369` |
@@ -157,8 +158,8 @@ the home.
 
 | Claim | Review's source | Checked in |
 |---|---|---|
-| A capability scoped to a window also covers every other web view in that window, so the chat web view would inherit Ticketry's IPC unless the capability is narrowed. | `tauri-utils 2.9.3` `acl/capability.rs` | Confirmed in source (`capability.rs:150-174`). Separately, Tauri refuses IPC from a remote origin unless a capability names it, so T3's page is refused either way. Runtime check in 0C. |
-| On macOS, `data_directory` does not give a web view its own persistent cookie store. Named persistent stores need macOS 14. | `wry 0.55.1` `wkwebview/mod.rs` | Confirmed in source (`data_directory` is unused on macOS). In development the main page and T3 differ only by port and share the default store. Runtime check in 0C. |
+| A capability scoped to a window also covers every other web view in that window, so the chat web view would inherit Ticketry's IPC unless the capability is narrowed. | `tauri-utils 2.9.3` `acl/capability.rs` | Confirmed in source (`capability.rs:150-174`). Separately, Tauri refuses IPC from a remote origin unless a capability names it, so T3's page is refused either way. **0C runtime:** Ticketry's shape (`local:true`, `windows:["main"]`, no `remote`) refuses both chat views. A window-scoped capability that *names* T3's origin grants every chat view in the window; a web-view-scoped one grants only that view. Tauri injects `__TAURI_INTERNALS__` into T3's page either way. |
+| On macOS, `data_directory` does not give a web view its own persistent cookie store. Named persistent stores need macOS 14. | `wry 0.55.1` `wkwebview/mod.rs` | Confirmed in source (`data_directory` is unused on macOS). In development the main page and T3 differ only by port and share the default store. **0C runtime:** chat views share one store, so one sign-in covers every chat, and the cookie survives a restart. A named store (`data_store_identifier`) starts empty and also persists. |
 
 ## 5. Phase 0 — prove it by hand
 
@@ -300,8 +301,8 @@ Run on macOS 27.2.1 from a scratch `T3CODE_HOME`; nothing was written to
 
 **Exit status.** G2 passed. G1 changed: proceed with A″ as the working
 choice (A′ as fallback), and add the Ticketry-side tests below to Phase 3's
-gate. G3 open until 0C runs. Phases 1 to 4 are not yet revised; that waits
-for 0C, because 0C decides the shape of Phase 1.
+gate. G3 is settled by 0C (next section). Phases 1 to 4 are revised next,
+before any LLD.
 
 Still to settle for G1, all needing Ticketry:
 
@@ -343,6 +344,66 @@ Facts the later phases must absorb when they are revised:
   continues a live run only when `agent_run.cwd` matches, so the Chat host
   must record `cwd`
   (`2026-12-07-t3-chat-host-phase0/source-reports/read_ticketry-citations.md`).
+
+### Phase 0 results (0C, 2026-12-07)
+
+**How it ran.** 0C ran on macOS 27.2.1 in a standalone Tauri app, not in
+`bun run desktop:dev`. A cold install and a full debug build would not fit in
+the disk left (about 10 GiB).
+
+- The app pins Ticketry's own versions: Ticketry's `Cargo.lock`, so tauri
+  2.11.5, wry 0.55.1 and tauri-utils 2.9.3. It turns on `unstable`.
+- Its main window holds a local tab-strip page and two `add_child` chat
+  views, each on a real T3 thread.
+- A background driver produced ten JSON reports. It read the page through
+  `eval_with_callback` and AppKit's first responder through `with_webview`.
+- Evidence, reports and selector files:
+  [`2026-12-07-t3-chat-host-phase0/`](2026-12-07-t3-chat-host-phase0/README.md),
+  section "0C".
+
+| Step | Result |
+|---|---|
+| 11 Sign-in | **Passed, simpler than planned.** `/<env>/<thread>#token=<pairing token>` lands directly on the thread; the token is exchanged in place and the fragment is removed. Without a cookie, any thread route redirects to `/pair` and loses the thread. One sign-in covers every chat view (shared store). The cookie survives a restart in the default store and in a named store. A named store (`data_store_identifier`, macOS 14+) starts empty. |
+| 12 IPC | **Passed for Ticketry's shape.** `local:true`, `windows:["main"]`, no `remote` refuses both chat views and allows the local page. **A window-scoped capability that names T3's origin grants every chat view in the window.** A web-view-scoped one grants only its view. Tauri injects `__TAURI_INTERNALS__` into T3's page, so the ACL is the only barrier. |
+| 13 Chrome | **Passed, with one more panel.** The key and the planned selectors hide header, sidebar, gap and control. T3 also shows a thread details card (`[data-thread-details-panel]`: machine name, branch, "Publish repository", changes), now hidden too. **`on_navigation` does not see in-app route changes**: `history.pushState` moved a chat to `/draft/<id>` and the policy saw nothing. It does refuse off-origin navigations and `window.open`. A capture-phase key filter in the init script swallows ⌘N and ⌘K before T3 sees them. |
+| 14 Two chats | **Passed for chat views.** Forty hide/show/focus cycles at 40 ms: the visible chat was always the only unhidden view and held AppKit's first responder. Focus moves back to the main web view on request. A chat navigated while hidden stayed hidden throughout and did not take focus. `navigate` retargets a view; closing one leaves the other working. Chat views stack above `main`. **Not covered:** the Ghostty tab, a real Ticketry overlay, real keyboard input. |
+| 15 Browser | **Partly covered.** A fresh named store stood in for a fresh profile and followed the token link to the thread. A real browser was not tested (no Playwright here); it moves to Phase 1. |
+
+**Exit status.**
+
+- **G3 passed on macOS 27.2.1 only,** by the user's decision; older macOS is
+  untested.
+- **The 0C stop conditions did not trigger.** Sign-in works in a child web
+  view (D3 stands), and the header hides reliably (D4 stands).
+
+Facts Phase 1 must absorb when it is revised:
+
+- **Route guard.** Ticketry owns it, because `on_navigation` sees only real
+  navigations.
+  - Before a chat is shown, and when it regains focus, read
+    `location.pathname` with `eval_with_callback`. If it is not the assigned
+    thread, `navigate` back.
+  - Keep the key filter, matching on `e.code`. Keep the `on_navigation`
+    origin policy.
+- **Sign-in.** Navigate to `/<env>/<thread>#token=…` with a fresh one-time
+  pairing token whenever a chat lands on `/pair`. There is no root-then-thread
+  dance.
+- **Capabilities.** Never put a `remote` entry on a window-scoped capability.
+  Scope by web view label. The planned move to `"webviews": ["main"]` stays.
+  Correct the earlier "refused either way": that holds only while no
+  capability names T3's origin.
+- **Overlays.** Chat views draw above `main`, so a Ticketry overlay cannot
+  cover a chat. Hide the visible chat while an overlay is open, and restore
+  focus after it closes.
+- **Phase 1 exit tests.** The Ghostty tab, overlays, the `WebviewWindow`
+  command breakage, real keyboard input and a real-browser sign-in move into
+  them.
+- **Chrome files.** Ship the selector and init files from
+  `2026-12-07-t3-chat-host-phase0/chrome/`, tagged `t3-0.1.14`, and add the
+  details-panel selector to section 9's review.
+- **Bounds.** Take the chat's bounds from the tab body's DOM rectangle. The
+  chat views share the main web view's coordinates, and on macOS 27 the
+  content runs under the title bar.
 
 ## 6. Phase 1 — a chat tab on a Conversation, development only
 

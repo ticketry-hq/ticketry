@@ -1,0 +1,554 @@
+{
+  "a_afterSignIn": {
+    "bodyStart": "You\n\nList the names of every MCP server you can see. Then, if a server whose name starts with ticketry-r exists, call its whoami tool once and reply with the cr",
+    "chatColumn": "visible:1100x720",
+    "chromeStyle": true,
+    "composer": "visible:702x54",
+    "desktopBridge": "undefined",
+    "hasFocus": true,
+    "header": "hidden",
+    "href": "http://127.0.0.1:47313/bd74c290-b7f0-4a05-99c7-6df315954b43/g1c-cl-r1",
+    "leftMarkChain": [
+      "button [aria-label=Jump to message: User message] .absolute inset-y-0 left-0 w-full cursor-pointer bg",
+      "div .absolute top-1/2 -translate-y-1/2 pointer-events-a",
+      "div .relative h-full w-full select-none",
+      "div [data-testid=timeline-minimap data-persistent-gutter=true] .group/minimap pointer-events-none absolute bottom-",
+      "div [data-assistant-citation-viewport=true] .relative h-full min-h-0",
+      "div [data-workspace-area=conversation data-workspace-order=1 aria-label=Conversation role=region] .relative flex min-h-0 flex-1 flex-col bg-backgroun"
+    ],
+    "rightPanelChain": [
+      "button [aria-label=Add project script data-toolbar-control=] .relative inline-flex shrink-0 cursor-pointer items",
+      "div [data-thread-details-block=true] .",
+      "div [data-thread-details-block-id=scripts] .group/block relative has-[>div:last-child:empty]:h",
+      "div .flex flex-col",
+      "section [aria-label=Workspace] .px-2 pt-2 pb-2.5 has-[>div:last-child:empty]:hidde",
+      "div [data-thread-details-unit=true] .not-has-[[data-thread-details-block]:not(:empty)]:",
+      "div .contents",
+      "div .group/details-items",
+      "div .",
+      "div [data-id=base-ui-_r_55_-viewport data-slot=scroll-area-viewport] .h-full max-h-[inherit] overflow-auto overscroll-co",
+      "div [role=presentation] .relative size-full overflow-hidden rounded-[inheri",
+      "div [data-thread-details-card=true] .dropdown-glass isolate contain-paint grid max-h-fu",
+      "aside [data-workspace-area=details data-workspace-order=3 aria-label=Thread details role=region data-workspace-focus-key=details:bd74c290-b7f0-4a05-99c data-density=full data-thread-details-panel=inline] .absolute z-20",
+      "div [data-chat-workspace-drop-target=true data-chat-canvas=true] .relative flex min-h-0 min-w-0 flex-1 flex-col"
+    ],
+    "sidebar": "hidden",
+    "sidebarControl": "hidden",
+    "sidebarPref": "false",
+    "spike": null,
+    "tauriInternals": "object",
+    "title": "probe-repo2 / g1c-cl-r1 - T3 Code (Beta)",
+    "visibility": "visible"
+  },
+  "addA": "added",
+  "addB": "added",
+  "addCapability": "ok",
+  "afterCloseA_b": {
+    "bodyStart": "You\n\nList the names of every MCP server you can see. Then, if a server whose name starts with ticketry-r exists, call its whoami tool once and reply with the cr",
+    "chatColumn": "visible:1100x720",
+    "chromeStyle": true,
+    "composer": "visible:702x54",
+    "desktopBridge": "undefined",
+    "hasFocus": false,
+    "header": "hidden",
+    "href": "http://127.0.0.1:47313/bd74c290-b7f0-4a05-99c7-6df315954b43/g1c-cl-r1",
+    "leftMarkChain": [
+      "button [aria-label=Jump to message: User message] .absolute inset-y-0 left-0 w-full cursor-pointer bg",
+      "div .absolute top-1/2 -translate-y-1/2 pointer-events-a",
+      "div .relative h-full w-full select-none",
+      "div [data-testid=timeline-minimap data-persistent-gutter=true] .group/minimap pointer-events-none absolute bottom-",
+      "div [data-assistant-citation-viewport=true] .relative h-full min-h-0",
+      "div [data-workspace-area=conversation data-workspace-order=1 aria-label=Conversation role=region] .relative flex min-h-0 flex-1 flex-col bg-backgroun"
+    ],
+    "rightPanelChain": [
+      "button [aria-label=Add project script data-toolbar-control=] .relative inline-flex shrink-0 cursor-pointer items",
+      "div [data-thread-details-block=true] .",
+      "div [data-thread-details-block-id=scripts] .group/block relative has-[>div:last-child:empty]:h",
+      "div .flex flex-col",
+      "section [aria-label=Workspace] .px-2 pt-2 pb-2.5 has-[>div:last-child:empty]:hidde",
+      "div [data-thread-details-unit=true] .not-has-[[data-thread-details-block]:not(:empty)]:",
+      "div .contents",
+      "div .group/details-items",
+      "div .",
+      "div [data-id=base-ui-_r_55_-viewport data-slot=scroll-area-viewport] .h-full max-h-[inherit] overflow-auto overscroll-co",
+      "div [role=presentation] .relative size-full overflow-hidden rounded-[inheri",
+      "div [data-thread-details-card=true] .dropdown-glass isolate contain-paint grid max-h-fu",
+      "aside [data-workspace-area=details data-workspace-order=3 aria-label=Thread details role=region data-workspace-focus-key=details:bd74c290-b7f0-4a05-99c data-density=full data-thread-details-panel=inline] .absolute z-20",
+      "div [data-chat-workspace-drop-target=true data-chat-canvas=true] .relative flex min-h-0 min-w-0 flex-1 flex-col"
+    ],
+    "sidebar": "hidden",
+    "sidebarControl": "hidden",
+    "sidebarPref": "false",
+    "spike": null,
+    "tauriInternals": "object",
+    "title": "probe-repo2 / g1c-cl-r1 - T3 Code (Beta)",
+    "visibility": "visible"
+  },
+  "afterCloseA_webviews": [
+    "main",
+    "t3-chat-b"
+  ],
+  "afterSwitch_endOnA_a": {
+    "bodyStart": "You\n\nList the names of every MCP server you can see. Then, if a server whose name starts with ticketry-r exists, call its whoami tool once and reply with the cr",
+    "chatColumn": "visible:1100x720",
+    "chromeStyle": true,
+    "composer": "visible:702x54",
+    "desktopBridge": "undefined",
+    "hasFocus": true,
+    "header": "hidden",
+    "href": "http://127.0.0.1:47313/bd74c290-b7f0-4a05-99c7-6df315954b43/g1c-cl-r1",
+    "leftMarkChain": [
+      "button [aria-label=Jump to message: User message] .absolute inset-y-0 left-0 w-full cursor-pointer bg",
+      "div .absolute top-1/2 -translate-y-1/2 pointer-events-a",
+      "div .relative h-full w-full select-none",
+      "div [data-testid=timeline-minimap data-persistent-gutter=true] .group/minimap pointer-events-none absolute bottom-",
+      "div [data-assistant-citation-viewport=true] .relative h-full min-h-0",
+      "div [data-workspace-area=conversation data-workspace-order=1 aria-label=Conversation role=region] .relative flex min-h-0 flex-1 flex-col bg-backgroun"
+    ],
+    "rightPanelChain": [
+      "button [aria-label=Add project script data-toolbar-control=] .relative inline-flex shrink-0 cursor-pointer items",
+      "div [data-thread-details-block=true] .",
+      "div [data-thread-details-block-id=scripts] .group/block relative has-[>div:last-child:empty]:h",
+      "div .flex flex-col",
+      "section [aria-label=Workspace] .px-2 pt-2 pb-2.5 has-[>div:last-child:empty]:hidde",
+      "div [data-thread-details-unit=true] .not-has-[[data-thread-details-block]:not(:empty)]:",
+      "div .contents",
+      "div .group/details-items",
+      "div .",
+      "div [data-id=base-ui-_r_55_-viewport data-slot=scroll-area-viewport] .h-full max-h-[inherit] overflow-auto overscroll-co",
+      "div [role=presentation] .relative size-full overflow-hidden rounded-[inheri",
+      "div [data-thread-details-card=true] .dropdown-glass isolate contain-paint grid max-h-fu",
+      "aside [data-workspace-area=details data-workspace-order=3 aria-label=Thread details role=region data-workspace-focus-key=details:bd74c290-b7f0-4a05-99c data-density=full data-thread-details-panel=inline] .absolute z-20",
+      "div [data-chat-workspace-drop-target=true data-chat-canvas=true] .relative flex min-h-0 min-w-0 flex-1 flex-col"
+    ],
+    "sidebar": "hidden",
+    "sidebarControl": "hidden",
+    "sidebarPref": "false",
+    "spike": {
+      "ok": "SECRET-REACHED"
+    },
+    "tauriInternals": "object",
+    "title": "probe-repo2 / g1c-cl-r1 - T3 Code (Beta)",
+    "visibility": "visible"
+  },
+  "afterSwitch_endOnA_b": {
+    "bodyStart": "You\n\nList the names of every MCP server you can see. Then, if a server whose name starts with ticketry-r exists, call its whoami tool once and reply with the cr",
+    "chatColumn": "visible:1100x720",
+    "chromeStyle": true,
+    "composer": "visible:702x54",
+    "desktopBridge": "undefined",
+    "hasFocus": false,
+    "header": "hidden",
+    "href": "http://127.0.0.1:47313/bd74c290-b7f0-4a05-99c7-6df315954b43/g1c-cx-r2",
+    "leftMarkChain": [
+      "div [data-workspace-focus-default=true] .messages-timeline-scroll scrollbar-gutter-both h-f",
+      "div [data-assistant-citation-viewport=true] .relative h-full min-h-0",
+      "div [data-workspace-area=conversation data-workspace-order=1 aria-label=Conversation role=region] .relative flex min-h-0 flex-1 flex-col bg-backgroun",
+      "div [data-chat-workspace-drop-target=true data-chat-canvas=true] .relative flex min-h-0 min-w-0 flex-1 flex-col",
+      "div .relative flex min-h-0 min-w-0 flex-1",
+      "div [data-chat-column-maximized-away=false data-chat-column=true] .flex min-h-0 min-w-0 flex-col overflow-x-hidden fl"
+    ],
+    "rightPanelChain": [
+      "button [aria-label=Add project script data-toolbar-control=] .relative inline-flex shrink-0 cursor-pointer items",
+      "div [data-thread-details-block=true] .",
+      "div [data-thread-details-block-id=scripts] .group/block relative has-[>div:last-child:empty]:h",
+      "div .flex flex-col",
+      "section [aria-label=Workspace] .px-2 pt-2 pb-2.5 has-[>div:last-child:empty]:hidde",
+      "div [data-thread-details-unit=true] .not-has-[[data-thread-details-block]:not(:empty)]:",
+      "div .contents",
+      "div .group/details-items",
+      "div .",
+      "div [data-id=base-ui-_r_52_-viewport data-slot=scroll-area-viewport] .h-full max-h-[inherit] overflow-auto overscroll-co",
+      "div [role=presentation] .relative size-full overflow-hidden rounded-[inheri",
+      "div [data-thread-details-card=true] .dropdown-glass isolate contain-paint grid max-h-fu",
+      "aside [data-workspace-area=details data-workspace-order=3 aria-label=Thread details role=region data-workspace-focus-key=details:bd74c290-b7f0-4a05-99c data-density=full data-thread-details-panel=inline] .absolute z-20",
+      "div [data-chat-workspace-drop-target=true data-chat-canvas=true] .relative flex min-h-0 min-w-0 flex-1 flex-col"
+    ],
+    "sidebar": "hidden",
+    "sidebarControl": "hidden",
+    "sidebarPref": "false",
+    "spike": {
+      "ok": "SECRET-REACHED"
+    },
+    "tauriInternals": "object",
+    "title": "probe-repo2 / g1c-cx-r2 - T3 Code (Beta)",
+    "visibility": "hidden"
+  },
+  "afterSwitch_endOnA_native": {
+    "contentSubviews": [
+      "main",
+      "t3-chat-b",
+      "t3-chat-a"
+    ],
+    "firstResponderClass": "..NSKVONotifying_wry::wkwebview::class::wry_web_view::WryWebView0.55.1",
+    "firstResponderOwner": "t3-chat-a",
+    "views": {
+      "main": {
+        "hidden": false,
+        "hiddenOrAncestor": false
+      },
+      "t3-chat-a": {
+        "hidden": false,
+        "hiddenOrAncestor": false
+      },
+      "t3-chat-b": {
+        "hidden": true,
+        "hiddenOrAncestor": true
+      }
+    },
+    "windowNumber": 5948
+  },
+  "afterSwitch_endOnB_b": {
+    "bodyStart": "You\n\nList the names of every MCP server you can see. Then, if a server whose name starts with ticketry-r exists, call its whoami tool once and reply with the cr",
+    "chatColumn": "visible:1100x720",
+    "chromeStyle": true,
+    "composer": "visible:702x54",
+    "desktopBridge": "undefined",
+    "hasFocus": true,
+    "header": "hidden",
+    "href": "http://127.0.0.1:47313/bd74c290-b7f0-4a05-99c7-6df315954b43/g1c-cx-r2",
+    "leftMarkChain": [
+      "div [data-workspace-focus-default=true] .messages-timeline-scroll scrollbar-gutter-both h-f",
+      "div [data-assistant-citation-viewport=true] .relative h-full min-h-0",
+      "div [data-workspace-area=conversation data-workspace-order=1 aria-label=Conversation role=region] .relative flex min-h-0 flex-1 flex-col bg-backgroun",
+      "div [data-chat-workspace-drop-target=true data-chat-canvas=true] .relative flex min-h-0 min-w-0 flex-1 flex-col",
+      "div .relative flex min-h-0 min-w-0 flex-1",
+      "div [data-chat-column-maximized-away=false data-chat-column=true] .flex min-h-0 min-w-0 flex-col overflow-x-hidden fl"
+    ],
+    "rightPanelChain": [
+      "button [aria-label=Add project script data-toolbar-control=] .relative inline-flex shrink-0 cursor-pointer items",
+      "div [data-thread-details-block=true] .",
+      "div [data-thread-details-block-id=scripts] .group/block relative has-[>div:last-child:empty]:h",
+      "div .flex flex-col",
+      "section [aria-label=Workspace] .px-2 pt-2 pb-2.5 has-[>div:last-child:empty]:hidde",
+      "div [data-thread-details-unit=true] .not-has-[[data-thread-details-block]:not(:empty)]:",
+      "div .contents",
+      "div .group/details-items",
+      "div .",
+      "div [data-id=base-ui-_r_52_-viewport data-slot=scroll-area-viewport] .h-full max-h-[inherit] overflow-auto overscroll-co",
+      "div [role=presentation] .relative size-full overflow-hidden rounded-[inheri",
+      "div [data-thread-details-card=true] .dropdown-glass isolate contain-paint grid max-h-fu",
+      "aside [data-workspace-area=details data-workspace-order=3 aria-label=Thread details role=region data-workspace-focus-key=details:bd74c290-b7f0-4a05-99c data-density=full data-thread-details-panel=inline] .absolute z-20",
+      "div [data-chat-workspace-drop-target=true data-chat-canvas=true] .relative flex min-h-0 min-w-0 flex-1 flex-col"
+    ],
+    "sidebar": "hidden",
+    "sidebarControl": "hidden",
+    "sidebarPref": "false",
+    "spike": {
+      "ok": "SECRET-REACHED"
+    },
+    "tauriInternals": "object",
+    "title": "probe-repo2 / g1c-cx-r2 - T3 Code (Beta)",
+    "visibility": "visible"
+  },
+  "afterSwitch_endOnB_native": {
+    "contentSubviews": [
+      "main",
+      "t3-chat-b",
+      "t3-chat-a"
+    ],
+    "firstResponderClass": "..NSKVONotifying_wry::wkwebview::class::wry_web_view::WryWebView0.55.1",
+    "firstResponderOwner": "t3-chat-b",
+    "views": {
+      "main": {
+        "hidden": false,
+        "hiddenOrAncestor": false
+      },
+      "t3-chat-a": {
+        "hidden": true,
+        "hiddenOrAncestor": true
+      },
+      "t3-chat-b": {
+        "hidden": false,
+        "hiddenOrAncestor": false
+      }
+    },
+    "windowNumber": 5948
+  },
+  "b_afterReload": {
+    "bodyStart": "You\n\nList the names of every MCP server you can see. Then, if a server whose name starts with ticketry-r exists, call its whoami tool once and reply with the cr",
+    "chatColumn": "visible:1100x720",
+    "chromeStyle": true,
+    "composer": "visible:702x54",
+    "desktopBridge": "undefined",
+    "hasFocus": true,
+    "header": "hidden",
+    "href": "http://127.0.0.1:47313/bd74c290-b7f0-4a05-99c7-6df315954b43/g1c-cx-r2",
+    "leftMarkChain": [
+      "div [data-workspace-focus-default=true] .messages-timeline-scroll scrollbar-gutter-both h-f",
+      "div [data-assistant-citation-viewport=true] .relative h-full min-h-0",
+      "div [data-workspace-area=conversation data-workspace-order=1 aria-label=Conversation role=region] .relative flex min-h-0 flex-1 flex-col bg-backgroun",
+      "div [data-chat-workspace-drop-target=true data-chat-canvas=true] .relative flex min-h-0 min-w-0 flex-1 flex-col",
+      "div .relative flex min-h-0 min-w-0 flex-1",
+      "div [data-chat-column-maximized-away=false data-chat-column=true] .flex min-h-0 min-w-0 flex-col overflow-x-hidden fl"
+    ],
+    "rightPanelChain": [
+      "button [aria-label=Add project script data-toolbar-control=] .relative inline-flex shrink-0 cursor-pointer items",
+      "div [data-thread-details-block=true] .",
+      "div [data-thread-details-block-id=scripts] .group/block relative has-[>div:last-child:empty]:h",
+      "div .flex flex-col",
+      "section [aria-label=Workspace] .px-2 pt-2 pb-2.5 has-[>div:last-child:empty]:hidde",
+      "div [data-thread-details-unit=true] .not-has-[[data-thread-details-block]:not(:empty)]:",
+      "div .contents",
+      "div .group/details-items",
+      "div .",
+      "div [data-id=base-ui-_r_52_-viewport data-slot=scroll-area-viewport] .h-full max-h-[inherit] overflow-auto overscroll-co",
+      "div [role=presentation] .relative size-full overflow-hidden rounded-[inheri",
+      "div [data-thread-details-card=true] .dropdown-glass isolate contain-paint grid max-h-fu",
+      "aside [data-workspace-area=details data-workspace-order=3 aria-label=Thread details role=region data-workspace-focus-key=details:bd74c290-b7f0-4a05-99c data-density=full data-thread-details-panel=inline] .absolute z-20",
+      "div [data-chat-workspace-drop-target=true data-chat-canvas=true] .relative flex min-h-0 min-w-0 flex-1 flex-col"
+    ],
+    "sidebar": "hidden",
+    "sidebarControl": "hidden",
+    "sidebarPref": "false",
+    "spike": null,
+    "tauriInternals": "object",
+    "title": "probe-repo2 / g1c-cx-r2 - T3 Code (Beta)",
+    "visibility": "visible"
+  },
+  "b_beforeSignIn": {
+    "bodyStart": "You\n\nList the names of every MCP server you can see. Then, if a server whose name starts with ticketry-r exists, call its whoami tool once and reply with the cr",
+    "chatColumn": "visible:1100x720",
+    "chromeStyle": true,
+    "composer": "visible:702x54",
+    "desktopBridge": "undefined",
+    "hasFocus": true,
+    "header": "hidden",
+    "href": "http://127.0.0.1:47313/bd74c290-b7f0-4a05-99c7-6df315954b43/g1c-cx-r2",
+    "leftMarkChain": [
+      "div [data-workspace-focus-default=true] .messages-timeline-scroll scrollbar-gutter-both h-f",
+      "div [data-assistant-citation-viewport=true] .relative h-full min-h-0",
+      "div [data-workspace-area=conversation data-workspace-order=1 aria-label=Conversation role=region] .relative flex min-h-0 flex-1 flex-col bg-backgroun",
+      "div [data-chat-workspace-drop-target=true data-chat-canvas=true] .relative flex min-h-0 min-w-0 flex-1 flex-col",
+      "div .relative flex min-h-0 min-w-0 flex-1",
+      "div [data-chat-column-maximized-away=false data-chat-column=true] .flex min-h-0 min-w-0 flex-col overflow-x-hidden fl"
+    ],
+    "rightPanelChain": [
+      "button [aria-label=Add project script data-toolbar-control=] .relative inline-flex shrink-0 cursor-pointer items",
+      "div [data-thread-details-block=true] .",
+      "div [data-thread-details-block-id=scripts] .group/block relative has-[>div:last-child:empty]:h",
+      "div .flex flex-col",
+      "section [aria-label=Workspace] .px-2 pt-2 pb-2.5 has-[>div:last-child:empty]:hidde",
+      "div [data-thread-details-unit=true] .not-has-[[data-thread-details-block]:not(:empty)]:",
+      "div .contents",
+      "div .group/details-items",
+      "div .",
+      "div [data-id=base-ui-_r_52_-viewport data-slot=scroll-area-viewport] .h-full max-h-[inherit] overflow-auto overscroll-co",
+      "div [role=presentation] .relative size-full overflow-hidden rounded-[inheri",
+      "div [data-thread-details-card=true] .dropdown-glass isolate contain-paint grid max-h-fu",
+      "aside [data-workspace-area=details data-workspace-order=3 aria-label=Thread details role=region data-workspace-focus-key=details:bd74c290-b7f0-4a05-99c data-density=full data-thread-details-panel=inline] .absolute z-20",
+      "div [data-chat-workspace-drop-target=true data-chat-canvas=true] .relative flex min-h-0 min-w-0 flex-1 flex-col"
+    ],
+    "sidebar": "hidden",
+    "sidebarControl": "hidden",
+    "sidebarPref": "false",
+    "spike": null,
+    "tauriInternals": "object",
+    "title": "probe-repo2 / g1c-cx-r2 - T3 Code (Beta)",
+    "visibility": "visible"
+  },
+  "cap": "windows",
+  "closeA": true,
+  "escape_b": {
+    "bodyStart": "You\n\nList the names of every MCP server you can see. Then, if a server whose name starts with ticketry-r exists, call its whoami tool once and reply with the cr",
+    "chatColumn": "visible:1100x720",
+    "chromeStyle": true,
+    "composer": "visible:702x54",
+    "desktopBridge": "undefined",
+    "hasFocus": false,
+    "header": "hidden",
+    "href": "http://127.0.0.1:47313/bd74c290-b7f0-4a05-99c7-6df315954b43/g1c-cl-r1",
+    "leftMarkChain": [
+      "button [aria-label=Jump to message: User message] .absolute inset-y-0 left-0 w-full cursor-pointer bg",
+      "div .absolute top-1/2 -translate-y-1/2 pointer-events-a",
+      "div .relative h-full w-full select-none",
+      "div [data-testid=timeline-minimap data-persistent-gutter=true] .group/minimap pointer-events-none absolute bottom-",
+      "div [data-assistant-citation-viewport=true] .relative h-full min-h-0",
+      "div [data-workspace-area=conversation data-workspace-order=1 aria-label=Conversation role=region] .relative flex min-h-0 flex-1 flex-col bg-backgroun"
+    ],
+    "rightPanelChain": [
+      "button [aria-label=Add project script data-toolbar-control=] .relative inline-flex shrink-0 cursor-pointer items",
+      "div [data-thread-details-block=true] .",
+      "div [data-thread-details-block-id=scripts] .group/block relative has-[>div:last-child:empty]:h",
+      "div .flex flex-col",
+      "section [aria-label=Workspace] .px-2 pt-2 pb-2.5 has-[>div:last-child:empty]:hidde",
+      "div [data-thread-details-unit=true] .not-has-[[data-thread-details-block]:not(:empty)]:",
+      "div .contents",
+      "div .group/details-items",
+      "div .",
+      "div [data-id=base-ui-_r_55_-viewport data-slot=scroll-area-viewport] .h-full max-h-[inherit] overflow-auto overscroll-co",
+      "div [role=presentation] .relative size-full overflow-hidden rounded-[inheri",
+      "div [data-thread-details-card=true] .dropdown-glass isolate contain-paint grid max-h-fu",
+      "aside [data-workspace-area=details data-workspace-order=3 aria-label=Thread details role=region data-workspace-focus-key=details:bd74c290-b7f0-4a05-99c data-density=full data-thread-details-panel=inline] .absolute z-20",
+      "div [data-chat-workspace-drop-target=true data-chat-canvas=true] .relative flex min-h-0 min-w-0 flex-1 flex-col"
+    ],
+    "sidebar": "hidden",
+    "sidebarControl": "hidden",
+    "sidebarPref": "false",
+    "spike": null,
+    "tauriInternals": "object",
+    "title": "probe-repo2 / g1c-cl-r1 - T3 Code (Beta)",
+    "visibility": "visible"
+  },
+  "focusMain_native": {
+    "contentSubviews": [
+      "main",
+      "t3-chat-b",
+      "t3-chat-a"
+    ],
+    "firstResponderClass": "..NSKVONotifying_wry::wkwebview::class::wry_web_view::WryWebView0.55.1",
+    "firstResponderOwner": "main",
+    "views": {
+      "main": {
+        "hidden": false,
+        "hiddenOrAncestor": false
+      },
+      "t3-chat-a": {
+        "hidden": true,
+        "hiddenOrAncestor": true
+      },
+      "t3-chat-b": {
+        "hidden": false,
+        "hiddenOrAncestor": false
+      }
+    },
+    "windowNumber": 5948
+  },
+  "ipc": {
+    "main": "{\"ok\":\"SECRET-REACHED\"}",
+    "t3-chat-a": "{\"ok\":\"SECRET-REACHED\"}",
+    "t3-chat-b": "{\"ok\":\"SECRET-REACHED\"}"
+  },
+  "lateNav_b": {
+    "bodyStart": "You\n\nList the names of every MCP server you can see. Then, if a server whose name starts with ticketry-r exists, call its whoami tool once and reply with the cr",
+    "chatColumn": "visible:1100x720",
+    "chromeStyle": true,
+    "composer": "visible:702x54",
+    "desktopBridge": "undefined",
+    "hasFocus": false,
+    "header": "hidden",
+    "href": "http://127.0.0.1:47313/bd74c290-b7f0-4a05-99c7-6df315954b43/g1c-cl-r1",
+    "leftMarkChain": [
+      "button [aria-label=Jump to message: User message] .absolute inset-y-0 left-0 w-full cursor-pointer bg",
+      "div .absolute top-1/2 -translate-y-1/2 pointer-events-a",
+      "div .relative h-full w-full select-none",
+      "div [data-testid=timeline-minimap data-persistent-gutter=true] .group/minimap pointer-events-none absolute bottom-",
+      "div [data-assistant-citation-viewport=true] .relative h-full min-h-0",
+      "div [data-workspace-area=conversation data-workspace-order=1 aria-label=Conversation role=region] .relative flex min-h-0 flex-1 flex-col bg-backgroun"
+    ],
+    "rightPanelChain": [
+      "button [aria-label=Add project script data-toolbar-control=] .relative inline-flex shrink-0 cursor-pointer items",
+      "div [data-thread-details-block=true] .",
+      "div [data-thread-details-block-id=scripts] .group/block relative has-[>div:last-child:empty]:h",
+      "div .flex flex-col",
+      "section [aria-label=Workspace] .px-2 pt-2 pb-2.5 has-[>div:last-child:empty]:hidde",
+      "div [data-thread-details-unit=true] .not-has-[[data-thread-details-block]:not(:empty)]:",
+      "div .contents",
+      "div .group/details-items",
+      "div .",
+      "div [data-id=base-ui-_r_55_-viewport data-slot=scroll-area-viewport] .h-full max-h-[inherit] overflow-auto overscroll-co",
+      "div [role=presentation] .relative size-full overflow-hidden rounded-[inheri",
+      "div [data-thread-details-card=true] .dropdown-glass isolate contain-paint grid max-h-fu",
+      "aside [data-workspace-area=details data-workspace-order=3 aria-label=Thread details role=region data-workspace-focus-key=details:bd74c290-b7f0-4a05-99c data-density=full data-thread-details-panel=inline] .absolute z-20",
+      "div [data-chat-workspace-drop-target=true data-chat-canvas=true] .relative flex min-h-0 min-w-0 flex-1 flex-col"
+    ],
+    "sidebar": "hidden",
+    "sidebarControl": "hidden",
+    "sidebarPref": "false",
+    "spike": null,
+    "tauriInternals": "object",
+    "title": "probe-repo2 / g1c-cl-r1 - T3 Code (Beta)",
+    "visibility": "visible"
+  },
+  "mainProbe": {
+    "bodyStart": "Details\nChat A\nChat B\nTerminal\nTicketry main web view (under the chat)",
+    "chatColumn": "absent",
+    "chromeStyle": false,
+    "composer": "absent",
+    "desktopBridge": "undefined",
+    "hasFocus": false,
+    "header": "absent",
+    "href": "tauri://localhost",
+    "leftMarkChain": [
+      "div ."
+    ],
+    "rightPanelChain": [
+      "div ."
+    ],
+    "sidebar": "absent",
+    "sidebarControl": "absent",
+    "sidebarPref": null,
+    "spike": null,
+    "tauriInternals": "object",
+    "title": "spike0c main",
+    "visibility": "visible"
+  },
+  "navigations": [
+    {
+      "allowed": true,
+      "url": "http://127.0.0.1:47313/bd74c290-b7f0-4a05-99c7-6df315954b43/g1c-cx-r2",
+      "webview": "t3-chat-b"
+    },
+    {
+      "allowed": true,
+      "url": "http://127.0.0.1:47313/bd74c290-b7f0-4a05-99c7-6df315954b43/g1c-cl-r1",
+      "webview": "t3-chat-a"
+    },
+    {
+      "allowed": true,
+      "url": "http://127.0.0.1:47313/bd74c290-b7f0-4a05-99c7-6df315954b43/g1c-cx-r2",
+      "webview": "t3-chat-b"
+    },
+    {
+      "allowed": true,
+      "url": "http://127.0.0.1:47313/bd74c290-b7f0-4a05-99c7-6df315954b43/g1c-cl-r1",
+      "webview": "t3-chat-b"
+    },
+    {
+      "allowed": false,
+      "url": "https://example.com/escape",
+      "webview": "t3-chat-b"
+    }
+  ],
+  "pageLoads": [
+    {
+      "url": "http://127.0.0.1:47313/bd74c290-b7f0-4a05-99c7-6df315954b43/g1c-cx-r2",
+      "webview": "t3-chat-b"
+    },
+    {
+      "url": "http://127.0.0.1:47313/bd74c290-b7f0-4a05-99c7-6df315954b43/g1c-cl-r1",
+      "webview": "t3-chat-a"
+    },
+    {
+      "url": "http://127.0.0.1:47313/bd74c290-b7f0-4a05-99c7-6df315954b43/g1c-cx-r2",
+      "webview": "t3-chat-b"
+    },
+    {
+      "url": "http://127.0.0.1:47313/bd74c290-b7f0-4a05-99c7-6df315954b43/g1c-cl-r1",
+      "webview": "t3-chat-b"
+    }
+  ],
+  "popup_b": "null",
+  "shot_a": {
+    "ok": true,
+    "path": "/private/tmp/claude-501/-Users-karthik-merge-conflicts-ticketry-main/2cdaed5b-584c-49c6-9486-7e97d283e716/scratchpad/spike0c/out/shots/restart-a-signed-in.png"
+  },
+  "shot_switch_a": {
+    "ok": true,
+    "path": "/private/tmp/claude-501/-Users-karthik-merge-conflicts-ticketry-main/2cdaed5b-584c-49c6-9486-7e97d283e716/scratchpad/spike0c/out/shots/restart-switch-end-a.png"
+  },
+  "shot_switch_b": {
+    "ok": true,
+    "path": "/private/tmp/claude-501/-Users-karthik-merge-conflicts-ticketry-main/2cdaed5b-584c-49c6-9486-7e97d283e716/scratchpad/spike0c/out/shots/restart-switch-end-b.png"
+  },
+  "switchLoopMs": 1729,
+  "tokenSupplied": false,
+  "webviewsAfterPopup": [
+    "t3-chat-a",
+    "main",
+    "t3-chat-b"
+  ],
+  "windowsAfterPopup": [
+    "main"
+  ]
+}

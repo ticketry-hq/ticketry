@@ -45,6 +45,8 @@ pub(crate) struct ChatFake {
     pub(crate) elsewhere: Mutex<Option<String>>,
     /// The first turn's status once launched; `running` unless set.
     pub(crate) turn_status: Mutex<Option<String>>,
+    /// The status and raw body `project.create` answers instead of creating.
+    pub(crate) project_answer: Mutex<Option<(u16, String)>>,
     pub(crate) launches: AtomicUsize,
     pub(crate) dispatches: AtomicUsize,
     pub(crate) interrupts: AtomicUsize,
@@ -154,6 +156,9 @@ impl ChatFake {
     }
 
     pub(crate) fn mutate_project(&self, body: &Value) -> Response {
+        if let Some((status, answer)) = self.project_answer.lock().unwrap().clone() {
+            return (StatusCode::from_u16(status).unwrap(), answer).into_response();
+        }
         self.projects.lock().unwrap().push(json!({
             "id": body["projectId"], "workspaceRoot": body["workspaceRoot"], "deletedAt": null,
         }));

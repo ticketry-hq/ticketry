@@ -282,6 +282,8 @@ async fn authority_records_the_requested_host_and_defaults_to_a_terminal() {
 
     let mut chat = caller_request(TerminalLaunchKind::Instant);
     chat.host = Some(ticketry_runs::RunHostKind::T3Thread);
+    // A chat's model must be in the catalog; this one is a forged value.
+    chat.model = None;
     let resolved = fixture
         .authority
         .resolve(&chat)

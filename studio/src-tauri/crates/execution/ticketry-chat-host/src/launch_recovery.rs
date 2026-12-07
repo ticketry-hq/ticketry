@@ -156,6 +156,23 @@ impl ChatLaunchRecovery {
             Ok(launch) => launch,
             Err(error) => {
                 log("journal", &error);
+                // Only a clean read proves the command was never journaled;
+                // anything else may hide a live launch, so it waits.
+                let absent = matches!(
+                    CommandJournal::launch_command(&self.host.database, &effect.agent_run_id).await,
+                    Ok(None)
+                );
+                if !absent {
+                    self.defer(
+                        &effect.effect_id,
+                        "chat_launch_storage",
+                        "The chat launch could not be read.",
+                        pass,
+                    )
+                    .await;
+                    return;
+                }
+                // Its thread may still be running in T3, so cleanup stays open.
                 let message = "The chat launch lost its journaled command.";
                 if settle_failed(
                     &self.host.runs,
@@ -163,7 +180,7 @@ impl ChatLaunchRecovery {
                     &self.lease_owner,
                     "chat_launch_unjournaled",
                     message,
-                    true,
+                    false,
                 )
                 .await
                 .is_ok()

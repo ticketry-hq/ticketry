@@ -45,3 +45,37 @@ async fn an_unreachable_host_is_a_transport_error() {
         .unwrap_err();
     assert!(matches!(error, ProjectError::Transport(_)), "{error:?}");
 }
+
+async fn create_answered(status: u16, body: &str) -> ProjectError {
+    let fixture = ChatFixture::start().await;
+    *fixture.chat.project_answer.lock().unwrap() = Some((status, body.to_owned()));
+    let bearer = BearerToken::new("tok-project".into());
+    ensure_project(&fixture.server.origin(), &bearer, "env-fake", "/work/one")
+        .await
+        .unwrap_err()
+}
+
+#[tokio::test]
+async fn a_server_error_auth_or_rate_answer_leaves_the_outcome_unknown() {
+    for status in [500, 503, 401, 403, 408, 429] {
+        let error = create_answered(status, r#"{"message":"busy"}"#).await;
+        assert!(
+            matches!(error, ProjectError::Transport(_)),
+            "{status}: {error:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn an_unreadable_refusal_leaves_the_outcome_unknown() {
+    let error = create_answered(422, "not json").await;
+    assert!(matches!(error, ProjectError::Transport(_)), "{error:?}");
+}
+
+#[tokio::test]
+async fn a_validation_or_conflict_answer_is_a_refusal() {
+    for status in [400, 404, 409, 422] {
+        let error = create_answered(status, r#"{"message":"bad root"}"#).await;
+        assert_eq!(error, ProjectError::Rejected("bad root".into()), "{status}");
+    }
+}

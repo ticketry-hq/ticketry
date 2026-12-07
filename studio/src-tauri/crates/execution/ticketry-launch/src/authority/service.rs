@@ -99,6 +99,14 @@ impl InteractiveLaunchAuthority for LaunchAuthorityService {
                 material.reasoning = None;
             }
         }
+        if request.host == Some(ticketry_runs::RunHostKind::T3Thread) {
+            super::chat_launch::admit_chat_material(
+                &self.database,
+                request.model.as_deref(),
+                &mut material,
+            )
+            .await?;
+        }
         self.require_worktree_trust(request, material.provider.as_deref())
             .await?;
         material.host = super::run_host_resolution::resolve_run_host(request.host);

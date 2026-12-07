@@ -24,18 +24,14 @@ pub(crate) struct ChatPreparation {
 }
 
 impl TerminalLaunchService {
-    /// Resolves `request` through authority, keeps the caller's model when
-    /// authority chose none, and prepares it with the chat `participant`.
+    /// Resolves `request` through authority (which admits a chat's provider
+    /// and model) and prepares it with the chat `participant`.
     pub(crate) async fn prepare_chat(
         &self,
         request: CreateTerminalSession,
         participant: &dyn LaunchPreparationParticipant,
     ) -> Result<ChatPreparation, TerminalLaunchError> {
-        let requested_model = request.model.clone();
-        let mut request = self.resolve_material(request).await?;
-        if request.model.is_none() {
-            request.model = requested_model;
-        }
+        let request = self.resolve_material(request).await?;
         let accepted = self.prepare_with_participant(request, participant).await?;
         Ok(ChatPreparation {
             effect_id: accepted.effect_id().to_owned(),

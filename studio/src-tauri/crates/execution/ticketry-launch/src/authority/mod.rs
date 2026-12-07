@@ -16,6 +16,7 @@
 //! auto-start, retry, and Graph Run children all add the same durable Work
 //! Item facts to their resolved workflow prompt.
 
+mod chat_launch;
 mod error;
 mod facts;
 mod material;

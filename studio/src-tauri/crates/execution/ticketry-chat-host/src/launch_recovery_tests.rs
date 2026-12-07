@@ -2,6 +2,7 @@ use std::sync::atomic::Ordering;
 
 use super::*;
 use crate::test_chat_fake::ChatFixture;
+use sea_orm::ConnectionTrait;
 use ticketry_launch::{RunHost, RunHostError};
 
 fn recovery(fixture: &ChatFixture) -> Arc<ChatLaunchRecovery> {
@@ -270,4 +271,87 @@ async fn an_ended_run_has_its_t3_work_stopped() {
         .await
         .unwrap()
         .is_empty());
+}
+
+#[tokio::test]
+async fn an_unreadable_journal_defers_instead_of_failing() {
+    let fixture = ChatFixture::start().await;
+    fixture.chat.drop_launch_reply.store(true, Ordering::SeqCst);
+    let prepared = fixture.prepare("req-1", "reply with ok").await.unwrap();
+    let _ = fixture.launch(&prepared).await;
+    fixture.expire_leases().await;
+    fixture
+        .database
+        .execute_unprepared("ALTER TABLE t3_thread_commands RENAME TO t3_thread_commands_away")
+        .await
+        .unwrap();
+    let pass = recovery(&fixture).pass().await;
+    assert_eq!((pass.deferred, pass.failed), (1, 0), "{pass:?}");
+    assert_eq!(fixture.effect_state(&prepared).await, "prepared");
+    fixture
+        .database
+        .execute_unprepared("ALTER TABLE t3_thread_commands_away RENAME TO t3_thread_commands")
+        .await
+        .unwrap();
+    let pass = recovery(&fixture).pass().await;
+    assert_eq!(pass.adopted, 1, "{pass:?}");
+    assert_eq!(fixture.chat.launches.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn a_launch_with_no_journaled_command_fails_with_cleanup_open() {
+    let fixture = ChatFixture::start().await;
+    let prepared = fixture.prepare("req-1", "reply with ok").await.unwrap();
+    fixture
+        .database
+        .execute_unprepared("DELETE FROM t3_thread_commands")
+        .await
+        .unwrap();
+    let pass = recovery(&fixture).pass().await;
+    assert_eq!(pass.failed, 1, "{pass:?}");
+    assert_eq!(fixture.effect_state(&prepared).await, "cleanup_pending");
+    assert_eq!(fixture.chat.launches.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn a_launch_is_never_sent_into_another_environment() {
+    let fixture = ChatFixture::start().await;
+    let prepared = fixture.prepare("req-1", "reply with ok").await.unwrap();
+    let run = &prepared.effect.agent_run_id;
+    fixture
+        .database
+        .execute_unprepared(&format!(
+            "UPDATE agent_runs SET t3_environment_id = 'env-old' WHERE id = '{run}'"
+        ))
+        .await
+        .unwrap();
+    let error = fixture.launch(&prepared).await.unwrap_err();
+    assert!(matches!(error, RunHostError::Rejected { .. }), "{error:?}");
+    assert_eq!(fixture.effect_state(&prepared).await, "failed");
+    assert_eq!(fixture.chat.launches.load(Ordering::SeqCst), 0);
+    assert!(fixture.chat.projects.lock().unwrap().is_empty());
+    assert_eq!(
+        fixture
+            .text(&format!(
+                "SELECT t3_environment_id FROM agent_runs WHERE id = '{run}'"
+            ))
+            .await
+            .as_deref(),
+        Some("env-old")
+    );
+    assert!(fixture
+        .text("SELECT COALESCE(last_error_code, '') FROM runs_launch_effects")
+        .await
+        .unwrap_or_default()
+        .contains("chat_environment_changed"));
+}
+
+#[tokio::test]
+async fn a_project_server_error_leaves_the_launch_pending() {
+    let fixture = ChatFixture::start().await;
+    *fixture.chat.project_answer.lock().unwrap() = Some((500, r#"{"message":"busy"}"#.into()));
+    let prepared = fixture.prepare("req-1", "reply with ok").await.unwrap();
+    let error = fixture.launch(&prepared).await.unwrap_err();
+    assert!(matches!(error, RunHostError::Pending { .. }), "{error:?}");
+    assert_eq!(fixture.effect_state(&prepared).await, "leased");
 }

@@ -21,6 +21,8 @@ use ticketry_runs::{LaunchIntent, LaunchPreparationParticipant, RunsPersistenceE
 struct FakeChatHost {
     ready: AtomicBool,
     refuse: AtomicBool,
+    /// What `start` answers after the lease is claimed, instead of Ok.
+    fail: Mutex<Option<RunHostError>>,
     prepared: AtomicUsize,
     reused: AtomicUsize,
     started: Mutex<Vec<ChatStartRequest>>,
@@ -60,7 +62,10 @@ impl RunHost for FakeChatHost {
                 message: "T3 refused the thread".into(),
             });
         }
-        Ok(())
+        match self.fail.lock().unwrap().clone() {
+            Some(error) => Err(error),
+            None => Ok(()),
+        }
     }
 
     async fn end_and_confirm(&self, _agent_run_id: &str) -> Result<(), RunHostError> {
@@ -122,19 +127,69 @@ impl Fixture {
     }
 
     async fn create(&self, client_request: &str, prompt: &str) -> Value {
+        self.create_with(client_request, prompt, json!({})).await
+    }
+
+    /// `create` with extra input fields such as `provider` and `model`.
+    async fn create_with(&self, client_request: &str, prompt: &str, extra: Value) -> Value {
+        let mut input = json!({
+            "clientRequestId": client_request,
+            "projectId": PROJECT_ID,
+            "moduleId": MODULE_ID,
+            "prompt": prompt,
+        });
+        for (key, value) in extra.as_object().unwrap() {
+            input[key] = value.clone();
+        }
         self.harness
             .graphql(
                 "mutation Create($input: AgentRunCreateInput!) {
                    run: agent_run_create(input: $input) { id host scope status initialPrompt }
                  }",
-                json!({"input": {
-                    "clientRequestId": client_request,
-                    "projectId": PROJECT_ID,
-                    "moduleId": MODULE_ID,
-                    "prompt": prompt,
-                }}),
+                json!({ "input": input }),
             )
             .await
+    }
+
+    /// A model the catalog lists for `provider`.
+    async fn catalog_model(&self, provider: &str) -> String {
+        self.database
+            .query_one_raw(Statement::from_string(
+                DbBackend::Sqlite,
+                format!(
+                    "SELECT m.name FROM worktracker_agentmodel m
+                     JOIN worktracker_provider p ON m.provider_id = p.id
+                     WHERE p.slug = '{provider}' ORDER BY m.name LIMIT 1"
+                ),
+            ))
+            .await
+            .unwrap()
+            .unwrap_or_else(|| panic!("no {provider} model in the catalog"))
+            .try_get_by_index(0)
+            .unwrap()
+    }
+
+    async fn activate(&self, provider: &str) {
+        self.database
+            .execute_unprepared(&format!(
+                "UPDATE worktracker_provider SET activated = 1 WHERE slug = '{provider}'"
+            ))
+            .await
+            .unwrap();
+    }
+
+    async fn refused_without_writing(&self, response: &Value, because: &str) {
+        assert_eq!(code(response), "terminal_launch_invalid", "{response}");
+        assert!(
+            response["errors"][0]["message"]
+                .as_str()
+                .unwrap_or_default()
+                .contains(because),
+            "{response}"
+        );
+        assert_eq!(self.chat_rows().await, (0, 0, 0));
+        assert_eq!(self.host.prepared.load(Ordering::SeqCst), 0);
+        assert!(self.host.started.lock().unwrap().is_empty());
     }
 
     async fn count(&self, sql: &str) -> i64 {
@@ -250,4 +305,133 @@ async fn a_refused_thread_is_a_typed_error_carrying_the_hosts_message() {
     let response = fixture.create("chat-create-refused", "reply with ok").await;
     assert_eq!(code(&response), "chat_launch_rejected", "{response}");
     assert_eq!(response["errors"][0]["message"], "T3 refused the thread");
+}
+
+#[tokio::test]
+async fn a_host_error_after_the_lease_is_claimed_returns_the_launching_run() {
+    for (index, error) in [
+        RunHostError::Unavailable,
+        RunHostError::Storage {
+            message: "disk".into(),
+        },
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let fixture = Fixture::start(true).await;
+        *fixture.host.fail.lock().unwrap() = Some(error.clone());
+        let response = fixture
+            .create(&format!("chat-create-after-claim-{index}"), "reply with ok")
+            .await;
+        assert_eq!(response["errors"], Value::Null, "{error:?}: {response}");
+        assert_eq!(response["data"]["run"]["host"], "t3_thread");
+        assert_eq!(fixture.chat_rows().await, (1, 1, 1));
+    }
+}
+
+#[tokio::test]
+async fn a_catalog_model_for_the_provider_is_the_chats_model() {
+    let fixture = Fixture::start(true).await;
+    fixture.activate("claude").await;
+    let model = fixture.catalog_model("claude").await;
+    let response = fixture
+        .create_with(
+            "chat-create-model",
+            "reply with ok",
+            json!({"provider": "claude", "model": model}),
+        )
+        .await;
+    assert_eq!(response["errors"], Value::Null, "{response}");
+    // The chat host sends the material's model.
+    assert_eq!(
+        fixture
+            .count(&format!(
+                "SELECT COUNT(*) FROM terminal_launch_material WHERE model = '{model}'"
+            ))
+            .await,
+        1
+    );
+}
+
+#[tokio::test]
+async fn a_blank_model_is_no_model() {
+    let fixture = Fixture::start(true).await;
+    fixture.activate("claude").await;
+    let response = fixture
+        .create_with(
+            "chat-create-blank-model",
+            "reply with ok",
+            json!({"provider": "claude", "model": "  "}),
+        )
+        .await;
+    assert_eq!(response["errors"], Value::Null, "{response}");
+    assert_eq!(
+        fixture
+            .count("SELECT COUNT(*) FROM terminal_launch_material WHERE model IS NOT NULL")
+            .await,
+        0
+    );
+}
+
+#[tokio::test]
+async fn a_model_from_another_providers_catalog_is_refused_before_anything_is_written() {
+    let fixture = Fixture::start(true).await;
+    let claude_model = fixture.catalog_model("claude").await;
+    let response = fixture
+        .create_with(
+            "chat-create-cross-model",
+            "reply with ok",
+            json!({"provider": "codex", "model": claude_model}),
+        )
+        .await;
+    fixture
+        .refused_without_writing(&response, "is not in the catalog")
+        .await;
+}
+
+#[tokio::test]
+async fn a_model_beside_a_profile_default_is_refused_before_anything_is_written() {
+    let fixture = Fixture::start(true).await;
+    fixture
+        .database
+        .execute_unprepared(
+            r#"UPDATE app_settings SET value =
+                 '{"global_default":{"provider":"codex","profile":"fast"}}'
+               WHERE scope = 'host' AND "key" = 'provider_catalog';"#,
+        )
+        .await
+        .unwrap();
+    let model = fixture.catalog_model("codex").await;
+    let response = fixture
+        .create_with(
+            "chat-create-profile-model",
+            "reply with ok",
+            json!({"model": model}),
+        )
+        .await;
+    fixture.refused_without_writing(&response, "profile").await;
+}
+
+#[tokio::test]
+async fn a_provider_the_chat_host_cannot_run_is_refused_before_anything_is_written() {
+    let fixture = Fixture::start(true).await;
+    fixture.activate("gemini").await;
+    assert_eq!(
+        fixture
+            .count(
+                "SELECT COUNT(*) FROM worktracker_provider WHERE slug = 'gemini' AND activated = 1"
+            )
+            .await,
+        1
+    );
+    let response = fixture
+        .create_with(
+            "chat-create-gemini",
+            "reply with ok",
+            json!({"provider": "gemini"}),
+        )
+        .await;
+    fixture
+        .refused_without_writing(&response, "cannot run 'gemini'")
+        .await;
 }

@@ -115,7 +115,8 @@ pub(crate) async fn ensure_project(
     let (status, answer) = post(&client, origin, bearer, &body).await?;
     if (200..300).contains(&status) {
         return Ok(answer
-            .get("id")
+            .as_ref()
+            .and_then(|answer| answer.get("id"))
             .and_then(Value::as_str)
             .map(str::to_owned)
             .unwrap_or(project_id));
@@ -124,7 +125,19 @@ pub(crate) async fn ensure_project(
     if let Some(id) = find_project(&list(&client, origin, bearer).await?, workspace_root) {
         return Ok(id);
     }
-    Err(ProjectError::Rejected(rejection_message(&answer)))
+    Err(refusal(status, answer))
+}
+
+/// Only a validation or conflict answer T3 could explain is a refusal. A
+/// server error, an auth or rate answer, a timeout or a body that is not
+/// JSON leaves the outcome unknown, so the launch stays pending.
+fn refusal(status: u16, answer: Option<Value>) -> ProjectError {
+    match answer {
+        Some(answer) if matches!(status, 400 | 404 | 409 | 422) && answer.is_object() => {
+            ProjectError::Rejected(rejection_message(&answer))
+        }
+        _ => ProjectError::Transport(format!("project create answered {status}")),
+    }
 }
 
 fn rejection_message(answer: &Value) -> String {
@@ -171,7 +184,7 @@ async fn post(
     origin: &str,
     bearer: &BearerToken,
     body: &Value,
-) -> Result<(u16, Value), ProjectError> {
+) -> Result<(u16, Option<Value>), ProjectError> {
     let response = client
         .post(format!("{origin}/api/projects/mutate"))
         .bearer_auth(bearer.expose_for_header())
@@ -181,7 +194,7 @@ async fn post(
         .await
         .map_err(|error| ProjectError::Transport(error.without_url().to_string()))?;
     let status = response.status().as_u16();
-    let answer = response.json().await.unwrap_or(Value::Null);
+    let answer = response.json().await.ok();
     Ok((status, answer))
 }
 

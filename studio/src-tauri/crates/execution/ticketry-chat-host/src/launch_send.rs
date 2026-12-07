@@ -6,7 +6,9 @@
 //! command rejected for good; no answer leaves the command pending and the
 //! effect leased, so recovery resolves it after the lease expires.
 
+use sea_orm::EntityTrait;
 use serde_json::Value;
+use ticketry_entities::agent_run;
 use ticketry_launch::RunHostError;
 
 use crate::chat_endpoint::{ChatEndpoint, SupervisedEndpoint};
@@ -107,6 +109,21 @@ impl ChatRunHost {
             )
             .await;
         };
+        // The run names the environment its thread was minted for; a launch
+        // sent anywhere else could never be found, stopped or followed up.
+        let environment = agent_run::Entity::find_by_id(&command.agent_run_id)
+            .one(&self.database)
+            .await
+            .map_err(storage)?
+            .and_then(|run| run.t3_environment_id);
+        if environment.as_deref() != Some(endpoint.environment_id()) {
+            return fail(
+                "chat_environment_changed",
+                "The chat host's environment changed before the launch was confirmed.".into(),
+                true,
+            )
+            .await;
+        }
         let bearer = endpoint.bearer_token();
         let project = match ensure_project(
             endpoint.origin(),

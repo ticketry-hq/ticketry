@@ -93,9 +93,12 @@ pub(super) async fn launch_chat(
             prompt: run.initial_prompt.clone().unwrap_or_default(),
         })
         .await;
+    // Once the lease is held the launch is journaled and recovery will send
+    // or settle it, so only a refusal is an error; any other outcome is a
+    // launching run.
     match started {
-        Ok(()) | Err(RunHostError::Pending { .. }) => reload(database, &run.id).await,
-        Err(error) => Err(host_error(error)),
+        Err(error @ RunHostError::Rejected { .. }) => Err(host_error(error)),
+        Ok(()) | Err(_) => reload(database, &run.id).await,
     }
 }
 

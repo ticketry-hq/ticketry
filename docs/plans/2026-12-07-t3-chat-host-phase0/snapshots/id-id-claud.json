@@ -1,0 +1,918 @@
+{
+ "snapshotSequence": 892,
+ "projection": {
+  "thread": {
+   "createdBy": "user",
+   "creationSource": "web",
+   "id": "id-claude",
+   "projectId": "a39be8fd-2e3b-46d7-b462-258a348407f5",
+   "title": "PROBE id-claude",
+   "providerInstanceId": "claudeAgent",
+   "modelSelection": {
+    "instanceId": "claudeAgent",
+    "model": "claude-haiku-5-5"
+   },
+   "runtimeMode": "full-access",
+   "interactionMode": "default",
+   "branch": "main",
+   "worktreePath": null,
+   "pullRequests": [],
+   "activeProviderThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Aid-claude%3Aordinal%3A1",
+   "lineage": {
+    "parentThreadId": null,
+    "relationshipToParent": null,
+    "rootThreadId": "id-claude"
+   },
+   "forkedFrom": null,
+   "createdAt": "2026-12-07T10:48:33.451Z",
+   "updatedAt": "2026-12-07T10:48:42.752Z",
+   "archivedAt": null,
+   "settledOverride": null,
+   "settledAt": null,
+   "snoozedUntil": null,
+   "snoozedAt": null,
+   "lastVisitedAt": "2026-12-07T10:48:33.450Z",
+   "deletedAt": null
+  },
+  "runs": [
+   {
+    "id": "run:thread:id-claude:ordinal:1",
+    "threadId": "id-claude",
+    "ordinal": 1,
+    "providerInstanceId": "claudeAgent",
+    "modelSelection": {
+     "instanceId": "claudeAgent",
+     "model": "claude-haiku-5-5"
+    },
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Aid-claude%3Aordinal%3A1",
+    "userMessageId": "msg-id-claude",
+    "rootNodeId": "node:run:run%3Athread%3Aid-claude%3Aordinal%3A1:root",
+    "activeAttemptId": "run-attempt:run:run%3Athread%3Aid-claude%3Aordinal%3A1:attempt:1",
+    "status": "completed",
+    "queuePosition": null,
+    "requestedAt": "2026-12-07T10:48:33.457Z",
+    "startedAt": "2026-12-07T10:48:33.496Z",
+    "completedAt": "2026-12-07T10:48:42.743Z",
+    "checkpointId": "checkpoint:scope:checkpoint-scope%3Athread%3Aid-claude%3Aname%3Aroot:name:1",
+    "contextHandoffId": null,
+    "workspacePreparation": {
+     "type": "root"
+    }
+   }
+  ],
+  "attempts": [
+   {
+    "id": "run-attempt:run:run%3Athread%3Aid-claude%3Aordinal%3A1:attempt:1",
+    "nativeThreadId": "a953fc2d-2cec-4e2a-81b7-f5a37ac528fd",
+    "runId": "run:thread:id-claude:ordinal:1",
+    "attemptOrdinal": 1,
+    "rootNodeId": "node:run:run%3Athread%3Aid-claude%3Aordinal%3A1:root",
+    "providerInstanceId": "claudeAgent",
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Aid-claude%3Aordinal%3A1",
+    "providerTurnId": null,
+    "reason": "initial",
+    "status": "completed",
+    "startedAt": "2026-12-07T10:48:33.496Z",
+    "completedAt": "2026-12-07T10:48:42.743Z",
+    "startedModes": {
+     "runtimeMode": "full-access",
+     "interactionMode": "default"
+    }
+   }
+  ],
+  "nodes": [
+   {
+    "id": "node:run:run%3Athread%3Aid-claude%3Aordinal%3A1:root",
+    "threadId": "id-claude",
+    "runId": "run:thread:id-claude:ordinal:1",
+    "parentNodeId": null,
+    "rootNodeId": "node:run:run%3Athread%3Aid-claude%3Aordinal%3A1:root",
+    "kind": "root_turn",
+    "status": "completed",
+    "countsForRun": true,
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Aid-claude%3Aordinal%3A1",
+    "providerTurnId": null,
+    "nativeItemRef": null,
+    "runtimeRequestId": null,
+    "checkpointScopeId": "checkpoint-scope:thread:id-claude:name:root",
+    "startedAt": "2026-12-07T10:48:33.496Z",
+    "completedAt": "2026-12-07T10:48:42.743Z"
+   },
+   {
+    "id": "node:provider:claudeAgent:native-item:toolu_01Jh6MV4vuZM9csLGAYM1x9g",
+    "threadId": "id-claude",
+    "runId": "run:thread:id-claude:ordinal:1",
+    "parentNodeId": "node:run:run%3Athread%3Aid-claude%3Aordinal%3A1:root",
+    "rootNodeId": "node:run:run%3Athread%3Aid-claude%3Aordinal%3A1:root",
+    "kind": "tool_call",
+    "status": "completed",
+    "countsForRun": false,
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Aid-claude%3Aordinal%3A1",
+    "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Aid-claude%253Aordinal%253A1%3Aattempt%3A1",
+    "nativeItemRef": {
+     "driver": "claudeAgent",
+     "nativeId": "toolu_01Jh6MV4vuZM9csLGAYM1x9g",
+     "strength": "strong"
+    },
+    "runtimeRequestId": null,
+    "checkpointScopeId": null,
+    "startedAt": "2026-12-07T10:48:37.138Z",
+    "completedAt": "2026-12-07T10:48:37.149Z"
+   },
+   {
+    "id": "node:provider:claudeAgent:native-item:toolu_01JJ1U2UEnTLroQ8akDzbQHJ",
+    "threadId": "id-claude",
+    "runId": "run:thread:id-claude:ordinal:1",
+    "parentNodeId": "node:run:run%3Athread%3Aid-claude%3Aordinal%3A1:root",
+    "rootNodeId": "node:run:run%3Athread%3Aid-claude%3Aordinal%3A1:root",
+    "kind": "tool_call",
+    "status": "completed",
+    "countsForRun": false,
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Aid-claude%3Aordinal%3A1",
+    "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Aid-claude%253Aordinal%253A1%3Aattempt%3A1",
+    "nativeItemRef": {
+     "driver": "claudeAgent",
+     "nativeId": "toolu_01JJ1U2UEnTLroQ8akDzbQHJ",
+     "strength": "strong"
+    },
+    "runtimeRequestId": null,
+    "checkpointScopeId": null,
+    "startedAt": "2026-12-07T10:48:38.593Z",
+    "completedAt": "2026-12-07T10:48:38.620Z"
+   },
+   {
+    "id": "node:provider:claudeAgent:native-item:msg_011ChnEYMAZHqULJFqygMdY2%3Atext%3A0",
+    "threadId": "id-claude",
+    "runId": "run:thread:id-claude:ordinal:1",
+    "parentNodeId": "node:run:run%3Athread%3Aid-claude%3Aordinal%3A1:root",
+    "rootNodeId": "node:run:run%3Athread%3Aid-claude%3Aordinal%3A1:root",
+    "kind": "assistant_message",
+    "status": "completed",
+    "countsForRun": false,
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Aid-claude%3Aordinal%3A1",
+    "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Aid-claude%253Aordinal%253A1%3Aattempt%3A1",
+    "nativeItemRef": {
+     "driver": "claudeAgent",
+     "nativeId": "msg_011ChnEYMAZHqULJFqygMdY2:text:0",
+     "strength": "strong"
+    },
+    "runtimeRequestId": null,
+    "checkpointScopeId": null,
+    "startedAt": "2026-12-07T10:48:41.332Z",
+    "completedAt": "2026-12-07T10:48:42.707Z"
+   }
+  ],
+  "subagents": [],
+  "providerSessions": [
+   {
+    "id": "provider-session:provider-instance:claudeAgent:thread:id-claude:cff79e6d-a8b6-45fd-85cc-6e65ed0cfc83",
+    "driver": "claudeAgent",
+    "providerInstanceId": "claudeAgent",
+    "status": "ready",
+    "cwd": "/private/tmp/claude-501/-Users-karthik-merge-conflicts-ticketry-main/2cdaed5b-584c-49c6-9486-7e97d283e716/scratchpad/repo",
+    "model": "claude-haiku-5-5",
+    "capabilities": {
+     "sessions": {
+      "supportsMultipleProviderThreadsPerSession": false,
+      "supportsModelSwitchInSession": true,
+      "supportsProviderSwitchingViaHandoff": true,
+      "supportsRuntimeModeSwitchInSession": false,
+      "pendingRequestsSurviveRestart": false
+     },
+     "threads": {
+      "canCreateEmptyThread": true,
+      "canReadThreadSnapshot": false,
+      "canRollbackThread": true,
+      "canForkThread": true,
+      "canForkFromTurn": true,
+      "canForkWhileSourceRunning": true,
+      "canForkFromSubagentThread": false,
+      "exposesNativeThreadId": true
+     },
+     "turns": {
+      "exposesNativeTurnId": false,
+      "emitsTurnStarted": true,
+      "emitsTurnCompleted": true,
+      "supportsInterrupt": true,
+      "supportsNativeResume": true,
+      "supportsActiveSteering": true,
+      "activeSteeringInterruptsTools": false,
+      "supportsSteeringByInterruptRestart": false,
+      "supportsQueuedMessages": true,
+      "terminalStatusQuality": "strong"
+     },
+     "streaming": {
+      "streamsAssistantText": true,
+      "streamsReasoning": true,
+      "streamsToolOutput": false,
+      "streamsPlanText": false,
+      "emitsMessageCompleted": true
+     },
+     "tools": {
+      "exposesToolItemIds": true,
+      "emitsToolStarted": true,
+      "emitsToolCompleted": true,
+      "emitsToolOutput": true,
+      "supportsMcpTools": true,
+      "supportsDynamicToolCallbacks": true,
+      "supportsBackgroundWait": true
+     },
+     "approvals": {
+      "supportsCommandApproval": true,
+      "supportsFileReadApproval": true,
+      "supportsFileChangeApproval": true,
+      "supportsApplyPatchApproval": false,
+      "approvalsHaveNativeRequestIds": true,
+      "approvalCallbacksAreLiveOnly": true,
+      "approvalsCanOriginateFromSubagents": false
+     },
+     "planning": {
+      "emitsPlanUpdated": true,
+      "emitsTodoList": true,
+      "emitsProposedPlan": true,
+      "supportsStructuredQuestions": true,
+      "planDeltasHaveItemIds": false
+     },
+     "subagents": {
+      "supportsSubagents": true,
+      "exposesSubagentThreadIds": false,
+      "emitsSubagentLifecycle": true,
+      "canWaitForSubagents": false,
+      "canCloseSubagents": false,
+      "canForkSubagentThread": false
+     },
+     "context": {
+      "acceptsSystemContext": true,
+      "acceptsDeveloperContext": true,
+      "acceptsSyntheticUserContext": true,
+      "canGenerateSummaries": true,
+      "canConsumeHandoffSummaries": true,
+      "supportsDeltaHandoff": true,
+      "supportsFullThreadHandoff": true,
+      "maxRecommendedHandoffChars": null
+     },
+     "checkpointing": {
+      "appCanCheckpointFilesystem": true,
+      "supportsNestedCheckpointScopes": true,
+      "providerCanRollbackConversation": true,
+      "providerRollbackReturnsSnapshot": true,
+      "providerCanReadConversationSnapshot": false
+     },
+     "identity": {
+      "nativeThreadIds": "strong",
+      "nativeTurnIds": "weak",
+      "nativeItemIds": "strong",
+      "nativeRequestIds": "strong"
+     },
+     "runtimePolicy": {
+      "enforcement": "native"
+     }
+    },
+    "extensionStatuses": [],
+    "createdAt": "2026-12-07T10:48:33.493Z",
+    "updatedAt": "2026-12-07T10:48:35.325Z",
+    "lastError": null
+   }
+  ],
+  "providerThreads": [
+   {
+    "id": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Aid-claude%3Aordinal%3A1",
+    "driver": "claudeAgent",
+    "providerInstanceId": "claudeAgent",
+    "providerSessionId": "provider-session:provider-instance:claudeAgent:thread:id-claude:cff79e6d-a8b6-45fd-85cc-6e65ed0cfc83",
+    "appThreadId": "id-claude",
+    "ownerNodeId": null,
+    "nativeThreadRef": {
+     "driver": "claudeAgent",
+     "nativeId": "a953fc2d-2cec-4e2a-81b7-f5a37ac528fd",
+     "strength": "strong"
+    },
+    "nativeConversationHeadRef": null,
+    "status": "idle",
+    "firstRunOrdinal": 1,
+    "lastRunOrdinal": 1,
+    "handoffIds": [],
+    "forkedFrom": null,
+    "pendingBackgroundTasks": [],
+    "contextUsage": null,
+    "nativeMetadata": {
+     "title": "PROBE id-claude",
+     "claudeAttachmentBudget": {
+      "bytesUsed": 364,
+      "pagesUsed": 0
+     }
+    },
+    "goal": null,
+    "createdAt": "2026-12-07T10:48:33.457Z",
+    "updatedAt": "2026-12-07T10:48:42.743Z"
+   }
+  ],
+  "providerTurns": [
+   {
+    "id": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Aid-claude%253Aordinal%253A1%3Aattempt%3A1",
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Aid-claude%3Aordinal%3A1",
+    "nodeId": "node:run:run%3Athread%3Aid-claude%3Aordinal%3A1:root",
+    "runAttemptId": "run-attempt:run:run%3Athread%3Aid-claude%3Aordinal%3A1:attempt:1",
+    "nativeTurnRef": {
+     "driver": "claudeAgent",
+     "nativeId": "4df7aa10-ce25-462e-b34f-48965b36d9ca",
+     "strength": "weak"
+    },
+    "ordinal": 1,
+    "status": "completed",
+    "startedAt": "2026-12-07T10:48:33.568Z",
+    "completedAt": "2026-12-07T10:48:42.739Z",
+    "tokenUsage": {
+     "usedTokens": 54401,
+     "maxTokens": 1000000,
+     "inputTokens": 53407,
+     "cachedInputTokens": 52815,
+     "outputTokens": 994,
+     "reasoningOutputTokens": 0,
+     "promptCacheTtlMs": 3600000,
+     "autoCompactThreshold": 223000,
+     "promptCacheExpiresAt": "2026-12-07T11:48:39.199Z",
+     "updatedAt": "2026-12-07T10:48:42.714Z"
+    },
+    "turnTokenUsage": {
+     "usageScope": "main_agent",
+     "cachedInputTokens": 134060,
+     "cacheCreationTokens": 20898,
+     "reasoningTokens": 730,
+     "hasSubagents": false,
+     "models": [
+      "claude-haiku-5-5"
+     ],
+     "otherUsage": {
+      "inputTokens": 0,
+      "outputTokens": 0
+     },
+     "usageStatus": "complete",
+     "inputTokens": 154964,
+     "outputTokens": 1467
+    },
+    "model": "claude-haiku-5-5"
+   }
+  ],
+  "runtimeRequests": [],
+  "messages": [
+   {
+    "createdBy": "user",
+    "creationSource": "web",
+    "id": "msg-id-claude",
+    "threadId": "id-claude",
+    "runId": "run:thread:id-claude:ordinal:1",
+    "nodeId": "node:run:run%3Athread%3Aid-claude%3Aordinal%3A1:root",
+    "role": "user",
+    "text": "Do two things and nothing else. 1) Call the whoami tool of the MCP server named identity-probe and paste its JSON result verbatim. 2) List the exact names of every MCP server you have tools from (for example the part between mcp__ and the next __ in tool names), one per line, including any that are named ticketry or ticketry-pocock. Do not call any other tool.",
+    "attachments": [],
+    "streaming": false,
+    "createdAt": "2026-12-07T10:48:33.457Z",
+    "updatedAt": "2026-12-07T10:48:33.457Z"
+   },
+   {
+    "createdBy": "agent",
+    "creationSource": "provider",
+    "id": "message:provider:claudeAgent:native-item:msg_011ChnEYMAZHqULJFqygMdY2%3Atext%3A0",
+    "threadId": "id-claude",
+    "runId": "run:thread:id-claude:ordinal:1",
+    "nodeId": "node:provider:claudeAgent:native-item:msg_011ChnEYMAZHqULJFqygMdY2%3Atext%3A0",
+    "role": "assistant",
+    "text": "```json\n{\"label\":\"env-wide\",\"pid\":61458,\"ppid\":61309,\"parentCommand\":\"claude\",\"grandparentCommand\":\"t3\",\"cwd\":\"/private/tmp/claude-501/-Users-karthik-merge-conflicts-ticketry-main/2cdaed5b-584c-49c6-9486-7e97d283e716/scratchpad/repo\",\"cwdCanonical\":\"/private/tmp/claude-501/-Users-karthik-merge-conflicts-ticketry-main/2cdaed5b-584c-49c6-9486-7e97d283e716/scratchpad/repo\",\"t3Variables\":{\"T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD\":\"<present>\",\"T3CODE_CLAUDE_CLI\":\"<present>\",\"T3CODE_HOME\":\"<present>\",\"T3CODE_HOST\":\"<present>\",\"T3CODE_LAN\":\"<present>\",\"T3CODE_MODE\":\"<present>\",\"T3CODE_NO_BROWSER\":\"<present>\",\"T3CODE_PORT\":\"<present>\",\"T3CODE_TELEMETRY_ENABLED\":\"<present>\",\"T3CODE_THREAD_ID\":\"id-claude\"},\"credentialPresent\":false,\"credentialSha8\":null,\"startedAt\":\"2026-12-07T10:48:38.605Z\",\"calledAt\":\"2026-12-07T10:48:38.605Z\"}\n```\n\nMCP servers I have tools from:\nidentity-probe\nt3-code\nclaude_ai_Claude_Docs\nclaude_ai_Claude_Data\nclaude_ai_Meetings\n\nNeither `ticketry` nor `ticketry-pocock` is in that list. Both failed to connect (\"Ticketry MCP is unavailable\"), so I have no tools from them. The `plugin:github:github` server also failed to connect, so it isn't listed either.",
+    "attachments": [],
+    "streaming": false,
+    "createdAt": "2026-12-07T10:48:41.332Z",
+    "updatedAt": "2026-12-07T10:48:42.707Z"
+   }
+  ],
+  "plans": [],
+  "turnItems": [
+   {
+    "id": "turn-item:message:msg-id-claude",
+    "threadId": "id-claude",
+    "runId": "run:thread:id-claude:ordinal:1",
+    "nodeId": "node:run:run%3Athread%3Aid-claude%3Aordinal%3A1:root",
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Aid-claude%3Aordinal%3A1",
+    "providerTurnId": null,
+    "nativeItemRef": null,
+    "parentItemId": null,
+    "ordinal": 1000001,
+    "status": "completed",
+    "title": null,
+    "startedAt": "2026-12-07T10:48:33.457Z",
+    "completedAt": "2026-12-07T10:48:33.457Z",
+    "updatedAt": "2026-12-07T10:48:33.457Z",
+    "createdBy": "user",
+    "creationSource": "web",
+    "type": "user_message",
+    "messageId": "msg-id-claude",
+    "inputIntent": "turn_start",
+    "text": "Do two things and nothing else. 1) Call the whoami tool of the MCP server named identity-probe and paste its JSON result verbatim. 2) List the exact names of every MCP server you have tools from (for example the part between mcp__ and the next __ in tool names), one per line, including any that are named ticketry or ticketry-pocock. Do not call any other tool.",
+    "attachments": []
+   },
+   {
+    "id": "turn-item:provider:claudeAgent:native-item:workspace-preparation%3Arun%3Athread%3Aid-claude%3Aordinal%3A1",
+    "threadId": "id-claude",
+    "runId": "run:thread:id-claude:ordinal:1",
+    "nodeId": "node:run:run%3Athread%3Aid-claude%3Aordinal%3A1:root",
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Aid-claude%3Aordinal%3A1",
+    "providerTurnId": null,
+    "nativeItemRef": null,
+    "parentItemId": null,
+    "ordinal": 1000002,
+    "status": "completed",
+    "title": "Workspace ready",
+    "startedAt": "2026-12-07T10:48:33.457Z",
+    "completedAt": "2026-12-07T10:48:33.484Z",
+    "updatedAt": "2026-12-07T10:48:33.484Z",
+    "type": "command_execution",
+    "input": "Preparing workspace",
+    "outputOmitted": true,
+    "exitCode": 0
+   },
+   {
+    "id": "turn-item:provider:claudeAgent:native-item:msg_011ChnEY4UxqbHUe1HCuinFv%3Athinking%3A0",
+    "threadId": "id-claude",
+    "runId": "run:thread:id-claude:ordinal:1",
+    "nodeId": "node:run:run%3Athread%3Aid-claude%3Aordinal%3A1:root",
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Aid-claude%3Aordinal%3A1",
+    "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Aid-claude%253Aordinal%253A1%3Aattempt%3A1",
+    "nativeItemRef": {
+     "driver": "claudeAgent",
+     "nativeId": "msg_011ChnEY4UxqbHUe1HCuinFv:thinking:0",
+     "strength": "strong"
+    },
+    "parentItemId": null,
+    "ordinal": 1000003,
+    "status": "completed",
+    "title": "Thinking",
+    "startedAt": "2026-12-07T10:48:35.325Z",
+    "completedAt": "2026-12-07T10:48:37.133Z",
+    "updatedAt": "2026-12-07T10:48:37.133Z",
+    "type": "reasoning",
+    "text": "I need to call whoami on identity-probe and paste the JSON exactly. The whoami tool is deferred, so I have to load its schema with ToolSearch first. That's a tool call too, but it seems necessary for the whoami call, so I think it's allowed.\n\nI'm checking which MCP servers I have tools from: the t3-code and identity-probe ones are loaded, while the ticketry and other deferred servers are still connecting with no tools yet. I'll run ToolSearch first to load the whoami schema.\n\n",
+    "streaming": false
+   },
+   {
+    "id": "turn-item:provider:claudeAgent:native-item:toolu_01Jh6MV4vuZM9csLGAYM1x9g",
+    "threadId": "id-claude",
+    "runId": "run:thread:id-claude:ordinal:1",
+    "nodeId": "node:provider:claudeAgent:native-item:toolu_01Jh6MV4vuZM9csLGAYM1x9g",
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Aid-claude%3Aordinal%3A1",
+    "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Aid-claude%253Aordinal%253A1%3Aattempt%3A1",
+    "nativeItemRef": {
+     "driver": "claudeAgent",
+     "nativeId": "toolu_01Jh6MV4vuZM9csLGAYM1x9g",
+     "strength": "strong"
+    },
+    "parentItemId": null,
+    "ordinal": 1000004,
+    "status": "completed",
+    "title": null,
+    "startedAt": "2026-12-07T10:48:37.138Z",
+    "completedAt": "2026-12-07T10:48:37.149Z",
+    "updatedAt": "2026-12-07T10:48:37.149Z",
+    "type": "dynamic_tool",
+    "toolName": "ToolSearch",
+    "input": {
+     "query": "select:mcp__identity-probe__whoami"
+    },
+    "outputOmitted": true
+   },
+   {
+    "id": "turn-item:provider:claudeAgent:native-item:msg_011ChnEYFbwooFWPVWRMCCos%3Athinking%3A0",
+    "threadId": "id-claude",
+    "runId": "run:thread:id-claude:ordinal:1",
+    "nodeId": "node:run:run%3Athread%3Aid-claude%3Aordinal%3A1:root",
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Aid-claude%3Aordinal%3A1",
+    "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Aid-claude%253Aordinal%253A1%3Aattempt%3A1",
+    "nativeItemRef": {
+     "driver": "claudeAgent",
+     "nativeId": "msg_011ChnEYFbwooFWPVWRMCCos:thinking:0",
+     "strength": "strong"
+    },
+    "parentItemId": null,
+    "ordinal": 1000005,
+    "status": "completed",
+    "title": "Thinking",
+    "startedAt": "2026-12-07T10:48:37.916Z",
+    "completedAt": "2026-12-07T10:48:38.592Z",
+    "updatedAt": "2026-12-07T10:48:38.592Z",
+    "type": "reasoning",
+    "text": "The tool schema for whoami is loaded, so I'm going to call it now. The note about the Docs tools doesn't matter here.\n\n",
+    "streaming": false
+   },
+   {
+    "toolSource": {
+     "key": "mcp:identity-probe",
+     "name": "identity-probe-env-wide",
+     "kind": "integration"
+    },
+    "id": "turn-item:provider:claudeAgent:native-item:toolu_01JJ1U2UEnTLroQ8akDzbQHJ",
+    "threadId": "id-claude",
+    "runId": "run:thread:id-claude:ordinal:1",
+    "nodeId": "node:provider:claudeAgent:native-item:toolu_01JJ1U2UEnTLroQ8akDzbQHJ",
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Aid-claude%3Aordinal%3A1",
+    "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Aid-claude%253Aordinal%253A1%3Aattempt%3A1",
+    "nativeItemRef": {
+     "driver": "claudeAgent",
+     "nativeId": "toolu_01JJ1U2UEnTLroQ8akDzbQHJ",
+     "strength": "strong"
+    },
+    "parentItemId": null,
+    "ordinal": 1000006,
+    "status": "completed",
+    "title": "Whoami",
+    "startedAt": "2026-12-07T10:48:38.593Z",
+    "completedAt": "2026-12-07T10:48:38.620Z",
+    "updatedAt": "2026-12-07T10:48:38.620Z",
+    "type": "dynamic_tool",
+    "toolName": "mcp__identity-probe__whoami",
+    "input": {},
+    "outputOmitted": true
+   },
+   {
+    "id": "turn-item:provider:claudeAgent:native-item:msg_011ChnEYMAZHqULJFqygMdY2%3Athinking%3A0",
+    "threadId": "id-claude",
+    "runId": "run:thread:id-claude:ordinal:1",
+    "nodeId": "node:run:run%3Athread%3Aid-claude%3Aordinal%3A1:root",
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Aid-claude%3Aordinal%3A1",
+    "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Aid-claude%253Aordinal%253A1%3Aattempt%3A1",
+    "nativeItemRef": {
+     "driver": "claudeAgent",
+     "nativeId": "msg_011ChnEYMAZHqULJFqygMdY2:thinking:0",
+     "strength": "strong"
+    },
+    "parentItemId": null,
+    "ordinal": 1000007,
+    "status": "completed",
+    "title": "Thinking",
+    "startedAt": "2026-12-07T10:48:39.199Z",
+    "completedAt": "2026-12-07T10:48:41.332Z",
+    "updatedAt": "2026-12-07T10:48:41.332Z",
+    "type": "reasoning",
+    "text": "I'm listing the servers that gave me tools: identity-probe and t3-code, plus the claude.ai connectors such as the docs and data tools I just loaded. The ticketry server failed to connect, so it's out.\n\nI'm also noting that the deferred Meetings connector is listed but not loaded, so it's available through ToolSearch. The GitHub plugin failed too. I'll mention the claude-artifacts connector as uncertain, since its tool doesn't carry the mcp__ prefix.\n\n",
+    "streaming": false
+   },
+   {
+    "id": "turn-item:provider:claudeAgent:native-item:msg_011ChnEYMAZHqULJFqygMdY2%3Atext%3A0",
+    "threadId": "id-claude",
+    "runId": "run:thread:id-claude:ordinal:1",
+    "nodeId": "node:provider:claudeAgent:native-item:msg_011ChnEYMAZHqULJFqygMdY2%3Atext%3A0",
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Aid-claude%3Aordinal%3A1",
+    "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Aid-claude%253Aordinal%253A1%3Aattempt%3A1",
+    "nativeItemRef": {
+     "driver": "claudeAgent",
+     "nativeId": "msg_011ChnEYMAZHqULJFqygMdY2:text:0",
+     "strength": "strong"
+    },
+    "parentItemId": null,
+    "ordinal": 1000008,
+    "status": "completed",
+    "title": null,
+    "startedAt": "2026-12-07T10:48:41.332Z",
+    "completedAt": "2026-12-07T10:48:42.707Z",
+    "updatedAt": "2026-12-07T10:48:42.707Z",
+    "type": "assistant_message",
+    "messageId": "message:provider:claudeAgent:native-item:msg_011ChnEYMAZHqULJFqygMdY2%3Atext%3A0",
+    "text": "```json\n{\"label\":\"env-wide\",\"pid\":61458,\"ppid\":61309,\"parentCommand\":\"claude\",\"grandparentCommand\":\"t3\",\"cwd\":\"/private/tmp/claude-501/-Users-karthik-merge-conflicts-ticketry-main/2cdaed5b-584c-49c6-9486-7e97d283e716/scratchpad/repo\",\"cwdCanonical\":\"/private/tmp/claude-501/-Users-karthik-merge-conflicts-ticketry-main/2cdaed5b-584c-49c6-9486-7e97d283e716/scratchpad/repo\",\"t3Variables\":{\"T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD\":\"<present>\",\"T3CODE_CLAUDE_CLI\":\"<present>\",\"T3CODE_HOME\":\"<present>\",\"T3CODE_HOST\":\"<present>\",\"T3CODE_LAN\":\"<present>\",\"T3CODE_MODE\":\"<present>\",\"T3CODE_NO_BROWSER\":\"<present>\",\"T3CODE_PORT\":\"<present>\",\"T3CODE_TELEMETRY_ENABLED\":\"<present>\",\"T3CODE_THREAD_ID\":\"id-claude\"},\"credentialPresent\":false,\"credentialSha8\":null,\"startedAt\":\"2026-12-07T10:48:38.605Z\",\"calledAt\":\"2026-12-07T10:48:38.605Z\"}\n```\n\nMCP servers I have tools from:\nidentity-probe\nt3-code\nclaude_ai_Claude_Docs\nclaude_ai_Claude_Data\nclaude_ai_Meetings\n\nNeither `ticketry` nor `ticketry-pocock` is in that list. Both failed to connect (\"Ticketry MCP is unavailable\"), so I have no tools from them. The `plugin:github:github` server also failed to connect, so it isn't listed either.",
+    "streaming": false
+   },
+   {
+    "id": "turn-item:provider:claudeAgent:native-item:checkpoint%3Acheckpoint%3Ascope%3Acheckpoint-scope%253Athread%253Aid-claude%253Aname%253Aroot%3Aname%3A1",
+    "threadId": "id-claude",
+    "runId": "run:thread:id-claude:ordinal:1",
+    "nodeId": "node:run:run%3Athread%3Aid-claude%3Aordinal%3A1:root",
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Aid-claude%3Aordinal%3A1",
+    "providerTurnId": null,
+    "nativeItemRef": null,
+    "parentItemId": null,
+    "ordinal": 1000009,
+    "status": "completed",
+    "title": null,
+    "startedAt": "2026-12-07T10:48:42.752Z",
+    "completedAt": "2026-12-07T10:48:42.752Z",
+    "updatedAt": "2026-12-07T10:48:42.752Z",
+    "type": "checkpoint",
+    "checkpointId": "checkpoint:scope:checkpoint-scope%3Athread%3Aid-claude%3Aname%3Aroot:name:1",
+    "scopeId": "checkpoint-scope:thread:id-claude:name:root",
+    "files": []
+   }
+  ],
+  "checkpointScopes": [
+   {
+    "id": "checkpoint-scope:thread:id-claude:name:root",
+    "threadId": "id-claude",
+    "runId": "run:thread:id-claude:ordinal:1",
+    "nodeId": "node:run:run%3Athread%3Aid-claude%3Aordinal%3A1:root",
+    "parentScopeId": null,
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Aid-claude%3Aordinal%3A1",
+    "kind": "root_run",
+    "ordinalWithinParent": 0,
+    "advancesAppRunCount": true,
+    "cwd": "/private/tmp/claude-501/-Users-karthik-merge-conflicts-ticketry-main/2cdaed5b-584c-49c6-9486-7e97d283e716/scratchpad/repo",
+    "createdAt": "2026-12-07T10:48:33.484Z"
+   }
+  ],
+  "checkpoints": [
+   {
+    "id": "checkpoint:scope:checkpoint-scope%3Athread%3Aid-claude%3Aname%3Aroot:name:0",
+    "threadId": "id-claude",
+    "scopeId": "checkpoint-scope:thread:id-claude:name:root",
+    "runId": null,
+    "nodeId": "node:run:run%3Athread%3Aid-claude%3Aordinal%3A1:root",
+    "parentCheckpointId": null,
+    "ordinalWithinScope": 0,
+    "appRunOrdinal": null,
+    "ref": "refs/t3/orchestration-v2/checkpoints/ZDllYmMzNTYxMGE5MWNkODA0MjA2ZTU1ODQyZGQ2YWQ/ordinal/0",
+    "status": "ready",
+    "files": [],
+    "capturedAt": "2026-12-07T10:48:33.457Z"
+   },
+   {
+    "id": "checkpoint:scope:checkpoint-scope%3Athread%3Aid-claude%3Aname%3Aroot:name:1",
+    "threadId": "id-claude",
+    "scopeId": "checkpoint-scope:thread:id-claude:name:root",
+    "runId": "run:thread:id-claude:ordinal:1",
+    "nodeId": "node:run:run%3Athread%3Aid-claude%3Aordinal%3A1:root",
+    "parentCheckpointId": "checkpoint:scope:checkpoint-scope%3Athread%3Aid-claude%3Aname%3Aroot:name:0",
+    "ordinalWithinScope": 1,
+    "appRunOrdinal": 1,
+    "ref": "refs/t3/orchestration-v2/checkpoints/ZDllYmMzNTYxMGE5MWNkODA0MjA2ZTU1ODQyZGQ2YWQ/ordinal/1",
+    "status": "ready",
+    "files": [],
+    "capturedAt": "2026-12-07T10:48:42.752Z"
+   }
+  ],
+  "contextHandoffs": [],
+  "contextTransfers": [],
+  "visibleTurnItems": [
+   {
+    "position": 0,
+    "visibility": "local",
+    "sourceThreadId": "id-claude",
+    "sourceItemId": "turn-item:message:msg-id-claude",
+    "item": {
+     "id": "turn-item:message:msg-id-claude",
+     "threadId": "id-claude",
+     "runId": "run:thread:id-claude:ordinal:1",
+     "nodeId": "node:run:run%3Athread%3Aid-claude%3Aordinal%3A1:root",
+     "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Aid-claude%3Aordinal%3A1",
+     "providerTurnId": null,
+     "nativeItemRef": null,
+     "parentItemId": null,
+     "ordinal": 1000001,
+     "status": "completed",
+     "title": null,
+     "startedAt": "2026-12-07T10:48:33.457Z",
+     "completedAt": "2026-12-07T10:48:33.457Z",
+     "updatedAt": "2026-12-07T10:48:33.457Z",
+     "createdBy": "user",
+     "creationSource": "web",
+     "type": "user_message",
+     "messageId": "msg-id-claude",
+     "inputIntent": "turn_start",
+     "text": "Do two things and nothing else. 1) Call the whoami tool of the MCP server named identity-probe and paste its JSON result verbatim. 2) List the exact names of every MCP server you have tools from (for example the part between mcp__ and the next __ in tool names), one per line, including any that are named ticketry or ticketry-pocock. Do not call any other tool.",
+     "attachments": []
+    }
+   },
+   {
+    "position": 1,
+    "visibility": "local",
+    "sourceThreadId": "id-claude",
+    "sourceItemId": "turn-item:provider:claudeAgent:native-item:workspace-preparation%3Arun%3Athread%3Aid-claude%3Aordinal%3A1",
+    "item": {
+     "id": "turn-item:provider:claudeAgent:native-item:workspace-preparation%3Arun%3Athread%3Aid-claude%3Aordinal%3A1",
+     "threadId": "id-claude",
+     "runId": "run:thread:id-claude:ordinal:1",
+     "nodeId": "node:run:run%3Athread%3Aid-claude%3Aordinal%3A1:root",
+     "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Aid-claude%3Aordinal%3A1",
+     "providerTurnId": null,
+     "nativeItemRef": null,
+     "parentItemId": null,
+     "ordinal": 1000002,
+     "status": "completed",
+     "title": "Workspace ready",
+     "startedAt": "2026-12-07T10:48:33.457Z",
+     "completedAt": "2026-12-07T10:48:33.484Z",
+     "updatedAt": "2026-12-07T10:48:33.484Z",
+     "type": "command_execution",
+     "input": "Preparing workspace",
+     "outputOmitted": true,
+     "exitCode": 0
+    }
+   },
+   {
+    "position": 2,
+    "visibility": "local",
+    "sourceThreadId": "id-claude",
+    "sourceItemId": "turn-item:provider:claudeAgent:native-item:msg_011ChnEY4UxqbHUe1HCuinFv%3Athinking%3A0",
+    "item": {
+     "id": "turn-item:provider:claudeAgent:native-item:msg_011ChnEY4UxqbHUe1HCuinFv%3Athinking%3A0",
+     "threadId": "id-claude",
+     "runId": "run:thread:id-claude:ordinal:1",
+     "nodeId": "node:run:run%3Athread%3Aid-claude%3Aordinal%3A1:root",
+     "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Aid-claude%3Aordinal%3A1",
+     "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Aid-claude%253Aordinal%253A1%3Aattempt%3A1",
+     "nativeItemRef": {
+      "driver": "claudeAgent",
+      "nativeId": "msg_011ChnEY4UxqbHUe1HCuinFv:thinking:0",
+      "strength": "strong"
+     },
+     "parentItemId": null,
+     "ordinal": 1000003,
+     "status": "completed",
+     "title": "Thinking",
+     "startedAt": "2026-12-07T10:48:35.325Z",
+     "completedAt": "2026-12-07T10:48:37.133Z",
+     "updatedAt": "2026-12-07T10:48:37.133Z",
+     "type": "reasoning",
+     "text": "I need to call whoami on identity-probe and paste the JSON exactly. The whoami tool is deferred, so I have to load its schema with ToolSearch first. That's a tool call too, but it seems necessary for the whoami call, so I think it's allowed.\n\nI'm checking which MCP servers I have tools from: the t3-code and identity-probe ones are loaded, while the ticketry and other deferred servers are still connecting with no tools yet. I'll run ToolSearch first to load the whoami schema.\n\n",
+     "streaming": false
+    }
+   },
+   {
+    "position": 3,
+    "visibility": "local",
+    "sourceThreadId": "id-claude",
+    "sourceItemId": "turn-item:provider:claudeAgent:native-item:toolu_01Jh6MV4vuZM9csLGAYM1x9g",
+    "item": {
+     "id": "turn-item:provider:claudeAgent:native-item:toolu_01Jh6MV4vuZM9csLGAYM1x9g",
+     "threadId": "id-claude",
+     "runId": "run:thread:id-claude:ordinal:1",
+     "nodeId": "node:provider:claudeAgent:native-item:toolu_01Jh6MV4vuZM9csLGAYM1x9g",
+     "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Aid-claude%3Aordinal%3A1",
+     "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Aid-claude%253Aordinal%253A1%3Aattempt%3A1",
+     "nativeItemRef": {
+      "driver": "claudeAgent",
+      "nativeId": "toolu_01Jh6MV4vuZM9csLGAYM1x9g",
+      "strength": "strong"
+     },
+     "parentItemId": null,
+     "ordinal": 1000004,
+     "status": "completed",
+     "title": null,
+     "startedAt": "2026-12-07T10:48:37.138Z",
+     "completedAt": "2026-12-07T10:48:37.149Z",
+     "updatedAt": "2026-12-07T10:48:37.149Z",
+     "type": "dynamic_tool",
+     "toolName": "ToolSearch",
+     "input": {
+      "query": "select:mcp__identity-probe__whoami"
+     },
+     "outputOmitted": true
+    }
+   },
+   {
+    "position": 4,
+    "visibility": "local",
+    "sourceThreadId": "id-claude",
+    "sourceItemId": "turn-item:provider:claudeAgent:native-item:msg_011ChnEYFbwooFWPVWRMCCos%3Athinking%3A0",
+    "item": {
+     "id": "turn-item:provider:claudeAgent:native-item:msg_011ChnEYFbwooFWPVWRMCCos%3Athinking%3A0",
+     "threadId": "id-claude",
+     "runId": "run:thread:id-claude:ordinal:1",
+     "nodeId": "node:run:run%3Athread%3Aid-claude%3Aordinal%3A1:root",
+     "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Aid-claude%3Aordinal%3A1",
+     "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Aid-claude%253Aordinal%253A1%3Aattempt%3A1",
+     "nativeItemRef": {
+      "driver": "claudeAgent",
+      "nativeId": "msg_011ChnEYFbwooFWPVWRMCCos:thinking:0",
+      "strength": "strong"
+     },
+     "parentItemId": null,
+     "ordinal": 1000005,
+     "status": "completed",
+     "title": "Thinking",
+     "startedAt": "2026-12-07T10:48:37.916Z",
+     "completedAt": "2026-12-07T10:48:38.592Z",
+     "updatedAt": "2026-12-07T10:48:38.592Z",
+     "type": "reasoning",
+     "text": "The tool schema for whoami is loaded, so I'm going to call it now. The note about the Docs tools doesn't matter here.\n\n",
+     "streaming": false
+    }
+   },
+   {
+    "position": 5,
+    "visibility": "local",
+    "sourceThreadId": "id-claude",
+    "sourceItemId": "turn-item:provider:claudeAgent:native-item:toolu_01JJ1U2UEnTLroQ8akDzbQHJ",
+    "item": {
+     "toolSource": {
+      "key": "mcp:identity-probe",
+      "name": "identity-probe-env-wide",
+      "kind": "integration"
+     },
+     "id": "turn-item:provider:claudeAgent:native-item:toolu_01JJ1U2UEnTLroQ8akDzbQHJ",
+     "threadId": "id-claude",
+     "runId": "run:thread:id-claude:ordinal:1",
+     "nodeId": "node:provider:claudeAgent:native-item:toolu_01JJ1U2UEnTLroQ8akDzbQHJ",
+     "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Aid-claude%3Aordinal%3A1",
+     "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Aid-claude%253Aordinal%253A1%3Aattempt%3A1",
+     "nativeItemRef": {
+      "driver": "claudeAgent",
+      "nativeId": "toolu_01JJ1U2UEnTLroQ8akDzbQHJ",
+      "strength": "strong"
+     },
+     "parentItemId": null,
+     "ordinal": 1000006,
+     "status": "completed",
+     "title": "Whoami",
+     "startedAt": "2026-12-07T10:48:38.593Z",
+     "completedAt": "2026-12-07T10:48:38.620Z",
+     "updatedAt": "2026-12-07T10:48:38.620Z",
+     "type": "dynamic_tool",
+     "toolName": "mcp__identity-probe__whoami",
+     "input": {},
+     "outputOmitted": true
+    }
+   },
+   {
+    "position": 6,
+    "visibility": "local",
+    "sourceThreadId": "id-claude",
+    "sourceItemId": "turn-item:provider:claudeAgent:native-item:msg_011ChnEYMAZHqULJFqygMdY2%3Athinking%3A0",
+    "item": {
+     "id": "turn-item:provider:claudeAgent:native-item:msg_011ChnEYMAZHqULJFqygMdY2%3Athinking%3A0",
+     "threadId": "id-claude",
+     "runId": "run:thread:id-claude:ordinal:1",
+     "nodeId": "node:run:run%3Athread%3Aid-claude%3Aordinal%3A1:root",
+     "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Aid-claude%3Aordinal%3A1",
+     "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Aid-claude%253Aordinal%253A1%3Aattempt%3A1",
+     "nativeItemRef": {
+      "driver": "claudeAgent",
+      "nativeId": "msg_011ChnEYMAZHqULJFqygMdY2:thinking:0",
+      "strength": "strong"
+     },
+     "parentItemId": null,
+     "ordinal": 1000007,
+     "status": "completed",
+     "title": "Thinking",
+     "startedAt": "2026-12-07T10:48:39.199Z",
+     "completedAt": "2026-12-07T10:48:41.332Z",
+     "updatedAt": "2026-12-07T10:48:41.332Z",
+     "type": "reasoning",
+     "text": "I'm listing the servers that gave me tools: identity-probe and t3-code, plus the claude.ai connectors such as the docs and data tools I just loaded. The ticketry server failed to connect, so it's out.\n\nI'm also noting that the deferred Meetings connector is listed but not loaded, so it's available through ToolSearch. The GitHub plugin failed too. I'll mention the claude-artifacts connector as uncertain, since its tool doesn't carry the mcp__ prefix.\n\n",
+     "streaming": false
+    }
+   },
+   {
+    "position": 7,
+    "visibility": "local",
+    "sourceThreadId": "id-claude",
+    "sourceItemId": "turn-item:provider:claudeAgent:native-item:msg_011ChnEYMAZHqULJFqygMdY2%3Atext%3A0",
+    "item": {
+     "id": "turn-item:provider:claudeAgent:native-item:msg_011ChnEYMAZHqULJFqygMdY2%3Atext%3A0",
+     "threadId": "id-claude",
+     "runId": "run:thread:id-claude:ordinal:1",
+     "nodeId": "node:provider:claudeAgent:native-item:msg_011ChnEYMAZHqULJFqygMdY2%3Atext%3A0",
+     "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Aid-claude%3Aordinal%3A1",
+     "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Aid-claude%253Aordinal%253A1%3Aattempt%3A1",
+     "nativeItemRef": {
+      "driver": "claudeAgent",
+      "nativeId": "msg_011ChnEYMAZHqULJFqygMdY2:text:0",
+      "strength": "strong"
+     },
+     "parentItemId": null,
+     "ordinal": 1000008,
+     "status": "completed",
+     "title": null,
+     "startedAt": "2026-12-07T10:48:41.332Z",
+     "completedAt": "2026-12-07T10:48:42.707Z",
+     "updatedAt": "2026-12-07T10:48:42.707Z",
+     "type": "assistant_message",
+     "messageId": "message:provider:claudeAgent:native-item:msg_011ChnEYMAZHqULJFqygMdY2%3Atext%3A0",
+     "text": "```json\n{\"label\":\"env-wide\",\"pid\":61458,\"ppid\":61309,\"parentCommand\":\"claude\",\"grandparentCommand\":\"t3\",\"cwd\":\"/private/tmp/claude-501/-Users-karthik-merge-conflicts-ticketry-main/2cdaed5b-584c-49c6-9486-7e97d283e716/scratchpad/repo\",\"cwdCanonical\":\"/private/tmp/claude-501/-Users-karthik-merge-conflicts-ticketry-main/2cdaed5b-584c-49c6-9486-7e97d283e716/scratchpad/repo\",\"t3Variables\":{\"T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD\":\"<present>\",\"T3CODE_CLAUDE_CLI\":\"<present>\",\"T3CODE_HOME\":\"<present>\",\"T3CODE_HOST\":\"<present>\",\"T3CODE_LAN\":\"<present>\",\"T3CODE_MODE\":\"<present>\",\"T3CODE_NO_BROWSER\":\"<present>\",\"T3CODE_PORT\":\"<present>\",\"T3CODE_TELEMETRY_ENABLED\":\"<present>\",\"T3CODE_THREAD_ID\":\"id-claude\"},\"credentialPresent\":false,\"credentialSha8\":null,\"startedAt\":\"2026-12-07T10:48:38.605Z\",\"calledAt\":\"2026-12-07T10:48:38.605Z\"}\n```\n\nMCP servers I have tools from:\nidentity-probe\nt3-code\nclaude_ai_Claude_Docs\nclaude_ai_Claude_Data\nclaude_ai_Meetings\n\nNeither `ticketry` nor `ticketry-pocock` is in that list. Both failed to connect (\"Ticketry MCP is unavailable\"), so I have no tools from them. The `plugin:github:github` server also failed to connect, so it isn't listed either.",
+     "streaming": false
+    }
+   },
+   {
+    "position": 8,
+    "visibility": "local",
+    "sourceThreadId": "id-claude",
+    "sourceItemId": "turn-item:provider:claudeAgent:native-item:checkpoint%3Acheckpoint%3Ascope%3Acheckpoint-scope%253Athread%253Aid-claude%253Aname%253Aroot%3Aname%3A1",
+    "item": {
+     "id": "turn-item:provider:claudeAgent:native-item:checkpoint%3Acheckpoint%3Ascope%3Acheckpoint-scope%253Athread%253Aid-claude%253Aname%253Aroot%3Aname%3A1",
+     "threadId": "id-claude",
+     "runId": "run:thread:id-claude:ordinal:1",
+     "nodeId": "node:run:run%3Athread%3Aid-claude%3Aordinal%3A1:root",
+     "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Aid-claude%3Aordinal%3A1",
+     "providerTurnId": null,
+     "nativeItemRef": null,
+     "parentItemId": null,
+     "ordinal": 1000009,
+     "status": "completed",
+     "title": null,
+     "startedAt": "2026-12-07T10:48:42.752Z",
+     "completedAt": "2026-12-07T10:48:42.752Z",
+     "updatedAt": "2026-12-07T10:48:42.752Z",
+     "type": "checkpoint",
+     "checkpointId": "checkpoint:scope:checkpoint-scope%3Athread%3Aid-claude%3Aname%3Aroot:name:1",
+     "scopeId": "checkpoint-scope:thread:id-claude:name:root",
+     "files": []
+    }
+   }
+  ],
+  "updatedAt": "2026-12-07T10:48:42.752Z"
+ }
+}

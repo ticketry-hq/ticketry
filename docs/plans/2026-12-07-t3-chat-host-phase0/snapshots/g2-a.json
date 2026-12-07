@@ -1,0 +1,385 @@
+{
+ "snapshotSequence": 21,
+ "projection": {
+  "thread": {
+   "createdBy": "user",
+   "creationSource": "web",
+   "id": "11111111-0000-4000-8000-000000000001",
+   "projectId": "a39be8fd-2e3b-46d7-b462-258a348407f5",
+   "title": "PROBE-1 g2 11111111",
+   "providerInstanceId": "claudeAgent",
+   "modelSelection": {
+    "instanceId": "claudeAgent",
+    "model": "claude-haiku-5-5"
+   },
+   "runtimeMode": "approval-required",
+   "interactionMode": "default",
+   "branch": "main",
+   "worktreePath": null,
+   "pullRequests": [],
+   "activeProviderThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3A11111111-0000-4000-8000-000000000001%3Aordinal%3A1",
+   "lineage": {
+    "parentThreadId": null,
+    "relationshipToParent": null,
+    "rootThreadId": "11111111-0000-4000-8000-000000000001"
+   },
+   "forkedFrom": null,
+   "createdAt": "2026-12-07T10:42:44.312Z",
+   "updatedAt": "2026-12-07T10:42:44.383Z",
+   "archivedAt": null,
+   "settledOverride": null,
+   "settledAt": null,
+   "snoozedUntil": null,
+   "snoozedAt": null,
+   "lastVisitedAt": "2026-12-07T10:42:44.313Z",
+   "deletedAt": null
+  },
+  "runs": [
+   {
+    "id": "run:thread:11111111-0000-4000-8000-000000000001:ordinal:1",
+    "threadId": "11111111-0000-4000-8000-000000000001",
+    "ordinal": 1,
+    "providerInstanceId": "claudeAgent",
+    "modelSelection": {
+     "instanceId": "claudeAgent",
+     "model": "claude-haiku-5-5"
+    },
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3A11111111-0000-4000-8000-000000000001%3Aordinal%3A1",
+    "userMessageId": "33333333-0000-4000-8000-000000000001",
+    "rootNodeId": "node:run:run%3Athread%3A11111111-0000-4000-8000-000000000001%3Aordinal%3A1:root",
+    "activeAttemptId": "run-attempt:run:run%3Athread%3A11111111-0000-4000-8000-000000000001%3Aordinal%3A1:attempt:1",
+    "status": "running",
+    "queuePosition": null,
+    "requestedAt": "2026-12-07T10:42:44.315Z",
+    "startedAt": "2026-12-07T10:42:44.383Z",
+    "completedAt": null,
+    "checkpointId": null,
+    "contextHandoffId": null,
+    "workspacePreparation": {
+     "type": "root"
+    }
+   }
+  ],
+  "attempts": [
+   {
+    "id": "run-attempt:run:run%3Athread%3A11111111-0000-4000-8000-000000000001%3Aordinal%3A1:attempt:1",
+    "nativeThreadId": "a82cb3f1-8cd0-455b-b9cd-99fa3432457b",
+    "runId": "run:thread:11111111-0000-4000-8000-000000000001:ordinal:1",
+    "attemptOrdinal": 1,
+    "rootNodeId": "node:run:run%3Athread%3A11111111-0000-4000-8000-000000000001%3Aordinal%3A1:root",
+    "providerInstanceId": "claudeAgent",
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3A11111111-0000-4000-8000-000000000001%3Aordinal%3A1",
+    "providerTurnId": null,
+    "reason": "initial",
+    "status": "running",
+    "startedAt": "2026-12-07T10:42:44.383Z",
+    "completedAt": null,
+    "startedModes": {
+     "runtimeMode": "approval-required",
+     "interactionMode": "default"
+    }
+   }
+  ],
+  "nodes": [
+   {
+    "id": "node:run:run%3Athread%3A11111111-0000-4000-8000-000000000001%3Aordinal%3A1:root",
+    "threadId": "11111111-0000-4000-8000-000000000001",
+    "runId": "run:thread:11111111-0000-4000-8000-000000000001:ordinal:1",
+    "parentNodeId": null,
+    "rootNodeId": "node:run:run%3Athread%3A11111111-0000-4000-8000-000000000001%3Aordinal%3A1:root",
+    "kind": "root_turn",
+    "status": "running",
+    "countsForRun": true,
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3A11111111-0000-4000-8000-000000000001%3Aordinal%3A1",
+    "providerTurnId": null,
+    "nativeItemRef": null,
+    "runtimeRequestId": null,
+    "checkpointScopeId": "checkpoint-scope:thread:11111111-0000-4000-8000-000000000001:name:root",
+    "startedAt": "2026-12-07T10:42:44.383Z",
+    "completedAt": null
+   }
+  ],
+  "subagents": [],
+  "providerSessions": [
+   {
+    "id": "provider-session:provider-instance:claudeAgent:thread:11111111-0000-4000-8000-000000000001:f1af6c4c-1d0e-4bd2-a926-faaf8ca4ae32",
+    "driver": "claudeAgent",
+    "providerInstanceId": "claudeAgent",
+    "status": "ready",
+    "cwd": "/private/tmp/claude-501/-Users-karthik-merge-conflicts-ticketry-main/2cdaed5b-584c-49c6-9486-7e97d283e716/scratchpad/repo",
+    "model": "claude-haiku-5-5",
+    "capabilities": {
+     "sessions": {
+      "supportsMultipleProviderThreadsPerSession": false,
+      "supportsModelSwitchInSession": true,
+      "supportsProviderSwitchingViaHandoff": true,
+      "supportsRuntimeModeSwitchInSession": false,
+      "pendingRequestsSurviveRestart": false
+     },
+     "threads": {
+      "canCreateEmptyThread": true,
+      "canReadThreadSnapshot": false,
+      "canRollbackThread": true,
+      "canForkThread": true,
+      "canForkFromTurn": true,
+      "canForkWhileSourceRunning": true,
+      "canForkFromSubagentThread": false,
+      "exposesNativeThreadId": true
+     },
+     "turns": {
+      "exposesNativeTurnId": false,
+      "emitsTurnStarted": true,
+      "emitsTurnCompleted": true,
+      "supportsInterrupt": true,
+      "supportsNativeResume": true,
+      "supportsActiveSteering": true,
+      "activeSteeringInterruptsTools": false,
+      "supportsSteeringByInterruptRestart": false,
+      "supportsQueuedMessages": true,
+      "terminalStatusQuality": "strong"
+     },
+     "streaming": {
+      "streamsAssistantText": true,
+      "streamsReasoning": true,
+      "streamsToolOutput": false,
+      "streamsPlanText": false,
+      "emitsMessageCompleted": true
+     },
+     "tools": {
+      "exposesToolItemIds": true,
+      "emitsToolStarted": true,
+      "emitsToolCompleted": true,
+      "emitsToolOutput": true,
+      "supportsMcpTools": true,
+      "supportsDynamicToolCallbacks": true,
+      "supportsBackgroundWait": true
+     },
+     "approvals": {
+      "supportsCommandApproval": true,
+      "supportsFileReadApproval": true,
+      "supportsFileChangeApproval": true,
+      "supportsApplyPatchApproval": false,
+      "approvalsHaveNativeRequestIds": true,
+      "approvalCallbacksAreLiveOnly": true,
+      "approvalsCanOriginateFromSubagents": false
+     },
+     "planning": {
+      "emitsPlanUpdated": true,
+      "emitsTodoList": true,
+      "emitsProposedPlan": true,
+      "supportsStructuredQuestions": true,
+      "planDeltasHaveItemIds": false
+     },
+     "subagents": {
+      "supportsSubagents": true,
+      "exposesSubagentThreadIds": false,
+      "emitsSubagentLifecycle": true,
+      "canWaitForSubagents": false,
+      "canCloseSubagents": false,
+      "canForkSubagentThread": false
+     },
+     "context": {
+      "acceptsSystemContext": true,
+      "acceptsDeveloperContext": true,
+      "acceptsSyntheticUserContext": true,
+      "canGenerateSummaries": true,
+      "canConsumeHandoffSummaries": true,
+      "supportsDeltaHandoff": true,
+      "supportsFullThreadHandoff": true,
+      "maxRecommendedHandoffChars": null
+     },
+     "checkpointing": {
+      "appCanCheckpointFilesystem": true,
+      "supportsNestedCheckpointScopes": true,
+      "providerCanRollbackConversation": true,
+      "providerRollbackReturnsSnapshot": true,
+      "providerCanReadConversationSnapshot": false
+     },
+     "identity": {
+      "nativeThreadIds": "strong",
+      "nativeTurnIds": "weak",
+      "nativeItemIds": "strong",
+      "nativeRequestIds": "strong"
+     },
+     "runtimePolicy": {
+      "enforcement": "native"
+     }
+    },
+    "extensionStatuses": [],
+    "startupPhase": "launch",
+    "createdAt": "2026-12-07T10:42:44.377Z",
+    "updatedAt": "2026-12-07T10:42:44.377Z",
+    "lastError": null
+   }
+  ],
+  "providerThreads": [
+   {
+    "id": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3A11111111-0000-4000-8000-000000000001%3Aordinal%3A1",
+    "driver": "claudeAgent",
+    "providerInstanceId": "claudeAgent",
+    "providerSessionId": "provider-session:provider-instance:claudeAgent:thread:11111111-0000-4000-8000-000000000001:f1af6c4c-1d0e-4bd2-a926-faaf8ca4ae32",
+    "appThreadId": "11111111-0000-4000-8000-000000000001",
+    "ownerNodeId": null,
+    "nativeThreadRef": {
+     "driver": "claudeAgent",
+     "nativeId": "a82cb3f1-8cd0-455b-b9cd-99fa3432457b",
+     "strength": "strong"
+    },
+    "nativeConversationHeadRef": null,
+    "status": "active",
+    "firstRunOrdinal": 1,
+    "lastRunOrdinal": 1,
+    "handoffIds": [],
+    "forkedFrom": null,
+    "pendingBackgroundTasks": [],
+    "contextUsage": null,
+    "nativeMetadata": {
+     "title": "PROBE-1 g2 11111111"
+    },
+    "goal": null,
+    "createdAt": "2026-12-07T10:42:44.315Z",
+    "updatedAt": "2026-12-07T10:42:44.383Z"
+   }
+  ],
+  "providerTurns": [],
+  "runtimeRequests": [],
+  "messages": [
+   {
+    "createdBy": "user",
+    "creationSource": "web",
+    "id": "33333333-0000-4000-8000-000000000001",
+    "threadId": "11111111-0000-4000-8000-000000000001",
+    "runId": "run:thread:11111111-0000-4000-8000-000000000001:ordinal:1",
+    "nodeId": "node:run:run%3Athread%3A11111111-0000-4000-8000-000000000001%3Aordinal%3A1:root",
+    "role": "user",
+    "text": "Reply with exactly the word PONG and nothing else. Do not use any tools.",
+    "attachments": [],
+    "streaming": false,
+    "createdAt": "2026-12-07T10:42:44.315Z",
+    "updatedAt": "2026-12-07T10:42:44.315Z"
+   }
+  ],
+  "plans": [],
+  "turnItems": [
+   {
+    "id": "turn-item:message:33333333-0000-4000-8000-000000000001",
+    "threadId": "11111111-0000-4000-8000-000000000001",
+    "runId": "run:thread:11111111-0000-4000-8000-000000000001:ordinal:1",
+    "nodeId": "node:run:run%3Athread%3A11111111-0000-4000-8000-000000000001%3Aordinal%3A1:root",
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3A11111111-0000-4000-8000-000000000001%3Aordinal%3A1",
+    "providerTurnId": null,
+    "nativeItemRef": null,
+    "parentItemId": null,
+    "ordinal": 1000001,
+    "status": "completed",
+    "title": null,
+    "startedAt": "2026-12-07T10:42:44.315Z",
+    "completedAt": "2026-12-07T10:42:44.315Z",
+    "updatedAt": "2026-12-07T10:42:44.315Z",
+    "createdBy": "user",
+    "creationSource": "web",
+    "type": "user_message",
+    "messageId": "33333333-0000-4000-8000-000000000001",
+    "inputIntent": "turn_start",
+    "text": "Reply with exactly the word PONG and nothing else. Do not use any tools.",
+    "attachments": []
+   },
+   {
+    "id": "turn-item:provider:claudeAgent:native-item:workspace-preparation%3Arun%3Athread%3A11111111-0000-4000-8000-000000000001%3Aordinal%3A1",
+    "threadId": "11111111-0000-4000-8000-000000000001",
+    "runId": "run:thread:11111111-0000-4000-8000-000000000001:ordinal:1",
+    "nodeId": "node:run:run%3Athread%3A11111111-0000-4000-8000-000000000001%3Aordinal%3A1:root",
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3A11111111-0000-4000-8000-000000000001%3Aordinal%3A1",
+    "providerTurnId": null,
+    "nativeItemRef": null,
+    "parentItemId": null,
+    "ordinal": 1000002,
+    "status": "completed",
+    "title": "Workspace ready",
+    "startedAt": "2026-12-07T10:42:44.315Z",
+    "completedAt": "2026-12-07T10:42:44.354Z",
+    "updatedAt": "2026-12-07T10:42:44.354Z",
+    "type": "command_execution",
+    "input": "Preparing workspace",
+    "outputOmitted": true,
+    "exitCode": 0
+   }
+  ],
+  "checkpointScopes": [
+   {
+    "id": "checkpoint-scope:thread:11111111-0000-4000-8000-000000000001:name:root",
+    "threadId": "11111111-0000-4000-8000-000000000001",
+    "runId": "run:thread:11111111-0000-4000-8000-000000000001:ordinal:1",
+    "nodeId": "node:run:run%3Athread%3A11111111-0000-4000-8000-000000000001%3Aordinal%3A1:root",
+    "parentScopeId": null,
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3A11111111-0000-4000-8000-000000000001%3Aordinal%3A1",
+    "kind": "root_run",
+    "ordinalWithinParent": 0,
+    "advancesAppRunCount": true,
+    "cwd": "/private/tmp/claude-501/-Users-karthik-merge-conflicts-ticketry-main/2cdaed5b-584c-49c6-9486-7e97d283e716/scratchpad/repo",
+    "createdAt": "2026-12-07T10:42:44.354Z"
+   }
+  ],
+  "checkpoints": [],
+  "contextHandoffs": [],
+  "contextTransfers": [],
+  "visibleTurnItems": [
+   {
+    "position": 0,
+    "visibility": "local",
+    "sourceThreadId": "11111111-0000-4000-8000-000000000001",
+    "sourceItemId": "turn-item:message:33333333-0000-4000-8000-000000000001",
+    "item": {
+     "id": "turn-item:message:33333333-0000-4000-8000-000000000001",
+     "threadId": "11111111-0000-4000-8000-000000000001",
+     "runId": "run:thread:11111111-0000-4000-8000-000000000001:ordinal:1",
+     "nodeId": "node:run:run%3Athread%3A11111111-0000-4000-8000-000000000001%3Aordinal%3A1:root",
+     "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3A11111111-0000-4000-8000-000000000001%3Aordinal%3A1",
+     "providerTurnId": null,
+     "nativeItemRef": null,
+     "parentItemId": null,
+     "ordinal": 1000001,
+     "status": "completed",
+     "title": null,
+     "startedAt": "2026-12-07T10:42:44.315Z",
+     "completedAt": "2026-12-07T10:42:44.315Z",
+     "updatedAt": "2026-12-07T10:42:44.315Z",
+     "createdBy": "user",
+     "creationSource": "web",
+     "type": "user_message",
+     "messageId": "33333333-0000-4000-8000-000000000001",
+     "inputIntent": "turn_start",
+     "text": "Reply with exactly the word PONG and nothing else. Do not use any tools.",
+     "attachments": []
+    }
+   },
+   {
+    "position": 1,
+    "visibility": "local",
+    "sourceThreadId": "11111111-0000-4000-8000-000000000001",
+    "sourceItemId": "turn-item:provider:claudeAgent:native-item:workspace-preparation%3Arun%3Athread%3A11111111-0000-4000-8000-000000000001%3Aordinal%3A1",
+    "item": {
+     "id": "turn-item:provider:claudeAgent:native-item:workspace-preparation%3Arun%3Athread%3A11111111-0000-4000-8000-000000000001%3Aordinal%3A1",
+     "threadId": "11111111-0000-4000-8000-000000000001",
+     "runId": "run:thread:11111111-0000-4000-8000-000000000001:ordinal:1",
+     "nodeId": "node:run:run%3Athread%3A11111111-0000-4000-8000-000000000001%3Aordinal%3A1:root",
+     "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3A11111111-0000-4000-8000-000000000001%3Aordinal%3A1",
+     "providerTurnId": null,
+     "nativeItemRef": null,
+     "parentItemId": null,
+     "ordinal": 1000002,
+     "status": "completed",
+     "title": "Workspace ready",
+     "startedAt": "2026-12-07T10:42:44.315Z",
+     "completedAt": "2026-12-07T10:42:44.354Z",
+     "updatedAt": "2026-12-07T10:42:44.354Z",
+     "type": "command_execution",
+     "input": "Preparing workspace",
+     "outputOmitted": true,
+     "exitCode": 0
+    }
+   }
+  ],
+  "updatedAt": "2026-12-07T10:42:44.383Z"
+ }
+}

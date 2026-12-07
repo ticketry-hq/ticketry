@@ -1,0 +1,676 @@
+{
+ "snapshotSequence": 279,
+ "projection": {
+  "thread": {
+   "createdBy": "user",
+   "creationSource": "web",
+   "id": "th-approve2",
+   "projectId": "a39be8fd-2e3b-46d7-b462-258a348407f5",
+   "title": "PROBE th-approve2",
+   "providerInstanceId": "claudeAgent",
+   "modelSelection": {
+    "instanceId": "claudeAgent",
+    "model": "claude-haiku-5-5"
+   },
+   "runtimeMode": "approval-required",
+   "interactionMode": "default",
+   "branch": "main",
+   "worktreePath": null,
+   "pullRequests": [],
+   "activeProviderThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-approve2%3Aordinal%3A1",
+   "lineage": {
+    "parentThreadId": null,
+    "relationshipToParent": null,
+    "rootThreadId": "th-approve2"
+   },
+   "forkedFrom": null,
+   "createdAt": "2026-12-07T10:44:13.835Z",
+   "updatedAt": "2026-12-07T10:44:30.769Z",
+   "archivedAt": null,
+   "settledOverride": null,
+   "settledAt": null,
+   "snoozedUntil": null,
+   "snoozedAt": null,
+   "lastVisitedAt": "2026-12-07T10:44:13.834Z",
+   "deletedAt": null
+  },
+  "runs": [
+   {
+    "id": "run:thread:th-approve2:ordinal:1",
+    "threadId": "th-approve2",
+    "ordinal": 1,
+    "providerInstanceId": "claudeAgent",
+    "modelSelection": {
+     "instanceId": "claudeAgent",
+     "model": "claude-haiku-5-5"
+    },
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-approve2%3Aordinal%3A1",
+    "userMessageId": "msg-th-approve2",
+    "rootNodeId": "node:run:run%3Athread%3Ath-approve2%3Aordinal%3A1:root",
+    "activeAttemptId": "run-attempt:run:run%3Athread%3Ath-approve2%3Aordinal%3A1:attempt:1",
+    "status": "cancelled",
+    "queuePosition": null,
+    "requestedAt": "2026-12-07T10:44:13.836Z",
+    "startedAt": "2026-12-07T10:44:13.867Z",
+    "completedAt": "2026-12-07T10:44:30.769Z",
+    "checkpointId": null,
+    "contextHandoffId": null,
+    "workspacePreparation": {
+     "type": "root"
+    }
+   }
+  ],
+  "attempts": [
+   {
+    "id": "run-attempt:run:run%3Athread%3Ath-approve2%3Aordinal%3A1:attempt:1",
+    "nativeThreadId": "e35d18d5-5b96-4584-8f06-54f8e2e3511b",
+    "runId": "run:thread:th-approve2:ordinal:1",
+    "attemptOrdinal": 1,
+    "rootNodeId": "node:run:run%3Athread%3Ath-approve2%3Aordinal%3A1:root",
+    "providerInstanceId": "claudeAgent",
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-approve2%3Aordinal%3A1",
+    "providerTurnId": null,
+    "reason": "initial",
+    "status": "cancelled",
+    "startedAt": "2026-12-07T10:44:13.867Z",
+    "completedAt": "2026-12-07T10:44:30.769Z",
+    "startedModes": {
+     "runtimeMode": "approval-required",
+     "interactionMode": "default"
+    }
+   }
+  ],
+  "nodes": [
+   {
+    "id": "node:run:run%3Athread%3Ath-approve2%3Aordinal%3A1:root",
+    "threadId": "th-approve2",
+    "runId": "run:thread:th-approve2:ordinal:1",
+    "parentNodeId": null,
+    "rootNodeId": "node:run:run%3Athread%3Ath-approve2%3Aordinal%3A1:root",
+    "kind": "root_turn",
+    "status": "cancelled",
+    "countsForRun": true,
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-approve2%3Aordinal%3A1",
+    "providerTurnId": null,
+    "nativeItemRef": null,
+    "runtimeRequestId": null,
+    "checkpointScopeId": "checkpoint-scope:thread:th-approve2:name:root",
+    "startedAt": "2026-12-07T10:44:13.867Z",
+    "completedAt": "2026-12-07T10:44:30.769Z"
+   },
+   {
+    "id": "node:provider:claudeAgent:native-item:toolu_01E7A7ZFk347r88wahcFoKAL",
+    "threadId": "th-approve2",
+    "runId": "run:thread:th-approve2:ordinal:1",
+    "parentNodeId": "node:run:run%3Athread%3Ath-approve2%3Aordinal%3A1:root",
+    "rootNodeId": "node:run:run%3Athread%3Ath-approve2%3Aordinal%3A1:root",
+    "kind": "tool_call",
+    "status": "cancelled",
+    "countsForRun": false,
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-approve2%3Aordinal%3A1",
+    "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Ath-approve2%253Aordinal%253A1%3Aattempt%3A1",
+    "nativeItemRef": {
+     "driver": "claudeAgent",
+     "nativeId": "toolu_01E7A7ZFk347r88wahcFoKAL",
+     "strength": "strong"
+    },
+    "runtimeRequestId": null,
+    "checkpointScopeId": null,
+    "startedAt": "2026-12-07T10:44:17.284Z",
+    "completedAt": "2026-12-07T10:44:30.769Z"
+   },
+   {
+    "id": "node:runtime-request:runtime-request%3Aprovider%3AclaudeAgent%3Aprovider-turn%3Aprovider-turn%253Aprovider%253AclaudeAgent%253Anative-turn%253Aturn%25253Arun-attempt%25253Arun%25253Arun%2525253Athread%2525253Ath-approve2%2525253Aordinal%2525253A1%25253Aattempt%25253A1%3Anative-request%3Atoolu_01E7A7ZFk347r88wahcFoKAL%3Aeae5b33d-9fbf-4157-be26-9b74dc3589d3",
+    "threadId": "th-approve2",
+    "runId": "run:thread:th-approve2:ordinal:1",
+    "parentNodeId": "node:provider:claudeAgent:native-item:toolu_01E7A7ZFk347r88wahcFoKAL",
+    "rootNodeId": "node:run:run%3Athread%3Ath-approve2%3Aordinal%3A1:root",
+    "kind": "approval_request",
+    "status": "cancelled",
+    "countsForRun": false,
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-approve2%3Aordinal%3A1",
+    "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Ath-approve2%253Aordinal%253A1%3Aattempt%3A1",
+    "nativeItemRef": {
+     "driver": "claudeAgent",
+     "nativeId": "toolu_01E7A7ZFk347r88wahcFoKAL",
+     "strength": "strong"
+    },
+    "runtimeRequestId": "runtime-request:provider:claudeAgent:provider-turn:provider-turn%3Aprovider%3AclaudeAgent%3Anative-turn%3Aturn%253Arun-attempt%253Arun%253Arun%25253Athread%25253Ath-approve2%25253Aordinal%25253A1%253Aattempt%253A1:native-request:toolu_01E7A7ZFk347r88wahcFoKAL:eae5b33d-9fbf-4157-be26-9b74dc3589d3",
+    "checkpointScopeId": null,
+    "startedAt": "2026-12-07T10:44:17.384Z",
+    "completedAt": "2026-12-07T10:44:30.759Z"
+   }
+  ],
+  "subagents": [],
+  "providerSessions": [
+   {
+    "id": "provider-session:provider-instance:claudeAgent:thread:th-approve2:5f37e15c-b3d6-401b-a566-5a77b2311161",
+    "driver": "claudeAgent",
+    "providerInstanceId": "claudeAgent",
+    "status": "stopped",
+    "cwd": "/private/tmp/claude-501/-Users-karthik-merge-conflicts-ticketry-main/2cdaed5b-584c-49c6-9486-7e97d283e716/scratchpad/repo",
+    "model": "claude-haiku-5-5",
+    "capabilities": {
+     "sessions": {
+      "supportsMultipleProviderThreadsPerSession": false,
+      "supportsModelSwitchInSession": true,
+      "supportsProviderSwitchingViaHandoff": true,
+      "supportsRuntimeModeSwitchInSession": false,
+      "pendingRequestsSurviveRestart": false
+     },
+     "threads": {
+      "canCreateEmptyThread": true,
+      "canReadThreadSnapshot": false,
+      "canRollbackThread": true,
+      "canForkThread": true,
+      "canForkFromTurn": true,
+      "canForkWhileSourceRunning": true,
+      "canForkFromSubagentThread": false,
+      "exposesNativeThreadId": true
+     },
+     "turns": {
+      "exposesNativeTurnId": false,
+      "emitsTurnStarted": true,
+      "emitsTurnCompleted": true,
+      "supportsInterrupt": true,
+      "supportsNativeResume": true,
+      "supportsActiveSteering": true,
+      "activeSteeringInterruptsTools": false,
+      "supportsSteeringByInterruptRestart": false,
+      "supportsQueuedMessages": true,
+      "terminalStatusQuality": "strong"
+     },
+     "streaming": {
+      "streamsAssistantText": true,
+      "streamsReasoning": true,
+      "streamsToolOutput": false,
+      "streamsPlanText": false,
+      "emitsMessageCompleted": true
+     },
+     "tools": {
+      "exposesToolItemIds": true,
+      "emitsToolStarted": true,
+      "emitsToolCompleted": true,
+      "emitsToolOutput": true,
+      "supportsMcpTools": true,
+      "supportsDynamicToolCallbacks": true,
+      "supportsBackgroundWait": true
+     },
+     "approvals": {
+      "supportsCommandApproval": true,
+      "supportsFileReadApproval": true,
+      "supportsFileChangeApproval": true,
+      "supportsApplyPatchApproval": false,
+      "approvalsHaveNativeRequestIds": true,
+      "approvalCallbacksAreLiveOnly": true,
+      "approvalsCanOriginateFromSubagents": false
+     },
+     "planning": {
+      "emitsPlanUpdated": true,
+      "emitsTodoList": true,
+      "emitsProposedPlan": true,
+      "supportsStructuredQuestions": true,
+      "planDeltasHaveItemIds": false
+     },
+     "subagents": {
+      "supportsSubagents": true,
+      "exposesSubagentThreadIds": false,
+      "emitsSubagentLifecycle": true,
+      "canWaitForSubagents": false,
+      "canCloseSubagents": false,
+      "canForkSubagentThread": false
+     },
+     "context": {
+      "acceptsSystemContext": true,
+      "acceptsDeveloperContext": true,
+      "acceptsSyntheticUserContext": true,
+      "canGenerateSummaries": true,
+      "canConsumeHandoffSummaries": true,
+      "supportsDeltaHandoff": true,
+      "supportsFullThreadHandoff": true,
+      "maxRecommendedHandoffChars": null
+     },
+     "checkpointing": {
+      "appCanCheckpointFilesystem": true,
+      "supportsNestedCheckpointScopes": true,
+      "providerCanRollbackConversation": true,
+      "providerRollbackReturnsSnapshot": true,
+      "providerCanReadConversationSnapshot": false
+     },
+     "identity": {
+      "nativeThreadIds": "strong",
+      "nativeTurnIds": "weak",
+      "nativeItemIds": "strong",
+      "nativeRequestIds": "strong"
+     },
+     "runtimePolicy": {
+      "enforcement": "native"
+     }
+    },
+    "extensionStatuses": [],
+    "createdAt": "2026-12-07T10:44:13.864Z",
+    "updatedAt": "2026-12-07T10:44:30.748Z",
+    "lastError": null
+   }
+  ],
+  "providerThreads": [
+   {
+    "id": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-approve2%3Aordinal%3A1",
+    "driver": "claudeAgent",
+    "providerInstanceId": "claudeAgent",
+    "providerSessionId": "provider-session:provider-instance:claudeAgent:thread:th-approve2:5f37e15c-b3d6-401b-a566-5a77b2311161",
+    "appThreadId": "th-approve2",
+    "ownerNodeId": null,
+    "nativeThreadRef": {
+     "driver": "claudeAgent",
+     "nativeId": "e35d18d5-5b96-4584-8f06-54f8e2e3511b",
+     "strength": "strong"
+    },
+    "nativeConversationHeadRef": null,
+    "status": "idle",
+    "firstRunOrdinal": 1,
+    "lastRunOrdinal": 1,
+    "handoffIds": [],
+    "forkedFrom": null,
+    "pendingBackgroundTasks": [],
+    "contextUsage": null,
+    "nativeMetadata": {
+     "title": "PROBE th-approve2",
+     "claudeAttachmentBudget": {
+      "bytesUsed": 103,
+      "pagesUsed": 0
+     }
+    },
+    "goal": null,
+    "createdAt": "2026-12-07T10:44:13.836Z",
+    "updatedAt": "2026-12-07T10:44:30.769Z"
+   }
+  ],
+  "providerTurns": [
+   {
+    "id": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Ath-approve2%253Aordinal%253A1%3Aattempt%3A1",
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-approve2%3Aordinal%3A1",
+    "nodeId": "node:run:run%3Athread%3Ath-approve2%3Aordinal%3A1:root",
+    "runAttemptId": "run-attempt:run:run%3Athread%3Ath-approve2%3Aordinal%3A1:attempt:1",
+    "nativeTurnRef": {
+     "driver": "claudeAgent",
+     "nativeId": "turn:run-attempt:run:run%3Athread%3Ath-approve2%3Aordinal%3A1:attempt:1",
+     "strength": "strong"
+    },
+    "ordinal": 1,
+    "status": "cancelled",
+    "startedAt": "2026-12-07T10:44:13.939Z",
+    "completedAt": "2026-12-07T10:44:30.769Z",
+    "tokenUsage": {
+     "usedTokens": 49015,
+     "maxTokens": 1000000,
+     "inputTokens": 48640,
+     "cachedInputTokens": 32507,
+     "outputTokens": 375,
+     "reasoningOutputTokens": 0,
+     "promptCacheTtlMs": 3600000,
+     "autoCompactThreshold": 223000,
+     "promptCacheExpiresAt": "2026-12-07T11:44:15.684Z",
+     "updatedAt": "2026-12-07T10:44:17.289Z"
+    },
+    "model": "claude-haiku-5-5"
+   }
+  ],
+  "runtimeRequests": [
+   {
+    "id": "runtime-request:provider:claudeAgent:provider-turn:provider-turn%3Aprovider%3AclaudeAgent%3Anative-turn%3Aturn%253Arun-attempt%253Arun%253Arun%25253Athread%25253Ath-approve2%25253Aordinal%25253A1%253Aattempt%253A1:native-request:toolu_01E7A7ZFk347r88wahcFoKAL:eae5b33d-9fbf-4157-be26-9b74dc3589d3",
+    "nodeId": "node:runtime-request:runtime-request%3Aprovider%3AclaudeAgent%3Aprovider-turn%3Aprovider-turn%253Aprovider%253AclaudeAgent%253Anative-turn%253Aturn%25253Arun-attempt%25253Arun%25253Arun%2525253Athread%2525253Ath-approve2%2525253Aordinal%2525253A1%25253Aattempt%25253A1%3Anative-request%3Atoolu_01E7A7ZFk347r88wahcFoKAL%3Aeae5b33d-9fbf-4157-be26-9b74dc3589d3",
+    "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Ath-approve2%253Aordinal%253A1%3Aattempt%3A1",
+    "nativeRequestRef": {
+     "driver": "claudeAgent",
+     "nativeId": "toolu_01E7A7ZFk347r88wahcFoKAL",
+     "strength": "strong"
+    },
+    "kind": "file-change",
+    "status": "cancelled",
+    "responseCapability": {
+     "type": "not_resumable",
+     "reason": "Provider session was closed before this runtime request was resolved."
+    },
+    "createdAt": "2026-12-07T10:44:17.384Z",
+    "resolvedAt": "2026-12-07T10:44:30.759Z"
+   }
+  ],
+  "messages": [
+   {
+    "createdBy": "user",
+    "creationSource": "web",
+    "id": "msg-th-approve2",
+    "threadId": "th-approve2",
+    "runId": "run:thread:th-approve2:ordinal:1",
+    "nodeId": "node:run:run%3Athread%3Ath-approve2%3Aordinal%3A1:root",
+    "role": "user",
+    "text": "Use your Write tool to create the file probe-approval.txt containing the word hello. Then reply DONE.",
+    "attachments": [],
+    "streaming": false,
+    "createdAt": "2026-12-07T10:44:13.836Z",
+    "updatedAt": "2026-12-07T10:44:13.836Z"
+   }
+  ],
+  "plans": [],
+  "turnItems": [
+   {
+    "id": "turn-item:message:msg-th-approve2",
+    "threadId": "th-approve2",
+    "runId": "run:thread:th-approve2:ordinal:1",
+    "nodeId": "node:run:run%3Athread%3Ath-approve2%3Aordinal%3A1:root",
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-approve2%3Aordinal%3A1",
+    "providerTurnId": null,
+    "nativeItemRef": null,
+    "parentItemId": null,
+    "ordinal": 1000001,
+    "status": "completed",
+    "title": null,
+    "startedAt": "2026-12-07T10:44:13.836Z",
+    "completedAt": "2026-12-07T10:44:13.836Z",
+    "updatedAt": "2026-12-07T10:44:13.836Z",
+    "createdBy": "user",
+    "creationSource": "web",
+    "type": "user_message",
+    "messageId": "msg-th-approve2",
+    "inputIntent": "turn_start",
+    "text": "Use your Write tool to create the file probe-approval.txt containing the word hello. Then reply DONE.",
+    "attachments": []
+   },
+   {
+    "id": "turn-item:provider:claudeAgent:native-item:workspace-preparation%3Arun%3Athread%3Ath-approve2%3Aordinal%3A1",
+    "threadId": "th-approve2",
+    "runId": "run:thread:th-approve2:ordinal:1",
+    "nodeId": "node:run:run%3Athread%3Ath-approve2%3Aordinal%3A1:root",
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-approve2%3Aordinal%3A1",
+    "providerTurnId": null,
+    "nativeItemRef": null,
+    "parentItemId": null,
+    "ordinal": 1000002,
+    "status": "completed",
+    "title": "Workspace ready",
+    "startedAt": "2026-12-07T10:44:13.836Z",
+    "completedAt": "2026-12-07T10:44:13.855Z",
+    "updatedAt": "2026-12-07T10:44:13.855Z",
+    "type": "command_execution",
+    "input": "Preparing workspace",
+    "outputOmitted": true,
+    "exitCode": 0
+   },
+   {
+    "id": "turn-item:provider:claudeAgent:native-item:msg_011ChnECusWPKd584nhdk16w%3Athinking%3A0",
+    "threadId": "th-approve2",
+    "runId": "run:thread:th-approve2:ordinal:1",
+    "nodeId": "node:run:run%3Athread%3Ath-approve2%3Aordinal%3A1:root",
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-approve2%3Aordinal%3A1",
+    "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Ath-approve2%253Aordinal%253A1%3Aattempt%3A1",
+    "nativeItemRef": {
+     "driver": "claudeAgent",
+     "nativeId": "msg_011ChnECusWPKd584nhdk16w:thinking:0",
+     "strength": "strong"
+    },
+    "parentItemId": null,
+    "ordinal": 1000003,
+    "status": "completed",
+    "title": "Thinking",
+    "startedAt": "2026-12-07T10:44:15.684Z",
+    "completedAt": "2026-12-07T10:44:17.280Z",
+    "updatedAt": "2026-12-07T10:44:17.280Z",
+    "type": "reasoning",
+    "text": "I need to write probe-approval.txt containing \"hello\" with the Write tool, and it has to go at an absolute path, so I'll place it in the working directory under /private/tmp/claude-501/-Users-karthik-merge-conflicts-ticketry-main/.\n\nI'm settling on the full absolute path for probe-approval.txt, which sits in the scratchpad repo directory. I'll go with that and write the file.\n\n",
+    "streaming": false
+   },
+   {
+    "id": "turn-item:provider:claudeAgent:native-item:toolu_01E7A7ZFk347r88wahcFoKAL",
+    "threadId": "th-approve2",
+    "runId": "run:thread:th-approve2:ordinal:1",
+    "nodeId": "node:provider:claudeAgent:native-item:toolu_01E7A7ZFk347r88wahcFoKAL",
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-approve2%3Aordinal%3A1",
+    "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Ath-approve2%253Aordinal%253A1%3Aattempt%3A1",
+    "nativeItemRef": {
+     "driver": "claudeAgent",
+     "nativeId": "toolu_01E7A7ZFk347r88wahcFoKAL",
+     "strength": "strong"
+    },
+    "parentItemId": null,
+    "ordinal": 1000004,
+    "status": "cancelled",
+    "title": null,
+    "startedAt": "2026-12-07T10:44:17.284Z",
+    "completedAt": "2026-12-07T10:44:30.769Z",
+    "updatedAt": "2026-12-07T10:44:30.769Z",
+    "type": "file_change",
+    "fileName": "/private/tmp/claude-501/-Users-karthik-merge-conflicts-ticketry-main/2cdaed5b-584c-49c6-9486-7e97d283e716/scratchpad/repo/probe-approval.txt"
+   },
+   {
+    "id": "turn-item:runtime-request:runtime-request%3Aprovider%3AclaudeAgent%3Aprovider-turn%3Aprovider-turn%253Aprovider%253AclaudeAgent%253Anative-turn%253Aturn%25253Arun-attempt%25253Arun%25253Arun%2525253Athread%2525253Ath-approve2%2525253Aordinal%2525253A1%25253Aattempt%25253A1%3Anative-request%3Atoolu_01E7A7ZFk347r88wahcFoKAL%3Aeae5b33d-9fbf-4157-be26-9b74dc3589d3",
+    "threadId": "th-approve2",
+    "runId": "run:thread:th-approve2:ordinal:1",
+    "nodeId": "node:runtime-request:runtime-request%3Aprovider%3AclaudeAgent%3Aprovider-turn%3Aprovider-turn%253Aprovider%253AclaudeAgent%253Anative-turn%253Aturn%25253Arun-attempt%25253Arun%25253Arun%2525253Athread%2525253Ath-approve2%2525253Aordinal%2525253A1%25253Aattempt%25253A1%3Anative-request%3Atoolu_01E7A7ZFk347r88wahcFoKAL%3Aeae5b33d-9fbf-4157-be26-9b74dc3589d3",
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-approve2%3Aordinal%3A1",
+    "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Ath-approve2%253Aordinal%253A1%3Aattempt%3A1",
+    "nativeItemRef": {
+     "driver": "claudeAgent",
+     "nativeId": "toolu_01E7A7ZFk347r88wahcFoKAL",
+     "strength": "strong"
+    },
+    "parentItemId": null,
+    "ordinal": 1000005,
+    "status": "cancelled",
+    "title": null,
+    "startedAt": "2026-12-07T10:44:17.384Z",
+    "completedAt": "2026-12-07T10:44:30.759Z",
+    "updatedAt": "2026-12-07T10:44:30.759Z",
+    "type": "approval_request",
+    "requestId": "runtime-request:provider:claudeAgent:provider-turn:provider-turn%3Aprovider%3AclaudeAgent%3Anative-turn%3Aturn%253Arun-attempt%253Arun%253Arun%25253Athread%25253Ath-approve2%25253Aordinal%25253A1%253Aattempt%253A1:native-request:toolu_01E7A7ZFk347r88wahcFoKAL:eae5b33d-9fbf-4157-be26-9b74dc3589d3",
+    "requestKind": "file-change",
+    "prompt": "probe-approval.txt"
+   },
+   {
+    "id": "turn-item:run:run%3Athread%3Ath-approve2%3Aordinal%3A1:signal:server-recovery",
+    "threadId": "th-approve2",
+    "runId": "run:thread:th-approve2:ordinal:1",
+    "nodeId": "node:run:run%3Athread%3Ath-approve2%3Aordinal%3A1:root",
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-approve2%3Aordinal%3A1",
+    "providerTurnId": null,
+    "nativeItemRef": null,
+    "parentItemId": null,
+    "ordinal": 1000006,
+    "status": "completed",
+    "title": "Server shut down",
+    "startedAt": "2026-12-07T10:44:30.769Z",
+    "completedAt": "2026-12-07T10:44:30.769Z",
+    "updatedAt": "2026-12-07T10:44:30.769Z",
+    "type": "system_notice",
+    "message": "Cancelled because the server shut down before the provider work completed."
+   }
+  ],
+  "checkpointScopes": [
+   {
+    "id": "checkpoint-scope:thread:th-approve2:name:root",
+    "threadId": "th-approve2",
+    "runId": "run:thread:th-approve2:ordinal:1",
+    "nodeId": "node:run:run%3Athread%3Ath-approve2%3Aordinal%3A1:root",
+    "parentScopeId": null,
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-approve2%3Aordinal%3A1",
+    "kind": "root_run",
+    "ordinalWithinParent": 0,
+    "advancesAppRunCount": true,
+    "cwd": "/private/tmp/claude-501/-Users-karthik-merge-conflicts-ticketry-main/2cdaed5b-584c-49c6-9486-7e97d283e716/scratchpad/repo",
+    "createdAt": "2026-12-07T10:44:13.855Z"
+   }
+  ],
+  "checkpoints": [],
+  "contextHandoffs": [],
+  "contextTransfers": [],
+  "visibleTurnItems": [
+   {
+    "position": 0,
+    "visibility": "local",
+    "sourceThreadId": "th-approve2",
+    "sourceItemId": "turn-item:message:msg-th-approve2",
+    "item": {
+     "id": "turn-item:message:msg-th-approve2",
+     "threadId": "th-approve2",
+     "runId": "run:thread:th-approve2:ordinal:1",
+     "nodeId": "node:run:run%3Athread%3Ath-approve2%3Aordinal%3A1:root",
+     "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-approve2%3Aordinal%3A1",
+     "providerTurnId": null,
+     "nativeItemRef": null,
+     "parentItemId": null,
+     "ordinal": 1000001,
+     "status": "completed",
+     "title": null,
+     "startedAt": "2026-12-07T10:44:13.836Z",
+     "completedAt": "2026-12-07T10:44:13.836Z",
+     "updatedAt": "2026-12-07T10:44:13.836Z",
+     "createdBy": "user",
+     "creationSource": "web",
+     "type": "user_message",
+     "messageId": "msg-th-approve2",
+     "inputIntent": "turn_start",
+     "text": "Use your Write tool to create the file probe-approval.txt containing the word hello. Then reply DONE.",
+     "attachments": []
+    }
+   },
+   {
+    "position": 1,
+    "visibility": "local",
+    "sourceThreadId": "th-approve2",
+    "sourceItemId": "turn-item:provider:claudeAgent:native-item:workspace-preparation%3Arun%3Athread%3Ath-approve2%3Aordinal%3A1",
+    "item": {
+     "id": "turn-item:provider:claudeAgent:native-item:workspace-preparation%3Arun%3Athread%3Ath-approve2%3Aordinal%3A1",
+     "threadId": "th-approve2",
+     "runId": "run:thread:th-approve2:ordinal:1",
+     "nodeId": "node:run:run%3Athread%3Ath-approve2%3Aordinal%3A1:root",
+     "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-approve2%3Aordinal%3A1",
+     "providerTurnId": null,
+     "nativeItemRef": null,
+     "parentItemId": null,
+     "ordinal": 1000002,
+     "status": "completed",
+     "title": "Workspace ready",
+     "startedAt": "2026-12-07T10:44:13.836Z",
+     "completedAt": "2026-12-07T10:44:13.855Z",
+     "updatedAt": "2026-12-07T10:44:13.855Z",
+     "type": "command_execution",
+     "input": "Preparing workspace",
+     "outputOmitted": true,
+     "exitCode": 0
+    }
+   },
+   {
+    "position": 2,
+    "visibility": "local",
+    "sourceThreadId": "th-approve2",
+    "sourceItemId": "turn-item:provider:claudeAgent:native-item:msg_011ChnECusWPKd584nhdk16w%3Athinking%3A0",
+    "item": {
+     "id": "turn-item:provider:claudeAgent:native-item:msg_011ChnECusWPKd584nhdk16w%3Athinking%3A0",
+     "threadId": "th-approve2",
+     "runId": "run:thread:th-approve2:ordinal:1",
+     "nodeId": "node:run:run%3Athread%3Ath-approve2%3Aordinal%3A1:root",
+     "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-approve2%3Aordinal%3A1",
+     "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Ath-approve2%253Aordinal%253A1%3Aattempt%3A1",
+     "nativeItemRef": {
+      "driver": "claudeAgent",
+      "nativeId": "msg_011ChnECusWPKd584nhdk16w:thinking:0",
+      "strength": "strong"
+     },
+     "parentItemId": null,
+     "ordinal": 1000003,
+     "status": "completed",
+     "title": "Thinking",
+     "startedAt": "2026-12-07T10:44:15.684Z",
+     "completedAt": "2026-12-07T10:44:17.280Z",
+     "updatedAt": "2026-12-07T10:44:17.280Z",
+     "type": "reasoning",
+     "text": "I need to write probe-approval.txt containing \"hello\" with the Write tool, and it has to go at an absolute path, so I'll place it in the working directory under /private/tmp/claude-501/-Users-karthik-merge-conflicts-ticketry-main/.\n\nI'm settling on the full absolute path for probe-approval.txt, which sits in the scratchpad repo directory. I'll go with that and write the file.\n\n",
+     "streaming": false
+    }
+   },
+   {
+    "position": 3,
+    "visibility": "local",
+    "sourceThreadId": "th-approve2",
+    "sourceItemId": "turn-item:provider:claudeAgent:native-item:toolu_01E7A7ZFk347r88wahcFoKAL",
+    "item": {
+     "id": "turn-item:provider:claudeAgent:native-item:toolu_01E7A7ZFk347r88wahcFoKAL",
+     "threadId": "th-approve2",
+     "runId": "run:thread:th-approve2:ordinal:1",
+     "nodeId": "node:provider:claudeAgent:native-item:toolu_01E7A7ZFk347r88wahcFoKAL",
+     "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-approve2%3Aordinal%3A1",
+     "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Ath-approve2%253Aordinal%253A1%3Aattempt%3A1",
+     "nativeItemRef": {
+      "driver": "claudeAgent",
+      "nativeId": "toolu_01E7A7ZFk347r88wahcFoKAL",
+      "strength": "strong"
+     },
+     "parentItemId": null,
+     "ordinal": 1000004,
+     "status": "cancelled",
+     "title": null,
+     "startedAt": "2026-12-07T10:44:17.284Z",
+     "completedAt": "2026-12-07T10:44:30.769Z",
+     "updatedAt": "2026-12-07T10:44:30.769Z",
+     "type": "file_change",
+     "fileName": "/private/tmp/claude-501/-Users-karthik-merge-conflicts-ticketry-main/2cdaed5b-584c-49c6-9486-7e97d283e716/scratchpad/repo/probe-approval.txt"
+    }
+   },
+   {
+    "position": 4,
+    "visibility": "local",
+    "sourceThreadId": "th-approve2",
+    "sourceItemId": "turn-item:runtime-request:runtime-request%3Aprovider%3AclaudeAgent%3Aprovider-turn%3Aprovider-turn%253Aprovider%253AclaudeAgent%253Anative-turn%253Aturn%25253Arun-attempt%25253Arun%25253Arun%2525253Athread%2525253Ath-approve2%2525253Aordinal%2525253A1%25253Aattempt%25253A1%3Anative-request%3Atoolu_01E7A7ZFk347r88wahcFoKAL%3Aeae5b33d-9fbf-4157-be26-9b74dc3589d3",
+    "item": {
+     "id": "turn-item:runtime-request:runtime-request%3Aprovider%3AclaudeAgent%3Aprovider-turn%3Aprovider-turn%253Aprovider%253AclaudeAgent%253Anative-turn%253Aturn%25253Arun-attempt%25253Arun%25253Arun%2525253Athread%2525253Ath-approve2%2525253Aordinal%2525253A1%25253Aattempt%25253A1%3Anative-request%3Atoolu_01E7A7ZFk347r88wahcFoKAL%3Aeae5b33d-9fbf-4157-be26-9b74dc3589d3",
+     "threadId": "th-approve2",
+     "runId": "run:thread:th-approve2:ordinal:1",
+     "nodeId": "node:runtime-request:runtime-request%3Aprovider%3AclaudeAgent%3Aprovider-turn%3Aprovider-turn%253Aprovider%253AclaudeAgent%253Anative-turn%253Aturn%25253Arun-attempt%25253Arun%25253Arun%2525253Athread%2525253Ath-approve2%2525253Aordinal%2525253A1%25253Aattempt%25253A1%3Anative-request%3Atoolu_01E7A7ZFk347r88wahcFoKAL%3Aeae5b33d-9fbf-4157-be26-9b74dc3589d3",
+     "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-approve2%3Aordinal%3A1",
+     "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Ath-approve2%253Aordinal%253A1%3Aattempt%3A1",
+     "nativeItemRef": {
+      "driver": "claudeAgent",
+      "nativeId": "toolu_01E7A7ZFk347r88wahcFoKAL",
+      "strength": "strong"
+     },
+     "parentItemId": null,
+     "ordinal": 1000005,
+     "status": "cancelled",
+     "title": null,
+     "startedAt": "2026-12-07T10:44:17.384Z",
+     "completedAt": "2026-12-07T10:44:30.759Z",
+     "updatedAt": "2026-12-07T10:44:30.759Z",
+     "type": "approval_request",
+     "requestId": "runtime-request:provider:claudeAgent:provider-turn:provider-turn%3Aprovider%3AclaudeAgent%3Anative-turn%3Aturn%253Arun-attempt%253Arun%253Arun%25253Athread%25253Ath-approve2%25253Aordinal%25253A1%253Aattempt%253A1:native-request:toolu_01E7A7ZFk347r88wahcFoKAL:eae5b33d-9fbf-4157-be26-9b74dc3589d3",
+     "requestKind": "file-change",
+     "prompt": "probe-approval.txt"
+    }
+   },
+   {
+    "position": 5,
+    "visibility": "local",
+    "sourceThreadId": "th-approve2",
+    "sourceItemId": "turn-item:run:run%3Athread%3Ath-approve2%3Aordinal%3A1:signal:server-recovery",
+    "item": {
+     "id": "turn-item:run:run%3Athread%3Ath-approve2%3Aordinal%3A1:signal:server-recovery",
+     "threadId": "th-approve2",
+     "runId": "run:thread:th-approve2:ordinal:1",
+     "nodeId": "node:run:run%3Athread%3Ath-approve2%3Aordinal%3A1:root",
+     "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-approve2%3Aordinal%3A1",
+     "providerTurnId": null,
+     "nativeItemRef": null,
+     "parentItemId": null,
+     "ordinal": 1000006,
+     "status": "completed",
+     "title": "Server shut down",
+     "startedAt": "2026-12-07T10:44:30.769Z",
+     "completedAt": "2026-12-07T10:44:30.769Z",
+     "updatedAt": "2026-12-07T10:44:30.769Z",
+     "type": "system_notice",
+     "message": "Cancelled because the server shut down before the provider work completed."
+    }
+   }
+  ],
+  "updatedAt": "2026-12-07T10:44:30.769Z"
+ }
+}

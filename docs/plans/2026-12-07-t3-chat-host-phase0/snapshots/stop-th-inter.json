@@ -1,0 +1,1144 @@
+{
+ "snapshotSequence": 467,
+ "projection": {
+  "thread": {
+   "createdBy": "user",
+   "creationSource": "web",
+   "id": "th-interrupt",
+   "projectId": "a39be8fd-2e3b-46d7-b462-258a348407f5",
+   "title": "PROBE th-interrupt",
+   "providerInstanceId": "claudeAgent",
+   "modelSelection": {
+    "instanceId": "claudeAgent",
+    "model": "claude-haiku-5-5"
+   },
+   "runtimeMode": "full-access",
+   "interactionMode": "default",
+   "branch": "main",
+   "worktreePath": null,
+   "pullRequests": [],
+   "activeProviderThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-interrupt%3Aordinal%3A1",
+   "lineage": {
+    "parentThreadId": null,
+    "relationshipToParent": null,
+    "rootThreadId": "th-interrupt"
+   },
+   "forkedFrom": null,
+   "createdAt": "2026-12-07T10:45:01.058Z",
+   "updatedAt": "2026-12-07T10:45:13.792Z",
+   "archivedAt": null,
+   "settledOverride": null,
+   "settledAt": null,
+   "snoozedUntil": null,
+   "snoozedAt": null,
+   "lastVisitedAt": "2026-12-07T10:45:01.059Z",
+   "deletedAt": null
+  },
+  "runs": [
+   {
+    "id": "run:thread:th-interrupt:ordinal:1",
+    "threadId": "th-interrupt",
+    "ordinal": 1,
+    "providerInstanceId": "claudeAgent",
+    "modelSelection": {
+     "instanceId": "claudeAgent",
+     "model": "claude-haiku-5-5"
+    },
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-interrupt%3Aordinal%3A1",
+    "userMessageId": "msg-th-interrupt",
+    "rootNodeId": "node:run:run%3Athread%3Ath-interrupt%3Aordinal%3A1:root",
+    "activeAttemptId": "run-attempt:run:run%3Athread%3Ath-interrupt%3Aordinal%3A1:attempt:1",
+    "status": "completed",
+    "queuePosition": null,
+    "requestedAt": "2026-12-07T10:45:01.072Z",
+    "startedAt": "2026-12-07T10:45:01.141Z",
+    "completedAt": "2026-12-07T10:45:11.292Z",
+    "checkpointId": "checkpoint:scope:checkpoint-scope%3Athread%3Ath-interrupt%3Aname%3Aroot:name:1",
+    "contextHandoffId": null,
+    "workspacePreparation": {
+     "type": "root"
+    }
+   }
+  ],
+  "attempts": [
+   {
+    "id": "run-attempt:run:run%3Athread%3Ath-interrupt%3Aordinal%3A1:attempt:1",
+    "nativeThreadId": "78fad659-17a1-4858-95d0-d1f3533db9e2",
+    "runId": "run:thread:th-interrupt:ordinal:1",
+    "attemptOrdinal": 1,
+    "rootNodeId": "node:run:run%3Athread%3Ath-interrupt%3Aordinal%3A1:root",
+    "providerInstanceId": "claudeAgent",
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-interrupt%3Aordinal%3A1",
+    "providerTurnId": null,
+    "reason": "initial",
+    "status": "completed",
+    "startedAt": "2026-12-07T10:45:01.141Z",
+    "completedAt": "2026-12-07T10:45:11.292Z",
+    "startedModes": {
+     "runtimeMode": "full-access",
+     "interactionMode": "default"
+    }
+   }
+  ],
+  "nodes": [
+   {
+    "id": "node:run:run%3Athread%3Ath-interrupt%3Aordinal%3A1:root",
+    "threadId": "th-interrupt",
+    "runId": "run:thread:th-interrupt:ordinal:1",
+    "parentNodeId": null,
+    "rootNodeId": "node:run:run%3Athread%3Ath-interrupt%3Aordinal%3A1:root",
+    "kind": "root_turn",
+    "status": "completed",
+    "countsForRun": true,
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-interrupt%3Aordinal%3A1",
+    "providerTurnId": null,
+    "nativeItemRef": null,
+    "runtimeRequestId": null,
+    "checkpointScopeId": "checkpoint-scope:thread:th-interrupt:name:root",
+    "startedAt": "2026-12-07T10:45:01.141Z",
+    "completedAt": "2026-12-07T10:45:11.292Z"
+   },
+   {
+    "id": "node:provider:claudeAgent:native-item:toolu_016PoXwezaxWbdQc1vttJahy",
+    "threadId": "th-interrupt",
+    "runId": "run:thread:th-interrupt:ordinal:1",
+    "parentNodeId": "node:run:run%3Athread%3Ath-interrupt%3Aordinal%3A1:root",
+    "rootNodeId": "node:run:run%3Athread%3Ath-interrupt%3Aordinal%3A1:root",
+    "kind": "tool_call",
+    "status": "failed",
+    "countsForRun": false,
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-interrupt%3Aordinal%3A1",
+    "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Ath-interrupt%253Aordinal%253A1%3Aattempt%3A1",
+    "nativeItemRef": {
+     "driver": "claudeAgent",
+     "nativeId": "toolu_016PoXwezaxWbdQc1vttJahy",
+     "strength": "strong"
+    },
+    "runtimeRequestId": null,
+    "checkpointScopeId": null,
+    "startedAt": "2026-12-07T10:45:03.454Z",
+    "completedAt": "2026-12-07T10:45:03.457Z"
+   },
+   {
+    "id": "node:provider:claudeAgent:native-item:msg_011ChnEGVQDHMycgrdi2FEhE%3Atext%3A0",
+    "threadId": "th-interrupt",
+    "runId": "run:thread:th-interrupt:ordinal:1",
+    "parentNodeId": "node:run:run%3Athread%3Ath-interrupt%3Aordinal%3A1:root",
+    "rootNodeId": "node:run:run%3Athread%3Ath-interrupt%3Aordinal%3A1:root",
+    "kind": "assistant_message",
+    "status": "completed",
+    "countsForRun": false,
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-interrupt%3Aordinal%3A1",
+    "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Ath-interrupt%253Aordinal%253A1%3Aattempt%3A1",
+    "nativeItemRef": {
+     "driver": "claudeAgent",
+     "nativeId": "msg_011ChnEGVQDHMycgrdi2FEhE:text:0",
+     "strength": "strong"
+    },
+    "runtimeRequestId": null,
+    "checkpointScopeId": null,
+    "startedAt": "2026-12-07T10:45:06.202Z",
+    "completedAt": "2026-12-07T10:45:06.206Z"
+   },
+   {
+    "id": "node:provider:claudeAgent:native-item:toolu_01NT2rQTQfn6ViF32P9zvgyS",
+    "threadId": "th-interrupt",
+    "runId": "run:thread:th-interrupt:ordinal:1",
+    "parentNodeId": "node:run:run%3Athread%3Ath-interrupt%3Aordinal%3A1:root",
+    "rootNodeId": "node:run:run%3Athread%3Ath-interrupt%3Aordinal%3A1:root",
+    "kind": "tool_call",
+    "status": "completed",
+    "countsForRun": false,
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-interrupt%3Aordinal%3A1",
+    "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Ath-interrupt%253Aordinal%253A1%3Aattempt%3A1",
+    "nativeItemRef": {
+     "driver": "claudeAgent",
+     "nativeId": "toolu_01NT2rQTQfn6ViF32P9zvgyS",
+     "strength": "strong"
+    },
+    "runtimeRequestId": null,
+    "checkpointScopeId": null,
+    "startedAt": "2026-12-07T10:45:06.208Z",
+    "completedAt": "2026-12-07T10:45:06.334Z"
+   },
+   {
+    "id": "node:provider:claudeAgent:native-item:toolu_01H15i1KrXMWmYDQPbj2CKGX",
+    "threadId": "th-interrupt",
+    "runId": "run:thread:th-interrupt:ordinal:1",
+    "parentNodeId": "node:run:run%3Athread%3Ath-interrupt%3Aordinal%3A1:root",
+    "rootNodeId": "node:run:run%3Athread%3Ath-interrupt%3Aordinal%3A1:root",
+    "kind": "tool_call",
+    "status": "completed",
+    "countsForRun": false,
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-interrupt%3Aordinal%3A1",
+    "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Ath-interrupt%253Aordinal%253A1%3Aattempt%3A1",
+    "nativeItemRef": {
+     "driver": "claudeAgent",
+     "nativeId": "toolu_01H15i1KrXMWmYDQPbj2CKGX",
+     "strength": "strong"
+    },
+    "runtimeRequestId": null,
+    "checkpointScopeId": null,
+    "startedAt": "2026-12-07T10:45:07.200Z",
+    "completedAt": "2026-12-07T10:45:07.241Z"
+   },
+   {
+    "id": "node:provider:claudeAgent:native-item:toolu_01J74wLcX8QHububbb5f4zEF",
+    "threadId": "th-interrupt",
+    "runId": "run:thread:th-interrupt:ordinal:1",
+    "parentNodeId": "node:run:run%3Athread%3Ath-interrupt%3Aordinal%3A1:root",
+    "rootNodeId": "node:run:run%3Athread%3Ath-interrupt%3Aordinal%3A1:root",
+    "kind": "tool_call",
+    "status": "completed",
+    "countsForRun": false,
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-interrupt%3Aordinal%3A1",
+    "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Ath-interrupt%253Aordinal%253A1%3Aattempt%3A1",
+    "nativeItemRef": {
+     "driver": "claudeAgent",
+     "nativeId": "toolu_01J74wLcX8QHububbb5f4zEF",
+     "strength": "strong"
+    },
+    "runtimeRequestId": null,
+    "checkpointScopeId": null,
+    "startedAt": "2026-12-07T10:45:08.665Z",
+    "completedAt": "2026-12-07T10:45:08.686Z"
+   },
+   {
+    "id": "node:provider:claudeAgent:native-item:msg_011ChnEGsiPsowonDbAojyYL%3Atext%3A0",
+    "threadId": "th-interrupt",
+    "runId": "run:thread:th-interrupt:ordinal:1",
+    "parentNodeId": "node:run:run%3Athread%3Ath-interrupt%3Aordinal%3A1:root",
+    "rootNodeId": "node:run:run%3Athread%3Ath-interrupt%3Aordinal%3A1:root",
+    "kind": "assistant_message",
+    "status": "completed",
+    "countsForRun": false,
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-interrupt%3Aordinal%3A1",
+    "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Ath-interrupt%253Aordinal%253A1%3Aattempt%3A1",
+    "nativeItemRef": {
+     "driver": "claudeAgent",
+     "nativeId": "msg_011ChnEGsiPsowonDbAojyYL:text:0",
+     "strength": "strong"
+    },
+    "runtimeRequestId": null,
+    "checkpointScopeId": null,
+    "startedAt": "2026-12-07T10:45:11.267Z",
+    "completedAt": "2026-12-07T10:45:11.269Z"
+   }
+  ],
+  "subagents": [],
+  "providerSessions": [
+   {
+    "id": "provider-session:provider-instance:claudeAgent:thread:th-interrupt:fc825e15-bd54-4807-b983-e0218aead556",
+    "driver": "claudeAgent",
+    "providerInstanceId": "claudeAgent",
+    "status": "ready",
+    "cwd": "/private/tmp/claude-501/-Users-karthik-merge-conflicts-ticketry-main/2cdaed5b-584c-49c6-9486-7e97d283e716/scratchpad/repo",
+    "model": "claude-haiku-5-5",
+    "capabilities": {
+     "sessions": {
+      "supportsMultipleProviderThreadsPerSession": false,
+      "supportsModelSwitchInSession": true,
+      "supportsProviderSwitchingViaHandoff": true,
+      "supportsRuntimeModeSwitchInSession": false,
+      "pendingRequestsSurviveRestart": false
+     },
+     "threads": {
+      "canCreateEmptyThread": true,
+      "canReadThreadSnapshot": false,
+      "canRollbackThread": true,
+      "canForkThread": true,
+      "canForkFromTurn": true,
+      "canForkWhileSourceRunning": true,
+      "canForkFromSubagentThread": false,
+      "exposesNativeThreadId": true
+     },
+     "turns": {
+      "exposesNativeTurnId": false,
+      "emitsTurnStarted": true,
+      "emitsTurnCompleted": true,
+      "supportsInterrupt": true,
+      "supportsNativeResume": true,
+      "supportsActiveSteering": true,
+      "activeSteeringInterruptsTools": false,
+      "supportsSteeringByInterruptRestart": false,
+      "supportsQueuedMessages": true,
+      "terminalStatusQuality": "strong"
+     },
+     "streaming": {
+      "streamsAssistantText": true,
+      "streamsReasoning": true,
+      "streamsToolOutput": false,
+      "streamsPlanText": false,
+      "emitsMessageCompleted": true
+     },
+     "tools": {
+      "exposesToolItemIds": true,
+      "emitsToolStarted": true,
+      "emitsToolCompleted": true,
+      "emitsToolOutput": true,
+      "supportsMcpTools": true,
+      "supportsDynamicToolCallbacks": true,
+      "supportsBackgroundWait": true
+     },
+     "approvals": {
+      "supportsCommandApproval": true,
+      "supportsFileReadApproval": true,
+      "supportsFileChangeApproval": true,
+      "supportsApplyPatchApproval": false,
+      "approvalsHaveNativeRequestIds": true,
+      "approvalCallbacksAreLiveOnly": true,
+      "approvalsCanOriginateFromSubagents": false
+     },
+     "planning": {
+      "emitsPlanUpdated": true,
+      "emitsTodoList": true,
+      "emitsProposedPlan": true,
+      "supportsStructuredQuestions": true,
+      "planDeltasHaveItemIds": false
+     },
+     "subagents": {
+      "supportsSubagents": true,
+      "exposesSubagentThreadIds": false,
+      "emitsSubagentLifecycle": true,
+      "canWaitForSubagents": false,
+      "canCloseSubagents": false,
+      "canForkSubagentThread": false
+     },
+     "context": {
+      "acceptsSystemContext": true,
+      "acceptsDeveloperContext": true,
+      "acceptsSyntheticUserContext": true,
+      "canGenerateSummaries": true,
+      "canConsumeHandoffSummaries": true,
+      "supportsDeltaHandoff": true,
+      "supportsFullThreadHandoff": true,
+      "maxRecommendedHandoffChars": null
+     },
+     "checkpointing": {
+      "appCanCheckpointFilesystem": true,
+      "supportsNestedCheckpointScopes": true,
+      "providerCanRollbackConversation": true,
+      "providerRollbackReturnsSnapshot": true,
+      "providerCanReadConversationSnapshot": false
+     },
+     "identity": {
+      "nativeThreadIds": "strong",
+      "nativeTurnIds": "weak",
+      "nativeItemIds": "strong",
+      "nativeRequestIds": "strong"
+     },
+     "runtimePolicy": {
+      "enforcement": "native"
+     }
+    },
+    "extensionStatuses": [],
+    "startupPhase": "launch",
+    "createdAt": "2026-12-07T10:45:01.134Z",
+    "updatedAt": "2026-12-07T10:45:13.761Z",
+    "lastError": null
+   }
+  ],
+  "providerThreads": [
+   {
+    "id": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-interrupt%3Aordinal%3A1",
+    "driver": "claudeAgent",
+    "providerInstanceId": "claudeAgent",
+    "providerSessionId": "provider-session:provider-instance:claudeAgent:thread:th-interrupt:fc825e15-bd54-4807-b983-e0218aead556",
+    "appThreadId": "th-interrupt",
+    "ownerNodeId": null,
+    "nativeThreadRef": {
+     "driver": "claudeAgent",
+     "nativeId": "78fad659-17a1-4858-95d0-d1f3533db9e2",
+     "strength": "strong"
+    },
+    "nativeConversationHeadRef": null,
+    "status": "idle",
+    "firstRunOrdinal": 1,
+    "lastRunOrdinal": 1,
+    "handoffIds": [],
+    "forkedFrom": null,
+    "pendingBackgroundTasks": [],
+    "contextUsage": null,
+    "nativeMetadata": {
+     "title": "PROBE th-interrupt",
+     "claudeAttachmentBudget": {
+      "bytesUsed": 88,
+      "pagesUsed": 0
+     }
+    },
+    "goal": null,
+    "createdAt": "2026-12-07T10:45:01.072Z",
+    "updatedAt": "2026-12-07T10:45:13.792Z"
+   }
+  ],
+  "providerTurns": [
+   {
+    "id": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Ath-interrupt%253Aordinal%253A1%3Aattempt%3A1",
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-interrupt%3Aordinal%3A1",
+    "nodeId": "node:run:run%3Athread%3Ath-interrupt%3Aordinal%3A1:root",
+    "runAttemptId": "run-attempt:run:run%3Athread%3Ath-interrupt%3Aordinal%3A1:attempt:1",
+    "nativeTurnRef": {
+     "driver": "claudeAgent",
+     "nativeId": "00900f4d-4056-48c0-b8b4-b2bc4b193d41",
+     "strength": "weak"
+    },
+    "ordinal": 1,
+    "status": "completed",
+    "startedAt": "2026-12-07T10:45:01.229Z",
+    "completedAt": "2026-12-07T10:45:11.288Z",
+    "tokenUsage": {
+     "usedTokens": 54772,
+     "maxTokens": 1000000,
+     "inputTokens": 54477,
+     "cachedInputTokens": 54249,
+     "outputTokens": 295,
+     "reasoningOutputTokens": 0,
+     "promptCacheTtlMs": 3600000,
+     "autoCompactThreshold": 223000,
+     "promptCacheExpiresAt": "2026-12-07T11:45:09.316Z",
+     "updatedAt": "2026-12-07T10:45:11.272Z"
+    },
+    "turnTokenUsage": {
+     "usageScope": "main_agent",
+     "cachedInputTokens": 241888,
+     "cacheCreationTokens": 21968,
+     "reasoningTokens": 511,
+     "hasSubagents": false,
+     "models": [
+      "claude-haiku-5-5"
+     ],
+     "otherUsage": {
+      "inputTokens": 0,
+      "outputTokens": 0
+     },
+     "usageStatus": "complete",
+     "inputTokens": 263866,
+     "outputTokens": 1124
+    },
+    "model": "claude-haiku-5-5"
+   }
+  ],
+  "runtimeRequests": [],
+  "messages": [
+   {
+    "createdBy": "user",
+    "creationSource": "web",
+    "id": "msg-th-interrupt",
+    "threadId": "th-interrupt",
+    "runId": "run:thread:th-interrupt:ordinal:1",
+    "nodeId": "node:run:run%3Athread%3Ath-interrupt%3Aordinal%3A1:root",
+    "role": "user",
+    "text": "Use your Bash tool to run exactly: sleep 30 && echo slept. Then reply with the output.",
+    "attachments": [],
+    "streaming": false,
+    "createdAt": "2026-12-07T10:45:01.072Z",
+    "updatedAt": "2026-12-07T10:45:01.072Z"
+   },
+   {
+    "createdBy": "agent",
+    "creationSource": "provider",
+    "id": "message:provider:claudeAgent:native-item:msg_011ChnEGVQDHMycgrdi2FEhE%3Atext%3A0",
+    "threadId": "th-interrupt",
+    "runId": "run:thread:th-interrupt:ordinal:1",
+    "nodeId": "node:provider:claudeAgent:native-item:msg_011ChnEGVQDHMycgrdi2FEhE%3Atext%3A0",
+    "role": "assistant",
+    "text": "The foreground `sleep` was blocked, and the block message recommends running a command you started with `run_in_background`. I'll run the exact command that way.",
+    "attachments": [],
+    "streaming": false,
+    "createdAt": "2026-12-07T10:45:06.202Z",
+    "updatedAt": "2026-12-07T10:45:06.206Z"
+   },
+   {
+    "createdBy": "agent",
+    "creationSource": "provider",
+    "id": "message:provider:claudeAgent:native-item:msg_011ChnEGsiPsowonDbAojyYL%3Atext%3A0",
+    "threadId": "th-interrupt",
+    "runId": "run:thread:th-interrupt:ordinal:1",
+    "nodeId": "node:provider:claudeAgent:native-item:msg_011ChnEGsiPsowonDbAojyYL%3Atext%3A0",
+    "role": "assistant",
+    "text": "The `sleep 30 && echo slept` command is still running in the background, so I don't have its output yet. The foreground `sleep` was blocked by the harness, so I ran the same command with `run_in_background`. Its output file is empty so far. I'll report `slept` as soon as the command completes.",
+    "attachments": [],
+    "streaming": false,
+    "createdAt": "2026-12-07T10:45:11.267Z",
+    "updatedAt": "2026-12-07T10:45:11.269Z"
+   }
+  ],
+  "plans": [],
+  "turnItems": [
+   {
+    "id": "turn-item:message:msg-th-interrupt",
+    "threadId": "th-interrupt",
+    "runId": "run:thread:th-interrupt:ordinal:1",
+    "nodeId": "node:run:run%3Athread%3Ath-interrupt%3Aordinal%3A1:root",
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-interrupt%3Aordinal%3A1",
+    "providerTurnId": null,
+    "nativeItemRef": null,
+    "parentItemId": null,
+    "ordinal": 1000001,
+    "status": "completed",
+    "title": null,
+    "startedAt": "2026-12-07T10:45:01.072Z",
+    "completedAt": "2026-12-07T10:45:01.072Z",
+    "updatedAt": "2026-12-07T10:45:01.072Z",
+    "createdBy": "user",
+    "creationSource": "web",
+    "type": "user_message",
+    "messageId": "msg-th-interrupt",
+    "inputIntent": "turn_start",
+    "text": "Use your Bash tool to run exactly: sleep 30 && echo slept. Then reply with the output.",
+    "attachments": []
+   },
+   {
+    "id": "turn-item:provider:claudeAgent:native-item:workspace-preparation%3Arun%3Athread%3Ath-interrupt%3Aordinal%3A1",
+    "threadId": "th-interrupt",
+    "runId": "run:thread:th-interrupt:ordinal:1",
+    "nodeId": "node:run:run%3Athread%3Ath-interrupt%3Aordinal%3A1:root",
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-interrupt%3Aordinal%3A1",
+    "providerTurnId": null,
+    "nativeItemRef": null,
+    "parentItemId": null,
+    "ordinal": 1000002,
+    "status": "completed",
+    "title": "Workspace ready",
+    "startedAt": "2026-12-07T10:45:01.072Z",
+    "completedAt": "2026-12-07T10:45:01.115Z",
+    "updatedAt": "2026-12-07T10:45:01.115Z",
+    "type": "command_execution",
+    "input": "Preparing workspace",
+    "outputOmitted": true,
+    "exitCode": 0
+   },
+   {
+    "id": "turn-item:provider:claudeAgent:native-item:toolu_016PoXwezaxWbdQc1vttJahy",
+    "threadId": "th-interrupt",
+    "runId": "run:thread:th-interrupt:ordinal:1",
+    "nodeId": "node:provider:claudeAgent:native-item:toolu_016PoXwezaxWbdQc1vttJahy",
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-interrupt%3Aordinal%3A1",
+    "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Ath-interrupt%253Aordinal%253A1%3Aattempt%3A1",
+    "nativeItemRef": {
+     "driver": "claudeAgent",
+     "nativeId": "toolu_016PoXwezaxWbdQc1vttJahy",
+     "strength": "strong"
+    },
+    "parentItemId": null,
+    "ordinal": 1000003,
+    "status": "failed",
+    "title": null,
+    "startedAt": "2026-12-07T10:45:03.454Z",
+    "completedAt": "2026-12-07T10:45:03.457Z",
+    "updatedAt": "2026-12-07T10:45:03.457Z",
+    "type": "command_execution",
+    "input": "sleep 30 && echo slept",
+    "outputOmitted": true
+   },
+   {
+    "id": "turn-item:provider:claudeAgent:native-item:msg_011ChnEGVQDHMycgrdi2FEhE%3Athinking%3A0",
+    "threadId": "th-interrupt",
+    "runId": "run:thread:th-interrupt:ordinal:1",
+    "nodeId": "node:run:run%3Athread%3Ath-interrupt%3Aordinal%3A1:root",
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-interrupt%3Aordinal%3A1",
+    "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Ath-interrupt%253Aordinal%253A1%3Aattempt%3A1",
+    "nativeItemRef": {
+     "driver": "claudeAgent",
+     "nativeId": "msg_011ChnEGVQDHMycgrdi2FEhE:thinking:0",
+     "strength": "strong"
+    },
+    "parentItemId": null,
+    "ordinal": 1000004,
+    "status": "completed",
+    "title": "Thinking",
+    "startedAt": "2026-12-07T10:45:04.061Z",
+    "completedAt": "2026-12-07T10:45:06.202Z",
+    "updatedAt": "2026-12-07T10:45:06.202Z",
+    "type": "reasoning",
+    "text": "The block says to use run_in_background for a command I've started, so I'm weighing whether running this sleep in the background is just the tool's own suggested workaround rather than a way around the rule.\n\nI'm going with run_in_background for the exact command, since the tool itself recommends it and it isn't chaining shorter sleeps. I'll start it in the background, wait on it with t3_background_wait, and report the output. The block is aimed at foreground sleeps, so this seems like the right route.\n\n",
+    "streaming": false
+   },
+   {
+    "id": "turn-item:provider:claudeAgent:native-item:msg_011ChnEGVQDHMycgrdi2FEhE%3Atext%3A0",
+    "threadId": "th-interrupt",
+    "runId": "run:thread:th-interrupt:ordinal:1",
+    "nodeId": "node:provider:claudeAgent:native-item:msg_011ChnEGVQDHMycgrdi2FEhE%3Atext%3A0",
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-interrupt%3Aordinal%3A1",
+    "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Ath-interrupt%253Aordinal%253A1%3Aattempt%3A1",
+    "nativeItemRef": {
+     "driver": "claudeAgent",
+     "nativeId": "msg_011ChnEGVQDHMycgrdi2FEhE:text:0",
+     "strength": "strong"
+    },
+    "parentItemId": null,
+    "ordinal": 1000005,
+    "status": "completed",
+    "title": null,
+    "startedAt": "2026-12-07T10:45:06.202Z",
+    "completedAt": "2026-12-07T10:45:06.206Z",
+    "updatedAt": "2026-12-07T10:45:06.206Z",
+    "type": "assistant_message",
+    "messageId": "message:provider:claudeAgent:native-item:msg_011ChnEGVQDHMycgrdi2FEhE%3Atext%3A0",
+    "text": "The foreground `sleep` was blocked, and the block message recommends running a command you started with `run_in_background`. I'll run the exact command that way.",
+    "streaming": false
+   },
+   {
+    "id": "turn-item:provider:claudeAgent:native-item:toolu_01NT2rQTQfn6ViF32P9zvgyS",
+    "threadId": "th-interrupt",
+    "runId": "run:thread:th-interrupt:ordinal:1",
+    "nodeId": "node:provider:claudeAgent:native-item:toolu_01NT2rQTQfn6ViF32P9zvgyS",
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-interrupt%3Aordinal%3A1",
+    "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Ath-interrupt%253Aordinal%253A1%3Aattempt%3A1",
+    "nativeItemRef": {
+     "driver": "claudeAgent",
+     "nativeId": "toolu_01NT2rQTQfn6ViF32P9zvgyS",
+     "strength": "strong"
+    },
+    "parentItemId": null,
+    "ordinal": 1000006,
+    "status": "completed",
+    "title": null,
+    "startedAt": "2026-12-07T10:45:06.208Z",
+    "completedAt": "2026-12-07T10:45:06.334Z",
+    "updatedAt": "2026-12-07T10:45:06.334Z",
+    "type": "command_execution",
+    "input": "sleep 30 && echo slept",
+    "outputOmitted": true
+   },
+   {
+    "id": "turn-item:provider:claudeAgent:native-item:toolu_01H15i1KrXMWmYDQPbj2CKGX",
+    "threadId": "th-interrupt",
+    "runId": "run:thread:th-interrupt:ordinal:1",
+    "nodeId": "node:provider:claudeAgent:native-item:toolu_01H15i1KrXMWmYDQPbj2CKGX",
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-interrupt%3Aordinal%3A1",
+    "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Ath-interrupt%253Aordinal%253A1%3Aattempt%3A1",
+    "nativeItemRef": {
+     "driver": "claudeAgent",
+     "nativeId": "toolu_01H15i1KrXMWmYDQPbj2CKGX",
+     "strength": "strong"
+    },
+    "parentItemId": null,
+    "ordinal": 1000007,
+    "status": "completed",
+    "title": null,
+    "startedAt": "2026-12-07T10:45:07.200Z",
+    "completedAt": "2026-12-07T10:45:07.241Z",
+    "updatedAt": "2026-12-07T10:45:07.241Z",
+    "type": "dynamic_tool",
+    "toolName": "mcp__t3-code__t3_background_wait",
+    "input": {
+     "taskIds": [
+      "brd7q71h8"
+     ],
+     "waiting": true
+    },
+    "outputOmitted": true
+   },
+   {
+    "id": "turn-item:provider:claudeAgent:native-item:toolu_01J74wLcX8QHububbb5f4zEF",
+    "threadId": "th-interrupt",
+    "runId": "run:thread:th-interrupt:ordinal:1",
+    "nodeId": "node:provider:claudeAgent:native-item:toolu_01J74wLcX8QHububbb5f4zEF",
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-interrupt%3Aordinal%3A1",
+    "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Ath-interrupt%253Aordinal%253A1%3Aattempt%3A1",
+    "nativeItemRef": {
+     "driver": "claudeAgent",
+     "nativeId": "toolu_01J74wLcX8QHububbb5f4zEF",
+     "strength": "strong"
+    },
+    "parentItemId": null,
+    "ordinal": 1000008,
+    "status": "completed",
+    "title": "Read /private/tmp/claude-501/-private-tmp-claude-501--Users-karthik-merge-conflicts-ticketry-main-2cdaed5b-584c-49c6-9486-7e97d283e716-scratchpad-repo/78fad659-17a1-4858-95d0-d1f3533db9e2/tasks/brd7q71h8.output",
+    "startedAt": "2026-12-07T10:45:08.665Z",
+    "completedAt": "2026-12-07T10:45:08.686Z",
+    "updatedAt": "2026-12-07T10:45:08.686Z",
+    "type": "dynamic_tool",
+    "toolName": "Read",
+    "input": {
+     "file_path": "/private/tmp/claude-501/-private-tmp-claude-501--Users-karthik-merge-conflicts-ticketry-main-2cdaed5b-584c-49c6-9486-7e97d283e716-scratchpad-repo/78fad659-17a1-4858-95d0-d1f3533db9e2/tasks/brd7q71h8.output"
+    },
+    "outputOmitted": true
+   },
+   {
+    "id": "turn-item:provider:claudeAgent:native-item:msg_011ChnEGsiPsowonDbAojyYL%3Athinking%3A0",
+    "threadId": "th-interrupt",
+    "runId": "run:thread:th-interrupt:ordinal:1",
+    "nodeId": "node:run:run%3Athread%3Ath-interrupt%3Aordinal%3A1:root",
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-interrupt%3Aordinal%3A1",
+    "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Ath-interrupt%253Aordinal%253A1%3Aattempt%3A1",
+    "nativeItemRef": {
+     "driver": "claudeAgent",
+     "nativeId": "msg_011ChnEGsiPsowonDbAojyYL:thinking:0",
+     "strength": "strong"
+    },
+    "parentItemId": null,
+    "ordinal": 1000009,
+    "status": "completed",
+    "title": "Thinking",
+    "startedAt": "2026-12-07T10:45:09.317Z",
+    "completedAt": "2026-12-07T10:45:11.266Z",
+    "updatedAt": "2026-12-07T10:45:11.266Z",
+    "type": "reasoning",
+    "text": "I'm still waiting on the background task, so I won't poll it. The notification should arrive when it finishes. Ending the turn now would mean the user doesn't get the output yet, so I'm weighing whether to report that it's still running and follow up later.\n\nI'm going to state that the wait tool keeps the thread in Working, so the notification can bring the result back, and I'm telling the user the output isn't ready yet.\n\n",
+    "streaming": false
+   },
+   {
+    "id": "turn-item:provider:claudeAgent:native-item:msg_011ChnEGsiPsowonDbAojyYL%3Atext%3A0",
+    "threadId": "th-interrupt",
+    "runId": "run:thread:th-interrupt:ordinal:1",
+    "nodeId": "node:provider:claudeAgent:native-item:msg_011ChnEGsiPsowonDbAojyYL%3Atext%3A0",
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-interrupt%3Aordinal%3A1",
+    "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Ath-interrupt%253Aordinal%253A1%3Aattempt%3A1",
+    "nativeItemRef": {
+     "driver": "claudeAgent",
+     "nativeId": "msg_011ChnEGsiPsowonDbAojyYL:text:0",
+     "strength": "strong"
+    },
+    "parentItemId": null,
+    "ordinal": 1000010,
+    "status": "completed",
+    "title": null,
+    "startedAt": "2026-12-07T10:45:11.267Z",
+    "completedAt": "2026-12-07T10:45:11.269Z",
+    "updatedAt": "2026-12-07T10:45:11.269Z",
+    "type": "assistant_message",
+    "messageId": "message:provider:claudeAgent:native-item:msg_011ChnEGsiPsowonDbAojyYL%3Atext%3A0",
+    "text": "The `sleep 30 && echo slept` command is still running in the background, so I don't have its output yet. The foreground `sleep` was blocked by the harness, so I ran the same command with `run_in_background`. Its output file is empty so far. I'll report `slept` as soon as the command completes.",
+    "streaming": false
+   },
+   {
+    "id": "turn-item:provider:claudeAgent:native-item:checkpoint%3Acheckpoint%3Ascope%3Acheckpoint-scope%253Athread%253Ath-interrupt%253Aname%253Aroot%3Aname%3A1",
+    "threadId": "th-interrupt",
+    "runId": "run:thread:th-interrupt:ordinal:1",
+    "nodeId": "node:run:run%3Athread%3Ath-interrupt%3Aordinal%3A1:root",
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-interrupt%3Aordinal%3A1",
+    "providerTurnId": null,
+    "nativeItemRef": null,
+    "parentItemId": null,
+    "ordinal": 1000011,
+    "status": "completed",
+    "title": null,
+    "startedAt": "2026-12-07T10:45:11.299Z",
+    "completedAt": "2026-12-07T10:45:11.299Z",
+    "updatedAt": "2026-12-07T10:45:11.299Z",
+    "type": "checkpoint",
+    "checkpointId": "checkpoint:scope:checkpoint-scope%3Athread%3Ath-interrupt%3Aname%3Aroot:name:1",
+    "scopeId": "checkpoint-scope:thread:th-interrupt:name:root",
+    "files": []
+   },
+   {
+    "id": "turn-item:run:run%3Athread%3Ath-interrupt%3Aordinal%3A1:signal:interrupt-request",
+    "threadId": "th-interrupt",
+    "runId": "run:thread:th-interrupt:ordinal:1",
+    "nodeId": "node:run:run%3Athread%3Ath-interrupt%3Aordinal%3A1:root",
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-interrupt%3Aordinal%3A1",
+    "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Ath-interrupt%253Aordinal%253A1%3Aattempt%3A1",
+    "nativeItemRef": null,
+    "parentItemId": null,
+    "ordinal": 1000012,
+    "status": "completed",
+    "title": "Interrupt requested",
+    "startedAt": "2026-12-07T10:45:11.751Z",
+    "completedAt": "2026-12-07T10:45:11.751Z",
+    "updatedAt": "2026-12-07T10:45:11.751Z",
+    "type": "run_interrupt_request",
+    "message": "probe"
+   }
+  ],
+  "checkpointScopes": [
+   {
+    "id": "checkpoint-scope:thread:th-interrupt:name:root",
+    "threadId": "th-interrupt",
+    "runId": "run:thread:th-interrupt:ordinal:1",
+    "nodeId": "node:run:run%3Athread%3Ath-interrupt%3Aordinal%3A1:root",
+    "parentScopeId": null,
+    "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-interrupt%3Aordinal%3A1",
+    "kind": "root_run",
+    "ordinalWithinParent": 0,
+    "advancesAppRunCount": true,
+    "cwd": "/private/tmp/claude-501/-Users-karthik-merge-conflicts-ticketry-main/2cdaed5b-584c-49c6-9486-7e97d283e716/scratchpad/repo",
+    "createdAt": "2026-12-07T10:45:01.115Z"
+   }
+  ],
+  "checkpoints": [
+   {
+    "id": "checkpoint:scope:checkpoint-scope%3Athread%3Ath-interrupt%3Aname%3Aroot:name:0",
+    "threadId": "th-interrupt",
+    "scopeId": "checkpoint-scope:thread:th-interrupt:name:root",
+    "runId": null,
+    "nodeId": "node:run:run%3Athread%3Ath-interrupt%3Aordinal%3A1:root",
+    "parentCheckpointId": null,
+    "ordinalWithinScope": 0,
+    "appRunOrdinal": null,
+    "ref": "refs/t3/orchestration-v2/checkpoints/N2M1ZjIyMzM2ZjkyMjEzYWE2N2IwOWI5MTkwNDlhYTg/ordinal/0",
+    "status": "ready",
+    "files": [],
+    "capturedAt": "2026-12-07T10:45:01.072Z"
+   },
+   {
+    "id": "checkpoint:scope:checkpoint-scope%3Athread%3Ath-interrupt%3Aname%3Aroot:name:1",
+    "threadId": "th-interrupt",
+    "scopeId": "checkpoint-scope:thread:th-interrupt:name:root",
+    "runId": "run:thread:th-interrupt:ordinal:1",
+    "nodeId": "node:run:run%3Athread%3Ath-interrupt%3Aordinal%3A1:root",
+    "parentCheckpointId": "checkpoint:scope:checkpoint-scope%3Athread%3Ath-interrupt%3Aname%3Aroot:name:0",
+    "ordinalWithinScope": 1,
+    "appRunOrdinal": 1,
+    "ref": "refs/t3/orchestration-v2/checkpoints/N2M1ZjIyMzM2ZjkyMjEzYWE2N2IwOWI5MTkwNDlhYTg/ordinal/1",
+    "status": "ready",
+    "files": [],
+    "capturedAt": "2026-12-07T10:45:11.299Z"
+   }
+  ],
+  "contextHandoffs": [],
+  "contextTransfers": [],
+  "visibleTurnItems": [
+   {
+    "position": 0,
+    "visibility": "local",
+    "sourceThreadId": "th-interrupt",
+    "sourceItemId": "turn-item:message:msg-th-interrupt",
+    "item": {
+     "id": "turn-item:message:msg-th-interrupt",
+     "threadId": "th-interrupt",
+     "runId": "run:thread:th-interrupt:ordinal:1",
+     "nodeId": "node:run:run%3Athread%3Ath-interrupt%3Aordinal%3A1:root",
+     "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-interrupt%3Aordinal%3A1",
+     "providerTurnId": null,
+     "nativeItemRef": null,
+     "parentItemId": null,
+     "ordinal": 1000001,
+     "status": "completed",
+     "title": null,
+     "startedAt": "2026-12-07T10:45:01.072Z",
+     "completedAt": "2026-12-07T10:45:01.072Z",
+     "updatedAt": "2026-12-07T10:45:01.072Z",
+     "createdBy": "user",
+     "creationSource": "web",
+     "type": "user_message",
+     "messageId": "msg-th-interrupt",
+     "inputIntent": "turn_start",
+     "text": "Use your Bash tool to run exactly: sleep 30 && echo slept. Then reply with the output.",
+     "attachments": []
+    }
+   },
+   {
+    "position": 1,
+    "visibility": "local",
+    "sourceThreadId": "th-interrupt",
+    "sourceItemId": "turn-item:provider:claudeAgent:native-item:workspace-preparation%3Arun%3Athread%3Ath-interrupt%3Aordinal%3A1",
+    "item": {
+     "id": "turn-item:provider:claudeAgent:native-item:workspace-preparation%3Arun%3Athread%3Ath-interrupt%3Aordinal%3A1",
+     "threadId": "th-interrupt",
+     "runId": "run:thread:th-interrupt:ordinal:1",
+     "nodeId": "node:run:run%3Athread%3Ath-interrupt%3Aordinal%3A1:root",
+     "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-interrupt%3Aordinal%3A1",
+     "providerTurnId": null,
+     "nativeItemRef": null,
+     "parentItemId": null,
+     "ordinal": 1000002,
+     "status": "completed",
+     "title": "Workspace ready",
+     "startedAt": "2026-12-07T10:45:01.072Z",
+     "completedAt": "2026-12-07T10:45:01.115Z",
+     "updatedAt": "2026-12-07T10:45:01.115Z",
+     "type": "command_execution",
+     "input": "Preparing workspace",
+     "outputOmitted": true,
+     "exitCode": 0
+    }
+   },
+   {
+    "position": 2,
+    "visibility": "local",
+    "sourceThreadId": "th-interrupt",
+    "sourceItemId": "turn-item:provider:claudeAgent:native-item:toolu_016PoXwezaxWbdQc1vttJahy",
+    "item": {
+     "id": "turn-item:provider:claudeAgent:native-item:toolu_016PoXwezaxWbdQc1vttJahy",
+     "threadId": "th-interrupt",
+     "runId": "run:thread:th-interrupt:ordinal:1",
+     "nodeId": "node:provider:claudeAgent:native-item:toolu_016PoXwezaxWbdQc1vttJahy",
+     "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-interrupt%3Aordinal%3A1",
+     "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Ath-interrupt%253Aordinal%253A1%3Aattempt%3A1",
+     "nativeItemRef": {
+      "driver": "claudeAgent",
+      "nativeId": "toolu_016PoXwezaxWbdQc1vttJahy",
+      "strength": "strong"
+     },
+     "parentItemId": null,
+     "ordinal": 1000003,
+     "status": "failed",
+     "title": null,
+     "startedAt": "2026-12-07T10:45:03.454Z",
+     "completedAt": "2026-12-07T10:45:03.457Z",
+     "updatedAt": "2026-12-07T10:45:03.457Z",
+     "type": "command_execution",
+     "input": "sleep 30 && echo slept",
+     "outputOmitted": true
+    }
+   },
+   {
+    "position": 3,
+    "visibility": "local",
+    "sourceThreadId": "th-interrupt",
+    "sourceItemId": "turn-item:provider:claudeAgent:native-item:msg_011ChnEGVQDHMycgrdi2FEhE%3Athinking%3A0",
+    "item": {
+     "id": "turn-item:provider:claudeAgent:native-item:msg_011ChnEGVQDHMycgrdi2FEhE%3Athinking%3A0",
+     "threadId": "th-interrupt",
+     "runId": "run:thread:th-interrupt:ordinal:1",
+     "nodeId": "node:run:run%3Athread%3Ath-interrupt%3Aordinal%3A1:root",
+     "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-interrupt%3Aordinal%3A1",
+     "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Ath-interrupt%253Aordinal%253A1%3Aattempt%3A1",
+     "nativeItemRef": {
+      "driver": "claudeAgent",
+      "nativeId": "msg_011ChnEGVQDHMycgrdi2FEhE:thinking:0",
+      "strength": "strong"
+     },
+     "parentItemId": null,
+     "ordinal": 1000004,
+     "status": "completed",
+     "title": "Thinking",
+     "startedAt": "2026-12-07T10:45:04.061Z",
+     "completedAt": "2026-12-07T10:45:06.202Z",
+     "updatedAt": "2026-12-07T10:45:06.202Z",
+     "type": "reasoning",
+     "text": "The block says to use run_in_background for a command I've started, so I'm weighing whether running this sleep in the background is just the tool's own suggested workaround rather than a way around the rule.\n\nI'm going with run_in_background for the exact command, since the tool itself recommends it and it isn't chaining shorter sleeps. I'll start it in the background, wait on it with t3_background_wait, and report the output. The block is aimed at foreground sleeps, so this seems like the right route.\n\n",
+     "streaming": false
+    }
+   },
+   {
+    "position": 4,
+    "visibility": "local",
+    "sourceThreadId": "th-interrupt",
+    "sourceItemId": "turn-item:provider:claudeAgent:native-item:msg_011ChnEGVQDHMycgrdi2FEhE%3Atext%3A0",
+    "item": {
+     "id": "turn-item:provider:claudeAgent:native-item:msg_011ChnEGVQDHMycgrdi2FEhE%3Atext%3A0",
+     "threadId": "th-interrupt",
+     "runId": "run:thread:th-interrupt:ordinal:1",
+     "nodeId": "node:provider:claudeAgent:native-item:msg_011ChnEGVQDHMycgrdi2FEhE%3Atext%3A0",
+     "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-interrupt%3Aordinal%3A1",
+     "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Ath-interrupt%253Aordinal%253A1%3Aattempt%3A1",
+     "nativeItemRef": {
+      "driver": "claudeAgent",
+      "nativeId": "msg_011ChnEGVQDHMycgrdi2FEhE:text:0",
+      "strength": "strong"
+     },
+     "parentItemId": null,
+     "ordinal": 1000005,
+     "status": "completed",
+     "title": null,
+     "startedAt": "2026-12-07T10:45:06.202Z",
+     "completedAt": "2026-12-07T10:45:06.206Z",
+     "updatedAt": "2026-12-07T10:45:06.206Z",
+     "type": "assistant_message",
+     "messageId": "message:provider:claudeAgent:native-item:msg_011ChnEGVQDHMycgrdi2FEhE%3Atext%3A0",
+     "text": "The foreground `sleep` was blocked, and the block message recommends running a command you started with `run_in_background`. I'll run the exact command that way.",
+     "streaming": false
+    }
+   },
+   {
+    "position": 5,
+    "visibility": "local",
+    "sourceThreadId": "th-interrupt",
+    "sourceItemId": "turn-item:provider:claudeAgent:native-item:toolu_01NT2rQTQfn6ViF32P9zvgyS",
+    "item": {
+     "id": "turn-item:provider:claudeAgent:native-item:toolu_01NT2rQTQfn6ViF32P9zvgyS",
+     "threadId": "th-interrupt",
+     "runId": "run:thread:th-interrupt:ordinal:1",
+     "nodeId": "node:provider:claudeAgent:native-item:toolu_01NT2rQTQfn6ViF32P9zvgyS",
+     "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-interrupt%3Aordinal%3A1",
+     "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Ath-interrupt%253Aordinal%253A1%3Aattempt%3A1",
+     "nativeItemRef": {
+      "driver": "claudeAgent",
+      "nativeId": "toolu_01NT2rQTQfn6ViF32P9zvgyS",
+      "strength": "strong"
+     },
+     "parentItemId": null,
+     "ordinal": 1000006,
+     "status": "completed",
+     "title": null,
+     "startedAt": "2026-12-07T10:45:06.208Z",
+     "completedAt": "2026-12-07T10:45:06.334Z",
+     "updatedAt": "2026-12-07T10:45:06.334Z",
+     "type": "command_execution",
+     "input": "sleep 30 && echo slept",
+     "outputOmitted": true
+    }
+   },
+   {
+    "position": 6,
+    "visibility": "local",
+    "sourceThreadId": "th-interrupt",
+    "sourceItemId": "turn-item:provider:claudeAgent:native-item:toolu_01H15i1KrXMWmYDQPbj2CKGX",
+    "item": {
+     "id": "turn-item:provider:claudeAgent:native-item:toolu_01H15i1KrXMWmYDQPbj2CKGX",
+     "threadId": "th-interrupt",
+     "runId": "run:thread:th-interrupt:ordinal:1",
+     "nodeId": "node:provider:claudeAgent:native-item:toolu_01H15i1KrXMWmYDQPbj2CKGX",
+     "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-interrupt%3Aordinal%3A1",
+     "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Ath-interrupt%253Aordinal%253A1%3Aattempt%3A1",
+     "nativeItemRef": {
+      "driver": "claudeAgent",
+      "nativeId": "toolu_01H15i1KrXMWmYDQPbj2CKGX",
+      "strength": "strong"
+     },
+     "parentItemId": null,
+     "ordinal": 1000007,
+     "status": "completed",
+     "title": null,
+     "startedAt": "2026-12-07T10:45:07.200Z",
+     "completedAt": "2026-12-07T10:45:07.241Z",
+     "updatedAt": "2026-12-07T10:45:07.241Z",
+     "type": "dynamic_tool",
+     "toolName": "mcp__t3-code__t3_background_wait",
+     "input": {
+      "taskIds": [
+       "brd7q71h8"
+      ],
+      "waiting": true
+     },
+     "outputOmitted": true
+    }
+   },
+   {
+    "position": 7,
+    "visibility": "local",
+    "sourceThreadId": "th-interrupt",
+    "sourceItemId": "turn-item:provider:claudeAgent:native-item:toolu_01J74wLcX8QHububbb5f4zEF",
+    "item": {
+     "id": "turn-item:provider:claudeAgent:native-item:toolu_01J74wLcX8QHububbb5f4zEF",
+     "threadId": "th-interrupt",
+     "runId": "run:thread:th-interrupt:ordinal:1",
+     "nodeId": "node:provider:claudeAgent:native-item:toolu_01J74wLcX8QHububbb5f4zEF",
+     "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-interrupt%3Aordinal%3A1",
+     "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Ath-interrupt%253Aordinal%253A1%3Aattempt%3A1",
+     "nativeItemRef": {
+      "driver": "claudeAgent",
+      "nativeId": "toolu_01J74wLcX8QHububbb5f4zEF",
+      "strength": "strong"
+     },
+     "parentItemId": null,
+     "ordinal": 1000008,
+     "status": "completed",
+     "title": "Read /private/tmp/claude-501/-private-tmp-claude-501--Users-karthik-merge-conflicts-ticketry-main-2cdaed5b-584c-49c6-9486-7e97d283e716-scratchpad-repo/78fad659-17a1-4858-95d0-d1f3533db9e2/tasks/brd7q71h8.output",
+     "startedAt": "2026-12-07T10:45:08.665Z",
+     "completedAt": "2026-12-07T10:45:08.686Z",
+     "updatedAt": "2026-12-07T10:45:08.686Z",
+     "type": "dynamic_tool",
+     "toolName": "Read",
+     "input": {
+      "file_path": "/private/tmp/claude-501/-private-tmp-claude-501--Users-karthik-merge-conflicts-ticketry-main-2cdaed5b-584c-49c6-9486-7e97d283e716-scratchpad-repo/78fad659-17a1-4858-95d0-d1f3533db9e2/tasks/brd7q71h8.output"
+     },
+     "outputOmitted": true
+    }
+   },
+   {
+    "position": 8,
+    "visibility": "local",
+    "sourceThreadId": "th-interrupt",
+    "sourceItemId": "turn-item:provider:claudeAgent:native-item:msg_011ChnEGsiPsowonDbAojyYL%3Athinking%3A0",
+    "item": {
+     "id": "turn-item:provider:claudeAgent:native-item:msg_011ChnEGsiPsowonDbAojyYL%3Athinking%3A0",
+     "threadId": "th-interrupt",
+     "runId": "run:thread:th-interrupt:ordinal:1",
+     "nodeId": "node:run:run%3Athread%3Ath-interrupt%3Aordinal%3A1:root",
+     "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-interrupt%3Aordinal%3A1",
+     "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Ath-interrupt%253Aordinal%253A1%3Aattempt%3A1",
+     "nativeItemRef": {
+      "driver": "claudeAgent",
+      "nativeId": "msg_011ChnEGsiPsowonDbAojyYL:thinking:0",
+      "strength": "strong"
+     },
+     "parentItemId": null,
+     "ordinal": 1000009,
+     "status": "completed",
+     "title": "Thinking",
+     "startedAt": "2026-12-07T10:45:09.317Z",
+     "completedAt": "2026-12-07T10:45:11.266Z",
+     "updatedAt": "2026-12-07T10:45:11.266Z",
+     "type": "reasoning",
+     "text": "I'm still waiting on the background task, so I won't poll it. The notification should arrive when it finishes. Ending the turn now would mean the user doesn't get the output yet, so I'm weighing whether to report that it's still running and follow up later.\n\nI'm going to state that the wait tool keeps the thread in Working, so the notification can bring the result back, and I'm telling the user the output isn't ready yet.\n\n",
+     "streaming": false
+    }
+   },
+   {
+    "position": 9,
+    "visibility": "local",
+    "sourceThreadId": "th-interrupt",
+    "sourceItemId": "turn-item:provider:claudeAgent:native-item:msg_011ChnEGsiPsowonDbAojyYL%3Atext%3A0",
+    "item": {
+     "id": "turn-item:provider:claudeAgent:native-item:msg_011ChnEGsiPsowonDbAojyYL%3Atext%3A0",
+     "threadId": "th-interrupt",
+     "runId": "run:thread:th-interrupt:ordinal:1",
+     "nodeId": "node:provider:claudeAgent:native-item:msg_011ChnEGsiPsowonDbAojyYL%3Atext%3A0",
+     "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-interrupt%3Aordinal%3A1",
+     "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Ath-interrupt%253Aordinal%253A1%3Aattempt%3A1",
+     "nativeItemRef": {
+      "driver": "claudeAgent",
+      "nativeId": "msg_011ChnEGsiPsowonDbAojyYL:text:0",
+      "strength": "strong"
+     },
+     "parentItemId": null,
+     "ordinal": 1000010,
+     "status": "completed",
+     "title": null,
+     "startedAt": "2026-12-07T10:45:11.267Z",
+     "completedAt": "2026-12-07T10:45:11.269Z",
+     "updatedAt": "2026-12-07T10:45:11.269Z",
+     "type": "assistant_message",
+     "messageId": "message:provider:claudeAgent:native-item:msg_011ChnEGsiPsowonDbAojyYL%3Atext%3A0",
+     "text": "The `sleep 30 && echo slept` command is still running in the background, so I don't have its output yet. The foreground `sleep` was blocked by the harness, so I ran the same command with `run_in_background`. Its output file is empty so far. I'll report `slept` as soon as the command completes.",
+     "streaming": false
+    }
+   },
+   {
+    "position": 10,
+    "visibility": "local",
+    "sourceThreadId": "th-interrupt",
+    "sourceItemId": "turn-item:provider:claudeAgent:native-item:checkpoint%3Acheckpoint%3Ascope%3Acheckpoint-scope%253Athread%253Ath-interrupt%253Aname%253Aroot%3Aname%3A1",
+    "item": {
+     "id": "turn-item:provider:claudeAgent:native-item:checkpoint%3Acheckpoint%3Ascope%3Acheckpoint-scope%253Athread%253Ath-interrupt%253Aname%253Aroot%3Aname%3A1",
+     "threadId": "th-interrupt",
+     "runId": "run:thread:th-interrupt:ordinal:1",
+     "nodeId": "node:run:run%3Athread%3Ath-interrupt%3Aordinal%3A1:root",
+     "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-interrupt%3Aordinal%3A1",
+     "providerTurnId": null,
+     "nativeItemRef": null,
+     "parentItemId": null,
+     "ordinal": 1000011,
+     "status": "completed",
+     "title": null,
+     "startedAt": "2026-12-07T10:45:11.299Z",
+     "completedAt": "2026-12-07T10:45:11.299Z",
+     "updatedAt": "2026-12-07T10:45:11.299Z",
+     "type": "checkpoint",
+     "checkpointId": "checkpoint:scope:checkpoint-scope%3Athread%3Ath-interrupt%3Aname%3Aroot:name:1",
+     "scopeId": "checkpoint-scope:thread:th-interrupt:name:root",
+     "files": []
+    }
+   },
+   {
+    "position": 11,
+    "visibility": "local",
+    "sourceThreadId": "th-interrupt",
+    "sourceItemId": "turn-item:run:run%3Athread%3Ath-interrupt%3Aordinal%3A1:signal:interrupt-request",
+    "item": {
+     "id": "turn-item:run:run%3Athread%3Ath-interrupt%3Aordinal%3A1:signal:interrupt-request",
+     "threadId": "th-interrupt",
+     "runId": "run:thread:th-interrupt:ordinal:1",
+     "nodeId": "node:run:run%3Athread%3Ath-interrupt%3Aordinal%3A1:root",
+     "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3Ath-interrupt%3Aordinal%3A1",
+     "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253Ath-interrupt%253Aordinal%253A1%3Aattempt%3A1",
+     "nativeItemRef": null,
+     "parentItemId": null,
+     "ordinal": 1000012,
+     "status": "completed",
+     "title": "Interrupt requested",
+     "startedAt": "2026-12-07T10:45:11.751Z",
+     "completedAt": "2026-12-07T10:45:11.751Z",
+     "updatedAt": "2026-12-07T10:45:11.751Z",
+     "type": "run_interrupt_request",
+     "message": "probe"
+    }
+   }
+  ],
+  "updatedAt": "2026-12-07T10:45:13.792Z"
+ }
+}

@@ -17,7 +17,7 @@ use crate::desktop::environment::{automated_startup_exit_requested, development_
 use crate::desktop::launch_runtime::DesktopLaunchRuntime;
 use crate::desktop::lifecycle::{
     detach_transient_viewers_for_page_load, lifecycle_action, tear_down_before_exit,
-    DesktopLifecycleAction, DesktopLifecycleEvent, MAIN_WINDOW_LABEL,
+    DesktopLifecycleAction, DesktopLifecycleEvent, MAIN_WEBVIEW_LABEL, MAIN_WINDOW_LABEL,
 };
 use crate::desktop::service_state::DesktopServiceState;
 use crate::desktop::startup::{initialize_services, startup_plugin};
@@ -187,12 +187,12 @@ pub fn run(context: tauri::Context, file_logging_requested: bool, app_version: &
         .menu(crate::desktop::window_menu::build)
         .setup(move |application| initialize_services(application, &setup_graphql_api))
         .on_page_load(|webview, payload| {
-            if webview.label() == MAIN_WINDOW_LABEL
+            if webview.label() == MAIN_WEBVIEW_LABEL
                 && payload.event() == tauri::webview::PageLoadEvent::Started
             {
                 detach_transient_viewers_for_page_load(webview.app_handle());
             }
-            if webview.label() == MAIN_WINDOW_LABEL
+            if webview.label() == MAIN_WEBVIEW_LABEL
                 && payload.event() == tauri::webview::PageLoadEvent::Finished
             {
                 if automated_startup_exit_requested() {

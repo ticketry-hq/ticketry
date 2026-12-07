@@ -1,7 +1,7 @@
 // Shared AppKit helpers plus worker completion and cleanup lifecycle.
 
 fn ensure_runtime(
-    window: &tauri::WebviewWindow,
+    webview: &tauri::Webview,
     state: &tauri::State<'_, NativeTerminalState>,
 ) -> Result<usize, String> {
     let mut slot = state.runtime.lock().expect("ghostty runtime poisoned");
@@ -9,7 +9,7 @@ fn ensure_runtime(
         return Ok(runtime);
     }
     let (sender, receiver) = mpsc::channel();
-    window
+    webview
         .run_on_main_thread(move || {
             let runtime = unsafe { muxed_ghostty_runtime_new() };
             if sender.send(runtime as usize).is_err() && !runtime.is_null() {
@@ -42,7 +42,7 @@ fn spawn_worker(setup: WorkerSetup) {
     let WorkerSetup {
         control,
         commands,
-        window,
+        webview,
         entries,
         ordering,
         handle,
@@ -60,9 +60,9 @@ fn spawn_worker(setup: WorkerSetup) {
                 None,
             );
             if phase == PRESENTED {
-                close_worker_entry(&entries, &ordering, &window, &handle);
+                close_worker_entry(&entries, &ordering, &webview, &handle);
             }
-            let _ = window.emit(
+            let _ = webview.emit(
                 "native-terminal-closed",
                 NativeTerminalCompletion {
                     handle: handle.clone(),
@@ -81,9 +81,9 @@ fn spawn_worker(setup: WorkerSetup) {
                 Some(&reason),
             );
             if phase == PRESENTED {
-                close_worker_entry(&entries, &ordering, &window, &handle);
+                close_worker_entry(&entries, &ordering, &webview, &handle);
             }
-            let _ = window.emit(
+            let _ = webview.emit(
                 "native-terminal-failed",
                 NativeTerminalFailure {
                     handle: handle.clone(),
@@ -130,12 +130,12 @@ fn record_native_terminal_exit(
 /// Builds the sink that forwards each recognised Studio chord to the WebView.
 /// The native view only reports the chord; the WebView keymap binding stays
 /// the single owner of what that chord means.
-fn chord_sink(window: &tauri::WebviewWindow, handle: &str, run_id: &str) -> Arc<ChordSink> {
-    let window = window.clone();
+fn chord_sink(webview: &tauri::Webview, handle: &str, run_id: &str) -> Arc<ChordSink> {
+    let webview = webview.clone();
     let handle = handle.to_owned();
     let run_id = run_id.to_owned();
     ChordSink::new(move |chord: StudioChord| {
-        let _ = window.emit(
+        let _ = webview.emit(
             NATIVE_CHORD_EVENT,
             NativeTerminalChord {
                 handle: handle.clone(),
@@ -160,11 +160,11 @@ fn take_native_entry(
 /// first and their contexts released last, so each context outlives every
 /// event the view could still emit.
 fn free_view(
-    window: &tauri::WebviewWindow,
+    webview: &tauri::Webview,
     view: usize,
     contexts: NativeViewContexts,
 ) -> tauri::Result<()> {
-    window.run_on_main_thread(move || unsafe { free_view_and_contexts(view, contexts) })
+    webview.run_on_main_thread(move || unsafe { free_view_and_contexts(view, contexts) })
 }
 
 /// Drops every leaked callback context handed to one native view.
@@ -199,7 +199,7 @@ fn release_process_context(process_context: usize) {
 
 fn cleanup_entry(
     entries: &Arc<Mutex<HashMap<String, NativeEntry>>>,
-    window: &tauri::WebviewWindow,
+    webview: &tauri::Webview,
     handle: &str,
 ) {
     let Some(entry) = take_native_entry(entries, handle) else {
@@ -207,13 +207,13 @@ fn cleanup_entry(
     };
     entry.stop_accepting_events();
     let _ = entry.worker.send(NativeViewerCommand::Detach);
-    let _ = free_view(window, entry.view, entry.contexts);
+    let _ = free_view(webview, entry.view, entry.contexts);
 }
 
 fn close_worker_entry(
     entries: &Arc<Mutex<HashMap<String, NativeEntry>>>,
     ordering: &Arc<Mutex<NativeWindowOrdering>>,
-    window: &tauri::WebviewWindow,
+    webview: &tauri::Webview,
     handle: &str,
 ) {
     let Some(entry) = take_native_entry(entries, handle) else {
@@ -224,7 +224,7 @@ fn close_worker_entry(
         .expect("native terminal ordering poisoned")
         .clear_selected(handle);
     entry.stop_accepting_events();
-    let _ = free_view(window, entry.view, entry.contexts);
+    let _ = free_view(webview, entry.view, entry.contexts);
 }
 
 fn new_handle() -> String {
@@ -234,11 +234,11 @@ fn new_handle() -> String {
 /// CSS viewport coordinates are relative to WKWebView, not the window's
 /// full content view. The latter includes the macOS titlebar inset and
 /// shifts native overlays upward when full-size content is enabled.
-fn webview_ns_view(window: &tauri::WebviewWindow) -> Result<usize, String> {
+fn webview_ns_view(webview: &tauri::Webview) -> Result<usize, String> {
     let (sender, receiver) = mpsc::channel();
-    window
-        .with_webview(move |webview| {
-            let _ = sender.send(webview.inner() as usize);
+    webview
+        .with_webview(move |platform_webview| {
+            let _ = sender.send(platform_webview.inner() as usize);
         })
         .map_err(|error| error.to_string())?;
     receiver
@@ -249,7 +249,7 @@ fn webview_ns_view(window: &tauri::WebviewWindow) -> Result<usize, String> {
 /// Applies a frame to a viewer that has not been presented yet and reports
 /// the grid libghostty measured for it.
 fn apply_frame(
-    window: &tauri::WebviewWindow,
+    webview: &tauri::Webview,
     view: usize,
     frame: NativeTerminalFrame,
 ) -> Result<TerminalGrid, String> {
@@ -262,7 +262,7 @@ fn apply_frame(
         viewport_height,
     } = frame;
     let (size_sender, size_receiver) = mpsc::channel();
-    window
+    webview
         .run_on_main_thread(move || {
             let size = unsafe {
                 muxed_ghostty_view_set_frame(

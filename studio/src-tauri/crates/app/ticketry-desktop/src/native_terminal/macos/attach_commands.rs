@@ -12,14 +12,14 @@ pub fn native_terminal_available() -> bool {
 /// `run_on_main_thread` round-trips.
 #[tauri::command(async)]
 pub fn native_terminal_attach(
-    window: tauri::WebviewWindow,
+    webview: tauri::Webview,
     state: tauri::State<'_, NativeTerminalState>,
     launch: tauri::State<'_, crate::desktop::launch_runtime::DesktopLaunchRuntime>,
     run_id: String,
     viewer_id: String,
     frame: NativeTerminalFrame,
 ) -> Result<NativeTerminalStatus, String> {
-    if window.label() != "main" {
+    if webview.label() != MAIN_WEBVIEW_LABEL {
         return Err("native terminals are restricted to the main window".to_owned());
     }
     ensure_preparation_thread()?;
@@ -45,9 +45,9 @@ pub fn native_terminal_attach(
     };
     let mut created_view = None;
     let preparation = (|| -> Result<(usize, TerminalGrid), String> {
-        let parent = webview_ns_view(&window)?;
+        let parent = webview_ns_view(&webview)?;
 
-        let runtime = ensure_runtime(&window, &state)?;
+        let runtime = ensure_runtime(&webview, &state)?;
         let (view_sender, view_receiver) = mpsc::channel();
         let command_bytes = command.into_bytes_with_nul();
         let NativeTerminalFrame {
@@ -59,7 +59,7 @@ pub fn native_terminal_attach(
             viewport_height,
         } = frame;
         let creation_phase = Arc::clone(&preparation_phase);
-        window
+        webview
             .run_on_main_thread(move || {
                 let view = if creation_phase.load(Ordering::Acquire) != PREPARING {
                     std::ptr::null_mut()
@@ -124,7 +124,7 @@ pub fn native_terminal_attach(
         Err(error) => {
             eprintln!("native libghostty attach failed for run {run_id}: {error}");
             if let Some(view) = created_view {
-                let _ = free_view(&window, view, preparation_contexts);
+                let _ = free_view(&webview, view, preparation_contexts);
             }
             return Err(error);
         }
@@ -133,10 +133,10 @@ pub fn native_terminal_attach(
     // geometry before the hidden viewer is resized and presented.
     let mut grid = grid;
     if let Some(pending) = state.pending_frames.take(&run_id) {
-        match apply_frame(&window, view, pending) {
+        match apply_frame(&webview, view, pending) {
             Ok(reconciled) => grid = reconciled,
             Err(error) => {
-                let _ = free_view(&window, view, preparation_contexts);
+                let _ = free_view(&webview, view, preparation_contexts);
                 return Err(error);
             }
         }
@@ -145,7 +145,7 @@ pub fn native_terminal_attach(
     gate.frame_applied(grid);
     let control = attachment.into_control();
     if let Err(error) = control.resize(grid.columns, grid.rows) {
-        let _ = free_view(&window, view, preparation_contexts);
+        let _ = free_view(&webview, view, preparation_contexts);
         return Err(error.to_string());
     }
     gate.attachment_ready(grid);
@@ -159,7 +159,7 @@ pub fn native_terminal_attach(
     loop {
         let (redraw_sender, redraw_receiver) = mpsc::channel();
         let redraw_phase = Arc::clone(&preparation_phase);
-        window
+        webview
             .run_on_main_thread(move || {
                 let generation = if redraw_phase.load(Ordering::Acquire) == PREPARING {
                     unsafe { muxed_ghostty_view_arm_redraw(view as *mut c_void) }
@@ -170,25 +170,25 @@ pub fn native_terminal_attach(
             })
             .map_err(|error| {
                 preparation_phase.store(FAILED, Ordering::Release);
-                let _ = free_view(&window, view, preparation_contexts);
+                let _ = free_view(&webview, view, preparation_contexts);
                 error.to_string()
             })?;
         let generation = redraw_receiver
             .recv_timeout(PREPARATION_TIMEOUT)
             .map_err(|_| {
                 preparation_phase.store(FAILED, Ordering::Release);
-                let _ = free_view(&window, view, preparation_contexts);
+                let _ = free_view(&webview, view, preparation_contexts);
                 "timed out requesting the first native terminal redraw".to_owned()
             })?;
         if preparation_phase.load(Ordering::Acquire) == FAILED {
             gate.claim_cleanup();
-            let _ = free_view(&window, view, preparation_contexts);
+            let _ = free_view(&webview, view, preparation_contexts);
             return Err("native terminal attachment was cancelled by teardown".to_owned());
         }
         if let Err(error) = ensure_preparation_thread() {
             preparation_phase.store(FAILED, Ordering::Release);
             gate.claim_cleanup();
-            let _ = free_view(&window, view, preparation_contexts);
+            let _ = free_view(&webview, view, preparation_contexts);
             return Err(error);
         }
         let redrawn = unsafe {
@@ -201,7 +201,7 @@ pub fn native_terminal_attach(
         if !redrawn || preparation_phase.load(Ordering::Acquire) == FAILED {
             preparation_phase.store(FAILED, Ordering::Release);
             gate.claim_cleanup();
-            let _ = free_view(&window, view, preparation_contexts);
+            let _ = free_view(&webview, view, preparation_contexts);
             return Err(if redrawn {
                 "native terminal attachment failed during preparation".to_owned()
             } else {
@@ -215,12 +215,12 @@ pub fn native_terminal_attach(
             break;
         }
         reconciliations += 1;
-        let reconciled = match apply_frame(&window, view, pending) {
+        let reconciled = match apply_frame(&webview, view, pending) {
             Ok(reconciled) => reconciled,
             Err(error) => {
                 preparation_phase.store(FAILED, Ordering::Release);
                 gate.claim_cleanup();
-                let _ = free_view(&window, view, preparation_contexts);
+                let _ = free_view(&webview, view, preparation_contexts);
                 return Err(error);
             }
         };
@@ -234,11 +234,11 @@ pub fn native_terminal_attach(
     }
     if !gate.redraw_ready(grid) {
         gate.claim_cleanup();
-        let _ = free_view(&window, view, preparation_contexts);
+        let _ = free_view(&webview, view, preparation_contexts);
         return Err("native terminal preparation did not finish".to_owned());
     }
     let scroll_sink = ScrollGestureSink::new(worker.clone());
-    let chord_sink = chord_sink(&window, &handle, &run_id);
+    let chord_sink = chord_sink(&webview, &handle, &run_id);
     let contexts = NativeViewContexts {
         scroll: Arc::into_raw(Arc::clone(&scroll_sink)) as usize,
         chord: Arc::into_raw(Arc::clone(&chord_sink)) as usize,
@@ -258,13 +258,13 @@ pub fn native_terminal_attach(
             preparation_phase: Arc::clone(&preparation_phase),
         },
     ) {
-        let _ = free_view(&window, view, contexts);
+        let _ = free_view(&webview, view, contexts);
         return Err(error);
     }
     spawn_worker(WorkerSetup {
         control,
         commands,
-        window: window.clone(),
+        webview: webview.clone(),
         entries: Arc::clone(&state.entries),
         ordering: Arc::clone(&state.ordering),
         handle: handle.clone(),
@@ -279,7 +279,7 @@ pub fn native_terminal_attach(
         .is_err()
     {
         gate.claim_cleanup();
-        cleanup_entry(&state.entries, &window, &handle);
+        cleanup_entry(&state.entries, &webview, &handle);
         return Err("native terminal attachment failed after preparation".to_owned());
     }
 
@@ -296,13 +296,13 @@ pub fn native_terminal_attach(
     if let Err(error) = ownership.stage_prepared(
         &lease,
         Arc::new(NativePreparedViewerMechanics {
-            window: window.clone(),
+            webview: webview.clone(),
             entries: Arc::clone(&state.entries),
             ordering: Arc::clone(&state.ordering),
             handle: handle.clone(),
         }),
     ) {
-        let _ = detach_native_handle(&window, &state.entries, &state.ordering, &handle);
+        let _ = detach_native_handle(&webview, &state.entries, &state.ordering, &handle);
         return Err(error.to_string());
     }
     if let Ok(output_activity) = launch.output_activity() {

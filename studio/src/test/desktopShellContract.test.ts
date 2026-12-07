@@ -54,7 +54,7 @@ describe("desktop shell security contract", () => {
     expect(typescriptStates).toEqual(rustStates);
   });
 
-  it("grants only local main-window access to fixed desktop commands and native zoom", async () => {
+  it("grants only local main-web-view access to fixed desktop commands and native zoom", async () => {
     const configuration = await json("../../src-tauri/tauri.conf.json");
     const capability = await json("../../src-tauri/capabilities/studio-main.json");
 
@@ -65,7 +65,7 @@ describe("desktop shell security contract", () => {
     expect(capability).toMatchObject({
       identifier: "studio-main",
       local: true,
-      windows: ["main"],
+      webviews: ["main"],
       permissions: [
         "allow-desktop-runtime-configuration",
         "allow-desktop-file-logging-enabled",
@@ -375,9 +375,10 @@ describe("desktop shell security contract", () => {
   it("positions the native terminal in the webview coordinate space", async () => {
     const nativeTerminal = await nativeTerminalSources();
 
-    expect(nativeTerminal).toContain("webview_ns_view(&window)");
-    expect(nativeTerminal).toContain("webview.inner() as usize");
+    expect(nativeTerminal).toContain("webview_ns_view(&webview)");
+    expect(nativeTerminal).toContain("platform_webview.inner() as usize");
     expect(nativeTerminal).not.toContain("window.ns_view()");
+    expect(nativeTerminal).not.toContain("window().ns_view()");
   });
 
   it("prepares libghostty hidden at the target window's Retina scale and keeps later scale updates", async () => {
@@ -414,7 +415,8 @@ describe("desktop shell security contract", () => {
     expect(build).toContain('"native_terminal_set_module_manager_shortcut"');
     expect(desktop).toContain("native_terminal::native_terminal_set_module_manager_shortcut");
     expect(capability.local).toBe(true);
-    expect(capability.windows).toEqual(["main"]);
+    expect(capability.webviews).toEqual(["main"]);
+    expect(capability.windows).toBeUndefined();
     expect(capability.permissions).toContain("allow-native-terminal-set-module-manager-shortcut");
     expect(nativeTerminal).toContain("native_terminal_hide");
     expect(nativeTerminal).toContain("native_terminal_show");
@@ -466,7 +468,8 @@ describe("desktop shell security contract", () => {
     expect(run).toContain(`commands::directory_trust::${commandName}`);
     expect(build).toContain(`"${commandName}"`);
     expect(capability.local).toBe(true);
-    expect(capability.windows).toEqual(["main"]);
+    expect(capability.webviews).toEqual(["main"]);
+    expect(capability.windows).toBeUndefined();
     expect(capability.permissions).toContain("allow-desktop-prepare-directory-trust");
   });
 

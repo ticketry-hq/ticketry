@@ -2,11 +2,12 @@
 
 #[tauri::command]
 pub fn native_terminal_set_frame(
-    window: tauri::WebviewWindow,
+    webview: tauri::Webview,
     state: tauri::State<'_, NativeTerminalState>,
     handle: String,
     frame: NativeTerminalFrame,
 ) -> Result<NativeTerminalStatus, String> {
+    require_main_webview(&webview)?;
     let NativeTerminalFrame {
         x,
         y,
@@ -27,7 +28,7 @@ pub fn native_terminal_set_frame(
         (entry.view, entry.run_id.clone())
     };
     let (size_sender, size_receiver) = mpsc::channel();
-    window
+    webview
         .run_on_main_thread(move || {
             let size = unsafe {
                 muxed_ghostty_view_set_frame(
@@ -56,10 +57,11 @@ pub fn native_terminal_set_frame(
 
 #[tauri::command]
 pub fn native_terminal_hide(
-    window: tauri::WebviewWindow,
+    webview: tauri::Webview,
     state: tauri::State<'_, NativeTerminalState>,
     handle: String,
 ) -> Result<(), String> {
+    require_main_webview(&webview)?;
     state
         .ordering
         .lock()
@@ -89,7 +91,7 @@ pub fn native_terminal_hide(
     // the keyboard has to be read before the view is hidden. The next reveal
     // uses it to give the keyboard back.
     let (hidden_sender, hidden_receiver) = mpsc::channel();
-    window
+    webview
         .run_on_main_thread(move || {
             let focused = unsafe { muxed_ghostty_view_is_focused(view as *mut c_void) };
             unsafe { muxed_ghostty_view_hide(view as *mut c_void) };
@@ -112,11 +114,12 @@ pub fn native_terminal_hide(
 
 #[tauri::command]
 pub fn native_terminal_show(
-    window: tauri::WebviewWindow,
+    webview: tauri::Webview,
     state: tauri::State<'_, NativeTerminalState>,
     handle: String,
     frame: NativeTerminalFrame,
 ) -> Result<NativeTerminalStatus, String> {
+    require_main_webview(&webview)?;
     validate_native_frame(frame)?;
     let (view, run_id, contexts) = {
         let registry = state
@@ -137,7 +140,7 @@ pub fn native_terminal_show(
         viewport_height,
     } = frame;
     let (shown_sender, shown_receiver) = mpsc::channel();
-    window
+    webview
         .run_on_main_thread(move || {
             let size = unsafe {
                 muxed_ghostty_view_set_scroll_callback(
@@ -194,7 +197,7 @@ pub fn native_terminal_show(
     // A viewer the user was typing into keeps the keyboard across a hide/show
     // cycle it never asked for; one that was idle must not steal it.
     if restore_focus {
-        window
+        webview
             .run_on_main_thread(move || unsafe {
                 muxed_ghostty_view_focus(view as *mut c_void);
             })
@@ -210,10 +213,11 @@ pub fn native_terminal_show(
 
 #[tauri::command]
 pub fn native_terminal_focus(
-    window: tauri::WebviewWindow,
+    webview: tauri::Webview,
     state: tauri::State<'_, NativeTerminalState>,
     handle: String,
 ) -> Result<(), String> {
+    require_main_webview(&webview)?;
     let view = {
         let registry = state
             .entries
@@ -235,7 +239,7 @@ pub fn native_terminal_focus(
         );
         entry.view
     };
-    window
+    webview
         .run_on_main_thread(move || unsafe {
             muxed_ghostty_view_focus(view as *mut c_void);
         })
@@ -244,18 +248,19 @@ pub fn native_terminal_focus(
 
 #[tauri::command]
 pub fn native_terminal_set_webview_interaction(
-    window: tauri::WebviewWindow,
+    webview: tauri::Webview,
     state: tauri::State<'_, NativeTerminalState>,
     handle: String,
     webview_focus: bool,
     overlay_frames: Vec<NativeTerminalFrame>,
     generation: u64,
 ) -> Result<(), String> {
+    require_main_webview(&webview)?;
     validate_webview_interaction_frames(&overlay_frames)?;
     let entries = Arc::clone(&state.entries);
     let ordering = Arc::clone(&state.ordering);
     let (ordering_sender, ordering_receiver) = mpsc::channel();
-    window
+    webview
         .run_on_main_thread(move || {
             let registry = entries.lock().expect("native terminal registry poisoned");
             let selection_eligible = !webview_focus
@@ -317,9 +322,10 @@ fn sibling_ordering_result(ordered: bool) -> Result<(), String> {
 
 #[tauri::command]
 pub fn native_terminal_detach(
-    window: tauri::WebviewWindow,
+    webview: tauri::Webview,
     state: tauri::State<'_, NativeTerminalState>,
     handle: String,
 ) -> Result<(), String> {
-    detach_native_handle(&window, &state.entries, &state.ordering, &handle)
+    require_main_webview(&webview)?;
+    detach_native_handle(&webview, &state.entries, &state.ordering, &handle)
 }

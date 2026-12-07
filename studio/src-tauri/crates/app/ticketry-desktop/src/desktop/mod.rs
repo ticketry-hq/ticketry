@@ -17,6 +17,7 @@ pub(crate) mod global_mcp_registration;
 pub(crate) mod handy;
 pub(crate) mod launch_runtime;
 pub(crate) mod lifecycle;
+pub(crate) mod main_webview;
 pub(crate) mod mcp_runtime;
 #[cfg(target_os = "macos")]
 pub(crate) mod microphone_permission;

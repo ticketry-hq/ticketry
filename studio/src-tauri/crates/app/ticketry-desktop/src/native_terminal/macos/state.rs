@@ -80,7 +80,7 @@ struct NativeEntry {
 }
 
 struct NativePreparedViewerMechanics {
-    window: tauri::WebviewWindow,
+    webview: tauri::Webview,
     entries: Arc<Mutex<HashMap<String, NativeEntry>>>,
     ordering: Arc<Mutex<NativeWindowOrdering>>,
     handle: String,
@@ -88,12 +88,12 @@ struct NativePreparedViewerMechanics {
 
 impl ticketry_terminal::PreparedViewerMechanics for NativePreparedViewerMechanics {
     fn detach(&self, _reason: ticketry_terminal::ViewerDetachReason) {
-        let _ = detach_native_handle(&self.window, &self.entries, &self.ordering, &self.handle);
+        let _ = detach_native_handle(&self.webview, &self.entries, &self.ordering, &self.handle);
     }
 }
 
 fn detach_native_handle(
-    window: &tauri::WebviewWindow,
+    webview: &tauri::Webview,
     entries: &Arc<Mutex<HashMap<String, NativeEntry>>>,
     ordering: &Arc<Mutex<NativeWindowOrdering>>,
     handle: &str,
@@ -109,7 +109,7 @@ fn detach_native_handle(
         .clear_selected(handle);
     entry.stop_accepting_events();
     let _ = entry.worker.send(NativeViewerCommand::Detach);
-    free_view(window, entry.view, entry.contexts).map_err(|error| error.to_string())
+    free_view(webview, entry.view, entry.contexts).map_err(|error| error.to_string())
 }
 
 impl NativeEntry {
@@ -218,7 +218,7 @@ impl Drop for NativeAttachReservation {
 struct WorkerSetup {
     control: TerminalCommandAttachmentControl,
     commands: Receiver<NativeViewerCommand>,
-    window: tauri::WebviewWindow,
+    webview: tauri::Webview,
     entries: Arc<Mutex<HashMap<String, NativeEntry>>>,
     ordering: Arc<Mutex<NativeWindowOrdering>>,
     handle: String,
@@ -249,4 +249,13 @@ impl NativeTerminalState {
             retention_benchmark_views: Mutex::new(Vec::new()),
         }
     }
+}
+
+/// Native terminal commands serve Ticketry's own page only. The capability is
+/// scoped to that web view too; this keeps the refusal when the scope is wrong.
+fn require_main_webview(webview: &tauri::Webview) -> Result<(), String> {
+    crate::desktop::main_webview::require_main_webview(
+        webview,
+        "native terminals are restricted to the main window",
+    )
 }

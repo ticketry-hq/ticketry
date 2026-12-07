@@ -1,6 +1,6 @@
 use std::process::{Command, Stdio};
 
-use crate::desktop::lifecycle::MAIN_WINDOW_LABEL;
+use crate::desktop::lifecycle::MAIN_WEBVIEW_LABEL;
 use ticketry_diagnostics::FileLog;
 
 const HANDY_EXECUTABLE: &str = "/Applications/Handy.app/Contents/MacOS/handy";
@@ -17,10 +17,10 @@ fn record_failure(log: &FileLog, message: impl std::fmt::Display) {
 
 #[tauri::command]
 pub(crate) fn desktop_toggle_handy_transcription<R: tauri::Runtime>(
-    window: tauri::WebviewWindow<R>,
+    webview: tauri::Webview<R>,
     log: tauri::State<'_, FileLog>,
 ) {
-    if window.label() != MAIN_WINDOW_LABEL {
+    if webview.label() != MAIN_WEBVIEW_LABEL {
         record_failure(&log, "command is restricted to the local main window");
         return;
     }

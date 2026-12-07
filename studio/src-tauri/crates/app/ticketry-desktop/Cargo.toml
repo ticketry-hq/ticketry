@@ -60,6 +60,8 @@ uuid.workspace = true
 [dev-dependencies]
 async-graphql.workspace = true
 tempfile.workspace = true
-# Mock runtime for the per-edition desktop composition tests.
-tauri = { workspace = true, features = ["test"] }
+# Mock runtime for the per-edition desktop composition tests. `unstable` gives
+# the tests `Window::add_child`, so the main-web-view gate is tested with a chat
+# view in the window (desktop/main_webview_tests.rs).
+tauri = { workspace = true, features = ["test", "unstable"] }
 ticketry-mcp = { workspace = true, features = ["test-support"] }

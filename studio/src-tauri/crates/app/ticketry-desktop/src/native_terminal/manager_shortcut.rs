@@ -2,11 +2,11 @@
 
 #[tauri::command]
 pub(crate) fn native_terminal_set_module_manager_shortcut(
-    window: tauri::WebviewWindow,
+    webview: tauri::Webview,
     key: String,
     modifiers: u64,
 ) -> Result<(), String> {
-    if window.label() != crate::desktop::lifecycle::MAIN_WINDOW_LABEL {
+    if webview.label() != crate::desktop::lifecycle::MAIN_WEBVIEW_LABEL {
         return Err("native shortcuts are restricted to the main window".to_owned());
     }
     if key.is_empty() || key.len() > 64 || key.contains('\0') || modifiers & !0x1E0000 != 0 {
@@ -21,7 +21,7 @@ pub(crate) fn native_terminal_set_module_manager_shortcut(
             );
         }
         let key = std::ffi::CString::new(key).map_err(|error| error.to_string())?;
-        window
+        webview
             .run_on_main_thread(move || unsafe {
                 muxed_ghostty_set_module_manager_shortcut(key.as_ptr(), modifiers);
             })

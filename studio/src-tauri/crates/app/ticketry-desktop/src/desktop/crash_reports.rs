@@ -5,7 +5,7 @@ use std::thread::JoinHandle;
 
 use serde::Serialize;
 
-use crate::desktop::lifecycle::MAIN_WINDOW_LABEL;
+use crate::desktop::lifecycle::MAIN_WEBVIEW_LABEL;
 
 #[derive(Debug)]
 pub struct CrashReportsRuntime {
@@ -58,8 +58,8 @@ impl CrashReportsRuntime {
     }
 }
 
-fn require_main_window(window: &tauri::WebviewWindow) -> Result<(), String> {
-    if window.label() == MAIN_WINDOW_LABEL {
+fn require_main_webview(webview: &tauri::Webview) -> Result<(), String> {
+    if webview.label() == MAIN_WEBVIEW_LABEL {
         Ok(())
     } else {
         Err("Crash Reports are restricted to the local main window".to_owned())
@@ -68,19 +68,19 @@ fn require_main_window(window: &tauri::WebviewWindow) -> Result<(), String> {
 
 #[tauri::command]
 pub fn desktop_latest_crash_collection_outcome(
-    window: tauri::WebviewWindow,
+    webview: tauri::Webview,
     state: tauri::State<'_, CrashReportsRuntime>,
 ) -> Result<CrashCollectionOutcome, String> {
-    require_main_window(&window)?;
+    require_main_webview(&webview)?;
     Ok(state.latest_collection_outcome())
 }
 
 #[tauri::command]
 pub fn desktop_reveal_crash_report_folder(
-    window: tauri::WebviewWindow,
+    webview: tauri::Webview,
     state: tauri::State<'_, CrashReportsRuntime>,
 ) -> Result<(), String> {
-    require_main_window(&window)?;
+    require_main_webview(&webview)?;
     state.reveal_folder()
 }
 

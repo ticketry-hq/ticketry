@@ -9,14 +9,14 @@ const RETENTION_BENCHMARK_COMMAND: &[u8] = b"/bin/cat\0";
 
 #[tauri::command]
 pub fn native_terminal_retention_benchmark(
-    window: tauri::WebviewWindow,
+    webview: tauri::Webview,
     state: tauri::State<'_, NativeTerminalState>,
     count: u16,
     frame: NativeTerminalFrame,
 ) -> Result<NativeRetentionBenchmarkStatus, String> {
     validate_retention_benchmark_request(retention_benchmark_enabled(), count)
         .map_err(str::to_owned)?;
-    if window.label() != "main" {
+    if webview.label() != MAIN_WEBVIEW_LABEL {
         return Err("native retention benchmark is restricted to the main window".to_owned());
     }
     if !state
@@ -40,7 +40,7 @@ pub fn native_terminal_retention_benchmark(
         let pending_views = Arc::new(Mutex::new(Some(views)));
         let callback_views = Arc::clone(&pending_views);
         let (sender, receiver) = mpsc::channel();
-        if let Err(error) = window.run_on_main_thread(move || {
+        if let Err(error) = webview.run_on_main_thread(move || {
             let views = callback_views
                 .lock()
                 .expect("native retention benchmark disposal poisoned")
@@ -87,8 +87,8 @@ pub fn native_terminal_retention_benchmark(
                 .to_owned(),
         );
     }
-    let parent = webview_ns_view(&window)?;
-    let runtime = ensure_runtime(&window, &state)?;
+    let parent = webview_ns_view(&webview)?;
+    let runtime = ensure_runtime(&webview, &state)?;
     let NativeTerminalFrame {
         x,
         y,
@@ -98,7 +98,7 @@ pub fn native_terminal_retention_benchmark(
         viewport_height,
     } = frame;
     let (sender, receiver) = mpsc::channel();
-    window
+    webview
         .run_on_main_thread(move || {
             let mut views = Vec::with_capacity(usize::from(count));
             let result = (|| -> Result<NativeRetentionBenchmarkStatus, String> {

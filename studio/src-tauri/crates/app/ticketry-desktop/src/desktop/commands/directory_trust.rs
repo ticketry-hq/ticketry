@@ -11,16 +11,16 @@ use ticketry_provider::{
 };
 use ticketry_tool_discovery::{discover_tool, SupportedTool};
 
-use crate::desktop::lifecycle::MAIN_WINDOW_LABEL;
+use crate::desktop::lifecycle::MAIN_WEBVIEW_LABEL;
 
 #[tauri::command]
 pub(crate) async fn desktop_prepare_directory_trust(
-    window: tauri::WebviewWindow,
+    webview: tauri::Webview,
     provider: String,
     directory: String,
     approval: Option<String>,
 ) -> Result<DirectoryTrustResult, String> {
-    if window.label() != MAIN_WINDOW_LABEL {
+    if webview.label() != MAIN_WEBVIEW_LABEL {
         return Err("Directory trust setup is restricted to the local main window.".to_owned());
     }
     if !Path::new(&directory).is_absolute() {

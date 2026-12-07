@@ -64,7 +64,7 @@ mod imp {
 
     #[tauri::command]
     pub fn native_terminal_attach(
-        _window: tauri::WebviewWindow,
+        _webview: tauri::Webview,
         _state: tauri::State<'_, NativeTerminalState>,
         _launch: tauri::State<'_, crate::desktop::launch_runtime::DesktopLaunchRuntime>,
         _run_id: String,
@@ -85,7 +85,7 @@ mod imp {
 
     #[tauri::command]
     pub fn native_terminal_set_frame(
-        _window: tauri::WebviewWindow,
+        _webview: tauri::Webview,
         _state: tauri::State<'_, NativeTerminalState>,
         _handle: String,
         _frame: NativeTerminalFrame,
@@ -95,7 +95,7 @@ mod imp {
 
     #[tauri::command]
     pub fn native_terminal_hide(
-        _window: tauri::WebviewWindow,
+        _webview: tauri::Webview,
         _state: tauri::State<'_, NativeTerminalState>,
         _handle: String,
     ) -> Result<(), String> {
@@ -104,7 +104,7 @@ mod imp {
 
     #[tauri::command]
     pub fn native_terminal_show(
-        _window: tauri::WebviewWindow,
+        _webview: tauri::Webview,
         _state: tauri::State<'_, NativeTerminalState>,
         _handle: String,
         _frame: NativeTerminalFrame,
@@ -114,7 +114,7 @@ mod imp {
 
     #[tauri::command]
     pub fn native_terminal_focus(
-        _window: tauri::WebviewWindow,
+        _webview: tauri::Webview,
         _state: tauri::State<'_, NativeTerminalState>,
         _handle: String,
     ) -> Result<(), String> {
@@ -123,7 +123,7 @@ mod imp {
 
     #[tauri::command]
     pub fn native_terminal_set_webview_interaction(
-        _window: tauri::WebviewWindow,
+        _webview: tauri::Webview,
         _state: tauri::State<'_, NativeTerminalState>,
         _handle: String,
         _webview_focus: bool,
@@ -135,7 +135,7 @@ mod imp {
 
     #[tauri::command]
     pub fn native_terminal_detach(
-        _window: tauri::WebviewWindow,
+        _webview: tauri::Webview,
         _state: tauri::State<'_, NativeTerminalState>,
         _handle: String,
     ) -> Result<(), String> {
@@ -145,7 +145,7 @@ mod imp {
     #[cfg(feature = "desktop-acceptance")]
     #[tauri::command]
     pub fn native_terminal_retention_benchmark(
-        _window: tauri::WebviewWindow,
+        _webview: tauri::Webview,
         _state: tauri::State<'_, NativeTerminalState>,
         _count: u16,
         _frame: NativeTerminalFrame,

@@ -12,7 +12,7 @@ use tauri_plugin_dialog::DialogExt;
 use crate::desktop::folder_selection::absolute_folder_path;
 use crate::desktop::frontend_log::{append_frontend_log, frontend_log_line};
 use crate::desktop::launch_runtime::DesktopLaunchRuntime;
-use crate::desktop::lifecycle::MAIN_WINDOW_LABEL;
+use crate::desktop::lifecycle::MAIN_WEBVIEW_LABEL;
 use crate::desktop::runtime_configuration::RuntimeStartupConfiguration;
 use crate::desktop::service_state::DesktopServiceState;
 use ticketry_tool_discovery as discovery;
@@ -28,12 +28,12 @@ pub fn desktop_runtime_configuration(
 
 #[tauri::command]
 pub async fn desktop_launch_default_coding_agent(
-    window: tauri::WebviewWindow,
+    webview: tauri::Webview,
     issue_id: String,
     services: tauri::State<'_, DesktopServiceState>,
     launch: tauri::State<'_, DesktopLaunchRuntime>,
 ) -> Result<serde_json::Value, String> {
-    if window.label() != MAIN_WINDOW_LABEL {
+    if webview.label() != MAIN_WEBVIEW_LABEL {
         return Err("agent launch is restricted to the local main window".to_owned());
     }
     // Reuse the pool composition already opened. A pool per click would
@@ -75,13 +75,13 @@ pub async fn desktop_launch_default_coding_agent(
 /// Bridge from the local main webview to the optional process log.
 #[tauri::command]
 pub fn desktop_append_frontend_log(
-    window: tauri::WebviewWindow,
+    webview: tauri::Webview,
     _state: tauri::State<'_, DesktopServiceState>,
     log: tauri::State<'_, ticketry_diagnostics::FileLog>,
     level: String,
     message: String,
 ) -> Result<(), String> {
-    if window.label() != MAIN_WINDOW_LABEL {
+    if webview.label() != MAIN_WEBVIEW_LABEL {
         return Err("frontend logs are restricted to the local main window".to_owned());
     }
     let line = frontend_log_line(&level, &message)?;
@@ -90,10 +90,10 @@ pub fn desktop_append_frontend_log(
 
 #[tauri::command]
 pub fn desktop_file_logging_enabled(
-    window: tauri::WebviewWindow,
+    webview: tauri::Webview,
     log: tauri::State<'_, ticketry_diagnostics::FileLog>,
 ) -> Result<bool, String> {
-    if window.label() != MAIN_WINDOW_LABEL {
+    if webview.label() != MAIN_WEBVIEW_LABEL {
         return Err("file logging status is restricted to the local main window".to_owned());
     }
     Ok(log.is_enabled())
@@ -114,15 +114,15 @@ pub fn desktop_retry_services(
 /// Open one directory-only native chooser parented to the local main window.
 /// The webview receives only the selected absolute path or cancellation.
 #[tauri::command]
-pub async fn desktop_pick_folder(window: tauri::WebviewWindow) -> Result<Option<String>, String> {
-    if window.label() != MAIN_WINDOW_LABEL {
+pub async fn desktop_pick_folder(webview: tauri::Webview) -> Result<Option<String>, String> {
+    if webview.label() != MAIN_WEBVIEW_LABEL {
         return Err("native folder picker is restricted to the main window".to_owned());
     }
     absolute_folder_path(
-        window
+        webview
             .dialog()
             .file()
-            .set_parent(&window)
+            .set_parent(&webview.window())
             .blocking_pick_folder(),
     )
 }

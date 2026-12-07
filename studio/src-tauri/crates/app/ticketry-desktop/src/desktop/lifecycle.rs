@@ -12,6 +12,9 @@ use crate::native_terminal;
 use ticketry_terminal::ViewerCommandState;
 
 pub const MAIN_WINDOW_LABEL: &str = "main";
+/// The label of Ticketry's own page. Host commands gate on the calling web view,
+/// not its window: chat views are children of the main window with other labels.
+pub const MAIN_WEBVIEW_LABEL: &str = "main";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DesktopLifecycleEvent {

@@ -182,8 +182,8 @@ projection has no thread-level status; the shell snapshot
 | Two turns inside one poll interval | Both visible afterwards as ordinals 2 and 3 | `snapshots/two-th-two.json` |
 
 - **Claude only.** Every status launch used a Claude model. Codex statuses
-  and request kinds were not observed; Phase 2 must observe them before its
-  LLD. "Completed" and "Failed" are shown in `frames/status.ndjson`, not in a
+  and request kinds were observed afterwards, before the Phase 2 LLD; see
+  [Codex statuses](#codex-statuses-2026-12-07). "Completed" and "Failed" are shown in `frames/status.ndjson`, not in a
   snapshot file.
 - **"Needs you" must come from pending `runtimeRequests`, not from run status.**
   Run status stays `running` while waiting; `waiting` was not observed.
@@ -622,3 +622,48 @@ with protocol-only probes against the scratch sidecar (no model turns), using
 Not closed by these checks: a SIGKILL of T3 between accept and resend, any
 Codex launch under G2, and an agent turn on a `thread.create` thread (its real
 cwd, and the crash between `thread.create` and `message.dispatch`).
+
+## Codex statuses (2026-12-07)
+
+Observed on the scratch sidecar (t3@0.1.14, model `gpt-6-luna`) as Phase 2's
+precondition. Each round is one thread; the projection is
+`GET /api/orchestration/threads/<id>`, and the shell row is
+`GET /api/orchestration/shell` (`snapshots/codex-shell-after.json`).
+
+| Round | Projection | Shell row (`ThreadShell`) | File |
+|---|---|---|---|
+| Approval (`approval-required`, shell write) | run `running`; `runtimeRequests[]` `kind:"command"`, `status:"pending"`, `responseCapability.type:"live"` | `status:"running"`, `pendingRuntimeRequest {id, kind:"command", createdAt, blocking:true}` | `codex-approval-before.json` |
+| Approval answered `decision:"accept"` | request `resolved`; run `completed`; the command ran | `status:"completed"`, `pendingRuntimeRequest:null` | `codex-approval-after.json` |
+| Question (`interactionMode:"plan"`) | run `running`; request `kind:"user_input"`, `pending`; turn item `questions[0] {id:"greeting", header, question, options}` | `running` with a pending request | `codex-question-before.json` |
+| Question answered `answers:{"greeting":"Hello"}` | request `resolved`; run `completed` | `completed` | `codex-question-after.json` |
+| `run.interrupt` mid-command | run `interrupted`; provider thread `idle` | `status:"interrupted"` | `codex-interrupted.json` |
+| Unknown model | run `failed` | `status:"failed"`, `lastErrorClass:"provider_error"` | `codex-failed.json` |
+| SIGTERM to the sidecar with an approval pending, then restart | run `cancelled`; request `cancelled`, `responseCapability {type:"not_resumable"}`; session `stopped`; no continuation run | `status:"cancelled"`, `pendingRuntimeRequest:null` | `codex-stop-pending.json`, `codex-stop-after-restart.json` |
+
+- **Same shape as Claude.** Run statuses, request lifecycle and the graceful
+  stop match the Claude table above. `waiting` was not observed for either
+  provider: "Needs you" comes from a pending request, and the shell row
+  already carries it as `pendingRuntimeRequest`.
+- **Answers are keyed by question `id`.** Codex's question carries
+  `id:"greeting"`, and the answer map used that id. Phase 2 keys answers by
+  the question's `id` when present, else by its text.
+- **Codex request kind is `command`** for a shell command, where Claude's
+  file write was `file-change`.
+- **Codex follows the user's own instructions.** Of five shell-write
+  prompts, one was declined because the user's global agent instructions asked
+  for a terminal pane first, and one because the path was outside the writable
+  workspace; three raised the approval. Prompts in tests must not depend on Codex choosing to act.
+- **`thread.tool-overrides.set` was accepted mid-run.** `{"probe":false}`
+  returned `Success` while an approval was pending, and the run continued.
+  `probe` is not a configured server, so this may be a no-op the refusal
+  check skips; the refusal reported in `source-reports/verify_mcp-env-identity.md`
+  was not reproduced. On an idle thread it is accepted and the shell row shows
+  `toolOverrides:{}`.
+- **Side effect on the user's Codex config.** T3's Codex session added
+  `[projects."<scratch repo>"] trust_level = "trusted"` to `~/.codex/config.toml`.
+  It was removed and the file matches its pre-round snapshot. A packaged
+  sidecar would do the same for each project it opens; Phase 2 records this
+  as a host side effect.
+- **Ping/Pong** was not exercised: the probes never send `Ping`, and the
+  server's Pong keeps the socket alive (see `source-reports/read_wire-protocol.md`).
+

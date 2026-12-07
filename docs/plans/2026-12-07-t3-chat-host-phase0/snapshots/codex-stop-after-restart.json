@@ -1,0 +1,607 @@
+{
+ "snapshotSequence": 2270,
+ "projection": {
+  "thread": {
+   "createdBy": "user",
+   "creationSource": "web",
+   "id": "p2-cx-stop3",
+   "projectId": "a39be8fd-2e3b-46d7-b462-258a348407f5",
+   "title": "PROBE p2-cx-stop3",
+   "providerInstanceId": "codex",
+   "modelSelection": {
+    "instanceId": "codex",
+    "model": "gpt-6-luna"
+   },
+   "runtimeMode": "approval-required",
+   "interactionMode": "default",
+   "branch": "main",
+   "worktreePath": null,
+   "pullRequests": [],
+   "activeProviderThreadId": "provider-thread:provider:codex:native-thread:pending%3Arun%3Athread%3Ap2-cx-stop3%3Aordinal%3A1",
+   "lineage": {
+    "parentThreadId": null,
+    "relationshipToParent": null,
+    "rootThreadId": "p2-cx-stop3"
+   },
+   "forkedFrom": null,
+   "createdAt": "2026-12-07T14:14:18.513Z",
+   "updatedAt": "2026-12-07T14:17:44.755Z",
+   "archivedAt": null,
+   "settledOverride": null,
+   "settledAt": null,
+   "snoozedUntil": null,
+   "snoozedAt": null,
+   "toolOverrides": {},
+   "lastVisitedAt": "2026-12-07T14:14:18.512Z",
+   "deletedAt": null
+  },
+  "runs": [
+   {
+    "id": "run:thread:p2-cx-stop3:ordinal:1",
+    "threadId": "p2-cx-stop3",
+    "ordinal": 1,
+    "providerInstanceId": "codex",
+    "modelSelection": {
+     "instanceId": "codex",
+     "model": "gpt-6-luna"
+    },
+    "providerThreadId": "provider-thread:provider:codex:native-thread:pending%3Arun%3Athread%3Ap2-cx-stop3%3Aordinal%3A1",
+    "userMessageId": "msg-p2-cx-stop3",
+    "rootNodeId": "node:run:run%3Athread%3Ap2-cx-stop3%3Aordinal%3A1:root",
+    "activeAttemptId": "run-attempt:run:run%3Athread%3Ap2-cx-stop3%3Aordinal%3A1:attempt:1",
+    "status": "cancelled",
+    "queuePosition": null,
+    "requestedAt": "2026-12-07T14:14:18.514Z",
+    "startedAt": "2026-12-07T14:14:18.594Z",
+    "completedAt": "2026-12-07T14:17:44.755Z",
+    "checkpointId": null,
+    "contextHandoffId": null,
+    "workspacePreparation": {
+     "type": "root"
+    }
+   }
+  ],
+  "attempts": [
+   {
+    "id": "run-attempt:run:run%3Athread%3Ap2-cx-stop3%3Aordinal%3A1:attempt:1",
+    "nativeThreadId": "01a250da-fcb3-7952-8f62-3be084fce7e2",
+    "runId": "run:thread:p2-cx-stop3:ordinal:1",
+    "attemptOrdinal": 1,
+    "rootNodeId": "node:run:run%3Athread%3Ap2-cx-stop3%3Aordinal%3A1:root",
+    "providerInstanceId": "codex",
+    "providerThreadId": "provider-thread:provider:codex:native-thread:pending%3Arun%3Athread%3Ap2-cx-stop3%3Aordinal%3A1",
+    "providerTurnId": null,
+    "reason": "initial",
+    "status": "cancelled",
+    "startedAt": "2026-12-07T14:14:18.594Z",
+    "completedAt": "2026-12-07T14:17:44.755Z",
+    "startedModes": {
+     "runtimeMode": "approval-required",
+     "interactionMode": "default"
+    }
+   }
+  ],
+  "nodes": [
+   {
+    "id": "node:run:run%3Athread%3Ap2-cx-stop3%3Aordinal%3A1:root",
+    "threadId": "p2-cx-stop3",
+    "runId": "run:thread:p2-cx-stop3:ordinal:1",
+    "parentNodeId": null,
+    "rootNodeId": "node:run:run%3Athread%3Ap2-cx-stop3%3Aordinal%3A1:root",
+    "kind": "root_turn",
+    "status": "cancelled",
+    "countsForRun": true,
+    "providerThreadId": "provider-thread:provider:codex:native-thread:pending%3Arun%3Athread%3Ap2-cx-stop3%3Aordinal%3A1",
+    "providerTurnId": null,
+    "nativeItemRef": null,
+    "runtimeRequestId": null,
+    "checkpointScopeId": "checkpoint-scope:thread:p2-cx-stop3:name:root",
+    "startedAt": "2026-12-07T14:14:18.594Z",
+    "completedAt": "2026-12-07T14:17:44.755Z"
+   },
+   {
+    "id": "node:provider:codex:native-item:exec-a0c74c57-7e65-4fd2-9727-2d96a23def14",
+    "threadId": "p2-cx-stop3",
+    "runId": "run:thread:p2-cx-stop3:ordinal:1",
+    "parentNodeId": "node:run:run%3Athread%3Ap2-cx-stop3%3Aordinal%3A1:root",
+    "rootNodeId": "node:run:run%3Athread%3Ap2-cx-stop3%3Aordinal%3A1:root",
+    "kind": "tool_call",
+    "status": "cancelled",
+    "countsForRun": false,
+    "providerThreadId": "provider-thread:provider:codex:native-thread:pending%3Arun%3Athread%3Ap2-cx-stop3%3Aordinal%3A1",
+    "providerTurnId": "provider-turn:provider:codex:native-turn:01a250da-fd28-7dc0-9c9c-ba1d2dd4eade",
+    "nativeItemRef": {
+     "driver": "codex",
+     "nativeId": "exec-a0c74c57-7e65-4fd2-9727-2d96a23def14",
+     "strength": "strong"
+    },
+    "runtimeRequestId": null,
+    "checkpointScopeId": null,
+    "startedAt": "2026-12-07T14:14:23.644Z",
+    "completedAt": "2026-12-07T14:17:44.755Z"
+   },
+   {
+    "id": "node:runtime-request:runtime-request%3Aprovider%3Acodex%3Aprovider-turn%3Aprovider-turn%253Aprovider%253Acodex%253Anative-turn%253A01a250da-fd28-7dc0-9c9c-ba1d2dd4eade%3Anative-request%3Aexec-a0c74c57-7e65-4fd2-9727-2d96a23def14%3Ae94db5e7-2f4e-4cc0-82ab-a59bd702b684",
+    "threadId": "p2-cx-stop3",
+    "runId": "run:thread:p2-cx-stop3:ordinal:1",
+    "parentNodeId": "node:provider:codex:native-item:exec-a0c74c57-7e65-4fd2-9727-2d96a23def14",
+    "rootNodeId": "node:run:run%3Athread%3Ap2-cx-stop3%3Aordinal%3A1:root",
+    "kind": "approval_request",
+    "status": "cancelled",
+    "countsForRun": false,
+    "providerThreadId": "provider-thread:provider:codex:native-thread:pending%3Arun%3Athread%3Ap2-cx-stop3%3Aordinal%3A1",
+    "providerTurnId": "provider-turn:provider:codex:native-turn:01a250da-fd28-7dc0-9c9c-ba1d2dd4eade",
+    "nativeItemRef": {
+     "driver": "codex",
+     "nativeId": "exec-a0c74c57-7e65-4fd2-9727-2d96a23def14",
+     "strength": "strong"
+    },
+    "runtimeRequestId": "runtime-request:provider:codex:provider-turn:provider-turn%3Aprovider%3Acodex%3Anative-turn%3A01a250da-fd28-7dc0-9c9c-ba1d2dd4eade:native-request:exec-a0c74c57-7e65-4fd2-9727-2d96a23def14:e94db5e7-2f4e-4cc0-82ab-a59bd702b684",
+    "checkpointScopeId": null,
+    "startedAt": "2026-12-07T14:14:23.646Z",
+    "completedAt": "2026-12-07T14:17:44.747Z"
+   }
+  ],
+  "subagents": [],
+  "providerSessions": [
+   {
+    "id": "provider-session:provider-instance:codex:shared",
+    "driver": "codex",
+    "providerInstanceId": "codex",
+    "status": "stopped",
+    "cwd": "/private/tmp/claude-501/-Users-karthik-merge-conflicts-ticketry-main/2cdaed5b-584c-49c6-9486-7e97d283e716/scratchpad/repo",
+    "model": "gpt-6-luna",
+    "capabilities": {
+     "sessions": {
+      "supportsMultipleProviderThreadsPerSession": true,
+      "supportsModelSwitchInSession": true,
+      "supportsProviderSwitchingViaHandoff": true,
+      "supportsRuntimeModeSwitchInSession": true,
+      "pendingRequestsSurviveRestart": false
+     },
+     "threads": {
+      "canCreateEmptyThread": true,
+      "canReadThreadSnapshot": true,
+      "canRollbackThread": true,
+      "canForkThread": true,
+      "canForkFromTurn": true,
+      "canForkWhileSourceRunning": true,
+      "canForkFromSubagentThread": true,
+      "exposesNativeThreadId": true
+     },
+     "turns": {
+      "exposesNativeTurnId": true,
+      "emitsTurnStarted": true,
+      "emitsTurnCompleted": true,
+      "supportsInterrupt": true,
+      "supportsNativeResume": true,
+      "supportsActiveSteering": true,
+      "activeSteeringDuringCompaction": true,
+      "supportsSteeringByInterruptRestart": true,
+      "supportsQueuedMessages": true,
+      "terminalStatusQuality": "strong"
+     },
+     "streaming": {
+      "streamsAssistantText": true,
+      "streamsReasoning": true,
+      "streamsToolOutput": true,
+      "streamsPlanText": true,
+      "emitsMessageCompleted": true
+     },
+     "tools": {
+      "exposesToolItemIds": true,
+      "emitsToolStarted": true,
+      "emitsToolCompleted": true,
+      "emitsToolOutput": true,
+      "supportsMcpTools": true,
+      "supportsDynamicToolCallbacks": true
+     },
+     "approvals": {
+      "supportsCommandApproval": true,
+      "supportsFileReadApproval": true,
+      "supportsFileChangeApproval": true,
+      "supportsApplyPatchApproval": true,
+      "approvalsHaveNativeRequestIds": true,
+      "approvalCallbacksAreLiveOnly": true,
+      "approvalsCanOriginateFromSubagents": true
+     },
+     "planning": {
+      "emitsPlanUpdated": true,
+      "emitsTodoList": true,
+      "emitsProposedPlan": true,
+      "supportsStructuredQuestions": true,
+      "planDeltasHaveItemIds": true
+     },
+     "subagents": {
+      "supportsSubagents": true,
+      "exposesSubagentThreadIds": true,
+      "emitsSubagentLifecycle": true,
+      "canWaitForSubagents": true,
+      "canCloseSubagents": true,
+      "canForkSubagentThread": true
+     },
+     "context": {
+      "acceptsSystemContext": true,
+      "acceptsDeveloperContext": true,
+      "acceptsSyntheticUserContext": true,
+      "canGenerateSummaries": true,
+      "canConsumeHandoffSummaries": true,
+      "supportsDeltaHandoff": true,
+      "supportsFullThreadHandoff": true,
+      "maxRecommendedHandoffChars": null
+     },
+     "checkpointing": {
+      "appCanCheckpointFilesystem": true,
+      "supportsNestedCheckpointScopes": true,
+      "providerCanRollbackConversation": true,
+      "providerRollbackReturnsSnapshot": true,
+      "providerCanReadConversationSnapshot": true
+     },
+     "identity": {
+      "nativeThreadIds": "strong",
+      "nativeTurnIds": "strong",
+      "nativeItemIds": "strong",
+      "nativeRequestIds": "strong"
+     },
+     "runtimePolicy": {
+      "enforcement": "native"
+     }
+    },
+    "extensionStatuses": [],
+    "createdAt": "2026-12-07T14:08:30.106Z",
+    "updatedAt": "2026-12-07T14:17:44.741Z",
+    "lastError": null
+   }
+  ],
+  "providerThreads": [
+   {
+    "id": "provider-thread:provider:codex:native-thread:pending%3Arun%3Athread%3Ap2-cx-stop3%3Aordinal%3A1",
+    "driver": "codex",
+    "providerInstanceId": "codex",
+    "providerSessionId": "provider-session:provider-instance:codex:shared",
+    "appThreadId": "p2-cx-stop3",
+    "ownerNodeId": null,
+    "nativeThreadRef": {
+     "driver": "codex",
+     "nativeId": "01a250da-fcb3-7952-8f62-3be084fce7e2",
+     "strength": "strong"
+    },
+    "nativeConversationHeadRef": null,
+    "status": "idle",
+    "firstRunOrdinal": 1,
+    "lastRunOrdinal": 1,
+    "handoffIds": [],
+    "forkedFrom": null,
+    "pendingBackgroundTasks": [],
+    "contextUsage": null,
+    "nativeMetadata": null,
+    "goal": null,
+    "createdAt": "2026-12-07T14:14:18.514Z",
+    "updatedAt": "2026-12-07T14:17:44.755Z"
+   }
+  ],
+  "providerTurns": [
+   {
+    "id": "provider-turn:provider:codex:native-turn:01a250da-fd28-7dc0-9c9c-ba1d2dd4eade",
+    "providerThreadId": "provider-thread:provider:codex:native-thread:pending%3Arun%3Athread%3Ap2-cx-stop3%3Aordinal%3A1",
+    "nodeId": "node:run:run%3Athread%3Ap2-cx-stop3%3Aordinal%3A1:root",
+    "runAttemptId": "run-attempt:run:run%3Athread%3Ap2-cx-stop3%3Aordinal%3A1:attempt:1",
+    "nativeTurnRef": {
+     "driver": "codex",
+     "nativeId": "01a250da-fd28-7dc0-9c9c-ba1d2dd4eade",
+     "strength": "strong"
+    },
+    "ordinal": 1,
+    "status": "cancelled",
+    "startedAt": "2026-12-07T14:14:18.672Z",
+    "completedAt": "2026-12-07T14:17:44.755Z"
+   }
+  ],
+  "runtimeRequests": [
+   {
+    "id": "runtime-request:provider:codex:provider-turn:provider-turn%3Aprovider%3Acodex%3Anative-turn%3A01a250da-fd28-7dc0-9c9c-ba1d2dd4eade:native-request:exec-a0c74c57-7e65-4fd2-9727-2d96a23def14:e94db5e7-2f4e-4cc0-82ab-a59bd702b684",
+    "nodeId": "node:runtime-request:runtime-request%3Aprovider%3Acodex%3Aprovider-turn%3Aprovider-turn%253Aprovider%253Acodex%253Anative-turn%253A01a250da-fd28-7dc0-9c9c-ba1d2dd4eade%3Anative-request%3Aexec-a0c74c57-7e65-4fd2-9727-2d96a23def14%3Ae94db5e7-2f4e-4cc0-82ab-a59bd702b684",
+    "providerTurnId": "provider-turn:provider:codex:native-turn:01a250da-fd28-7dc0-9c9c-ba1d2dd4eade",
+    "nativeRequestRef": {
+     "driver": "codex",
+     "nativeId": "exec-a0c74c57-7e65-4fd2-9727-2d96a23def14",
+     "strength": "strong"
+    },
+    "kind": "command",
+    "status": "cancelled",
+    "responseCapability": {
+     "type": "not_resumable",
+     "reason": "Provider session was closed before this runtime request was resolved."
+    },
+    "createdAt": "2026-12-07T14:14:23.646Z",
+    "resolvedAt": "2026-12-07T14:17:44.747Z"
+   }
+  ],
+  "messages": [
+   {
+    "createdBy": "user",
+    "creationSource": "web",
+    "id": "msg-p2-cx-stop3",
+    "threadId": "p2-cx-stop3",
+    "runId": "run:thread:p2-cx-stop3:ordinal:1",
+    "nodeId": "node:run:run%3Athread%3Ap2-cx-stop3%3Aordinal%3A1:root",
+    "role": "user",
+    "text": "Using a shell command, create a file named p2-codex-approval-3.txt containing the word hello. Do nothing else.",
+    "attachments": [],
+    "streaming": false,
+    "createdAt": "2026-12-07T14:14:18.514Z",
+    "updatedAt": "2026-12-07T14:14:18.514Z"
+   }
+  ],
+  "plans": [],
+  "turnItems": [
+   {
+    "id": "turn-item:message:msg-p2-cx-stop3",
+    "threadId": "p2-cx-stop3",
+    "runId": "run:thread:p2-cx-stop3:ordinal:1",
+    "nodeId": "node:run:run%3Athread%3Ap2-cx-stop3%3Aordinal%3A1:root",
+    "providerThreadId": "provider-thread:provider:codex:native-thread:pending%3Arun%3Athread%3Ap2-cx-stop3%3Aordinal%3A1",
+    "providerTurnId": null,
+    "nativeItemRef": null,
+    "parentItemId": null,
+    "ordinal": 1000001,
+    "status": "completed",
+    "title": null,
+    "startedAt": "2026-12-07T14:14:18.514Z",
+    "completedAt": "2026-12-07T14:14:18.514Z",
+    "updatedAt": "2026-12-07T14:14:18.514Z",
+    "createdBy": "user",
+    "creationSource": "web",
+    "type": "user_message",
+    "messageId": "msg-p2-cx-stop3",
+    "inputIntent": "turn_start",
+    "text": "Using a shell command, create a file named p2-codex-approval-3.txt containing the word hello. Do nothing else.",
+    "attachments": []
+   },
+   {
+    "id": "turn-item:provider:codex:native-item:workspace-preparation%3Arun%3Athread%3Ap2-cx-stop3%3Aordinal%3A1",
+    "threadId": "p2-cx-stop3",
+    "runId": "run:thread:p2-cx-stop3:ordinal:1",
+    "nodeId": "node:run:run%3Athread%3Ap2-cx-stop3%3Aordinal%3A1:root",
+    "providerThreadId": "provider-thread:provider:codex:native-thread:pending%3Arun%3Athread%3Ap2-cx-stop3%3Aordinal%3A1",
+    "providerTurnId": null,
+    "nativeItemRef": null,
+    "parentItemId": null,
+    "ordinal": 1000002,
+    "status": "completed",
+    "title": "Workspace ready",
+    "startedAt": "2026-12-07T14:14:18.514Z",
+    "completedAt": "2026-12-07T14:14:18.529Z",
+    "updatedAt": "2026-12-07T14:14:18.529Z",
+    "type": "command_execution",
+    "input": "Preparing workspace",
+    "outputOmitted": true,
+    "exitCode": 0
+   },
+   {
+    "id": "turn-item:provider:codex:native-item:exec-a0c74c57-7e65-4fd2-9727-2d96a23def14",
+    "threadId": "p2-cx-stop3",
+    "runId": "run:thread:p2-cx-stop3:ordinal:1",
+    "nodeId": "node:provider:codex:native-item:exec-a0c74c57-7e65-4fd2-9727-2d96a23def14",
+    "providerThreadId": "provider-thread:provider:codex:native-thread:pending%3Arun%3Athread%3Ap2-cx-stop3%3Aordinal%3A1",
+    "providerTurnId": "provider-turn:provider:codex:native-turn:01a250da-fd28-7dc0-9c9c-ba1d2dd4eade",
+    "nativeItemRef": {
+     "driver": "codex",
+     "nativeId": "exec-a0c74c57-7e65-4fd2-9727-2d96a23def14",
+     "strength": "strong"
+    },
+    "parentItemId": null,
+    "ordinal": 1000003,
+    "status": "cancelled",
+    "title": null,
+    "startedAt": "2026-12-07T14:14:23.644Z",
+    "completedAt": "2026-12-07T14:17:44.755Z",
+    "updatedAt": "2026-12-07T14:17:44.755Z",
+    "type": "command_execution",
+    "input": "/bin/zsh -lc \"pwd && printf 'hello' > p2-codex-approval-3.txt\"",
+    "completionWake": "always"
+   },
+   {
+    "id": "turn-item:runtime-request:runtime-request%3Aprovider%3Acodex%3Aprovider-turn%3Aprovider-turn%253Aprovider%253Acodex%253Anative-turn%253A01a250da-fd28-7dc0-9c9c-ba1d2dd4eade%3Anative-request%3Aexec-a0c74c57-7e65-4fd2-9727-2d96a23def14%3Ae94db5e7-2f4e-4cc0-82ab-a59bd702b684",
+    "threadId": "p2-cx-stop3",
+    "runId": "run:thread:p2-cx-stop3:ordinal:1",
+    "nodeId": "node:runtime-request:runtime-request%3Aprovider%3Acodex%3Aprovider-turn%3Aprovider-turn%253Aprovider%253Acodex%253Anative-turn%253A01a250da-fd28-7dc0-9c9c-ba1d2dd4eade%3Anative-request%3Aexec-a0c74c57-7e65-4fd2-9727-2d96a23def14%3Ae94db5e7-2f4e-4cc0-82ab-a59bd702b684",
+    "providerThreadId": "provider-thread:provider:codex:native-thread:pending%3Arun%3Athread%3Ap2-cx-stop3%3Aordinal%3A1",
+    "providerTurnId": "provider-turn:provider:codex:native-turn:01a250da-fd28-7dc0-9c9c-ba1d2dd4eade",
+    "nativeItemRef": {
+     "driver": "codex",
+     "nativeId": "exec-a0c74c57-7e65-4fd2-9727-2d96a23def14",
+     "strength": "strong"
+    },
+    "parentItemId": null,
+    "ordinal": 1000004,
+    "status": "cancelled",
+    "title": null,
+    "startedAt": "2026-12-07T14:14:23.646Z",
+    "completedAt": "2026-12-07T14:17:44.747Z",
+    "updatedAt": "2026-12-07T14:17:44.747Z",
+    "type": "approval_request",
+    "requestId": "runtime-request:provider:codex:provider-turn:provider-turn%3Aprovider%3Acodex%3Anative-turn%3A01a250da-fd28-7dc0-9c9c-ba1d2dd4eade:native-request:exec-a0c74c57-7e65-4fd2-9727-2d96a23def14:e94db5e7-2f4e-4cc0-82ab-a59bd702b684",
+    "requestKind": "command",
+    "prompt": "/bin/zsh -lc \"pwd && printf 'hello' > p2-codex-approval-3.txt\"\ncwd /private/tmp/claude-501/-Users-karthik-merge-conflicts-ticketry-main/2cdaed5b-584c-49c6-9486-7e97d283e716/scratchpad/repo"
+   },
+   {
+    "id": "turn-item:run:run%3Athread%3Ap2-cx-stop3%3Aordinal%3A1:signal:server-recovery",
+    "threadId": "p2-cx-stop3",
+    "runId": "run:thread:p2-cx-stop3:ordinal:1",
+    "nodeId": "node:run:run%3Athread%3Ap2-cx-stop3%3Aordinal%3A1:root",
+    "providerThreadId": "provider-thread:provider:codex:native-thread:pending%3Arun%3Athread%3Ap2-cx-stop3%3Aordinal%3A1",
+    "providerTurnId": null,
+    "nativeItemRef": null,
+    "parentItemId": null,
+    "ordinal": 1000005,
+    "status": "completed",
+    "title": "Server shut down",
+    "startedAt": "2026-12-07T14:17:44.755Z",
+    "completedAt": "2026-12-07T14:17:44.755Z",
+    "updatedAt": "2026-12-07T14:17:44.755Z",
+    "type": "system_notice",
+    "message": "Cancelled because the server shut down before the provider work completed."
+   }
+  ],
+  "checkpointScopes": [
+   {
+    "id": "checkpoint-scope:thread:p2-cx-stop3:name:root",
+    "threadId": "p2-cx-stop3",
+    "runId": "run:thread:p2-cx-stop3:ordinal:1",
+    "nodeId": "node:run:run%3Athread%3Ap2-cx-stop3%3Aordinal%3A1:root",
+    "parentScopeId": null,
+    "providerThreadId": "provider-thread:provider:codex:native-thread:pending%3Arun%3Athread%3Ap2-cx-stop3%3Aordinal%3A1",
+    "kind": "root_run",
+    "ordinalWithinParent": 0,
+    "advancesAppRunCount": true,
+    "cwd": "/private/tmp/claude-501/-Users-karthik-merge-conflicts-ticketry-main/2cdaed5b-584c-49c6-9486-7e97d283e716/scratchpad/repo",
+    "createdAt": "2026-12-07T14:14:18.529Z"
+   }
+  ],
+  "checkpoints": [],
+  "contextHandoffs": [],
+  "contextTransfers": [],
+  "visibleTurnItems": [
+   {
+    "position": 0,
+    "visibility": "local",
+    "sourceThreadId": "p2-cx-stop3",
+    "sourceItemId": "turn-item:message:msg-p2-cx-stop3",
+    "item": {
+     "id": "turn-item:message:msg-p2-cx-stop3",
+     "threadId": "p2-cx-stop3",
+     "runId": "run:thread:p2-cx-stop3:ordinal:1",
+     "nodeId": "node:run:run%3Athread%3Ap2-cx-stop3%3Aordinal%3A1:root",
+     "providerThreadId": "provider-thread:provider:codex:native-thread:pending%3Arun%3Athread%3Ap2-cx-stop3%3Aordinal%3A1",
+     "providerTurnId": null,
+     "nativeItemRef": null,
+     "parentItemId": null,
+     "ordinal": 1000001,
+     "status": "completed",
+     "title": null,
+     "startedAt": "2026-12-07T14:14:18.514Z",
+     "completedAt": "2026-12-07T14:14:18.514Z",
+     "updatedAt": "2026-12-07T14:14:18.514Z",
+     "createdBy": "user",
+     "creationSource": "web",
+     "type": "user_message",
+     "messageId": "msg-p2-cx-stop3",
+     "inputIntent": "turn_start",
+     "text": "Using a shell command, create a file named p2-codex-approval-3.txt containing the word hello. Do nothing else.",
+     "attachments": []
+    }
+   },
+   {
+    "position": 1,
+    "visibility": "local",
+    "sourceThreadId": "p2-cx-stop3",
+    "sourceItemId": "turn-item:provider:codex:native-item:workspace-preparation%3Arun%3Athread%3Ap2-cx-stop3%3Aordinal%3A1",
+    "item": {
+     "id": "turn-item:provider:codex:native-item:workspace-preparation%3Arun%3Athread%3Ap2-cx-stop3%3Aordinal%3A1",
+     "threadId": "p2-cx-stop3",
+     "runId": "run:thread:p2-cx-stop3:ordinal:1",
+     "nodeId": "node:run:run%3Athread%3Ap2-cx-stop3%3Aordinal%3A1:root",
+     "providerThreadId": "provider-thread:provider:codex:native-thread:pending%3Arun%3Athread%3Ap2-cx-stop3%3Aordinal%3A1",
+     "providerTurnId": null,
+     "nativeItemRef": null,
+     "parentItemId": null,
+     "ordinal": 1000002,
+     "status": "completed",
+     "title": "Workspace ready",
+     "startedAt": "2026-12-07T14:14:18.514Z",
+     "completedAt": "2026-12-07T14:14:18.529Z",
+     "updatedAt": "2026-12-07T14:14:18.529Z",
+     "type": "command_execution",
+     "input": "Preparing workspace",
+     "outputOmitted": true,
+     "exitCode": 0
+    }
+   },
+   {
+    "position": 2,
+    "visibility": "local",
+    "sourceThreadId": "p2-cx-stop3",
+    "sourceItemId": "turn-item:provider:codex:native-item:exec-a0c74c57-7e65-4fd2-9727-2d96a23def14",
+    "item": {
+     "id": "turn-item:provider:codex:native-item:exec-a0c74c57-7e65-4fd2-9727-2d96a23def14",
+     "threadId": "p2-cx-stop3",
+     "runId": "run:thread:p2-cx-stop3:ordinal:1",
+     "nodeId": "node:provider:codex:native-item:exec-a0c74c57-7e65-4fd2-9727-2d96a23def14",
+     "providerThreadId": "provider-thread:provider:codex:native-thread:pending%3Arun%3Athread%3Ap2-cx-stop3%3Aordinal%3A1",
+     "providerTurnId": "provider-turn:provider:codex:native-turn:01a250da-fd28-7dc0-9c9c-ba1d2dd4eade",
+     "nativeItemRef": {
+      "driver": "codex",
+      "nativeId": "exec-a0c74c57-7e65-4fd2-9727-2d96a23def14",
+      "strength": "strong"
+     },
+     "parentItemId": null,
+     "ordinal": 1000003,
+     "status": "cancelled",
+     "title": null,
+     "startedAt": "2026-12-07T14:14:23.644Z",
+     "completedAt": "2026-12-07T14:17:44.755Z",
+     "updatedAt": "2026-12-07T14:17:44.755Z",
+     "type": "command_execution",
+     "input": "/bin/zsh -lc \"pwd && printf 'hello' > p2-codex-approval-3.txt\"",
+     "completionWake": "always"
+    }
+   },
+   {
+    "position": 3,
+    "visibility": "local",
+    "sourceThreadId": "p2-cx-stop3",
+    "sourceItemId": "turn-item:runtime-request:runtime-request%3Aprovider%3Acodex%3Aprovider-turn%3Aprovider-turn%253Aprovider%253Acodex%253Anative-turn%253A01a250da-fd28-7dc0-9c9c-ba1d2dd4eade%3Anative-request%3Aexec-a0c74c57-7e65-4fd2-9727-2d96a23def14%3Ae94db5e7-2f4e-4cc0-82ab-a59bd702b684",
+    "item": {
+     "id": "turn-item:runtime-request:runtime-request%3Aprovider%3Acodex%3Aprovider-turn%3Aprovider-turn%253Aprovider%253Acodex%253Anative-turn%253A01a250da-fd28-7dc0-9c9c-ba1d2dd4eade%3Anative-request%3Aexec-a0c74c57-7e65-4fd2-9727-2d96a23def14%3Ae94db5e7-2f4e-4cc0-82ab-a59bd702b684",
+     "threadId": "p2-cx-stop3",
+     "runId": "run:thread:p2-cx-stop3:ordinal:1",
+     "nodeId": "node:runtime-request:runtime-request%3Aprovider%3Acodex%3Aprovider-turn%3Aprovider-turn%253Aprovider%253Acodex%253Anative-turn%253A01a250da-fd28-7dc0-9c9c-ba1d2dd4eade%3Anative-request%3Aexec-a0c74c57-7e65-4fd2-9727-2d96a23def14%3Ae94db5e7-2f4e-4cc0-82ab-a59bd702b684",
+     "providerThreadId": "provider-thread:provider:codex:native-thread:pending%3Arun%3Athread%3Ap2-cx-stop3%3Aordinal%3A1",
+     "providerTurnId": "provider-turn:provider:codex:native-turn:01a250da-fd28-7dc0-9c9c-ba1d2dd4eade",
+     "nativeItemRef": {
+      "driver": "codex",
+      "nativeId": "exec-a0c74c57-7e65-4fd2-9727-2d96a23def14",
+      "strength": "strong"
+     },
+     "parentItemId": null,
+     "ordinal": 1000004,
+     "status": "cancelled",
+     "title": null,
+     "startedAt": "2026-12-07T14:14:23.646Z",
+     "completedAt": "2026-12-07T14:17:44.747Z",
+     "updatedAt": "2026-12-07T14:17:44.747Z",
+     "type": "approval_request",
+     "requestId": "runtime-request:provider:codex:provider-turn:provider-turn%3Aprovider%3Acodex%3Anative-turn%3A01a250da-fd28-7dc0-9c9c-ba1d2dd4eade:native-request:exec-a0c74c57-7e65-4fd2-9727-2d96a23def14:e94db5e7-2f4e-4cc0-82ab-a59bd702b684",
+     "requestKind": "command",
+     "prompt": "/bin/zsh -lc \"pwd && printf 'hello' > p2-codex-approval-3.txt\"\ncwd /private/tmp/claude-501/-Users-karthik-merge-conflicts-ticketry-main/2cdaed5b-584c-49c6-9486-7e97d283e716/scratchpad/repo"
+    }
+   },
+   {
+    "position": 4,
+    "visibility": "local",
+    "sourceThreadId": "p2-cx-stop3",
+    "sourceItemId": "turn-item:run:run%3Athread%3Ap2-cx-stop3%3Aordinal%3A1:signal:server-recovery",
+    "item": {
+     "id": "turn-item:run:run%3Athread%3Ap2-cx-stop3%3Aordinal%3A1:signal:server-recovery",
+     "threadId": "p2-cx-stop3",
+     "runId": "run:thread:p2-cx-stop3:ordinal:1",
+     "nodeId": "node:run:run%3Athread%3Ap2-cx-stop3%3Aordinal%3A1:root",
+     "providerThreadId": "provider-thread:provider:codex:native-thread:pending%3Arun%3Athread%3Ap2-cx-stop3%3Aordinal%3A1",
+     "providerTurnId": null,
+     "nativeItemRef": null,
+     "parentItemId": null,
+     "ordinal": 1000005,
+     "status": "completed",
+     "title": "Server shut down",
+     "startedAt": "2026-12-07T14:17:44.755Z",
+     "completedAt": "2026-12-07T14:17:44.755Z",
+     "updatedAt": "2026-12-07T14:17:44.755Z",
+     "type": "system_notice",
+     "message": "Cancelled because the server shut down before the provider work completed."
+    }
+   }
+  ],
+  "updatedAt": "2026-12-07T14:17:44.755Z"
+ }
+}

@@ -1,0 +1,42 @@
+[
+ {
+  "id": "p2-cx-appr",
+  "status": "completed",
+  "activityRunStatus": null,
+  "pendingRuntimeRequest": null,
+  "lastErrorClass": null,
+  "lastErrorCode": null
+ },
+ {
+  "id": "p2-cx-intr",
+  "status": "interrupted",
+  "activityRunStatus": null,
+  "pendingRuntimeRequest": null,
+  "lastErrorClass": null,
+  "lastErrorCode": null
+ },
+ {
+  "id": "p2-cx-fail",
+  "status": "failed",
+  "activityRunStatus": null,
+  "pendingRuntimeRequest": null,
+  "lastErrorClass": "provider_error",
+  "lastErrorCode": "modelNotFound"
+ },
+ {
+  "id": "p2-cx-quest",
+  "status": "completed",
+  "activityRunStatus": null,
+  "pendingRuntimeRequest": null,
+  "lastErrorClass": null,
+  "lastErrorCode": null
+ },
+ {
+  "id": "p2-cx-stop3",
+  "status": "cancelled",
+  "activityRunStatus": null,
+  "pendingRuntimeRequest": null,
+  "lastErrorClass": null,
+  "lastErrorCode": null
+ }
+]

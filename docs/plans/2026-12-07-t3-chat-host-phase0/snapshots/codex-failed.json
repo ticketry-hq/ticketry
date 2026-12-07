@@ -1,0 +1,458 @@
+{
+ "snapshotSequence": 2044,
+ "projection": {
+  "thread": {
+   "createdBy": "user",
+   "creationSource": "web",
+   "id": "p2-cx-fail",
+   "projectId": "a39be8fd-2e3b-46d7-b462-258a348407f5",
+   "title": "PROBE p2-cx-fail",
+   "providerInstanceId": "codex",
+   "modelSelection": {
+    "instanceId": "codex",
+    "model": "no-such-model-p2"
+   },
+   "runtimeMode": "full-access",
+   "interactionMode": "default",
+   "branch": "main",
+   "worktreePath": null,
+   "pullRequests": [],
+   "activeProviderThreadId": "provider-thread:provider:codex:native-thread:pending%3Arun%3Athread%3Ap2-cx-fail%3Aordinal%3A1",
+   "lineage": {
+    "parentThreadId": null,
+    "relationshipToParent": null,
+    "rootThreadId": "p2-cx-fail"
+   },
+   "forkedFrom": null,
+   "createdAt": "2026-12-07T14:10:46.953Z",
+   "updatedAt": "2026-12-07T14:10:52.159Z",
+   "archivedAt": null,
+   "settledOverride": null,
+   "settledAt": null,
+   "snoozedUntil": null,
+   "snoozedAt": null,
+   "lastVisitedAt": "2026-12-07T14:10:46.952Z",
+   "deletedAt": null
+  },
+  "runs": [
+   {
+    "id": "run:thread:p2-cx-fail:ordinal:1",
+    "threadId": "p2-cx-fail",
+    "ordinal": 1,
+    "providerInstanceId": "codex",
+    "modelSelection": {
+     "instanceId": "codex",
+     "model": "no-such-model-p2"
+    },
+    "providerThreadId": "provider-thread:provider:codex:native-thread:pending%3Arun%3Athread%3Ap2-cx-fail%3Aordinal%3A1",
+    "userMessageId": "msg-p2-cx-fail",
+    "rootNodeId": "node:run:run%3Athread%3Ap2-cx-fail%3Aordinal%3A1:root",
+    "activeAttemptId": "run-attempt:run:run%3Athread%3Ap2-cx-fail%3Aordinal%3A1:attempt:1",
+    "status": "failed",
+    "queuePosition": null,
+    "requestedAt": "2026-12-07T14:10:46.953Z",
+    "startedAt": "2026-12-07T14:10:47.048Z",
+    "completedAt": "2026-12-07T14:10:52.159Z",
+    "checkpointId": null,
+    "contextHandoffId": null,
+    "workspacePreparation": {
+     "type": "root"
+    }
+   }
+  ],
+  "attempts": [
+   {
+    "id": "run-attempt:run:run%3Athread%3Ap2-cx-fail%3Aordinal%3A1:attempt:1",
+    "nativeThreadId": "01a250d7-c262-7870-a541-8a8300df9768",
+    "runId": "run:thread:p2-cx-fail:ordinal:1",
+    "attemptOrdinal": 1,
+    "rootNodeId": "node:run:run%3Athread%3Ap2-cx-fail%3Aordinal%3A1:root",
+    "providerInstanceId": "codex",
+    "providerThreadId": "provider-thread:provider:codex:native-thread:pending%3Arun%3Athread%3Ap2-cx-fail%3Aordinal%3A1",
+    "providerTurnId": null,
+    "reason": "initial",
+    "status": "failed",
+    "startedAt": "2026-12-07T14:10:47.048Z",
+    "completedAt": "2026-12-07T14:10:52.159Z",
+    "startedModes": {
+     "runtimeMode": "full-access",
+     "interactionMode": "default"
+    }
+   }
+  ],
+  "nodes": [
+   {
+    "id": "node:run:run%3Athread%3Ap2-cx-fail%3Aordinal%3A1:root",
+    "threadId": "p2-cx-fail",
+    "runId": "run:thread:p2-cx-fail:ordinal:1",
+    "parentNodeId": null,
+    "rootNodeId": "node:run:run%3Athread%3Ap2-cx-fail%3Aordinal%3A1:root",
+    "kind": "root_turn",
+    "status": "failed",
+    "countsForRun": true,
+    "providerThreadId": "provider-thread:provider:codex:native-thread:pending%3Arun%3Athread%3Ap2-cx-fail%3Aordinal%3A1",
+    "providerTurnId": null,
+    "nativeItemRef": null,
+    "runtimeRequestId": null,
+    "checkpointScopeId": "checkpoint-scope:thread:p2-cx-fail:name:root",
+    "startedAt": "2026-12-07T14:10:47.048Z",
+    "completedAt": "2026-12-07T14:10:52.159Z"
+   }
+  ],
+  "subagents": [],
+  "providerSessions": [
+   {
+    "id": "provider-session:provider-instance:codex:shared",
+    "driver": "codex",
+    "providerInstanceId": "codex",
+    "status": "ready",
+    "cwd": "/private/tmp/claude-501/-Users-karthik-merge-conflicts-ticketry-main/2cdaed5b-584c-49c6-9486-7e97d283e716/scratchpad/repo",
+    "model": "gpt-6-luna",
+    "capabilities": {
+     "sessions": {
+      "supportsMultipleProviderThreadsPerSession": true,
+      "supportsModelSwitchInSession": true,
+      "supportsProviderSwitchingViaHandoff": true,
+      "supportsRuntimeModeSwitchInSession": true,
+      "pendingRequestsSurviveRestart": false
+     },
+     "threads": {
+      "canCreateEmptyThread": true,
+      "canReadThreadSnapshot": true,
+      "canRollbackThread": true,
+      "canForkThread": true,
+      "canForkFromTurn": true,
+      "canForkWhileSourceRunning": true,
+      "canForkFromSubagentThread": true,
+      "exposesNativeThreadId": true
+     },
+     "turns": {
+      "exposesNativeTurnId": true,
+      "emitsTurnStarted": true,
+      "emitsTurnCompleted": true,
+      "supportsInterrupt": true,
+      "supportsNativeResume": true,
+      "supportsActiveSteering": true,
+      "activeSteeringDuringCompaction": true,
+      "supportsSteeringByInterruptRestart": true,
+      "supportsQueuedMessages": true,
+      "terminalStatusQuality": "strong"
+     },
+     "streaming": {
+      "streamsAssistantText": true,
+      "streamsReasoning": true,
+      "streamsToolOutput": true,
+      "streamsPlanText": true,
+      "emitsMessageCompleted": true
+     },
+     "tools": {
+      "exposesToolItemIds": true,
+      "emitsToolStarted": true,
+      "emitsToolCompleted": true,
+      "emitsToolOutput": true,
+      "supportsMcpTools": true,
+      "supportsDynamicToolCallbacks": true
+     },
+     "approvals": {
+      "supportsCommandApproval": true,
+      "supportsFileReadApproval": true,
+      "supportsFileChangeApproval": true,
+      "supportsApplyPatchApproval": true,
+      "approvalsHaveNativeRequestIds": true,
+      "approvalCallbacksAreLiveOnly": true,
+      "approvalsCanOriginateFromSubagents": true
+     },
+     "planning": {
+      "emitsPlanUpdated": true,
+      "emitsTodoList": true,
+      "emitsProposedPlan": true,
+      "supportsStructuredQuestions": true,
+      "planDeltasHaveItemIds": true
+     },
+     "subagents": {
+      "supportsSubagents": true,
+      "exposesSubagentThreadIds": true,
+      "emitsSubagentLifecycle": true,
+      "canWaitForSubagents": true,
+      "canCloseSubagents": true,
+      "canForkSubagentThread": true
+     },
+     "context": {
+      "acceptsSystemContext": true,
+      "acceptsDeveloperContext": true,
+      "acceptsSyntheticUserContext": true,
+      "canGenerateSummaries": true,
+      "canConsumeHandoffSummaries": true,
+      "supportsDeltaHandoff": true,
+      "supportsFullThreadHandoff": true,
+      "maxRecommendedHandoffChars": null
+     },
+     "checkpointing": {
+      "appCanCheckpointFilesystem": true,
+      "supportsNestedCheckpointScopes": true,
+      "providerCanRollbackConversation": true,
+      "providerRollbackReturnsSnapshot": true,
+      "providerCanReadConversationSnapshot": true
+     },
+     "identity": {
+      "nativeThreadIds": "strong",
+      "nativeTurnIds": "strong",
+      "nativeItemIds": "strong",
+      "nativeRequestIds": "strong"
+     },
+     "runtimePolicy": {
+      "enforcement": "native"
+     }
+    },
+    "extensionStatuses": [],
+    "createdAt": "2026-12-07T14:08:30.106Z",
+    "updatedAt": "2026-12-07T14:10:47.138Z",
+    "lastError": null
+   }
+  ],
+  "providerThreads": [
+   {
+    "id": "provider-thread:provider:codex:native-thread:pending%3Arun%3Athread%3Ap2-cx-fail%3Aordinal%3A1",
+    "driver": "codex",
+    "providerInstanceId": "codex",
+    "providerSessionId": "provider-session:provider-instance:codex:shared",
+    "appThreadId": "p2-cx-fail",
+    "ownerNodeId": null,
+    "nativeThreadRef": {
+     "driver": "codex",
+     "nativeId": "01a250d7-c262-7870-a541-8a8300df9768",
+     "strength": "strong"
+    },
+    "nativeConversationHeadRef": null,
+    "status": "idle",
+    "firstRunOrdinal": 1,
+    "lastRunOrdinal": 1,
+    "handoffIds": [],
+    "forkedFrom": null,
+    "pendingBackgroundTasks": [],
+    "contextUsage": null,
+    "nativeMetadata": null,
+    "goal": null,
+    "createdAt": "2026-12-07T14:10:46.953Z",
+    "updatedAt": "2026-12-07T14:10:52.159Z"
+   }
+  ],
+  "providerTurns": [
+   {
+    "id": "provider-turn:provider:codex:native-turn:01a250d7-c2d9-7eb2-a808-308c6cc2984a",
+    "providerThreadId": "provider-thread:provider:codex:native-thread:pending%3Arun%3Athread%3Ap2-cx-fail%3Aordinal%3A1",
+    "nodeId": "node:run:run%3Athread%3Ap2-cx-fail%3Aordinal%3A1:root",
+    "runAttemptId": "run-attempt:run:run%3Athread%3Ap2-cx-fail%3Aordinal%3A1:attempt:1",
+    "nativeTurnRef": {
+     "driver": "codex",
+     "nativeId": "01a250d7-c2d9-7eb2-a808-308c6cc2984a",
+     "strength": "strong"
+    },
+    "ordinal": 1,
+    "status": "failed",
+    "startedAt": "2026-12-07T14:10:47.138Z",
+    "completedAt": "2026-12-07T14:10:52.000Z",
+    "turnTokenUsage": {
+     "usageScope": "main_agent",
+     "hasSubagents": false,
+     "models": [
+      "no-such-model-p2"
+     ],
+     "usageStatus": "unavailable"
+    },
+    "model": "no-such-model-p2"
+   }
+  ],
+  "runtimeRequests": [],
+  "messages": [
+   {
+    "createdBy": "user",
+    "creationSource": "web",
+    "id": "msg-p2-cx-fail",
+    "threadId": "p2-cx-fail",
+    "runId": "run:thread:p2-cx-fail:ordinal:1",
+    "nodeId": "node:run:run%3Athread%3Ap2-cx-fail%3Aordinal%3A1:root",
+    "role": "user",
+    "text": "Say hi.",
+    "attachments": [],
+    "streaming": false,
+    "createdAt": "2026-12-07T14:10:46.953Z",
+    "updatedAt": "2026-12-07T14:10:46.953Z"
+   }
+  ],
+  "plans": [],
+  "turnItems": [
+   {
+    "id": "turn-item:message:msg-p2-cx-fail",
+    "threadId": "p2-cx-fail",
+    "runId": "run:thread:p2-cx-fail:ordinal:1",
+    "nodeId": "node:run:run%3Athread%3Ap2-cx-fail%3Aordinal%3A1:root",
+    "providerThreadId": "provider-thread:provider:codex:native-thread:pending%3Arun%3Athread%3Ap2-cx-fail%3Aordinal%3A1",
+    "providerTurnId": null,
+    "nativeItemRef": null,
+    "parentItemId": null,
+    "ordinal": 1000001,
+    "status": "completed",
+    "title": null,
+    "startedAt": "2026-12-07T14:10:46.953Z",
+    "completedAt": "2026-12-07T14:10:46.953Z",
+    "updatedAt": "2026-12-07T14:10:46.953Z",
+    "createdBy": "user",
+    "creationSource": "web",
+    "type": "user_message",
+    "messageId": "msg-p2-cx-fail",
+    "inputIntent": "turn_start",
+    "text": "Say hi.",
+    "attachments": []
+   },
+   {
+    "id": "turn-item:provider:codex:native-item:workspace-preparation%3Arun%3Athread%3Ap2-cx-fail%3Aordinal%3A1",
+    "threadId": "p2-cx-fail",
+    "runId": "run:thread:p2-cx-fail:ordinal:1",
+    "nodeId": "node:run:run%3Athread%3Ap2-cx-fail%3Aordinal%3A1:root",
+    "providerThreadId": "provider-thread:provider:codex:native-thread:pending%3Arun%3Athread%3Ap2-cx-fail%3Aordinal%3A1",
+    "providerTurnId": null,
+    "nativeItemRef": null,
+    "parentItemId": null,
+    "ordinal": 1000002,
+    "status": "completed",
+    "title": "Workspace ready",
+    "startedAt": "2026-12-07T14:10:46.953Z",
+    "completedAt": "2026-12-07T14:10:46.973Z",
+    "updatedAt": "2026-12-07T14:10:46.973Z",
+    "type": "command_execution",
+    "input": "Preparing workspace",
+    "outputOmitted": true,
+    "exitCode": 0
+   },
+   {
+    "id": "turn-item:provider:codex:native-item:terminal-failure%3Aprovider-turn%3Aprovider%3Acodex%3Anative-turn%3A01a250d7-c2d9-7eb2-a808-308c6cc2984a",
+    "threadId": "p2-cx-fail",
+    "runId": "run:thread:p2-cx-fail:ordinal:1",
+    "nodeId": "node:run:run%3Athread%3Ap2-cx-fail%3Aordinal%3A1:root",
+    "providerThreadId": "provider-thread:provider:codex:native-thread:pending%3Arun%3Athread%3Ap2-cx-fail%3Aordinal%3A1",
+    "providerTurnId": "provider-turn:provider:codex:native-turn:01a250d7-c2d9-7eb2-a808-308c6cc2984a",
+    "nativeItemRef": null,
+    "parentItemId": null,
+    "ordinal": 1000003,
+    "status": "failed",
+    "title": "Provider error",
+    "startedAt": "2026-12-07T14:10:52.153Z",
+    "completedAt": "2026-12-07T14:10:52.153Z",
+    "updatedAt": "2026-12-07T14:10:52.153Z",
+    "type": "error",
+    "failure": {
+     "class": "provider_error",
+     "message": "The 'no-such-model-p2' model is not supported when using Codex with a ChatGPT account.",
+     "code": "modelNotFound",
+     "retryable": null
+    }
+   }
+  ],
+  "checkpointScopes": [
+   {
+    "id": "checkpoint-scope:thread:p2-cx-fail:name:root",
+    "threadId": "p2-cx-fail",
+    "runId": "run:thread:p2-cx-fail:ordinal:1",
+    "nodeId": "node:run:run%3Athread%3Ap2-cx-fail%3Aordinal%3A1:root",
+    "parentScopeId": null,
+    "providerThreadId": "provider-thread:provider:codex:native-thread:pending%3Arun%3Athread%3Ap2-cx-fail%3Aordinal%3A1",
+    "kind": "root_run",
+    "ordinalWithinParent": 0,
+    "advancesAppRunCount": true,
+    "cwd": "/private/tmp/claude-501/-Users-karthik-merge-conflicts-ticketry-main/2cdaed5b-584c-49c6-9486-7e97d283e716/scratchpad/repo",
+    "createdAt": "2026-12-07T14:10:46.973Z"
+   }
+  ],
+  "checkpoints": [],
+  "contextHandoffs": [],
+  "contextTransfers": [],
+  "visibleTurnItems": [
+   {
+    "position": 0,
+    "visibility": "local",
+    "sourceThreadId": "p2-cx-fail",
+    "sourceItemId": "turn-item:message:msg-p2-cx-fail",
+    "item": {
+     "id": "turn-item:message:msg-p2-cx-fail",
+     "threadId": "p2-cx-fail",
+     "runId": "run:thread:p2-cx-fail:ordinal:1",
+     "nodeId": "node:run:run%3Athread%3Ap2-cx-fail%3Aordinal%3A1:root",
+     "providerThreadId": "provider-thread:provider:codex:native-thread:pending%3Arun%3Athread%3Ap2-cx-fail%3Aordinal%3A1",
+     "providerTurnId": null,
+     "nativeItemRef": null,
+     "parentItemId": null,
+     "ordinal": 1000001,
+     "status": "completed",
+     "title": null,
+     "startedAt": "2026-12-07T14:10:46.953Z",
+     "completedAt": "2026-12-07T14:10:46.953Z",
+     "updatedAt": "2026-12-07T14:10:46.953Z",
+     "createdBy": "user",
+     "creationSource": "web",
+     "type": "user_message",
+     "messageId": "msg-p2-cx-fail",
+     "inputIntent": "turn_start",
+     "text": "Say hi.",
+     "attachments": []
+    }
+   },
+   {
+    "position": 1,
+    "visibility": "local",
+    "sourceThreadId": "p2-cx-fail",
+    "sourceItemId": "turn-item:provider:codex:native-item:workspace-preparation%3Arun%3Athread%3Ap2-cx-fail%3Aordinal%3A1",
+    "item": {
+     "id": "turn-item:provider:codex:native-item:workspace-preparation%3Arun%3Athread%3Ap2-cx-fail%3Aordinal%3A1",
+     "threadId": "p2-cx-fail",
+     "runId": "run:thread:p2-cx-fail:ordinal:1",
+     "nodeId": "node:run:run%3Athread%3Ap2-cx-fail%3Aordinal%3A1:root",
+     "providerThreadId": "provider-thread:provider:codex:native-thread:pending%3Arun%3Athread%3Ap2-cx-fail%3Aordinal%3A1",
+     "providerTurnId": null,
+     "nativeItemRef": null,
+     "parentItemId": null,
+     "ordinal": 1000002,
+     "status": "completed",
+     "title": "Workspace ready",
+     "startedAt": "2026-12-07T14:10:46.953Z",
+     "completedAt": "2026-12-07T14:10:46.973Z",
+     "updatedAt": "2026-12-07T14:10:46.973Z",
+     "type": "command_execution",
+     "input": "Preparing workspace",
+     "outputOmitted": true,
+     "exitCode": 0
+    }
+   },
+   {
+    "position": 2,
+    "visibility": "local",
+    "sourceThreadId": "p2-cx-fail",
+    "sourceItemId": "turn-item:provider:codex:native-item:terminal-failure%3Aprovider-turn%3Aprovider%3Acodex%3Anative-turn%3A01a250d7-c2d9-7eb2-a808-308c6cc2984a",
+    "item": {
+     "id": "turn-item:provider:codex:native-item:terminal-failure%3Aprovider-turn%3Aprovider%3Acodex%3Anative-turn%3A01a250d7-c2d9-7eb2-a808-308c6cc2984a",
+     "threadId": "p2-cx-fail",
+     "runId": "run:thread:p2-cx-fail:ordinal:1",
+     "nodeId": "node:run:run%3Athread%3Ap2-cx-fail%3Aordinal%3A1:root",
+     "providerThreadId": "provider-thread:provider:codex:native-thread:pending%3Arun%3Athread%3Ap2-cx-fail%3Aordinal%3A1",
+     "providerTurnId": "provider-turn:provider:codex:native-turn:01a250d7-c2d9-7eb2-a808-308c6cc2984a",
+     "nativeItemRef": null,
+     "parentItemId": null,
+     "ordinal": 1000003,
+     "status": "failed",
+     "title": "Provider error",
+     "startedAt": "2026-12-07T14:10:52.153Z",
+     "completedAt": "2026-12-07T14:10:52.153Z",
+     "updatedAt": "2026-12-07T14:10:52.153Z",
+     "type": "error",
+     "failure": {
+      "class": "provider_error",
+      "message": "The 'no-such-model-p2' model is not supported when using Codex with a ChatGPT account.",
+      "code": "modelNotFound",
+      "retryable": null
+     }
+    }
+   }
+  ],
+  "updatedAt": "2026-12-07T14:10:52.159Z"
+ }
+}

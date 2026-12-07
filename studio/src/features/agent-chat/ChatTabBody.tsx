@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { studioRuntime } from "../../runtime";
 import { useChatEndpoint, threadForRun, threadUrl } from "./chatEndpoint";
-import { retryChatHost, useChatHostStatus } from "./chatHostStatus";
+import {
+  checkChatHostAgain,
+  retryChatHost,
+  useChatHostCheckTimedOut,
+  useChatHostStatus,
+} from "./chatHostStatus";
 import { ChatSkeleton } from "./ChatSkeleton";
 import { ChatStateIcon } from "./ChatStateIcon";
 import {
@@ -14,6 +19,8 @@ import {
 import { useChatOverlayOcclusion } from "./useChatOverlayOcclusion";
 import { useChatViewPlacement } from "./useChatViewPlacement";
 import { useChatViewState } from "./useChatViewState";
+import { useOutsideActivityAcknowledgement } from "./useOutsideActivityAcknowledgement";
+import { usePageVisible } from "./usePageVisible";
 
 /** Shows `text` once `state` has lasted `afterMs`; resets when state changes. */
 function useDelayedText(
@@ -106,33 +113,51 @@ function BrowserChatLink({ href }: { href: string }) {
  * thread; a hosted chat needs the desktop app.
  *
  * A hosted chat shows the chat host's state first. An ended hosted chat stays
- * live and readable here; its tab and row carry the end.
+ * live and readable here; its tab and row carry the end. Opening a hosted chat
+ * clears its outside-activity mark; a keyboard preview neither clears it nor
+ * takes the keyboard.
  */
 export function ChatTabBody({
   runId,
   selected,
   hosted = false,
+  preview = false,
+  outsideActivityAt = null,
 }: {
   runId: string;
   /** This chat is the selected tab of the active workspace. */
   selected: boolean;
   /** A run on the chat host, rather than a terminal run's development thread. */
   hosted?: boolean;
+  /** Reached by a keyboard row move: shown, not opened. */
+  preview?: boolean;
+  /** A hosted chat's outside-activity mark, from its ticket row. */
+  outsideActivityAt?: string | null;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const views = studioRuntime().agentChat?.views;
   const endpoint = useChatEndpoint();
   const host = useChatHostStatus();
+  const checkTimedOut = useChatHostCheckTimedOut();
+  const pageVisible = usePageVisible();
   const threadId = threadForRun(endpoint, runId);
-  const { reopen } = useChatViewPlacement({ runId, selected, hostRef, views });
+  const { reopen } = useChatViewPlacement({
+    runId, selected, hostRef, views, takeFocus: !preview,
+  });
+  useOutsideActivityAcknowledgement({
+    runId,
+    outsideActivityAt: hosted ? outsideActivityAt : null,
+    opened: hosted && selected && pageVisible && !preview,
+  });
   const overlayOpen = useChatOverlayOcclusion({ hostRef, selected, views });
   const status = useChatViewState(runId);
   const viewState = effectiveChatTabState(status.state, overlayOpen);
-  const hostedState = hosted ? hostedChatTabState(host, viewState) : null;
+  const hostedState = hosted ? hostedChatTabState(host, viewState, { checkTimedOut }) : null;
   const state = hostedState?.state ?? viewState;
   const reason = hostedState?.reason ?? status.reason;
   const onAction = (kind: ChatTabAction) => {
     if (kind === "retry-host") void retryChatHost();
+    else if (kind === "check-host") void checkChatHostAgain();
     else reopen();
   };
   return (

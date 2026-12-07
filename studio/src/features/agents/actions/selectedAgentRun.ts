@@ -33,11 +33,17 @@ export function selectedRunSession(): SessionMeta | null {
   return selectedSessionIn(bucket);
 }
 
-/** The agent run in front of the user: its terminal tab or its chat tab is shown. */
+/**
+ * The agent run in front of the user: its terminal tab or its chat tab is
+ * shown. A chat tab names its own run, so a hosted chat (which has no
+ * terminal) is never mistaken for the terminal Conversation shown before it.
+ */
 export function readSelectedAgentRunId(): string | null {
   const bucket = selectedBucket();
   if (!bucket) return null;
-  const active = useClientStore.getState().workspaces[bucket]?.active;
+  const workspace = useClientStore.getState().workspaces[bucket];
+  const active = workspace?.active;
+  if (active === "chat" && workspace?.activeChatRunId) return workspace.activeChatRunId;
   if (active !== "terminal" && active !== "chat") return null;
   return selectedSessionIn(bucket)?.agentRunId ?? null;
 }

@@ -15,7 +15,9 @@ import {
 } from "./chatHostStatusPayload";
 import type { DesktopInvoke, DesktopRuntimeListen } from "./desktopRuntime";
 
+/** Refusals that mean there is no host here to restart: Off, not a failure. */
 const NO_CHAT_HOST = "no supervised chat host is running";
+const CHAT_NOT_BUILT = "agent chat is not part of this build";
 
 /**
  * The host reports its status when it starts and on each change; there is no
@@ -51,7 +53,8 @@ async function restartHost(invoke: DesktopInvoke): Promise<boolean> {
     await invoke<void>("agent_chat_host_restart");
     return true;
   } catch (error) {
-    if (String(error).includes(NO_CHAT_HOST)) return false;
+    const text = String(error);
+    if (text.includes(NO_CHAT_HOST) || text.includes(CHAT_NOT_BUILT)) return false;
     throw error;
   }
 }

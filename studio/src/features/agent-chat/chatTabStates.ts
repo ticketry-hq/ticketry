@@ -1,4 +1,5 @@
 import type { AgentChatViewState, ChatHostStatus } from "../../runtime";
+import { chatHostFailureCopy } from "./chatHostFailure";
 
 /**
  * Every state a chat tab body can show. The view reports the first nine; the
@@ -15,13 +16,17 @@ export type ChatTabState =
   | "select-failed"
   | "host-off"
   | "host-checking"
+  | "host-unknown"
   | "host-starting"
   | "host-failed"
   | "version-mismatch"
   | "browser-hosted";
 
-/** `retry` reopens the view; `retry-host` asks the chat host to come up again. */
-export type ChatTabAction = "retry" | "retry-host" | "back-to-chat";
+/**
+ * `retry` reopens the view; `retry-host` asks the chat host to come up again;
+ * `check-host` only reads the host's endpoint again and never restarts it.
+ */
+export type ChatTabAction = "retry" | "retry-host" | "check-host" | "back-to-chat";
 
 export interface ChatTabStateView {
   /** Draw the chat-shaped skeleton (the live page is never drawn by Ticketry). */
@@ -96,9 +101,18 @@ const VIEWS: Record<Exclude<ChatTabState, DetailedState>, ChatTabStateView> = {
     message: "Chat host is not running. Set TICKETRY_T3_EXECUTABLE to a T3 build and restart Ticketry.",
     delayed: null, announcement: null, icon: "error", action: null,
   },
+  // No action while checking: a host restart here would stop a sidecar this
+  // page simply has not heard from (an Unreachable host may still be running
+  // an agent turn) or replace a mismatched server.
   "host-checking": {
     skeleton: false, message: "Checking the chat host…", delayed: null,
-    announcement: null, icon: null, action: RETRY_HOST,
+    announcement: null, icon: null, action: null,
+  },
+  "host-unknown": {
+    skeleton: false,
+    message: "Chat host status unknown: Ticketry has had no word from the chat host. Check again. If the chat host is not set up, set TICKETRY_T3_EXECUTABLE to a T3 build and restart Ticketry.",
+    delayed: null, announcement: null, icon: null,
+    action: { kind: "check-host", label: "Check again" },
   },
   "host-starting": {
     skeleton: true, message: null,
@@ -135,13 +149,14 @@ export function chatTabStateView(
     };
   }
   if (state === "host-failed") {
+    const failure = chatHostFailureCopy(detail);
     return {
       skeleton: false,
-      message: `Chat host stopped: ${detail ?? "unknown error"}`,
+      message: failure.message,
       delayed: null,
       announcement: null,
       icon: "error",
-      action: RETRY_HOST,
+      action: failure.retry ? RETRY_HOST : null,
     };
   }
   if (state === "version-mismatch") {
@@ -160,11 +175,14 @@ export function chatTabStateView(
 /**
  * A hosted chat's state: the chat host's own state comes first (version
  * mismatch, failed, off, unreachable, then starting or not yet known), and
- * only a ready host lets the view's state through.
+ * only a ready host lets the view's state through. A status still unknown
+ * once the page has waited `CHAT_HOST_CHECK_TIMEOUT_MS` reads as unknown
+ * rather than checking.
  */
 export function hostedChatTabState(
   host: ChatHostStatus,
   viewState: ChatTabState,
+  { checkTimedOut = false }: { checkTimedOut?: boolean } = {},
 ): { state: ChatTabState; reason: string | null } {
   switch (host.state) {
     case "versionMismatch":
@@ -183,7 +201,7 @@ export function hostedChatTabState(
     case "starting":
       return { state: "host-starting", reason: null };
     case "unknown":
-      return { state: "host-checking", reason: null };
+      return { state: checkTimedOut ? "host-unknown" : "host-checking", reason: null };
     case "ready":
       return { state: viewState, reason: null };
   }

@@ -17,6 +17,9 @@ async function serveChatEndpoint(page: Page, reply: { status: number; threads?: 
 const LIVE_CHAT = "chat-e2e-live";
 const ENDED_CHAT = "chat-e2e-ended";
 
+// One time per run of the suite: a real mark keeps its time across reads.
+const MARKED_AT = new Date().toISOString();
+
 function hostedRow(agentRunId: string, title: string, ended: boolean) {
   return {
     agent_run_id: agentRunId,
@@ -25,9 +28,9 @@ function hostedRow(agentRunId: string, title: string, ended: boolean) {
     started_at: "2026-12-08T09:00:00Z",
     host: "t3_thread",
     t3_thread_id: `thread-${agentRunId}`,
-    ended_at: ended ? new Date().toISOString() : null,
+    ended_at: ended ? MARKED_AT : null,
     end_kind: ended ? "terminated" : null,
-    outside_activity_at: ended ? new Date().toISOString() : null,
+    outside_activity_at: ended ? MARKED_AT : null,
   };
 }
 
@@ -118,13 +121,14 @@ featureSuite("agent-chat", { isolation: "case" }, () => {
     await page.keyboard.press("Meta+ArrowRight");
     await expect(chat).toHaveAttribute("aria-selected", "true");
 
-    // The chat is a durable target: a reload lands on it again.
+    // A development chat is remembered as its run's terminal: a reload lands
+    // on that run's own session, with the chat tab beside it.
     await page.reload();
     const row = page.locator(`[data-task-id="__instant_run__:${runId}"]`);
     await expect(row).toHaveAttribute("aria-selected", "true");
     await expect(all).toHaveCount(2);
-    await expect(all.nth(1)).toHaveAttribute("aria-selected", "true");
-    await expect(all.nth(0)).toHaveAttribute("aria-selected", "false");
+    await expect(all.nth(0)).toHaveAttribute("aria-selected", "true");
+    await expect(all.nth(1)).toHaveAttribute("aria-selected", "false");
   });
 
   test("opens a hosted chat on its own, switches with a terminal Conversation, restores it and reopens an ended one", { tag: "@case-agent-chat-hosted" }, async ({ page }) => {
@@ -171,6 +175,89 @@ featureSuite("agent-chat", { isolation: "case" }, () => {
     await expect.poll(() => hosted.acknowledged).toEqual([ENDED_CHAT]);
     await expect(endedRow.getByRole("img", { name: "Active outside Ticketry" })).toHaveCount(0);
     await expect(endedRow.locator("[data-conversation-ended]")).toContainText("Ended");
+  });
+
+  async function arrowTo(page: Page, row: ReturnType<Page["locator"]>) {
+    for (let step = 0; step < 6; step += 1) {
+      if (await row.getAttribute("aria-selected") === "true") return;
+      await page.keyboard.press("ArrowDown");
+    }
+    await expect(row).toHaveAttribute("aria-selected", "true");
+  }
+
+  test("previews a marked chat on a keyboard move and acknowledges it only when opened", { tag: "@case-agent-chat-preview" }, async ({ page }) => {
+    const hosted = await serveHostedChats(page, context.module.id);
+    await page.goto("/");
+    await page.getByRole("tab", { name: context.module.name, exact: true }).click();
+    const tabs = page.getByRole("tablist", { name: "Workspace tabs" });
+    const liveRow = page.locator(`[data-task-id="__instant_run__:${LIVE_CHAT}"]`);
+    const endedRow = page.locator(`[data-task-id="__instant_run__:${ENDED_CHAT}"]`);
+    const mark = endedRow.getByRole("img", { name: "Active outside Ticketry" });
+
+    await liveRow.click();
+    await expect(liveRow).toHaveAttribute("aria-selected", "true");
+    await arrowTo(page, endedRow);
+    const endedChat = tabs.getByRole("tab", { name: "Chat for Ended hosted chat" });
+    await expect(endedChat).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("status").filter({ hasText: "Hosted chats open in the desktop app." })).toBeVisible();
+    // Passing over the row neither acknowledges nor clears the mark.
+    await page.waitForTimeout(500);
+    expect(hosted.acknowledged).toEqual([]);
+    await expect(mark).toBeVisible();
+
+    // Diving into it (Enter) opens it, which acknowledges once; a click after
+    // changes nothing. Right selects the tab afresh, which clears the preview
+    // too (unit test in chatTargetRestoration.test.tsx).
+    await page.keyboard.press("Enter");
+    await expect.poll(() => hosted.acknowledged).toEqual([ENDED_CHAT]);
+    await expect(mark).toHaveCount(0);
+    await endedRow.click();
+    await expect(endedChat).toHaveAttribute("aria-selected", "true");
+    expect(hosted.acknowledged).toEqual([ENDED_CHAT]);
+  });
+
+  test("acknowledges a marked chat that a reload reopens", { tag: "@case-agent-chat-restore" }, async ({ page }) => {
+    const hosted = await serveHostedChats(page, context.module.id);
+    await page.goto("/");
+    await page.getByRole("tab", { name: context.module.name, exact: true }).click();
+    const tabs = page.getByRole("tablist", { name: "Workspace tabs" });
+    const liveRow = page.locator(`[data-task-id="__instant_run__:${LIVE_CHAT}"]`);
+    const endedRow = page.locator(`[data-task-id="__instant_run__:${ENDED_CHAT}"]`);
+
+    await liveRow.click();
+    await arrowTo(page, endedRow);
+    await expect(tabs.getByRole("tab", { name: "Chat for Ended hosted chat" })).toHaveAttribute("aria-selected", "true");
+    expect(hosted.acknowledged).toEqual([]);
+
+    // The previewed chat is the saved target; a reload opens it, which acknowledges it.
+    await page.reload();
+    await expect(endedRow).toHaveAttribute("aria-selected", "true");
+    await expect(tabs.getByRole("tab", { name: "Chat for Ended hosted chat" })).toHaveAttribute("aria-selected", "true");
+    await expect.poll(() => hosted.acknowledged).toEqual([ENDED_CHAT]);
+    await expect(endedRow.getByRole("img", { name: "Active outside Ticketry" })).toHaveCount(0);
+  });
+
+  test("lands on Details when a saved chat is no longer listed", { tag: "@case-agent-chat-restore-missing" }, async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("tab", { name: context.module.name, exact: true }).click();
+    const terminalRow = page.locator(`[data-task-id="__instant_run__:${runId}"]`);
+    await terminalRow.click();
+    await expect(terminalRow).toHaveAttribute("aria-selected", "true");
+    const bucket = `__scratch__:${context.module.id}`;
+    await page.evaluate((key) => {
+      const stored = JSON.parse(localStorage.getItem("studio.activeWorkspaceByBucket:v2") ?? "{}");
+      stored[key] = { kind: "chat", agentRunId: "chat-e2e-gone" };
+      localStorage.setItem("studio.activeWorkspaceByBucket:v2", JSON.stringify(stored));
+    }, bucket);
+
+    await page.reload();
+    // Conversations' Details is the New conversation row, with no chat open.
+    await expect(page.getByRole("treeitem", { name: /^New conversation/ })).toHaveAttribute("aria-selected", "true");
+    await expect(terminalRow).toHaveAttribute("aria-selected", "false");
+    await expect(page.getByRole("tab", { name: /^Chat for / })).toHaveCount(0);
+    await expect.poll(() => page.evaluate((key) =>
+      JSON.parse(localStorage.getItem("studio.activeWorkspaceByBucket:v2") ?? "{}")[key], bucket))
+      .toEqual({ kind: "details" });
   });
 
   test("closes only the chat tab and returns to the running terminal", { tag: "@case-agent-chat-close" }, async ({ page }) => {

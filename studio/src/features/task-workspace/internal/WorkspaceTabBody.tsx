@@ -101,6 +101,11 @@ export function WorkspaceTabBody({
     },
     [],
   );
+  // A keyboard preview ends when the chat is engaged: Right selects it afresh,
+  // Enter (dive) moves the zone into the body.
+  const chatPreview = useClientStore(
+    (state) => state.workspaces[bucket]?.chatPreview === true,
+  );
   const terminalEngaged = bodyEngaged && activeKind === "terminal";
   const terminalRingBox =
     activeKind === "terminal" ? "top-0 bottom-0 -left-2 -right-2" : "inset-0";
@@ -197,6 +202,8 @@ export function WorkspaceTabBody({
           runId={activeTab.id}
           selected={workspaceActive}
           hosted={chatTabs.get(activeTab.id)?.hosted ?? false}
+          preview={chatPreview && editViewZone !== "active-tab-body"}
+          outsideActivityAt={chatTabs.get(activeTab.id)?.outsideActivityAt ?? null}
         />
       ) : null}
       {pendingNativeHides.size > 0 ? (

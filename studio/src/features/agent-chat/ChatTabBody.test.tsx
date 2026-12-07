@@ -6,11 +6,12 @@ import type {
   AgentChatViewState,
   ChatHostStatus,
 } from "../../runtime";
-import { resetChatHostStatusForTests } from "./chatHostStatus";
+import { CHAT_HOST_CHECK_TIMEOUT_MS, resetChatHostStatusForTests } from "./chatHostStatus";
 import { ChatTabBody } from "./ChatTabBody";
 import { resetChatEndpointForTests } from "./chatEndpoint";
 import { resetChatOverlayForTests } from "./useChatOverlayOcclusion";
 import { resetChatViewStateForTests } from "./useChatViewState";
+import { resetOutsideActivityAcknowledgementsForTests } from "./useOutsideActivityAcknowledgement";
 
 const fake = vi.hoisted(() => {
   let listener: ((event: AgentChatStateEvent) => void) | null = null;
@@ -43,8 +44,14 @@ const fake = vi.hoisted(() => {
     }),
     restartHost: vi.fn(async () => true),
     host: (status: ChatHostStatus) => hostListener?.(status),
+    acknowledge: vi.fn(async (_runId: string) => {}),
   };
 });
+
+vi.mock("../agents/terminal", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../agents/terminal")>()),
+  acknowledgeChatOutsideActivity: fake.acknowledge,
+}));
 
 vi.mock("../../runtime", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../runtime")>()),
@@ -237,6 +244,8 @@ describe("ChatTabBody for a hosted chat", () => {
     resetChatOverlayForTests();
     resetChatEndpointForTests();
     resetChatHostStatusForTests();
+    resetOutsideActivityAcknowledgementsForTests();
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
@@ -244,6 +253,77 @@ describe("ChatTabBody for a hosted chat", () => {
     render(<ChatTabBody runId="chat-1" selected hosted />);
     await act(async () => {});
   }
+
+  it("never offers a host restart while checking, and says the status is unknown after the wait", async () => {
+    vi.useFakeTimers();
+    await selectHosted();
+    expect(screen.getByRole("status")).toHaveAttribute("data-state", "host-checking");
+    expect(screen.queryByRole("button")).toBeNull();
+    act(() => vi.advanceTimersByTime(CHAT_HOST_CHECK_TIMEOUT_MS));
+    expect(screen.getByRole("status")).toHaveAttribute("data-state", "host-unknown");
+    expect(screen.getByRole("status")).toHaveTextContent("Chat host status unknown");
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+    host("off");
+    expect(screen.getByRole("status")).toHaveAttribute("data-state", "host-off");
+  });
+
+  it("checks again without restarting the host, and opens the chat once the endpoint is served", async () => {
+    vi.useFakeTimers();
+    await selectHosted();
+    act(() => vi.advanceTimersByTime(CHAT_HOST_CHECK_TIMEOUT_MS));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Check again" })));
+    expect(fake.restartHost).not.toHaveBeenCalled();
+    expect(screen.getByRole("status")).toHaveAttribute("data-state", "loading");
+  });
+
+  it("clears the outside-activity mark once per mark while the chat is opened", async () => {
+    const view = render(
+      <ChatTabBody runId="chat-1" selected hosted outsideActivityAt="2026-12-08T01:00:00Z" />,
+    );
+    await act(async () => {});
+    expect(fake.acknowledge).toHaveBeenCalledTimes(1);
+    expect(fake.acknowledge).toHaveBeenCalledWith("chat-1");
+
+    // Reselecting the same chat with the same mark sends nothing more.
+    view.unmount();
+    render(<ChatTabBody runId="chat-1" selected hosted outsideActivityAt="2026-12-08T01:00:00Z" />);
+    await act(async () => {});
+    expect(fake.acknowledge).toHaveBeenCalledTimes(1);
+  });
+
+  it("clears a mark that arrives while the chat is already open", async () => {
+    const view = render(<ChatTabBody runId="chat-1" selected hosted outsideActivityAt={null} />);
+    await act(async () => {});
+    expect(fake.acknowledge).not.toHaveBeenCalled();
+    view.rerender(<ChatTabBody runId="chat-1" selected hosted outsideActivityAt="2026-12-08T02:00:00Z" />);
+    await act(async () => {});
+    expect(fake.acknowledge).toHaveBeenCalledTimes(1);
+  });
+
+  it("neither takes the keyboard nor clears the mark while a keyboard move only previews it", async () => {
+    const view = render(
+      <ChatTabBody runId="chat-1" selected hosted preview outsideActivityAt="2026-12-08T01:00:00Z" />,
+    );
+    await act(async () => {});
+    host("ready");
+    act(() => fake.emit({ runId: "chat-1", selection: lastSelection(), state: "live" }));
+    expect(fake.views.focus).not.toHaveBeenCalled();
+    expect(fake.acknowledge).not.toHaveBeenCalled();
+
+    // Engaging the previewed chat (Right, a click) opens it: focus and acknowledgement follow.
+    view.rerender(
+      <ChatTabBody runId="chat-1" selected hosted outsideActivityAt="2026-12-08T01:00:00Z" />,
+    );
+    await act(async () => {});
+    expect(fake.views.focus).toHaveBeenCalledTimes(1);
+    expect(fake.acknowledge).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not clear the mark of a chat whose tab is not shown", async () => {
+    render(<ChatTabBody runId="chat-1" selected={false} hosted outsideActivityAt="2026-12-08T01:00:00Z" />);
+    await act(async () => {});
+    expect(fake.acknowledge).not.toHaveBeenCalled();
+  });
 
   it("names what to set when the host is off, with no Retry", async () => {
     await selectHosted();
@@ -256,7 +336,7 @@ describe("ChatTabBody for a hosted chat", () => {
   it("offers Retry for a stopped host, which asks the host to come up again", async () => {
     await selectHosted();
     host("failed", { reason: "gaveUp" });
-    expect(screen.getByRole("status")).toHaveTextContent("Chat host stopped: gaveUp");
+    expect(screen.getByRole("status")).toHaveTextContent("Chat host stopped: it failed to start five times in a row.");
     expect(screen.getByTestId("agent-chat-icon-error")).toBeInTheDocument();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Retry" })));
     expect(fake.restartHost).toHaveBeenCalledTimes(1);

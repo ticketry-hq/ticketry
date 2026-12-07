@@ -48,6 +48,20 @@ describe("the selected agent run", () => {
     expect(selectedRunSession()).toBeNull();
   });
 
+  it("is the shown chat's own run, not the terminal Conversation selected before it", () => {
+    show("chat");
+    const bucket = scratchBucketId("module-1");
+    useClientStore.setState((state) => ({
+      workspaces: {
+        [bucket]: { ...state.workspaces[bucket]!, activeChatRunId: "hosted-chat" },
+      },
+    }));
+    expect(readSelectedAgentRunId()).toBe("hosted-chat");
+
+    useClientStore.setState({ activeByTask: {} });
+    expect(readSelectedAgentRunId()).toBe("hosted-chat");
+  });
+
   it("is none while another tab kind is shown", () => {
     show("details");
     expect(readSelectedAgentRunId()).toBeNull();

@@ -8,10 +8,13 @@ import {
 } from "react";
 import {
   bucketOfMeta,
+  instantRunTicketFor,
+  isScratchBucket,
   useTerminalStore,
   useWorkspaceTabsStore,
   type ForegroundOwner,
 } from "../../agents/terminal";
+import { CHAT_RUN_HOST } from "../../agents/status";
 import type { TaskWorkspaceTabIdentity } from "./useTaskWorkspaceTabNavigation";
 import type { PendingTerminalTarget } from "./useRememberPendingTerminalTarget";
 import type { DesignDoc } from "../../agents/types";
@@ -32,28 +35,24 @@ function sameTarget(left: StudioWorkspaceTarget | null, right: StudioWorkspaceTa
 }
 
 /**
- * The target an explicit run entry stands for. A chat run is selected as its
- * chat before the workspace renders (the Conversations row or a restored chat
- * target), and has no terminal to land on.
+ * A run listed in this page's Conversations as a hosted chat (no terminal).
+ * Hosted chats show only in a module's Conversations (scratch) workspace.
  */
-function explicitRunTarget(bucket: string, runId: string): StudioWorkspaceTarget {
-  const workspace = useClientStore.getState().workspaces[bucket];
-  return workspace?.active === "chat" && workspace.activeChatRunId === runId
-    ? { kind: "chat", agentRunId: runId }
-    : { kind: "terminal", agentRunId: runId };
+export function isListedHostedChat(bucket: string, runId: string): boolean {
+  return isScratchBucket(bucket) && instantRunTicketFor(runId)?.host === CHAT_RUN_HOST;
 }
 
 /**
- * Restores a chat target as itself. A chat needs no session projection: the
- * workspace shows its tab once the chat's row is listed and falls back to
- * Details while it is not. A run that also has a terminal keeps that session
- * selected underneath, as the chat tab beside it does.
+ * The target an explicit run entry stands for. A hosted chat row is selected
+ * as its chat before the workspace renders, and has no terminal to land on.
+ * Any other run, including one under a development chat tab, is its terminal.
  */
-function restoreChatTarget(bucket: string, runId: string): void {
-  const workspace = useClientStore.getState();
-  const sessionId = useTerminalStore.getState().sessionByRun[runId];
-  if (sessionId) useWorkspaceTabsStore.getState().tabSelected(bucket, sessionId);
-  workspace.selectChatRun(bucket, runId);
+function explicitRunTarget(bucket: string, runId: string): StudioWorkspaceTarget {
+  const workspace = useClientStore.getState().workspaces[bucket];
+  return workspace?.active === "chat" && workspace.activeChatRunId === runId &&
+    isListedHostedChat(bucket, runId)
+    ? { kind: "chat", agentRunId: runId }
+    : { kind: "terminal", agentRunId: runId };
 }
 
 export function useStudioWorkspaceRestoration({
@@ -147,11 +146,21 @@ export function useStudioWorkspaceRestoration({
       : readStudioWorkspaceTarget(bucket);
     if (!target) return cancelRestoration;
     if (explicitTerminalRunId) rememberStudioWorkspaceTarget(bucket, target);
-    // Keep Details visible while durable targets hydrate.
+    // A hosted chat entered from its row is already shown (perhaps only
+    // previewed), and one already listed is shown at once. A chat target
+    // that is not listed yet waits on Details for the ticket read
+    // (`useChatTargetRestoration`).
     if (target.kind === "chat") {
-      restoreChatTarget(bucket, target.agentRunId);
-      return cancelRestoration;
+      const workspace = useClientStore.getState().workspaces[bucket];
+      if (explicitTerminalRunId) return cancelRestoration;
+      if (isListedHostedChat(bucket, target.agentRunId)) {
+        if (workspace?.active !== "chat" || workspace.activeChatRunId !== target.agentRunId) {
+          useClientStore.getState().selectChatRun(bucket, target.agentRunId);
+        }
+        return cancelRestoration;
+      }
     }
+    // Keep Details visible while durable targets hydrate.
     restoreRequestRef.current = { bucket, generation, target };
     setActive(bucket, "details");
     if (target.kind === "details" || target.kind === "changes") {

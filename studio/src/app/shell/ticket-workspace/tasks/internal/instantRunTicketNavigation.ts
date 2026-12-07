@@ -1,6 +1,5 @@
 import { useTerminalStore } from "../../../../../features/agents/terminal/appNavigation";
 import {
-  acknowledgeChatOutsideActivity,
   instantRunTicketFor,
   scratchBucketId,
 } from "../../../../../features/agents/terminal";
@@ -22,9 +21,10 @@ function presentsRun(active: TabKind | undefined): boolean {
 
 /**
  * The Conversation a scratch workspace's selected chat presents: a hosted chat
- * (no terminal session at all) or a development chat on an Instant run's
- * session. Read from the chat's own run, so it holds while a restored
- * development chat's terminal is still reattaching.
+ * (no terminal session at all, and listed as a chat row in the module's
+ * Conversations) or a development chat on an Instant run's session. A run
+ * with neither, such as an ended chat that fell out of the list, presents
+ * nothing, so the workspace keeps its Details tab.
  */
 function chatConversationRunId(
   active: TabKind | undefined,
@@ -36,23 +36,22 @@ function chatConversationRunId(
 ): string | null {
   if (active !== "chat" || !activeChatRunId) return null;
   const sessionId = terminal.sessionByRun[activeChatRunId];
-  if (sessionId === undefined) return activeChatRunId;
+  if (sessionId === undefined) {
+    return instantRunTicketFor(activeChatRunId)?.host === CHAT_RUN_HOST ? activeChatRunId : null;
+  }
   return terminal.sessions[sessionId]?.isInstant ? activeChatRunId : null;
 }
 
 /**
- * Opens a hosted chat row: its chat tab, with no terminal to attach. Opening
- * the chat is how a person sees outside activity, so it clears the mark.
+ * Shows a hosted chat row: its chat tab, with no terminal to attach. A
+ * keyboard row move only previews it: the chat does not take the keyboard and
+ * its outside-activity mark stays until it is opened. The chat tab body
+ * acknowledges the mark once the chat is opened (`useOutsideActivityAcknowledgement`).
  */
-function selectHostedChat(bucket: string, runId: string, outsideActivityAt: string | null): void {
+function selectHostedChat(bucket: string, runId: string, preview: boolean): void {
   const ui = useClientStore.getState();
-  ui.selectChatRun(bucket, runId);
+  ui.selectChatRun(bucket, runId, { preview });
   rememberStudioWorkspaceTarget(bucket, { kind: "chat", agentRunId: runId });
-  if (outsideActivityAt) {
-    void acknowledgeChatOutsideActivity(runId).catch((error: unknown) => {
-      console.warn("[conversations] outside activity not acknowledged", error);
-    });
-  }
 }
 
 export function instantRunPlanningRowId(runId: string): string {
@@ -63,7 +62,9 @@ export function instantRunPlanningRowId(runId: string): string {
  * Selects a Stories row. A click on a Conversations row also drops focus into
  * its terminal; keyboard navigation passes `focusTerminal: false` so Up/Down
  * only select the row, exactly as they do for work items. Right then engages
- * the terminal and Cmd+Escape leaves it.
+ * the terminal and Cmd+Escape leaves it. A hosted chat row behaves the same:
+ * a click opens its chat with the keyboard in it, a keyboard move only
+ * previews it, and Right engages it.
  */
 export function selectPlanningRowId(
   rowId: string,
@@ -87,7 +88,7 @@ export function selectPlanningRowId(
   ui.selectTask(TEMP_TASK_ID);
   const ticket = instantRunTicketFor(runId);
   if (ticket?.host === CHAT_RUN_HOST) {
-    selectHostedChat(scratchBucketId(moduleId), runId, ticket.outsideActivityAt);
+    selectHostedChat(scratchBucketId(moduleId), runId, !focusTerminal);
     return;
   }
   const terminal = useTerminalStore.getState();

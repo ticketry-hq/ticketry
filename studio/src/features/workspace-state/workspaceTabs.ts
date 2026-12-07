@@ -52,11 +52,12 @@ export function workspaceTabActions(set: SetWorkspaceState, get: GetWorkspaceSta
       });
     },
 
-    selectChatRun(bucket, runId) {
+    selectChatRun(bucket, runId, options) {
       set((state) => {
         const current = state.workspaces[bucket] ?? DEFAULT_WORKSPACE;
         return { workspaces: { ...state.workspaces, [bucket]: {
           ...current, active: "chat", activeChatRunId: runId,
+          chatPreview: options?.preview === true,
         } } };
       });
     },

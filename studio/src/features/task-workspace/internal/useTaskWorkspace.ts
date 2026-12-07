@@ -26,6 +26,7 @@ import {
   useStudioWorkspaceRestoration,
 } from "./useStudioWorkspaceRestoration";
 import { useRememberPendingTerminalTarget, type PendingTerminalTarget } from "./useRememberPendingTerminalTarget";
+import { useChatTargetRestoration } from "./useChatTargetRestoration";
 import {
   useEditViewWorkspaceFocus,
   useRekeyedTerminalFocus,
@@ -200,6 +201,10 @@ export function useTaskWorkspace({
     setActive,
     setActiveDoc,
   });
+  useChatTargetRestoration({
+    bucket, projectId, moduleId, owner, runsResolved, restorationEntry,
+    restoreRequestRef, restoreGenerationRef, isCurrentRestoration, restoreTerminalTarget,
+  });
 
   // ProjectRunStatus already knows which live runs belong to this workspace.
   // Materialize their connecting tabs before paint so reopening a task never
@@ -289,8 +294,9 @@ export function useTaskWorkspace({
     openDocuments: openDocs,
     terminalTabs: tabs,
     resumableSessions,
-    // A hosted chat is a durable tab the server keeps for the item's own chat
-    // runs; a development chat follows its terminal and is never saved.
+    // A development chat follows its terminal and is never saved. Hosted
+    // chats show only in Conversations, which saves no order; keeping them
+    // here readies Phase 3 ticket chats, whose order the server already keeps.
     visibleOrder: navigableTabs.filter(
       (tab) => tab.kind !== "chat" || chatTabs.get(tab.id)?.hosted === true,
     ),

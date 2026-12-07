@@ -19,6 +19,7 @@ describe("chat tab states", () => {
       "host-failed",
       "host-off",
       "host-starting",
+      "host-unknown",
       "host-unreachable",
       "live",
       "loading",
@@ -106,6 +107,9 @@ describe("hosted chat states", () => {
     expect(hostedChatTabState(host("unreachable"), "live").state).toBe("host-unreachable");
     expect(hostedChatTabState(host("starting"), "live").state).toBe("host-starting");
     expect(hostedChatTabState(host("unknown"), "live").state).toBe("host-checking");
+    expect(hostedChatTabState(host("unknown"), "live", { checkTimedOut: true }).state)
+      .toBe("host-unknown");
+    expect(hostedChatTabState(host("off"), "live", { checkTimedOut: true }).state).toBe("host-off");
     expect(hostedChatTabState(host("ready"), "thread-missing").state).toBe("thread-missing");
   });
 
@@ -115,19 +119,48 @@ describe("hosted chat states", () => {
     expect(view.action).toBeNull();
   });
 
-  it("offers Retry for a stopped host and for one not yet known, never for a version mismatch", () => {
+  it("offers Retry for a stopped host, never for a version mismatch", () => {
     expect(chatTabStateView("host-failed", "gaveUp")).toMatchObject({
-      message: "Chat host stopped: gaveUp",
       icon: "error",
       action: { kind: "retry-host" },
     });
-    expect(chatTabStateView("host-checking").action).toEqual({ kind: "retry-host", label: "Retry" });
     expect(chatTabStateView("version-mismatch", "found 1, expected 2")).toMatchObject({
       icon: "error",
       action: null,
     });
     expect(chatTabStateView("version-mismatch", "found 1, expected 2").message)
       .toContain("found 1, expected 2");
+  });
+
+  it("says what failed, why and what to do next in words, never the reason code", () => {
+    const reasons = ["homeInUse", "managedPolicy", "signInRefused", "spawnFailed", "gaveUp", "settingsRefused"];
+    for (const reason of reasons) {
+      const message = chatTabStateView("host-failed", reason).message ?? "";
+      expect(message, reason).not.toContain(reason);
+      expect(message, reason).toMatch(/Retry|restart Ticketry/);
+    }
+    expect(chatTabStateView("host-failed", "homeInUse").message).toBe(
+      "Chat host could not start: another T3 Code server is using this profile's chat home. Quit that server, then Retry.",
+    );
+    expect(chatTabStateView("host-failed", "spawnFailed").message).toMatch(/^Chat host could not start:/);
+    expect(chatTabStateView("host-failed", "gaveUp").message).toMatch(/^Chat host stopped: it failed to start five times/);
+    expect(chatTabStateView("host-failed", "somethingNew").message).toMatch(/^Chat host stopped \(somethingNew\)\. Retry/);
+  });
+
+  it("offers no Retry for a managed-policy block, which Retry cannot lift", () => {
+    expect(chatTabStateView("host-failed", "managedPolicy")).toMatchObject({
+      icon: "error",
+      action: null,
+    });
+    expect(chatTabStateView("host-failed", "managedPolicy").message).toContain("restart Ticketry");
+  });
+
+  it("never offers a host restart while the status is unknown", () => {
+    expect(chatTabStateView("host-checking").action).toBeNull();
+    const unknown = chatTabStateView("host-unknown");
+    expect(unknown.action).toEqual({ kind: "check-host", label: "Check again" });
+    expect(unknown.message).toContain("Chat host status unknown");
+    expect(unknown.message).toContain("TICKETRY_T3_EXECUTABLE");
   });
 
   it("tells a browser that hosted chats need the desktop app", () => {

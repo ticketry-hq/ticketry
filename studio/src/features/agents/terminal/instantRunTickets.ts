@@ -47,19 +47,32 @@ export function useInstantRunTickets(
   projectId: string | null,
   moduleId: string | null,
 ): InstantRunTicket[] {
+  return useInstantRunTicketsRead(projectId, moduleId).tickets;
+}
+
+/**
+ * The same rows, with whether the module's read has answered: an empty list
+ * before it does means "not known yet", after it means "none".
+ */
+export function useInstantRunTicketsRead(
+  projectId: string | null,
+  moduleId: string | null,
+): { tickets: InstantRunTicket[]; resolved: boolean } {
+  const skip = !projectId || !moduleId;
   const query = useQuery(InstantRunTicketsDocument, {
     client: studioApolloClient(),
     variables: {
       projectId: projectId ?? "",
       moduleId: moduleId ?? "",
     },
-    skip: !projectId || !moduleId,
+    skip,
   });
-  const tickets = query.data?.tickets;
-  return useMemo(
-    () => (tickets ? tickets.map(presentTicket) : EMPTY_TICKETS),
-    [tickets],
+  const rows = query.data?.tickets;
+  const tickets = useMemo(
+    () => (rows ? rows.map(presentTicket) : EMPTY_TICKETS),
+    [rows],
   );
+  return { tickets, resolved: !skip && (rows !== undefined || query.error !== undefined) };
 }
 
 const ticketsOperationName = documentOperationName(InstantRunTicketsDocument);

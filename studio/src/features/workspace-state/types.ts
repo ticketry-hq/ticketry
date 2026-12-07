@@ -64,8 +64,12 @@ export interface ClientState {
   ensureWorkspace: (bucket: string) => void;
   invalidateWorkspaceIntent: (bucket: string) => void;
   setActive: (bucket: string, active: TabKind) => void;
-  /** Shows one run's chat tab; a chat run needs no terminal session. */
-  selectChatRun: (bucket: string, runId: string) => void;
+  /**
+   * Shows one run's chat tab; a chat run needs no terminal session. `preview`
+   * marks a keyboard row move: the chat is shown without taking the keyboard
+   * or acknowledging outside activity. Any other selection clears it.
+   */
+  selectChatRun: (bucket: string, runId: string, options?: { preview?: boolean }) => void;
   setActiveDoc: (bucket: string, docId: string) => void;
   openDoc: (bucket: string, docId: string, select?: boolean) => void;
   closeDoc: (bucket: string, docId: string) => void;
@@ -127,6 +131,12 @@ export interface TicketWorkspaceViewState {
   closedDocIds: string[];
   /** The run whose chat tab is (or was last) selected in this workspace. */
   activeChatRunId?: string | null;
+  /**
+   * The selected chat was reached by a keyboard row move and is only being
+   * passed over: it does not take the keyboard or clear its outside-activity
+   * mark until it is opened (a click, Right or Enter-to-engage).
+   */
+  chatPreview?: boolean;
 }
 
 export type WorkspaceSelection =

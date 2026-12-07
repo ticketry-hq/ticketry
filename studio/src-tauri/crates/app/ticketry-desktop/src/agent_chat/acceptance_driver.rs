@@ -69,18 +69,10 @@ pub(crate) fn run_agent_chat_acceptance_if_requested<R: Runtime>(app: &AppHandle
 }
 
 async fn drive<R: Runtime>(app: &AppHandle<R>) -> Value {
-    // The supervised host has no development run map; its runs come from the
-    // database once runs carry their T3 thread (a later slice).
-    if app.state::<AgentChatState>().uses_supervised_host() {
-        return json!({ "skipped": "the Phase 1 driver runs on the development endpoint only" });
-    }
-    let Some(endpoint) = app.state::<AgentChatState>().endpoint() else {
-        return json!({ "skipped": "no development endpoint (TICKETRY_AGENT_CHAT_DEV)" });
+    let runs = match driven_runs(app).await {
+        Ok(runs) => runs,
+        Err(skipped) => return json!({ "skipped": skipped }),
     };
-    let runs: Vec<String> = endpoint.public_view().threads.into_keys().take(2).collect();
-    if runs.len() < 2 {
-        return json!({ "skipped": "the development endpoint names fewer than two runs" });
-    }
     let Some(frame) = chat_frame(app) else {
         return json!({ "skipped": "the main window has no usable size" });
     };
@@ -115,6 +107,44 @@ async fn drive<R: Runtime>(app: &AppHandle<R>) -> Value {
         control::close(app, &chat.run_id);
     }
     report
+}
+
+/// The two runs the acceptance run drives. The supervised host's runs are
+/// the two most recent chat runs that carry a T3 thread; the development
+/// endpoint's are the first two in its run map.
+async fn driven_runs<R: Runtime>(app: &AppHandle<R>) -> Result<Vec<String>, &'static str> {
+    let runs = if app.state::<AgentChatState>().uses_supervised_host() {
+        let composed = app
+            .state::<crate::desktop::launch_runtime::DesktopLaunchRuntime>()
+            .composed_runtime()
+            .map(|composed| composed.commands().clone())
+            .map_err(|_| "the WorkTracker runtime is not composed")?;
+        recent_chat_runs(&composed).await
+    } else {
+        let endpoint = app
+            .state::<AgentChatState>()
+            .endpoint()
+            .ok_or("no development endpoint (TICKETRY_AGENT_CHAT_DEV)")?;
+        endpoint.public_view().threads.into_keys().take(2).collect()
+    };
+    if runs.len() < 2 {
+        return Err("fewer than two chat runs to drive");
+    }
+    Ok(runs)
+}
+
+async fn recent_chat_runs(database: &sea_orm::DatabaseConnection) -> Vec<String> {
+    use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder, QuerySelect};
+    use ticketry_entities::agent_run;
+    agent_run::Entity::find()
+        .filter(agent_run::Column::Host.eq("t3_thread"))
+        .filter(agent_run::Column::T3ThreadId.is_not_null())
+        .order_by_desc(agent_run::Column::StartedAt)
+        .limit(2)
+        .all(database)
+        .await
+        .map(|runs| runs.into_iter().map(|run| run.id).collect())
+        .unwrap_or_default()
 }
 
 /// The rectangle the chat tab body would have: the main page below a header.

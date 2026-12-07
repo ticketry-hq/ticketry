@@ -65,6 +65,26 @@ pub struct ChatHostConfig {
     chat_host_dir: PathBuf,
     pub(crate) managed_policy_path: PathBuf,
     pub(crate) timing: SupervisorTiming,
+    run_store: RunStore,
+}
+
+/// The Ticketry database a supervised endpoint reads run threads from. It is
+/// not part of what makes two configurations the same sidecar.
+#[derive(Clone, Default)]
+struct RunStore(Option<sea_orm::DatabaseConnection>);
+
+impl PartialEq for RunStore {
+    fn eq(&self, _other: &Self) -> bool {
+        true
+    }
+}
+
+impl Eq for RunStore {}
+
+impl fmt::Debug for RunStore {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(if self.0.is_some() { "attached" } else { "none" })
+    }
 }
 
 /// Why the chat-host settings could not be used. Never carries a value.
@@ -143,7 +163,19 @@ impl ChatHostConfig {
             chat_host_dir: data_dir.join("chat-host"),
             managed_policy_path: PathBuf::from(MANAGED_POLICY_PATH),
             timing: SupervisorTiming::default(),
+            run_store: RunStore::default(),
         })
+    }
+
+    /// This configuration with the Ticketry database its supervised endpoint
+    /// reads each chat run's thread from.
+    pub fn with_run_store(mut self, database: sea_orm::DatabaseConnection) -> Self {
+        self.run_store = RunStore(Some(database));
+        self
+    }
+
+    pub(crate) fn run_store(&self) -> Option<&sea_orm::DatabaseConnection> {
+        self.run_store.0.as_ref()
     }
 
     pub fn port(&self) -> u16 {

@@ -101,6 +101,7 @@ impl InteractiveLaunchAuthority for LaunchAuthorityService {
         }
         self.require_worktree_trust(request, material.provider.as_deref())
             .await?;
+        material.host = super::run_host_resolution::resolve_run_host(request.host);
         Ok(material)
     }
 }
@@ -226,6 +227,7 @@ impl LaunchAuthorityService {
             stage_skills: decision.stage_skills,
             design_directory_identity: None,
             document_relative_path: None,
+            host: ticketry_runs::RunHostKind::Terminal,
         })
     }
 
@@ -358,6 +360,7 @@ impl LaunchAuthorityService {
             design_directory_identity: (request.kind == TerminalLaunchKind::DocumentChat)
                 .then(|| facts::compact(&request.issue_id)),
             document_relative_path,
+            host: ticketry_runs::RunHostKind::Terminal,
         })
     }
 

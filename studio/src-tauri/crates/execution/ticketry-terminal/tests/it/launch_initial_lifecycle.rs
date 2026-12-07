@@ -99,6 +99,7 @@ async fn promptless_instant_launch_waits_for_the_first_request() {
             ),
             design_directory_identity: None,
             document_relative_path: None,
+            host: None,
             columns: 120,
             rows: 40,
         })

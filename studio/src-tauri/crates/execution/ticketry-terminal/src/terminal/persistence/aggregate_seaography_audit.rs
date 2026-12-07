@@ -114,6 +114,13 @@ pub const CUSTOM_QUERIES: &[CustomField] = &[
 /// model-shaped seam over SeaORM, not a per-field RPC.
 pub const CUSTOM_MUTATIONS: &[CustomField] = &[
     CustomField {
+        field: "agent_run_create",
+        kind: CustomFieldKind::Mutation,
+        returns: "AgentRuns",
+        override_reason: "a chat run is created only by preparing its launch material and the chat host's journal in one IMMEDIATE transaction, leasing the effect and handing it to the chat host; generated create would write an AgentRun with no launch, host or lease owner",
+        evidence: "studio/src-tauri/crates/execution/ticketry-terminal/src/terminal/agent_run_create/create-audit.md",
+    },
+    CustomField {
         field: "update_agent_run",
         kind: CustomFieldKind::Mutation,
         returns: "AgentRuns",
@@ -265,7 +272,7 @@ mod tests {
     fn the_recorded_counts_are_the_audited_counts() {
         assert_eq!(REGISTERED_ENTITIES.len(), 3);
         assert_eq!(CUSTOM_QUERIES.len(), 3);
-        assert_eq!(CUSTOM_MUTATIONS.len(), 7);
+        assert_eq!(CUSTOM_MUTATIONS.len(), 8);
         assert_eq!(CUSTOM_OUTPUTS.len(), 2);
         assert_eq!(RAW_SQL_EVIDENCE_ONLY.len(), 5);
     }

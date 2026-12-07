@@ -307,6 +307,7 @@ fn resume_request(id: &str, source: &str, kind: TerminalLaunchKind) -> CreateTer
         },
         design_directory_identity: None,
         document_relative_path: None,
+        host: None,
         columns: 120,
         rows: 40,
     }

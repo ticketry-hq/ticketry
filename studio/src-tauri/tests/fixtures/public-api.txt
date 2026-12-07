@@ -70,12 +70,15 @@ ticketry-agent-execution|register_run_now_graphql
 ticketry-agent-execution|register_sprint_execution_graphql
 ticketry-agent-execution|relevant_armed_roots
 ticketry-agent-execution|scheduling_facts
+ticketry-chat-host|AfterReplyCheckpoint
 ticketry-chat-host|ChatEndpoint
 ticketry-chat-host|ChatHostConfig
 ticketry-chat-host|ChatHostConfigError
 ticketry-chat-host|ChatHostStatus
 ticketry-chat-host|ChatHostStatusReason
 ticketry-chat-host|ChatHostSupervisor
+ticketry-chat-host|ChatLaunchRecovery
+ticketry-chat-host|ChatRunHost
 ticketry-chat-host|DEV_ENDPOINT_VARIABLE
 ticketry-chat-host|DevEndpoint
 ticketry-chat-host|DevEndpointError
@@ -475,6 +478,8 @@ ticketry-installation|select_bridge
 ticketry-installation|stage_import
 ticketry-installation|validate_recovery
 ticketry-installation|verify_snapshot
+ticketry-launch|ChatHostSlot
+ticketry-launch|ChatStartRequest
 ticketry-launch|CreateTerminalSession
 ticketry-launch|DocumentChatPrompt
 ticketry-launch|DurableLaunchMaterial
@@ -500,6 +505,9 @@ ticketry-launch|Provider
 ticketry-launch|ProviderContract
 ticketry-launch|ProviderOptions
 ticketry-launch|ResolvedLaunchMaterial
+ticketry-launch|RunHost
+ticketry-launch|RunHostError
+ticketry-launch|RunHosts
 ticketry-launch|RuntimeSettings
 ticketry-launch|StartupScreen
 ticketry-launch|TaskPromptFacts
@@ -590,6 +598,7 @@ ticketry-runs|COMPACTION_BATCH
 ticketry-runs|COMPACTION_INTERVAL
 ticketry-runs|CURRENT_DJANGO_LEAF
 ticketry-runs|ClaimedLaunch
+ticketry-runs|CleanupProgress
 ticketry-runs|CompactionOutcome
 ticketry-runs|CompactionPolicy
 ticketry-runs|CompactionSchedule
@@ -682,6 +691,7 @@ ticketry-runs|ensure_adopted
 ticketry-runs|ensure_hook_spool_directory
 ticketry-runs|format_timestamp
 ticketry-runs|hook_spool_directory
+ticketry-runs|install_chat_journal_schema
 ticketry-runs|normalize_timestamp
 ticketry-runs|open_status_stream
 ticketry-runs|outbox_adopted
@@ -691,6 +701,7 @@ ticketry-runs|publish_readiness
 ticketry-runs|published_readiness_is_complete
 ticketry-runs|readiness_open
 ticketry-runs|readiness_unavailable
+ticketry-runs|record_chat_cleanup_in
 ticketry-runs|record_run_ended
 ticketry-runs|record_sweep_ended
 ticketry-runs|register_graphql
@@ -870,6 +881,7 @@ ticketry-terminal|TerminalReconciliationError
 ticketry-terminal|TerminalReconciliationErrorCode
 ticketry-terminal|TerminalReconciliationReport
 ticketry-terminal|TerminalReconciliationService
+ticketry-terminal|TerminalRunHost
 ticketry-terminal|TerminalRuntimeAuthority
 ticketry-terminal|TerminalRuntimeIdentity
 ticketry-terminal|TerminalRuntimeObservation

@@ -36,6 +36,7 @@ impl InteractiveLaunchAuthority for SubmittedLaunchAuthority {
             stage_skills: request.stage_skills.clone(),
             design_directory_identity: request.design_directory_identity.clone(),
             document_relative_path: request.document_relative_path.clone(),
+            host: request.host.unwrap_or_default(),
         })
     }
 }

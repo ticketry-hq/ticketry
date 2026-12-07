@@ -271,6 +271,29 @@ async fn an_instant_launch_uses_only_user_authored_prompt_text() {
 }
 
 #[tokio::test]
+async fn authority_records_the_requested_host_and_defaults_to_a_terminal() {
+    let fixture = fixture().await;
+    let terminal = fixture
+        .authority
+        .resolve(&caller_request(TerminalLaunchKind::Instant))
+        .await
+        .expect("resolve a terminal instant launch");
+    assert_eq!(terminal.host, ticketry_runs::RunHostKind::Terminal);
+
+    let mut chat = caller_request(TerminalLaunchKind::Instant);
+    chat.host = Some(ticketry_runs::RunHostKind::T3Thread);
+    let resolved = fixture
+        .authority
+        .resolve(&chat)
+        .await
+        .expect("resolve a chat instant launch");
+    assert_eq!(resolved.host, ticketry_runs::RunHostKind::T3Thread);
+    let mut applied = caller_request(TerminalLaunchKind::Instant);
+    resolved.apply(&mut applied);
+    assert_eq!(applied.host, Some(ticketry_runs::RunHostKind::T3Thread));
+}
+
+#[tokio::test]
 async fn an_unprompted_instant_launch_uses_the_global_default_model() {
     let fixture = fixture().await;
     let mut request = caller_request(TerminalLaunchKind::Instant);

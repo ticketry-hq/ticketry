@@ -1,4 +1,5 @@
 use sha2::{Digest, Sha256};
+use ticketry_runs::RunHostKind;
 
 use super::error::{TerminalLaunchError, TerminalLaunchErrorCode};
 
@@ -81,6 +82,9 @@ pub struct CreateTerminalSession {
     pub working_directory_identity: String,
     pub design_directory_identity: Option<String>,
     pub document_relative_path: Option<String>,
+    /// The host the caller asked for; `None` (every terminal caller) resolves
+    /// to a terminal in launch authority.
+    pub host: Option<RunHostKind>,
     pub columns: u16,
     pub rows: u16,
 }
@@ -121,6 +125,9 @@ impl CreateTerminalSession {
             return Err(invalid("A required skill identity is invalid."));
         }
         if self.kind.is_shell() {
+            if self.host.is_some_and(|host| host != RunHostKind::Terminal) {
+                return Err(invalid("A shell launch runs only in a terminal."));
+            }
             if self.provider.is_some()
                 || self.model.is_some()
                 || self.reasoning.is_some()
@@ -199,9 +206,20 @@ mod tests {
             working_directory_identity: "module:module".to_owned(),
             design_directory_identity: None,
             document_relative_path: None,
+            host: None,
             columns: 80,
             rows: 24,
         }
+    }
+
+    #[test]
+    fn a_shell_never_runs_in_a_chat_host() {
+        let mut chat = shell();
+        chat.host = Some(RunHostKind::T3Thread);
+        assert!(chat.validate().is_err());
+        let mut terminal = shell();
+        terminal.host = Some(RunHostKind::Terminal);
+        assert!(terminal.validate().is_ok());
     }
 
     #[test]

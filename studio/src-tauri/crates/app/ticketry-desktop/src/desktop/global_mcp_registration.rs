@@ -87,15 +87,17 @@ pub(crate) fn start_global_mcp_registration(
         .inner()
         .clone();
     let connection_trace = trace.clone();
-    application.state::<GlobalMcpStartupRegistration>().start_with_connection_report(
-        GlobalMcpStartupContext::for_desktop(
-            hook_runner.to_owned(),
-            data_directory.to_owned(),
-            setup_decision,
-        ),
-        move |event| trace.record_global_mcp_registration(event),
-        move |event| connection_trace.record_global_mcp_registration(event),
-    );
+    application
+        .state::<GlobalMcpStartupRegistration>()
+        .start_with_connection_report(
+            GlobalMcpStartupContext::for_desktop(
+                hook_runner.to_owned(),
+                data_directory.to_owned(),
+                setup_decision,
+            ),
+            move |event| trace.record_global_mcp_registration(event),
+            move |event| connection_trace.record_global_mcp_registration(event),
+        );
 }
 
 fn installed_packaged_app() -> bool {
@@ -184,10 +186,20 @@ impl GlobalMcpStartupRegistration {
                     worker_report(event);
                     providers.borrow_mut().push(event);
                 });
-                for event in providers.borrow().iter().filter(|event| matches!(event.outcome, "registered" | "updated" | "unchanged")) {
-                    connection_report(GlobalMcpStartupEvent { provider: event.provider, outcome: "connection_checking", reason: None });
+                for event in providers
+                    .borrow()
+                    .iter()
+                    .filter(|event| matches!(event.outcome, "registered" | "updated" | "unchanged"))
+                {
+                    connection_report(GlobalMcpStartupEvent {
+                        provider: event.provider,
+                        outcome: "connection_checking",
+                        reason: None,
+                    });
                 }
-                let result = tauri::async_runtime::block_on(connections::validate_registered_connections(context, providers.into_inner()));
+                let result = tauri::async_runtime::block_on(
+                    connections::validate_registered_connections(context, providers.into_inner()),
+                );
                 for provider in result.providers {
                     if let Some(connection) = provider.connection {
                         connection_report(GlobalMcpStartupEvent {

@@ -43,7 +43,10 @@ impl TerminalLaunchRuntime for RecordingRuntime {
 }
 
 fn hyphenated(value: &str) -> String {
-    uuid::Uuid::parse_str(value).unwrap().hyphenated().to_string()
+    uuid::Uuid::parse_str(value)
+        .unwrap()
+        .hyphenated()
+        .to_string()
 }
 
 fn intent(seed: u128, host: RunHostKind) -> PrepareLaunchRequest {
@@ -92,7 +95,10 @@ async fn effect(database: &sea_orm::DatabaseConnection, run: &str) -> (String, i
         .await
         .unwrap()
         .unwrap();
-    (row.try_get("", "state").unwrap(), row.try_get("", "attempt_count").unwrap())
+    (
+        row.try_get("", "state").unwrap(),
+        row.try_get("", "attempt_count").unwrap(),
+    )
 }
 
 #[tokio::test]
@@ -124,7 +130,11 @@ async fn terminal_recovery_skips_chat_host_effects_and_material() {
         (2101, RunHostKind::T3Thread),
         (2102, RunHostKind::Terminal),
     ] {
-        services.effects().prepare_launch(intent(seed, host)).await.unwrap();
+        services
+            .effects()
+            .prepare_launch(intent(seed, host))
+            .await
+            .unwrap();
     }
     material(&database, "run-2100", "terminal").await;
     material(&database, "run-2101", "t3_thread").await;
@@ -139,22 +149,34 @@ async fn terminal_recovery_skips_chat_host_effects_and_material() {
         .unwrap();
 
     let touched = runtime.touched.lock().unwrap().clone();
-    assert!(touched.iter().all(|call| call.ends_with("run-2100")), "{touched:?}");
+    assert!(
+        touched.iter().all(|call| call.ends_with("run-2100")),
+        "{touched:?}"
+    );
     assert!(!touched.is_empty());
     assert_eq!(
         report.applied + report.deferred + report.settled_failures + report.cleanup_pending,
         1,
         "{report:?}"
     );
-    assert_eq!(effect(&database, "run-2101").await, ("prepared".to_owned(), 0));
-    assert_eq!(effect(&database, "run-2102").await, ("prepared".to_owned(), 0));
+    assert_eq!(
+        effect(&database, "run-2101").await,
+        ("prepared".to_owned(), 0)
+    );
+    assert_eq!(
+        effect(&database, "run-2102").await,
+        ("prepared".to_owned(), 0)
+    );
     let chat_due = services
         .effects()
         .due_for_host(RunHostKind::T3Thread, 10)
         .await
         .unwrap();
     assert_eq!(
-        chat_due.iter().map(|effect| effect.agent_run_id.as_str()).collect::<Vec<_>>(),
+        chat_due
+            .iter()
+            .map(|effect| effect.agent_run_id.as_str())
+            .collect::<Vec<_>>(),
         ["run-2101"]
     );
 }

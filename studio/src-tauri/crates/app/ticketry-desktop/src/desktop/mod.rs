@@ -7,6 +7,10 @@
 
 #[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
 pub(crate) mod chat_host_runtime;
+#[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
+pub(crate) mod chat_launch_runtime;
+#[cfg(test)]
+pub(crate) mod child_webview_harness;
 pub(crate) mod commands;
 pub(crate) mod crash_reports;
 pub(crate) mod data_directory;
@@ -20,8 +24,6 @@ pub(crate) mod handy;
 pub(crate) mod launch_runtime;
 pub(crate) mod lifecycle;
 pub(crate) mod main_webview;
-#[cfg(test)]
-pub(crate) mod child_webview_harness;
 pub(crate) mod mcp_runtime;
 #[cfg(target_os = "macos")]
 pub(crate) mod microphone_permission;

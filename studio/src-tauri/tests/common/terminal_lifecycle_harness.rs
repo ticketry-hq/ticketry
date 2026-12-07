@@ -65,6 +65,14 @@ impl TerminalLifecycleHarness {
         self.directory.path()
     }
 
+    /// The composed chat host slot `agent_run_create` launches through.
+    pub fn chat_host_slot(&self) -> ticketry_launch::ChatHostSlot {
+        self.runtime
+            .as_ref()
+            .expect("the terminal runtime is composed")
+            .chat_host_slot()
+    }
+
     pub async fn graphql(&self, query: &str, variables: Value) -> Value {
         let request = serde_json::json!({"query": query, "variables": variables}).to_string();
         serde_json::from_str(&self.api.clone().graphql_execute(request).await)

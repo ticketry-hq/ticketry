@@ -8,6 +8,7 @@ pub(crate) mod error;
 mod migration_probe;
 pub(crate) mod migrations;
 mod readiness_gate;
+mod run_hosts;
 
 use std::path::Path;
 
@@ -241,6 +242,7 @@ async fn initialize_with_worktracker_commands_and_install_inner(
     let terminal_runtime = ticketry_terminal::InteractiveTerminalLaunchRuntime::new();
     let instant_run_ticket_titles =
         ticketry_terminal::InstantRunTicketTitleService::production(worktracker_database.clone());
+    let (run_hosts, chat_host_slot) = run_hosts::compose(&worktracker_database);
     let terminal_services = Some(crate::query_root::TerminalServices {
         launch: ticketry_terminal::TerminalLaunchService::new(
             worktracker_database.clone(),
@@ -254,6 +256,7 @@ async fn initialize_with_worktracker_commands_and_install_inner(
             worktracker_database.clone(),
         ),
         instant_run_ticket_titles: Some(instant_run_ticket_titles.clone()),
+        run_hosts,
     });
     let schema = crate::query_root::foundation_schema_with_terminal_services(
         foundation_database,
@@ -289,6 +292,7 @@ async fn initialize_with_worktracker_commands_and_install_inner(
             .output_activity
             .clone(),
         instant_run_ticket_titles,
+        chat_host_slot,
     })
 }
 

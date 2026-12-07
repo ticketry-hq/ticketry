@@ -12,6 +12,12 @@
 //! [`ChatEndpoint`]. It also decides what a chat tab shows from one
 //! route-guard sample.
 //!
+//! Chat launches run through [`ChatRunHost`], the chat host's
+//! `ticketry_launch::RunHost`: it joins the Terminal Launch preparation
+//! transaction with every T3 id journaled before the first send, sends and
+//! settles `launchThread`, and [`ChatLaunchRecovery`] resolves any launch,
+//! follow-up or cleanup left without an answer by reading T3 first.
+//!
 //! Nothing here ever logs or returns a bearer token, a WebSocket ticket or a
 //! pairing credential except [`PairingToken::expose_for_url_fragment`], whose
 //! caller puts it straight into a navigation. The bearer type is never
@@ -19,25 +25,40 @@
 
 mod auth_session;
 mod chat_endpoint;
+mod command_journal;
 mod dev_endpoint;
+mod host_access;
 mod host_bring_up;
 mod host_config;
 mod host_health;
 mod host_status;
+mod launch_participant;
+mod launch_recovery;
+mod launch_send;
+mod launch_service;
+mod launch_settlement;
 mod orchestration_commands;
 mod pairing;
 mod pin;
 mod route_verdict;
 mod rpc_connection;
 mod rpc_envelope;
+mod run_interrupt;
+mod run_threads;
 mod runtime_record;
 mod secret;
 mod settings_patch;
 mod sidecar_process;
 mod supervisor;
+mod t3_project;
+mod thread_projection;
 mod thread_snapshot;
 mod ws_ticket;
 
+#[cfg(test)]
+mod test_chat_fake;
+#[cfg(test)]
+mod test_store;
 #[cfg(test)]
 mod test_support;
 
@@ -47,6 +68,10 @@ pub use host_config::{
     ChatHostConfig, ChatHostConfigError, T3_DEFAULT_PORT, T3_EXECUTABLE_VARIABLE, T3_PORT_VARIABLE,
 };
 pub use host_status::{ChatHostStatus, ChatHostStatusReason};
+pub use launch_recovery::ChatLaunchRecovery;
+#[cfg(feature = "test-checkpoints")]
+pub use launch_service::AfterReplyCheckpoint;
+pub use launch_service::ChatRunHost;
 pub use pairing::{mint_pairing_token, PairingError, PairingToken};
 pub use pin::{T3Pin, T3_PIN};
 pub use route_verdict::{route_verdict, RouteReport, RouteVerdict};

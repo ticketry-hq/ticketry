@@ -16,6 +16,18 @@ pub struct AcceptedTerminalLaunch {
     material: PreparedMaterial,
     pub agent_run_id: String,
     effect_state: String,
+    /// The same client request was prepared before; nothing new was written.
+    reused: bool,
+}
+
+impl AcceptedTerminalLaunch {
+    pub(crate) fn reused(&self) -> bool {
+        self.reused
+    }
+
+    pub(crate) fn effect_id(&self) -> &str {
+        &self.material.effect_id
+    }
 }
 
 /// Graph Run mutations serialize per process, not per launch service. Desktop
@@ -128,6 +140,7 @@ impl TerminalLaunchService {
             working_directory_identity: format!("module:{}", compact(&module.id)),
             design_directory_identity: None,
             document_relative_path: None,
+            host: None,
             columns,
             rows,
         })
@@ -178,6 +191,7 @@ impl TerminalLaunchService {
             working_directory_identity: format!("task:{}", compact(&issue.id)),
             design_directory_identity: None,
             document_relative_path: None,
+            host: None,
             columns,
             rows,
         })
@@ -282,7 +296,11 @@ impl TerminalLaunchService {
         }
         crate::terminal::resume::validate_resume_request(&self.database, &request).await?;
         self.validate_scope(&request).await?;
-        self.runtime.preflight(&request).await?;
+        // A chat run never touches the terminal runtime; its folder is proven
+        // when the working directory is resolved below.
+        if request.host != Some(ticketry_runs::RunHostKind::T3Thread) {
+            self.runtime.preflight(&request).await?;
+        }
         // A launch that did not arrive with resolved policy is interactive:
         // its provider, model, reasoning, prompt, required skills, and
         // document identity are rebuilt from authority before anything is
@@ -302,27 +320,7 @@ impl TerminalLaunchService {
             None => self.resolve_launch_state(&request).await?,
         };
         let warning = self.stage_skill_warning(&request).await;
-        let working_directory = if matches!(
-            request.kind,
-            ticketry_launch::TerminalLaunchKind::Task
-                | ticketry_launch::TerminalLaunchKind::Automation
-        ) {
-            ticketry_launch::LaunchPathsService::new(self.database.clone())
-                .resolve(ticketry_launch::LaunchPathsRequest {
-                    version: 1,
-                    scope: ticketry_launch::LaunchScope::Task,
-                    agent_run_id: request.agent_run_id(),
-                    project_id: request.project_id.clone(),
-                    module_id: Some(request.module_id.clone()),
-                    task_id: Some(request.issue_id.clone()),
-                    document_id: None,
-                })
-                .await
-                .ok()
-                .and_then(|paths| paths.working_directory)
-        } else {
-            None
-        };
+        let working_directory = self.working_directory(&request).await?;
         let material = PreparedMaterial::new(&request, launch_state, warning, working_directory);
         self.checkpoints
             .checkpoint(TerminalLaunchBoundary::MaterialPrepared)
@@ -352,6 +350,7 @@ impl TerminalLaunchService {
             agent_run_id: material.agent_run_id.clone(),
             material,
             effect_state: prepared.effect.state,
+            reused: prepared.reused,
         })
     }
 

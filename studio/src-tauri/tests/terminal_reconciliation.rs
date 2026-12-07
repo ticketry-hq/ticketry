@@ -657,6 +657,7 @@ fn launch_request(id: &str) -> CreateTerminalSession {
         working_directory_identity: format!("task:{}", TASK_ID.replace('-', "")),
         design_directory_identity: None,
         document_relative_path: None,
+        host: None,
         columns: 120,
         rows: 40,
     }

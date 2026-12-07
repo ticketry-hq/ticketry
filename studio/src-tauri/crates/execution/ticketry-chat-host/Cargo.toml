@@ -4,15 +4,31 @@ version = "0.0.0"
 edition = "2021"
 publish = false
 
+[features]
+# Off by default. Only tests/pinned_t3_recovery.rs enables it: it adds a pause
+# after the launchThread reply and before the launch settles.
+test-checkpoints = []
+
 [dependencies]
 async-trait.workspace = true
+chrono.workspace = true
 futures-util.workspace = true
 libc.workspace = true
 reqwest.workspace = true
+sea-orm.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
+ticketry-entities.workspace = true
+ticketry-launch.workspace = true
+ticketry-runs.workspace = true
 tokio = { workspace = true, features = ["process", "net", "time", "sync", "macros"] }
 tokio-tungstenite.workspace = true
+uuid.workspace = true
+
+[[test]]
+name = "pinned_t3_recovery"
+required-features = ["test-checkpoints"]
 
 [dev-dependencies]
 axum.workspace = true

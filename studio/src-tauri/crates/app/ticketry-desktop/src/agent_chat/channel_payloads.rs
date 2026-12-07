@@ -45,13 +45,20 @@ mod tests {
 
     #[test]
     fn json_and_bytes_use_tauris_message_shape() {
-        let json = delivery_script(CallbackFn(7), 2, &InvokeResponseBody::Json("{\"a\":1}".into()));
+        let json = delivery_script(
+            CallbackFn(7),
+            2,
+            &InvokeResponseBody::Json("{\"a\":1}".into()),
+        );
         assert_eq!(
             json,
             "window.__TAURI_INTERNALS__.runCallback(7, { message: {\"a\":1}, index: 2 })"
         );
         let raw = delivery_script(CallbackFn(7), 3, &InvokeResponseBody::Raw(vec![1, 2]));
-        assert!(raw.contains("message: new Uint8Array([1,2]).buffer, index: 3"), "{raw}");
+        assert!(
+            raw.contains("message: new Uint8Array([1,2]).buffer, index: 3"),
+            "{raw}"
+        );
     }
 
     /// Queues one large payload for the main page's channel, then lets the

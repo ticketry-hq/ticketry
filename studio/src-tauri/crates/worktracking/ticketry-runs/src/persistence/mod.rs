@@ -15,6 +15,7 @@ mod adoption;
 mod attempt_commands;
 mod attempt_delivery;
 mod attempt_queries;
+mod chat_journal_schema;
 use ticketry_entities as entities;
 mod delivery_mode;
 mod end_of_life;
@@ -32,7 +33,6 @@ mod launch_reconciliation;
 mod launch_scan;
 mod lifecycle;
 mod lifecycle_types;
-mod runtime_directory;
 mod ownership_manifest;
 mod queries;
 mod readiness;
@@ -41,6 +41,7 @@ mod records;
 mod repositories;
 mod run_host_kind;
 mod run_host_reconciliation;
+mod runtime_directory;
 mod schema;
 mod services;
 mod stage_skill_availability;
@@ -57,11 +58,13 @@ pub use adoption::{
     adopt, ensure_adopted, outbox_adopted, preflight, AdoptionEvidence, DjangoGeneration,
     SourceClassification,
 };
+pub use chat_journal_schema::{install_chat_journal_schema, record_chat_cleanup_in};
 pub use delivery_mode::DeliveryMode;
 pub use end_of_life::{record_run_ended, record_sweep_ended, terminating_signal, EndOfLifeOrigin};
 pub use error::{RunsPersistenceError, RunsPersistenceErrorCode};
 pub use intent::LaunchIntent;
 pub use launch_claim::{ClaimedLaunch, MAX_LEASE_SECONDS};
+pub use launch_cleanup::CleanupProgress;
 pub use launch_dispatch::LaunchDispatchService;
 pub use launch_executor::{LaunchExecutor, LaunchExecutorFailure, LaunchRuntimeEvidence};
 pub use launch_outcome::LaunchSettlementParticipant;
@@ -86,7 +89,6 @@ pub use readiness::{
     Slice3Readiness, READINESS_FILE,
 };
 pub use readiness_gate::RunsReadinessGate;
-pub use run_host_kind::RunHostKind;
 pub use records::{
     AgentRunHolding, AgentRunRecord, AttemptFailure, AttemptOutcome, AutomationAttemptProjection,
     AutomationAttemptRecord, LaunchEffectRecord, StatusEventRecord, TransitionOccurrence,
@@ -95,6 +97,7 @@ pub use repositories::{
     AgentRunRepository, AutomationAttemptRepository, CompactionWatermarkRepository,
     LaunchEffectRepository, NewStatusEvent, StatusEventRepository,
 };
+pub use run_host_kind::RunHostKind;
 pub use schema::{AUTHORED_TABLES, CURRENT_DJANGO_LEAF, VERSION};
 pub use services::{
     AttemptService, CompatibilityService, EffectService, LifecycleService, OutboxService,

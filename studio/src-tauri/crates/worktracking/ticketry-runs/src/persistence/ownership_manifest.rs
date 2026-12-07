@@ -166,7 +166,12 @@ mod tests {
 
     #[test]
     fn run_host_columns_are_part_of_the_owned_shape() {
-        for column in ["host", "t3_environment_id", "t3_thread_id", "t3_outside_activity_at"] {
+        for column in [
+            "host",
+            "t3_environment_id",
+            "t3_thread_id",
+            "t3_outside_activity_at",
+        ] {
             assert!(AGENT_RUN_COLUMNS.contains(&column), "missing {column}");
         }
         let effects = AUTHORED_TABLES

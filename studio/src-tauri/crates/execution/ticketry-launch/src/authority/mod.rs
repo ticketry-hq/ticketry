@@ -19,6 +19,7 @@
 mod error;
 mod facts;
 mod material;
+mod run_host_resolution;
 mod service;
 mod sources;
 mod task_prompt;

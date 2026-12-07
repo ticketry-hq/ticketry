@@ -210,7 +210,10 @@ async fn adopted_store_gains_launch_material_host_and_reads_terminal() {
 
     assert_eq!(material_shape(directory.path()).await, first);
     let (schema, hosts) = first;
-    assert!(schema.contains("host varchar(16) NOT NULL DEFAULT 'terminal'"), "{schema}");
+    assert!(
+        schema.contains("host varchar(16) NOT NULL DEFAULT 'terminal'"),
+        "{schema}"
+    );
     assert_eq!(hosts, ["terminal"]);
 }
 

@@ -1,0 +1,172 @@
+//! The two chat journal tables, owned here so installation and the default
+//! build never depend on the chat host.
+//!
+//! `t3_thread_commands` records every T3 command id before its first send, so
+//! a lost reply is resolved by asking T3 rather than by sending again with new
+//! ids. A follow-up keeps its whole payload so recovery can resend it byte for
+//! byte; a launch is rebuilt from its launch material and checked against its
+//! digest. `t3_cleanup_journal` records that an ended chat run still needs its T3
+//! work interrupted; the end transaction writes it, the chat host drains it.
+//! Neither table is in the Runs ownership manifest: the chat-journal
+//! installation step owns them.
+
+use sea_orm::{
+    ConnectionTrait, DatabaseConnection, DatabaseTransaction, DbBackend, DbErr, Statement,
+};
+
+use super::error::RunsPersistenceError;
+
+pub(crate) const T3_THREAD_COMMANDS_DDL: &str = "
+CREATE TABLE IF NOT EXISTS t3_thread_commands (
+    command_id TEXT PRIMARY KEY NOT NULL,
+    agent_run_id TEXT NOT NULL REFERENCES agent_runs(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('launch_thread', 'dispatch_message', 'interrupt_run')),
+    thread_id TEXT NOT NULL,
+    message_id TEXT,
+    payload_digest TEXT NOT NULL,
+    payload TEXT,
+    state TEXT NOT NULL DEFAULT 'pending' CHECK (state IN ('pending', 'accepted', 'rejected')),
+    sequence INTEGER,
+    error TEXT,
+    created_at TEXT NOT NULL,
+    settled_at TEXT
+);
+CREATE INDEX IF NOT EXISTS t3_thread_commands_run_state
+    ON t3_thread_commands (agent_run_id, state);
+";
+
+pub(crate) const T3_CLEANUP_JOURNAL_DDL: &str = "
+CREATE TABLE IF NOT EXISTS t3_cleanup_journal (
+    agent_run_id TEXT PRIMARY KEY NOT NULL REFERENCES agent_runs(id) ON DELETE CASCADE,
+    interrupt_command_id TEXT,
+    state TEXT NOT NULL DEFAULT 'pending'
+        CHECK (state IN ('pending', 'interrupted', 'confirmed', 'failed')),
+    attempts INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS t3_cleanup_journal_run_state
+    ON t3_cleanup_journal (agent_run_id, state);
+";
+
+/// Creates both journal tables. Idempotent: a store that has them is unchanged.
+pub async fn install_chat_journal_schema(database: &DatabaseConnection) -> Result<(), DbErr> {
+    database.execute_unprepared(T3_THREAD_COMMANDS_DDL).await?;
+    database.execute_unprepared(T3_CLEANUP_JOURNAL_DDL).await?;
+    Ok(())
+}
+
+/// Records, inside the caller's end transaction, that a chat run's T3 work
+/// still has to be interrupted. A second end of the same run keeps one row.
+pub async fn record_chat_cleanup_in(
+    transaction: &DatabaseTransaction,
+    agent_run_id: &str,
+) -> Result<(), RunsPersistenceError> {
+    transaction
+        .execute_raw(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "INSERT INTO t3_cleanup_journal (agent_run_id, state, attempts, updated_at)
+             VALUES (?, 'pending', 0, ?)
+             ON CONFLICT (agent_run_id) DO NOTHING",
+            [agent_run_id.into(), super::timestamp::database_now().into()],
+        ))
+        .await?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use sea_orm::{Database, TransactionTrait};
+
+    use super::*;
+
+    async fn store() -> DatabaseConnection {
+        let database = Database::connect("sqlite::memory:").await.unwrap();
+        database
+            .execute_unprepared(
+                "PRAGMA foreign_keys = ON;
+                 CREATE TABLE agent_runs (id TEXT PRIMARY KEY);
+                 INSERT INTO agent_runs VALUES ('run-1');",
+            )
+            .await
+            .unwrap();
+        database
+    }
+
+    async fn tables(database: &DatabaseConnection) -> Vec<String> {
+        database
+            .query_all_raw(Statement::from_string(
+                DbBackend::Sqlite,
+                "SELECT sql FROM sqlite_master WHERE name LIKE 't3_%' ORDER BY name".to_owned(),
+            ))
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|row| row.try_get::<String>("", "sql").unwrap())
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn installing_twice_leaves_the_same_schema() {
+        let database = store().await;
+        install_chat_journal_schema(&database).await.unwrap();
+        let first = tables(&database).await;
+        install_chat_journal_schema(&database).await.unwrap();
+        assert_eq!(first.len(), 4, "two tables and two indexes");
+        assert_eq!(tables(&database).await, first);
+    }
+
+    #[tokio::test]
+    async fn the_journal_refuses_an_unknown_run_and_a_bad_state() {
+        let database = store().await;
+        install_chat_journal_schema(&database).await.unwrap();
+        let unknown = database
+            .execute_unprepared(
+                "INSERT INTO t3_thread_commands
+                 (command_id, agent_run_id, kind, thread_id, payload_digest, created_at)
+                 VALUES ('c', 'no-such-run', 'launch_thread', 't', 'd', 'now')",
+            )
+            .await;
+        assert!(unknown.is_err(), "FK refuses an unknown run");
+        let state = database
+            .execute_unprepared(
+                "INSERT INTO t3_thread_commands
+                 (command_id, agent_run_id, kind, thread_id, payload_digest, state, created_at)
+                 VALUES ('c', 'run-1', 'launch_thread', 't', 'd', 'maybe', 'now')",
+            )
+            .await;
+        assert!(state.is_err(), "state is checked");
+    }
+
+    #[test]
+    fn chat_journals_are_owned_by_chat_journal_step_not_the_manifest() {
+        let manifest = super::super::ownership_manifest::ADOPTED_TABLES
+            .iter()
+            .chain(super::super::ownership_manifest::AUTHORED_TABLES)
+            .map(|(table, _)| *table)
+            .chain(super::super::schema::AUTHORED_TABLES.iter().copied())
+            .collect::<Vec<_>>();
+        for journal in ["t3_thread_commands", "t3_cleanup_journal"] {
+            assert!(!manifest.contains(&journal), "{journal} is in the manifest");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_cleanup_is_recorded_once_per_run() {
+        let database = store().await;
+        install_chat_journal_schema(&database).await.unwrap();
+        for _ in 0..2 {
+            let transaction = database.begin().await.unwrap();
+            record_chat_cleanup_in(&transaction, "run-1").await.unwrap();
+            transaction.commit().await.unwrap();
+        }
+        let rows = database
+            .query_all_raw(Statement::from_string(
+                DbBackend::Sqlite,
+                "SELECT state FROM t3_cleanup_journal".to_owned(),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].try_get::<String>("", "state").unwrap(), "pending");
+    }
+}

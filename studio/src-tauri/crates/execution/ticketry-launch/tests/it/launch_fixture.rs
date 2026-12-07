@@ -206,6 +206,7 @@ pub(crate) fn caller_request(kind: TerminalLaunchKind) -> CreateTerminalSession 
         working_directory_identity: format!("task:{issue_id}"),
         design_directory_identity: Some("caller-chosen-directory".to_owned()),
         document_relative_path: Some("caller-chosen.html".to_owned()),
+        host: None,
         columns: 120,
         rows: 40,
     }

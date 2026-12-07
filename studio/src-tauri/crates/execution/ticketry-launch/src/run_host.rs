@@ -1,0 +1,241 @@
+//! The host-neutral seam between a launch and the place its run lives.
+//!
+//! A terminal run lives in a tmux session; a chat run lives in a T3 thread.
+//! Both are prepared through the same Terminal Launch transaction. A host
+//! supplies the participant that joins that transaction and, for chat, sends
+//! and settles a launch that is already prepared and leased. Ending a run and
+//! listing live runs are shared so later phases can treat both hosts alike.
+//!
+//! [`ChatHostSlot`] is late-bound: the schema is composed before any chat host
+//! exists, and the desktop fills the slot once its supervised host is up.
+
+use std::fmt;
+use std::sync::{Arc, RwLock};
+
+use async_trait::async_trait;
+use ticketry_runs::LaunchPreparationParticipant;
+
+/// What a chat host needs to send the first prompt of a prepared, leased
+/// launch. Every T3 id was minted and journaled during preparation; this
+/// request names none of them.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ChatStartRequest {
+    pub agent_run_id: String,
+    pub effect_id: String,
+    pub lease_owner: String,
+    pub project_id: String,
+    /// The folder the run was resolved to; the thread must report it back.
+    pub worktree_path: String,
+    pub provider: String,
+    pub model: Option<String>,
+    pub prompt: String,
+}
+
+/// Why a host could not do what was asked.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum RunHostError {
+    /// No host is installed, or it is not Ready.
+    Unavailable,
+    /// The host refused the command; the message is the host's own.
+    Rejected { message: String },
+    /// This host does not take part in the asked operation.
+    Unsupported,
+    /// Ticketry's own storage failed.
+    Storage { message: String },
+    /// The outcome is unknown (lost reply, timeout); recovery resolves it.
+    Pending { message: String },
+}
+
+impl fmt::Display for RunHostError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Unavailable => formatter.write_str("Chat host is not running"),
+            Self::Rejected { message } => write!(formatter, "The chat host refused: {message}"),
+            Self::Unsupported => formatter.write_str("This run host does not support that"),
+            Self::Storage { message } => write!(formatter, "Run storage failed: {message}"),
+            Self::Pending { message } => {
+                write!(formatter, "The launch outcome is pending: {message}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for RunHostError {}
+
+/// One place runs live.
+#[async_trait]
+pub trait RunHost: Send + Sync + 'static {
+    /// True while the host can take a launch now.
+    fn is_ready(&self) -> bool {
+        true
+    }
+
+    /// The participant that joins the Terminal Launch preparation transaction.
+    fn preparation_participant(&self) -> Result<&dyn LaunchPreparationParticipant, RunHostError>;
+
+    /// Sends and settles a launch that is already prepared and leased. `Ok`
+    /// means settled; the caller reloads the run. Never prepares, never mints.
+    async fn start(&self, request: ChatStartRequest) -> Result<(), RunHostError>;
+
+    /// Ends the run in its host and waits until the host confirms it.
+    async fn end_and_confirm(&self, agent_run_id: &str) -> Result<(), RunHostError>;
+
+    /// The live runs of one Work Item in this host.
+    async fn live_runs(&self, work_item_id: &str) -> Result<Vec<String>, RunHostError>;
+
+    /// Delivers a follow-up message. No Phase 2 caller: chat views send their
+    /// own follow-ups.
+    async fn deliver(&self, agent_run_id: &str, text: &str) -> Result<(), RunHostError>;
+}
+
+/// The late-bound chat host. Empty until the desktop (or a test) installs one;
+/// clones share the same slot.
+#[derive(Clone, Default)]
+pub struct ChatHostSlot {
+    host: Arc<RwLock<Option<Arc<dyn RunHost>>>>,
+}
+
+impl ChatHostSlot {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Installs (or replaces) the chat host every clone of this slot sees.
+    pub fn install(&self, host: Arc<dyn RunHost>) {
+        *self.host.write().expect("chat host slot poisoned") = Some(host);
+    }
+
+    /// The installed host, Ready or not.
+    pub fn host(&self) -> Option<Arc<dyn RunHost>> {
+        self.host.read().expect("chat host slot poisoned").clone()
+    }
+
+    /// True only when a host is installed and Ready.
+    pub fn is_ready(&self) -> bool {
+        self.host().is_some_and(|host| host.is_ready())
+    }
+
+    /// The installed host when it is Ready, else [`RunHostError::Unavailable`].
+    pub fn ready_host(&self) -> Result<Arc<dyn RunHost>, RunHostError> {
+        self.host()
+            .filter(|host| host.is_ready())
+            .ok_or(RunHostError::Unavailable)
+    }
+
+    /// Starts through the installed host; an empty or not-Ready slot refuses.
+    pub async fn start(&self, request: ChatStartRequest) -> Result<(), RunHostError> {
+        self.ready_host()?.start(request).await
+    }
+}
+
+impl fmt::Debug for ChatHostSlot {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("ChatHostSlot")
+            .field("installed", &self.host().is_some())
+            .finish()
+    }
+}
+
+/// Every host a launch can use.
+#[derive(Clone)]
+pub struct RunHosts {
+    pub terminal: Arc<dyn RunHost>,
+    pub chat: ChatHostSlot,
+}
+
+impl fmt::Debug for RunHosts {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("RunHosts")
+            .field("chat", &self.chat)
+            .finish_non_exhaustive()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+    use sea_orm::DatabaseTransaction;
+    use ticketry_runs::{LaunchIntent, RunsPersistenceError};
+
+    use super::*;
+
+    #[derive(Default)]
+    struct FakeHost {
+        ready: AtomicBool,
+        starts: AtomicUsize,
+    }
+
+    #[async_trait]
+    impl LaunchPreparationParticipant for FakeHost {
+        async fn prepare_in(
+            &self,
+            _transaction: &DatabaseTransaction,
+            _intent: &LaunchIntent,
+            _reused: bool,
+        ) -> Result<(), RunsPersistenceError> {
+            Ok(())
+        }
+    }
+
+    #[async_trait]
+    impl RunHost for FakeHost {
+        fn is_ready(&self) -> bool {
+            self.ready.load(Ordering::SeqCst)
+        }
+        fn preparation_participant(
+            &self,
+        ) -> Result<&dyn LaunchPreparationParticipant, RunHostError> {
+            Ok(self)
+        }
+        async fn start(&self, _request: ChatStartRequest) -> Result<(), RunHostError> {
+            self.starts.fetch_add(1, Ordering::SeqCst);
+            Ok(())
+        }
+        async fn end_and_confirm(&self, _run: &str) -> Result<(), RunHostError> {
+            Err(RunHostError::Unsupported)
+        }
+        async fn live_runs(&self, _work_item: &str) -> Result<Vec<String>, RunHostError> {
+            Ok(Vec::new())
+        }
+        async fn deliver(&self, _run: &str, _text: &str) -> Result<(), RunHostError> {
+            Err(RunHostError::Unsupported)
+        }
+    }
+
+    fn request() -> ChatStartRequest {
+        ChatStartRequest {
+            agent_run_id: "run".into(),
+            effect_id: "effect".into(),
+            lease_owner: "owner".into(),
+            project_id: "project".into(),
+            worktree_path: "/tmp".into(),
+            provider: "claude".into(),
+            model: None,
+            prompt: "reply with ok".into(),
+        }
+    }
+
+    #[tokio::test]
+    async fn an_empty_slot_is_not_ready_and_refuses_to_start() {
+        let slot = ChatHostSlot::new();
+        assert!(!slot.is_ready());
+        assert_eq!(slot.start(request()).await, Err(RunHostError::Unavailable));
+        assert!(matches!(slot.ready_host(), Err(RunHostError::Unavailable)));
+    }
+
+    #[tokio::test]
+    async fn a_filled_slot_delegates_only_while_ready() {
+        let slot = ChatHostSlot::new();
+        let host = Arc::new(FakeHost::default());
+        slot.clone().install(host.clone());
+        assert!(!slot.is_ready(), "installed but not Ready");
+        assert_eq!(slot.start(request()).await, Err(RunHostError::Unavailable));
+        host.ready.store(true, Ordering::SeqCst);
+        assert!(slot.is_ready());
+        assert_eq!(slot.start(request()).await, Ok(()));
+        assert_eq!(host.starts.load(Ordering::SeqCst), 1);
+    }
+}

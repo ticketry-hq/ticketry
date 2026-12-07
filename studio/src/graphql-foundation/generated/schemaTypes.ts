@@ -74,6 +74,15 @@ export type AgentExecutionsOrderInput = {
   updatedAt?: InputMaybe<OrderByEnum>;
 };
 
+export type AgentRunCreateInput = {
+  clientRequestId: Scalars['String']['input'];
+  model?: InputMaybe<Scalars['String']['input']>;
+  moduleId?: InputMaybe<Scalars['String']['input']>;
+  projectId: Scalars['String']['input'];
+  prompt: Scalars['String']['input'];
+  provider?: InputMaybe<Scalars['String']['input']>;
+};
+
 export type AgentRunHolding = {
   __typename?: 'AgentRunHolding';
   agent?: Maybe<Scalars['String']['output']>;
@@ -764,6 +773,7 @@ export type Mutation = {
   acknowledge_onboarding: WorktrackerProject;
   agent_execution_create: AgentExecutions;
   agent_execution_update: AgentExecutions;
+  agent_run_create: AgentRuns;
   clear_module_link: Scalars['Boolean']['output'];
   create_issue_type_transition: WorktrackerIssuetypetransition;
   create_project: WorktrackerProject;
@@ -853,6 +863,11 @@ export type MutationAgent_Execution_UpdateArgs = {
   cancel_requested: Scalars['Boolean']['input'];
   id: Scalars['String']['input'];
   project_id: Scalars['String']['input'];
+};
+
+
+export type MutationAgent_Run_CreateArgs = {
+  input: AgentRunCreateInput;
 };
 
 

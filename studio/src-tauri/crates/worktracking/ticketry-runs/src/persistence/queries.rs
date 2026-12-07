@@ -7,7 +7,7 @@ use ticketry_entities::session;
 use super::entities::agent_run;
 use super::work_item_scope::{self, HoldingScope};
 use super::{
-    timestamp, AgentRunHolding, RunHostKind, QueryProjectionService, RunsPersistenceError,
+    timestamp, AgentRunHolding, QueryProjectionService, RunHostKind, RunsPersistenceError,
     RunsPersistenceErrorCode,
 };
 
@@ -198,10 +198,10 @@ fn project(
     let chat_run = row.host == RunHostKind::T3_THREAD;
     let effective_state = if !chat_run
         && !matches!(
-        state.as_str(),
-        "needs_input" | "permission_required" | "exited" | "lost" | "error"
-    ) && output
-        .is_some_and(|observed| now - observed >= Duration::seconds(STALL_AFTER_SECONDS))
+            state.as_str(),
+            "needs_input" | "permission_required" | "exited" | "lost" | "error"
+        )
+        && output.is_some_and(|observed| now - observed >= Duration::seconds(STALL_AFTER_SECONDS))
     {
         "stalled".to_owned()
     } else {
@@ -325,7 +325,10 @@ mod tests {
         let mut without_session = row(RunHostKind::T3Thread);
         without_session.last_output_at = None;
         without_session.output_sequence = 0;
-        assert_eq!(project(without_session, now).unwrap().value.effective_state, "running");
+        assert_eq!(
+            project(without_session, now).unwrap().value.effective_state,
+            "running"
+        );
         let terminal = project(row(RunHostKind::Terminal), now).unwrap().value;
         assert_eq!(terminal.effective_state, "stalled");
     }

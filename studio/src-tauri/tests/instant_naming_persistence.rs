@@ -95,6 +95,7 @@ async fn authoritative_instant_source_is_retained_in_the_existing_launch_effect_
         working_directory_identity: format!("module:{}", fixture::MODULE),
         design_directory_identity: None,
         document_relative_path: None,
+        host: None,
         columns: 120,
         rows: 40,
     };

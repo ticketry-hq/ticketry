@@ -20,6 +20,8 @@ pub struct TerminalServices {
     pub viewers: ticketry_terminal::ViewerOwnershipService,
     pub output_activity: ticketry_terminal::TerminalOutputActivityService,
     pub instant_run_ticket_titles: Option<ticketry_terminal::InstantRunTicketTitleService>,
+    /// Every host a launch can use; `agent_run_create` reads the chat slot.
+    pub run_hosts: ticketry_launch::RunHosts,
 }
 
 #[derive(Clone, Copy)]
@@ -379,6 +381,7 @@ fn build_schema(
     }
     if let Some(worktracker_commands) = worktracker_commands {
         if let Some(terminal_services) = terminal_services {
+            schema = schema.data(terminal_services.run_hosts);
             schema = schema.data(terminal_services.launch);
             schema = schema.data(terminal_services.viewers);
         } else {

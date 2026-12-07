@@ -75,6 +75,10 @@ const SANCTIONED_MUTATIONS = [
   "graph_run_delete",
   "terminal_session_create",
   "terminal_session_update",
+  // Restricted AgentRun model CRUD: the title-only update, and the chat-only
+  // create (prepare, lease and hand to the chat host in one owner).
+  "update_agent_run",
+  "agent_run_create",
   "terminal_output_observe",
   "create_viewer_lease",
   "update_viewer_lease",

@@ -358,7 +358,10 @@ pub(crate) async fn reconcile_launch_material_columns(
 ) -> Result<(), TerminalPersistenceError> {
     let installed = columns(database, "terminal_launch_material").await?;
     for statement in super::launch_material_reconciliation::missing_column_statements(&installed) {
-        database.execute_unprepared(&statement).await.map_err(storage)?;
+        database
+            .execute_unprepared(&statement)
+            .await
+            .map_err(storage)?;
     }
     Ok(())
 }

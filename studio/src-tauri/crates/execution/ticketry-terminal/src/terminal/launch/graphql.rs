@@ -138,6 +138,7 @@ impl TerminalSessionMutations {
                 )?,
                 design_directory_identity,
                 document_relative_path,
+                host: None,
                 columns,
                 rows,
             }),

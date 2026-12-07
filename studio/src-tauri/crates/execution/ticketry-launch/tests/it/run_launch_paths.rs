@@ -13,9 +13,9 @@ use std::process::Command;
 use sea_orm::{ConnectionTrait, Database, DatabaseConnection};
 use ticketry_launch::{LaunchPathsErrorCode, LaunchPathsRequest, LaunchPathsService};
 
+mod edition_policy;
 mod integrated_cleanup;
 mod nearest_owner;
-mod edition_policy;
 
 const WORKSPACE: &str = "90000000000000000000000000000000";
 const PROJECT: &str = "10000000000000000000000000000000";

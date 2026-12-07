@@ -87,6 +87,7 @@ async fn accepted_task_launch_records_missing_stage_skills_and_rechecks_the_sele
         ),
         design_directory_identity: None,
         document_relative_path: None,
+        host: None,
         columns: 120,
         rows: 40,
     };

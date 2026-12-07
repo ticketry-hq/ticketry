@@ -59,6 +59,7 @@ fn mentions_a_terminal_model(field: &str) -> bool {
         "viewerlease",
         "instant_run",
         "update_agent_run",
+        "agent_run_create",
     ]
     .iter()
     .any(|marker| field.contains(marker))

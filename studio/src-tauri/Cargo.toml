@@ -85,6 +85,7 @@ tauri-graphql.workspace = true
 tauri-macros = "=2.6.3"
 tempfile.workspace = true
 ticketry-agent-execution.workspace = true
+ticketry-chat-host.workspace = true
 ticketry-codex-app-server.workspace = true
 ticketry-data-directory.workspace = true
 ticketry-documents.workspace = true

@@ -329,6 +329,7 @@ fn request(
         working_directory_identity: format!("task:{}", decision.task_id.replace('-', "")),
         design_directory_identity: None,
         document_relative_path: None,
+        host: None,
         columns: 120,
         rows: 32,
     }

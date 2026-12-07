@@ -773,6 +773,7 @@ fn terminal_request(
         working_directory_identity: format!("task:{}", compact(child_id)),
         design_directory_identity: None,
         document_relative_path: None,
+        host: None,
         columns: 120,
         rows: 32,
     }
@@ -806,6 +807,7 @@ fn stored_terminal_request(
         working_directory_identity: format!("task:{}", compact(child_id)),
         design_directory_identity: None,
         document_relative_path: None,
+        host: None,
         columns: 120,
         rows: 32,
     }

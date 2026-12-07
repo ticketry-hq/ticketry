@@ -91,6 +91,7 @@ async fn direct_acknowledgement_joins_the_recovery_executor_for_the_same_launch_
             working_directory_identity: format!("module:{module}"),
             design_directory_identity: None,
             document_relative_path: None,
+            host: None,
             columns: 120,
             rows: 40,
         })

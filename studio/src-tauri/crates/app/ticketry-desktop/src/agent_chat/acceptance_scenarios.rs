@@ -186,14 +186,21 @@ pub(crate) async fn chords<R: Runtime>(
         }
     });
     let chat = &chats[0];
-    let keys: [Key; 5] = [COMMAND_RIGHT, COMMAND_LEFT, COMMAND_W, COMMAND_EQUALS, PLAIN_A];
+    let keys: [Key; 5] = [
+        COMMAND_RIGHT,
+        COMMAND_LEFT,
+        COMMAND_W,
+        COMMAND_EQUALS,
+        PLAIN_A,
+    ];
     let mut presses = Vec::new();
     for key in keys {
         let live = select(app, &chat.run_id, frame, selections).await.is_ok()
             && wait_live(app, &chat.run_id).await;
         // A ⌘W the monitor did not take would reach the window's own menu.
         if !live || !focus(app, chat).await {
-            presses.push(json!({ "key": key.name, "skipped": "the chat did not hold the keyboard" }));
+            presses
+                .push(json!({ "key": key.name, "skipped": "the chat did not hold the keyboard" }));
             continue;
         }
         received.lock().expect("chord list").clear();
@@ -298,7 +305,10 @@ pub(crate) async fn new_window<R: Runtime>(
     webviews_before: usize,
 ) -> Value {
     let windows_before = app.webview_windows().len();
-    let asked = chat.webview.eval("window.open('about:blank', '_blank');").is_ok();
+    let asked = chat
+        .webview
+        .eval("window.open('about:blank', '_blank');")
+        .is_ok();
     tokio::time::sleep(Duration::from_millis(500)).await;
     json!({
         "asked": asked,

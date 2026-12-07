@@ -119,11 +119,20 @@ mod tests {
     #[test]
     fn agent_run_scope_without_tmux_admits_only_authorized_chat_runs() {
         let without = sql(None);
-        assert!(without.contains(r#""agent_runs"."host" = 't3_thread'"#), "{without}");
-        assert!(without.contains(r#""agent_runs"."issue_id" IN"#), "{without}");
+        assert!(
+            without.contains(r#""agent_runs"."host" = 't3_thread'"#),
+            "{without}"
+        );
+        assert!(
+            without.contains(r#""agent_runs"."issue_id" IN"#),
+            "{without}"
+        );
         assert!(!without.contains("agent_terminal_sessions"), "{without}");
         let with = sql(Some("runtime-1".to_owned()));
         assert!(with.contains("'runtime-1'"), "{with}");
-        assert!(with.contains(r#"OR "agent_runs"."host" = 't3_thread'"#), "{with}");
+        assert!(
+            with.contains(r#"OR "agent_runs"."host" = 't3_thread'"#),
+            "{with}"
+        );
     }
 }

@@ -1173,6 +1173,7 @@ fn task_shell_request(task_id: &str) -> ticketry_launch::CreateTerminalSession {
         working_directory_identity: format!("task:{task_id}"),
         design_directory_identity: None,
         document_relative_path: None,
+        host: None,
         columns: 120,
         rows: 40,
     }

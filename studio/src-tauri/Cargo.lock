@@ -7155,6 +7155,7 @@ dependencies = [
  "tauri-plugin-opener",
  "tempfile",
  "ticketry-agent-execution",
+ "ticketry-chat-host",
  "ticketry-codex-app-server",
  "ticketry-data-directory",
  "ticketry-desktop",
@@ -7215,14 +7216,21 @@ version = "0.0.0"
 dependencies = [
  "async-trait",
  "axum",
+ "chrono",
  "futures-util",
  "libc",
  "reqwest",
+ "sea-orm",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "tempfile",
+ "ticketry-entities",
+ "ticketry-launch",
+ "ticketry-runs",
  "tokio",
  "tokio-tungstenite",
+ "uuid",
 ]
 
 [[package]]

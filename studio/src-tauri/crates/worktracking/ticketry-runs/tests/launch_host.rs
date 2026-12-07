@@ -119,11 +119,23 @@ async fn launch_scan_reads_only_the_due_effects_of_one_host() {
         runs
     };
     assert_eq!(
-        runs(services.effects().due_for_host(RunHostKind::Terminal, 10).await.unwrap()),
+        runs(
+            services
+                .effects()
+                .due_for_host(RunHostKind::Terminal, 10)
+                .await
+                .unwrap()
+        ),
         ["run-terminal-a", "run-terminal-b"]
     );
     assert_eq!(
-        runs(services.effects().due_for_host(RunHostKind::T3Thread, 10).await.unwrap()),
+        runs(
+            services
+                .effects()
+                .due_for_host(RunHostKind::T3Thread, 10)
+                .await
+                .unwrap()
+        ),
         ["run-chat-a"]
     );
 }

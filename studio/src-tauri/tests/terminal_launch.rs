@@ -302,6 +302,7 @@ fn request(id: &str, kind: TerminalLaunchKind) -> CreateTerminalSession {
         design_directory_identity: None,
         document_relative_path: (kind == TerminalLaunchKind::DocumentChat)
             .then(|| "T864--terminal-harness/SPEC.md".to_owned()),
+        host: None,
         columns: 120,
         rows: 40,
     }
@@ -328,6 +329,7 @@ fn shell_request(id: &str) -> CreateTerminalSession {
         working_directory_identity: format!("module:{}", MODULE_ID.replace('-', "")),
         design_directory_identity: None,
         document_relative_path: None,
+        host: None,
         columns: 120,
         rows: 40,
     }

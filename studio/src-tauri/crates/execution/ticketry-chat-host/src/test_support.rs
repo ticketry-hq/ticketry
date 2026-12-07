@@ -172,6 +172,12 @@ pub(crate) struct FakeServerState {
     pub(crate) refuse_ws: AtomicBool,
     pub(crate) requests: Mutex<Vec<(String, Value)>>,
     pub(crate) client_frames: Mutex<Vec<Value>>,
+    /// A chat-capable T3 (threads, projects, launches); S3 launch tests set it.
+    pub(crate) chat: Mutex<Option<Arc<crate::test_chat_fake::ChatFake>>>,
+}
+
+fn chat_of(state: &FakeServerState) -> Option<Arc<crate::test_chat_fake::ChatFake>> {
+    state.chat.lock().unwrap().clone()
 }
 
 pub(crate) struct FakeServer {
@@ -188,6 +194,8 @@ impl FakeServer {
             .route("/.well-known/t3/environment", get(environment))
             .route("/api/auth/websocket-ticket", post(ticket))
             .route("/api/orchestration/threads/{id}", get(thread))
+            .route("/api/projects", get(projects))
+            .route("/api/projects/mutate", post(project_mutate))
             .route("/ws", get(socket))
             .with_state(state.clone());
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -252,9 +260,16 @@ async fn ticket(headers: HeaderMap) -> Response {
     }
 }
 
-async fn thread(headers: HeaderMap, RoutePath(id): RoutePath<String>) -> Response {
+async fn thread(
+    State(state): State<Arc<FakeServerState>>,
+    headers: HeaderMap,
+    RoutePath(id): RoutePath<String>,
+) -> Response {
     if bearer(&headers).is_none() {
         return StatusCode::UNAUTHORIZED.into_response();
+    }
+    if let Some(chat) = chat_of(&state) {
+        return chat.thread(&id);
     }
     if id == "present" {
         Json(json!({"snapshotSequence": 1, "projection": {"thread":
@@ -266,6 +281,26 @@ async fn thread(headers: HeaderMap, RoutePath(id): RoutePath<String>) -> Respons
             Json(json!({"code": "not_found", "reason": "thread_not_found"})),
         )
             .into_response()
+    }
+}
+
+async fn projects(State(state): State<Arc<FakeServerState>>, headers: HeaderMap) -> Response {
+    match (bearer(&headers), chat_of(&state)) {
+        (Some(_), Some(chat)) => chat.projects(),
+        (None, _) => StatusCode::UNAUTHORIZED.into_response(),
+        (_, None) => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+async fn project_mutate(
+    State(state): State<Arc<FakeServerState>>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> Response {
+    match (bearer(&headers), chat_of(&state)) {
+        (Some(_), Some(chat)) => chat.mutate_project(&body),
+        (None, _) => StatusCode::UNAUTHORIZED.into_response(),
+        (_, None) => StatusCode::NOT_FOUND.into_response(),
     }
 }
 
@@ -324,28 +359,39 @@ async fn serve_socket(mut socket: WebSocket, state: Arc<FakeServerState>) {
             json!({"_tag": "Exit", "requestId": id,
             "exit": {"_tag": "Failure", "cause": [cause]}})
         };
-        let reply = match tag.as_str() {
-            "test.silent" => continue,
-            "test.close" => break,
-            "test.chunks" => {
-                for value in [1, 2] {
-                    send(
-                        &mut socket,
-                        json!({"_tag": "Chunk", "requestId": id, "values": [value]}),
-                    )
-                    .await;
+        let chat = chat_of(&state).and_then(|chat| chat.answer(&tag, &frame["payload"]));
+        let reply = match (chat, tag.as_str()) {
+            (Some(crate::test_chat_fake::ChatAnswer::Reply(value)), _) => success(value),
+            (Some(crate::test_chat_fake::ChatAnswer::Refuse(message)), _) => {
+                failure(json!({"_tag": "Fail", "error":
+                    {"_tag": "OrchestrationV2DispatchCommandError", "message": message}}))
+            }
+            (Some(crate::test_chat_fake::ChatAnswer::Drop), _) => break,
+            (None, tag) => match tag {
+                "test.silent" => continue,
+                "test.close" => break,
+                "test.chunks" => {
+                    for value in [1, 2] {
+                        send(
+                            &mut socket,
+                            json!({"_tag": "Chunk", "requestId": id, "values": [value]}),
+                        )
+                        .await;
+                    }
+                    success(json!("chunked"))
                 }
-                success(json!("chunked"))
-            }
-            "test.ping" => {
-                send(&mut socket, json!({"_tag": "Ping"})).await;
-                success(json!("pinged"))
-            }
-            "test.fail" => failure(json!({"_tag": "Fail", "error":
+                "test.ping" => {
+                    send(&mut socket, json!({"_tag": "Ping"})).await;
+                    success(json!("pinged"))
+                }
+                "test.fail" => failure(json!({"_tag": "Fail", "error":
                 {"_tag": "OrchestrationV2DispatchCommandError", "message": "Thread exists."}})),
-            "test.die" => failure(json!({"_tag": "Die", "defect": "Missing key"})),
-            "server.updateSettings" => success(json!({"continueThreadsAfterServerUpdate": false})),
-            _ => success(json!({"echo": frame["payload"]})),
+                "test.die" => failure(json!({"_tag": "Die", "defect": "Missing key"})),
+                "server.updateSettings" => {
+                    success(json!({"continueThreadsAfterServerUpdate": false}))
+                }
+                _ => success(json!({"echo": frame["payload"]})),
+            },
         };
         if !send(&mut socket, reply).await {
             break;

@@ -40,6 +40,7 @@ const WORKTREE_GIT_OPERATION_EXCEPTIONS = {
 const PRODUCT_MUTATIONS = [
   "agent_execution_create",
   "agent_execution_update",
+  "agent_run_create",
   "acknowledge_onboarding",
   "clear_module_link",
   "create_issue_type_transition",

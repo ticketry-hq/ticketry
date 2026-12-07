@@ -9,15 +9,18 @@
 mod acknowledgement;
 mod action_compatibility;
 mod authority;
+mod chat_preparation;
 mod checkpoint;
 mod execution;
 mod graphql;
 mod login_shell;
 mod material;
+mod run_host;
 mod runtime;
 mod service;
 mod settlement;
 mod stage_skills;
+mod working_directory;
 
 pub use action_compatibility::{
     ActionCompatibilityStage as LaunchActionCompatibilityStage, STAGES as LAUNCH_ACTION_STAGES,
@@ -26,6 +29,7 @@ pub use action_compatibility::{
 pub use checkpoint::{TerminalLaunchBoundary, TerminalLaunchCheckpoint};
 pub use execution::TerminalLaunchRecoveryReport;
 pub use login_shell::approved_login_shell;
+pub use run_host::TerminalRunHost;
 pub use runtime::{TerminalLaunchRuntime, TerminalRuntimeObservation, VerifiedTerminalRuntime};
 pub use service::TerminalLaunchService;
 

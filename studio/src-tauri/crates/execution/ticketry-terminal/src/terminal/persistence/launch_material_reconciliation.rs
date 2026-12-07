@@ -93,12 +93,24 @@ mod tests {
 
     #[tokio::test]
     async fn launch_material_reconciliation_runs_nothing_on_a_current_store() {
-        let database = store(", profile varchar(255) NULL, host varchar(16) NOT NULL DEFAULT 'terminal'").await;
-        let before = columns(&database, "terminal_launch_material").await.unwrap();
+        let database =
+            store(", profile varchar(255) NULL, host varchar(16) NOT NULL DEFAULT 'terminal'")
+                .await;
+        let before = columns(&database, "terminal_launch_material")
+            .await
+            .unwrap();
         reconcile_launch_material_columns(&database).await.unwrap();
-        assert_eq!(columns(&database, "terminal_launch_material").await.unwrap(), before);
+        assert_eq!(
+            columns(&database, "terminal_launch_material")
+                .await
+                .unwrap(),
+            before
+        );
         let empty = Database::connect("sqlite::memory:").await.unwrap();
         reconcile_launch_material_columns(&empty).await.unwrap();
-        assert!(columns(&empty, "terminal_launch_material").await.unwrap().is_empty());
+        assert!(columns(&empty, "terminal_launch_material")
+            .await
+            .unwrap()
+            .is_empty());
     }
 }

@@ -1,3 +1,5 @@
+use ticketry_runs::RunHostKind;
+
 use crate::terminal_session::CreateTerminalSession;
 
 /// Everything a launch persists that a caller may not choose.
@@ -18,6 +20,8 @@ pub struct ResolvedLaunchMaterial {
     pub stage_skills: Vec<String>,
     pub design_directory_identity: Option<String>,
     pub document_relative_path: Option<String>,
+    /// Where the run lives: the request's host, else a terminal.
+    pub host: RunHostKind,
 }
 
 impl ResolvedLaunchMaterial {
@@ -35,5 +39,6 @@ impl ResolvedLaunchMaterial {
         request.stage_skills = self.stage_skills;
         request.design_directory_identity = self.design_directory_identity;
         request.document_relative_path = self.document_relative_path;
+        request.host = Some(self.host);
     }
 }

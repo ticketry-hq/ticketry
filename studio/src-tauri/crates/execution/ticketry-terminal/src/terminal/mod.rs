@@ -1,5 +1,6 @@
 //! Terminal capability: launch, lifecycle, persistence, reconciliation, and viewing of agent terminals.
 
+pub(crate) mod agent_run_create;
 pub(crate) mod cleanup;
 pub(crate) mod diagnostics;
 pub(crate) mod instant_run_ticket;

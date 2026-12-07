@@ -30,6 +30,7 @@ pub(super) enum NonCatalogMigration {
     StagePipeline,
     StageMerge,
     StageRecovery,
+    ChatJournals,
 }
 
 pub(super) const NON_CATALOG_STEPS: &[NonCatalogStep] = &[
@@ -145,6 +146,14 @@ pub(super) const NON_CATALOG_STEPS: &[NonCatalogStep] = &[
         migration_id: Some(ticketry_agent_execution::RECOVERY_MIGRATION_ID),
         runner: NonCatalogMigration::StageRecovery,
     },
+    // The chat journals have no migration identity: their DDL is idempotent
+    // and ORDERED_MIGRATION_IDS keeps 0069 as its last entry.
+    NonCatalogStep {
+        step: 70,
+        label: "0070-chat",
+        migration_id: None,
+        runner: NonCatalogMigration::ChatJournals,
+    },
 ];
 
 impl NonCatalogMigration {
@@ -200,6 +209,7 @@ impl NonCatalogMigration {
             Self::StageRecovery => {
                 ticketry_agent_execution::install_stage_pipeline_schema(database).await
             }
+            Self::ChatJournals => ticketry_runs::install_chat_journal_schema(database).await,
         }
     }
 }

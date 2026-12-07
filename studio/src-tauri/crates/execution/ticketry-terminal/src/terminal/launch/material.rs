@@ -61,7 +61,7 @@ impl PreparedMaterial {
                 target_kind: self.request.kind.target_kind().to_owned(),
                 target_id: self.request.target_id.clone(),
                 policy_reference: self.request.policy_reference.clone(),
-                host: ticketry_runs::RunHostKind::Terminal,
+                host: self.host(),
             },
             snapshot: RunSnapshot {
                 cwd: self.working_directory.clone(),
@@ -137,12 +137,18 @@ impl PreparedMaterial {
             initial_columns: Set(i32::from(self.request.columns)),
             initial_rows: Set(i32::from(self.request.rows)),
             created_at: sea_orm::ActiveValue::NotSet,
-            host: Set(ticketry_runs::RunHostKind::Terminal.as_str().to_owned()),
+            host: Set(self.host().as_str().to_owned()),
         }
+    }
+
+    /// The resolved host; a request authority never saw runs in a terminal.
+    fn host(&self) -> ticketry_runs::RunHostKind {
+        self.request.host.unwrap_or_default()
     }
 
     fn matches(&self, row: &launch_material::Model) -> bool {
         row.agent_run_id == self.agent_run_id
+            && row.host == self.host().as_str()
             && row.request_id == self.request.client_request_id
             && row.issue_id == compact(&self.request.issue_id)
             && row.project_id == compact(&self.request.project_id)

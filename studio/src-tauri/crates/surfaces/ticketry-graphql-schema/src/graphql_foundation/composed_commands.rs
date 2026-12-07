@@ -38,6 +38,16 @@ pub struct ComposedWorktracker {
     /// delayed, so the handle exists from startup and only reports the
     /// capability unavailable until Codex is found.
     pub instant_run_ticket_titles: ticketry_terminal::InstantRunTicketTitleService,
+    /// The chat host slot the schema's `agent_run_create` launches through.
+    /// Empty until the desktop or the development adapter installs a host.
+    pub chat_host_slot: ticketry_launch::ChatHostSlot,
+}
+
+impl ComposedWorktracker {
+    /// The same slot the schema reads; installing a host here makes it live.
+    pub fn chat_host_slot(&self) -> ticketry_launch::ChatHostSlot {
+        self.chat_host_slot.clone()
+    }
 }
 
 /// The live command connection and workspace services held by the installed
@@ -52,6 +62,7 @@ pub struct ComposedCommandRuntime {
     terminal_runtime: ticketry_terminal::InteractiveTerminalLaunchRuntime,
     output_activity: ticketry_terminal::TerminalOutputActivityService,
     instant_run_ticket_titles: ticketry_terminal::InstantRunTicketTitleService,
+    chat_host_slot: ticketry_launch::ChatHostSlot,
 }
 
 impl ComposedCommandRuntime {
@@ -65,6 +76,7 @@ impl ComposedCommandRuntime {
             terminal_runtime: composed.terminal_runtime,
             output_activity: composed.output_activity,
             instant_run_ticket_titles: composed.instant_run_ticket_titles,
+            chat_host_slot: composed.chat_host_slot,
         }
     }
 
@@ -107,5 +119,10 @@ impl ComposedCommandRuntime {
     /// app-server rather than starting a second one.
     pub fn instant_run_ticket_titles(&self) -> &ticketry_terminal::InstantRunTicketTitleService {
         &self.instant_run_ticket_titles
+    }
+
+    /// The chat host slot `agent_run_create` launches through.
+    pub fn chat_host_slot(&self) -> ticketry_launch::ChatHostSlot {
+        self.chat_host_slot.clone()
     }
 }

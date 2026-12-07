@@ -104,6 +104,11 @@ impl SupervisedEndpoint {
     pub(crate) fn session_id(&self) -> &str {
         &self.session_id
     }
+
+    /// The issued bearer, for this crate's own HTTP and WebSocket calls.
+    pub(crate) fn bearer_token(&self) -> BearerToken {
+        self.bearer.clone()
+    }
 }
 
 impl fmt::Debug for SupervisedEndpoint {
@@ -139,11 +144,12 @@ impl ChatEndpoint for SupervisedEndpoint {
         }
     }
 
-    /// The run row holds the thread id (`agent_runs.t3_thread_id`); the
-    /// database read arrives with the launch slice (S3). Until then no run
-    /// has a supervised thread.
-    async fn thread_for_run(&self, _agent_run_id: &str) -> Option<String> {
-        None
+    /// The run row's thread (`agent_runs.t3_thread_id`), only for a chat run
+    /// launched in this host's environment. A terminal run, a run from another
+    /// environment, or a configuration without a run store has none.
+    async fn thread_for_run(&self, agent_run_id: &str) -> Option<String> {
+        let database = self.config.run_store()?;
+        crate::run_threads::thread_for_run(database, &self.environment_id, agent_run_id).await
     }
 
     /// `t3 auth pairing create --json` against this profile's T3 home. (`t3

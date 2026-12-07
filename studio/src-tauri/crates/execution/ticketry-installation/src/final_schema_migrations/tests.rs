@@ -89,3 +89,37 @@ async fn catalog_failures_keep_every_historical_startup_label() {
         );
     }
 }
+
+#[tokio::test]
+async fn the_chat_journal_step_has_no_migration_id_and_creates_both_tables_idempotently() {
+    let steps = chain().unwrap();
+    let chat = steps.iter().find(|step| step.label == "0070-chat").unwrap();
+    assert_eq!(chat.step, 70);
+    assert_eq!(chat.migration_id, None);
+    assert_eq!(
+        ORDERED_MIGRATION_IDS.last().copied(),
+        Some(ticketry_agent_execution::RECOVERY_MIGRATION_ID),
+        "the last migration id stays 0069"
+    );
+    let database = sea_orm::Database::connect("sqlite::memory:").await.unwrap();
+    use sea_orm::ConnectionTrait;
+    database
+        .execute_unprepared("CREATE TABLE agent_runs (id TEXT PRIMARY KEY)")
+        .await
+        .unwrap();
+    for _ in 0..2 {
+        chat.install(&database).await.unwrap();
+    }
+    let tables = database
+        .query_all_raw(sea_orm::Statement::from_string(
+            sea_orm::DbBackend::Sqlite,
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 't3_%' ORDER BY name"
+                .to_owned(),
+        ))
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|row| row.try_get::<String>("", "name").unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(tables, ["t3_cleanup_journal", "t3_thread_commands"]);
+}

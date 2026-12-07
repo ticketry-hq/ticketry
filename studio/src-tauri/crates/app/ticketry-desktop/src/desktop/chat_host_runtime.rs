@@ -39,6 +39,7 @@ pub(crate) fn start_chat_host(
             return None;
         }
     };
+    let config = super::chat_launch_runtime::with_run_store(application, config);
     // No chat view could use it (for example before macOS 14): no sidecar.
     if !application.state::<AgentChatState>().uses_supervised_host() {
         return None;

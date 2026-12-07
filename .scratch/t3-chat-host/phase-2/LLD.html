@@ -309,19 +309,19 @@
             <tr><th scope="row">D-2</th><td>Records: <code>agent_runs.host</code> (reconciled, NOT NULL DEFAULT 'terminal', exposed read-only), <code>t3_environment_id</code>/<code>t3_thread_id</code> Seaography-ignored; <code>runs_launch_effects.host</code> as an immutable intent column; <code>terminal_launch_material.host</code>; a host guard in <code>TerminalLaunchService::reconcile</code>; the AgentRuns read scope ORs in host = 't3_thread'.</td><td>Without the guard the tmux recovery pass would relaunch a chat launch in a terminal (execution.rs:129-160). Without the scope fix every chat run is invisible to generated reads (graphql_scope.rs:40-70). Reconciled columns follow the existing AGENT_RUN_RECONCILED_COLUMNS path; no Migrator owns these tables.</td></tr>
             <tr><th scope="row">D-3</th><td>Table <code>t3_thread_commands</code> (and the cleanup journal) as a non-catalog final-schema step after step 69 (the chat-journal step, migration_id None), not in Seaography; the DDL is owned by ticketry-runs and the ledger logic by ticketry-chat-host. A LaunchPreparationParticipant saves the ids before the first send. Recovery reads first (GET); rejected commands stay rejected and new attempts mint new ids.</td><td>Plan §7.2 order of operations. GET first because a provider disabled after a crash would refuse a resend. Not Seaography: it is private ledger state with no caller. DDL in ticketry-runs so ticketry-installation never depends on ticketry-chat-host; the default build gains two empty tables and no chat-host code.</td></tr>
             <tr><th scope="row">D-4</th><td>One restricted, model-shaped <code>agent_run_create</code> for chat runs only (host <code>t3_thread</code>), returning the generated <code>AgentRuns</code> model and registered like <code>update_agent_run</code>; terminal Conversations keep <code>terminal_session_create</code>. Ending a chat is an exclusive <code>end</code> patch on <code>update_agent_run</code>, refused for terminal runs. Preparation happens in ticketry-terminal in one IMMEDIATE transaction with the chat host's participant; the chat host only sends and settles.</td><td>CLAUDE.md 'one model-shaped write seam'. A create that also made terminal runs would be a second public create seam for terminal AgentRuns beside terminal_session_create. Preparing in ticketry-terminal keeps terminal_launch_material's only writer there, so no crate gains an upward or sideways dependency (review 0, 1, 12, 16, 19).</td></tr>
-            <tr><th scope="row">D-5</th><td><code>default_host</code> on InstantLaunchSettings with <code>#[serde(default)]</code>, carried through new, load, save, the mutation argument, the decoder and the SDL exactly as <code>auto_close</code>. The frontend reads it to choose the mutation; launch authority only turns an absent request host into Terminal.</td><td>One resolver: the frontend already holds the setting in Apollo and must choose between two mutations anyway. Without serde(default) a newer row read by older code parses to None (instant_launch.rs:35-37); without new()/load() the value is dropped on every save (review 6, 13).</td></tr>
+            <tr><th scope="row">D-5</th><td><code>default_host</code> on InstantLaunchSettings is a String allowlisted to <code>"terminal"</code> | <code>"t3_thread"</code> with <code>#[serde(default)]</code> = <code>"terminal"</code>, carried through new, load, save, the mutation argument, the decoder and the SDL exactly as <code>auto_close</code>. The conversion to RunHostKind is RunHostKind's <code>FromStr</code>; in Phase 2 only a tier test in ticketry-launch (<code>run_host_resolution.rs</code>) performs it, because no Rust launch path reads the setting. The frontend reads it to choose the mutation; launch authority only turns an absent request host into Terminal.</td><td>ticketry-settings is config tier and cannot depend on ticketry-runs (worktracking), so it stores the string; a tier test in ticketry-launch keeps the allowlist and RunHostKind equal. One resolver: the frontend already holds the setting in Apollo and must choose between two mutations anyway. Without serde(default) a newer row read by older code parses to None (instant_launch.rs:35-37); without new()/load() the value is dropped on every save (review 6, 13; rev3 2).</td></tr>
             <tr><th scope="row">D-6</th><td>Supervisor from the Codex app-server shape with a resettable give-up, kill_on_drop(false), its own process group, adoption via server-runtime.json; stdout null; executable from <code>TICKETRY_T3_EXECUTABLE</code> (unset = off), port from <code>TICKETRY_T3_PORT</code> with a proposed fixed default 47830 (not T3's 3773, not Phase 0's 47313); T3CODE_HOME in the data dir and --base-dir on every call; never <code>t3 service install</code>; VITE_DEV_SERVER_URL removed; telemetry off through <code>T3CODE_TELEMETRY_ENABLED=false</code>; bearer from <code>t3 auth session issue --json</code> (orchestration:read, operate), a separate providers:manage session only for updateSettings (continueThreadsAfterServerUpdate=false); redacting Debug; pin 0.1.14 / sha256 3c81a83f…260ab / protocol 2 / migration 130 checked against /.well-known/t3/environment; exit 78 ⇒ adopt; managed policy has its own message; started after MCP with the guard check, behind agent-chat-dev.</td><td>Codex's supervisor gives up forever (client.rs:132-150), which contradicts reconnecting after an outage. The sidecar outlives Ticketry (Q3), so it is adopted, not killed. An adopted server's stdout is not ours, so the bearer comes from the CLI. Gap: plan §7.1 asks the pin to hold a commit; Phase 0 recorded none, so the archive sha256 stands in until Phase 5 packaging records it.</td></tr>
             <tr><th scope="row">D-7</th><td>Health is a per-host ChatHostStatus event plus a restart command, never failed_runtime. The frontend keeps it in a client-only Apollo store, <code>createApolloStore&lt;ChatHostStatus&gt;("chat-host-status")</code>, like <code>useClientStore</code>. An unreachable host ends nothing.</td><td><strong>Deviation</strong> from plan §7.1 ('failure reported through service health'): failed_runtime blacks out all of Studio (ServiceHealthGate.tsx:41). Apollo stays the single client-state owner (CLAUDE.md), so no second store (review 20).</td></tr>
             <tr><th scope="row">D-8</th><td>Watcher: a cancellable runtime that holds <code>subscribe_status()</code> and, on every Ready transition (cold start included), runs launch recovery then a reconcile poll; polls only runs whose launch is settled; persists the last ordinal and snapshot sequence; stamps watcher facts with T3's timestamps only. Mapping: preparing/queued/starting ⇒ session_start then turn_start; running ⇒ turn_start; any pending blocking request or waiting ⇒ awaiting_input; after an approval ⇒ turn_start at resolvedAt; completed, interrupted, cancelled and rolled_back ⇒ turn_complete; failed ⇒ error. Runs with ordinal ≥ the stored one are re-mapped.</td><td><strong>Deviation</strong> from plan §7.4: approvals map to awaiting_input, not permission_required, so a Claude chat badges like a Claude terminal (hook_spool/mapping.rs:115-119). A lost approval maps to turn_complete; the T3 chat view shows the cancelled request, so no extra flag is needed. lifecycle.rs:412 drops an older fact, so mixing now() with T3 times would lose transitions (review 4, 9, 25, 28, 29, 30, 33).</td></tr>
             <tr><th scope="row">D-9</th><td>Only Ticketry, or a host archive/delete, ends a run: apply_terminal_fact_in_observed (or _in_attributed), commit, wake_committed. New EndOfLifeOrigin::HostThreadClosed with the distinct-name test extended. Archive ⇒ Terminated; delete/404 ⇒ Lost. Cleanup is run.interrupt plus an idle confirmation in its own t3_cleanup_journal; never archive. An explicit Stalled exemption with Rust and TS tests citing doc row 85. Column t3_outside_activity_at.</td><td>Correction to plan §7.4: apply_terminal_fact_in takes no origin (lifecycle.rs:235-242). terminal_cleanup_effects has a foreign key to sessions, so chat cleanup needs its own table. Lifecycle facts are frozen after ended_at (lifecycle.rs:88), so outside activity needs its own column.</td></tr>
-            <tr><th scope="row">D-10</th><td>Frontend: the InstantRunTicket row carries host, t3ThreadId, endedAt and outsideActivityAt, so ended chats need no RunRecord. The list returns live rows first (limit 100) and ended chats separately (limit 20, proposed value). 'Ended today' adds ticket rows deduped by run id. Creates and ends refresh holdings and the ticket list. Chat tabs come from ticket rows, selection lives in <code>ClientState.activeChatRunByTask</code>, and an explicit chat entry restores as chat (workspace target v2).</td><td>Ended runs never reach a RunRecord (review 40); the list's single limit let ended chats push live ones out (review 47); countEndedConversationsSince skips rows without scope and endedAt (review 48).</td></tr>
+            <tr><th scope="row">D-10</th><td>Frontend: the InstantRunTicket row carries host, t3ThreadId, endedAt, endKind (agent_runs.status of an ended run) and outsideActivityAt, so ended chats need no RunRecord. The list returns live rows first (limit 100) and ended chats separately (limit 20, proposed value). 'Ended today' adds ticket rows deduped by run id. Creates, ends and outside-activity acknowledgements refresh holdings and the ticket list (<code>refreshTerminalHoldings</code>, refresh.ts:26). The watcher's mark reaches an open list through the existing <code>agent_run.terminal_activity</code> status event, which makes runStatusHolding.ts refresh the list for a chat run. Opening the chat sends <code>update_agent_run{acknowledgeOutsideActivity: true}</code>, a third exclusive field. Chat tabs come from ticket rows, selection lives in <code>ClientState.activeChatRunByTask</code>, and an explicit chat entry restores as chat (workspace target v2).</td><td>Ended runs never reach a RunRecord (review 40); the list's single limit let ended chats push live ones out (review 47); countEndedConversationsSince skips rows without scope and endedAt (review 48). The ticket list has no poll, so the status event is the only push path (rev3 9, 15).</td></tr>
             <tr><th scope="row">D-11</th><td>Project rules: seven feature-map entries and suites; overhaul cases 923 lost-reply recovery, 924 host unreachable, 925 ended-chat reopen; a desktop harness case. Test Claude first; after any Codex round snapshot and restore ~/.codex/config.toml.</td><td>Risk recorded: T3's Codex session adds [projects."&lt;folder&gt;"] trust_level = "trusted" to the user's ~/.codex/config.toml for every project it opens (Phase 0 README, Codex statuses). Phase 2 does not suppress it; it is a host side effect to resolve before Phase 5.</td></tr>
             <tr><th scope="row">D-12</th><td>Slices S1–S7 in order. Later phases gated: Phase 3 needs Q8 (asked only after Phase 2), Phase 4 a phone, Phase 5 signing.</td><td>Each slice leaves a locally verifiable result; S1 must land before any t3_thread effect can exist.</td></tr>
             <tr><th scope="row">D-13</th><td>Phase 2 sends one <code>launchThread</code> command per launch. Plan §7.2's two-step <code>thread.create</code> then <code>message.dispatch</code> path is deferred to Phase 3.</td><td><strong>Deviation</strong> from plan lines 689-690 and 710-711. The single command has one commandId, so GET-first recovery needs only the saved thread, command and message ids. Phase 3 (tickets with existing worktrees) is where a thread must exist before the first message; that phase adds the second command and its saved ids (review 31).</td></tr>
             <tr><th scope="row">D-14</th><td>The providers:manage bearer is issued once per Ready transition and held only in memory. No lifetime claim is made.</td><td>No source documents a TTL or revoke flag for <code>t3 auth session issue</code>; T3's default lifetime is 30 days (protocol.md:87). Residual risk: a session issued before a crash stays valid inside T3's own data directory, which only the user can read. S2 checks the pinned CLI for a lifetime or revoke flag and tightens this if one exists (review 52).</td></tr>
             <tr><th scope="row">D-15</th><td>The frontend resolves the host (composer choice, else default_host, else terminal) and picks the mutation. If Chat is resolved but the host is not Ready, the launch is refused with 'Chat host is not running' and an inline 'Start in a terminal instead' action. Nothing falls back silently.</td><td>Review 23 and 44: the rev-1 table both refused and fell back. A visible refusal keeps the person in control of where their agent runs.</td></tr>
             <tr><th scope="row">D-16</th><td>A no-prompt entry whose resolved host is Chat opens the composer preset to Chat. <code>agent_run_create</code> refuses an empty prompt.</td><td>T3's launchThread needs initial text; a terminal can start empty and wait, a thread cannot (PlanFeature.tsx:119-145; review 11).</td></tr>
-            <tr><th scope="row">D-17</th><td>Phase 1's DevEndpoint stays as a development-only fallback. Route guard, view builder, pairing and thread snapshot take a <code>ChatEndpoint</code> trait implemented by the supervised host and by DevEndpoint. The sidecar gets an allowlisted environment and a capped stderr file; WebSocket URLs are logged without their query.</td><td>The Phase 1 browser suite and desktop acceptance driver depend on the threads map (review 14, 41, 46). The sidecar and the agents it spawns would otherwise inherit run credentials after Ticketry exits (review 37, 43, 53).</td></tr>
+            <tr><th scope="row">D-17</th><td>Phase 1's DevEndpoint stays as a development-only source, used only when the supervised host is not configured; there is no runtime fallback between sources. Route guard, view builder, pairing and thread snapshot take a <code>ChatEndpoint</code> trait implemented by the supervised host and by DevEndpoint; its bearer is on a sealed, crate-internal supertrait. The sidecar gets an allowlisted environment and a capped stderr file; WebSocket URLs are logged without their query.</td><td>The Phase 1 browser suite and desktop acceptance driver depend on the threads map (review 14, 41, 46). The sidecar and the agents it spawns would otherwise inherit run credentials after Ticketry exits (review 37, 43, 53). A runtime fallback would silently move a view to a different T3 server (rev3 3, 12).</td></tr>
             <tr><th scope="row">D-18</th><td>The selected chat per task is <code>ClientState.activeChatRunByTask</code> in the existing <code>useClientStore</code>. No reactive var, no second store.</td><td>Chat runs have no terminal session, and activeByTask holds SessionIds (workspace-state/types.ts:20-27; review 42).</td></tr>
           </tbody>
         </table>
@@ -349,25 +349,51 @@
             <tr><th scope="row">Settings default host</th><td>Chat unavailable</td><td>Chat stays selectable; a note says a terminal will be offered when a chat cannot start</td><td>ChatHostStatus not Ready</td><td>Ready</td></tr>
             <tr><th scope="row">Settings default host</th><td>Hidden</td><td>No control; default_host ignored</td><td>Build gate closed</td><td>—</td></tr>
             <tr><th scope="row">Conversations list</th><td>Ended chat row</td><td>Below live rows, marked ended with its end badge; opens the chat readable</td><td>Ended t3_thread run in the ticket list</td><td>Falls out of the 20 most recent</td></tr>
-            <tr><th scope="row">Conversations list</th><td>Active outside Ticketry</td><td>Ended row plus &#x27;Active outside Ticketry&#x27;</td><td>Watcher saw a message on an ended chat</td><td>The chat is opened</td></tr>
+            <tr><th scope="row">Conversations list</th><td>Active outside Ticketry</td><td>Ended row plus &#x27;Active outside Ticketry&#x27;</td><td>Watcher saw a message on an ended chat; the status event refreshes the list</td><td>The chat is opened (acknowledgeOutsideActivity)</td></tr>
             <tr><th scope="row">Conversations list</th><td>Counts</td><td>Header count stays live-only; &#x27;ended today&#x27; includes ended chats once</td><td>List refresh</td><td>—</td></tr>
             <tr><th scope="row">Conversations list</th><td>Empty</td><td>Existing empty state; no ended-chat section</td><td>No rows</td><td>A row appears</td></tr>
-            <tr><th scope="row">Chat tab</th><td>Host Off</td><td>&#x27;Chat host is not running&#x27; with what to set (TICKETRY_T3_EXECUTABLE); no Retry</td><td>ChatHostStatus Off</td><td>Host configured and Ready</td></tr>
+            <tr><th scope="row">Chat tab</th><td>Host Off</td><td>&#x27;Chat host is not running&#x27; with what to set (TICKETRY_T3_EXECUTABLE); no Retry. In the browser: &#x27;Hosted chats open in the desktop app&#x27;</td><td>ChatHostStatus Off (always Off in the browser)</td><td>Host configured and Ready</td></tr>
             <tr><th scope="row">Chat tab</th><td>Host unreachable</td><td>&#x27;Chat host is not responding. The agent may still be running.&#x27; with Retry; badge keeps the last known run state</td><td>ChatHostStatus Unreachable</td><td>Reachable again: Loading thread</td></tr>
             <tr><th scope="row">Chat tab</th><td>Host failed</td><td>What failed and why (home in use, blocked by policy, gave up), with Retry</td><td>ChatHostStatus Failed</td><td>Retry: Starting host</td></tr>
             <tr><th scope="row">Chat tab</th><td>Version mismatch</td><td>&#x27;Chat host is version X; this build expects Y&#x27;. No Retry</td><td>Pin check fails</td><td>Fixed outside the tab</td></tr>
-            <tr><th scope="row">Chat tab</th><td>Run ended</td><td>The chat stays readable; the tab badge shows the end state</td><td>Run ended by Ticketry; ending never archives</td><td>Tab closed</td></tr>
-            <tr><th scope="row">Chat tab</th><td>Active outside Ticketry</td><td>Ended badge plus &#x27;Active outside Ticketry&#x27;</td><td>A message arrived on an ended run&#x27;s thread</td><td>The chat is opened (clears the mark)</td></tr>
+            <tr><th scope="row">Chat tab</th><td>Run ended</td><td>The chat stays readable; the tab badge shows endKind (Terminated, Lost, Exited or Failed)</td><td>Run ended by Ticketry or by the host; ending never archives</td><td>Tab closed</td></tr>
+            <tr><th scope="row">Chat tab</th><td>Active outside Ticketry</td><td>Ended badge plus &#x27;Active outside Ticketry&#x27;</td><td>A message arrived on an ended run&#x27;s thread</td><td>The chat is opened: update_agent_run{acknowledgeOutsideActivity} clears the mark</td></tr>
             <tr><th scope="row">Chat tab</th><td>Thread archived / missing</td><td>Phase 1 states, now with the run&#x27;s end state (Terminated / Lost) beside them</td><td>Snapshot archivedAt / 404 after settlement</td><td>Final for the tab</td></tr>
             <tr><th scope="row">Chat tab</th><td>Closed</td><td>Tab removed; focus moves to the neighbouring tab</td><td>User closes the tab</td><td>—</td></tr>
-            <tr><th scope="row">Chat tab</th><td>Browser development</td><td>&#x27;Chat opens in the browser&#x27; with a link to the thread</td><td>No second web view</td><td>—</td></tr>
+            <tr><th scope="row">Chat tab</th><td>Browser development</td><td>DevFile-map threads only: &#x27;Chat opens in the browser&#x27; with a link to the thread. Hosted chats show Host Off</td><td>No second web view</td><td>—</td></tr>
           </tbody>
         </table>
       </section>
 
       <section id="review-changes" aria-labelledby="review-changes-title">
+        <p class="section-kicker">Revision 3</p>
+        <h2 id="review-changes-title">Review changes (revision 3)</h2>
+        <p class="lede">A follow-up check found records that still contradicted revision 2's fixes. Each line gives the item number and the records changed. "rev3 N" in a file record's trace points back here.</p>
+        <ol class="review-changes" style="list-style:none;padding-left:0;display:grid;gap:6px">
+          <li value="1"><strong>1.</strong> desk-launch: the one-shot startup recovery is gone. The watcher runtime holds subscribe_status() and runs recovery then a reconcile poll on every Ready transition; nothing starts without a supervisor.</li>
+          <li value="2"><strong>2.</strong> set-instant stores default_host as a String allowlisted to terminal | t3_thread (default terminal). The conversion is RunHostKind&#x27;s FromStr (run-host-kind gains it), exercised by a tier test in ticketry-launch (launch-host-resolution); no unused converter is added. D-5 rewritten.</li>
+          <li value="3"><strong>3.</strong> desk-control asks the active ChatEndpoint; the supervised endpoint reads t3_thread_id, DevFile reads the dev map. desk-chat-state picks the source once: DevFile only when the supervised host is not configured, no runtime fallback. D-17 and fe-chat-endpoint reworded.</li>
+          <li value="4"><strong>4.</strong> agent_run_create is chat-only with no host variable; the op selects AgentRuns model fields; fe-transport keeps terminal_session_create for terminal Conversations, chosen by the resolved host.</li>
+          <li value="5"><strong>5.</strong> fe-composer and fe-settings-panel: Chat is always selectable; a visible &#x27;Chat host is not running&#x27; note is shown instead; launch refusal follows the state table.</li>
+          <li value="6"><strong>6.</strong> gen-script ignores all five t3_* columns and exposes host only; the thread id comes from InstantRunTicket. AC-1 rewritten.</li>
+          <li value="7"><strong>7.</strong> ch-runtime-record: version mismatch is no longer listed as a Spawn cause.</li>
+          <li value="8"><strong>8.</strong> ch-journal: the tables are owned by the chat-journal step, not the Runs manifest.</li>
+          <li value="9"><strong>9.</strong> update_agent_run gains the exclusive acknowledgeOutsideActivity field (irt-acknowledge, allowlist test, audit, seaography-audit). The chat tab sends it. The watcher&#x27;s mark appends agent_run.terminal_activity; runStatusHolding.ts refreshes the list for chat runs (fe-run-status-holding).</li>
+          <li value="10"><strong>10.</strong> ch-recovery drains pending_cleanups() on its periodic tick as well as on Ready transitions; ch-run-end follows.</li>
+          <li value="11"><strong>11.</strong> gen-sdl cites KeybindingSetting; fe-settings-op keeps its selection; launch-authority&#x27;s old-row settings test is gone and the record states it does not read default_host.</li>
+          <li value="12"><strong>12.</strong> ChatEndpoint&#x27;s bearer() is on a sealed supertrait; BearerToken is nominally pub in the private secret module. Fixtures list record_chat_cleanup_in and every ch-lib export. Default-host resolution and conversion are crate-internal; launch-lib exports ChatStartRequest; RunHostKind is listed once in runs-lib.</li>
+          <li value="13"><strong>13.</strong> material names PreparedMaterial::with (material.rs:89) as the composition point, reached through the existing TerminalLaunchService::prepare_with_participant (service.rs:202); widening was not needed and would not reach (mod material is private). agent-run-create calls the slot&#x27;s dyn RunHost; start returns Result&lt;(), RunHostError&gt; instead of an undefined type; ch-run-end lists replay_pending_cleanups instead of the stale Ticketry-end symbol.</li>
+          <li value="14"><strong>14.</strong> map-agent-chat Prerequisites and tab persistence rewritten; browser status is always Off with no adapter polling (dev-agent-chat-dev deleted); success cells are desktop-only.</li>
+          <li value="15"><strong>15.</strong> InstantRunTicket carries endKind from agent_runs.status (TerminalOutcome::status) through irt-mod, irt-query, the generated op, the hook and tests; the ended tab badges it.</li>
+          <li value="16"><strong>16.</strong> fe-chat-tab-states and fe-chat-tab-body gain Host Off, with its precedence and browser text.</li>
+          <li value="17"><strong>17.</strong> Tests added: three-table host write with one material row (agent-run-create); concurrent recovery passes (ch-recovery); adopt after turn 1 completed (ch-recovery); sidecar stops during an approval (ch-watcher); deliver has no Phase 2 caller, follow-up replay tested in ch-journal.</li>
+          <li value="18"><strong>18.</strong> ch-process uses T3CODE_TELEMETRY_ENABLED=false; ch-launch sends launchThread only; the recovery checkpoint uses a test-checkpoints cargo feature (ch-cargo declares it).</li>
+        </ol>
+      </section>
+
+      <section id="review-changes-r2" aria-labelledby="review-changes-r2-title">
         <p class="section-kicker">Revision 2</p>
-        <h2 id="review-changes-title">Review changes (revision 2)</h2>
+        <h2 id="review-changes-r2-title">Review changes (revision 2)</h2>
         <p class="lede">Each of the 54 review findings was checked again against the code. Each line gives the finding number and what changed. "review N" in a file record's trace points back here.</p>
         <ol class="review-changes" start="0" style="list-style:none;padding-left:0;display:grid;gap:6px">
           <li value="0"><strong>0.</strong> Accepted. CreateTerminalSession gains host; authority resolves it and apply() writes it (launch-request, launch-host-resolution, launch-material).</li>
@@ -496,7 +522,7 @@
     "crumb": "Ticketry · T3 chat host · Phase 2 · Conversations",
     "title": "Ticketry owns the sidecar, launch and recovery",
     "summary": "Starting a Conversation with host Chat just works: Ticketry supervises a pinned t3 sidecar inside its data directory, records every T3 id before the first send, launches by protocol, recovers a lost reply GET-first, maps snapshots to the usual lifecycle badges, ends runs only by the 7.4 rules, and lists ended chats so they can be reopened. Plan §7 and §9 (docs/plans/2026-12-07-t3-chat-host-plan.md:613-1004).",
-    "status": "revision 2 · 2026-12-07 · candidate"
+    "status": "revision 3 · 2026-12-07 · candidate"
   },
   "scope": {
     "lede": "Phase 2 covers Conversations only. Tickets keep their tmux path until Phase 3; the RunHost seam is built now and only Conversation create, end and list use it.",
@@ -529,7 +555,7 @@
       "symbols": [
         "RunHostKind::{Terminal, T3Thread}",
         "RunHostKind::as_str",
-        "RunHostKind::parse",
+        "impl FromStr for RunHostKind (RunHostKind::parse delegates to it)",
         "RUN_HOST_TERMINAL",
         "RUN_HOST_T3_THREAD"
       ],
@@ -554,7 +580,8 @@
       ],
       "trace": [
         "D-2",
-        "AC-1"
+        "AC-1",
+        "rev3 2"
       ]
     },
     {
@@ -902,12 +929,11 @@
       "purpose": "Export the new public items only from lib.rs.",
       "symbols": [
         "RunHostKind",
+        "RUN_HOST_TERMINAL",
+        "RUN_HOST_T3_THREAD",
         "LaunchEffects::due_for_host (method on an exported type)",
         "install_chat_journal_schema",
-        "record_chat_cleanup_in",
-        "RunHostKind",
-        "RUN_HOST_TERMINAL",
-        "RUN_HOST_T3_THREAD"
+        "record_chat_cleanup_in"
       ],
       "responsibilities": [
         "Re-export run_host_kind items",
@@ -928,7 +954,8 @@
       ],
       "trace": [
         "AC-14",
-        "review 17"
+        "review 17",
+        "rev3 12"
       ]
     },
     {
@@ -1154,21 +1181,21 @@
       "path": "studio/scripts/terminal-entity-generation.mjs",
       "action": "modify",
       "layer": "build · generation",
-      "purpose": "Post-processing decides SDL exposure: host is exposed read-only, the T3 internals are ignored.",
+      "purpose": "Post-processing decides SDL exposure: host is exposed read-only; every t3_* column is ignored.",
       "symbols": [
         "ignore replacements (:17-19)"
       ],
       "responsibilities": [
-        "Add #[seaography(ignore)] for t3_environment_id, t3_thread_id, t3_watch_ordinal, t3_watch_sequence; leave host and t3_outside_activity_at exposed (AgentRuns stays mutation:false, so exposure is read-only)"
+        "Add #[seaography(ignore)] for t3_environment_id, t3_thread_id, t3_watch_ordinal, t3_watch_sequence and t3_outside_activity_at; leave host exposed (AgentRuns stays mutation:false, so exposure is read-only)"
       ],
       "nonResponsibilities": [
-        "Thread id reaches the frontend through the run holding, not generated AgentRuns"
+        "The thread id, the end kind and outside activity reach the frontend through InstantRunTicket, not generated AgentRuns"
       ],
       "implementation": [
-        "Four more replace rules next to cwd/design_dir/attention_reason"
+        "Five more replace rules next to cwd/design_dir/attention_reason"
       ],
       "verification": [
-        "Generated SDL shows AgentRuns.host and AgentRuns.t3OutsideActivityAt only"
+        "Generated SDL shows AgentRuns.host and no t3_* field on AgentRuns"
       ],
       "dependencies": "After gen-db.",
       "tests": [
@@ -1176,7 +1203,8 @@
       ],
       "trace": [
         "D-2",
-        "AC-1"
+        "AC-1",
+        "rev3 6"
       ]
     },
     {
@@ -1221,13 +1249,14 @@
         "Mutation.agent_run_create",
         "AgentRunUpdateInput",
         "AgentRunCreateInput",
-        "InstantLaunchSetting.defaultHost"
+        "KeybindingSetting (the existing return of update_instant_launch_setting)"
       ],
       "responsibilities": [
         "update_instant_launch_setting(initial_prompt: String!, auto_close: Boolean!, default_host: String): KeybindingSetting! (schema.graphql:749)",
         "AgentRuns.host: String!; no t3_* fields on AgentRuns",
-        "InstantRunTicket gains host, t3ThreadId, endedAt, outsideActivityAt",
-        "agent_run_create and AgentRunCreateInput"
+        "InstantRunTicket gains host, t3ThreadId, endedAt, endKind, outsideActivityAt",
+        "agent_run_create and AgentRunCreateInput",
+        "AgentRunUpdateInput gains acknowledgeOutsideActivity: Boolean"
       ],
       "nonResponsibilities": [
         "Hand edits forbidden"
@@ -1244,7 +1273,10 @@
       ],
       "trace": [
         "AC-1",
-        "review 6"
+        "review 6",
+        "rev3 11",
+        "rev3 9",
+        "rev3 15"
       ]
     },
     {
@@ -1316,6 +1348,8 @@
       "purpose": "terminal_launch_material rows and the runs request carry the host from the resolved launch, for terminal and chat runs alike.",
       "symbols": [
         "PreparedMaterial",
+        "PreparedMaterial::with (material.rs:89, pub(super), unchanged)",
+        "CombinedPreparation (material.rs:28)",
         "material row builder (:117-140)"
       ],
       "responsibilities": [
@@ -1326,7 +1360,8 @@
         "Chat runs still use this participant for the Conversation list row"
       ],
       "implementation": [
-        "Pass host from ResolvedLaunchMaterial in both builders"
+        "Pass host from ResolvedLaunchMaterial in both builders",
+        "PreparedMaterial::with is the composition point for the chat participant. It is reached through the existing public TerminalLaunchService::prepare_with_participant (service.rs:202), which builds the material and calls material.with(participant) (service.rs:326-335). No visibility changes: mod material is private in launch/mod.rs:16, so widening with() alone would not reach agent_run_create"
       ],
       "verification": [
         "Material row test for both hosts"
@@ -1337,7 +1372,8 @@
       ],
       "trace": [
         "review 1",
-        "review 16"
+        "review 16",
+        "rev3 13"
       ]
     },
     {
@@ -1350,7 +1386,8 @@
         "aggregate audit entries (:34-68, :124)"
       ],
       "responsibilities": [
-        "List agent_run_create and update_agent_run{end} as restricted AgentRun model CRUD"
+        "List agent_run_create and update_agent_run{conversationTitle | end | acknowledgeOutsideActivity} as restricted AgentRun model CRUD",
+        "update_agent_run's override_reason names the three exclusive fields instead of 'a title-only input'"
       ],
       "nonResponsibilities": [
         "Generated AgentRun writes stay private (mutation:false)"
@@ -1367,7 +1404,8 @@
       ],
       "trace": [
         "D-4",
-        "AC-14"
+        "AC-14",
+        "rev3 9"
       ]
     },
     {
@@ -1381,7 +1419,8 @@
       ],
       "responsibilities": [
         "Add ticketry-runs, ticketry-entities, ticketry-launch, ticketry-diagnostics, sea-orm, uuid, async-trait, sha2, tokio-util, and tokio-tungstenite (new workspace dependency, pinned =0.29.0 to match Cargo.lock:7796-7797)",
-        "tokio features: process, net, time, sync, macros"
+        "tokio features: process, net, time, sync, macros",
+        "[features] test-checkpoints = [] (off by default; only pinned_t3_recovery enables it)"
       ],
       "nonResponsibilities": [
         "No dependency on ticketry-terminal, ticketry-agent-execution or any surfaces/app crate (tier rule)"
@@ -1399,7 +1438,8 @@
       ],
       "trace": [
         "D-1",
-        "AC-14"
+        "AC-14",
+        "rev3 18"
       ]
     },
     {
@@ -1456,35 +1496,41 @@
       "path": "studio/src-tauri/crates/execution/ticketry-chat-host/src/chat_endpoint.rs",
       "action": "create",
       "layer": "execution · chat-host",
-      "purpose": "One trait for where chat views get their origin, bearer and pairing token, implemented by the supervised host and by the Phase 1 DevEndpoint.",
+      "purpose": "One trait for where chat views get their origin, pairing token and thread, implemented by the supervised host and by the Phase 1 DevEndpoint. The bearer is reachable only inside ticketry-chat-host.",
       "symbols": [
-        "trait ChatEndpoint { origin(), bearer(), mint_pairing_token(), thread_for_run(run) -> Option<String> }",
+        "pub trait ChatEndpoint: sealed::EndpointBearer { origin(), mint_pairing_token(), async thread_for_run(run) -> Option<String> }",
+        "mod sealed { pub trait EndpointBearer { fn bearer(&self) -> &BearerToken; } } (private module)",
         "SupervisedEndpoint (new, in supervisor's status)",
         "impl ChatEndpoint for DevEndpoint"
       ],
       "responsibilities": [
-        "Supervised: origin from host_config, bearer from auth_session, pairing via `t3 pair --base-dir <home>` (Phase 0 README:94; exact flags confirmed in S2), thread_for_run None (the run row has it)",
-        "Dev: today's DevEndpoint behaviour, including its thread map as the dev-only thread_for_run fallback"
+        "Supervised: origin from host_config, bearer from auth_session, pairing via `t3 pair --base-dir <home>` (Phase 0 README:94; exact flags confirmed in S2), thread_for_run reads agent_runs.t3_thread_id through ticketry-runs, scoped to the run",
+        "Dev: today's DevEndpoint behaviour; thread_for_run reads its threads map (the DevFile source)",
+        "bearer() lives on a sealed supertrait in a private module, so other crates can neither call nor implement it",
+        "BearerToken's declaration becomes nominally pub inside the private secret module (secret.rs:27 declares it pub(crate)) and is never re-exported, so it stays unnameable outside the crate; a pub(crate) type in this signature would fail #![deny(private_interfaces)]"
       ],
       "nonResponsibilities": [
         "No process supervision",
         "Pairing tokens only ever go into the view URL fragment"
       ],
       "implementation": [
-        "Object-safe; route guard, view builder, pairing and thread snapshot take &dyn ChatEndpoint",
-        "Exported from lib.rs; public-API fixture updated"
+        "Object-safe through async-trait; route guard, view builder, pairing and thread snapshot take &dyn ChatEndpoint and call bearer() inside the crate",
+        "ChatEndpoint and SupervisedEndpoint exported from lib.rs; EndpointBearer and BearerToken are not"
       ],
       "verification": [
-        "Both implementations satisfy a shared contract test (origin, redacted Debug, pairing parse)"
+        "Both implementations satisfy a shared contract test (origin, redacted Debug, pairing parse, thread_for_run)"
       ],
       "dependencies": "Before desk-route-guard, desk-view-builder, ch-pairing, ch-snapshot.",
       "tests": [
-        "cargo test -p ticketry-chat-host chat_endpoint"
+        "cargo test -p ticketry-chat-host chat_endpoint",
+        "Supervised thread_for_run returns t3_thread_id for a chat run and None for a terminal run"
       ],
       "trace": [
         "D-17",
         "review 41",
-        "review 46"
+        "review 46",
+        "rev3 3",
+        "rev3 12"
       ]
     },
     {
@@ -1569,7 +1615,8 @@
         "Never Serialize; never part of any error enum's text"
       ],
       "implementation": [
-        "Copy PairingToken's redacting Debug (pairing.rs:19-66)"
+        "Copy PairingToken's redacting Debug (pairing.rs:19-66)",
+        "BearerToken is declared pub (not pub(crate)) inside this private module so ChatEndpoint's sealed supertrait can name it; lib.rs never re-exports it"
       ],
       "verification": [
         "Test: format!(\"{:?}\") and an error chain containing a token never contain the token text"
@@ -1580,7 +1627,8 @@
       ],
       "trace": [
         "D-6",
-        "AC-4"
+        "AC-4",
+        "rev3 12"
       ]
     },
     {
@@ -1631,7 +1679,7 @@
         "t3_command(&ChatHostConfig, args) -> Command"
       ],
       "responsibilities": [
-        "Command::env_clear(), then an allowlist only: PATH, HOME, USER, LOGNAME, SHELL, LANG, LC_ALL, TMPDIR, TERM, plus T3CODE_HOME and T3CODE_TELEMETRY_ENABLED=0 (Phase 0 README:75-77)",
+        "Command::env_clear(), then an allowlist only: PATH, HOME, USER, LOGNAME, SHELL, LANG, LC_ALL, TMPDIR, TERM, plus T3CODE_HOME and T3CODE_TELEMETRY_ENABLED=false (Phase 0 README:75-77)",
         "Never passes any TICKETRY_*, MUXED_* or run credential (MUXED_AGENT_RUN_ID, TICKETRY_MCP_AUTHORIZATION); the agents T3 spawns inherit from this environment, so they get none either",
         "stdout Stdio::null(); stderr to <chat-host-data>/logs/sidecar.stderr.log opened O_APPEND, rotated to .1 at 5 MiB (proposed value) before each spawn",
         "kill_on_drop(false), process_group(0); stop sends SIGTERM to the group, then SIGKILL after 5 s"
@@ -1658,7 +1706,8 @@
         "D-17",
         "AC-4",
         "review 37",
-        "review 43"
+        "review 43",
+        "rev3 18"
       ]
     },
     {
@@ -1675,7 +1724,7 @@
       "responsibilities": [
         "Read <T3CODE_HOME>/userdata/server-runtime.json",
         "Adopt only if the pid is alive, answers on the pinned port, and the environment descriptor passes the pin",
-        "Stale file, dead pid, other port or version mismatch ⇒ Spawn",
+        "Stale file, dead pid or other port ⇒ Spawn",
         "A live pid that answers on the port but fails the pin is VersionMismatch: never Spawn over it, never kill it. Only a stale file, a dead pid or a port that does not answer is Spawn"
       ],
       "nonResponsibilities": [
@@ -1695,7 +1744,8 @@
       "trace": [
         "D-6",
         "AC-3",
-        "review 39"
+        "review 39",
+        "rev3 7"
       ]
     },
     {
@@ -2118,32 +2168,36 @@
       "path": "studio/src-tauri/crates/app/ticketry-desktop/src/desktop/rust_runtime_launch.rs",
       "action": "modify",
       "layer": "app · desktop",
-      "purpose": "Calls start_chat_host right after MCP starts and starts the chat recovery and watcher in RecoveryRuntimes::start.",
+      "purpose": "Calls start_chat_host right after MCP starts and, when that returns a supervisor, starts the chat watcher runtime in RecoveryRuntimes::start; recovery runs inside that runtime on Ready transitions.",
       "symbols": [
         "launch_rust_runtime (:27)",
         "RecoveryRuntimes::start (:187)"
       ],
       "responsibilities": [
         "After the MCP block (:63-90) and before global MCP registration (:93): start_chat_host",
-        "In RecoveryRuntimes::start, after execution reconciliation: ChatLaunchRecovery pass then ChatWatcherRuntime::start (both no-ops when the slot is empty)"
+        "In RecoveryRuntimes::start, after execution reconciliation: ChatWatcherRuntime::start(db, supervisor, cancel), the signature ch-watcher declares. There is no one-shot recovery pass at startup",
+        "The runtime holds subscribe_status() and on every Ready transition (the cold start's first Ready included) runs ChatLaunchRecovery, then a reconcile poll; recovery's periodic tick runs in the same runtime",
+        "When start_chat_host returns no supervisor (no TICKETRY_T3_EXECUTABLE), neither the watcher nor recovery is started"
       ],
       "nonResponsibilities": [
         "No change to the terminal lifecycle runtime"
       ],
       "implementation": [
-        "Both behind #[cfg(feature = \"agent-chat-dev\")]"
+        "Both calls behind #[cfg(feature = \"agent-chat-dev\")]"
       ],
       "verification": [
-        "Startup trace records chat-host-started and chat-watcher-started"
+        "Startup trace records chat-host-started and chat-watcher-started; the first Ready runs recovery once; a later Unreachable → Ready runs it again"
       ],
       "dependencies": "S2 then S4.",
       "tests": [
-        "cargo test -p ticketry-desktop rust_runtime_launch"
+        "cargo test -p ticketry-desktop rust_runtime_launch",
+        "Status Starting → Ready ⇒ one recovery pass; Ready → Unreachable → Ready ⇒ a second pass"
       ],
       "trace": [
         "D-6",
         "D-8",
-        "AC-3"
+        "AC-3",
+        "rev3 1"
       ]
     },
     {
@@ -2212,23 +2266,23 @@
       "path": "studio/src-tauri/crates/app/ticketry-desktop/src/agent_chat/state.rs",
       "action": "modify",
       "layer": "app · desktop",
-      "purpose": "Holds the active ChatEndpoint: the supervised host when it is Ready, else the Phase 1 dev file as a development-only fallback.",
+      "purpose": "Holds the active ChatEndpoint: the supervised host when it is configured (TICKETRY_T3_EXECUTABLE set); the Phase 1 dev file only when the supervised host is not configured.",
       "symbols": [
         "AgentChatState::endpoint",
         "ChatEndpointSource::{Supervised, DevFile}"
       ],
       "responsibilities": [
-        "Arc<dyn ChatEndpoint> swapped on each ChatHostStatus change",
-        "DevEndpoint stays available only in builds with agent-chat-dev and only when the supervised host is not configured"
+        "Source chosen once at startup: Supervised when start_chat_host returned a supervisor, else DevFile in builds with agent-chat-dev and TICKETRY_AGENT_CHAT_DEV set, else none",
+        "There is no runtime switch: a supervised host that is not Ready keeps the Supervised source, and the tab shows the host state"
       ],
       "nonResponsibilities": [
-        "Keeps the Phase 1 DevEndpoint path for TICKETRY_AGENT_CHAT_DEV (no regression of Phase 1 acceptance)"
+        "Keeps the Phase 1 DevEndpoint path for TICKETRY_AGENT_CHAT_DEV when the supervised host is not configured (no regression of Phase 1 acceptance)"
       ],
       "implementation": [
-        "Prefer Supervised when the chat slot is Ready; fall back to DevEndpoint otherwise; never mix within one view"
+        "Arc<dyn ChatEndpoint> set once; never mixed within one view"
       ],
       "verification": [
-        "Unit test: supervised wins; dev file still works when no executable is set"
+        "Unit test: supervised configured ⇒ Supervised even while Unreachable; not configured ⇒ DevFile; neither ⇒ none"
       ],
       "dependencies": "S2.",
       "tests": [
@@ -2237,7 +2291,8 @@
       "trace": [
         "D-17",
         "review 14",
-        "review 46"
+        "review 46",
+        "rev3 3"
       ]
     },
     {
@@ -2308,7 +2363,7 @@
         "driver thread selection"
       ],
       "responsibilities": [
-        "DevFile mode: keep endpoint.public_view().threads (acceptance_driver.rs:75)",
+        "DevFile mode (supervised host not configured): keep endpoint.public_view().threads (acceptance_driver.rs:75)",
         "Supervised mode: take the two most recent t3_thread runs' thread ids from the database"
       ],
       "nonResponsibilities": [
@@ -2334,22 +2389,23 @@
       "path": "studio/src-tauri/crates/app/ticketry-desktop/src/agent_chat/control.rs",
       "action": "modify",
       "layer": "app · desktop",
-      "purpose": "agent_chat_select takes the thread id from the run record, not from the dev endpoint's thread map.",
+      "purpose": "agent_chat_select asks the active ChatEndpoint for the run's thread. The supervised endpoint reads agent_runs.t3_thread_id; DevFile mode reads the dev threads map.",
       "symbols": [
         "agent_chat_select (control path)",
-        "thread_for_run lookup"
+        "endpoint.thread_for_run(run).await"
       ],
       "responsibilities": [
-        "Read agent_runs.t3_thread_id for the run (scoped to the selected project); refuse a run whose host is not t3_thread"
+        "Await thread_for_run on the endpoint held by AgentChatState; no source-specific branch in control.rs",
+        "No thread for the run (terminal run, unknown run, or a run not in the dev map) ⇒ the existing no-thread refusal"
       ],
       "nonResponsibilities": [
-        "The route guard, views and route lock are unchanged"
+        "No database access in control.rs: the endpoint answers"
       ],
       "implementation": [
-        "Replace endpoint.thread_for_run(run) with a database read through ticketry-runs"
+        "thread_for_run becomes async on the trait (ch-endpoint); this call site adds .await"
       ],
       "verification": [
-        "commands_tests.rs: a t3_thread run selects its thread; a terminal run is refused"
+        "commands_tests.rs: supervised source selects a t3_thread run's thread; DevFile source selects from the map; a run with no thread gets the no-thread refusal"
       ],
       "dependencies": "S5.",
       "tests": [
@@ -2357,7 +2413,8 @@
       ],
       "trace": [
         "D-10",
-        "AC-12"
+        "AC-12",
+        "rev3 3"
       ]
     },
     {
@@ -2395,43 +2452,13 @@
       ]
     },
     {
-      "id": "dev-agent-chat-dev",
-      "path": "studio/src-tauri/crates/app/ticketry-dev-tools/src/bin/ticketry_graphql_adapter/agent_chat_dev.rs",
-      "action": "modify",
-      "layer": "app · dev-tools",
-      "purpose": "The browser adapter's agent-chat-dev route keeps serving the threads map for DevFile mode and adds the hosted runs.",
-      "symbols": [
-        "GET /agent-chat-dev"
-      ],
-      "responsibilities": [
-        "Response keeps `threads` (the e2e suite mocks it) and adds `hosted: true|false`"
-      ],
-      "nonResponsibilities": [
-        "Never includes tokens"
-      ],
-      "implementation": [
-        "Additive field only"
-      ],
-      "verification": [
-        "Adapter test: hosted flag reflects TICKETRY_T3_EXECUTABLE"
-      ],
-      "dependencies": "Needs ch-endpoint.",
-      "tests": [
-        "cargo test -p ticketry-dev-tools agent_chat_dev"
-      ],
-      "trace": [
-        "review 14",
-        "review 46"
-      ]
-    },
-    {
       "id": "launch-run-host",
       "path": "studio/src-tauri/crates/execution/ticketry-launch/src/run_host.rs",
       "action": "create",
       "layer": "execution · launch",
       "purpose": "The host-neutral seam: a chat host supplies its preparation participant and sends and settles; ending and live listing are shared.",
       "symbols": [
-        "trait RunHost { preparation_participant(), start(ChatStartRequest), end_and_confirm(run), live_runs(work_item), deliver(run, text) }",
+        "trait RunHost { preparation_participant(), start(ChatStartRequest) -> Result<(), RunHostError>, end_and_confirm(run), live_runs(work_item), deliver(run, text) }",
         "struct ChatStartRequest { agent_run_id, effect_id, lease_owner, project_id, worktree_path, provider, model: Option, prompt }",
         "RunHosts { terminal, chat: ChatHostSlot }",
         "ChatHostSlot (late-bound, with status())",
@@ -2444,7 +2471,8 @@
       ],
       "nonResponsibilities": [
         "Terminal creates do not use start(): terminal_session_create is unchanged in Phase 2",
-        "No persistence of its own"
+        "No persistence of its own",
+        "deliver has no Phase 2 caller; it is kept on the trait for Phase 3 ticket follow-ups"
       ],
       "implementation": [
         "async-trait, modelled on StagePipelineAgent (ticketry-agent-execution stage_pipeline/agent.rs:7-25)",
@@ -2462,7 +2490,9 @@
         "D-15",
         "review 0",
         "review 1",
-        "review 16"
+        "review 16",
+        "rev3 13",
+        "rev3 17"
       ]
     },
     {
@@ -2470,7 +2500,7 @@
       "path": "studio/src-tauri/crates/execution/ticketry-launch/src/lib.rs",
       "action": "modify",
       "layer": "execution · launch",
-      "purpose": "Exports RunHost, RunHosts, ChatHostSlot, RunHostError, and the default-host resolution.",
+      "purpose": "Exports RunHost, RunHosts, ChatHostSlot, ChatStartRequest and RunHostError. Default-host resolution stays crate-internal (authority/run_host_resolution.rs).",
       "symbols": [
         "pub use run_host::{…}"
       ],
@@ -2491,7 +2521,8 @@
         "cargo test --test public_api_boundary_contract"
       ],
       "trace": [
-        "AC-14"
+        "AC-14",
+        "rev3 12"
       ]
     },
     {
@@ -2501,21 +2532,21 @@
       "layer": "execution · launch",
       "purpose": "Launch authority records the resolved host on the material it already builds.",
       "symbols": [
-        "resolve host next to default_scratch_launch (:257-274)",
+        "instant() building ResolvedLaunchMaterial (service.rs:253-274)",
         "ResolvedLaunchMaterial::host"
       ],
       "responsibilities": [
         "Call resolve_run_host(request.host) and set ResolvedLaunchMaterial.host"
       ],
       "nonResponsibilities": [
-        "No settings read for the host (removed in revision 2)",
+        "Does not read default_host: instant() already loads InstantLaunchSettings for initial_prompt (service.rs:273), and the host ignores it (D-15)",
         "No new logic in service.rs beyond the one call"
       ],
       "implementation": [
         "One line at the point service.rs builds ResolvedLaunchMaterial"
       ],
       "verification": [
-        "Authority tests: explicit, default, and missing-setting (old row) ⇒ terminal"
+        "Authority tests: explicit T3Thread ⇒ t3_thread; absent ⇒ terminal"
       ],
       "dependencies": "S3/S6.",
       "tests": [
@@ -2523,7 +2554,8 @@
       ],
       "trace": [
         "D-15",
-        "review 0"
+        "review 0",
+        "rev3 11"
       ]
     },
     {
@@ -2531,30 +2563,36 @@
       "path": "studio/src-tauri/crates/execution/ticketry-launch/src/authority/run_host_resolution.rs",
       "action": "create",
       "layer": "execution · launch",
-      "purpose": "Resolves the run host for a launch: the request's host, else Terminal. Its own module because authority/service.rs is 373 lines.",
+      "purpose": "Resolves the run host for a launch (the request's host, else Terminal) and owns the one conversion from the settings String to RunHostKind. Its own module because authority/service.rs is 373 lines.",
       "symbols": [
-        "pub(crate) fn resolve_run_host(request: Option<RunHostKind>) -> RunHostKind"
+        "pub(crate) fn resolve_run_host(request: Option<RunHostKind>) -> RunHostKind",
+        "#[cfg(test)] tier test: RunHostKind::from_str over the settings values"
       ],
       "responsibilities": [
-        "Explicit host wins; None ⇒ Terminal"
+        "Explicit host wins; None ⇒ Terminal",
+        "The conversion from InstantLaunchSettings::default_host to RunHostKind is RunHostKind's FromStr; in Phase 2 only the tier test here performs it, proving the config-tier string allowlist and RunHostKind agree in both directions. A future Rust reader of default_host uses the same FromStr"
       ],
       "nonResponsibilities": [
-        "Does not read default_host: the frontend resolves the default and chooses the mutation (D-15), so there is one resolver"
+        "No launch path reads default_host in Phase 2: the frontend resolves the default and chooses the mutation (D-15), so there is one resolver",
+        "Crate-internal: resolve_run_host is pub(crate) and not exported; no unused conversion function is added"
       ],
       "implementation": [
-        "Pure function; service.rs calls it once and passes the result to ResolvedLaunchMaterial"
+        "Pure functions; service.rs calls resolve_run_host once and passes the result to ResolvedLaunchMaterial"
       ],
       "verification": [
-        "None ⇒ Terminal; Some(T3Thread) ⇒ T3Thread"
+        "None ⇒ Terminal; Some(T3Thread) ⇒ T3Thread; every RunHostKind round-trips through InstantLaunchSettings::new and RunHostKind::from_str"
       ],
       "dependencies": "Needs launch-request.",
       "tests": [
-        "cargo test -p ticketry-launch run_host_resolution"
+        "cargo test -p ticketry-launch run_host_resolution",
+        "For each RunHostKind: InstantLaunchSettings::new(…, kind.as_str()) is Some and RunHostKind::from_str returns kind; \"chat\" is refused by both"
       ],
       "trace": [
         "D-15",
         "review 0",
-        "review 24"
+        "review 24",
+        "rev3 2",
+        "rev3 12"
       ]
     },
     {
@@ -2570,7 +2608,7 @@
         "One private mod line beside mod service (:22)"
       ],
       "nonResponsibilities": [
-        "No export: resolution is crate-internal"
+        "No export: resolve_run_host is pub(crate), matching launch-lib"
       ],
       "implementation": [
         "One line"
@@ -2583,7 +2621,8 @@
         "cargo build -p ticketry-launch"
       ],
       "trace": [
-        "review 24"
+        "review 24",
+        "rev3 12"
       ]
     },
     {
@@ -2673,17 +2712,19 @@
       ],
       "nonResponsibilities": [
         "No retry of a rejected command id",
-        "No dependence on agent_terminal_sessions (that is why cleanup has its own table)"
+        "No dependence on agent_terminal_sessions (that is why cleanup has its own table)",
+        "deliver has no Phase 2 caller: follow-ups are typed in the T3 chat view, which sends them itself. Follow-up replay is therefore tested here at the journal level, with rows inserted by the test"
       ],
       "implementation": [
-        "Plain SeaORM statements against the two tables; ticketry-runs owns them in its ownership manifest"
+        "Plain SeaORM statements against the two tables; the tables are owned by the chat-journal step, not the Runs manifest"
       ],
       "verification": [
         "Ledger tests: pending → accepted / rejected; rejected never returns to pending"
       ],
       "dependencies": "S3.",
       "tests": [
-        "cargo test -p ticketry-chat-host command_journal"
+        "cargo test -p ticketry-chat-host command_journal",
+        "Journal-level follow-up replay: an inserted pending follow-up is returned by pending_for_run, then settles to accepted or rejected exactly once"
       ],
       "trace": [
         "D-3",
@@ -2691,7 +2732,9 @@
         "AC-5",
         "AC-7",
         "review 34",
-        "review 38"
+        "review 38",
+        "rev3 8",
+        "rev3 17"
       ]
     },
     {
@@ -2772,13 +2815,13 @@
       "purpose": "ChatRunHost: send launchThread with the saved ids for a prepared, leased launch, verify the folder, and settle.",
       "symbols": [
         "ChatRunHost: RunHost",
-        "start(request) -> Result<StartedRun, RunHostError>",
+        "start(request) -> Result<(), RunHostError> (Ok means settled; the caller reloads the model)",
         "end_and_confirm(run)",
         "live_runs(work_item)",
-        "deliver(run, text)"
+        "deliver(run, text) (no Phase 2 caller)"
       ],
       "responsibilities": [
-        "Send thread.create/launchThread with the journaled ids; on reply check thread.worktreePath equals the decision, else record Failed and clean up",
+        "Send launchThread only, with the journaled ids (thread.create is deferred to Phase 3, D-13); on reply check thread.worktreePath equals the decision, else record Failed and clean up",
         "Settle with LaunchSettlementParticipant, stamping session_start no later than T3's thread createdAt / first run requestedAt",
         "Transport error, timeout, protocol defect or auth failure ⇒ RunHostError::Pending; the effect stays leased-then-due and recovery resolves it",
         "Only a T3 rejection of the command records Failed, and the rejected commandId stays rejected (AC-7)"
@@ -2808,7 +2851,9 @@
         "AC-5",
         "AC-7",
         "review 26",
-        "review 29"
+        "review 29",
+        "rev3 13",
+        "rev3 18"
       ]
     },
     {
@@ -2825,7 +2870,7 @@
         "cleanup_pending ⇒ interrupt any active T3 run, confirm idle, record the cleaned failure; never adopt",
         "prepared or expired lease ⇒ GET the thread: present with the first message ⇒ check worktreePath, then settle as started; absent ⇒ resend launchThread with the saved commandId; present without the first message ⇒ log a defect and leave it pending",
         "Follow-ups: for each pending_for_run command, if its saved messageId is in the snapshot mark it accepted, else resend with the saved commandId",
-        "Runs on every ChatHostStatus Ready transition and on a periodic tick (60 s, proposed value)"
+        "Runs on every ChatHostStatus Ready transition and on a periodic tick (60 s, proposed value); both also drain journal.pending_cleanups() (run.interrupt, confirm idle, mark_cleanup_done), so a run ended while the host stays Ready is cleaned up without a transition"
       ],
       "nonResponsibilities": [
         "Never mints new ids for an existing effect",
@@ -2842,14 +2887,19 @@
       "tests": [
         "cleanup_pending is never adopted",
         "worktreePath mismatch on adopt ⇒ Failed",
-        "Journaled follow-up resent once after a crash; snapshot already holding it ⇒ marked accepted, not resent"
+        "Journaled follow-up resent once after a crash; snapshot already holding it ⇒ marked accepted, not resent",
+        "Cleanup row written while Ready (no transition) is drained on the next tick",
+        "Two concurrent recovery passes over one due effect: only the pass that wins the lease claim sends; the other skips it",
+        "Adopt after a restart when turn 1 has already completed: the thread holds the first message, so the launch settles as started with no resend, and the watcher then maps turn_complete"
       ],
       "trace": [
         "D-3",
         "AC-6",
         "review 31",
         "review 35",
-        "review 38"
+        "review 38",
+        "rev3 10",
+        "rev3 17"
       ]
     },
     {
@@ -2873,18 +2923,19 @@
         "Snapshot and restore ~/.codex/config.toml around the Codex cases"
       ],
       "implementation": [
-        "A test-only checkpoint hook in launch_service behind cfg(test) or a feature"
+        "A checkpoint hook in launch_service behind a `test-checkpoints` cargo feature, not cfg(test): integration tests under tests/ build the library without cfg(test)"
       ],
       "verification": [
         "The three cases above"
       ],
       "dependencies": "Needs ch-launch, ch-recovery.",
       "tests": [
-        "TICKETRY_T3_EXECUTABLE=… cargo test -p ticketry-chat-host --test pinned_t3_recovery"
+        "TICKETRY_T3_EXECUTABLE=… cargo test -p ticketry-chat-host --features test-checkpoints --test pinned_t3_recovery"
       ],
       "trace": [
         "AC-6",
-        "review 32"
+        "review 32",
+        "rev3 18"
       ]
     },
     {
@@ -2903,10 +2954,10 @@
         "Refuse with chat_host_unavailable (typed, message 'Chat host is not running') when ChatHostSlot is not Ready; nothing is written",
         "Refuse an empty or whitespace prompt with invalid_input (backstop for D-16)",
         "Build CreateTerminalSession { host: Some(T3Thread), … } and resolve it through launch authority like terminal_session_create",
-        "Prepare in one IMMEDIATE transaction in ticketry-terminal: the material participant plus the slot's ChatLaunchParticipant (passed as &dyn LaunchPreparationParticipant)",
+        "Prepare in one IMMEDIATE transaction in ticketry-terminal through TerminalLaunchService::prepare_with_participant(request, slot.preparation_participant()) (service.rs:202), which composes the material and the chat participant with PreparedMaterial::with (material.rs:89)",
         "If the preparation reports reused (same clientRequestId), return the existing agent_run model without claiming, minting or sending",
-        "Claim the effect lease (launch_claim, LEASE_SECONDS, as execution.rs:53-58), then call ChatRunHost::start(ChatStartRequest)",
-        "Return agent_run::Model; on RunHostError::Pending return the model too (recovery settles it), on Rejected return the T3 message as a typed error",
+        "Claim the effect lease (launch_claim, LEASE_SECONDS, as execution.rs:53-58), then call start(ChatStartRequest) on the slot's dyn RunHost (RunHosts.chat), never on ChatRunHost directly",
+        "On Ok reload and return agent_run::Model; on RunHostError::Pending return the model too (recovery settles it), on Rejected return the T3 message as a typed error",
         "mod.rs declares the private launch module"
       ],
       "nonResponsibilities": [
@@ -2920,14 +2971,15 @@
         "Added to PRODUCT_MUTATIONS in graphql-product-contract.mjs so the contract script accepts it"
       ],
       "verification": [
-        "GraphQL test: chat slot empty ⇒ chat_host_unavailable; fake chat host ⇒ holding with host t3_thread"
+        "GraphQL test: chat slot empty ⇒ chat_host_unavailable; fake chat host ⇒ the AgentRuns model with host t3_thread"
       ],
       "dependencies": "S3.",
       "tests": [
         "Not Ready ⇒ chat_host_unavailable and no rows",
         "Same clientRequestId twice ⇒ one run, one thread, one command, second call returns the same model",
         "Empty prompt ⇒ invalid_input",
-        "Return is the AgentRuns model with host t3_thread"
+        "Return is the AgentRuns model with host t3_thread",
+        "A chat launch writes host t3_thread to agent_runs, runs_launch_effects and terminal_launch_material, and exactly one terminal_launch_material row exists for the run"
       ],
       "trace": [
         "D-4",
@@ -2940,7 +2992,10 @@
         "review 19",
         "review 23",
         "review 27",
-        "review 44"
+        "review 44",
+        "rev3 4",
+        "rev3 13",
+        "rev3 17"
       ]
     },
     {
@@ -2953,9 +3008,10 @@
         "pub(super) async fn launch_chat(services, slot, request) -> Result<agent_run::Model>"
       ],
       "responsibilities": [
-        "Calls the existing prepare entry with participants [material, slot.preparation_participant()] in one IMMEDIATE transaction",
+        "Calls TerminalLaunchService::prepare_with_participant(request, slot.preparation_participant()) (service.rs:202); it composes PreparedMaterial::with (material.rs:89) and prepares in one IMMEDIATE transaction",
         "On reused: load and return the run",
-        "Claims the lease before start; passes lease_owner in ChatStartRequest"
+        "Claims the lease before start; passes lease_owner in ChatStartRequest",
+        "Calls start on the slot's dyn RunHost; never names ChatRunHost"
       ],
       "nonResponsibilities": [
         "No T3 protocol code (chat-host owns it)",
@@ -2976,7 +3032,8 @@
         "review 0",
         "review 16",
         "review 26",
-        "review 27"
+        "review 27",
+        "rev3 13"
       ]
     },
     {
@@ -3015,37 +3072,40 @@
       "path": "studio/src-tauri/crates/execution/ticketry-terminal/src/terminal/instant_run_ticket/update.rs",
       "action": "modify",
       "layer": "execution · terminal",
-      "purpose": "update_agent_run accepts exactly one of conversationTitle or end; end is for t3_thread runs only and records the end even while the host is down.",
+      "purpose": "update_agent_run accepts exactly one of conversationTitle, end or acknowledgeOutsideActivity. end and acknowledgeOutsideActivity are for t3_thread runs only; end records the end even while the host is down.",
       "symbols": [
-        "AgentRunUpdateInput { conversationTitle: String, end: Boolean }"
+        "AgentRunUpdateInput { conversationTitle: String, end: Boolean, acknowledgeOutsideActivity: Boolean }"
       ],
       "responsibilities": [
-        "Exactly one field present, else invalid_input; a null title is invalid_input; end accepts only true",
-        "end on a terminal run ⇒ typed refusal 'use terminal_session_update' (the existing seam)",
+        "Exactly one field present, else invalid_input; a null title is invalid_input; end and acknowledgeOutsideActivity accept only true",
+        "end or acknowledgeOutsideActivity on a terminal run ⇒ typed refusal (end: 'use terminal_session_update', the existing seam)",
         "end on a t3_thread run ⇒ in one transaction: apply the Terminated fact with PersonStopAction and write the cleanup journal row; then wake; the slot is not needed",
+        "acknowledgeOutsideActivity on a t3_thread run ⇒ clear t3_outside_activity_at in one ActiveModel update; no mark ⇒ the model unchanged",
         "Returns the authoritative agent_run model"
       ],
       "nonResponsibilities": [
         "Never calls T3 in the request; cleanup runs from the journal when the host is Ready"
       ],
       "implementation": [
-        "update.rs is 93 lines; the end branch goes in instant_run_ticket/end.rs to keep update.rs registration-shaped"
+        "update.rs is 93 lines; the end branch goes in instant_run_ticket/end.rs and the acknowledge branch in instant_run_ticket/outside_activity.rs, so update.rs stays registration-shaped"
       ],
       "verification": [
-        "Tests: both set ⇒ refused; end on a chat run ⇒ ended, thread not archived"
+        "Tests: any two fields ⇒ refused; end on a chat run ⇒ ended, thread not archived; acknowledge clears the mark"
       ],
       "dependencies": "S4.",
       "tests": [
-        "Both fields ⇒ invalid_input",
-        "end:false ⇒ invalid_input",
-        "terminal run ⇒ refusal",
-        "host down ⇒ run ended, cleanup row pending"
+        "Any two fields ⇒ invalid_input",
+        "end:false or acknowledgeOutsideActivity:false ⇒ invalid_input",
+        "terminal run ⇒ refusal for both",
+        "host down ⇒ run ended, cleanup row pending",
+        "acknowledgeOutsideActivity on a marked ended chat ⇒ t3_outside_activity_at NULL; a second call returns the model unchanged"
       ],
       "trace": [
         "D-9",
         "AC-10",
         "review 18",
-        "review 34"
+        "review 34",
+        "rev3 9"
       ]
     },
     {
@@ -3085,22 +3145,55 @@
       ]
     },
     {
+      "id": "irt-acknowledge",
+      "path": "studio/src-tauri/crates/execution/ticketry-terminal/src/terminal/instant_run_ticket/outside_activity.rs",
+      "action": "create",
+      "layer": "execution · terminal",
+      "purpose": "The acknowledgeOutsideActivity branch of update_agent_run: clears the outside-activity mark on a chat run.",
+      "symbols": [
+        "pub(super) async fn acknowledge_outside_activity(db, id) -> Result<agent_run::Model>"
+      ],
+      "responsibilities": [
+        "Refuse a terminal run with a typed error",
+        "t3_outside_activity_at already NULL ⇒ return the model unchanged",
+        "Otherwise one ActiveModel update setting it to NULL; return the model"
+      ],
+      "nonResponsibilities": [
+        "No T3 call",
+        "No status event: the caller refreshes the ticket list"
+      ],
+      "implementation": [
+        "Same shape as end.rs; declared by a private mod line in mod.rs"
+      ],
+      "verification": [
+        "Marked ⇒ cleared; unmarked ⇒ unchanged; terminal ⇒ refused"
+      ],
+      "dependencies": "S5.",
+      "tests": [
+        "cargo test -p ticketry-terminal instant_run_ticket::outside_activity"
+      ],
+      "trace": [
+        "D-10",
+        "rev3 9"
+      ]
+    },
+    {
       "id": "title-graphql-test",
       "path": "studio/src-tauri/tests/instant_conversation_title_graphql.rs",
       "action": "modify",
       "layer": "tests",
-      "purpose": "The exact input allowlist assertion includes end.",
+      "purpose": "The exact input allowlist assertion includes end and acknowledgeOutsideActivity.",
       "symbols": [
         "allowlist assertion (:74-82)"
       ],
       "responsibilities": [
-        "Input becomes exactly 'conversationTitle: String' and 'end: Boolean'; the mutation signature line is unchanged"
+        "Input becomes exactly 'conversationTitle: String', 'end: Boolean' and 'acknowledgeOutsideActivity: Boolean'; the mutation signature line is unchanged"
       ],
       "nonResponsibilities": [
         "No other test changes"
       ],
       "implementation": [
-        "Edit two expected strings"
+        "Edit the expected input lines"
       ],
       "verification": [
         "Test passes"
@@ -3110,7 +3203,8 @@
         "cargo test --test instant_conversation_title_graphql"
       ],
       "trace": [
-        "review 18"
+        "review 18",
+        "rev3 9"
       ]
     },
     {
@@ -3118,13 +3212,14 @@
       "path": "studio/src-tauri/crates/execution/ticketry-terminal/src/terminal/instant_run_ticket/update-audit.md",
       "action": "modify",
       "layer": "execution · terminal",
-      "purpose": "Records the end patch and why it is exclusive.",
+      "purpose": "Records the end and acknowledgeOutsideActivity patches and why each is exclusive.",
       "symbols": [
-        "end field"
+        "end field",
+        "acknowledgeOutsideActivity field"
       ],
       "responsibilities": [
-        "Audit text",
-        "Records the end patch: chat-only, exclusive, recorded while the host is down, cleanup journaled"
+        "Records the end patch: chat-only, exclusive, recorded while the host is down, cleanup journaled",
+        "Records the acknowledgeOutsideActivity patch: chat-only, exclusive, clears only t3_outside_activity_at, idempotent; the column itself is never caller-writable"
       ],
       "nonResponsibilities": [
         "No code"
@@ -3139,7 +3234,8 @@
       "tests": [],
       "trace": [
         "D-4",
-        "review 18"
+        "review 18",
+        "rev3 9"
       ]
     },
     {
@@ -3444,7 +3540,8 @@
         "Holds subscribe_status(); on every Ready transition runs ChatLaunchRecovery, then a reconcile poll of every live run, then the regular loop",
         "Polls only runs whose launch effect is applied: a 404 before settlement never ends a run",
         "Ended chats: the 20 most recent (proposed value) every 60 s; a new message sets t3_outside_activity_at",
-        "Not Ready ⇒ no polls and no ends"
+        "Not Ready ⇒ no polls and no ends",
+        "Setting t3_outside_activity_at appends an agent_run.terminal_activity status event in the same transaction, payload {type: 'outside_activity', at, run: run_holding_in(…)} (run_holding_in, queries.rs:127, does not filter ended runs), then wake_committed() — the existing run-activity event (output_activity/service.rs:131-163)"
       ],
       "nonResponsibilities": [
         "Never propagates an error to RecoveryRuntimes::start or to Studio startup"
@@ -3459,7 +3556,9 @@
       "tests": [
         "Status flips to Ready ⇒ recovery then reconcile run once",
         "Unsettled launch with 404 ⇒ nothing ended",
-        "Ended chat with a new message ⇒ outside activity set"
+        "Ended chat with a new message ⇒ outside activity set",
+        "Ended chat with a new message ⇒ one agent_run.terminal_activity event committed with the mark",
+        "Sidecar stops while an approval is pending ⇒ the run stays awaiting_input while the host is Unreachable and nothing ends; after restart the cancelled request maps to turn_complete"
       ],
       "trace": [
         "D-8",
@@ -3468,7 +3567,9 @@
         "review 4",
         "review 25",
         "review 30",
-        "review 51"
+        "review 51",
+        "rev3 9",
+        "rev3 17"
       ]
     },
     {
@@ -3478,12 +3579,12 @@
       "layer": "execution · chat-host",
       "purpose": "Records the end of a chat run by the two allowed causes and replays cleanup from the journal.",
       "symbols": [
-        "end_by_ticketry(run, origin)",
+        "replay_pending_cleanups(journal)",
         "end_by_host(run, ThreadStanding)",
         "CleanupJournal steps"
       ],
       "responsibilities": [
-        "Ticketry end comes from update-agent-run's transaction (fact plus journal row); this module replays pending cleanups on each Ready transition: run.interrupt, confirm idle, mark done",
+        "Ticketry end comes from update-agent-run's transaction (fact plus journal row); this module replays pending cleanups when ch-recovery drains them (each Ready transition and each periodic tick): run.interrupt, confirm idle, mark done",
         "Host archive ⇒ Terminated, host delete or 404 after settlement ⇒ Lost, both with EndOfLifeOrigin::HostThreadClosed"
       ],
       "nonResponsibilities": [
@@ -3503,7 +3604,9 @@
       "trace": [
         "D-9",
         "AC-10",
-        "review 34"
+        "review 34",
+        "rev3 10",
+        "rev3 13"
       ]
     },
     {
@@ -3513,19 +3616,21 @@
       "layer": "execution · terminal",
       "purpose": "InstantRunTicket gains the facts chat surfaces need, so ended chats need no RunRecord.",
       "symbols": [
-        "InstantRunTicket { agent_run_id, title, user_title, started_at, host, t3_thread_id: Option, ended_at: Option, outside_activity_at: Option }",
-        "mod end"
+        "InstantRunTicket { agent_run_id, title, user_title, started_at, host, t3_thread_id: Option, ended_at: Option, end_kind: Option, outside_activity_at: Option }",
+        "mod end",
+        "mod outside_activity"
       ],
       "responsibilities": [
-        "host, t3ThreadId, endedAt and outsideActivityAt in the authored output type",
+        "host, t3ThreadId, endedAt, endKind and outsideActivityAt in the authored output type",
+        "endKind is agent_runs.status when ended_at is set ('exited' | 'lost' | 'terminated' | 'failed', TerminalOutcome::status, lifecycle_types.rs:28-35), else null",
         "t3_environment_id stays private",
-        "Private mod end for the update_agent_run end branch"
+        "Private mod end and mod outside_activity for the update_agent_run branches"
       ],
       "nonResponsibilities": [
         "No terminal session data added"
       ],
       "implementation": [
-        "Four fields on the struct in mod.rs:21-26"
+        "Five fields on the struct in mod.rs:21-26"
       ],
       "verification": [
         "SDL snapshot"
@@ -3539,7 +3644,9 @@
         "AC-12",
         "review 10",
         "review 21",
-        "review 40"
+        "review 40",
+        "rev3 9",
+        "rev3 15"
       ]
     },
     {
@@ -3554,7 +3661,7 @@
       "responsibilities": [
         "Live: EndedAt IS NULL, created_at desc, limit INSTANT_RUN_TICKET_LIMIT (100) as today (query.rs:19-51)",
         "Ended: host = 't3_thread' AND EndedAt IS NOT NULL, ended_at desc, limit ENDED_CHAT_TICKET_LIMIT (20, proposed value)",
-        "Concatenate live then ended; map the four new fields"
+        "Concatenate live then ended; map the five new fields; end_kind reads agent_runs.status for ended rows"
       ],
       "nonResponsibilities": [
         "Ended terminal Conversations are not listed (unchanged)"
@@ -3568,12 +3675,14 @@
       "dependencies": "S5.",
       "tests": [
         "100 live plus 30 ended chats ⇒ 100 live then 20 ended",
-        "Ended terminal run not listed"
+        "Ended terminal run not listed",
+        "Ended chat ended by Ticketry ⇒ endKind 'terminated'; host-deleted thread ⇒ 'lost'; live row ⇒ null"
       ],
       "trace": [
         "D-10",
         "AC-12",
-        "review 47"
+        "review 47",
+        "rev3 15"
       ]
     },
     {
@@ -3587,7 +3696,7 @@
         "registry assertion (:38-60)"
       ],
       "responsibilities": [
-        "reason: project one safe title and the chat facts (host, thread id, ended and outside-activity times) for live Instant Agent Runs and the most recent ended chat runs",
+        "reason: project one safe title and the chat facts (host, thread id, end kind, ended and outside-activity times) for live Instant Agent Runs and the most recent ended chat runs",
         "bounded_test: instant_run_ticket_graphql::instant_ticket_projection_bounds_live_and_ended_separately"
       ],
       "nonResponsibilities": [
@@ -3620,7 +3729,7 @@
       ],
       "responsibilities": [
         "New test: 100 live plus 30 ended chats return 100 live then 20 ended",
-        "Projection test asserts host, t3ThreadId, endedAt and outsideActivityAt; t3_environment_id absent"
+        "Projection test asserts host, t3ThreadId, endedAt, endKind and outsideActivityAt; t3_environment_id absent"
       ],
       "nonResponsibilities": [
         "Existing parity and safety tests keep their names"
@@ -3637,7 +3746,8 @@
       ],
       "trace": [
         "review 21",
-        "review 47"
+        "review 47",
+        "rev3 15"
       ]
     },
     {
@@ -3831,7 +3941,7 @@
         "useChatHostStatus()"
       ],
       "responsibilities": [
-        "Written by the desktop status event (and the dev adapter's hosted flag); read by the composer, Settings and chat tabs"
+        "Written by the desktop status event; in the browser the status is always Off (browserAgentChat.ts chatHostStatusOff) with no adapter polling; read by the composer, Settings and chat tabs"
       ],
       "nonResponsibilities": [
         "No reactive var and no second store; never persisted"
@@ -3849,7 +3959,8 @@
       "trace": [
         "D-7",
         "D-18",
-        "review 20"
+        "review 20",
+        "rev3 14"
       ]
     },
     {
@@ -4011,7 +4122,7 @@
       "path": "studio/src/features/agent-chat/chatEndpoint.ts",
       "action": "modify",
       "layer": "frontend · agent-chat",
-      "purpose": "The thread id comes from the InstantRunTicket row; the dev threads map stays as the DevFile-mode fallback only.",
+      "purpose": "The thread id comes from the InstantRunTicket row; the dev threads map answers only for DevFile-mode rows.",
       "symbols": [
         "threadForRun(run) (:57-65), now row first",
         "chatThreadUrl(endpoint, threadId)"
@@ -4039,7 +4150,8 @@
         "review 10",
         "review 14",
         "review 46",
-        "review 46"
+        "review 46",
+        "rev3 3"
       ]
     },
     {
@@ -4085,7 +4197,8 @@
       ],
       "responsibilities": [
         "Each tab: { runId, label (userTitle ?? title), lifecycle from useRunState, ended, outsideActivity }",
-        "Shown whenever chatAvailable()"
+        "Shown whenever chatAvailable()",
+        "An ended tab carries endKind from the ticket row for its badge"
       ],
       "nonResponsibilities": [
         "Terminal tabs unaffected"
@@ -4102,7 +4215,8 @@
       ],
       "trace": [
         "review 3",
-        "review 45"
+        "review 45",
+        "rev3 15"
       ]
     },
     {
@@ -4110,13 +4224,14 @@
       "path": "studio/src/features/agent-chat/ChatTabBody.tsx",
       "action": "modify",
       "layer": "frontend · agent-chat",
-      "purpose": "Draws the Phase 2 states: Host unreachable, Host failed, Version mismatch, Run ended, Active outside Ticketry.",
+      "purpose": "Draws the Phase 2 states: Host Off, Host unreachable, Host failed, Version mismatch, Run ended, Active outside Ticketry.",
       "symbols": [
         "ChatTabBody"
       ],
       "responsibilities": [
-        "Host axis Unreachable ⇒ message with Retry (restartChatHost); Failed ⇒ reason and Retry; VersionMismatch ⇒ X vs Y, no Retry",
-        "Ended run ⇒ the chat stays live and readable; badge shows the end",
+        "Host axis Off ⇒ 'Chat host is not running' with what to set (TICKETRY_T3_EXECUTABLE), no Retry; in the browser 'Hosted chats open in the desktop app'",
+        "Unreachable ⇒ message with Retry (restartChatHost); Failed ⇒ reason and Retry; VersionMismatch ⇒ X vs Y, no Retry",
+        "Ended run ⇒ the chat stays live and readable; the badge shows endKind",
         "outsideActivityAt set on an ended run ⇒ 'Active outside Ticketry' beside the ended badge"
       ],
       "nonResponsibilities": [
@@ -4137,7 +4252,8 @@
         "D-10",
         "AC-9",
         "AC-11",
-        "AC-12"
+        "AC-12",
+        "rev3 16"
       ]
     },
     {
@@ -4147,10 +4263,11 @@
       "layer": "frontend · agent-chat",
       "purpose": "The state vocabulary adds the host-driven states.",
       "symbols": [
-        "ChatTabState += host-failed, version-mismatch, run-ended, active-outside"
+        "ChatTabState += host-off, host-failed, version-mismatch, run-ended, active-outside"
       ],
       "responsibilities": [
-        "Precedence: Version mismatch > Host failed > Host unreachable > Phase 1 route states; Run ended and Active outside overlay the live view"
+        "Precedence for hosted (t3_thread) rows: Version mismatch > Host failed > Host Off > Host unreachable > Phase 1 route states; Run ended and Active outside overlay the live view",
+        "DevFile-map rows keep the Phase 1 states, including the browser link"
       ],
       "nonResponsibilities": [
         "Rust ChatTabState values unchanged"
@@ -4166,7 +4283,8 @@
         "bun run --cwd studio test chatTabStates"
       ],
       "trace": [
-        "D-10"
+        "D-10",
+        "rev3 16"
       ]
     },
     {
@@ -4179,7 +4297,8 @@
         "ChatWorkspaceTab (:15-30)"
       ],
       "responsibilities": [
-        "useRunState(runId) and LifecycleBadge as ConversationRows.tsx:45-49 does"
+        "useRunState(runId) and LifecycleBadge as ConversationRows.tsx:45-49 does",
+        "Ended run: the badge reads endKind (Terminated, Lost, Exited or Failed) from the ticket row, since an ended run has no RunRecord"
       ],
       "nonResponsibilities": [
         "Close behaviour unchanged"
@@ -4196,7 +4315,8 @@
       ],
       "trace": [
         "D-10",
-        "AC-8"
+        "AC-8",
+        "rev3 15"
       ]
     },
     {
@@ -4210,7 +4330,8 @@
       ],
       "responsibilities": [
         "No sessionId parameter",
-        "Calls useClientStore's selectChatRun(task, runId) (activeChatRunByTask) and sets the workspace's active tab kind to chat; stores nothing else"
+        "Calls useClientStore's selectChatRun(task, runId) (activeChatRunByTask) and sets the workspace's active tab kind to chat; stores nothing else",
+        "When the selected run's ticket row has outsideActivityAt, call acknowledgeChatOutsideActivity(runId) once; the transport then refreshes the list"
       ],
       "nonResponsibilities": [
         "Terminal selection unchanged"
@@ -4223,11 +4344,13 @@
       ],
       "dependencies": "S5.",
       "tests": [
-        "bun run --cwd studio test selectChatTab"
+        "bun run --cwd studio test selectChatTab",
+        "Opening a chat with outsideActivityAt sends AcknowledgeOutsideActivity once; without it sends nothing"
       ],
       "trace": [
         "D-18",
-        "review 42"
+        "review 42",
+        "rev3 9"
       ]
     },
     {
@@ -4336,22 +4459,23 @@
       "path": "studio/src/features/agents/terminal/internal/mutationTransport.ts",
       "action": "modify",
       "layer": "frontend · agents",
-      "purpose": "Creates Conversations through agent_run_create and ends chat runs through update_agent_run{end}.",
+      "purpose": "Creates chat Conversations through agent_run_create, keeps terminal Conversations on terminal_session_create, ends chat runs through update_agent_run{end} and clears outside activity through update_agent_run{acknowledgeOutsideActivity}.",
       "symbols": [
-        "createDefaultInstantConversation (:132-170)",
-        "DefaultInstantConversationLaunchInput.host",
-        "endChatConversation(runId)"
+        "createDefaultInstantConversation (:132-170, unchanged: terminal_session_create)",
+        "createChatConversation(input)",
+        "endChatConversation(runId)",
+        "acknowledgeChatOutsideActivity(runId)"
       ],
       "responsibilities": [
-        "host omitted for Default, like provider (:142-143)",
-        "Returns {agent_run_id, agent, host}",
-        "Errors through graphQlMutationError, including chat_host_unavailable"
+        "createChatConversation sends CreateAgentRun with no host variable (the operation is chat-only) and returns {agent_run_id, agent} from the AgentRuns model",
+        "Errors through graphQlMutationError, including chat_host_unavailable",
+        "endChatConversation and acknowledgeChatOutsideActivity await refreshTerminalHoldings() after the write, as the existing writes do (mutationTransport.ts:104)"
       ],
       "nonResponsibilities": [
-        "terminal_session_create remains the tmux create used by tickets"
+        "Does not choose the host: instantConversationLaunch.ts resolves it and calls createDefaultInstantConversation (terminal) or createChatConversation (chat)"
       ],
       "implementation": [
-        "New CreateAgentRun operation in features/agents/terminal/operations/agentRunCreate.graphql; keep writeWorkTracker + retryTransport"
+        "New operations agentRunCreate.graphql and acknowledgeOutsideActivity.graphql in features/agents/terminal/operations; keep writeWorkTracker + retryTransport"
       ],
       "verification": [
         "Transport tests with mocked execute"
@@ -4364,7 +4488,9 @@
         "D-4",
         "D-10",
         "AC-5",
-        "AC-13"
+        "AC-13",
+        "rev3 4",
+        "rev3 9"
       ]
     },
     {
@@ -4377,11 +4503,11 @@
         "mutation CreateAgentRun"
       ],
       "responsibilities": [
-        "Selects RunHoldingFields",
-        "Selects the AgentRuns fields the holdings need; no host variable (the operation is chat-only)"
+        "Selects the AgentRuns model fields the caller reads: id, agent, host, status",
+        "No host variable (the operation is chat-only)"
       ],
       "nonResponsibilities": [
-        "No other fields"
+        "No other fields; no run-model fragment from the status stream"
       ],
       "implementation": [
         "Author per CLAUDE.md 'caller-specific operations'"
@@ -4396,7 +4522,38 @@
       "trace": [
         "D-4",
         "review 12",
-        "review 19"
+        "review 19",
+        "rev3 4"
+      ]
+    },
+    {
+      "id": "fe-acknowledge-op",
+      "path": "studio/src/features/agents/terminal/operations/acknowledgeOutsideActivity.graphql",
+      "action": "create",
+      "layer": "frontend · operations",
+      "purpose": "Caller-specific operation that clears the outside-activity mark.",
+      "symbols": [
+        "mutation AcknowledgeOutsideActivity($agentRunId: String!)"
+      ],
+      "responsibilities": [
+        "update_agent_run(id: $agentRunId, input: {acknowledgeOutsideActivity: true}) selecting id"
+      ],
+      "nonResponsibilities": [
+        "No other fields"
+      ],
+      "implementation": [
+        "Same shape as updateInstantConversationTitle.graphql"
+      ],
+      "verification": [
+        "codegen and graphql:drift"
+      ],
+      "dependencies": "S6.",
+      "tests": [
+        "bun run --cwd studio graphql:drift"
+      ],
+      "trace": [
+        "D-10",
+        "rev3 9"
       ]
     },
     {
@@ -4436,13 +4593,12 @@
       "path": "studio/src/features/agents/terminal/operations/instantRunTickets.graphql",
       "action": "modify",
       "layer": "frontend · agents",
-      "purpose": "Selects host, t3ThreadId, endedAt and outsideActivityAt on InstantRunTicket.",
+      "purpose": "Selects host, t3ThreadId, endedAt, endKind and outsideActivityAt on InstantRunTicket.",
       "symbols": [
         "InstantRunTickets query"
       ],
       "responsibilities": [
-        "Four selections",
-        "Select host, t3ThreadId, endedAt and outsideActivityAt"
+        "Five selections: host, t3ThreadId, endedAt, endKind, outsideActivityAt"
       ],
       "nonResponsibilities": [
         "No new query"
@@ -4459,7 +4615,8 @@
       ],
       "trace": [
         "D-10",
-        "review 21"
+        "review 21",
+        "rev3 15"
       ]
     },
     {
@@ -4472,7 +4629,7 @@
         "useInstantRunTickets"
       ],
       "responsibilities": [
-        "Map host, t3ThreadId, endedAt, outsideActivityAt (today it maps only agentRunId, title, startedAt: :6-37)"
+        "Map host, t3ThreadId, endedAt, endKind, outsideActivityAt (today it maps only agentRunId, title, startedAt: :6-37)"
       ],
       "nonResponsibilities": [
         "No filtering; consumers decide"
@@ -4481,14 +4638,47 @@
         "Extend the row type and the map"
       ],
       "verification": [
-        "Hook returns the four fields"
+        "Hook returns the five fields"
       ],
       "dependencies": "Needs irt-mod and regenerated types.",
       "tests": [
         "bun run --cwd studio test instantRunTickets"
       ],
       "trace": [
-        "review 21"
+        "review 21",
+        "rev3 15"
+      ]
+    },
+    {
+      "id": "fe-run-status-holding",
+      "path": "studio/src/features/agents/status/stream/runStatusHolding.ts",
+      "action": "modify",
+      "layer": "frontend · status",
+      "purpose": "An activity fact for a chat run refreshes the Conversations list, so the watcher's outside-activity mark appears without a reload.",
+      "symbols": [
+        "applyRunStatusFact (:14-33)"
+      ],
+      "responsibilities": [
+        "On an agent_run_activity fact whose run.host is t3_thread, call refreshTerminalHoldings() (refresh.ts:26), which refetches the mounted InstantRunTickets queries (refresh.ts:39-44)",
+        "For such a fact, a run missing from the cache returns 'applied' after the refresh instead of 'unknown_run': the ticket list is the authority for ended chats, so the mark does not trigger a resync (statusStreamFeed.ts:197-201)"
+      ],
+      "nonResponsibilities": [
+        "Terminal activity facts unchanged: they never refetch the list and keep the unknown_run resync"
+      ],
+      "implementation": [
+        "A few lines; import refreshTerminalHoldings from ./terminalInvalidation, which re-exports it (terminalInvalidation.ts:4)"
+      ],
+      "verification": [
+        "Unit test with a chat activity fact and a terminal one"
+      ],
+      "dependencies": "S6.",
+      "tests": [
+        "bun run --cwd studio test runStatusHolding",
+        "Chat activity fact for an uncached ended run ⇒ list refetched, result 'applied', no resync"
+      ],
+      "trace": [
+        "D-10",
+        "rev3 9"
       ]
     },
     {
@@ -4925,34 +5115,38 @@
       "path": "studio/src-tauri/crates/config/ticketry-settings/src/instant_launch.rs",
       "action": "modify",
       "layer": "config · settings",
-      "purpose": "InstantLaunchSettings carries default_host through new(), load(), save() and read, exactly as auto_close does.",
+      "purpose": "InstantLaunchSettings carries default_host as a plain String through new(), load(), save() and read, exactly as auto_close does. ticketry-settings is config tier and cannot name RunHostKind (worktracking tier).",
       "symbols": [
-        "InstantLaunchSettings::default_host",
-        "#[serde(default)]"
+        "InstantLaunchSettings::default_host: String",
+        "DEFAULT_HOST_VALUES = [\"terminal\", \"t3_thread\"] (private const)",
+        "fn default_host() -> String (serde default)"
       ],
       "responsibilities": [
-        "default_host: RunHostKind with #[serde(default)] (Terminal)",
-        "new() and load() set it; save() writes it; the read model returns it"
+        "default_host: String with #[serde(default = \"default_host\")] returning \"terminal\"",
+        "new() returns None for any value outside \"terminal\" | \"t3_thread\", exactly as it refuses an over-long initial_prompt; load() and the mutation go through new()",
+        "save() writes it; the read model returns it inside the JSON value"
       ],
       "nonResponsibilities": [
         "Not in global_launch_default (its strict allowlist would erase the provider default, global_launch_default.rs:55-59)"
       ],
       "implementation": [
-        "Follow every auto_close touch point in instant_launch.rs"
+        "Follow every auto_close touch point in instant_launch.rs; the allowlist is a string comparison, no ticketry-runs dependency"
       ],
       "verification": [
-        "Old-row JSON parses; new row round-trips"
+        "Old-row JSON parses with \"terminal\"; new row round-trips; \"chat\" is refused"
       ],
       "dependencies": "S6.",
       "tests": [
-        "Row written before Phase 2 reads Terminal",
-        "Round trip of t3_thread"
+        "Row written before Phase 2 reads \"terminal\"",
+        "Round trip of \"t3_thread\"",
+        "new() with \"chat\" ⇒ None"
       ],
       "trace": [
         "D-5",
         "AC-13",
         "review 6",
-        "review 13"
+        "review 13",
+        "rev3 2"
       ]
     },
     {
@@ -4992,12 +5186,12 @@
       "path": "studio/src/features/settings/operations/instantLaunch.graphql",
       "action": "modify",
       "layer": "frontend · settings",
-      "purpose": "The settings mutation document passes one more variable, $defaultHost, and selects default_host back.",
+      "purpose": "The settings mutation document passes one more variable, $defaultHost. The selection is unchanged: KeybindingSetting's value is the JSON row that already carries default_host.",
       "symbols": [
         "query and mutation (:1-23)"
       ],
       "responsibilities": [
-        "One field and one variable"
+        "One variable and one argument; selections unchanged"
       ],
       "nonResponsibilities": [
         "No other change"
@@ -5014,7 +5208,8 @@
       ],
       "trace": [
         "review 6",
-        "review 13"
+        "review 13",
+        "rev3 11"
       ]
     },
     {
@@ -5059,7 +5254,7 @@
         "Default host control"
       ],
       "responsibilities": [
-        "Segmented choice Terminal | Chat; Chat disabled with reason when the host is Off or Failed; saving follows autoClose's pass-through (:47-51)",
+        "Segmented choice Terminal | Chat, both always selectable; saving follows autoClose's pass-through (:47-51)",
         "Loading: control disabled with 'Loading…'; load error: message with Retry",
         "Chat unavailable: Chat stays selectable with a note that a terminal will be offered when a chat cannot start"
       ],
@@ -5080,7 +5275,8 @@
         "D-5",
         "D-10",
         "AC-13",
-        "review 50"
+        "review 50",
+        "rev3 5"
       ]
     },
     {
@@ -5093,11 +5289,11 @@
         "host select beside provider select (:93-107)"
       ],
       "responsibilities": [
-        "Options: Default (shows the setting, e.g. 'Default (Chat)'), Terminal, Chat; Chat disabled with reason when the host is not Ready; Cmd+I opens the composer unchanged",
+        "Options: Default (shows the setting, e.g. 'Default (Chat)'), Terminal, Chat. Chat stays selectable whatever the host status; when the host is not Ready a note says 'Chat host is not running' and starting a Chat is refused as the state table says. Cmd+I opens the composer unchanged",
         "Pending: Start disabled with 'Starting…', composer stays open up to 30 s (proposed value), closes only on success, keeps the draft on refusal",
         "Refusal: inline message plus a 'Start in a terminal instead' button that launches the same draft as terminal",
         "Focus: after a successful launch, focus moves to the new tab; on refusal, focus moves to the message; on close, focus returns to the opener",
-        "Host select is a segmented control (Default, Terminal, Chat) operated with arrow keys; a disabled reason is visible text linked with aria-describedby"
+        "Host select is a segmented control (Default, Terminal, Chat) operated with arrow keys; the 'Chat host is not running' note is visible text linked with aria-describedby"
       ],
       "nonResponsibilities": [
         "Prompt and provider behaviour unchanged"
@@ -5117,7 +5313,8 @@
         "AC-13",
         "D-15",
         "AC-13",
-        "review 50"
+        "review 50",
+        "rev3 5"
       ]
     },
     {
@@ -5155,7 +5352,7 @@
       "path": "docs/feature-map/agent-chat.md",
       "action": "modify",
       "layer": "docs · feature map",
-      "purpose": "Feature-map entry agent-chat gains sub-feature agent-chat-hosted-run: Hosted t3_thread runs open a chat tab from the run row; DevFile threads map kept for dev.",
+      "purpose": "Feature-map entry agent-chat gains sub-feature agent-chat-hosted-run and rewrites Prerequisites and the tab behaviour for Phase 2.",
       "symbols": [
         "Entry points",
         "Surfaces",
@@ -5163,9 +5360,11 @@
         "Coverage gaps"
       ],
       "responsibilities": [
+        "Prerequisites rewritten: a desktop build with TICKETRY_AGENT_CHAT=1 (agent-chat-dev feature) on macOS 14 or later, with TICKETRY_T3_EXECUTABLE naming the pinned t3 (the supervised host). TICKETRY_AGENT_CHAT_DEV names the development-only dev file used only when the supervised host is not configured. Browser development: the host status is always Off, hosted chats show Host Off and Chat launches are refused",
+        "Tab behaviour rewritten: the 'presentation-only … never written to the saved tab order or restored' sentence is replaced. A chat tab is saved as workspace target v2 kind 'chat' and restores as chat; chat runs have no terminal session to fall back to",
         "Sub-feature `agent-chat-hosted-run` with Editions: pocock, core",
         "Case tags @case-agent-chat-hosted-run, @case-agent-chat-host-unreachable",
-        "Coverage cells — Success: hosted run opens; Error: host unreachable/Retry; Empty: no hosted runs; Entry points: tab, Conversations row; Persistence: restores after reload; Cancel: n/a (no dialog)"
+        "Coverage cells — Success (desktop only, desk-harness): Chat launch and hosted run opens; Browser: hosted row shows Host Off and a Chat launch is refused with 'Start in a terminal instead'; Error: host unreachable/Retry (desktop only); Empty: no hosted runs; Entry points: tab, Conversations row; Persistence: restores after reload; Cancel: n/a (no dialog)"
       ],
       "nonResponsibilities": [
         "Editions line unchanged unless the feature changes edition"
@@ -5182,7 +5381,8 @@
       ],
       "trace": [
         "AC-14",
-        "review 22"
+        "review 22",
+        "rev3 14"
       ]
     },
     {
@@ -5195,10 +5395,12 @@
         "new cases for the Chat-host behaviour of agent-chat"
       ],
       "responsibilities": [
-        "One test per tag, bodies from e2e/chat-host-support.ts where the suite is over 350 lines"
+        "@case-agent-chat-hosted-run in the browser: a mocked hosted ticket row opens a chat tab in Host Off; a Chat launch is refused and 'Start in a terminal instead' starts a terminal",
+        "@case-agent-chat-host-unreachable: covered by desk-harness (desktop only); the browser case asserts the status is Off, never Unreachable",
+        "Bodies from e2e/chat-host-support.ts where the suite is over 350 lines"
       ],
       "nonResponsibilities": [
-        "Native view is not driven here (desktop harness does that)"
+        "Native view and launch success are not driven here (desktop only, desk-harness)"
       ],
       "implementation": [
         "Add the tagged cases; the drift check pairs them with the entry"
@@ -5212,7 +5414,8 @@
       ],
       "trace": [
         "AC-14",
-        "review 22"
+        "review 22",
+        "rev3 14"
       ]
     },
     {
@@ -5811,7 +6014,9 @@
       "responsibilities": [
         "Add each new export",
         "Also cover ticketry-terminal (agent_run_create registration, launch_material_reconciliation stays private) and ticketry-graphql-schema (ComposedWorktracker::chat_host_slot, TerminalServices.run_hosts)",
-        "ticketry-launch: RunHost, RunHosts, ChatHostSlot, ChatStartRequest, RunHostError; ticketry-runs: install_chat_journal_schema, RunHostKind, RUN_HOST_*; ticketry-chat-host: ChatEndpoint, SupervisedEndpoint"
+        "ticketry-launch: RunHost, RunHosts, ChatHostSlot, ChatStartRequest, RunHostError (default-host conversion is crate-internal)",
+        "ticketry-runs: install_chat_journal_schema, record_chat_cleanup_in, RunHostKind, RUN_HOST_TERMINAL, RUN_HOST_T3_THREAD",
+        "ticketry-chat-host: every ch-lib export — ChatHostSupervisor, ChatHostConfig, ChatHostStatus, ChatHostStatusReason, ChatRunHost, ChatWatcherRuntime, ChatLaunchRecovery, T3_EXECUTABLE_VARIABLE, T3_PORT_VARIABLE, T3_DEFAULT_PORT, T3_PIN, ChatEndpoint, SupervisedEndpoint — plus the Phase 1 exports unchanged"
       ],
       "nonResponsibilities": [
         "No accidental exports"
@@ -5829,7 +6034,8 @@
       "trace": [
         "D-1",
         "AC-14",
-        "review 17"
+        "review 17",
+        "rev3 12"
       ]
     },
     {
@@ -6242,7 +6448,8 @@
         "Constant Off status"
       ],
       "nonResponsibilities": [
-        "Browser development still shows the link state"
+        "Browser development still shows the link state",
+        "No adapter polling: the browser never learns of a supervised host"
       ],
       "implementation": [
         "Add export"
@@ -6255,7 +6462,8 @@
         "bun run --cwd studio test browserAgentChat"
       ],
       "trace": [
-        "D-7"
+        "D-7",
+        "rev3 14"
       ]
     },
     {
@@ -6388,7 +6596,7 @@
         "new cases"
       ],
       "responsibilities": [
-        "one case per new state (Host unreachable, Host failed, Version mismatch, Run ended, Active outside Ticketry)"
+        "one case per new state (Host Off, Host unreachable, Host failed, Version mismatch, Run ended, Active outside Ticketry)"
       ],
       "nonResponsibilities": [
         "No snapshot rewrites"
@@ -6446,7 +6654,7 @@
         "new cases"
       ],
       "responsibilities": [
-        "precedence table: host status over route state, run end over Live"
+        "precedence table: host status over route state (Host Off included), run end over Live; DevFile rows keep Phase 1 states"
       ],
       "nonResponsibilities": [
         "No snapshot rewrites"
@@ -6593,7 +6801,7 @@
   "acceptance": [
     {
       "id": "AC-1",
-      "text": "A fresh install and an upgraded install have identical agent_runs, runs_launch_effects and terminal_launch_material shapes with host defaulting to terminal; the chat-journal step creates t3_thread_commands and t3_cleanup_journal with no migration id, and both chain tests still end at 0069; the regenerated SDL exposes AgentRuns.host read-only and no t3_* field on AgentRuns; InstantRunTicket carries host, t3ThreadId, endedAt and outsideActivityAt; graphql:drift is clean."
+      "text": "A fresh install and an upgraded install have identical agent_runs, runs_launch_effects and terminal_launch_material shapes with host defaulting to terminal; the chat-journal step creates t3_thread_commands and t3_cleanup_journal with no migration id, and both chain tests still end at 0069; the regenerated SDL exposes AgentRuns.host read-only and no t3_* field on AgentRuns (t3_environment_id, t3_thread_id and t3_outside_activity_at are ignored); InstantRunTicket carries host, t3ThreadId, endedAt, endKind and outsideActivityAt, and is where the thread id reaches the frontend; graphql:drift is clean."
     },
     {
       "id": "AC-2",

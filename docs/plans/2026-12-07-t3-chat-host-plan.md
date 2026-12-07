@@ -350,6 +350,11 @@ Facts the later phases must absorb when they are revised:
 - **T3-hosted agents load the user's provider configuration.** `~/.claude`
   allow rules override `approval-required` (Bash ran without approval), and
   plugins, claude.ai connectors and the global `ticketry` entries load.
+  They also write to it: Phase 0's Codex runs added a `trust_level = "trusted"`
+  project entry for each run folder to the real `~/.codex/config.toml`, even
+  with a scratch `T3CODE_HOME` (found and removed after review). Per-run
+  worktrees would add one entry per run; Phase 2 decides whether to prune them
+  at cleanup or isolate `CODEX_HOME`.
 - **A Claude MCP registration failure does not stop the session**; wait for
   the first authenticated handshake before treating a run as authorised.
 - **A″ specifics.** Launch is `thread.create` (with `toolOverrides`, `branch`,
@@ -1052,7 +1057,8 @@ Rules:
   unauthenticated on the local socket and can change a human-only gate. This
   is Q8; closing it is a Phase 3 and Phase 4 entry condition.
 - **T3-hosted agents use the user's provider configuration.** Allow rules
-  bypass `approval-required`; plugins and connectors load.
+  bypass `approval-required`; plugins and connectors load; Codex writes a
+  trust entry per run folder into the user's `~/.codex/config.toml`.
 - **Continuation repeats work.** After a crash, T3's restart-continuation
   re-runs the interrupted work unless `continueThreadsAfterServerUpdate` is
   off (7.1).

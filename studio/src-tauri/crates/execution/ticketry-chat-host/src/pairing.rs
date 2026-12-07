@@ -1,9 +1,10 @@
 //! One-time sign-in tokens for a chat web view.
 //!
-//! In Phase 1 the development file names a command that prints T3's
-//! `auth pairing create --json` output. The credential is single-use and short
-//! lived; it goes straight into `/<env>/<thread>#token=…`, where T3 exchanges it
-//! for a session cookie and removes the fragment.
+//! Both endpoints run a command that prints T3's `auth pairing create --json`
+//! output: the supervised host runs the pinned CLI against its own T3 home, and
+//! the development file names its own command. The credential is single-use and
+//! short lived; it goes straight into `/<env>/<thread>#token=…`, where T3
+//! exchanges it for a session cookie and removes the fragment.
 
 use std::fmt;
 use std::process::Stdio;
@@ -12,7 +13,7 @@ use std::time::Duration;
 use serde::Deserialize;
 use tokio::process::Command;
 
-use crate::DevEndpoint;
+use crate::chat_endpoint::ChatEndpoint;
 
 const PAIRING_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -70,14 +71,19 @@ struct PairingOutput {
     credential: String,
 }
 
-/// Runs the development pairing command (argv, no shell) and reads its credential.
-pub async fn mint_pairing_token(endpoint: &DevEndpoint) -> Result<PairingToken, PairingError> {
-    let (program, arguments) = endpoint
-        .pairing_command()
-        .split_first()
-        .ok_or(PairingError::CouldNotStart)?;
-    let child = Command::new(program)
-        .args(arguments)
+/// Mints a one-time sign-in token from `endpoint`.
+pub async fn mint_pairing_token<E: ChatEndpoint + ?Sized>(
+    endpoint: &E,
+) -> Result<PairingToken, PairingError> {
+    endpoint.mint_pairing_token().await
+}
+
+/// Runs a pairing command and reads its credential. Stderr is discarded and
+/// stdout is never formatted.
+pub(crate) async fn run_pairing_command(
+    mut command: Command,
+) -> Result<PairingToken, PairingError> {
+    let child = command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -99,6 +105,14 @@ pub async fn mint_pairing_token(endpoint: &DevEndpoint) -> Result<PairingToken, 
         return Err(PairingError::Unreadable);
     }
     Ok(PairingToken(parsed.credential))
+}
+
+/// The development file's argv command, run without a shell.
+pub(crate) fn argv_command(argv: &[String]) -> Result<Command, PairingError> {
+    let (program, arguments) = argv.split_first().ok_or(PairingError::CouldNotStart)?;
+    let mut command = Command::new(program);
+    command.args(arguments);
+    Ok(command)
 }
 
 #[cfg(test)]

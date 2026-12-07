@@ -8,6 +8,7 @@
 //! Ticketry's own 127.0.0.1 pages. It is created hidden: only the route guard
 //! shows it.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use tauri::webview::NewWindowResponse;
@@ -16,7 +17,7 @@ use tauri::{
     WebviewUrl,
 };
 use tauri_plugin_opener::OpenerExt;
-use ticketry_chat_host::{DevEndpoint, PairingToken};
+use ticketry_chat_host::{ChatEndpoint, PairingToken};
 
 use crate::desktop::lifecycle::MAIN_WINDOW_LABEL;
 
@@ -38,7 +39,7 @@ pub(crate) fn route_lock_script(environment_id: &str) -> String {
 
 /// The thread's page; with a token, the one-time sign-in fragment T3 reads on `/pair`.
 pub(crate) fn thread_url(
-    endpoint: &DevEndpoint,
+    endpoint: &dyn ChatEndpoint,
     thread_id: &str,
     token: Option<&PairingToken>,
 ) -> Result<Url, String> {
@@ -53,18 +54,19 @@ pub(crate) fn thread_url(
 pub(crate) async fn build_chat_view<R: Runtime>(
     app: &AppHandle<R>,
     label: &str,
-    endpoint: &DevEndpoint,
+    endpoint: Arc<dyn ChatEndpoint>,
     thread_id: &str,
 ) -> Result<Webview<R>, String> {
     let window = app
         .get_window(MAIN_WINDOW_LABEL)
         .ok_or_else(|| "the main window is not open".to_owned())?;
-    let url = thread_url(endpoint, thread_id, None)?;
-    let navigation = endpoint.clone();
+    let url = thread_url(endpoint.as_ref(), thread_id, None)?;
+    let environment_id = endpoint.environment_id().to_owned();
+    let navigation = endpoint;
     let opener = app.clone();
     let builder = WebviewBuilder::new(label, WebviewUrl::External(url))
         .initialization_script(CHROME_SCRIPT)
-        .initialization_script(route_lock_script(endpoint.environment_id()))
+        .initialization_script(route_lock_script(&environment_id))
         .on_navigation(move |url| {
             url.as_str() == "about:blank" || navigation.is_on_origin(url.as_str())
         })

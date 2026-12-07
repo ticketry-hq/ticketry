@@ -2,6 +2,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
 use super::*;
+use crate::DevEndpoint;
 
 fn endpoint_with(dir: &Path, script: &str) -> DevEndpoint {
     let program = dir.join("mint.sh");

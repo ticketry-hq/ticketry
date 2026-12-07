@@ -7213,11 +7213,16 @@ dependencies = [
 name = "ticketry-chat-host"
 version = "0.0.0"
 dependencies = [
+ "async-trait",
+ "axum",
+ "futures-util",
+ "libc",
  "reqwest",
  "serde",
  "serde_json",
  "tempfile",
  "tokio",
+ "tokio-tungstenite",
 ]
 
 [[package]]

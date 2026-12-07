@@ -69,6 +69,12 @@ ticketry-agent-execution|register_run_now_graphql|fn|
 ticketry-agent-execution|register_sprint_execution_graphql|fn|
 ticketry-agent-execution|relevant_armed_roots|fn|
 ticketry-agent-execution|scheduling_facts|fn|
+ticketry-chat-host|ChatEndpoint|trait|
+ticketry-chat-host|ChatHostConfig|struct|
+ticketry-chat-host|ChatHostConfigError|enum|
+ticketry-chat-host|ChatHostStatus|enum|
+ticketry-chat-host|ChatHostStatusReason|enum|
+ticketry-chat-host|ChatHostSupervisor|struct|
 ticketry-chat-host|DEV_ENDPOINT_VARIABLE|const|
 ticketry-chat-host|DevEndpoint|struct|
 ticketry-chat-host|DevEndpointError|enum|
@@ -77,6 +83,12 @@ ticketry-chat-host|PairingToken|struct|
 ticketry-chat-host|PublicChatEndpoint|struct|
 ticketry-chat-host|RouteReport|struct|
 ticketry-chat-host|RouteVerdict|enum|
+ticketry-chat-host|SupervisedEndpoint|struct|
+ticketry-chat-host|T3Pin|struct|
+ticketry-chat-host|T3_DEFAULT_PORT|const|
+ticketry-chat-host|T3_EXECUTABLE_VARIABLE|const|
+ticketry-chat-host|T3_PIN|const|
+ticketry-chat-host|T3_PORT_VARIABLE|const|
 ticketry-chat-host|ThreadStanding|enum|
 ticketry-chat-host|fetch_thread_standing|fn|
 ticketry-chat-host|mint_pairing_token|fn|

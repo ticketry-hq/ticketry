@@ -1,4 +1,5 @@
-//! The development file that stands in for a supervised sidecar in Phase 1.
+//! The development file that stands in for a supervised sidecar: used only when
+//! no supervised host is configured (`TICKETRY_T3_EXECUTABLE` unset).
 //!
 //! `TICKETRY_AGENT_CHAT_DEV` names a JSON file:
 //!
@@ -201,10 +202,7 @@ impl DevEndpoint {
 
     /// True when `url` is on this sidecar's origin.
     pub fn is_on_origin(&self, url: &str) -> bool {
-        url == self.origin
-            || url.strip_prefix(&self.origin).is_some_and(|rest| {
-                rest.starts_with('/') || rest.starts_with('?') || rest.starts_with('#')
-            })
+        crate::chat_endpoint::url_on_origin(&self.origin, url)
     }
 
     pub fn public_view(&self) -> PublicChatEndpoint {

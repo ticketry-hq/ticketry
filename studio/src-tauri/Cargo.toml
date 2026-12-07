@@ -166,6 +166,7 @@ ticketry-tool-discovery = { path = "crates/execution/ticketry-tool-discovery" }
 ticketry-work-management = { path = "crates/worktracking/ticketry-work-management" }
 ticketry-workspace-runtime = { path = "crates/execution/ticketry-workspace-runtime" }
 tokio = { version = "=1.53.1", features = ["macros", "net", "rt-multi-thread", "sync", "time"] }
+tokio-tungstenite = { version = "=0.29.0", default-features = false, features = ["connect", "handshake"] }
 tokio-util = "=0.7.18"
 uuid = { version = "1.24", features = ["v4", "v5"] }
 

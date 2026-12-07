@@ -5,6 +5,8 @@
 //! directory, starts process-local tasks, and publishes
 //! service health plus user notices to the frontend.
 
+#[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
+pub(crate) mod chat_host_runtime;
 pub(crate) mod commands;
 pub(crate) mod crash_reports;
 pub(crate) mod data_directory;

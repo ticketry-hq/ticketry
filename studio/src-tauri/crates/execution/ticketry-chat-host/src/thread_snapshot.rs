@@ -9,11 +9,10 @@ use std::time::Duration;
 
 use serde::Deserialize;
 
-use crate::DevEndpoint;
+use crate::chat_endpoint::ChatEndpoint;
+use crate::pin::{PROTOCOL_HEADER, T3_PIN};
 
 const SNAPSHOT_TIMEOUT: Duration = Duration::from_secs(3);
-const PROTOCOL_HEADER: &str = "x-t3-orchestration-protocol";
-const PROTOCOL_VERSION: &str = "2";
 
 /// What the host says about one thread.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,22 +50,28 @@ struct NotFound {
     reason: String,
 }
 
-/// Reads one thread's standing. The bearer is read from its file on each call.
-pub async fn fetch_thread_standing(endpoint: &DevEndpoint, thread_id: &str) -> ThreadStanding {
-    let Ok(token) = std::fs::read_to_string(endpoint.bearer_token_file()) else {
-        return ThreadStanding::Unreachable;
-    };
+/// Reads one thread's standing from `endpoint`.
+pub async fn fetch_thread_standing<E: ChatEndpoint + ?Sized>(
+    endpoint: &E,
+    thread_id: &str,
+) -> ThreadStanding {
+    endpoint.thread_standing(thread_id).await
+}
+
+/// One snapshot read with `bearer`.
+pub(crate) async fn standing_with_bearer(
+    origin: &str,
+    bearer: &str,
+    thread_id: &str,
+) -> ThreadStanding {
     let Ok(client) = reqwest::Client::builder().timeout(SNAPSHOT_TIMEOUT).build() else {
         return ThreadStanding::Unreachable;
     };
-    let url = format!(
-        "{}/api/orchestration/threads/{thread_id}",
-        endpoint.origin()
-    );
+    let url = format!("{origin}/api/orchestration/threads/{thread_id}");
     let Ok(response) = client
         .get(url)
-        .bearer_auth(token.trim())
-        .header(PROTOCOL_HEADER, PROTOCOL_VERSION)
+        .bearer_auth(bearer)
+        .header(PROTOCOL_HEADER, T3_PIN.protocol_text())
         .send()
         .await
     else {

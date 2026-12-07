@@ -1,4 +1,5 @@
 use super::*;
+use crate::DevEndpoint;
 
 fn snapshot(archived: &str, deleted: &str) -> Vec<u8> {
     format!(

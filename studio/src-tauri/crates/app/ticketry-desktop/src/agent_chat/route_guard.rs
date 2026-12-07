@@ -149,7 +149,7 @@ async fn tick<R: Runtime>(app: &AppHandle<R>) {
     match step {
         GuardStep::Show | GuardStep::Hide => {}
         GuardStep::Return => {
-            if let Ok(url) = thread_url(&endpoint, &target.thread_id, None) {
+            if let Ok(url) = thread_url(endpoint.as_ref(), &target.thread_id, None) {
                 let _ = webview.navigate(url);
             }
         }
@@ -158,8 +158,9 @@ async fn tick<R: Runtime>(app: &AppHandle<R>) {
             tauri::async_runtime::spawn(async move {
                 // A failed mint leaves the page on /pair; the next sample after
                 // the wait tries again, then reports Sign-in failed.
-                if let Ok(token) = mint_pairing_token(&endpoint).await {
-                    if let Ok(url) = thread_url(&endpoint, &target.thread_id, Some(&token)) {
+                if let Ok(token) = mint_pairing_token(endpoint.as_ref()).await {
+                    if let Ok(url) = thread_url(endpoint.as_ref(), &target.thread_id, Some(&token))
+                    {
                         let _ = webview.navigate(url);
                     }
                 }
@@ -168,7 +169,7 @@ async fn tick<R: Runtime>(app: &AppHandle<R>) {
         GuardStep::CheckStanding => {
             let app = app.clone();
             tauri::async_runtime::spawn(async move {
-                let standing = fetch_thread_standing(&endpoint, &target.thread_id).await;
+                let standing = fetch_thread_standing(endpoint.as_ref(), &target.thread_id).await;
                 let state = app.state::<AgentChatState>();
                 let settled = state.views().settle_from_standing(&target.label, standing);
                 if let Some(settled) = settled {

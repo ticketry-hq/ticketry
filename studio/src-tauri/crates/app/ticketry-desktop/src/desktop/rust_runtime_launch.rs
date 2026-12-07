@@ -88,6 +88,26 @@ pub fn launch_rust_runtime(
         }
     };
     startup_trace.record("mcp-listener-started");
+    // The chat host starts after MCP and never gates startup. Later slices run
+    // their recovery on the supervisor's Ready transitions, not once here.
+    #[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
+    {
+        let guard = ownership
+            .guard
+            .lock()
+            .expect("data-directory lock poisoned");
+        if let Some(guard) = guard.as_ref() {
+            if crate::desktop::chat_host_runtime::start_chat_host(
+                application,
+                guard,
+                &data_directory,
+            )
+            .is_some()
+            {
+                startup_trace.record("chat-host-started");
+            }
+        }
+    }
     // A configured bridge can only complete its heartbeat once the listener's
     // startup attempt has finished. Registration and probes stay detached.
     start_global_mcp_registration(

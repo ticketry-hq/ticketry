@@ -38,8 +38,8 @@ pub(crate) async fn select<R: Runtime>(
         .ok_or_else(|| "agent chat is not configured for this launch".to_owned())?;
     let thread_id = endpoint
         .thread_for_run(run_id)
-        .ok_or_else(|| "this run has no chat thread".to_owned())?
-        .to_owned();
+        .await
+        .ok_or_else(|| "this run has no chat thread".to_owned())?;
     let outcome = {
         let mut views = state.views();
         let Some(outcome) = views.select(run_id, &thread_id, selection) else {
@@ -56,7 +56,7 @@ pub(crate) async fn select<R: Runtime>(
         close_view(app, &state, label);
     }
     if let Some(label) = &outcome.create {
-        match build_chat_view(app, label, &endpoint, &thread_id).await {
+        match build_chat_view(app, label, endpoint.clone(), &thread_id).await {
             // Closed or evicted while it was being built: nothing owns it now.
             Ok(view) if state.views().view(label).is_none() => {
                 let _ = view.close();

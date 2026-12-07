@@ -69,6 +69,11 @@ pub(crate) fn run_agent_chat_acceptance_if_requested<R: Runtime>(app: &AppHandle
 }
 
 async fn drive<R: Runtime>(app: &AppHandle<R>) -> Value {
+    // The supervised host has no development run map; its runs come from the
+    // database once runs carry their T3 thread (a later slice).
+    if app.state::<AgentChatState>().uses_supervised_host() {
+        return json!({ "skipped": "the Phase 1 driver runs on the development endpoint only" });
+    }
     let Some(endpoint) = app.state::<AgentChatState>().endpoint() else {
         return json!({ "skipped": "no development endpoint (TICKETRY_AGENT_CHAT_DEV)" });
     };

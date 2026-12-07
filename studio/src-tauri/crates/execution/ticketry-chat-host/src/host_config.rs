@@ -1,0 +1,258 @@
+//! The development settings that turn the chat host on and place it.
+//!
+//! `TICKETRY_T3_EXECUTABLE` names the pinned `t3` executable; unset or empty
+//! means the chat host is off for this launch. `TICKETRY_T3_PORT` overrides the
+//! fixed default port. The port must stay stable across restarts because T3's
+//! session cookie name contains it. A development and a packaged profile on one
+//! machine would share the default, so adoption matches the runtime record in
+//! this profile's own T3 home, never the port alone.
+//!
+//! All T3 state lives under `<data-dir>/chat-host/`: the T3 home in `t3-home`
+//! and the sidecar's stderr in `logs/sidecar.stderr.log`.
+
+use std::ffi::OsString;
+use std::fmt;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+/// Environment variable naming the `t3` executable.
+pub const T3_EXECUTABLE_VARIABLE: &str = "TICKETRY_T3_EXECUTABLE";
+/// Environment variable overriding the sidecar port.
+pub const T3_PORT_VARIABLE: &str = "TICKETRY_T3_PORT";
+/// The sidecar port when none is set. Proposed value: clear of T3's own default
+/// 3773 and of the Phase 0 scratch sidecar's 47313.
+pub const T3_DEFAULT_PORT: u16 = 47830;
+
+const MANAGED_POLICY_PATH: &str = "/Library/Managed Preferences/com.t3tools.t3code.plist";
+
+/// How often and how patiently the supervisor works. Defaults are the LLD's;
+/// tests scale them down.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct SupervisorTiming {
+    pub(crate) health_interval: Duration,
+    pub(crate) failed_polls_before_restart: u32,
+    pub(crate) restart_base_delay: Duration,
+    pub(crate) restart_max_delay: Duration,
+    pub(crate) max_restart_attempts: u32,
+    pub(crate) give_up_probe: Duration,
+    pub(crate) ready_timeout: Duration,
+    pub(crate) descriptor_timeout: Duration,
+    pub(crate) session_reissue_after: Duration,
+}
+
+impl Default for SupervisorTiming {
+    fn default() -> Self {
+        Self {
+            health_interval: Duration::from_secs(2),
+            failed_polls_before_restart: 3,
+            restart_base_delay: Duration::from_millis(100),
+            restart_max_delay: Duration::from_millis(1600),
+            max_restart_attempts: 5,
+            give_up_probe: Duration::from_secs(60),
+            ready_timeout: Duration::from_secs(30),
+            descriptor_timeout: Duration::from_secs(2),
+            // Sessions are issued for 24 h and replaced well before they lapse.
+            session_reissue_after: Duration::from_secs(20 * 60 * 60),
+        }
+    }
+}
+
+/// Where and how this profile runs its sidecar.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ChatHostConfig {
+    executable: PathBuf,
+    port: u16,
+    chat_host_dir: PathBuf,
+    pub(crate) managed_policy_path: PathBuf,
+    pub(crate) timing: SupervisorTiming,
+}
+
+/// Why the chat-host settings could not be used. Never carries a value.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ChatHostConfigError {
+    ExecutableNotAbsolute,
+    ExecutableMissing,
+    BadPort,
+    DataDirectoryNotAbsolute,
+}
+
+impl fmt::Display for ChatHostConfigError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::ExecutableNotAbsolute => "TICKETRY_T3_EXECUTABLE must be an absolute path",
+            Self::ExecutableMissing => "TICKETRY_T3_EXECUTABLE does not name a file",
+            Self::BadPort => "TICKETRY_T3_PORT must be a port between 1 and 65535",
+            Self::DataDirectoryNotAbsolute => "the Ticketry data directory must be absolute",
+        })
+    }
+}
+
+impl std::error::Error for ChatHostConfigError {}
+
+impl ChatHostConfig {
+    /// Reads both variables. `Ok(None)` when no executable is set: chat host off.
+    pub fn from_environment(data_dir: &Path) -> Result<Option<Self>, ChatHostConfigError> {
+        Self::from_values(
+            std::env::var_os(T3_EXECUTABLE_VARIABLE),
+            std::env::var_os(T3_PORT_VARIABLE),
+            data_dir,
+        )
+    }
+
+    pub(crate) fn from_values(
+        executable: Option<OsString>,
+        port: Option<OsString>,
+        data_dir: &Path,
+    ) -> Result<Option<Self>, ChatHostConfigError> {
+        let Some(executable) = executable.filter(|value| !value.is_empty()) else {
+            return Ok(None);
+        };
+        let executable = PathBuf::from(executable);
+        if !executable.is_absolute() {
+            return Err(ChatHostConfigError::ExecutableNotAbsolute);
+        }
+        if !executable.is_file() {
+            return Err(ChatHostConfigError::ExecutableMissing);
+        }
+        let port = match port.filter(|value| !value.is_empty()) {
+            None => T3_DEFAULT_PORT,
+            Some(value) => value
+                .to_str()
+                .and_then(|text| text.trim().parse::<u16>().ok())
+                .filter(|port| *port != 0)
+                .ok_or(ChatHostConfigError::BadPort)?,
+        };
+        Self::new(executable, port, data_dir).map(Some)
+    }
+
+    /// A configuration for an explicit executable and port.
+    pub fn new(
+        executable: PathBuf,
+        port: u16,
+        data_dir: &Path,
+    ) -> Result<Self, ChatHostConfigError> {
+        if !data_dir.is_absolute() {
+            return Err(ChatHostConfigError::DataDirectoryNotAbsolute);
+        }
+        if port == 0 {
+            return Err(ChatHostConfigError::BadPort);
+        }
+        Ok(Self {
+            executable,
+            port,
+            chat_host_dir: data_dir.join("chat-host"),
+            managed_policy_path: PathBuf::from(MANAGED_POLICY_PATH),
+            timing: SupervisorTiming::default(),
+        })
+    }
+
+    pub fn port(&self) -> u16 {
+        self.port
+    }
+
+    /// `http://127.0.0.1:<port>`, without a trailing slash.
+    pub fn origin(&self) -> String {
+        format!("http://127.0.0.1:{}", self.port)
+    }
+
+    /// `T3CODE_HOME` for the sidecar and every CLI call.
+    pub fn t3_home(&self) -> PathBuf {
+        self.chat_host_dir.join("t3-home")
+    }
+
+    /// The capped file the sidecar's stderr is appended to.
+    pub fn stderr_log(&self) -> PathBuf {
+        self.chat_host_dir.join("logs").join("sidecar.stderr.log")
+    }
+
+    pub(crate) fn executable(&self) -> &Path {
+        &self.executable
+    }
+
+    pub(crate) fn runtime_record_path(&self) -> PathBuf {
+        self.t3_home().join("userdata").join("server-runtime.json")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn executable() -> (tempfile::TempDir, OsString) {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t3");
+        std::fs::write(&path, "#!/bin/sh\n").unwrap();
+        (dir, path.into_os_string())
+    }
+
+    #[test]
+    fn unset_or_empty_executable_turns_the_host_off() {
+        let data = Path::new("/data");
+        assert_eq!(ChatHostConfig::from_values(None, None, data), Ok(None));
+        assert_eq!(
+            ChatHostConfig::from_values(Some(OsString::new()), None, data),
+            Ok(None)
+        );
+    }
+
+    #[test]
+    fn the_port_defaults_and_a_bad_port_is_a_typed_error() {
+        let (_dir, exe) = executable();
+        let data = Path::new("/data");
+        let config = ChatHostConfig::from_values(Some(exe.clone()), None, data)
+            .unwrap()
+            .unwrap();
+        assert_eq!(config.port(), T3_DEFAULT_PORT);
+        assert_eq!(config.origin(), "http://127.0.0.1:47830");
+        let set = ChatHostConfig::from_values(Some(exe.clone()), Some("47331".into()), data)
+            .unwrap()
+            .unwrap();
+        assert_eq!(set.port(), 47331);
+        for bad in ["0", "70000", "port"] {
+            assert_eq!(
+                ChatHostConfig::from_values(Some(exe.clone()), Some(bad.into()), data),
+                Err(ChatHostConfigError::BadPort),
+                "{bad}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_executable_must_be_an_absolute_file() {
+        let data = Path::new("/data");
+        assert_eq!(
+            ChatHostConfig::from_values(Some("t3".into()), None, data),
+            Err(ChatHostConfigError::ExecutableNotAbsolute)
+        );
+        assert_eq!(
+            ChatHostConfig::from_values(Some("/no/such/t3".into()), None, data),
+            Err(ChatHostConfigError::ExecutableMissing)
+        );
+    }
+
+    #[test]
+    fn the_home_and_log_are_inside_the_data_directory() {
+        let (_dir, exe) = executable();
+        let data = Path::new("/data/profile");
+        let config = ChatHostConfig::from_values(Some(exe), None, data)
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            config.t3_home(),
+            Path::new("/data/profile/chat-host/t3-home")
+        );
+        assert!(config.stderr_log().starts_with(data));
+        assert!(config.runtime_record_path().starts_with(config.t3_home()));
+    }
+
+    #[test]
+    fn the_default_timing_is_the_designed_policy() {
+        let timing = SupervisorTiming::default();
+        assert_eq!(timing.health_interval, Duration::from_secs(2));
+        assert_eq!(timing.failed_polls_before_restart, 3);
+        assert_eq!(timing.restart_base_delay, Duration::from_millis(100));
+        assert_eq!(timing.restart_max_delay, Duration::from_millis(1600));
+        assert_eq!(timing.max_restart_attempts, 5);
+        assert_eq!(timing.give_up_probe, Duration::from_secs(60));
+    }
+}

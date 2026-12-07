@@ -10,7 +10,7 @@ function passingReport() {
   return {
     runs: ["run-a", "run-b"],
     firstLive: { "run-a": { live: true, ms: 900 }, "run-b": { live: true, ms: 700 } },
-    switching: { samples: 120, cycles: [{ run: "run-b", shownAfterMs: 30 }], violations: [] },
+    switching: { samples: 120, cycles: [{ run: "run-b", shownAfterMs: 30 }], violations: [], unanswered: 0, lockHidden: 0 },
     overlay: { heldKeyboardBefore: true, commandsOk: true, hiddenAtOnce: true, keyboardLeftChat: true, shownAgain: true, keyboardRestored: true },
     chords: {
       chatLabel: label,
@@ -22,7 +22,7 @@ function passingReport() {
         { key: "a", posted: true, chords: [] },
       ],
     },
-    drift: [{ push: "in-app route", pushed: true, driftedPageShown: [], returnedLive: true, state: "live" }],
+    drift: [{ push: "in-app route", pushed: true, violations: [], unanswered: 0, lockHidden: 3, returnedLive: true, state: "live" }],
     newWindow: { asked: true, webviewsBefore: 3, webviewsAfter: 3, windowsBefore: 0, windowsAfter: 0 },
   };
 }
@@ -54,9 +54,15 @@ test("a swallowed page key and a missing tab chord both fail", () => {
 
 test("a drifted page on screen or a new window fails the case", () => {
   const report = passingReport();
-  report.drift[0].driftedPageShown = [{ ms: 48, onThread: false }];
+  report.drift[0].violations = [{ ms: 48, onThread: false, lockHidden: false }];
   report.newWindow.webviewsAfter = 4;
   const failures = agentChatReportFailures(report).join("\n");
   assert.match(failures, /showed a page off the thread/);
   assert.match(failures, /window.open created/);
+});
+
+test("a shown chat that cannot be sampled fails rather than passing unseen", () => {
+  const report = passingReport();
+  report.switching.unanswered = 2;
+  assert.match(agentChatReportFailures(report).join("\n"), /did not answer the route sample 2 times/);
 });

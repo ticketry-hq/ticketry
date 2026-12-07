@@ -9,7 +9,7 @@ use tauri::{AppHandle, Listener, Manager, Runtime};
 
 use super::acceptance_driver::{select, wait_live, DrivenChat, Selections};
 use super::acceptance_probe::{
-    is_hidden, page_path, press, Key, COMMAND_EQUALS, COMMAND_LEFT, COMMAND_RIGHT, COMMAND_W,
+    is_hidden, page_report, press, Key, COMMAND_EQUALS, COMMAND_LEFT, COMMAND_RIGHT, COMMAND_W,
     PLAIN_A,
 };
 use super::control;
@@ -23,13 +23,15 @@ const DRIFT_WINDOW: Duration = Duration::from_secs(3);
 const SWITCH_CYCLES: usize = 6;
 const MAX_LISTED: usize = 20;
 
-/// One sample of every driven view; a violation is any unhidden view that is
-/// not `expected`, or `expected` unhidden on a route other than its thread's.
+/// One sample of every driven view. A violation is an unhidden view that is
+/// not `expected`, or `expected` unhidden showing a route other than its
+/// thread's that the route lock has not hidden. An unhidden view whose page
+/// gives no route report within the sample timeout is recorded as unanswered.
 async fn sample_views<R: Runtime>(
     app: &AppHandle<R>,
     chats: &[DrivenChat<R>],
     expected: &str,
-    violations: &mut Vec<Value>,
+    findings: &mut SampleFindings,
     elapsed: Duration,
 ) -> bool {
     let mut expected_shown = false;
@@ -39,23 +41,65 @@ async fn sample_views<R: Runtime>(
             continue;
         }
         unhidden += 1;
-        let path = page_path(&chat.webview).await;
-        let on_thread = path.as_deref() == Some(chat.thread_path.as_str());
-        if chat.run_id != expected || !on_thread {
-            violations.push(json!({
+        let asked = Instant::now();
+        let report = page_report(&chat.webview).await;
+        let answer_ms = asked.elapsed().as_millis() as u64;
+        let Some(report) = report else {
+            findings.unanswered.push(json!({
                 "ms": elapsed.as_millis() as u64,
                 "shownRun": chat.run_id,
                 "selectedRun": expected,
-                "onThread": on_thread,
+                "answerMs": answer_ms,
             }));
-        } else {
+            continue;
+        };
+        let on_thread = report.path == chat.thread_path;
+        if chat.run_id == expected && on_thread {
             expected_shown = true;
+            continue;
         }
+        if chat.run_id == expected && report.hidden {
+            findings.lock_hidden += 1;
+            continue;
+        }
+        findings.violations.push(json!({
+            "ms": elapsed.as_millis() as u64,
+            "shownRun": chat.run_id,
+            "selectedRun": expected,
+            "onThread": on_thread,
+            "lockHidden": report.hidden,
+            "answerMs": answer_ms,
+        }));
     }
     if unhidden > 1 {
-        violations.push(json!({ "ms": elapsed.as_millis() as u64, "unhiddenViews": unhidden }));
+        findings
+            .violations
+            .push(json!({ "ms": elapsed.as_millis() as u64, "unhiddenViews": unhidden }));
     }
     expected_shown
+}
+
+/// What a run of samples saw besides the expected page.
+#[derive(Default)]
+struct SampleFindings {
+    violations: Vec<Value>,
+    unanswered: Vec<Value>,
+    /// Samples where the selected page was off its thread but the lock had hidden it.
+    lock_hidden: u64,
+}
+
+impl SampleFindings {
+    fn into_json(mut self) -> Value {
+        self.violations.truncate(MAX_LISTED);
+        let unanswered = self.unanswered.len();
+        self.unanswered.truncate(MAX_LISTED);
+        json!({
+            "violations": self.violations,
+            "unanswered": unanswered,
+            "unansweredSamples": self.unanswered,
+            "lockHidden": self.lock_hidden,
+        })
+    }
 }
 
 /// Alternates the two chats, sampling every 16 ms for 400 ms after each select.
@@ -65,7 +109,7 @@ pub(crate) async fn switching<R: Runtime>(
     frame: NativeTerminalFrame,
     selections: &mut Selections,
 ) -> Value {
-    let mut violations = Vec::new();
+    let mut findings = SampleFindings::default();
     let mut cycles = Vec::new();
     let mut samples = 0;
     for cycle in 0..SWITCH_CYCLES {
@@ -78,7 +122,7 @@ pub(crate) async fn switching<R: Runtime>(
         while started.elapsed() < SWITCH_WINDOW {
             samples += 1;
             let shown =
-                sample_views(app, chats, &chat.run_id, &mut violations, started.elapsed()).await;
+                sample_views(app, chats, &chat.run_id, &mut findings, started.elapsed()).await;
             if shown && shown_after.is_none() {
                 shown_after = Some(started.elapsed().as_millis() as u64);
             }
@@ -86,8 +130,10 @@ pub(crate) async fn switching<R: Runtime>(
         }
         cycles.push(json!({ "run": chat.run_id, "shownAfterMs": shown_after }));
     }
-    violations.truncate(MAX_LISTED);
-    json!({ "samples": samples, "cycles": cycles, "violations": violations })
+    let mut report = findings.into_json();
+    report["samples"] = json!(samples);
+    report["cycles"] = json!(cycles);
+    report
 }
 
 /// Opens and closes a Ticketry overlay over a focused, live chat.
@@ -175,6 +221,7 @@ pub(crate) async fn drift<R: Runtime>(
     let pushes = [
         ("in-app route", "history.pushState({}, '', '/'); dispatchEvent(new PopStateEvent('popstate', { state: {} }));"),
         ("full load", "location.assign(location.origin + '/');"),
+        ("full load again", "location.assign(location.origin + '/');"),
     ];
     let mut results = Vec::new();
     for (name, script) in pushes {
@@ -186,29 +233,62 @@ pub(crate) async fn drift<R: Runtime>(
         }
         let pushed = chat.webview.eval(script).is_ok();
         let started = Instant::now();
-        let mut violations = Vec::new();
+        let mut findings = SampleFindings::default();
         let chats = std::slice::from_ref(chat);
+        let mut timeline = Vec::new();
+        let mut last = Value::Null;
         while started.elapsed() < DRIFT_WINDOW {
-            sample_views(app, chats, &chat.run_id, &mut violations, started.elapsed()).await;
+            sample_views(app, chats, &chat.run_id, &mut findings, started.elapsed()).await;
+            let seen = route_and_state(app, chat).await;
+            if seen != last {
+                timeline.push(json!({ "ms": started.elapsed().as_millis() as u64, "seen": seen }));
+                last = seen;
+            }
             tokio::time::sleep(SAMPLE_EVERY).await;
         }
-        violations.retain(|violation| violation["onThread"] == json!(false));
-        violations.truncate(MAX_LISTED);
         let returned = wait_live(app, &chat.run_id).await;
         let state = app
             .state::<super::state::AgentChatState>()
             .views()
             .view_for_run(&chat.run_id)
             .map(|view| view.state.as_str());
-        results.push(json!({
-            "push": name,
-            "pushed": pushed,
-            "driftedPageShown": violations,
-            "returnedLive": returned,
-            "state": state,
-        }));
+        let mut result = findings.into_json();
+        result["push"] = json!(name);
+        result["pushed"] = json!(pushed);
+        result["returnedLive"] = json!(returned);
+        result["state"] = json!(state);
+        timeline.truncate(MAX_LISTED * 2);
+        result["timeline"] = json!(timeline);
+        results.push(result);
     }
     json!(results)
+}
+
+/// The page's route report and the guard's state for the chat, for the drift timeline.
+async fn route_and_state<R: Runtime>(app: &AppHandle<R>, chat: &DrivenChat<R>) -> Value {
+    let report = page_report(&chat.webview).await;
+    let state = app
+        .state::<super::state::AgentChatState>()
+        .views()
+        .view_for_run(&chat.run_id)
+        .map(|view| view.state.as_str());
+    json!({
+        "path": report.as_ref().map(|report| report.path.as_str() == chat.thread_path.as_str()),
+        "locked": report.as_ref().map(|report| report.locked.as_deref() == Some(chat.thread_path.as_str())),
+        "hidden": report.as_ref().map(|report| report.hidden),
+        "gaveUp": report.as_ref().and_then(|report| report.gave_up.clone()),
+        "lockRunning": report.as_ref().map(|report| report.lock_running),
+        "rawPath": report.as_ref().map(|report| redact_path(&report.path)),
+        "state": state,
+    })
+}
+
+/// Keeps the route shape without ids: "/", "/pair", "/<env>/<id>" and so on.
+fn redact_path(path: &str) -> String {
+    path.split('/')
+        .map(|segment| if segment.len() > 12 { "<id>" } else { segment })
+        .collect::<Vec<_>>()
+        .join("/")
 }
 
 /// Asks a chat page to open a window; no new web view may appear.

@@ -67,9 +67,11 @@ export function agentChatReportFailures(report) {
       failures.push(`${press.key} should report ${expected} from ${chords.chatLabel}; got ${JSON.stringify(press.chords)}`);
     }
   }
+  if (switching.unanswered) failures.push(`switching: a shown chat did not answer the route sample ${switching.unanswered} times`);
   for (const drift of report.drift ?? []) {
     if (drift.failed) { failures.push(`drift (${drift.push}): ${drift.failed}`); continue; }
-    if (drift.driftedPageShown?.length) failures.push(`drift (${drift.push}) showed a page off the thread`);
+    if (drift.violations?.length) failures.push(`drift (${drift.push}) showed a page off the thread`);
+    if (drift.unanswered) failures.push(`drift (${drift.push}): a shown chat did not answer the route sample ${drift.unanswered} times`);
     if (!drift.returnedLive) failures.push(`drift (${drift.push}) did not return to the thread (state ${drift.state})`);
   }
   const opened = report.newWindow ?? {};

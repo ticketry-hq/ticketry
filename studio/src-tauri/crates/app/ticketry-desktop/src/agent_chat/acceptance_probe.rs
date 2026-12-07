@@ -10,6 +10,7 @@ use tokio::sync::oneshot;
 
 use super::key_monitor::native_view;
 use super::route_guard::sample;
+use ticketry_chat_host::RouteReport;
 
 extern "C" {
     fn muxed_chat_probe_view_hidden(view: *mut c_void) -> bool;
@@ -106,6 +107,8 @@ pub(crate) async fn press<R: Runtime>(app: &AppHandle<R>, address: usize, key: K
 }
 
 /// The page's current path, or `None` if the page did not answer.
-pub(crate) async fn page_path<R: Runtime>(webview: &Webview<R>) -> Option<String> {
-    sample(webview).await.map(|report| report.path)
+/// The page's route report, as the guard reads it; `None` when the page does
+/// not answer within the guard's sample timeout.
+pub(crate) async fn page_report<R: Runtime>(webview: &Webview<R>) -> Option<RouteReport> {
+    sample(webview).await
 }

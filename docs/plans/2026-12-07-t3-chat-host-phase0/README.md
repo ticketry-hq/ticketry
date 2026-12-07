@@ -321,6 +321,10 @@ Tauri app instead of `bun run desktop:dev`. That app is in `spike0c/`.
     capability. Scope capabilities to web view labels.
 - **A web-view-scoped remote capability reaches only that view** (r3). Chat A
   was allowed; B was refused.
+- **The result carries over to Ticketry.** The spike uses the same ACL mode
+  as Ticketry: `build.rs` calls `tauri_build::try_build` with an explicit
+  `AppManifest::new().commands(...)` list (Ticketry:
+  `studio/src-tauri/build.rs:15-55`).
 
 ### 13. Chrome — passed, with one more panel to hide
 
@@ -344,13 +348,25 @@ Tauri app instead of `bun run desktop:dev`. That app is in `spike0c/`.
     stops real navigations: `location.href = 'https://example.com/…'` was
     refused and the page stayed put, and `window.open` returned `null`
     without opening a window.
-  - **Ticketry must guard the route itself.** It reads `location.pathname`
-    with `eval_with_callback` before showing a chat and after it regains
-    focus. If the route has drifted, it navigates back.
+  - **Ticketry must guard the route itself, continuously.** Checking only on
+    show or focus misses drift while a chat stays visible and focused: a
+    thread link in a message, the related-thread control, or an archive
+    bouncing the page to `/`. The page cannot report this, because its IPC
+    is refused. Two options for Phase 1:
+    - poll `location.pathname` with `eval_with_callback` while the chat is
+      visible, and navigate back on drift;
+    - lock the route inside the page: at document start, record the thread
+      path, then wrap `pushState`/`replaceState` and handle `popstate` to
+      snap back.
+
+    Neither option was tested.
   - **The key filter works.** A capture-phase `keydown` filter in the init
     script swallows the chords before T3's listeners. Without it, ⌘N opened
     the "new thread in" palette. With it, ⌘N and ⌘K were blocked and no
-    dialog opened (r9). Only ⌘N and ⌘K were exercised.
+    dialog opened (r9). Only ⌘N and ⌘K were exercised. The spike matched
+    `e.key` with Cmd or Ctrl. The committed init file narrows this to Cmd
+    and `e.code`: Ctrl+N/P/B/K/O are macOS text-editing keys, and Option
+    changes `e.key`.
   - **Cmd+number thread jumps** stay inactive while `window.desktopBridge`
     is undefined (`desktopBridge: "undefined"` in every probe).
 
@@ -397,12 +413,21 @@ Tauri app instead of `bun run desktop:dev`. That app is in `spike0c/`.
 
 ### G3 verdict
 
-**Passed on macOS 27.2.1 for chat web views:** sign-in, the shared cookie,
+**Changed, on macOS 27.2.1 only.** It works for chat web views: sign-in, the shared cookie,
 restart, IPC refusal in Ticketry's capability shape, chrome, two-chat
 switching, focus, and late navigation.
 
+It is marked Changed rather than Passed because two findings change Phase 1's
+design:
+
+- **The route guard.** `on_navigation` cannot see in-app route changes, so
+  Ticketry must guard the route itself.
+- **Overlays.** Chat views draw above `main`, so an overlay cannot cover a
+  chat; the visible chat must be hidden while an overlay is open.
+
 By the user's decision, G3 is marked on macOS 27 only; older versions are
-untested. Three parts move to Phase 1's exit, to be tested inside Ticketry:
+untested. **Deferred, not decided by the user:** three parts G3 names move to
+Phase 1's exit, to be tested inside Ticketry:
 
 - the Ghostty tab;
 - Ticketry overlays;

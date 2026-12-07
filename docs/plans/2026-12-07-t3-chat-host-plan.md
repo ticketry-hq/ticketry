@@ -91,7 +91,7 @@ until its gate is passed in Phase 0.
 |---|---|---|---|
 | G1 | Can Ticketry authenticate an individual run? A thread id is visible in the chat URL and on every paired device, so it can locate a run but must not be the credential. | Phase 3 (ticket automation). Phase 2 can ship Conversations without Ticketry MCP if G1 is still open. | **Changed.** Candidate A fails; A′ and A″ deliver an isolated per-run credential on both providers. Ticketry-side revocation, cross-run refusal and the global `ticketry` exposure are still to test. Section 5, "Phase 0 results". |
 | G2 | Can Ticketry recover a launch whose reply was lost? After a crash between T3 accepting the prompt and Ticketry recording the thread, recovery must leave one Ticketry run, one thread and one first prompt. | Phase 2 | **Passed** at protocol level, on the condition that Ticketry persists `threadId` and `commandId` before sending. |
-| G3 | Does the tab reliably show the selected thread on every supported Mac? That covers two chats, fast switching, overlays, focus, restart, and macOS 11 through current. | Phase 1 | **Passed on macOS 27.2.1 only**, by the user's decision (2026-12-07); older versions are untested. Proven in a standalone Tauri 2.11.5 spike: sign-in, shared cookie, restart, IPC refusal, chrome, two-chat switching, focus, late navigation. The Ghostty tab, real Ticketry overlays and the `WebviewWindow` command breakage move to Phase 1's exit. Section 5, "Phase 0 results (0C)". |
+| G3 | Does the tab reliably show the selected thread on every supported Mac? That covers two chats, fast switching, overlays, focus, restart, and macOS 11 through current. | Phase 1 | **Changed, on macOS 27.2.1 only** (the user's decision, 2026-12-07; older versions untested). Proven in a standalone Tauri 2.11.5 spike: sign-in, shared cookie, restart, IPC refusal, chrome, two-chat switching, focus, late navigation. Changed because Ticketry must guard the chat's route itself and hide the chat under overlays. **Deferred to Phase 1's exit (not a user decision):** the Ghostty tab, real Ticketry overlays and the `WebviewWindow` command breakage. Section 5, "Phase 0 results (0C)". |
 
 ## 4. Evidence
 
@@ -371,8 +371,12 @@ the disk left (about 10 GiB).
 
 **Exit status.**
 
-- **G3 passed on macOS 27.2.1 only,** by the user's decision; older macOS is
-  untested.
+- **G3 changed, on macOS 27.2.1 only,** by the user's decision; older macOS
+  is untested. It is Changed because Phase 1 must add a route guard and hide
+  chats under overlays.
+- **Deferred to Phase 1's exit:** the Ghostty tab, real overlays and the
+  `WebviewWindow` breakage. These are parts of G3 that I deferred; the user
+  did not decide it.
 - **The 0C stop conditions did not trigger.** Sign-in works in a child web
   view (D3 stands), and the header hides reliably (D4 stands).
 
@@ -380,11 +384,16 @@ Facts Phase 1 must absorb when it is revised:
 
 - **Route guard.** Ticketry owns it, because `on_navigation` sees only real
   navigations.
-  - Before a chat is shown, and when it regains focus, read
-    `location.pathname` with `eval_with_callback`. If it is not the assigned
-    thread, `navigate` back.
-  - Keep the key filter, matching on `e.code`. Keep the `on_navigation`
-    origin policy.
+  - It must run continuously while a chat is visible, not only on show or
+    focus. Thread links, the related-thread control and archive redirects
+    move a focused chat, and the page cannot report this because its IPC is
+    refused.
+  - Either poll `location.pathname` with `eval_with_callback` and
+    `navigate` back on drift, or lock the route at document start by
+    wrapping `pushState`/`replaceState` and handling `popstate`. Decide in
+    the LLD, after a test.
+  - Keep the key filter (Cmd only, matched on `e.code`). Keep the
+    `on_navigation` origin policy.
 - **Sign-in.** Navigate to `/<env>/<thread>#token=…` with a fresh one-time
   pairing token whenever a chat lands on `/pair`. There is no root-then-thread
   dance.

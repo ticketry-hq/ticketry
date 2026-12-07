@@ -1,15 +1,24 @@
 // ticketry: T3 chat document-start init script, pinned to t3@0.1.14 (commit d0773a65).
 // Registered with WebviewBuilder::initialization_script for every chat web view.
 // It runs before T3's own scripts. Its window listener is added before T3's, so in the
-// capture phase it fires first. The CSS literal is the contents of
-// t3-chat-chrome.t3-0.1.14.css. Never define window.desktopBridge: T3 treats it as
+// capture phase it fires first. Never define window.desktopBridge: T3 treats it as
 // Electron and turns on desktop-only shortcuts.
 (function () {
   // Collapsed sidebar preference, read once by T3 at sidebar.tsx:164. Runtime: "false" read back.
   try { localStorage.setItem("chat_thread_sidebar_open", "false"); } catch (e) {}
 
   // Chrome CSS. Runtime: header, sidebar, control and details panel all report hidden.
-  const css = "/* contents of t3-chat-chrome.t3-0.1.14.css */";
+  // Same rules as t3-chat-chrome.t3-0.1.14.css; keep the two in step.
+  const css = `
+[data-slot="sidebar"][data-side="left"] { display: none !important; }
+[data-slot="sidebar-gap"]               { display: none !important; }
+[data-slot="sidebar-restore-edge"]      { display: none !important; }
+[data-sidebar-control]                  { display: none !important; }
+[data-chat-header] { display: none !important; }
+[data-chat-column] { --chat-header-height: 0px !important; }
+[data-thread-details-panel] { display: none !important; }
+[data-slot="sidebar"][data-mobile="true"] { display: none !important; }
+`;
   const put = () => {
     const s = document.createElement("style");
     s.id = "ticketry-chrome";
@@ -24,12 +33,15 @@
   // mod+u usage, mod+b sidebar, mod+[ / mod+] history, mod+shift+[ / ] previous/next thread.
   // Runtime (spike0c r9): with this filter a synthetic Cmd+N and Cmd+K were swallowed and no
   // dialog opened; without it Cmd+N opened the "new thread in" palette.
-  // Not covered: mod+shift+f (project search; "f" is not in the set) and mod+alt+n
-  // (chat.newWithoutProject): on macOS, Option changes e.key, so match on e.code ("KeyN")
-  // in Phase 1. Only Cmd+N and Cmd+K were exercised.
-  const blocked = new Set(["k", "p", "n", "o", "u", "b", "[", "]", "{", "}"]);
+  // The spike (spike0c/src/main.rs KEYFILTER) matched e.key with metaKey || ctrlKey; this file
+  // narrows that to Cmd and e.code. Only Cmd+N and Cmd+K were exercised at runtime; the
+  // filter also covers mod+alt+n and mod+shift+f (project search), untested.
+  // Cmd only: T3's "mod" is Cmd on macOS, and Ctrl+N/P/B/K/O are text-editing keys in the composer.
+  // Match on e.code, because Option changes e.key on macOS.
+  const blocked = new Set(["KeyK", "KeyP", "KeyN", "KeyO", "KeyU", "KeyB", "BracketLeft", "BracketRight"]);
   window.addEventListener("keydown", (e) => {
-    if ((e.metaKey || e.ctrlKey) && blocked.has(String(e.key).toLowerCase())) {
+    const projectSearch = e.code === "KeyF" && e.shiftKey; // plain Cmd+F stays free
+    if (e.metaKey && (blocked.has(e.code) || projectSearch)) {
       e.stopImmediatePropagation();
       e.preventDefault();
     }

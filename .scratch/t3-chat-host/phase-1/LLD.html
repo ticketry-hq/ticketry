@@ -752,7 +752,8 @@
       ],
       "responsibilities": [
         "Chrome CSS and the Cmd-only key filter, unchanged from Phase 0",
-        "Route lock: hide documentElement on drift in the same tick, snap back with native replaceState + popstate, give up on /pair, two bounces or more than five drifts in 10 s"
+        "Route lock: hide documentElement on drift in the same tick, snap back with native replaceState + popstate, give up on /pair, two bounces or more than five drifts in 10 s",
+        "Revision 2 (commit 8481d9c4): a document that starts off the thread returns with location.replace to the thread path saved in sessionStorage (ticketry.chat.threadPath) before T3's scripts run, because T3's \"/\" redirect to a new draft otherwise won the race with the guard's navigation (desktop acceptance, drift \"full load\"); two such returns within 10 s (ticketry.chat.loadReturns) give up as bounced"
       ],
       "nonResponsibilities": [
         "Cannot report to Ticketry (no IPC); the poll reads its state"
@@ -761,11 +762,14 @@
         "include_str! from view_builder.rs; __ENV__ replaced with the JSON-escaped environment id"
       ],
       "verification": [
-        "Chrome probe (evidence/routelock.json): pushState and router clicks snap back unpainted; archive bounce gives up hidden; reload off-thread stays hidden"
+        "Chrome probe (evidence/routelock.json): pushState and router clicks snap back unpainted; archive bounce gives up hidden; reload off-thread stays hidden",
+        "studio/scripts/agent-chat-route-lock.test.mjs runs the script in a vm with stubbed window, location, document and sessionStorage: thread page records its path; a full load off the thread returns hidden; the third return gives up as bounced; /pair is never redirected; no saved path stays hidden",
+        "Desktop acceptance run 4: the full-load drift case returns to the thread and shows Live"
       ],
       "dependencies": "Pinned to t3@0.1.14.",
       "tests": [
         "routelock probe",
+        "node --test studio/scripts/agent-chat-route-lock.test.mjs (part of desktop:dev:test)",
         "desktop harness"
       ],
       "trace": [

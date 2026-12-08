@@ -202,7 +202,17 @@ impl GraphRunService {
         self.create_or_press_unlocked(request).await
     }
 
+    /// A press future holds the whole launch pipeline, tens of KB in debug
+    /// builds. Boxing it here keeps every caller's future small, so a caller
+    /// that awaits several presses does not overflow a 2 MiB thread stack.
     async fn create_or_press_unlocked(
+        &self,
+        request: GraphRunRequest,
+    ) -> Result<GraphRunResult, GraphRunServiceError> {
+        Box::pin(self.press(request)).await
+    }
+
+    async fn press(
         &self,
         request: GraphRunRequest,
     ) -> Result<GraphRunResult, GraphRunServiceError> {
@@ -418,8 +428,16 @@ impl GraphRunService {
     }
 
     /// Re-evaluate one armed campaign from durable Work Item, Run, and Terminal
-    /// facts without changing its mode or stored launch policy.
+    /// facts without changing its mode or stored launch policy. Boxed for the
+    /// same reason as a press.
     pub async fn advance(
+        &self,
+        root_id: &str,
+    ) -> Result<GraphRunAdvanceResult, GraphRunServiceError> {
+        Box::pin(self.advance_campaign(root_id)).await
+    }
+
+    async fn advance_campaign(
         &self,
         root_id: &str,
     ) -> Result<GraphRunAdvanceResult, GraphRunServiceError> {

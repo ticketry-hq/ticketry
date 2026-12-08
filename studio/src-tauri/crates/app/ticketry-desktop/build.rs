@@ -37,8 +37,8 @@ fn main() {
         "prepared libghostty revision does not match the pinned revision"
     );
 
-    // T3 chat tabs only: the key monitor for chat web views. Default builds
-    // compile no chat code. It links against the host unit's chord classifier.
+    // T3 chat tabs only: the key monitor and frame placement for chat web
+    // views. Default builds compile no chat code. It links against the host unit's chord classifier.
     println!("cargo:rerun-if-env-changed=CARGO_FEATURE_AGENT_CHAT");
     println!("cargo:rerun-if-env-changed=CARGO_FEATURE_DESKTOP_ACCEPTANCE");
     if env::var_os("CARGO_FEATURE_AGENT_CHAT").is_some() {
@@ -49,6 +49,13 @@ fn main() {
             .flag("-fobjc-arc")
             .flag("-fblocks")
             .compile("muxed_chat_key_monitor");
+        // Chat view placement, mapped like the native terminal's frame.
+        let frame = native.join("agent_chat_view_frame.m");
+        println!("cargo:rerun-if-changed={}", frame.display());
+        cc::Build::new()
+            .file(frame)
+            .flag("-fobjc-arc")
+            .compile("muxed_chat_view_frame");
         // The acceptance driver's view and key probes ride on the same switch.
         if env::var_os("CARGO_FEATURE_DESKTOP_ACCEPTANCE").is_some() {
             let probe = native.join("agent_chat_acceptance_probe.m");

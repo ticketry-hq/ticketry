@@ -26,6 +26,7 @@
     "desktop:smoke:concurrent": "node --test scripts/desktop-concurrent-smoke.test.mjs",
     "desktop:smoke:dev": "node scripts/desktop-smoke.mjs dev",
     "desktop:smoke:packaged": "node scripts/desktop-smoke.mjs packaged",
+    "test:native-agent-chat-view-frame": "sh scripts/test-native-agent-chat-view-frame.sh",
     "test:native-ghostty-command-routing": "sh scripts/test-native-ghostty-command-routing.sh",
     "test:native-ghostty-studio-chords": "sh scripts/test-native-ghostty-studio-chords.sh",
     "test:native-ghostty-webview-composition": "sh scripts/test-native-ghostty-webview-composition.sh",

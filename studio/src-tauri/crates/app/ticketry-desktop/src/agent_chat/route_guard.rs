@@ -16,9 +16,10 @@ use tauri::{AppHandle, Emitter, EventTarget, Manager, Runtime, Webview};
 use ticketry_chat_host::{fetch_thread_standing, mint_pairing_token, route_verdict, RouteReport};
 use tokio::sync::oneshot;
 
-use super::control::{frame_bounds, hide_returning_keyboard};
+use super::control::hide_returning_keyboard;
 use super::state::AgentChatState;
 use super::view_builder::thread_url;
+use super::view_placement::place_view;
 use super::views::{ChatTabState, GuardStep};
 use crate::desktop::main_webview::MAIN_WEBVIEW_LABEL;
 
@@ -201,7 +202,7 @@ pub(crate) fn show_if_current<R: Runtime>(
         let Some(showing) = views.begin_show(label, counter) else {
             return;
         };
-        let _ = webview.set_bounds(frame_bounds(showing.frame));
+        let _ = place_view(app, webview, showing.frame);
         let _ = webview.show();
         if showing.take_keyboard {
             let _ = webview.set_focus();

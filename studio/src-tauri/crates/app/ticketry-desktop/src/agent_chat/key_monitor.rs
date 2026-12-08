@@ -16,6 +16,7 @@ use tauri::{AppHandle, Emitter, EventTarget, Manager, Runtime, Webview};
 use tokio::sync::oneshot;
 
 use super::state::AgentChatState;
+use super::view_placement::main_native_view;
 use crate::desktop::main_webview::MAIN_WEBVIEW_LABEL;
 use crate::native_terminal::chords::{StudioChord, NATIVE_CHORD_EVENT};
 
@@ -57,10 +58,7 @@ pub(crate) async fn register_chat_view<R: Runtime>(app: &AppHandle<R>, view: &We
     let Some(pointer) = native_view(view).await else {
         return;
     };
-    let main = match app.get_webview(MAIN_WEBVIEW_LABEL) {
-        Some(main) => native_view(&main).await.unwrap_or(0),
-        None => 0,
-    };
+    let main = main_native_view(app).await.unwrap_or(0);
     app.state::<AgentChatState>()
         .remember_native_view(pointer, view.label());
     // The monitor lives as long as the process; its one context is never freed.

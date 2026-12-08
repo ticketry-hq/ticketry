@@ -56,6 +56,8 @@ pub(crate) struct AgentChatState {
     pub(crate) wake: Arc<Notify>,
     guard_started: AtomicBool,
     native_views: Mutex<HashMap<usize, String>>,
+    /// The main page's WKWebView, the coordinate space chat frames map into.
+    main_view: OnceLock<usize>,
 }
 
 impl AgentChatState {
@@ -98,7 +100,17 @@ impl AgentChatState {
             wake: Arc::new(Notify::new()),
             guard_started: AtomicBool::new(false),
             native_views: Mutex::new(HashMap::new()),
+            main_view: OnceLock::new(),
         }
+    }
+
+    pub(crate) fn main_native_view(&self) -> Option<usize> {
+        self.main_view.get().copied()
+    }
+
+    /// Keeps the first pointer remembered and returns it.
+    pub(crate) fn remember_main_native_view(&self, pointer: usize) -> usize {
+        *self.main_view.get_or_init(|| pointer)
     }
 
     /// True when this launch's chat views use the supervised host.

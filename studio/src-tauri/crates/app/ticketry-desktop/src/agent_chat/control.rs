@@ -8,23 +8,17 @@
 //! show decided for an older selection can never land after the hide that
 //! replaced it.
 
-use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, Rect, Runtime, Webview};
+use tauri::{AppHandle, Manager, Runtime, Webview};
 
 use super::key_monitor;
 use super::phone_pairing_slot::PhonePairingSlot;
 use super::route_guard::{emit_state, wake_guard};
 use super::state::AgentChatState;
 use super::view_builder::build_chat_view;
+use super::view_placement::{main_native_view, place_view};
 use super::views::ChatTabState;
 use crate::desktop::main_webview::MAIN_WEBVIEW_LABEL;
 use crate::native_terminal::frames::{validate_frame, NativeTerminalFrame};
-
-pub(crate) fn frame_bounds(frame: NativeTerminalFrame) -> Rect {
-    Rect {
-        position: LogicalPosition::new(frame.x, frame.y).into(),
-        size: LogicalSize::new(frame.width, frame.height).into(),
-    }
-}
 
 /// Selects a run's chat: hides every other chat view, creates this one if
 /// needed and asks the guard for a sample now. A stale selection does nothing.
@@ -41,6 +35,8 @@ pub(crate) async fn select<R: Runtime>(
         .thread_for_run(run_id)
         .await
         .ok_or_else(|| "this run has no chat thread".to_owned())?;
+    // Frames map into the main page's view: know it before a chat view exists.
+    main_native_view(app).await;
     let outcome = {
         let mut views = state.views();
         let Some(outcome) = views.select(run_id, &thread_id, selection) else {
@@ -98,8 +94,7 @@ pub(crate) fn place<R: Runtime>(
     match views.place(run_id, frame) {
         Some(label) => {
             if let Some(view) = app.get_webview(&label) {
-                view.set_bounds(frame_bounds(frame))
-                    .map_err(|error| error.to_string())?;
+                place_view(app, &view, frame)?;
             }
         }
         None => {

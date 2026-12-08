@@ -49,6 +49,8 @@ mod state;
 #[cfg(all(target_os = "macos", feature = "agent-chat"))]
 mod view_builder;
 #[cfg(all(target_os = "macos", feature = "agent-chat"))]
+mod view_placement;
+#[cfg(all(target_os = "macos", feature = "agent-chat"))]
 mod views;
 
 #[cfg(all(

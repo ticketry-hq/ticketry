@@ -16,7 +16,8 @@ use ticketry_launch::{
     TerminalLaunchError, TerminalLaunchErrorCode,
 };
 use ticketry_runs::{
-    LaunchPreparationParticipant, RunHostKind, RunsPersistenceErrorCode, MAX_LEASE_SECONDS,
+    LaunchPreparationParticipant, ParticipantPair, RunHostKind, RunsPersistenceErrorCode,
+    MAX_LEASE_SECONDS,
 };
 use ticketry_work_management::LaunchPolicyDecision;
 
@@ -67,7 +68,7 @@ impl TerminalLaunchService {
     /// Admits, prepares and leases a ticket run for the chat host. Every
     /// refusal (material the chat host cannot run, a host that cannot take a
     /// ticket now, a task without a worktree) comes before anything is
-    /// written. `claim` joins a caller's own row to the transaction (S5).
+    /// written. `claim` joins a caller's own row to the transaction.
     pub async fn prepare_chat_ticket(
         &self,
         mut request: CreateTerminalSession,
@@ -86,18 +87,21 @@ impl TerminalLaunchService {
         if !self.chat_host.accepts_ticket_launches() {
             return Err(unavailable());
         }
-        if claim.is_some() {
-            // The caller-claim pairing arrives with routing (S5).
-            return Err(TerminalLaunchError::new(
-                TerminalLaunchErrorCode::InvalidRequest,
-                "A chat ticket launch cannot join a caller's claim yet.",
-            ));
-        }
         let host = self.chat_host.host().ok_or_else(unavailable)?;
         let participant = host.preparation_participant().map_err(host_error)?;
         request.host = Some(RunHostKind::T3Thread);
         let ticket = self.ticket_material(&request, decision).await?;
         let state_name = decision.state_name.clone();
+        // A caller's claim (a Graph Run child's campaign row) commits in the
+        // same transaction as the chat journal, claim first.
+        let paired;
+        let participant: &dyn LaunchPreparationParticipant = match claim {
+            Some(claim) => {
+                paired = ParticipantPair(claim, participant);
+                &paired
+            }
+            None => participant,
+        };
         let accepted = self
             .prepare_inner(request, Some(participant), Some(state_name))
             .await?;

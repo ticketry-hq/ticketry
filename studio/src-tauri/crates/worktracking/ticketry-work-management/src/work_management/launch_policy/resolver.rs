@@ -177,6 +177,7 @@ impl LaunchPolicyResolver {
             caller_scope: request.caller_scope,
             idempotency_key: request.idempotency_key,
             handoff: request.handoff,
+            host: request.host.clone(),
             task_id: canonical_uuid(&task.id),
             project_id: canonical_uuid(&task.project_id),
             issue_type_id: canonical_uuid(&task.issue_type_id),

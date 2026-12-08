@@ -1,5 +1,6 @@
-//! Delivering one durable launch policy decision to the terminal owner, or
-//! as a follow-up to the work item's live chat run on a handoff edge.
+//! Delivering one durable launch policy decision to the terminal owner or
+//! the chat host (`chat_delivery`), or as a follow-up to the work item's
+//! live chat run on a handoff edge.
 //!
 //! Work management decides *whether* a run may start and records the
 //! decision; carrying that decision to the Terminal Launch Service is
@@ -9,15 +10,15 @@ use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 
 use ticketry_entities::automation_attempt;
 use ticketry_launch::{
-    compose_task_prompt, provider_contract, CreateTerminalSession, LaunchPathsRequest,
-    LaunchPathsService, LaunchScope, TaskPromptSource, TerminalLaunchKind,
+    compose_task_prompt, provider_contract, resolve_ticket_host, CreateTerminalSession,
+    LaunchPathsRequest, LaunchPathsService, LaunchScope, TaskPromptSource, TerminalLaunchKind,
 };
 use ticketry_runs::{AttemptOutcome, DeliveryMode, RunsServices};
 use ticketry_terminal::{TerminalCleanupService, TerminalLaunchService};
 use ticketry_work_management::{mark_delivered, CallerScope, LaunchPolicyDecision};
 
 use super::{
-    chat_handoff, handoff,
+    chat_delivery, chat_handoff, handoff,
     launch_delivery_failure::{log_failure, DeliveryFailure},
     launched_run::LaunchedRun,
     replacement,
@@ -222,11 +223,24 @@ async fn execute_traced(
                 .map_err(Into::into);
         }
     }
-    let accepted = service
-        .prepare_policy(
-            request(decision, kind, automation_attempt_id.clone(), prompt),
-            decision.state_name.clone(),
+    let host = ticket_host(database, service, decision).await?;
+    let request = request(decision, kind, automation_attempt_id.clone(), prompt, host);
+    if host == RunHostKind::T3Thread {
+        return chat_delivery::deliver(
+            service,
+            database,
+            cleanup,
+            decision,
+            chat_delivery::ChatLaunch {
+                request,
+                automation_attempt_id: automation_attempt_id.as_deref(),
+                claim: None,
+            },
         )
+        .await;
+    }
+    let accepted = service
+        .prepare_policy(request, decision.state_name.clone())
         .await
         .map_err(DeliveryFailure::from)?;
     replacement::end_live_agents(
@@ -252,6 +266,27 @@ async fn execute_traced(
     )
     .await?;
     Ok(LaunchedRun::from_session(&session))
+}
+
+/// The host this decision's run uses (D-9): the person's recorded choice,
+/// else the stored default while a chat host is installed, else a terminal.
+/// A Chat the host cannot take now is not refused here: chat delivery
+/// refuses it before touching any incumbent, spending the decision (D-29).
+pub(crate) async fn ticket_host(
+    database: &DatabaseConnection,
+    service: &TerminalLaunchService,
+    decision: &LaunchPolicyDecision,
+) -> Result<RunHostKind, String> {
+    let choice = decision.host.as_deref().and_then(RunHostKind::parse);
+    let settings = ticketry_settings::load_instant_launch_settings(database)
+        .await
+        .map_err(|error| error.to_string())?;
+    Ok(
+        match resolve_ticket_host(choice, &settings, service.chat_host()) {
+            Ok(host) => host,
+            Err(_) => RunHostKind::T3Thread,
+        },
+    )
 }
 
 /// Settle the Automation Attempt a continued handoff owns. A typed delivery
@@ -329,6 +364,7 @@ fn request(
     kind: TerminalLaunchKind,
     automation_attempt_id: Option<String>,
     prompt: String,
+    host: RunHostKind,
 ) -> CreateTerminalSession {
     CreateTerminalSession {
         client_request_id: launch_attempt_id(decision).to_owned(),
@@ -350,7 +386,7 @@ fn request(
         working_directory_identity: format!("task:{}", decision.task_id.replace('-', "")),
         design_directory_identity: None,
         document_relative_path: None,
-        host: None,
+        host: Some(host),
         columns: 120,
         rows: 32,
     }
@@ -388,6 +424,7 @@ mod tests {
             caller_scope: CallerScope::RunNow,
             idempotency_key: "transport-request".to_owned(),
             handoff: false,
+            host: None,
             task_id: "task".to_owned(),
             project_id: "project".to_owned(),
             issue_type_id: "story".to_owned(),
@@ -415,18 +452,21 @@ mod tests {
             TerminalLaunchKind::Task,
             None,
             "first prompt".to_owned(),
+            RunHostKind::Terminal,
         );
         let replay = request(
             &decision("decision-1"),
             TerminalLaunchKind::Task,
             None,
             "first prompt".to_owned(),
+            RunHostKind::Terminal,
         );
         let other = request(
             &decision("decision-2"),
             TerminalLaunchKind::Task,
             None,
             "other prompt".to_owned(),
+            RunHostKind::Terminal,
         );
 
         assert_eq!(first.client_request_id, "decision-1");

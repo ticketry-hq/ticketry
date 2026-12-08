@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use ticketry_runs::RunHostKind;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum RunNowCaller {
@@ -11,6 +12,8 @@ pub struct RunNowRequest {
     pub id_or_key: String,
     pub request_identity: String,
     pub caller: RunNowCaller,
+    /// A person's per-run host choice; None leaves it to the default host.
+    pub host: Option<RunHostKind>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]

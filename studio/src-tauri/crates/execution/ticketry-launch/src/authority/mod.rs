@@ -28,5 +28,6 @@ mod task_prompt;
 pub use chat_launch::admit_chat_ticket;
 pub use error::{LaunchAuthorityError, LaunchAuthorityErrorCode};
 pub use material::ResolvedLaunchMaterial;
+pub use run_host_resolution::resolve_ticket_host;
 pub use service::{InteractiveLaunchAuthority, LaunchAuthorityService};
 pub use task_prompt::{compose_task_prompt, TaskPromptSource};

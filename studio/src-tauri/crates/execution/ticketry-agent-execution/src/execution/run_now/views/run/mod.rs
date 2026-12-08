@@ -12,6 +12,8 @@ use seaography::{
     CustomFields, CustomOutputType,
 };
 
+use ticketry_runs::RunHostKind;
+
 use crate::execution::run_now::{
     RunNowCaller, RunNowIssueType, RunNowRefusal, RunNowRequest, RunNowRun, RunNowService,
     RunNowState, RunNowSuccess,
@@ -111,18 +113,38 @@ impl RunNowView {
         ctx: &Context<'_>,
         id_or_key: String,
         request_identity: String,
+        host: Option<String>,
     ) -> Result<RunNowPayload> {
+        // A person's per-run host; omitted, Rust resolves the default.
+        let host = match host.as_deref().map(RunHostKind::parse) {
+            None => None,
+            Some(Some(host)) => Some(host),
+            Some(None) => return Ok(host_invalid(id_or_key)),
+        };
         let result = service(ctx)?
             .execute(RunNowRequest {
                 id_or_key,
                 request_identity,
                 caller: RunNowCaller::Human,
+                host,
             })
             .await;
         Ok(match result {
             Ok(success) => success.into(),
             Err(refusal) => refusal.into(),
         })
+    }
+}
+
+fn host_invalid(target_id: String) -> RunNowPayload {
+    RunNowPayload {
+        target_id,
+        code: "run_now_host_invalid".to_owned(),
+        detail: "Run Now runs in 'terminal' or 't3_thread'.".to_owned(),
+        remedy: None,
+        committed_state: None,
+        committed_issue_type: None,
+        run: None,
     }
 }
 
@@ -166,5 +188,12 @@ mod tests {
         assert_eq!(payload.committed_issue_type.unwrap().name, "Implementation");
         assert_eq!(payload.remedy.as_deref(), Some("Wait for recovery."));
         assert!(payload.run.is_none());
+    }
+
+    #[test]
+    fn an_unknown_host_is_refused_before_anything_runs() {
+        let payload = host_invalid("CODING-1".into());
+        assert_eq!(payload.code, "run_now_host_invalid");
+        assert!(payload.committed_state.is_none());
     }
 }

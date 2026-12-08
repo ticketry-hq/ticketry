@@ -1,0 +1,51 @@
+import { describe, expect, it } from "vitest";
+import { chatRefusalFor, launchRefusalCode, LIVE_CHAT_INCUMBENT_MESSAGE } from "./chatRefusal";
+
+describe("chat refusals", () => {
+  it("says why without naming a provider and offers only ways out that can pass", () => {
+    expect(chatRefusalFor("chat_host_unavailable")).toMatchObject({
+      message: "Chat host is not running.",
+      actions: ["retry", "run_in_terminal"],
+      previousRunId: null,
+    });
+    expect(chatRefusalFor("chat_provider_unsupported")).toMatchObject({
+      message: "Chat runs only Claude and Codex agents; this stage uses another provider.",
+      actions: ["run_in_terminal"],
+    });
+    expect(chatRefusalFor("chat_profile_unsupported")).toMatchObject({
+      message: "This stage uses a Codex profile, which Chat cannot run.",
+      actions: ["run_in_terminal"],
+    });
+    expect(chatRefusalFor("previous_run_unconfirmed")).toMatchObject({
+      message: "The previous agent's chat has not confirmed it stopped. Try again shortly.",
+      actions: ["retry"],
+    });
+    expect(chatRefusalFor("previous_agent_not_ended")).toBeNull();
+    expect(chatRefusalFor(null)).toBeNull();
+  });
+
+  it("offers only ending a live chat run that no chat host can stop", () => {
+    const fromDetail = chatRefusalFor("chat_host_unavailable", {
+      detail: "run-7: live, no chat host installed",
+    });
+    expect(fromDetail).toEqual({
+      code: "chat_host_unavailable",
+      message: LIVE_CHAT_INCUMBENT_MESSAGE,
+      actions: ["end_previous_run"],
+      previousRunId: "run-7",
+    });
+    // A bare code (Run item, Run now) with a live chat run on the ticket.
+    expect(chatRefusalFor("chat_host_unavailable", { liveChatRunId: "run-8" }))
+      .toMatchObject({ actions: ["end_previous_run"], previousRunId: "run-8" });
+    // A live chat run does not change any other refusal.
+    expect(chatRefusalFor("chat_provider_unsupported", { liveChatRunId: "run-8" }))
+      .toMatchObject({ actions: ["run_in_terminal"], previousRunId: null });
+  });
+
+  it("reads the code from a desktop string or a refusal body", () => {
+    expect(launchRefusalCode("chat_host_unavailable")).toBe("chat_host_unavailable");
+    expect(launchRefusalCode({ body: { code: "chat_profile_unsupported" } }))
+      .toBe("chat_profile_unsupported");
+    expect(launchRefusalCode(new Error("boom"))).toBeNull();
+  });
+});

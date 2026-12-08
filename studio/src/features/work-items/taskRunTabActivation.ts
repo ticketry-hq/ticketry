@@ -1,10 +1,13 @@
 import {
+  isChatHostedRun,
   isLiveAgentRunState,
   projectRunPresentation,
+  readAgentRun,
   readAgentStatusHolding,
   subscribeAgentStatusHolding,
   type RunRecord,
 } from "../agents/status";
+import { cachedInstantLaunchSettings } from "../settings/instant/instantLaunchSettingQuery";
 import {
   isTerminalProvider,
   useTerminalStore,
@@ -23,6 +26,11 @@ function activateTaskRunTab(
   run: { agentRunId: string; agent: TerminalProvider },
   viewerAttachmentDeferred = false,
 ): void {
+  // A run on the chat host has no terminal: its Chat tab is selected.
+  if (isChatHostedRun(readAgentRun(run.agentRunId))) {
+    useClientStore.getState().selectChatRun(target.taskId, run.agentRunId);
+    return;
+  }
   const terminal = useTerminalStore.getState();
   const existingSessionId = terminal.sessionByRun[run.agentRunId];
   if (existingSessionId && terminal.sessions[existingSessionId]) {
@@ -111,13 +119,33 @@ export function watchNewTaskRunTab(target: TaskRunTabTarget): NewTaskRunTabWatch
   };
 }
 
+/** How long an acknowledged run may take to reach the status holding. */
+const HOST_KNOWN_WAIT_MS = 5_000;
+
 export function activateAcknowledgedTaskRunTab(
   target: TaskRunTabTarget,
   run: { agent_run_id: string; agent: string },
 ): void {
-  if (!isTerminalProvider(run.agent)) return;
-  activateTaskRunTab(target, {
-    agentRunId: run.agent_run_id,
-    agent: run.agent,
+  const agent = run.agent;
+  if (!isTerminalProvider(agent)) return;
+  const activate = () => activateTaskRunTab(target, { agentRunId: run.agent_run_id, agent });
+  // With Chat as the default, the run may be on the chat host, which only
+  // the holding says: wait for it there rather than open a terminal for a
+  // chat run. Once the wait is over, a terminal opens as before.
+  if (readAgentRun(run.agent_run_id) || cachedInstantLaunchSettings()?.defaultHost !== "t3_thread") {
+    activate();
+    return;
+  }
+  let done = false;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    unsubscribe();
+    clearTimeout(timer);
+    activate();
+  };
+  const unsubscribe = subscribeAgentStatusHolding(() => {
+    if (readAgentRun(run.agent_run_id)) finish();
   });
+  const timer = setTimeout(finish, HOST_KNOWN_WAIT_MS);
 }

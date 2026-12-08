@@ -47,6 +47,7 @@ import { WorkflowStatePicker } from "./WorkflowStatePicker";
 import { StoryWorkflowGuideAction } from "./StoryWorkflowGuideAction";
 import IssueActionsMenu from "./IssueActionsMenu";
 import { NormalRunAction, SubtreeRunAction } from "./NormalRunAction";
+import { ChatMcpAttentionAction } from "../../../../../features/agents/lifecycle";
 import { SerialRunAction } from "./SerialRunAction";
 import { RunNowAction } from "./RunNowAction";
 import { recordSelectionProfilePoint } from "../../../../../shared/utilities/selectionProfile";
@@ -356,6 +357,7 @@ function IssueDetailContent({ issueId, detailsVisible }: { issueId: string; deta
           />
         }
       />
+      <ChatMcpAttentionAction issueId={task.id} />
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div

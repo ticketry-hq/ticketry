@@ -201,6 +201,7 @@ fn request(scope: CallerScope, key: &str) -> LaunchPolicyRequest {
         caller_scope: scope,
         idempotency_key: key.to_owned(),
         handoff: false,
+        host: None,
     }
 }
 
@@ -209,6 +210,7 @@ fn request(scope: CallerScope, key: &str) -> LaunchPolicyRequest {
 fn handoff_request(scope: CallerScope, key: &str) -> LaunchPolicyRequest {
     LaunchPolicyRequest {
         handoff: true,
+        host: None,
         ..request(scope, key)
     }
 }

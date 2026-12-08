@@ -42,6 +42,10 @@ pub struct LaunchPolicyRequest {
     /// The transition crossed a handoff edge, so the destination is delivered
     /// into the work item's live agent session when it still has one.
     pub handoff: bool,
+    /// A person's per-run host choice (`terminal` or `t3_thread`); None
+    /// leaves the host to the default. Stored as a string so the decision
+    /// stays provider-neutral.
+    pub host: Option<String>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -62,6 +66,10 @@ pub struct LaunchPolicyDecision {
     /// which is what they were.
     #[serde(default)]
     pub handoff: bool,
+    /// The person's per-run host choice, so a replayed decision launches on
+    /// the same host. Decisions recorded before Phase 3 read None.
+    #[serde(default)]
+    pub host: Option<String>,
     pub task_id: String,
     pub project_id: String,
     pub issue_type_id: String,

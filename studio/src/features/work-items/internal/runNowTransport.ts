@@ -45,13 +45,18 @@ function refusal(payload: RunNowPayload): RunNowRefusalError {
   return new RunNowRefusalError(body);
 }
 
-export function runWorkItemNow(issueId: string): Promise<RunNowResponse> {
+/**
+ * `host` is a person's choice ("Run in terminal") and is sent only then:
+ * absent, Rust resolves the stored default (D-9).
+ */
+export function runWorkItemNow(issueId: string, host?: "terminal"): Promise<RunNowResponse> {
   const requestIdentity = crypto.randomUUID();
   return studioRuntime().writeWorkTracker({
     graphQl: async (execute) => {
       const variables = {
         idOrKey: issueId,
         requestIdentity,
+        ...(host ? { host } : {}),
       };
       let response;
       try {

@@ -43,6 +43,8 @@ const ActiveProjectRunStatusDocument = gql`
         exitCode
         outputSequence @client
         lastOutputAt @client
+        host
+        outsideActivityAt @client
       }
       automationAttempts {
         __typename

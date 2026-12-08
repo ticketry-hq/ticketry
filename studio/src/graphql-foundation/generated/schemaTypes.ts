@@ -1092,6 +1092,7 @@ export type MutationRetry_Automation_AttemptArgs = {
 
 
 export type MutationRun_NowArgs = {
+  host?: InputMaybe<Scalars['String']['input']>;
   id_or_key: Scalars['String']['input'];
   request_identity: Scalars['String']['input'];
 };

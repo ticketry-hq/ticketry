@@ -70,6 +70,9 @@ export type FoundationDomainErrorCode =
   | "viewer_lease_storage_failed"
   | "subtree_run_not_enabled"
   | "chat_host_unavailable"
+  | "chat_provider_unsupported"
+  | "chat_profile_unsupported"
+  | "previous_run_unconfirmed"
   | "unknown";
 
 const knownDomainErrorCodes = new Set<FoundationDomainErrorCode>([
@@ -94,7 +97,8 @@ const knownDomainErrorCodes = new Set<FoundationDomainErrorCode>([
   "resume_unsupported", "resume_wrong_scope", "resume_already_resumed", "invalid_identity",
   "invalid_transport", "viewer_mechanics_not_prepared", "viewer_mechanics_failed",
   "agent_run_not_found", "viewer_lease_not_owned", "viewer_lease_storage_failed",
-  "subtree_run_not_enabled", "chat_host_unavailable", "unknown",
+  "subtree_run_not_enabled", "chat_host_unavailable", "chat_provider_unsupported",
+  "chat_profile_unsupported", "previous_run_unconfirmed", "unknown",
 ]);
 
 export function foundationDomainErrorCode(value: unknown): FoundationDomainErrorCode {

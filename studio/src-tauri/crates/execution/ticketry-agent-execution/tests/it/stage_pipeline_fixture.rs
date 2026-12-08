@@ -210,6 +210,7 @@ impl Fixture {
             caller_scope: CallerScope::RunNow,
             idempotency_key: format!("request-{id}"),
             handoff: false,
+            host: None,
             task_id: id.into(),
             project_id: "project".into(),
             issue_type_id: "type".into(),

@@ -55,4 +55,16 @@ describe("default agent launch worktree trust", () => {
 
     expect(isWorktreeTrustDeferred(TASK, PATH)).toBe(false);
   });
+
+  it("sends a person's host choice and nothing when Rust resolves the default", async () => {
+    tauri.isTauri.mockReturnValue(true);
+    tauri.invoke.mockResolvedValue({ agent_run_id: "run-1" });
+
+    await launchDefaultAgent(TASK, undefined, "terminal");
+
+    expect(tauri.invoke).toHaveBeenCalledWith(
+      "desktop_launch_default_coding_agent",
+      { issueId: TASK, host: "terminal" },
+    );
+  });
 });

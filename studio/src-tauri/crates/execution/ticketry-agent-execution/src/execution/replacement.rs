@@ -105,7 +105,7 @@ async fn settle_destination(
     Ok(())
 }
 
-fn failure_message(error: &RunEndingError) -> &'static str {
+pub(super) fn failure_message(error: &RunEndingError) -> &'static str {
     match error {
         RunEndingError::Unconfirmed { .. } => "The previous chat agent was not confirmed stopped.",
         RunEndingError::NoChatHost { .. } => {
@@ -116,7 +116,7 @@ fn failure_message(error: &RunEndingError) -> &'static str {
     }
 }
 
-async fn settle_replacement_failure(
+pub(super) async fn settle_replacement_failure(
     database: &DatabaseConnection,
     automation_attempt_id: Option<&str>,
     error: &RunEndingError,

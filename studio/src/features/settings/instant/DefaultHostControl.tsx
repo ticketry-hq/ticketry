@@ -48,8 +48,8 @@ async function saveDefaultHost(host: DefaultHost): Promise<InstantLaunchSettings
 }
 
 /**
- * Settings > Conversations "Default host": where a Conversation runs when the
- * composer does not choose. Each change saves at once. Builds without chat
+ * Settings > Conversations "New agents start in": where a Conversation the
+ * composer does not place, and a ticket run nobody chose a host for, runs. Each change saves at once. Builds without chat
  * show nothing.
  */
 export function DefaultHostControl({
@@ -114,11 +114,11 @@ function DefaultHostChoice({
   }
 
   const heading = (
-    <h3 id={headingId} className={SETTINGS_EYEBROW_CLASS}>Default host</h3>
+    <h3 id={headingId} className={SETTINGS_EYEBROW_CLASS}>New agents start in</h3>
   );
   const description = (
     <p className="mb-3 mt-1 text-sm text-text-muted">
-      Where a new conversation runs when the composer does not choose.
+      Applies to Conversations and ticket runs.
     </p>
   );
 
@@ -163,7 +163,7 @@ function DefaultHostChoice({
       {description}
       <div className="flex flex-wrap items-center gap-3">
         <SegmentedControl
-          label="Default host"
+          label="New agents start in"
           options={HOST_OPTIONS}
           value={shown}
           onChange={(host) => void choose(host)}

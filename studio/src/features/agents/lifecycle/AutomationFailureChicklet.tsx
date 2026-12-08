@@ -1,6 +1,8 @@
 import { useState, type MouseEvent } from "react";
 import { retryAutomationAttempt } from "../status/retryAutomationAttempt";
 import { useTaskAutomationAttempts } from "../status";
+import { chatRefusalFor } from "../launch-refusal";
+import { ChatRefusalChickletActions } from "./ChatRefusalChickletActions";
 
 interface Props {
   issueId: string;
@@ -19,13 +21,24 @@ export function AutomationFailureChicklet({
   const failed = attempts.filter((attempt) => attempt.status === "failed");
   if (failed.length === 0) return null;
 
-  const retryable = failed.filter((attempt) => attempt.retryable);
+  // The latest chat refusal, read from its detail (D-31); its ways out
+  // replace a bare 'Fix required', and a live chat run no host can stop
+  // offers ending it, never Retry.
+  const chatFailed = [...failed].reverse().find((attempt) =>
+    chatRefusalFor(attempt.failure?.code) !== null);
+  const chat = chatFailed
+    ? chatRefusalFor(chatFailed.failure?.code, { detail: chatFailed.failure?.detail })
+    : null;
+  const retryable = failed.filter((attempt) =>
+    attempt.retryable && !(chat && attempt === chatFailed && !chat.actions.includes("retry")));
   const pending = attempts.filter((attempt) => attempt.status === "pending");
   const retryPending = isRetrying || pending.length > 0;
   const title = failed
-    .map((attempt) => attempt.error)
+    .map((attempt) =>
+      attempt === chatFailed && chat ? chat.message : attempt.error)
     .filter(Boolean)
     .join("; ");
+  const offerRetry = retryable.length > 0 || !chat;
 
   const retry = async (event: MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
@@ -52,21 +65,26 @@ export function AutomationFailureChicklet({
       <span className="px-1" aria-hidden="true">
         {retryPending ? `⟳${attempts.length}` : `!${failed.length}`}
       </span>
-      <button
-        type="button"
-        className="border-l border-red-500/40 px-1 hover:bg-red-500/15 disabled:cursor-wait"
-        aria-label="Retry failed automated launch"
-        disabled={retryPending || retryable.length === 0}
-        onClick={(event) => void retry(event)}
-      >
-        {retryPending
-          ? "Retrying…"
-          : retryError
-            ? "Retry failed"
-            : retryable.length > 0
-              ? "Retry"
-              : "Fix required"}
-      </button>
+      {offerRetry ? (
+        <button
+          type="button"
+          className="border-l border-red-500/40 px-1 hover:bg-red-500/15 disabled:cursor-wait"
+          aria-label="Retry failed automated launch"
+          disabled={retryPending || retryable.length === 0}
+          onClick={(event) => void retry(event)}
+        >
+          {retryPending
+            ? "Retrying…"
+            : retryError
+              ? "Retry failed"
+              : retryable.length > 0
+                ? "Retry"
+                : "Fix required"}
+        </button>
+      ) : null}
+      {chat && chatFailed ? (
+        <ChatRefusalChickletActions refusal={chat} issueId={chatFailed.work_item_id} />
+      ) : null}
     </span>
   );
 }

@@ -15,7 +15,9 @@ MCP operation registry and covered by the socket-level Codex rename acceptance
 tests and resident-client rename/read contract tests.
 
 The connection never sends `thread/start`, `thread/resume`, or `thread/fork`,
-so the tmux-hosted Codex CLI keeps control of the conversation. Naming preserves
+so the tmux-hosted Codex CLI keeps control of the conversation. Chat-hosted runs,
+where T3's own app-server drives Codex, are covered by
+[ADR 0015](0015-chat-hosted-runs-let-t3-drive-codex.md). Naming preserves
 the AgentRun, provider session, terminal record, and tmux session identities.
 
 Title reads and renames are cosmetic. A missing executable, unavailable or restarting

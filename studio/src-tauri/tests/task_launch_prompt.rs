@@ -37,6 +37,7 @@ async fn policy_driven_task_launches_include_the_work_item_description() {
             id_or_key: compact(TASK_ID),
             request_identity: "run-now-prompt-regression".to_owned(),
             caller: RunNowCaller::Human,
+            host: None,
         })
         .await
         .unwrap();
@@ -64,6 +65,7 @@ async fn policy_driven_task_launches_include_the_work_item_description() {
                 caller_scope: scope,
                 idempotency_key: idempotency_key.to_owned(),
                 handoff: false,
+                host: None,
             })
             .await
             .unwrap();
@@ -126,6 +128,7 @@ async fn a_replacement_launch_names_the_previous_state_handoff_note() {
         id_or_key: compact(TASK_ID),
         request_identity: "run-now-handoff-note".to_owned(),
         caller: RunNowCaller::Human,
+        host: None,
     })
     .await
     .unwrap();
@@ -167,6 +170,7 @@ async fn a_replacement_launch_is_silent_without_a_handoff_note() {
         id_or_key: compact(TASK_ID),
         request_identity: "run-now-no-note".to_owned(),
         caller: RunNowCaller::Human,
+        host: None,
     })
     .await
     .unwrap();

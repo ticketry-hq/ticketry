@@ -1,15 +1,14 @@
-//! The routing guard: until routing arrives no product route reaches the
-//! chat host, so a task launch stays a terminal launch even with a Ready
-//! chat host installed.
+//! Ticket launch routing (D-9): the terminal side. A launch that resolves
+//! Terminal stays a terminal launch even with a Ready chat host installed;
+//! the chat side is `chat_delivery`.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use async_trait::async_trait;
-use ticketry_agent_execution::execute_launch_delivery as execute;
 use ticketry_launch::TerminalLaunchError;
 use ticketry_terminal::{
-    PersistedSessionName, TerminalCleanupService, TerminalLaunchCheckpoint, TerminalLaunchRuntime,
-    TerminalLaunchService, TerminalRuntimeObservation, VerifiedTerminalRuntime,
+    PersistedSessionName, TerminalLaunchCheckpoint, TerminalLaunchRuntime,
+    TerminalRuntimeObservation, VerifiedTerminalRuntime,
 };
 use ticketry_work_management::{open_for_commands, record};
 
@@ -82,41 +81,37 @@ pub(super) async fn delivery_store(directory: &std::path::Path) -> sea_orm::Data
     database
 }
 
-/// Until routing arrives no product route reaches the chat host: a task
-/// launch opens a terminal session even with a Ready chat host in the slot.
+/// The host a ticket launch resolves to: with a Ready chat host installed,
+/// a stored Terminal default, or a person's Terminal choice over a Chat
+/// default, opens a terminal session and never asks the chat host.
 #[tokio::test]
-async fn ticket_launch_stays_terminal_until_routing() {
-    let directory = tempfile::tempdir().unwrap();
-    let database = delivery_store(directory.path()).await;
-    let decision = decision();
-    record(&database, &decision).await.unwrap();
-    let (slot, host) = super::chat_host_fake::ready_slot();
-    assert!(slot.accepts_ticket_launches());
-    let launch = TerminalLaunchService::new(
-        database.clone(),
-        std::sync::Arc::new(StartingRuntime::default()),
-    )
-    .with_chat_host(slot);
-    let cleanup = TerminalCleanupService::new(
-        database.clone(),
-        std::sync::Arc::new(SettlingCleanupRuntime),
-    );
+async fn ticket_launch_routes_to_terminal_by_default_or_by_choice() {
+    for (default_host, choice) in [(None, None), (Some("t3_thread"), Some("terminal"))] {
+        let chat = super::chat_delivery::ChatDelivery::with(super::chat_host_fake::ready_slot()).await;
+        if let Some(default_host) = default_host {
+            chat.default_host(default_host).await;
+        }
+        assert!(chat.launch.chat_host().accepts_ticket_launches());
+        let decision = ticketry_work_management::LaunchPolicyDecision {
+            host: choice.map(str::to_owned),
+            ..decision()
+        };
+        let decision = record(&chat.database, &decision).await.unwrap();
 
-    let session = execute(&database, &launch, &cleanup, &decision)
-        .await
-        .unwrap();
+        let session = chat.deliver(&decision).await.unwrap();
 
-    assert_eq!(session.host, ticketry_runs::RunHostKind::Terminal);
-    assert_eq!(
-        count(
-            &database,
-            &format!(
-                "SELECT COUNT(*) AS count FROM agent_runs WHERE id = '{}' AND host = 'terminal'",
-                session.agent_run_id
+        assert_eq!(session.host, ticketry_runs::RunHostKind::Terminal);
+        assert_eq!(
+            count(
+                &chat.database,
+                &format!(
+                    "SELECT COUNT(*) AS count FROM agent_runs WHERE id = '{}' AND host = 'terminal'",
+                    session.agent_run_id
+                )
             )
-        )
-        .await,
-        1
-    );
-    assert!(host.started().is_empty(), "the chat host must not be asked");
+            .await,
+            1
+        );
+        assert!(chat.host.started().is_empty(), "the chat host must not be asked");
+    }
 }

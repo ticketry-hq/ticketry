@@ -606,6 +606,7 @@ ticketry-launch|materialize|fn|
 ticketry-launch|mcp_server_spec|fn|
 ticketry-launch|planning_reason|fn|
 ticketry-launch|provider_contract|fn|
+ticketry-launch|resolve_ticket_host|fn|
 ticketry-launch|stage_skill_warning|fn|
 ticketry-mcp|MCP_SOCKET_FILE_NAME|const|
 ticketry-mcp|McpConfiguration|struct|
@@ -716,6 +717,7 @@ ticketry-runs|MAX_REPLAY_BYTES|const|
 ticketry-runs|MAX_REPLAY_EVENTS|const|
 ticketry-runs|NewStatusEvent|struct|
 ticketry-runs|OutboxService|struct|
+ticketry-runs|ParticipantPair|struct|
 ticketry-runs|PrepareLaunchRequest|struct|
 ticketry-runs|PreparedLaunch|struct|
 ticketry-runs|QueryProjectionService|struct|

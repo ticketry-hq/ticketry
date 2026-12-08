@@ -91,6 +91,7 @@ async fn run_now(call: ToolCall, target: Target) -> Result<Value, CommandError> 
                 authenticated_run_id: principal.agent_run_id.clone(),
             }
         },
+        host: None,
     }))
     .await;
     Ok(match result {
@@ -144,6 +145,7 @@ async fn launch_default_coding_agent(
             caller_scope: CallerScope::Interactive,
             idempotency_key: uuid::Uuid::new_v4().simple().to_string(),
             handoff: false,
+            host: None,
         })
         .await
     {

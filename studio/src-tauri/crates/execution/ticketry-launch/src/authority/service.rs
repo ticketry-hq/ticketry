@@ -199,6 +199,7 @@ impl LaunchAuthorityService {
                 caller_scope: CallerScope::Interactive,
                 idempotency_key: request.client_request_id.clone(),
                 handoff: false,
+                host: None,
             })
             .await?;
         let paths = launch_paths(&self.paths, request).await?;

@@ -721,7 +721,7 @@ featureSuite("settings", { isolation: "case" }, () => {
     const openDefaultHost = async () => {
       const dialog = await openSettings(page);
       await dialog.getByRole("tab", { name: "Conversations" }).click();
-      const hosts = dialog.getByRole("radiogroup", { name: "Default host" });
+      const hosts = dialog.getByRole("radiogroup", { name: "New agents start in" });
       await expect(hosts.getByRole("radio", { name: "Terminal" })).toBeEnabled();
       return { dialog, hosts };
     };

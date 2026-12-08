@@ -94,6 +94,7 @@ impl Handoff {
             caller_scope: scope,
             idempotency_key: idempotency_key.to_owned(),
             handoff: true,
+            host: None,
             provider: "claude".to_owned(),
             ..decision()
         };

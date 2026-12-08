@@ -26,6 +26,7 @@ async fn key_resolution_excludes_only_the_authenticated_caller_and_launches_afte
             caller: RunNowCaller::Agent {
                 authenticated_run_id: CALLER_RUN.to_owned(),
             },
+            host: None,
         })
         .await
         .unwrap();
@@ -171,6 +172,7 @@ async fn run_now_with_another_live_run_replaces_it_and_launches_once() {
             caller: RunNowCaller::Agent {
                 authenticated_run_id: CALLER_RUN.to_owned(),
             },
+            host: None,
         })
         .await
         .unwrap();

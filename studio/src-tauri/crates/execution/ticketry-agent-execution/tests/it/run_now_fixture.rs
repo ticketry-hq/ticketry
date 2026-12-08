@@ -12,6 +12,7 @@ use ticketry_agent_execution::{
     RunNowCaller, RunNowLauncher, RunNowRefusal, RunNowRequest, RunNowRun, RunNowService,
 };
 use ticketry_entities::{issue, launch_policy_decision, transition_occurrence};
+use ticketry_launch::ChatHostSlot;
 use ticketry_work_management::{open_for_commands, LaunchPolicyDecision, LaunchPolicyResolver};
 
 pub(crate) const PROJECT: &str = "20000000000000000000000000000000";
@@ -39,6 +40,8 @@ struct RecordingLauncher {
     database: DatabaseConnection,
     launches: Arc<AtomicUsize>,
     failures_remaining: AtomicUsize,
+    /// The code a failing launch reports.
+    failure: String,
     settled: Mutex<HashMap<String, RunNowRun>>,
 }
 
@@ -67,7 +70,7 @@ impl RunNowLauncher for RecordingLauncher {
             })
             .is_ok()
         {
-            return Err("terminal_runtime_unavailable".to_owned());
+            return Err(self.failure.clone());
         }
         let run = RunNowRun {
             target_id: decision.task_id.clone(),
@@ -80,6 +83,15 @@ impl RunNowLauncher for RecordingLauncher {
 }
 
 pub(crate) async fn fixture(failure: Option<&str>) -> Fixture {
+    fixture_with_chat_host(failure, ChatHostSlot::new()).await
+}
+
+/// The fixture with `chat_host` as the service's chat host slot: empty, or
+/// a Ready or down fake from `chat_host_fake`.
+pub(crate) async fn fixture_with_chat_host(
+    failure: Option<&str>,
+    chat_host: ChatHostSlot,
+) -> Fixture {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("state.db");
     let writer = Database::connect(format!("sqlite:{}?mode=rwc", path.display()))
@@ -237,9 +249,11 @@ pub(crate) async fn fixture(failure: Option<&str>) -> Fixture {
             database: database.clone(),
             launches: launches.clone(),
             failures_remaining: AtomicUsize::new(usize::from(failure.is_some())),
+            failure: failure.unwrap_or_default().to_owned(),
             settled: Mutex::new(HashMap::new()),
         }),
         None,
+        chat_host,
     );
     Fixture {
         _directory: directory,
@@ -265,6 +279,7 @@ pub(crate) fn human(id_or_key: &str) -> RunNowRequest {
         id_or_key: id_or_key.to_owned(),
         request_identity: "request-1".to_owned(),
         caller: RunNowCaller::Human,
+        host: None,
     }
 }
 

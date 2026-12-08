@@ -1,5 +1,6 @@
 //! Execution capability: dependency graph, run persistence, and reconciliation.
 
+pub(crate) mod chat_delivery;
 mod chat_handoff;
 pub(crate) mod chat_run_standing;
 pub(crate) mod graph;

@@ -1,0 +1,78 @@
+import { launchFailureMessage } from "../terminal";
+
+/** A way out of a chat refusal that does not loop back to the same refusal. */
+export type ChatRefusalAction = "retry" | "run_in_terminal" | "end_previous_run";
+
+export interface ChatRefusal {
+  readonly code: string;
+  readonly message: string;
+  readonly actions: readonly ChatRefusalAction[];
+  /** The live chat run to end first, for `end_previous_run`. */
+  readonly previousRunId: string | null;
+}
+
+/**
+ * A live chat run, and no chat host installed to stop it (S3): every run on
+ * the ticket, on either host, is refused alike until a person ends it, so
+ * Retry and Run in terminal would only loop. Ending needs no host.
+ */
+export const LIVE_CHAT_INCUMBENT_MESSAGE =
+  "The previous chat agent is still live and no chat host is running to stop it. "
+  + "End it, then try again.";
+
+/** The detail Rust gives that refusal: `<run>: live, no chat host installed`. */
+const LIVE_INCUMBENT_DETAIL = /^(.+): live, no chat host installed$/;
+
+const CHAT_REFUSAL_ACTIONS: Record<string, readonly ChatRefusalAction[]> = {
+  chat_host_unavailable: ["retry", "run_in_terminal"],
+  chat_provider_unsupported: ["run_in_terminal"],
+  chat_profile_unsupported: ["run_in_terminal"],
+  previous_run_unconfirmed: ["retry"],
+};
+
+export function isChatRefusalCode(code: string | null | undefined): boolean {
+  return typeof code === "string" && code in CHAT_REFUSAL_ACTIONS;
+}
+
+/**
+ * What a chat refusal says and offers (D-10, D-31), or null for any other
+ * code. `detail` is the refusal's detail where the caller has one (an
+ * automation attempt); `liveChatRunId` is a live chat run on the same ticket,
+ * for callers that get the bare code (Run item, Run now).
+ */
+export function chatRefusalFor(
+  code: string | null | undefined,
+  { detail = null, liveChatRunId = null }: {
+    detail?: string | null;
+    liveChatRunId?: string | null;
+  } = {},
+): ChatRefusal | null {
+  if (!code || !isChatRefusalCode(code)) return null;
+  if (code === "chat_host_unavailable") {
+    const incumbent = detail?.match(LIVE_INCUMBENT_DETAIL)?.[1] ?? liveChatRunId;
+    if (incumbent) {
+      return {
+        code,
+        message: LIVE_CHAT_INCUMBENT_MESSAGE,
+        actions: ["end_previous_run"],
+        previousRunId: incumbent,
+      };
+    }
+  }
+  return {
+    code,
+    message: launchFailureMessage(code),
+    actions: CHAT_REFUSAL_ACTIONS[code]!,
+    previousRunId: null,
+  };
+}
+
+/** The stable code a launch refusal carries: a bare string (desktop) or a body's `code`. */
+export function launchRefusalCode(error: unknown): string | null {
+  if (typeof error === "string") return error;
+  const body = error && typeof error === "object"
+    ? (error as { body?: unknown }).body
+    : null;
+  const code = body && typeof body === "object" ? (body as { code?: unknown }).code : null;
+  return typeof code === "string" ? code : null;
+}

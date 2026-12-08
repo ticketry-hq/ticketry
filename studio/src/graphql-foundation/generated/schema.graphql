@@ -780,7 +780,7 @@ type Mutation {
 	terminal_output_observe(agent_run_id: String!): TerminalOutputObservation!
 	agent_execution_create(project_id: String!, sprint_id: String!, client_request_id: String!): AgentExecutions!
 	agent_execution_update(project_id: String!, id: String!, cancel_requested: Boolean!): AgentExecutions!
-	run_now(id_or_key: String!, request_identity: String!): RunNowPayload!
+	run_now(id_or_key: String!, request_identity: String!, host: String): RunNowPayload!
 	graph_run_create(root_id: String!, execution_mode: String): GraphRunMutationPayload!
 	graph_run_update(root_id: String!, execution_mode: String): GraphRunMutationPayload!
 	graph_run_delete(root_id: String!): GraphRunDeletePayload!

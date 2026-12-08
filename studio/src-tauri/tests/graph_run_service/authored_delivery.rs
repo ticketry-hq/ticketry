@@ -76,6 +76,7 @@ async fn initial_authored_agent_delivery_preserves_automation_identity_and_runs_
             caller_scope: CallerScope::AutoStart,
             idempotency_key: transition_id.into(),
             handoff: false,
+            host: None,
         })
         .await
         .unwrap();

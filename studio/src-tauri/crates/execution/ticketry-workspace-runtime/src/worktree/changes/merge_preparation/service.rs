@@ -104,6 +104,7 @@ impl MergePreparationService {
                 caller_scope: CallerScope::Interactive,
                 idempotency_key: operation_id.to_owned(),
                 handoff: false,
+                host: None,
             })
             .await?;
         decision.prompt = prompt::build(&row, &status, pull_request_url);

@@ -261,7 +261,13 @@ export function useTaskWorkspace({
     requestTerminalFocus,
     focusAuthorized,
   });
-  const chatTabs = useChatTabs({ terminalTabs: tabs, projectId, moduleId, conversationRunId });
+  const chatTabs = useChatTabs({
+    terminalTabs: tabs,
+    projectId,
+    moduleId,
+    conversationRunId,
+    taskId: workspaceTabWorkItemId,
+  });
   const chatRunIds = useMemo(() => new Set(chatTabs.keys()), [chatTabs]);
   const {
     terminalIds: termIds,

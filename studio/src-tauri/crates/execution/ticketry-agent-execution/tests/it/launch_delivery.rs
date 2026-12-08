@@ -74,6 +74,7 @@ pub(super) fn decision() -> LaunchPolicyDecision {
         caller_scope: CallerScope::RunNow,
         idempotency_key: "transport-request".to_owned(),
         handoff: false,
+        host: None,
         task_id: CLAIMED_CHILD.to_owned(),
         project_id: PROJECT.to_owned(),
         issue_type_id: "00000000000000000000000000089304".to_owned(),

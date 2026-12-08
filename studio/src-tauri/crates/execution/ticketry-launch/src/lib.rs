@@ -36,6 +36,7 @@ mod trace_reasons;
 pub use authority::{
     admit_chat_ticket, compose_task_prompt, InteractiveLaunchAuthority, LaunchAuthorityError,
     LaunchAuthorityErrorCode, LaunchAuthorityService, ResolvedLaunchMaterial, TaskPromptSource,
+    resolve_ticket_host,
 };
 pub use chat_ticket::ChatTicket;
 pub use paths::{

@@ -38,6 +38,7 @@ mod lifecycle;
 mod lifecycle_types;
 mod mcp_handshake;
 mod ownership_manifest;
+mod participant_pair;
 mod queries;
 mod readiness;
 mod readiness_gate;
@@ -77,6 +78,7 @@ pub use launch_outcome::LaunchSettlementParticipant;
 pub use launch_outcome::{LaunchOutcome, RecordedLaunch};
 pub use launch_preparation::LaunchPreparationParticipant;
 pub use launch_preparation::{PrepareLaunchRequest, PreparedLaunch, RunSnapshot};
+pub use participant_pair::ParticipantPair;
 pub use launch_probe::{LaunchRuntimeProbe, RuntimeIdentity, RuntimeObservation};
 pub use launch_reconciliation::{
     LaunchReconciliationService, ReconciledEffect, ReconciliationDecision, ReconciliationReport,

@@ -19,6 +19,7 @@ pub(crate) async fn submit_interactive(
             caller_scope: CallerScope::Interactive,
             idempotency_key: uuid::Uuid::new_v4().simple().to_string(),
             handoff: false,
+            host: None,
         })
         .await
         .map_err(|error| error.code().to_owned())?;

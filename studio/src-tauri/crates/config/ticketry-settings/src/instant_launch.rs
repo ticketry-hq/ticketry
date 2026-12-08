@@ -18,9 +18,11 @@ const DEFAULT_HOST_VALUES: [&str; 2] = ["terminal", "t3_thread"];
 pub struct InstantLaunchSettings {
     pub initial_prompt: String,
     pub auto_close: bool,
-    /// Where a new Conversation runs when the composer does not choose:
-    /// `terminal` or `t3_thread`. Rows written before it existed read
-    /// `terminal`. Only the frontend reads it; launch authority does not.
+    /// Where a new agent runs when the person does not choose: `terminal`
+    /// or `t3_thread`. Rows written before it existed read `terminal`. The
+    /// frontend reads it for Conversations; ticket runs resolve it in Rust
+    /// (ticketry-launch `resolve_ticket_host`), only while a chat host is
+    /// installed.
     #[serde(default = "default_host")]
     pub default_host: String,
 }

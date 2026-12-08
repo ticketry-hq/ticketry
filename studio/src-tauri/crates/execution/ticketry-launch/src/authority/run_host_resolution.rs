@@ -1,17 +1,52 @@
-//! Which host a launch runs in: the request's host, else a terminal.
+//! Which host a launch runs in.
 //!
-//! The frontend resolves the user's default host and chooses the mutation, so
-//! no launch path reads a stored default here. A future Rust reader of the
-//! stored default converts it with `RunHostKind`'s `FromStr`. The stored
-//! default's allowlist lives in config-tier ticketry-settings, which cannot
-//! name `RunHostKind`; the tier test below keeps the two equal.
+//! A Conversation's host comes from its request: the frontend resolves the
+//! user's default for the composer (`resolve_run_host`). A ticket run's host
+//! is resolved here in Rust (`resolve_ticket_host`, D-9): a person's per-run
+//! choice wins; otherwise the stored default applies only when a chat host is
+//! installed, so a build with the chat gate closed ignores a stored
+//! `t3_thread` and runs in a terminal. There is no silent fallback from an
+//! installed host that cannot take a ticket now (D-10). The stored default's
+//! allowlist lives in config-tier ticketry-settings, which cannot name
+//! `RunHostKind`; the tier test below keeps the two equal.
 
 use ticketry_runs::RunHostKind;
+use ticketry_settings::InstantLaunchSettings;
+
+use crate::run_host::{ChatHostSlot, RunHostError};
+use crate::terminal_session::TerminalLaunchError;
 
 /// An explicit host wins; a request that did not ask runs in a terminal.
 pub(crate) fn resolve_run_host(request: Option<RunHostKind>) -> RunHostKind {
     request.unwrap_or(RunHostKind::Terminal)
 }
+
+/// The host a ticket stage run uses: `choice` (a person's per-run pick)
+/// first, then `setting`'s default when `slot` has a host installed, else a
+/// terminal. Chat that the installed host cannot take now (not Ready, names
+/// not reconciled, no ticket authority) is refused `chat_host_unavailable`.
+pub fn resolve_ticket_host(
+    choice: Option<RunHostKind>,
+    setting: &InstantLaunchSettings,
+    slot: &ChatHostSlot,
+) -> Result<RunHostKind, TerminalLaunchError> {
+    let host = match choice {
+        Some(host) => host,
+        None if slot.host().is_none() => return Ok(RunHostKind::Terminal),
+        None => setting
+            .default_host
+            .parse::<RunHostKind>()
+            .unwrap_or(RunHostKind::Terminal),
+    };
+    if host == RunHostKind::T3Thread && !slot.accepts_ticket_launches() {
+        return Err(RunHostError::Unavailable.into());
+    }
+    Ok(host)
+}
+
+#[cfg(test)]
+#[path = "run_host_resolution_tests.rs"]
+mod ticket_host_tests;
 
 #[cfg(test)]
 mod tests {

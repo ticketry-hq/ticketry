@@ -40,6 +40,7 @@ pub async fn prepare_pending_retries(
             caller_scope: CallerScope::Retry,
             idempotency_key: attempt.id,
             handoff,
+            host: None,
         };
         match resolver.resolve(request.clone()).await {
             Ok(decision) => {

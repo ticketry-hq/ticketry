@@ -150,6 +150,7 @@ async fn a_reconcilers_stale_decision_does_not_end_a_fresh_storys_acknowledged_l
             caller_scope: CallerScope::Interactive,
             idempotency_key: uuid::Uuid::new_v4().simple().to_string(),
             handoff: false,
+            host: None,
         })
         .await
         .unwrap();

@@ -1,5 +1,6 @@
 import type { SessionTab } from "../agents/terminal";
 import type { InstantRunTicket } from "../agents/terminal";
+import type { TaskChatRun } from "./taskChatRuns";
 
 /** What one chat tab presents. */
 export interface ChatTab {
@@ -33,13 +34,16 @@ export interface ChatTabSources {
   readonly conversationRunId: string | null;
   /** That module's ticket rows. */
   readonly tickets: readonly InstantRunTicket[];
+  /** The ticket's own chat-hosted runs (a ticket workspace), from `selectTaskChatRuns`. */
+  readonly taskChatRuns?: readonly TaskChatRun[];
 }
 
 /**
  * The workspace's chat tabs, keyed by run.
  *
  * A hosted chat (a ticket row on the chat host, live or ended) is its own
- * Conversation: its tab is shown when the workspace presents that row. The
+ * Conversation: its tab is shown when the workspace presents that row. A
+ * ticket's chat-hosted runs each get a Chat tab with no terminal tab. The
  * development thread map adds a chat tab beside a terminal run's tab, unless
  * the user closed it in this page.
  */
@@ -60,6 +64,18 @@ export function chatTabsFor(sources: ChatTabSources): ChatTabs {
       ended: hosted.endedAt !== null,
       endKind: hosted.endKind,
       outsideActivityAt: hosted.outsideActivityAt,
+    });
+  }
+  for (const run of sources.taskChatRuns ?? []) {
+    if (tabs.has(run.runId)) continue;
+    tabs.set(run.runId, {
+      runId: run.runId,
+      hosted: true,
+      terminalSessionId: null,
+      label: "Chat",
+      ended: run.ended,
+      endKind: run.endKind,
+      outsideActivityAt: run.outsideActivityAt,
     });
   }
   for (const terminal of sources.terminalTabs) {

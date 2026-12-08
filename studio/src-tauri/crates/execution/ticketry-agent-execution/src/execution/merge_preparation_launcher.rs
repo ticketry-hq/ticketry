@@ -30,7 +30,11 @@ impl MergePreparationLauncher for TerminalMergePreparationLauncher {
         &self,
         decision: &LaunchPolicyDecision,
     ) -> Result<LaunchedAgent, MergePreparationError> {
-        let decision = record(&self.database, decision).await?;
+        // Merge preparation stays on the terminal host, whatever the
+        // default host says.
+        let mut decision = decision.clone();
+        decision.host = Some(ticketry_runs::RunHostKind::Terminal.as_str().to_owned());
+        let decision = record(&self.database, &decision).await?;
         let cleanup = ticketry_terminal::TerminalCleanupService::with_tmux(self.database.clone());
         let launched = Box::pin(super::launch_delivery::execute(
             &self.database,

@@ -92,6 +92,7 @@ pub async fn prepare_pending_auto_starts(
             // occurrence keeps delivery faithful to the workflow the mover
             // actually crossed, even if the edge is reconfigured afterwards.
             handoff: occurrence.handoff,
+            host: None,
         };
         match resolver.resolve(request.clone()).await {
             Ok(decision) => {

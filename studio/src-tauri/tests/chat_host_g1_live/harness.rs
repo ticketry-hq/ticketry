@@ -217,6 +217,7 @@ impl Harness {
             caller_scope: CallerScope::RunNow,
             idempotency_key: format!("g1-{}-{}", ticket.seq, self.launches),
             handoff: false,
+            host: None,
             task_id: ticket.task_id.to_owned(),
             project_id: PROJECT.to_owned(),
             issue_type_id: fixture::ISSUE_TYPE.to_owned(),

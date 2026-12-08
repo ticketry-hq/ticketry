@@ -3,6 +3,7 @@ use std::sync::Arc;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 
 use ticketry_entities::{issue, issue_type, issue_type_transition, state, transition_occurrence};
+use ticketry_launch::ChatHostSlot;
 use ticketry_terminal::TerminalLaunchService;
 use ticketry_work_management::work_item;
 use ticketry_work_management::{
@@ -15,6 +16,7 @@ use ticketry_work_management::{
     WorkFactRecorder,
 };
 
+use super::chat_preflight::chat_preflight;
 use super::launcher::{RunNowLauncher, TerminalRunNowLauncher};
 use super::refusals::{
     identity_conflict, implementation_not_configured, launch_failure, not_eligible, policy_refusal,
@@ -30,6 +32,7 @@ pub struct RunNowService {
     policy: LaunchPolicyResolver,
     launcher: Arc<dyn RunNowLauncher>,
     facts: Option<WorkFactRecorder>,
+    chat_host: ChatHostSlot,
 }
 
 impl RunNowService {
@@ -39,12 +42,14 @@ impl RunNowService {
         terminals: TerminalLaunchService,
         facts: Option<WorkFactRecorder>,
     ) -> Self {
+        let chat_host = terminals.chat_host().clone();
         let launcher = Arc::new(TerminalRunNowLauncher::new(database.clone(), terminals));
         Self {
             database,
             policy,
             launcher,
             facts,
+            chat_host,
         }
     }
 
@@ -54,12 +59,14 @@ impl RunNowService {
         policy: LaunchPolicyResolver,
         launcher: Arc<dyn RunNowLauncher>,
         facts: Option<WorkFactRecorder>,
+        chat_host: ChatHostSlot,
     ) -> Self {
         Self {
             database,
             policy,
             launcher,
             facts,
+            chat_host,
         }
     }
 
@@ -199,7 +206,10 @@ impl RunNowService {
         }
 
         let decision = match recorded {
-            Some(decision) => decision,
+            Some(decision) => {
+                chat_preflight(&self.database, &self.chat_host, &projected.id, &decision).await?;
+                decision
+            }
             None => {
                 // The launch runs as the converted Implementation task, so its
                 // binding, not the Story's, selects and validates the agent.
@@ -213,11 +223,15 @@ impl RunNowService {
                             caller_scope: CallerScope::RunNow,
                             idempotency_key: request.request_identity.clone(),
                             handoff: false,
+                            host: request.host.map(|host| host.as_str().to_owned()),
                         },
                         &conversion.id,
                     )
                     .await
                     .map_err(|error| policy_refusal(&projected.id, error))?;
+                // Refused while the Story still sits in Ideas: nothing is
+                // recorded or moved.
+                chat_preflight(&self.database, &self.chat_host, &projected.id, &decision).await?;
                 record(&self.database, &decision)
                     .await
                     .map_err(|error| policy_refusal(&projected.id, error))?

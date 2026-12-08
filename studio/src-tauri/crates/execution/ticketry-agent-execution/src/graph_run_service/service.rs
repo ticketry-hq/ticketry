@@ -1,4 +1,4 @@
-use super::pipeline::{pin_child_state, shell_first};
+use super::pipeline::pin_child_state;
 use chrono::Utc;
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
@@ -17,7 +17,8 @@ use ticketry_entities::{
     issue, {graph_run, launch_claim},
 };
 use ticketry_launch::{compose_task_prompt, TaskPromptSource};
-use ticketry_launch::{CreateTerminalSession, TerminalLaunchKind};
+use ticketry_launch::{resolve_ticket_host, CreateTerminalSession, TerminalLaunchKind};
+use ticketry_runs::RunHostKind;
 use ticketry_terminal::TerminalLaunchService;
 use ticketry_work_management::{
     CallerScope, LaunchPolicyDecision, LaunchPolicyRequest, LaunchPolicyResolver,
@@ -29,6 +30,7 @@ pub(crate) fn set_production_mutations_open(open: bool) {
     PRODUCTION_MUTATIONS_OPEN.store(open, Ordering::Release);
 }
 
+use super::child_launch::{campaign_host, launch_child, ChildLaunchFailure};
 use super::claim::{serial_frontier_pending, CampaignClaim, ClaimGeneration, ClaimSelection};
 use super::edition_mode::press_mode;
 use super::legacy_stage_skills;
@@ -70,6 +72,8 @@ struct GraphRunPolicySnapshot<'a> {
     module_id: &'a str,
     module_link_path: Option<&'a str>,
     pipeline: Option<&'a ticketry_work_management::StagePipelineDefinition>,
+    /// The host the campaign's children run on, resolved at creation.
+    host: &'a str,
 }
 
 #[derive(Deserialize)]
@@ -90,6 +94,9 @@ struct StoredGraphRunPolicy {
     module_link_path: Option<String>,
     #[serde(default)]
     pipeline: Option<ticketry_work_management::StagePipelineDefinition>,
+    /// Absent in snapshots written before Phase 3: those run on the terminal.
+    #[serde(default)]
+    host: Option<String>,
 }
 
 impl GraphRunService {
@@ -195,6 +202,18 @@ impl GraphRunService {
     /// Policy and graph validation finish before the first Graph Run write.
     /// Each child claim then commits with its Runs and Terminal launch material;
     /// runtime creation happens only after that transaction closes.
+    /// The host a new campaign's children run on (D-9): the stored default
+    /// while a chat host is installed, else a terminal. A Chat default the
+    /// host cannot take now is kept, so each child's preparation refuses it
+    /// with `chat_host_unavailable` rather than silently running elsewhere.
+    async fn campaign_host(&self) -> Result<RunHostKind, GraphRunServiceError> {
+        let settings = ticketry_settings::load_instant_launch_settings(&self.database).await?;
+        Ok(
+            resolve_ticket_host(None, &settings, self.terminal_launch.chat_host())
+                .unwrap_or(RunHostKind::T3Thread),
+        )
+    }
+
     pub async fn create_or_press(
         &self,
         request: GraphRunRequest,
@@ -247,6 +266,7 @@ impl GraphRunService {
                 caller_scope: CallerScope::Subtree,
                 idempotency_key: uuid::Uuid::new_v4().simple().to_string(),
                 handoff: false,
+                host: None,
             })
             .await?;
         if compact(&decision.project_id) != root.project_id
@@ -258,6 +278,7 @@ impl GraphRunService {
                 "Launch policy resolved outside the dependency graph scope.",
             ));
         }
+        let host = self.campaign_host().await?;
         let policy_snapshot = serde_json::to_string(&GraphRunPolicySnapshot {
             policy_version: POLICY_SNAPSHOT_VERSION,
             workflow_revision: decision.policy_version,
@@ -273,6 +294,7 @@ impl GraphRunService {
             module_id: &decision.module_link.module_id,
             module_link_path: decision.module_link.path.as_deref(),
             pipeline: decision.pipeline.as_ref(),
+            host: host.as_str(),
         })
         .map_err(|error| {
             GraphRunServiceError::new(
@@ -365,18 +387,20 @@ impl GraphRunService {
             let accepted = ticketry_diagnostics::requested_by(
                 ticketry_diagnostics::LaunchSurface::DependencyGraph,
                 async {
-                    let mut launch_request =
+                    let launch_request =
                         terminal_request(&decision, &identity, &child_id, &module_id, prompt);
-                    if shell_first(&child_decision) {
-                        launch_request.prompt = None;
-                    }
-                    let accepted = match self
-                        .terminal_launch
-                        .prepare_with_participant(launch_request, &claim)
-                        .await
+                    let run = match launch_child(
+                        &self.database,
+                        &self.terminal_launch,
+                        &claim,
+                        &child_decision,
+                        launch_request,
+                        host,
+                    )
+                    .await
                     {
-                        Ok(accepted) => accepted,
-                        Err(error)
+                        Ok(run) => run,
+                        Err(ChildLaunchFailure::Prepare(error))
                             if taken_by_another_launch(
                                 &self.database,
                                 &root_id,
@@ -389,32 +413,14 @@ impl GraphRunService {
                         {
                             return Ok(None);
                         }
-                        Err(error) => return Err(error.into()),
+                        Err(ChildLaunchFailure::Prepare(error)) => return Err(error.into()),
+                        Err(ChildLaunchFailure::Graph(error)) => return Err(error),
                     };
-                    // Runtime settlement is status-driven. Once preparation
-                    // commits, a terminal error must not erase this request's
-                    // accepted child.
-                    let launched = LaunchedChild {
+                    Ok::<Option<LaunchedChild>, GraphRunServiceError>(Some(LaunchedChild {
                         task_id: child_id.clone(),
-                        agent_run_id: accepted.agent_run_id.clone(),
+                        agent_run_id: run.agent_run_id,
                         provider: decision.provider.clone(),
-                    };
-                    let pipeline_run_id = super::pipeline::adopt_pipeline(
-                        &self.database,
-                        &self.terminal_launch,
-                        &child_decision,
-                        &accepted.agent_run_id,
-                    )
-                    .await?;
-                    let _ = self.terminal_launch.execute_accepted(accepted).await;
-                    super::pipeline::start_shell_first(
-                        &self.database,
-                        &self.terminal_launch,
-                        &child_decision,
-                        pipeline_run_id,
-                    )
-                    .await?;
-                    Ok::<Option<LaunchedChild>, GraphRunServiceError>(Some(launched))
+                    }))
                 },
             )
             .await?;
@@ -551,6 +557,7 @@ impl GraphRunService {
                 caller_scope: CallerScope::Subtree,
                 idempotency_key: identity.request_id.clone(),
                 handoff: false,
+                host: None,
                 task_id: child_id.clone(),
                 project_id: graph.project_id.clone(),
                 issue_type_id: String::new(),
@@ -595,7 +602,7 @@ impl GraphRunService {
             let launched_child = ticketry_diagnostics::requested_by(
                 ticketry_diagnostics::LaunchSurface::DependencyGraph,
                 async {
-                    let mut launch_request = stored_terminal_request(
+                    let launch_request = stored_terminal_request(
                         &policy,
                         &identity,
                         &child_id,
@@ -603,34 +610,24 @@ impl GraphRunService {
                         prompt,
                         &stage_skills,
                     );
-                    if shell_first(&child_decision) {
-                        launch_request.prompt = None;
-                    }
-                    let accepted = self
-                        .terminal_launch
-                        .prepare_with_participant(launch_request, &claim)
-                        .await?;
-                    let launched = LaunchedChild {
+                    let run = launch_child(
+                        &self.database,
+                        &self.terminal_launch,
+                        &claim,
+                        &child_decision,
+                        launch_request,
+                        campaign_host(policy.host.as_deref()),
+                    )
+                    .await
+                    .map_err(|failure| match failure {
+                        ChildLaunchFailure::Prepare(error) => error.into(),
+                        ChildLaunchFailure::Graph(error) => error,
+                    })?;
+                    Ok::<LaunchedChild, GraphRunServiceError>(LaunchedChild {
                         task_id: child_id.clone(),
-                        agent_run_id: accepted.agent_run_id.clone(),
+                        agent_run_id: run.agent_run_id,
                         provider: policy.agent.clone(),
-                    };
-                    let pipeline_run_id = super::pipeline::adopt_pipeline(
-                        &self.database,
-                        &self.terminal_launch,
-                        &child_decision,
-                        &accepted.agent_run_id,
-                    )
-                    .await?;
-                    let _ = self.terminal_launch.execute_accepted(accepted).await;
-                    super::pipeline::start_shell_first(
-                        &self.database,
-                        &self.terminal_launch,
-                        &child_decision,
-                        pipeline_run_id,
-                    )
-                    .await?;
-                    Ok::<LaunchedChild, GraphRunServiceError>(launched)
+                    })
                 },
             )
             .await?;

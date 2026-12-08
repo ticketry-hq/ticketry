@@ -79,6 +79,7 @@ CODING-2685; this campaign adds structural checks only.
 - [Module terminal panel](module-terminal-panel.md): shell tabs, lifecycle actions, panel sizing and keyboard cycling.
 - [Conversations](conversations.md): instant launch, composer, rename and conversation terminal.
 - [Agent chat](agent-chat.md): development-gated chat tab showing a run's T3 chat page beside its terminal.
+- [Ticket chat runs](ticket-chat-runs.md): default host for ticket runs, chat refusals and their ways out, the ticket Chat tab.
 - [Worktrees and changes](worktrees-and-changes.md): checkout selection, branch inspection, files, diffs and patches.
 - [Dependency-graph runs](dependency-graph-runs.md): persisted parallel/serial campaigns and factual planning reads.
 

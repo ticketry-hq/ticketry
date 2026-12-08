@@ -250,7 +250,9 @@ async fn initialize_with_worktracker_commands_and_install_inner(
         )
         .with_authority(std::sync::Arc::new(
             ticketry_launch::LaunchAuthorityService::new(worktracker_database.clone()),
-        )),
+        ))
+        // Run Now and Graph Runs resolve a ticket's host against this slot.
+        .with_chat_host(chat_host_slot.clone()),
         viewers: viewer_ownership.clone(),
         output_activity: ticketry_terminal::TerminalOutputActivityService::production(
             worktracker_database.clone(),

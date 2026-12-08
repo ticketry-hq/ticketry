@@ -60,7 +60,10 @@ impl RecoveryRuntimes {
                 )
                 .with_authority(Arc::new(
                     ticketry_launch::LaunchAuthorityService::new(database),
-                )),
+                ))
+                // Recorded ticket decisions resolve their host here too, so
+                // the reconciler must see the chat host recovery installs.
+                .with_chat_host(composed.chat_host_slot()),
             ),
             Arc::clone(&terminal),
             ExecutionReconciliationConfig::default(),

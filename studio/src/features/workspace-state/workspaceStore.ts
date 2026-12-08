@@ -64,4 +64,4 @@ useClientStore.subscribe((state, previous) => {
 
 // Compatibility exports while feature callers move to their shell-owned stores.
 export { dialog } from "../../app/shell/dialogStore";
-export { toast } from "../../app/shell/toastStore";
+export { toast, type ToastAction } from "../../app/shell/toastStore";

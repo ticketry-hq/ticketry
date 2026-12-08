@@ -6,6 +6,7 @@
 
 export { AgentStateBadge } from "./AgentStateBadge";
 export { ClaudeStartupAttentionAction } from "./ClaudeStartupAttentionAction";
+export { ChatMcpAttentionAction, CHAT_MCP_UNREACHED_MESSAGE } from "./ChatMcpAttentionAction";
 export { AutomationDeliveryChicklet } from "./AutomationDeliveryChicklet";
 export { AutomationFailureChicklet } from "./AutomationFailureChicklet";
 export { ScratchStateBadge } from "./ScratchStateBadge";

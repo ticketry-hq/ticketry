@@ -373,7 +373,7 @@ export const chatHostCases = {
     const openDefaultHost = async () => {
       const dialog = await openSettings(page);
       await dialog.getByRole("tab", { name: "Conversations" }).click();
-      const hosts = dialog.getByRole("radiogroup", { name: "Default host" });
+      const hosts = dialog.getByRole("radiogroup", { name: "New agents start in" });
       await expect(hosts.getByRole("radio", { name: "Terminal" })).toBeEnabled();
       return hosts;
     };
@@ -416,12 +416,12 @@ export const chatHostCases = {
       const releaseRead = await failGraphqlOperation(page, "LoadInstantLaunchSetting");
       const dialog = await openSettings(page);
       await dialog.getByRole("tab", { name: "Conversations" }).click();
-      const section = dialog.getByRole("region", { name: "Default host" });
+      const section = dialog.getByRole("region", { name: "New agents start in" });
       await expect(section).toContainText("The default host could not be loaded.");
-      await expect(section.getByRole("radiogroup", { name: "Default host" })).toHaveCount(0);
+      await expect(section.getByRole("radiogroup", { name: "New agents start in" })).toHaveCount(0);
       await releaseRead();
       await section.getByRole("button", { name: "Retry", exact: true }).click();
-      const hosts = section.getByRole("radiogroup", { name: "Default host" });
+      const hosts = section.getByRole("radiogroup", { name: "New agents start in" });
       await expect(hosts.getByRole("radio", { name: "Terminal" })).toHaveAttribute("aria-checked", "true");
       // The re-read must settle first: a busy group takes no input.
       await expect(section).toHaveAttribute("aria-busy", "false");

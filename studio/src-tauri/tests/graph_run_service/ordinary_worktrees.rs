@@ -96,6 +96,7 @@ async fn ordinary_item_run_now_and_transition_share_the_ancestor_without_run_wor
             id_or_key: CHILD_B.to_owned(),
             request_identity: "ordinary-run-now".to_owned(),
             caller: RunNowCaller::Human,
+            host: None,
         })
         .await
         .unwrap();

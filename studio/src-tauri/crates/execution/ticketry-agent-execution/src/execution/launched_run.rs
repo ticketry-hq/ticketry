@@ -4,6 +4,7 @@
 
 use ticketry_entities::session;
 use ticketry_runs::RunHostKind;
+use ticketry_terminal::LaunchedChatRun;
 
 /// The run one delivered decision reached.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -25,9 +26,35 @@ impl LaunchedRun {
     }
 }
 
+impl From<LaunchedChatRun> for LaunchedRun {
+    /// A chat run, from what the chat host took.
+    fn from(run: LaunchedChatRun) -> Self {
+        Self {
+            agent_run_id: run.agent_run_id,
+            provider: Some(run.provider),
+            host: RunHostKind::T3Thread,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn from_a_chat_run_names_the_chat_host() {
+        assert_eq!(
+            LaunchedRun::from(LaunchedChatRun {
+                agent_run_id: "run-2".into(),
+                provider: "claude".into(),
+            }),
+            LaunchedRun {
+                agent_run_id: "run-2".into(),
+                provider: Some("claude".into()),
+                host: RunHostKind::T3Thread,
+            }
+        );
+    }
 
     #[test]
     fn from_session_copies_the_agent_and_run() {

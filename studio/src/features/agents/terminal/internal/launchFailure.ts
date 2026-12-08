@@ -21,6 +21,13 @@ const LAUNCH_FAILURE_REASONS: Record<string, string> = {
   previous_agent_not_ended:
     "The previous agent could not be ended. Close its terminal session, then "
     + "try again.",
+  // Chat refusals (D-10, D-31): no silent fallback, and no provider named.
+  chat_host_unavailable: "Chat host is not running.",
+  chat_provider_unsupported:
+    "Chat runs only Claude and Codex agents; this stage uses another provider.",
+  chat_profile_unsupported: "This stage uses a Codex profile, which Chat cannot run.",
+  previous_run_unconfirmed:
+    "The previous agent's chat has not confirmed it stopped. Try again shortly.",
 };
 
 const ZERO_PROVIDER_GUIDANCE =

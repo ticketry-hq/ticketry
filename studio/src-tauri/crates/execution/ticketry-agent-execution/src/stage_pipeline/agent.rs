@@ -53,6 +53,9 @@ impl StagePipelineAgent for TerminalPipelineAgent {
             let mut first = decision.clone();
             first.pipeline = None;
             first.prompt = prompt;
+            // Stage pipelines stay on the terminal host (no chat pipeline in
+            // Phase 3), whatever the default host says.
+            first.host = Some(ticketry_runs::RunHostKind::Terminal.as_str().to_owned());
             return Box::pin(crate::execution::launch_delivery::execute(
                 &self.database,
                 &self.launch,
@@ -100,6 +103,7 @@ impl StagePipelineAgent for TerminalPipelineAgent {
         launch.caller_scope = ticketry_work_management::CallerScope::Subtree;
         launch.handoff = false;
         launch.prompt = prompt;
+        launch.host = Some(ticketry_runs::RunHostKind::Terminal.as_str().to_owned());
         let launch = ticketry_work_management::record(&self.database, &launch)
             .await
             .map_err(|e| e.to_string())?;

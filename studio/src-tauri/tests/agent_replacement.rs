@@ -485,6 +485,7 @@ async fn recorded_decision(
             caller_scope,
             idempotency_key: idempotency_key.to_owned(),
             handoff,
+            host: None,
             task_id: TASK_ID.to_owned(),
             project_id: PROJECT_ID.to_owned(),
             issue_type_id: ISSUE_TYPE.to_owned(),

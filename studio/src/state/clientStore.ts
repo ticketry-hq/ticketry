@@ -8,6 +8,7 @@ export {
   resolveCursorId,
   dialog,
   toast,
+  type ToastAction,
   type FocusedPane,
   type EditViewZone,
   type NavigationModality,

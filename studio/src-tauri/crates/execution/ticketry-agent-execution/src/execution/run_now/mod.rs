@@ -1,6 +1,7 @@
 //! Guarded Ideas-to-Implement transition that converts the Story to
 //! Implementation, followed by one task launch.
 
+mod chat_preflight;
 mod launcher;
 mod operation_registry;
 mod refusals;

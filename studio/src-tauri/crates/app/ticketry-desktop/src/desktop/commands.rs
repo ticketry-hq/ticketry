@@ -30,12 +30,17 @@ pub fn desktop_runtime_configuration(
 pub async fn desktop_launch_default_coding_agent(
     webview: tauri::Webview,
     issue_id: String,
+    host: Option<String>,
     services: tauri::State<'_, DesktopServiceState>,
     launch: tauri::State<'_, DesktopLaunchRuntime>,
 ) -> Result<serde_json::Value, String> {
     if webview.label() != MAIN_WEBVIEW_LABEL {
         return Err("agent launch is restricted to the local main window".to_owned());
     }
+    // A person's choice of host ("Run in terminal"); absent, Rust resolves
+    // the stored default (D-9). A Chat host that cannot take the run is
+    // refused in delivery before any incumbent is touched.
+    let host = chosen_host(host.as_deref())?;
     // Reuse the pool composition already opened. A pool per click would
     // re-run the launch-policy DDL and take an exclusive write lock on a
     // `state.db` several writers are already sharing.
@@ -49,6 +54,7 @@ pub async fn desktop_launch_default_coding_agent(
             caller_scope: ticketry_work_management::CallerScope::Interactive,
             idempotency_key: uuid::Uuid::new_v4().simple().to_string(),
             handoff: false,
+            host,
         })
         .await
         .map_err(|error| error.code().to_owned())?;
@@ -70,6 +76,16 @@ pub async fn desktop_launch_default_coding_agent(
     )
     .await?;
     Ok(serde_json::json!({ "agent_run_id": session.agent_run_id }))
+}
+
+/// The host a person chose, allowlisted; an unknown value is refused.
+fn chosen_host(host: Option<&str>) -> Result<Option<String>, String> {
+    match host {
+        None => Ok(None),
+        Some(value) => ticketry_runs::RunHostKind::parse(value)
+            .map(|kind| Some(kind.as_str().to_owned()))
+            .ok_or_else(|| "launch_host_invalid".to_owned()),
+    }
 }
 
 /// Bridge from the local main webview to the optional process log.

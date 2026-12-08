@@ -102,6 +102,12 @@ pub(super) fn storage_refusal(target: &str, detail: String) -> RunNowRefusal {
 fn normalize_launch_code(code: &str) -> &str {
     match code {
         "module_folder_unusable" => "module_folder_unusable",
+        // The chat host's refusals keep their names so the caller can offer
+        // the right way out (D-31).
+        "chat_host_unavailable" => "chat_host_unavailable",
+        "chat_provider_unsupported" => "chat_provider_unsupported",
+        "chat_profile_unsupported" => "chat_profile_unsupported",
+        "previous_run_unconfirmed" => "previous_run_unconfirmed",
         _ => "launch_unavailable",
     }
 }

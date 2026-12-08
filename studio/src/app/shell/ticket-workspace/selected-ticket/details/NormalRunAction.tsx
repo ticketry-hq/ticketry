@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   launchDefaultAgent,
-  launchFailureMessage,
+  type ChosenRunHost,
 } from "../../../../../features/agents/terminal";
+import { toastLaunchRefusal } from "../../../../../features/agents/launch-refusal";
+import { RunHostChip } from "../../../../../features/agents/run-host";
 import { TEMP_TASK_ID } from "../../../../../features/agents/types";
 import {
   refreshSubtreeRunCapabilities,
@@ -153,6 +155,7 @@ export function RunItemAction({
 }) {
   const [pending, setPending] = useState(false);
   const shortcut = useGlobalShortcutLabel("normal-run-command");
+  const chipId = useId();
   const inFlightRef = useRef(false);
   const runTabWatchRef = useRef<NewTaskRunTabWatch | null>(null);
 
@@ -161,7 +164,8 @@ export function RunItemAction({
     runTabWatchRef.current = null;
   }, [task.id]);
 
-  const runLeaf = useCallback(async (): Promise<void> => {
+  // `host` is a person's choice ("Run in terminal"); absent, Rust resolves.
+  const runLeaf = useCallback(async (host?: ChosenRunHost): Promise<void> => {
     if (inFlightRef.current) return;
 
     inFlightRef.current = true;
@@ -179,6 +183,7 @@ export function RunItemAction({
       await launchDefaultAgent(
         task.id,
         moduleId ? { projectId: task.project_id, moduleId } : undefined,
+        host,
       );
       runTabWatch?.acknowledge();
       toast.success("Agent run started.");
@@ -186,7 +191,10 @@ export function RunItemAction({
       runTabWatch?.cancel();
       if (runTabWatchRef.current === runTabWatch) runTabWatchRef.current = null;
       await refreshSubtreeRunCapabilities(task.project_id);
-      toast.error(`Agent run could not be started: ${launchFailureMessage(error)}`);
+      toastLaunchRefusal("Agent run could not be started", error, task.id, {
+        retry: () => void runLeaf(host),
+        runInTerminal: () => void runLeaf("terminal"),
+      });
     } finally {
       inFlightRef.current = false;
       setPending(false);
@@ -203,6 +211,7 @@ export function RunItemAction({
       type="button"
       aria-label="Run item"
       aria-busy={pending}
+      aria-describedby={chipId}
       title="Run item"
       disabled={pending}
       onClick={() => void runLeaf()}
@@ -210,6 +219,7 @@ export function RunItemAction({
     >
       <IconPlay size={14} />
       Run
+      <RunHostChip id={chipId} />
       {registerShortcut && shortcut ? <KeyBadge>{shortcut}</KeyBadge> : null}
     </button>
   );

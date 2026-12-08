@@ -80,7 +80,7 @@ function renderPanel() {
 }
 
 function hostGroup() {
-  return screen.getByRole("radiogroup", { name: "Default host" });
+  return screen.getByRole("radiogroup", { name: "New agents start in" });
 }
 
 describe("Settings > Conversations default host", () => {
@@ -127,7 +127,7 @@ describe("Settings > Conversations default host", () => {
     readAnswer = "fail";
     renderPanel();
     expect(await screen.findByText("The default host could not be loaded.")).toBeVisible();
-    expect(screen.queryByRole("radiogroup", { name: "Default host" })).toBeNull();
+    expect(screen.queryByRole("radiogroup", { name: "New agents start in" })).toBeNull();
     readAnswer = "answer";
     fireEvent.click(
       screen.getAllByRole("button", { name: "Retry" }).at(-1)!,
@@ -211,8 +211,8 @@ describe("Settings > Conversations default host", () => {
     gate.chatOffered = false;
     renderPanel();
     await screen.findByRole("textbox", { name: "Conversation starter prompt" });
-    expect(screen.queryByRole("heading", { name: "Default host" })).toBeNull();
-    expect(screen.queryByRole("radiogroup", { name: "Default host" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "New agents start in" })).toBeNull();
+    expect(screen.queryByRole("radiogroup", { name: "New agents start in" })).toBeNull();
   });
 
   it("a starter prompt save leaves the host out, so the server keeps it", async () => {

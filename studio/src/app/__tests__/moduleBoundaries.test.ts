@@ -21,7 +21,9 @@ const PRODUCT_ROOTS = [
 const PUBLIC_ENTRYPOINTS = new Set([
   "features/agents/api/agentApi",
   "features/agents/actions/agentRunActions",
+  "features/agents/launch-refusal",
   "features/agents/lifecycle",
+  "features/agents/run-host",
   "features/agents/status",
   "features/agents/status/launchDiscoveryTrace",
   "features/agents/status/stream/liveRunPreload",
@@ -60,6 +62,8 @@ const PUBLIC_ENTRYPOINTS = new Set([
   "features/settings/changeLedger",
   "features/settings/generated/providerCatalog.documents",
   "features/settings/store",
+  // The cached default-host read, without the Settings UI barrel (S5).
+  "features/settings/instant/instantLaunchSettingQuery",
   "features/work-items",
   "features/workflows",
   "features/work-items/queries",

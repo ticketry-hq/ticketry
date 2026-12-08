@@ -1,6 +1,7 @@
 import { skipToken, useQuery } from "@apollo/client/react";
 import { useSyncExternalStore } from "react";
 import { launchFailureMessage } from "../agents/terminal";
+import { toastRunNowLaunchRefusal } from "./runNowChatRefusal";
 import { toast, useClientStore } from "../../state/clientStore";
 import type {
   IssueType,
@@ -184,7 +185,15 @@ function refusalMessage(error: unknown): string {
   return launchFailureMessage(error);
 }
 
-export function startRunNow(item: WorkItem, moduleId: string | null): boolean {
+/**
+ * `host` is a person's choice ("Run in terminal" after a refusal); absent,
+ * Rust resolves the stored default (D-9).
+ */
+export function startRunNow(
+  item: WorkItem,
+  moduleId: string | null,
+  host?: "terminal",
+): boolean {
   if (pendingIds.has(item.id)) return false;
   const projectOpen = studioApolloClient().readQuery({
     query: WorkTrackerProjectOpenDocument,
@@ -219,7 +228,7 @@ export function startRunNow(item: WorkItem, moduleId: string | null): boolean {
     moduleId,
   };
   const runTabWatch = watchNewTaskRunTab(tabTarget);
-  void runWorkItemNow(item.id).then((response) => {
+  void runWorkItemNow(item.id, host).then((response) => {
     runTabWatch.acknowledge();
     runTabWatch.cancel();
     reconcileCommittedConversion(item, response);
@@ -230,6 +239,10 @@ export function startRunNow(item: WorkItem, moduleId: string | null): boolean {
     const committed = committedConversionFromError(error);
     reconcileCommittedConversion(item, committed);
     const converted = conversionSummary(committed);
+    if (toastRunNowLaunchRefusal(error, item, moduleId, {
+      retry: () => startRunNow(item, moduleId, host),
+      runAgainInTerminal: () => startRunNow(item, moduleId, "terminal"),
+    })) return;
     toast.error(
       `Run now could not be started: ${refusalMessage(error)}`
         + (converted ? ` It is now ${converted}.` : ""),

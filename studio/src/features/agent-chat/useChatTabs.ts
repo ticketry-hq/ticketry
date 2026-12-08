@@ -1,20 +1,25 @@
 import { useMemo } from "react";
+import { useAgentStatusSelection } from "../agents/status";
 import { useInstantRunTickets, type SessionTab } from "../agents/terminal";
 import { threadForRun, useChatEndpoint } from "./chatEndpoint";
 import { useDismissedChatTabs } from "./chatTabDismissals";
 import { chatAvailable, devThreadsMapEnabled } from "./chatTabGate";
 import { chatTabsFor, type ChatTabs } from "./chatTabModel";
+import { sameTaskChatRuns, selectTaskChatRuns } from "./taskChatRuns";
 
 export function useChatTabs({
   terminalTabs,
   projectId,
   moduleId,
   conversationRunId,
+  taskId = null,
 }: {
   terminalTabs: readonly SessionTab[];
   projectId: string | null;
   moduleId: string | null;
   conversationRunId: string | null;
+  /** The ticket a ticket workspace presents; its chat-hosted runs get Chat tabs. */
+  taskId?: string | null;
 }): ChatTabs {
   const available = chatAvailable();
   const devMap = devThreadsMapEnabled();
@@ -25,6 +30,10 @@ export function useChatTabs({
     available && conversationRunId ? projectId : null,
     moduleId,
   );
+  const taskChatRuns = useAgentStatusSelection(
+    (holding) => (available ? selectTaskChatRuns(holding, taskId) : []),
+    sameTaskChatRuns,
+  );
   return useMemo(
     () => chatTabsFor({
       available,
@@ -33,7 +42,8 @@ export function useChatTabs({
       dismissed,
       conversationRunId,
       tickets,
+      taskChatRuns,
     }),
-    [available, conversationRunId, devMap, dismissed, endpoint, terminalTabs, tickets],
+    [available, conversationRunId, devMap, dismissed, endpoint, taskChatRuns, terminalTabs, tickets],
   );
 }

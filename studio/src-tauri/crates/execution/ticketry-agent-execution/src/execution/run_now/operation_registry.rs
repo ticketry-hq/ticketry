@@ -6,7 +6,7 @@ pub struct DomainOperationRegistration {
 pub const DOMAIN_OPERATIONS: &[DomainOperationRegistration] =
     &[DomainOperationRegistration {
         field: "run_now",
-        reason: "Run Now must commit a guarded WorkItem transition before preparing a recoverable terminal launch; generated model CRUD cannot coordinate that ordering.",
+        reason: "Run Now must commit a guarded WorkItem transition before preparing a recoverable launch; generated model CRUD cannot coordinate that ordering.",
     }];
 
 pub(super) fn assert_complete() {

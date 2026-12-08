@@ -2,6 +2,8 @@
 // `chat-host-install` and answers its install commands: camelCase, tagged by
 // `state`, every value carrying the pin's `version` and `archiveBytes` (a
 // build without chat carries no pin, so its `unsupported` has neither).
+// `attached` is a launch that uses the person's own T3 Code server: nothing
+// is installed there, and every install command is refused `attachedServer`.
 
 export type ChatHostInstallReason =
   | "offline"
@@ -17,7 +19,7 @@ export type ChatHostInstallReason =
   | "wrongFile";
 
 /** Why an install command did not act. */
-export type ChatHostInstallRefusal = "unsupported" | "external" | "notOwned" | "busy";
+export type ChatHostInstallRefusal = "unsupported" | "external" | "attachedServer" | "notOwned" | "busy";
 
 type Pinned = {
   /** The pinned T3 Code release, e.g. "0.1.14"; null only without chat. */
@@ -29,6 +31,7 @@ type Pinned = {
 export type ChatHostInstallStatus = Pinned & (
   | { readonly state: "unsupported" }
   | { readonly state: "external" }
+  | { readonly state: "attached" }
   | { readonly state: "notOwned" }
   | { readonly state: "checking" }
   | { readonly state: "notInstalled"; readonly partialBytes: number; readonly complete: boolean }
@@ -63,7 +66,7 @@ const REASONS: ReadonlySet<string> = new Set<ChatHostInstallReason>([
   "extractRefused", "treeMismatch", "diskFull", "writeFailed", "wrongFile",
 ]);
 const REFUSALS: ReadonlySet<string> = new Set<ChatHostInstallRefusal>([
-  "unsupported", "external", "notOwned", "busy",
+  "unsupported", "external", "attachedServer", "notOwned", "busy",
 ]);
 
 const reported = new Set<string>();
@@ -101,6 +104,7 @@ function variant(payload: Record<string, unknown>): Variant | null {
   switch (state) {
     case "unsupported":
     case "external":
+    case "attached":
     case "notOwned":
     case "checking":
     case "verifying":

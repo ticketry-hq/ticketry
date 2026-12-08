@@ -130,7 +130,8 @@ describe("ConversationComposer, chat host install (Phase 5)", () => {
       if (status.state === "unsupported") continue;
       act(() => install.emit(status));
       const note = screen.queryByTestId("chat-host-install-note");
-      if (status.state === "installed" || status.state === "external") {
+      // Attached: nothing to install, so no note (Phase 6 S7).
+      if (status.state === "installed" || status.state === "external" || status.state === "attached") {
         expect(note, status.state).toBeNull();
         continue;
       }

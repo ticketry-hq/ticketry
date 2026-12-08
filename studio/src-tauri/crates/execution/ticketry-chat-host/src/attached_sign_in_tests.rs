@@ -62,7 +62,7 @@ async fn sign_in_connects_and_returns_the_record_to_save() {
 /// overhaul-945, Rust half: another protocol refuses before the code is
 /// spent; another server version connects.
 #[tokio::test]
-async fn sign_in_another_protocol_refuses_and_another_version_connects() {
+async fn overhaul_945_sign_in_another_protocol_refuses_and_another_version_connects() {
     let server = FakeServer::start().await;
     server.state.auth.add_code(CODE);
     server.state.auth.set_protocol(T3_PIN.protocol + 1);

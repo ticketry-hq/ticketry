@@ -11,6 +11,7 @@ const pin = { version: "0.1.14", archiveBytes: 150171916 };
 const WIRE: ReadonlyArray<Record<string, unknown>> = [
   { state: "unsupported" },
   { state: "external" },
+  { state: "attached" },
   { state: "notOwned" },
   { state: "checking" },
   { state: "notInstalled", partialBytes: 7, complete: false },
@@ -69,7 +70,7 @@ describe("chat host install status payload", () => {
 
 describe("chat host install command answer", () => {
   it("reads each refusal", () => {
-    for (const refusal of ["unsupported", "external", "notOwned", "busy"]) {
+    for (const refusal of ["unsupported", "external", "attachedServer", "notOwned", "busy"]) {
       expect(parseChatHostInstallAnswer({ refused: refusal })).toEqual({ kind: "refused", refusal });
     }
   });

@@ -1,3 +1,6 @@
+import type { ChatHostStatus } from "../../runtime";
+import { CHAT_HOST_SERVER_CHANGED, CHAT_HOST_SIGN_IN_EXPIRED } from "../../runtime/chatHostStatusPayload";
+
 /**
  * What a failed chat host tells the person: what failed and why in plain
  * words, the next step, and whether Retry can help. The reasons are the
@@ -5,7 +8,9 @@
  * own, for a Retry the desktop refused. Copy for the chat host Ticketry
  * installs never names an environment variable (D-51); only a T3 build from
  * an external source (TICKETRY_T3_EXECUTABLE or the development endpoint
- * file) keeps the text that names it.
+ * file) keeps the text that names it. An attached launch (the person's own
+ * T3 Code) names T3 Code, and nothing there offers a restart: Ticketry never
+ * restarts the person's server.
  */
 export interface ChatHostFailureCopy {
   readonly message: string;
@@ -53,6 +58,31 @@ const FAILURES: Readonly<Record<string, ChatHostFailureCopy>> = {
   },
 };
 
+/** Where a new pairing link is pasted. */
+const PAIRING_PLACE = "Settings > Conversations";
+
+/**
+ * Only an attached launch sends these. Neither is retried: a check finds the
+ * same sign-in and the same server until the person acts.
+ */
+const ATTACHED_FAILURES: Readonly<Record<string, ChatHostFailureCopy>> = {
+  [CHAT_HOST_SIGN_IN_EXPIRED]: {
+    message: `T3 Code no longer accepts Ticketry's sign-in. Paste a new pairing link in ${PAIRING_PLACE}.`,
+    retry: false,
+  },
+  [CHAT_HOST_SERVER_CHANGED]: {
+    message: `A different T3 server is answering on this Mac now. Open your T3 Code, or paste a new pairing link in ${PAIRING_PLACE}.`,
+    retry: false,
+  },
+};
+
+/** An attached launch with no T3 Code server saved (the host reads Off). */
+export const T3_CODE_NOT_CONNECTED =
+  `Ticketry is not connected to T3 Code. Paste a pairing link in ${PAIRING_PLACE}.`;
+
+/** T3 Code did not answer: the attached launch's "chat host is not running". */
+export const T3_CODE_NOT_RUNNING = "T3 Code is not running. Open T3 Code; Ticketry reconnects by itself.";
+
 /** The text for a T3 build Ticketry does not manage, which names the variable. */
 const EXTERNAL_FAILURES: Readonly<Record<string, ChatHostFailureCopy>> = {
   spawnFailed: {
@@ -65,13 +95,41 @@ const owns = (table: object, code: string) => Object.prototype.hasOwnProperty.ca
 
 export function chatHostFailureCopy(
   reason: string | null | undefined,
-  { external = false }: { external?: boolean } = {},
+  { external = false, attached = false }: { external?: boolean; attached?: boolean } = {},
 ): ChatHostFailureCopy {
   const code = reason?.trim() || null;
+  if (code && owns(ATTACHED_FAILURES, code)) return ATTACHED_FAILURES[code];
+  if (attached) {
+    // Any other failure there: Check again polls T3 Code once; nothing restarts.
+    return {
+      message: `Ticketry could not use T3 Code${code ? ` (${code})` : ""}. Open T3 Code, then Check again.`,
+      retry: true,
+    };
+  }
   if (code && external && owns(EXTERNAL_FAILURES, code)) return EXTERNAL_FAILURES[code];
   if (code && owns(FAILURES, code)) return FAILURES[code];
   return {
     message: `Chat host stopped${code ? ` (${code})` : ""}. Retry to start it again. ${LOG_HINT}`,
     retry: true,
   };
+}
+
+/**
+ * One sentence for an attached launch's host when it is not Ready, for the
+ * surfaces that show a note rather than the tab body: the failure's own
+ * sentence for a sign-in or server change, "not connected" when no server
+ * is saved (Off), otherwise "T3 Code is not running".
+ */
+export function attachedHostSentence(host: Pick<ChatHostStatus, "state" | "reason">): string {
+  if (host.state === "off") return T3_CODE_NOT_CONNECTED;
+  const code = host.reason?.trim() || null;
+  if (host.state === "failed" && code && owns(ATTACHED_FAILURES, code)) return ATTACHED_FAILURES[code].message;
+  return T3_CODE_NOT_RUNNING;
+}
+
+/** Whether an attached host's sentence points at Settings (a new pairing link). */
+export function attachedHostNeedsSettings(host: Pick<ChatHostStatus, "state" | "reason">): boolean {
+  if (host.state === "off") return true;
+  const code = host.reason?.trim() || null;
+  return host.state === "failed" && code !== null && owns(ATTACHED_FAILURES, code);
 }

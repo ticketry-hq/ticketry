@@ -1,3 +1,4 @@
+import { attachedLaunchNow, T3_CODE_NOT_RUNNING } from "../../agent-chat";
 import { launchFailureMessage } from "../terminal";
 
 /** A way out of a chat refusal that does not loop back to the same refusal. */
@@ -52,14 +53,19 @@ export function isChatRefusalCode(code: string | null | undefined): boolean {
  * code. `detail` is the refusal's detail where the caller has one (an
  * automation attempt); `liveChatRunId` is a live chat run on the same ticket,
  * for callers that get the bare code (Run item, Run now). `chatRun` says the
- * refused launch was on the chat host, for codes either host raises.
+ * refused launch was on the chat host, for codes either host raises. In an
+ * attached launch `chat_host_unavailable` says T3 Code is not running; its
+ * ways out stay Retry (the launch again) and Run in terminal, never a
+ * restart.
  */
 export function chatRefusalFor(
   code: string | null | undefined,
-  { detail = null, liveChatRunId = null, chatRun = false }: {
+  { detail = null, liveChatRunId = null, chatRun = false, attached = attachedLaunchNow() }: {
     detail?: string | null;
     liveChatRunId?: string | null;
     chatRun?: boolean;
+    /** This launch uses the person's own T3 Code; read from the install row when not given. */
+    attached?: boolean;
   } = {},
 ): ChatRefusal | null {
   if (chatRun && code && code in CHAT_RUN_FAILURE_ACTIONS) {
@@ -84,7 +90,9 @@ export function chatRefusalFor(
   }
   return {
     code,
-    message: launchFailureMessage(code),
+    // An attached launch names T3 Code. The same code also covers a chat
+    // server switch waiting for a restart; Settings explains that one.
+    message: attached && code === "chat_host_unavailable" ? T3_CODE_NOT_RUNNING : launchFailureMessage(code),
     actions: CHAT_REFUSAL_ACTIONS[code]!,
     previousRunId: null,
   };

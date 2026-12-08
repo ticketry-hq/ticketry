@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { chatHostInstallStore } from "../../agent-chat/chatHostInstall";
+import { installStatus } from "../../../test/chatHostInstallFixture";
 import { chatRefusalFor, launchRefusalCode, LIVE_CHAT_INCUMBENT_MESSAGE } from "./chatRefusal";
 
 describe("chat refusals", () => {
@@ -22,6 +24,28 @@ describe("chat refusals", () => {
     });
     expect(chatRefusalFor("previous_agent_not_ended")).toBeNull();
     expect(chatRefusalFor(null)).toBeNull();
+  });
+
+  it("names T3 Code in an attached launch, with the same ways out and no restart", () => {
+    expect(chatRefusalFor("chat_host_unavailable", { attached: true })).toEqual({
+      code: "chat_host_unavailable",
+      message: "T3 Code is not running. Open T3 Code; Ticketry reconnects by itself.",
+      actions: ["retry", "run_in_terminal"],
+      previousRunId: null,
+    });
+    expect(chatRefusalFor("chat_host_unavailable", { attached: false })?.message).toBe("Chat host is not running.");
+    // Other refusals are not about the server.
+    expect(chatRefusalFor("chat_provider_unsupported", { attached: true })?.message)
+      .toBe("Chat runs only Claude and Codex agents; this stage uses another provider.");
+  });
+
+  it("reads an attached launch from the install row when the caller does not say", () => {
+    chatHostInstallStore.setState({ status: installStatus("attached") });
+    try {
+      expect(chatRefusalFor("chat_host_unavailable")?.message).toMatch(/^T3 Code is not running/);
+    } finally {
+      chatHostInstallStore.setState({ status: null });
+    }
   });
 
   it("offers only ending a live chat run that no chat host can stop", () => {

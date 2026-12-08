@@ -10,7 +10,6 @@
 //! process it may stop is a built-in sidecar left from an earlier launch,
 //! through the identity-checked `stop_recorded_chat_host`.
 
-
 use tauri::{AppHandle, Manager};
 use ticketry_chat_host::{
     read_server_mode, stop_recorded_chat_host, AttachedHost, AttachedHostConfig,
@@ -18,7 +17,7 @@ use ticketry_chat_host::{
     ServerMode, DEV_ENDPOINT_VARIABLE,
 };
 
-use super::chat_host_runtime::{publish, relay};
+use super::chat_host_runtime::{publish_attached, relay};
 use super::chat_host_startup::ChatHostStartInputs;
 use super::service_state::DesktopServiceState;
 use crate::agent_chat::AgentChatState;
@@ -132,7 +131,7 @@ pub(crate) fn start_attached_chat_host(application: &AppHandle, inputs: &ChatHos
         if views.moved(status, origin) {
             crate::agent_chat::reset_agent_chat_for_page_load(&handle);
         }
-        publish(&handle, status);
+        publish_attached(&handle, status);
     }));
     eprintln!("[chat-host] attached host started");
 }

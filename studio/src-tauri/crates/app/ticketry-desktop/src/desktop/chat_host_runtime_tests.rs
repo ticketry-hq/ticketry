@@ -5,6 +5,34 @@ use std::time::Duration;
 
 use super::*;
 
+/// An attached launch's mismatch is the user's own T3 Code speaking another
+/// protocol: the notice names both numbers and the way back, never a
+/// profile's server to stop.
+#[test]
+fn an_attached_version_mismatch_names_the_protocols_and_the_way_back() {
+    let mismatch = ChatHostStatus::VersionMismatch {
+        found: "2".into(),
+        expected: "1".into(),
+    };
+    let notice = attached_notice_for(&mismatch).expect("mismatch notice");
+    assert_eq!(notice.id, "chat-host-attached-version-mismatch");
+    assert!(
+        notice.message.contains("protocol 2, needs 1"),
+        "{}",
+        notice.message
+    );
+    assert!(notice.message.contains("Settings > Conversations"));
+    assert!(!notice.message.contains("profile"));
+    for quiet in [
+        ChatHostStatus::Ready,
+        ChatHostStatus::Unreachable,
+        ChatHostStatus::Failed(ChatHostStatusReason::SignInExpired),
+        ChatHostStatus::Failed(ChatHostStatusReason::ServerChanged),
+    ] {
+        assert!(attached_notice_for(&quiet).is_none(), "{quiet:?}");
+    }
+}
+
 #[test]
 fn only_a_version_mismatch_or_managed_policy_raises_a_notice() {
     let mismatch = ChatHostStatus::VersionMismatch {

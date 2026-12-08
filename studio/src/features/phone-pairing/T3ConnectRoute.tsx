@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ChatHostStatus, PhoneOverview } from "../../runtime";
 import { settingsButtonClass } from "../../shared/ui/SettingsPrimitives";
 import { retryChatHost } from "../agent-chat";
-import { ConfirmStrip } from "./ConfirmStrip";
+import { ConfirmStrip } from "../../shared/ui/ConfirmStrip";
 import { CopyCommand } from "./CopyCommand";
 import { PhoneBusyText, PhoneStatusText } from "./PhoneStatusMarks";
 import { PHONE_COPY } from "./phonePairingCopy";

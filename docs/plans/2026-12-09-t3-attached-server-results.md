@@ -40,8 +40,8 @@ name were exercised.
 | S3 | done: pairing links (three forms) parsed to a local port; connect reads the descriptor, refuses another protocol, asks the guard before the code is spent, exchanges, checks scopes; chat-view tokens and session reads over HTTP. Rule 17: only the pre-existing `host_config.rs:25` comment | 14aa5e18 |
 | S4 | done: run-server names come from one scheme (`ticketry-r<n>` built-in, `tk<tag>r<n>` attached) taken from the `HostAccess` variant; overhaul-942 (two tags on one server leave each other alone) and the D13 length test pass. Rule 17: only the pre-existing comment | e0782924 |
 | S5 | done: an attached launch reads the saved mode once, starts no installer or supervisor and polls the user's server (`AttachedHost`): Ready, Unreachable, `serverChanged` (D20, nothing signed in sent), `signInExpired`; launches, recovery, follow-ups and cleanup connect through it with the install's tagged names; overhaul-939 (tagged names, no `continueThreadsAfterServerUpdate`, across two starts) and D19 (no Rust source names a port in 3773–3783) pass. Rule 17: only the pre-existing comment | ad6a470f, c4591d58 |
-| S6 | done: `agent_chat_server_read`, `_connect`, `_set_mode`, `_disconnect` (desktop and the unavailable stubs, registered in every list); D17 blocking work (`blocking_work`), the in-memory switch-pending flag that refuses ticket launches and new Conversations only (overhaul-943, chat-host, launch and desktop tests), Connect's guard before the code is spent, Disconnect that removes only this install's run servers then deletes the record and clears the chat views' store; no answer carries the sentinel sign-in. Acceptance markers [overhaul-942] (Rust, S4's test) and [overhaul-943] (desktop) join the gate. Page types only (`chatServerPayload.ts`, `ChatServerRuntime`); the invoke client is S7's | (this commit) |
-| S7 | not started | |
+| S6 | done: `agent_chat_server_read`, `_connect`, `_set_mode`, `_disconnect` (desktop and the unavailable stubs, registered in every list); D17 blocking work (`blocking_work`), the in-memory switch-pending flag that refuses ticket launches and new Conversations only (overhaul-943, chat-host, launch and desktop tests), Connect's guard before the code is spent, Disconnect that removes only this install's run servers then deletes the record and clears the chat views' store; no answer carries the sentinel sign-in. Acceptance markers [overhaul-942] (Rust, S4's test) and [overhaul-943] (desktop) join the gate. Page types only (`chatServerPayload.ts`, `ChatServerRuntime`); the invoke client is S7's | f8da0ce5 |
+| S7 | done: Settings > Conversations **Chat server** choice, connect form, Disconnect confirm, host rows and refusals (`features/agent-chat/server-mode/`, invoke client `desktopChatServer.ts`); install state `attached` with `installBlocksChat` false and attached wording on the tab, composer, run-host menu, Default host and refusal toast; the attached protocol-mismatch notice in Rust; `ConfirmStrip` moved to `shared/ui`. Acceptance [overhaul-939], [overhaul-941], [overhaul-945] (vitest) and [overhaul-946] join the gate. Built by two Opus helpers on disjoint files (vitest only); typecheck, desktop tests and the gate run by me | (this commit) |
 | S8 | not started | |
 | S9 | not started | |
 
@@ -80,6 +80,42 @@ name were exercised.
   = 64). The D13 test was not run red on its own; the slice's red was
   overhaul-942 with the scheme ignored. Today's built-in `ticketry-r<n>` fits the same rule only up to
   n = 99; built-in naming is unchanged tonight, as the plan says.
+- S7: no **Restart Ticketry** button: the app has no page-callable relaunch
+  (only the updater's `handle.restart()`), so the sentence stands alone, as
+  the plan allows.
+- S7: in an attached launch, host Off reads "Ticketry is not connected to T3
+  Code. Paste a pairing link in Settings > Conversations." rather than "T3
+  Code is not running": Off there means no server is saved, so "Ticketry
+  reconnects by itself" would be false.
+- S7: the Chat server block is its own section headed **Chat server** above
+  the install panel, not inside "Chat host" (that heading lives in the
+  install panel, which an attached launch hides).
+- S7: `notT3`, `exchangeFailed`, `storage`, `notStarted` and a `workBlocks`
+  with both counts 0 show the desktop's sentence (section 8 has none for
+  them, or needs numbers they do not carry); `missingScopes` adds "Create a
+  new link with all permissions on."; the Disconnect question's wording is
+  new; "End your 1 live chats first." has no singular form.
+- S7: an answer the page cannot read becomes a `storage` refusal ("Ticketry
+  could not read the chat server's answer. Try again."), never a thrown error
+  that could carry the link.
+- S7: Check again gives no visible acknowledgement while T3 Code stays down:
+  the host status channel does not re-send an unchanged status. Listed for the
+  morning check.
+- S7: acceptance markers are one per id (the gate counts them): 939, 941, 945
+  and 946 in vitest, 942 and 943 in Rust; the other tests carry the id
+  unbracketed in their names (`overhaul_94x_…` in Rust).
+- S7: the red tests were the helpers' component tests and my
+  `an_attached_version_mismatch_names_the_protocols_and_the_way_back`
+  (red: no such function); the frontend slices were built by helpers with
+  their tests alongside rather than strictly red first.
+- S7: rustfmt reformatted `attached_chat_host_tests.rs` (S5's, line length
+  only).
+- S7 carries an S6 miss: `desktopShellContract.test.ts` did not list S6's four
+  `allow-agent-chat-server-*` permissions and failed in the full vitest run;
+  fixed here. Three Phase 5 loops over every install state
+  (`ChatHostInstallPanel`, `chatTabStates`, `ConversationComposerInstall`)
+  now treat `attached` like `external`: no panel, no install block, no note.
+  Full vitest after the fix shows only the six baseline failures.
 - S6: no revoke on Disconnect. The spike found the root sign-in cannot revoke
   itself (`403 current_session_revoke_not_allowed`) and chat-view session ids
   are never returned to Ticketry, so steps (2)'s revoke is skipped and the
@@ -147,7 +183,17 @@ name were exercised.
 
 ## Not seen on screen
 
-(filled in at step D)
+No Ticketry desktop app was started tonight (rule 9), so none of these was
+seen in a running app; each is proven only by vitest or Rust tests:
+
+- Settings > Conversations **Chat server**: every row of the S7 state table
+  (layout, focus rings, hover and pressed states, colours, narrow width,
+  VoiceOver output, the 1 s and 300 ms delayed indicators).
+- The attached wording on the chat tab, composer note, run-host menu, Default
+  host note and the refusal toast, and the attached protocol-mismatch notice.
+- Check again while T3 Code stays down (no visible acknowledgement expected).
+- After Connect from `signInExpired`, the old error line may stay for one
+  health interval until the host-status event triggers the re-read.
 
 ## Morning checklist
 

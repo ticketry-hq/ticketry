@@ -6,7 +6,13 @@ import {
   SettingsStatusLine,
   settingsButtonClass,
 } from "../../../shared/ui/SettingsPrimitives";
-import { useChatHostInstall, useChatHostStatus, useChatOffered } from "../../agent-chat";
+import {
+  attachedHostSentence,
+  isAttachedLaunch,
+  useChatHostInstall,
+  useChatHostStatus,
+  useChatOffered,
+} from "../../agent-chat";
 import type { DefaultHost, InstantLaunchSettings } from "../instantLaunchSettings";
 import { cachedInstantLaunchSettings } from "./instantLaunchSettingQuery";
 import { enqueueInstantLaunchSave } from "./instantLaunchSaveQueue";
@@ -20,8 +26,15 @@ const HOST_OPTIONS: readonly SegmentedOption<DefaultHost>[] = [
 /** The spinner waits this long, so a quick save never flickers. */
 export const DEFAULT_HOST_SPINNER_DELAY_MS = 300;
 
-const CHAT_UNAVAILABLE_NOTE =
-  "Chat host is not running. When a chat cannot start, you can start it in a terminal instead.";
+const TERMINAL_FALLBACK = "When a chat cannot start, you can start it in a terminal instead.";
+const CHAT_UNAVAILABLE_NOTE = `Chat host is not running. ${TERMINAL_FALLBACK}`;
+
+/** An attached launch names T3 Code (the person's own server), never the chat host. */
+export function attachedUnavailableNote(host: Parameters<typeof attachedHostSentence>[0]): string {
+  return host.state === "starting"
+    ? `Connecting to T3 Code… ${TERMINAL_FALLBACK}`
+    : `${attachedHostSentence(host)} ${TERMINAL_FALLBACK}`;
+}
 
 /** Chat chosen while the chat host needs a download; the panel is directly below. */
 export const CHAT_NEEDS_INSTALL_NOTE = "Chat needs the chat host. Download it below.";
@@ -96,8 +109,10 @@ function DefaultHostChoice({
   const headingId = useId();
   const noteId = useId();
   const errorId = useId();
-  const hostStatus = useChatHostStatus().state;
+  const host = useChatHostStatus();
+  const hostStatus = host.state;
   const install = useChatHostInstall();
+  const attached = isAttachedLaunch(install);
   const installState = install?.state ?? null;
   const downloaded = install?.state === "notInstalled" && install.complete;
   const [save, setSave] = useState<SaveState>(IDLE);
@@ -198,7 +213,9 @@ function DefaultHostChoice({
       </div>
       {chatUnavailable ? (
         <p id={noteId} className="mt-2 text-sm text-text-muted">
-          {needsInstall ? (downloaded ? CHAT_NEEDS_FINISH_NOTE : CHAT_NEEDS_INSTALL_NOTE) : CHAT_UNAVAILABLE_NOTE}
+          {needsInstall
+            ? (downloaded ? CHAT_NEEDS_FINISH_NOTE : CHAT_NEEDS_INSTALL_NOTE)
+            : attached ? attachedUnavailableNote(host) : CHAT_UNAVAILABLE_NOTE}
         </p>
       ) : null}
       {save.kind === "failed" ? (

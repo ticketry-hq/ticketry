@@ -83,6 +83,14 @@ describe("chat host install copy (D-44, D-51, AC-14)", () => {
     expect(installRefusalCopy("external")).toBe("This build uses a chat host Ticketry does not manage.");
     expect(installRefusalCopy("notOwned")).toMatch(/^Another Ticketry window owns this data folder/);
     expect(installRefusalCopy("busy")).toBe("An install is already running.");
+    expect(installRefusalCopy("attachedServer")).toBe("Chat runs in your own T3 Code, so Ticketry installs no chat host.");
+  });
+
+  it("gives an attached launch a sentence with no action, no size and no variable", () => {
+    const copy = installCopyFor(installStatus("attached"));
+    expect(copy).toMatchObject({ tone: "neutral", working: false, progress: null, actions: [] });
+    expect(copy.sentence).toBe("Chat runs in your own T3 Code, so Ticketry installs no chat host.");
+    expect(copy.sentence).not.toMatch(/MB|TICKETRY_T3_EXECUTABLE|Download/);
   });
 
   it("names the same release asset and page as config/t3-pin.json", () => {

@@ -4,9 +4,8 @@ import type { ChatHostInstallStatus } from "../../runtime/chatHostInstallPayload
 import { useChatEndpoint, threadForRun, threadUrl } from "./chatEndpoint";
 import { ChatHostDownloadProgress } from "./ChatHostDownloadProgress";
 import { ChatHostInstallAction } from "./ChatHostInstallAction";
-import { useChatHostInstall } from "./chatHostInstall";
+import { checkChatHostFor, isAttachedLaunch, useChatHostInstall } from "./chatHostInstall";
 import {
-  checkChatHostAgain,
   retryChatHost,
   useChatHostCheckTimedOut,
   useChatHostStatus,
@@ -194,8 +193,11 @@ export function ChatTabBody({
   const reason = hostedState?.reason ?? status.reason;
   const onAction = (kind: ChatTabAction) => {
     if (kind === "retry-host") void retryChatHost();
-    else if (kind === "check-host") void checkChatHostAgain();
-    else if (kind !== "install") reopen();
+    else if (kind === "check-host") {
+      void checkChatHostFor(install);
+      // An attached host that is Ready while the view could not reach it: the view opens again.
+      if (hosted && isAttachedLaunch(install) && host.state === "ready") reopen();
+    } else if (kind !== "install") reopen();
   };
   return (
     <div

@@ -13,6 +13,15 @@ function chatHostStatus(state: ChatHostState): ChatHostStatus {
   return Object.freeze({ state, reason: null, found: null, expected: null });
 }
 
+/**
+ * The two reasons only an attached launch (the person's own T3 Code server)
+ * sends with `failed`: T3 Code refused Ticketry's sign-in, or a different T3
+ * server answers on the saved address. `reason` is read as any text, so the
+ * page accepts these as it accepts the supervisor's.
+ */
+export const CHAT_HOST_SIGN_IN_EXPIRED = "signInExpired";
+export const CHAT_HOST_SERVER_CHANGED = "serverChanged";
+
 export const CHAT_HOST_OFF = chatHostStatus("off");
 export const CHAT_HOST_READY = chatHostStatus("ready");
 export const CHAT_HOST_STARTING = chatHostStatus("starting");

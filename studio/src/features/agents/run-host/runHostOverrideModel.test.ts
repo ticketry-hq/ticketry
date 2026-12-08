@@ -4,6 +4,10 @@ import {
   CHAT_HOST_DOWN_NOTE,
   CHAT_HOST_STARTING_NOTE,
   runHostOverrideFor,
+  T3_CODE_CONNECTING_NOTE,
+  T3_CODE_DOWN_NOTE,
+  T3_CODE_SERVER_CHANGED_NOTE,
+  T3_CODE_SIGN_IN_NOTE,
   type RunHostOverrideSources,
 } from "./runHostOverrideModel";
 
@@ -67,5 +71,32 @@ describe("per-run host override", () => {
     // A desktop build without install commands keeps Phase 3's rule.
     expect(runHostOverrideFor({ ...desktop, installRuntime: false, install: null }))
       .toMatchObject({ offered: true });
+  });
+
+  describe("in an attached launch (the person's own T3 Code)", () => {
+    const attached = { ...desktop, install: installStatus("attached") };
+
+    it("offers Chat with nothing installed, whatever the install would have said", () => {
+      expect(runHostOverrideFor(attached)).toEqual({ offered: true, defaultHost: "terminal", chatNote: null });
+      expect(runHostOverrideFor({ ...attached, hostState: "unknown" })).toMatchObject({ offered: true, chatNote: null });
+    });
+
+    it("names T3 Code, never the chat host, when T3 Code is not Ready", () => {
+      expect(runHostOverrideFor({ ...attached, hostState: "unreachable" }))
+        .toMatchObject({ chatNote: T3_CODE_DOWN_NOTE });
+      expect(runHostOverrideFor({ ...attached, hostState: "starting" }))
+        .toMatchObject({ chatNote: T3_CODE_CONNECTING_NOTE });
+      expect(runHostOverrideFor({ ...attached, hostState: "failed", hostReason: "signInExpired" }))
+        .toMatchObject({ chatNote: T3_CODE_SIGN_IN_NOTE });
+      expect(runHostOverrideFor({ ...attached, hostState: "failed", hostReason: "serverChanged" }))
+        .toMatchObject({ chatNote: T3_CODE_SERVER_CHANGED_NOTE });
+      expect(runHostOverrideFor({ ...attached, hostState: "failed", hostReason: "gaveUp" }))
+        .toMatchObject({ chatNote: T3_CODE_DOWN_NOTE });
+    });
+
+    it("keeps the built-in notes for the built-in host", () => {
+      expect(runHostOverrideFor({ ...desktop, hostState: "failed", hostReason: "signInExpired" }))
+        .toMatchObject({ chatNote: CHAT_HOST_DOWN_NOTE });
+    });
   });
 });

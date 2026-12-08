@@ -14,6 +14,7 @@ import {
   parseChatHostStatus,
 } from "./chatHostStatusPayload";
 import { desktopChatHostInstall } from "./desktopChatHostInstall";
+import { desktopChatServer } from "./desktopChatServer";
 import { desktopPhoneAccess } from "./desktopPhoneAccess";
 import type { DesktopInvoke, DesktopRuntimeListen } from "./desktopRuntime";
 
@@ -75,6 +76,7 @@ export function desktopAgentChat(
     restartHost: () => restartHost(invoke),
     phone: desktopPhoneAccess(invoke, listen),
     install: desktopChatHostInstall(invoke, listen),
+    server: desktopChatServer(invoke),
     views: Object.freeze({
       select: (runId: string, selection: number) =>
         invoke<void>("agent_chat_select", { runId, selection }),

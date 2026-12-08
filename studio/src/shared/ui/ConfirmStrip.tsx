@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { settingsButtonClass } from "../../shared/ui/SettingsPrimitives";
+import { settingsButtonClass } from "./SettingsPrimitives";
 
 /**
  * An inline two-step confirm: the question, a danger action and Keep, with

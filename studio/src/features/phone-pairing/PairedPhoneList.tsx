@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { PhoneAccessFailure, type ConnectGuide, type PhoneAccessRuntime, type PhoneDevice } from "../../runtime";
 import { SETTINGS_EYEBROW_CLASS, settingsButtonClass } from "../../shared/ui/SettingsPrimitives";
-import { ConfirmStrip } from "./ConfirmStrip";
+import { ConfirmStrip } from "../../shared/ui/ConfirmStrip";
 import { CopyCommand } from "./CopyCommand";
 import { applyDevices, loadPhoneAccess, removeDevice } from "./phoneAccessStore";
 import { PhoneStatusText } from "./PhoneStatusMarks";

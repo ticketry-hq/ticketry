@@ -3,7 +3,8 @@ import { useModalStore } from "../../shared/modal/modalStore";
 import type { ChatHostInstallCommand } from "./chatHostInstall";
 import { useInstallCommand } from "./useInstallCommand";
 
-const BUTTON_CLASS =
+/** The small button of a chat note (composer, tab body, Phone panel). */
+export const CHAT_NOTE_BUTTON_CLASS =
   "border border-pane-border px-2 py-0.5 text-xs text-text-primary hover:bg-pane-title focus-visible:outline focus-visible:outline-1 focus-visible:outline-focus-accent";
 
 /**
@@ -33,7 +34,7 @@ export function ChatHostInstallAction({
           type="button"
           data-testid="chat-host-install-action"
           onClick={() => void run(command, button.current)}
-          className={BUTTON_CLASS}
+          className={CHAT_NOTE_BUTTON_CLASS}
         >
           {label}
         </button>
@@ -41,7 +42,7 @@ export function ChatHostInstallAction({
           <button
             type="button"
             onClick={() => useModalStore.getState().openSettingsAt("instant")}
-            className={BUTTON_CLASS}
+            className={CHAT_NOTE_BUTTON_CLASS}
           >
             Open Settings
           </button>

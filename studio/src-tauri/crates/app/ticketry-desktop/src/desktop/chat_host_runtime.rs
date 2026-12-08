@@ -218,7 +218,10 @@ pub(crate) fn stop_chat_host(state: &DesktopServiceState) {
 }
 
 /// The host runs under the owned data directory and nowhere else.
-pub(crate) fn owns_directory(ownership: &DataDirectoryGuard, data_directory: &Path) -> Result<(), String> {
+pub(crate) fn owns_directory(
+    ownership: &DataDirectoryGuard,
+    data_directory: &Path,
+) -> Result<(), String> {
     let owned = ownership
         .lock_path()
         .parent()
@@ -235,7 +238,10 @@ pub(crate) fn owns_directory(ownership: &DataDirectoryGuard, data_directory: &Pa
 
 /// Calls `emit` with the current status and every later change until the
 /// supervisor is gone.
-pub(crate) async fn relay(mut status: watch::Receiver<ChatHostStatus>, mut emit: impl FnMut(&ChatHostStatus)) {
+pub(crate) async fn relay(
+    mut status: watch::Receiver<ChatHostStatus>,
+    mut emit: impl FnMut(&ChatHostStatus),
+) {
     loop {
         emit(&status.borrow_and_update().clone());
         if status.changed().await.is_err() {
@@ -245,8 +251,21 @@ pub(crate) async fn relay(mut status: watch::Receiver<ChatHostStatus>, mut emit:
 }
 
 pub(crate) fn publish(application: &tauri::AppHandle, status: &ChatHostStatus) {
+    publish_with(application, status, notice_for(status));
+}
+
+/// The attached launch's relay: the same event, with its own notices.
+pub(crate) fn publish_attached(application: &tauri::AppHandle, status: &ChatHostStatus) {
+    publish_with(application, status, attached_notice_for(status));
+}
+
+fn publish_with(
+    application: &tauri::AppHandle,
+    status: &ChatHostStatus,
+    notice: Option<UserNotice>,
+) {
     let _ = application.emit(CHAT_HOST_STATUS_EVENT, status);
-    if let Some(notice) = notice_for(status) {
+    if let Some(notice) = notice {
         let state = application.state::<DesktopServiceState>();
         if state.retain_notice(notice.clone()) {
             let _ = application.emit(USER_NOTICE_EVENT, notice);
@@ -270,13 +289,31 @@ fn notice_for(status: &ChatHostStatus) -> Option<UserNotice> {
         ),
         _ => return None,
     };
-    Some(UserNotice {
+    Some(chat_unavailable(id, message))
+}
+
+/// In an attached launch only the user's T3 Code speaking another protocol
+/// raises a notice; the rest shows on the chat tab and in Settings.
+fn attached_notice_for(status: &ChatHostStatus) -> Option<UserNotice> {
+    let ChatHostStatus::VersionMismatch { found, expected } = status else {
+        return None;
+    };
+    Some(chat_unavailable(
+        "chat-host-attached-version-mismatch",
+        format!(
+            "This T3 Code version cannot run Ticketry chats yet (protocol {found}, needs {expected}). Update T3 Code, or choose the built-in server in Settings > Conversations."
+        ),
+    ))
+}
+
+fn chat_unavailable(id: &str, message: String) -> UserNotice {
+    UserNotice {
         id: id.to_owned(),
         severity: UserNoticeSeverity::Warning,
         title: "Chat unavailable".to_owned(),
         message,
         acknowledgement_label: "Understood".to_owned(),
-    })
+    }
 }
 
 #[cfg(test)]

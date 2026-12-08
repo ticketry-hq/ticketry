@@ -10,13 +10,18 @@ import {
   CHECKING_REREAD_MS,
   CHECKING_REREADS,
   chatHostInstallStore,
+  attachedLaunchNow,
+  checkChatHostFor,
   installBlocksChat,
+  isAttachedLaunch,
   readChatOffered,
   resetChatHostInstallForTests,
   runChatHostInstallCommand,
   startChatHostInstall,
   useChatOffered,
 } from "./chatHostInstall";
+
+import { chatHostStatusStore, resetChatHostStatusForTests, startChatHostStatus } from "./chatHostStatus";
 
 const gate = vi.hoisted(() => ({ available: true }));
 vi.mock("./chatTabGate", async (importOriginal) => ({
@@ -148,11 +153,40 @@ describe("chat host install row (D-43, D-46)", () => {
     await expect(runChatHostInstallCommand("install")).resolves.toBe("commandFailed");
   });
 
-  it("only installed and external let host state through", () => {
+  it("only installed, external and attached let host state through", () => {
     expect(installBlocksChat(null)).toBe(false);
     expect(installBlocksChat(installStatus("installed"))).toBe(false);
     expect(installBlocksChat(installStatus("external"))).toBe(false);
+    expect(installBlocksChat(installStatus("attached"))).toBe(false);
     expect(installBlocksChat(installStatus("checking"))).toBe(true);
     expect(installBlocksChat(installStatus("failed"))).toBe(true);
+  });
+
+  it("offers Chat in an attached launch, which installs nothing", async () => {
+    installChatHostRuntime(fakeInstallRuntime(installStatus("attached")));
+    await expect(readChatOffered()).resolves.toBe(true);
+    expect(isAttachedLaunch(chatHostInstallStore.getState().status)).toBe(true);
+    expect(attachedLaunchNow()).toBe(true);
+    expect(isAttachedLaunch(installStatus("installed"))).toBe(false);
+    expect(isAttachedLaunch(null)).toBe(false);
+  });
+
+  it("Check again in an attached launch asks the desktop for one check and publishes no Starting", async () => {
+    const unreachable = { state: "unreachable", reason: null, found: null, expected: null } as const;
+    const host = installChatHostRuntime(fakeInstallRuntime(installStatus("attached")), unreachable);
+    startChatHostStatus();
+    await settle();
+    await checkChatHostFor(installStatus("attached"));
+    expect(host.restartHost).toHaveBeenCalledTimes(1);
+    // The desktop re-sends nothing when T3 Code is still down: the page keeps saying so.
+    expect(chatHostStatusStore.getState().status.state).toBe("unreachable");
+    resetChatHostStatusForTests();
+  });
+
+  it("Check again for the built-in host never restarts it", async () => {
+    const host = installChatHostRuntime(fakeInstallRuntime(installStatus("installed")));
+    await checkChatHostFor(installStatus("installed"));
+    expect(host.restartHost).not.toHaveBeenCalled();
+    resetChatHostStatusForTests();
   });
 });

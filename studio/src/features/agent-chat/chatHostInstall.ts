@@ -6,6 +6,7 @@ import type {
 } from "../../runtime/chatHostInstallPayload";
 import type { ChatHostInstallRuntime } from "../../runtime/contract";
 import { createApolloStore } from "../../shared/apollo/localState";
+import { checkChatHostAgain } from "./chatHostStatus";
 import { chatAvailable } from "./chatTabGate";
 
 /**
@@ -24,7 +25,7 @@ export const chatHostInstallStore = createApolloStore<ChatHostInstallState>(
 
 /**
  * While the row reads `checking`, read again this often. A launch that ends
- * up refused (unsupported, external, notOwned) never emits an event, so a
+ * up refused (unsupported, external, attached, notOwned) never emits an event, so a
  * page that read before startup decided would otherwise wait forever.
  */
 export const CHECKING_REREAD_MS = 1500;
@@ -139,10 +140,50 @@ export async function readChatOffered(): Promise<boolean> {
 
 /**
  * True where the install, not the host, decides what chat surfaces show:
- * every state but installed and external (D-43). Unsupported hides chat.
+ * every state but installed, external and attached (D-43). Unsupported hides
+ * chat. An attached launch uses the person's own T3 Code, so nothing is
+ * installed and the host alone decides.
  */
 export function installBlocksChat(status: ChatHostInstallStatus | null): status is ChatHostInstallStatus {
-  return status !== null && status.state !== "installed" && status.state !== "external";
+  return status !== null
+    && status.state !== "installed"
+    && status.state !== "external"
+    && status.state !== "attached";
+}
+
+/** This launch uses the person's own T3 Code server (plan S7): its wording, never the built-in host's. */
+export function isAttachedLaunch(status: ChatHostInstallStatus | null | undefined): boolean {
+  return status?.state === "attached";
+}
+
+/** The same, from the row as it stands; reads nothing and starts no listener. */
+export function attachedLaunchNow(): boolean {
+  return isAttachedLaunch(chatHostInstallStore.getState().status);
+}
+
+/**
+ * Check again in an attached launch: the desktop's host Retry, which there
+ * runs one check of T3 Code and never restarts anything. Unlike
+ * `retryChatHost`, the page publishes nothing itself: the desktop sends a
+ * status only when it changes, so a local Starting would stay on screen
+ * while T3 Code is still down. A page with no word yet also reads the
+ * endpoint again. (This belongs beside `retryChatHost` in chatHostStatus.ts;
+ * it is here only while S7 does not own that file.)
+ */
+export async function checkAttachedChatHost(): Promise<void> {
+  const runtime = chatAvailable() ? studioRuntime().agentChat : undefined;
+  if (!runtime) return;
+  try {
+    await runtime.restartHost();
+  } catch (error) {
+    console.warn("[agent-chat] T3 Code check failed", error);
+  }
+  await checkChatHostAgain();
+}
+
+/** A surface's Check again: the attached check, or the built-in endpoint read. */
+export function checkChatHostFor(install: ChatHostInstallStatus | null | undefined): Promise<void> {
+  return isAttachedLaunch(install) ? checkAttachedChatHost() : checkChatHostAgain();
 }
 
 export type ChatHostInstallCommand = "install" | "cancel" | "installFromFile" | "reinstall";
@@ -152,7 +193,7 @@ export type ChatHostInstallCommandRefusal = ChatHostInstallRefusal | "commandFai
 
 /**
  * Runs one install command. The state is left to the events; the answer's
- * refusal (unsupported, external, notOwned, busy) is returned for the
+ * refusal (unsupported, external, attachedServer, notOwned, busy) is returned for the
  * control that asked, and a rejected command reads as `commandFailed`.
  */
 export async function runChatHostInstallCommand(

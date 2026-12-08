@@ -27,15 +27,24 @@ export {
   type ChatTabStateView,
 } from "./chatTabStates";
 export {
+  attachedHostNeedsSettings,
+  attachedHostSentence,
+  T3_CODE_NOT_RUNNING,
+} from "./chatHostFailure";
+export {
+  attachedLaunchNow,
   chatHostInstallRuntime,
+  checkAttachedChatHost,
+  checkChatHostFor,
   installBlocksChat,
+  isAttachedLaunch,
   readChatOffered,
   startChatHostInstall,
   useChatHostInstall,
   useChatOffered,
 } from "./chatHostInstall";
 export { ChatHostInstallPanel } from "./ChatHostInstallPanel";
-export { ChatHostInstallAction } from "./ChatHostInstallAction";
+export { CHAT_NOTE_BUTTON_CLASS, ChatHostInstallAction } from "./ChatHostInstallAction";
 export { ChatHostInstallNote } from "./ChatHostInstallNote";
 export { ChatHostDownloadProgress } from "./ChatHostDownloadProgress";
 export { LiveStatusText } from "./LiveStatusText";

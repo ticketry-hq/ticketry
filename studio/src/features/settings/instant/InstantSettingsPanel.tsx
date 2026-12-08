@@ -4,6 +4,7 @@ import { DescriptorEditor } from "../../../shared/editorLifecycle";
 import { SETTINGS_SECTION_HEADING_CLASS } from "../../../shared/ui/SettingsPrimitives";
 import { DEFAULT_INSTANT_LAUNCH_SETTINGS } from "../instantLaunchSettings";
 import { ChatHostInstallPanel, useChatOffered } from "../../agent-chat";
+import { ChatServerBlock, useChatServerLaunchMode } from "../../agent-chat/server-mode";
 import { DefaultHostControl } from "./DefaultHostControl";
 import { enqueueInstantLaunchSave } from "./instantLaunchSaveQueue";
 import { useInstantLaunchSettingQuery } from "./instantLaunchSettingQuery";
@@ -23,6 +24,8 @@ export function InstantSettingsPanel({
   const setting = useInstantLaunchSettingQuery();
   // The Chat host panel sits under Default host, and like it only where Chat is offered.
   const chatOffered = useChatOffered();
+  // The install panel belongs to the built-in server: hidden once this launch is read as attached.
+  const attachedLaunch = useChatServerLaunchMode() === "attached";
   // A failed read leaves an empty, saveable prompt, as before the Apollo read.
   const saved = setting.error ? DEFAULT_INSTANT_LAUNCH_SETTINGS : setting.data;
   const authoritative = useMemo<StarterPromptDraft | undefined>(
@@ -66,7 +69,8 @@ export function InstantSettingsPanel({
         loadError={setting.error}
         onRetryLoad={setting.retry}
       />
-      {chatOffered ? <ChatHostInstallPanel /> : null}
+      {chatOffered ? <ChatServerBlock /> : null}
+      {chatOffered && !attachedLaunch ? <ChatHostInstallPanel /> : null}
     </div>
   );
 }

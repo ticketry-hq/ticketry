@@ -58,11 +58,18 @@ describe("Settings > Conversations, Chat host panel", () => {
     expect(screen.queryByTestId("chat-host-install-panel")).toBeNull();
   });
 
+  it("renders nothing in an attached launch: nothing is installed there", async () => {
+    await mount(fakeInstallRuntime(installStatus("attached")));
+    expect(screen.queryByTestId("chat-host-install-panel")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
   it("draws every state with a sentence; errors carry an icon and an alert", async () => {
     const install = fakeInstallRuntime(installStatus("notInstalled"));
     await mount(install);
     for (const next of everyInstallStatus()) {
-      if (next.state === "unsupported" || next.state === "checking") continue;
+      // An attached launch draws no install panel: Settings shows the Chat server block (Phase 6 S7).
+      if (next.state === "unsupported" || next.state === "checking" || next.state === "attached") continue;
       act(() => install.emit(next));
       expect(status().textContent, next.state).toBeTruthy();
       const error = next.state === "failed" || next.state === "damaged";

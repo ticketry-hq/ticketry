@@ -21,8 +21,16 @@ fn the_saved_mode_holds_unless_an_environment_setting_overrides_it() {
             overridden_by: None
         }
     );
-    let not_installed = LaunchChoice::choose(ServerMode::Attached, &ChatHostExecutable::NotInstalled, false);
-    assert_eq!(not_installed.mode, LaunchMode::Attached, "nothing to install first");
+    let not_installed = LaunchChoice::choose(
+        ServerMode::Attached,
+        &ChatHostExecutable::NotInstalled,
+        false,
+    );
+    assert_eq!(
+        not_installed.mode,
+        LaunchMode::Attached,
+        "nothing to install first"
+    );
     let built_in = LaunchChoice::choose(ServerMode::BuiltIn, &installed(), false);
     assert_eq!(built_in, LaunchChoice::default());
 
@@ -59,7 +67,10 @@ fn a_saved_switch_leaves_the_running_launch_on_its_host() {
     let _ = attached.chat_launch_mode.set(LaunchMode::Attached);
     write_server_mode(data.path(), ServerMode::BuiltIn).unwrap();
     assert!(is_attached_launch(&attached));
-    assert!(!is_attached_launch(&DesktopServiceState::new()), "undecided is built-in");
+    assert!(
+        !is_attached_launch(&DesktopServiceState::new()),
+        "undecided is built-in"
+    );
 }
 
 /// Plan S5, D-91: a view built on port A is rebuilt once the host is Ready
@@ -70,7 +81,10 @@ fn chat_views_are_rebuilt_when_the_ready_origin_moves() {
     let b = Some("http://127.0.0.1:47342".to_owned());
     let mut views = ViewOrigin::default();
     assert!(!views.moved(&ChatHostStatus::Starting, None));
-    assert!(!views.moved(&ChatHostStatus::Ready, a.clone()), "the first origin");
+    assert!(
+        !views.moved(&ChatHostStatus::Ready, a.clone()),
+        "the first origin"
+    );
     assert!(!views.moved(&ChatHostStatus::Ready, a.clone()));
     assert!(!views.moved(&ChatHostStatus::Starting, None));
     assert!(!views.moved(&ChatHostStatus::Unreachable, b.clone()));
@@ -89,5 +103,8 @@ fn an_attached_launch_answers_attached_and_refuses_installs() {
         install_status(&state),
         ticketry_chat_host::ChatHostInstallStatus::Attached
     );
-    assert_eq!(installer(&state).err(), Some(InstallRefusal::AttachedServer));
+    assert_eq!(
+        installer(&state).err(),
+        Some(InstallRefusal::AttachedServer)
+    );
 }

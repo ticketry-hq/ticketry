@@ -21,7 +21,7 @@ type StateName = ChatHostInstallStatus["state"];
 
 export function installStatus(state: StateName, extra: Record<string, unknown> = {}): ChatHostInstallStatus {
   const defaults: Record<StateName, Record<string, unknown>> = {
-    unsupported: {}, external: {}, notOwned: {}, checking: {}, verifying: {},
+    unsupported: {}, external: {}, notOwned: {}, attached: {}, checking: {}, verifying: {},
     installed: {}, damaged: {},
     notInstalled: { partialBytes: 0, complete: false },
     updateNeeded: { installedVersion: "0.1.13", partialBytes: 0 },
@@ -38,7 +38,7 @@ export function failedStatus(reason: ChatHostInstallReason, extra: Record<string
 }
 
 export const INSTALL_STATE_NAMES: readonly StateName[] = [
-  "unsupported", "external", "notOwned", "checking", "notInstalled", "updateNeeded",
+  "unsupported", "external", "notOwned", "attached", "checking", "notInstalled", "updateNeeded",
   "downloading", "retrying", "verifying", "unpacking", "installed", "damaged", "failed",
 ];
 

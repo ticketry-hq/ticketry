@@ -1,8 +1,8 @@
 import { useRef } from "react";
 import type { ChatHostInstallStatus } from "../../runtime/chatHostInstallPayload";
 import { settingsButtonClass } from "../../shared/ui/SettingsPrimitives";
+import { checkChatHostFor } from "./chatHostInstall";
 import {
-  checkChatHostAgain,
   retryChatHost,
   useChatHostCheckTimedOut,
   useChatHostStatus,
@@ -15,7 +15,8 @@ import { useInstallFocus } from "./useInstallFocus";
 export const CHAT_HOST_READY = "Chat host ready";
 
 /**
- * The chat host's own state under an installed or external install line:
+ * The chat host's own state under an installed or external install line
+ * (or, in an attached launch, wherever Settings shows T3 Code's state):
  * Starting, Ready, or the host's failure with its next step. The words are
  * the hosted chat body's (chatTabStates), so the two never disagree. When
  * macOS would not run the managed copy, the line offers the Reinstall its
@@ -66,7 +67,7 @@ export function ChatHostLine({ install }: { install: ChatHostInstallStatus | nul
         <button
           type="button"
           data-host-line-action=""
-          onClick={() => void (action.kind === "retry-host" ? retryChatHost() : checkChatHostAgain())}
+          onClick={() => void (action.kind === "retry-host" ? retryChatHost() : checkChatHostFor(install))}
           className={settingsButtonClass("secondary", "py-0.5")}
         >
           {action.label}

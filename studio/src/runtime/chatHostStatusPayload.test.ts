@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { parseChatHostStatus } from "./chatHostStatusPayload";
+import {
+  CHAT_HOST_SERVER_CHANGED,
+  CHAT_HOST_SIGN_IN_EXPIRED,
+  parseChatHostStatus,
+} from "./chatHostStatusPayload";
 
 describe("chat host status payload", () => {
   it("keeps the facts that belong to each state", () => {
@@ -9,6 +13,14 @@ describe("chat host status payload", () => {
       .toEqual({ state: "failed", reason: "gaveUp", found: null, expected: null });
     expect(parseChatHostStatus({ state: "versionMismatch", reason: "x", found: "1.0", expected: "1.1" }))
       .toEqual({ state: "versionMismatch", reason: null, found: "1.0", expected: "1.1" });
+  });
+
+  it("keeps an attached launch's failure reasons (host_status.rs wire names)", () => {
+    for (const reason of [CHAT_HOST_SIGN_IN_EXPIRED, CHAT_HOST_SERVER_CHANGED]) {
+      expect(parseChatHostStatus({ state: "failed", reason, found: null, expected: null }))
+        .toEqual({ state: "failed", reason, found: null, expected: null });
+    }
+    expect([CHAT_HOST_SIGN_IN_EXPIRED, CHAT_HOST_SERVER_CHANGED]).toEqual(["signInExpired", "serverChanged"]);
   });
 
   it("reads an unknown or malformed status as unreachable", () => {

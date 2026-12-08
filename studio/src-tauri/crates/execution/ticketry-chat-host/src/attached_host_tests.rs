@@ -201,7 +201,7 @@ async fn attached_host_follows_a_new_link_to_another_port() {
 /// overhaul-941 (Rust): a launch, watch, cleanup or settings connection that
 /// the server refuses reports the expiry through `HostAccess`.
 #[tokio::test]
-async fn a_refused_connection_reports_the_expired_sign_in() {
+async fn overhaul_941_a_refused_connection_reports_the_expired_sign_in() {
     use crate::host_access::HostAccess;
     use crate::rpc_connection::RpcError;
     let data = tempfile::tempdir().unwrap();

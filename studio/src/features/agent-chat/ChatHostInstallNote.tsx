@@ -7,7 +7,7 @@ import { LiveStatusText } from "./LiveStatusText";
  * The composer's note when Chat would be used but the chat host is not
  * installed and usable: the install's own sentence and main button, the
  * progress note while it works, or "download failed" with Retry and Open
- * Settings. Renders nothing for installed and external, where the host's own
+ * Settings. Renders nothing for installed, external and attached, where the host's own
  * note applies.
  */
 export function ChatHostInstallNote({
@@ -17,7 +17,10 @@ export function ChatHostInstallNote({
   status: ChatHostInstallStatus;
   id?: string;
 }) {
-  if (status.state === "installed" || status.state === "external" || status.state === "unsupported") {
+  if (
+    status.state === "installed" || status.state === "external"
+    || status.state === "attached" || status.state === "unsupported"
+  ) {
     return null;
   }
   const copy = installCopyFor(status);

@@ -66,7 +66,8 @@ export function ConversationComposer() {
   const offerChat = useChatOffered();
   const install = useChatHostInstall();
   const setting = useInstantLaunchSettingQuery();
-  const hostState = useChatHostStatus().state;
+  const hostStatus = useChatHostStatus();
+  const hostState = hostStatus.state;
   const activated = useActivatedProviders();
   const providers = [...activated.slugs].filter(isTerminalProvider);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -80,7 +81,7 @@ export function ConversationComposer() {
     offerChat,
   );
   // "unknown" is the chat host not yet heard from: the server decides. Any
-  // install state but installed and external refuses Chat (D-43).
+  // install state but installed, external and attached refuses Chat (D-43).
   const chatUnavailable =
     installBlocksChat(install) || (hostState !== "ready" && hostState !== "unknown");
   // Whether Chat is offered is not known until the install status is read:
@@ -236,6 +237,7 @@ export function ConversationComposer() {
             defaultHost={defaultHost}
             chatUnavailable={chatUnavailable}
             install={install}
+            host={hostStatus}
             busy={inFlight}
           />
         ) : null}

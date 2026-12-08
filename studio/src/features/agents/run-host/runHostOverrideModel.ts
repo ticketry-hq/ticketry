@@ -1,10 +1,21 @@
 import type { ChatHostState } from "../../../runtime";
 import type { ChatHostInstallStatus } from "../../../runtime/chatHostInstallPayload";
-import { installBlocksChat } from "../../agent-chat";
+import { CHAT_HOST_SERVER_CHANGED, CHAT_HOST_SIGN_IN_EXPIRED } from "../../../runtime/chatHostStatusPayload";
+import { installBlocksChat, isAttachedLaunch } from "../../agent-chat";
 import type { ChosenRunHost } from "../terminal";
 
 export const CHAT_HOST_STARTING_NOTE = "Chat host is starting…";
 export const CHAT_HOST_DOWN_NOTE = "Chat host is not running";
+/** An attached launch (the person's own T3 Code): T3 Code is named, never the chat host. */
+export const T3_CODE_CONNECTING_NOTE = "Connecting to T3 Code…";
+export const T3_CODE_DOWN_NOTE = "T3 Code is not running";
+export const T3_CODE_SIGN_IN_NOTE = "T3 Code needs a new pairing link";
+export const T3_CODE_SERVER_CHANGED_NOTE = "A different T3 server is answering";
+
+const ATTACHED_FAILED_NOTES: Readonly<Record<string, string>> = {
+  [CHAT_HOST_SIGN_IN_EXPIRED]: T3_CODE_SIGN_IN_NOTE,
+  [CHAT_HOST_SERVER_CHANGED]: T3_CODE_SERVER_CHANGED_NOTE,
+};
 
 /** Whether Run item and Run now offer the per-run host menu (S6, D-22). */
 export type RunHostOverride =
@@ -23,6 +34,8 @@ export interface RunHostOverrideSources {
   /** Whether this build offers chat at all. */
   readonly chatBuild: boolean;
   readonly hostState: ChatHostState;
+  /** Why the host failed, when it did; only an attached launch's reasons change the note. */
+  readonly hostReason?: string | null;
   /** The stored default, once read. */
   readonly defaultHost: string | undefined;
   /** Whether this desktop build has install commands (Phase 5). */
@@ -32,8 +45,8 @@ export interface RunHostOverrideSources {
 }
 
 /**
- * No chat host to run on (Phase 5, D-46): the install is not installed or
- * external, or not read yet. The desktop publishes Off only for an external
+ * No chat host to run on (Phase 5, D-46): the install is not installed,
+ * external or attached (the person's own T3 Code), or not read yet. The desktop publishes Off only for an external
  * host, so a missing managed host reads `unknown` and the install decides.
  */
 export function chatHostMissing(sources: Pick<RunHostOverrideSources, "installRuntime" | "install">): boolean {
@@ -42,9 +55,14 @@ export function chatHostMissing(sources: Pick<RunHostOverrideSources, "installRu
 
 const NOT_OFFERED: RunHostOverride = { offered: false };
 
-function chatNoteFor(state: ChatHostState): string | null {
+function chatNoteFor(state: ChatHostState, reason: string | null, attached: boolean): string | null {
   // "unknown" is the host not yet heard from: Rust decides, as the composer does.
   if (state === "ready" || state === "unknown") return null;
+  if (attached) {
+    if (state === "starting") return T3_CODE_CONNECTING_NOTE;
+    const failed = state === "failed" && reason ? ATTACHED_FAILED_NOTES[reason] : undefined;
+    return failed ?? T3_CODE_DOWN_NOTE;
+  }
   return state === "starting" ? CHAT_HOST_STARTING_NOTE : CHAT_HOST_DOWN_NOTE;
 }
 
@@ -61,5 +79,9 @@ export function runHostOverrideFor(sources: RunHostOverrideSources): RunHostOver
   const defaultHost: ChosenRunHost | null = sources.defaultHost === undefined
     ? null
     : sources.defaultHost === "t3_thread" ? "t3_thread" : "terminal";
-  return { offered: true, defaultHost, chatNote: chatNoteFor(sources.hostState) };
+  return {
+    offered: true,
+    defaultHost,
+    chatNote: chatNoteFor(sources.hostState, sources.hostReason ?? null, isAttachedLaunch(sources.install)),
+  };
 }

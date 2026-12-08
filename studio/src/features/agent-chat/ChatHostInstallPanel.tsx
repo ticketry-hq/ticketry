@@ -50,7 +50,8 @@ function useHeldProgress(status: ChatHostInstallStatus | null, copy: InstallCopy
  */
 export function ChatHostInstallPanel() {
   const status = useChatHostInstall();
-  if (!chatHostInstallRuntime() || status?.state === "unsupported") return null;
+  // An attached launch installs nothing: Settings shows the chat server instead.
+  if (!chatHostInstallRuntime() || status?.state === "unsupported" || status?.state === "attached") return null;
   return <InstallPanelBody status={status} />;
 }
 

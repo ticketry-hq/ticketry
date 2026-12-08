@@ -1,7 +1,7 @@
 import type { AgentChatViewState, ChatHostStatus } from "../../runtime";
 import type { ChatHostInstallStatus } from "../../runtime/chatHostInstallPayload";
-import { chatHostFailureCopy } from "./chatHostFailure";
-import { installBlocksChat, type ChatHostInstallCommand } from "./chatHostInstall";
+import { chatHostFailureCopy, T3_CODE_NOT_CONNECTED, T3_CODE_NOT_RUNNING } from "./chatHostFailure";
+import { installBlocksChat, isAttachedLaunch, type ChatHostInstallCommand } from "./chatHostInstall";
 import type { InstallProgressView } from "./chatHostInstallCopy";
 import { chatTabInstallView } from "./chatTabInstallView";
 
@@ -34,7 +34,8 @@ export type ChatTabState =
 /**
  * `retry` reopens the view; `retry-host` asks the chat host to come up again;
  * `check-host` only reads the host's endpoint again and never restarts it;
- * `install` runs the install command the action names.
+ * `install` runs the install command the action names. In an attached
+ * launch `check-host` is the only host action: it checks T3 Code once.
  */
 export type ChatTabAction = "retry" | "retry-host" | "check-host" | "back-to-chat" | "install";
 
@@ -66,13 +67,15 @@ export interface ChatTabStateView {
 
 const RETRY = { kind: "retry", label: "Retry" } as const;
 const RETRY_HOST = { kind: "retry-host", label: "Retry" } as const;
+const CHECK_AGAIN = { kind: "check-host", label: "Check again" } as const;
 
 /**
  * States whose text carries a detail (a refusal reason, found and expected
  * versions, the install status) or depends on the chat host's source.
  */
 type DetailedState =
-  | "select-failed" | "host-failed" | "version-mismatch" | "host-install" | "host-off" | "host-unknown";
+  | "select-failed" | "host-failed" | "version-mismatch" | "host-install" | "host-off" | "host-unknown"
+  | "host-unreachable";
 
 const VIEWS: Record<Exclude<ChatTabState, DetailedState>, ChatTabStateView> = {
   loading: {
@@ -100,11 +103,6 @@ const VIEWS: Record<Exclude<ChatTabState, DetailedState>, ChatTabStateView> = {
   covered: {
     skeleton: true, message: null, delayed: null,
     announcement: null, icon: null, action: null,
-  },
-  "host-unreachable": {
-    skeleton: false,
-    message: "Chat host is not responding. The agent may still be running.",
-    delayed: null, announcement: null, icon: "error", action: RETRY,
   },
   "sign-in-failed": {
     skeleton: false, message: "Could not sign in to the chat host.",
@@ -179,6 +177,34 @@ const EXTERNAL_HOST_VIEWS = {
   },
 } as const satisfies Record<"host-off" | "host-unknown", ChatTabStateView>;
 
+/**
+ * An attached launch (the person's own T3 Code server): T3 Code is named,
+ * and the only way out is Check again, one poll of T3 Code. Ticketry never
+ * restarts that server, so nothing here says Restart chat host. Off there
+ * means no server is saved: a check cannot help, Settings can.
+ */
+const ATTACHED_HOST_VIEWS = {
+  "host-unreachable": {
+    skeleton: false, message: `${T3_CODE_NOT_RUNNING} The agent may still be running.`,
+    delayed: null, announcement: null, icon: "error", action: CHECK_AGAIN,
+  },
+  "host-off": {
+    skeleton: false,
+    message: T3_CODE_NOT_CONNECTED,
+    delayed: null, announcement: null, icon: "error", action: null,
+  },
+  "host-unknown": {
+    skeleton: false, message: T3_CODE_NOT_RUNNING, delayed: null,
+    announcement: null, icon: "error", action: CHECK_AGAIN,
+  },
+} as const satisfies Record<"host-unreachable" | "host-off" | "host-unknown", ChatTabStateView>;
+
+const HOST_UNREACHABLE: ChatTabStateView = {
+  skeleton: false,
+  message: "Chat host is not responding. The agent may still be running.",
+  delayed: null, announcement: null, icon: "error", action: RETRY,
+};
+
 function installView(install: ChatHostInstallStatus | null | undefined): ChatTabStateView {
   if (!install) return VIEWS["host-checking"];
   const view = chatTabInstallView(install);
@@ -198,12 +224,14 @@ export const CHAT_TAB_STATES = [
   "host-install",
   "host-off",
   "host-unknown",
+  "host-unreachable",
 ] as const satisfies readonly ChatTabState[];
 
 /**
  * The state table as data: what the tab body draws for a state. `install`
  * draws `host-install`, and an external source keeps the host copy that
- * names TICKETRY_T3_EXECUTABLE; without it the managed copy is used.
+ * names TICKETRY_T3_EXECUTABLE; an attached launch names T3 Code and offers
+ * only Check again; otherwise the managed copy is used.
  */
 export function chatTabStateView(
   state: ChatTabState,
@@ -212,7 +240,12 @@ export function chatTabStateView(
 ): ChatTabStateView {
   const detail = reason?.trim() || null;
   const external = install?.state === "external";
+  const attached = isAttachedLaunch(install);
   if (state === "host-install") return installView(install);
+  if (attached && (state === "host-off" || state === "host-unknown" || state === "host-unreachable")) {
+    return ATTACHED_HOST_VIEWS[state];
+  }
+  if (state === "host-unreachable") return HOST_UNREACHABLE;
   if (state === "host-off" || state === "host-unknown") {
     return (external ? EXTERNAL_HOST_VIEWS : MANAGED_HOST_VIEWS)[state];
   }
@@ -227,14 +260,14 @@ export function chatTabStateView(
     };
   }
   if (state === "host-failed") {
-    const failure = chatHostFailureCopy(detail, { external });
+    const failure = chatHostFailureCopy(detail, { external, attached });
     return {
       skeleton: false,
       message: failure.message,
       delayed: null,
       announcement: null,
       icon: "error",
-      action: failure.retry ? RETRY_HOST : null,
+      action: failure.retry ? (attached ? CHECK_AGAIN : RETRY_HOST) : null,
     };
   }
   if (state === "version-mismatch") {

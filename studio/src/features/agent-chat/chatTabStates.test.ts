@@ -209,7 +209,8 @@ describe("install states ahead of host states (D-43, D-51, AC-14)", () => {
     for (const install of everyInstallStatus()) {
       for (const checkTimedOut of [false, true]) {
         const hosted = hostedChatTabState(hostUnknown, "live", { checkTimedOut, install });
-        const passes = install.state === "installed" || install.state === "external";
+        // An attached launch installs nothing, so it never blocks on an install (Phase 6 S7).
+        const passes = install.state === "installed" || install.state === "external" || install.state === "attached";
         expect(hosted.state, install.state).toBe(passes ? (checkTimedOut ? "host-unknown" : "host-checking") : "host-install");
         const view = chatTabStateView(hosted.state, hosted.reason, { install });
         expect(view.message, install.state).toBeTruthy();
@@ -245,5 +246,78 @@ describe("install states ahead of host states (D-43, D-51, AC-14)", () => {
   it("keeps Phase 4's call shape: no install argument draws the managed host copy", () => {
     const hosted = hostedChatTabState(hostUnknown, "live", { checkTimedOut: true });
     expect(chatTabStateView(hosted.state, hosted.reason).message).not.toContain("TICKETRY_T3_EXECUTABLE");
+  });
+});
+
+describe("an attached launch: the person's own T3 Code (Phase 6 S7)", () => {
+  const attached = { install: installStatus("attached") };
+  const host = (state: ChatHostStatus["state"], reason: string | null = null): ChatHostStatus => ({
+    state, reason, found: null, expected: null,
+  });
+  const NOT_RUNNING = "T3 Code is not running. Open T3 Code; Ticketry reconnects by itself.";
+
+  it("lets the host decide: no install state with nothing installed", () => {
+    expect(hostedChatTabState(host("ready"), "live", attached).state).toBe("live");
+    expect(hostedChatTabState(host("unreachable"), "live", attached).state).toBe("host-unreachable");
+  });
+
+  it("says T3 Code is not running and offers Check again, never a restart", () => {
+    const unreachable = chatTabStateView("host-unreachable", null, attached);
+    expect(unreachable).toMatchObject({
+      message: `${NOT_RUNNING} The agent may still be running.`,
+      icon: "error",
+      action: { kind: "check-host", label: "Check again" },
+    });
+    const unknown = chatTabStateView("host-unknown", null, attached);
+    expect(unknown).toMatchObject({ message: NOT_RUNNING, action: { kind: "check-host", label: "Check again" } });
+  });
+
+  it("sends a launch with no saved server to Settings, not to a check", () => {
+    expect(chatTabStateView("host-off", null, attached)).toMatchObject({
+      message: "Ticketry is not connected to T3 Code. Paste a pairing link in Settings > Conversations.",
+      icon: "error",
+      action: null,
+    });
+  });
+
+  it("says a refused sign-in or a changed server in words, with no action", () => {
+    expect(chatTabStateView("host-failed", "signInExpired", attached)).toMatchObject({
+      message: "T3 Code no longer accepts Ticketry's sign-in. Paste a new pairing link in Settings > Conversations.",
+      icon: "error",
+      action: null,
+    });
+    expect(chatTabStateView("host-failed", "serverChanged", attached)).toMatchObject({
+      message: "A different T3 server is answering on this Mac now. Open your T3 Code, or paste a new pairing link in Settings > Conversations.",
+      action: null,
+    });
+  });
+
+  it("turns any other failure's Retry into Check again", () => {
+    const view = chatTabStateView("host-failed", "restartRefused", attached);
+    expect(view.action).toEqual({ kind: "check-host", label: "Check again" });
+    expect(view.message).toBe("Ticketry could not use T3 Code (restartRefused). Open T3 Code, then Check again.");
+  });
+
+  it("never says chat host or Restart in any host state", () => {
+    const states = ["host-unreachable", "host-off", "host-unknown"] as const;
+    const failed = ["signInExpired", "serverChanged", "gaveUp", null];
+    const views = [
+      ...states.map((state) => chatTabStateView(state, null, attached)),
+      ...failed.map((reason) => chatTabStateView("host-failed", reason, attached)),
+    ];
+    for (const view of views) {
+      expect(view.message).not.toMatch(/chat host/i);
+      expect(view.action?.label ?? "").not.toMatch(/Restart/);
+      expect(view.action?.kind).not.toBe("retry-host");
+    }
+  });
+
+  it("keeps the built-in wording exactly as it was", () => {
+    expect(chatTabStateView("host-unreachable", null, { install: installStatus("installed") })).toMatchObject({
+      message: "Chat host is not responding. The agent may still be running.",
+      action: { kind: "retry", label: "Retry" },
+    });
+    expect(chatTabStateView("host-unknown", null, { install: installStatus("installed") }).action)
+      .toEqual({ kind: "retry-host", label: "Restart chat host" });
   });
 });

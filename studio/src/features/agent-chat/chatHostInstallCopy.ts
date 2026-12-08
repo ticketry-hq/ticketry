@@ -98,12 +98,16 @@ export const NOT_OWNED_SENTENCE =
 export const EXTERNAL_SENTENCE =
   "Chat host: a T3 build that Ticketry does not manage, named by TICKETRY_T3_EXECUTABLE or the development endpoint file (TICKETRY_AGENT_CHAT_DEV).";
 
+/** An attached launch installs nothing; no surface draws an install state for it. */
+export const ATTACHED_SENTENCE = "Chat runs in your own T3 Code, so Ticketry installs no chat host.";
+
 export const CHECKING_SENTENCE = "Checking the chat host…";
 export const CHECKING_DELAY_MS = 1000;
 
 const REFUSALS: Readonly<Record<ChatHostInstallCommandRefusal, string>> = {
   unsupported: "Chat needs macOS 14 or later.",
   external: "This build uses a chat host Ticketry does not manage.",
+  attachedServer: ATTACHED_SENTENCE,
   notOwned: NOT_OWNED_SENTENCE,
   busy: "An install is already running.",
   commandFailed: "Ticketry could not reach its chat host installer. Try again, or restart Ticketry.",
@@ -197,6 +201,8 @@ export function installCopyFor(status: ChatHostInstallStatus): InstallCopy {
       return base(REFUSALS.unsupported);
     case "external":
       return base(EXTERNAL_SENTENCE);
+    case "attached":
+      return base(ATTACHED_SENTENCE);
     case "notOwned":
       return base(NOT_OWNED_SENTENCE, { tone: "warning" });
     case "checking":

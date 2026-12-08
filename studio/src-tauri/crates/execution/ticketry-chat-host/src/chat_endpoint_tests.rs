@@ -2,6 +2,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::sync::Arc;
 
 use super::*;
+use crate::run_threads::RunThread;
 use crate::test_support::{FakeServer, FakeT3};
 
 struct Fixture {
@@ -78,11 +79,17 @@ async fn the_dev_map_answers_only_in_dev_mode() {
     let server = FakeServer::start().await;
     let fixture = fixture(&server);
     assert_eq!(
-        fixture.dev.thread_for_run("run-1").await.as_deref(),
-        Some("present")
+        fixture.dev.thread_for_run("run-1").await,
+        Ok(RunThread::Thread("present".to_owned()))
     );
-    assert_eq!(fixture.dev.thread_for_run("run-2").await, None);
-    assert_eq!(fixture.supervised.thread_for_run("run-1").await, None);
+    assert_eq!(
+        fixture.dev.thread_for_run("run-2").await,
+        Ok(RunThread::NoThread)
+    );
+    assert_eq!(
+        fixture.supervised.thread_for_run("run-1").await,
+        Ok(RunThread::NoThread)
+    );
     assert!(fixture.supervised.public_view().threads.is_empty());
 }
 

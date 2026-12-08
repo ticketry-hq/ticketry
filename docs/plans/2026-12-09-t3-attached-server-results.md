@@ -35,7 +35,7 @@ name were exercised.
 
 | Slice | State | Commits |
 | --- | --- | --- |
-| S1 | not started | |
+| S1 | done: cleanup never confirms a run it cannot identify; watch, recovery and cleanup read only this environment's runs; a chat of the other server shows its own tab state | (this commit) |
 | S2 | not started | |
 | S3 | not started | |
 | S4 | not started | |
@@ -55,6 +55,16 @@ name were exercised.
   sign-in rather than 401; the attached host treats that as `signInExpired`.
 - The root sign-in cannot revoke itself (`403 current_session_revoke_not_allowed`),
   so Disconnect keeps the "remove 'Ticketry' under Authorized clients" sentence.
+- S1, D-76: the environment filter is strict (`t3_environment_id = ?`, no
+  `IS NULL` branch). `launch_participant.rs` writes the environment id and the
+  thread id in one update, and preflight's `chat-run-identity-incomplete`
+  invariant forbids a `t3_thread` run with no environment, so a NULL row
+  cannot be one of this server's runs. The LLD was revised to match.
+- S1: `RunThread` became the public three-way answer (`Thread`, `NoThread`,
+  `OtherEnvironment`); the crate-private struct of that name in
+  `child_threads.rs` was renamed `RunServerThread`. `ChatEndpoint::thread_for_run`
+  now returns `Result<RunThread, ThreadLookupError>`, so a database error is
+  never read as "no thread".
 
 ## Commands (section 9)
 
@@ -62,7 +72,12 @@ name were exercised.
 
 ## Refused, skipped, left behind
 
-(none yet)
+- About 02:00: I ran `git stash list` once (read-only, nothing stashed or popped)
+  while checking the tree. Rule 24 forbids any `stash` command; recorded here.
+  It changed nothing.
+- S1 full vitest: the 6 baseline failures plus `overhaulTaskStageSkillWarningAcceptance`
+  `[overhaul-820]`, which passed 3 of 3 runs alone (a timing flake under the
+  single-worker load; S1 touches only `features/agent-chat`).
 
 ## Not seen on screen
 

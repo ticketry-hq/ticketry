@@ -45,12 +45,20 @@ export function recordChatState(event: AgentChatStateEvent): void {
   publish(event.runId, { selection: event.selection, state: event.state, reason: null });
 }
 
+/** The select refusal for a run whose thread is on the other chat server. */
+export const OTHER_SERVER_REFUSAL = "otherServer";
+
 export function recordChatSelectFailure(
   runId: string,
   selection: number,
   reason: string,
 ): void {
   if (!isCurrentChatSelection(runId, selection)) return;
+  // The desktop refuses a run of the other chat server with this reason.
+  if (reason === OTHER_SERVER_REFUSAL) {
+    publish(runId, { selection, state: "other-server", reason: null });
+    return;
+  }
   publish(runId, { selection, state: "select-failed", reason });
 }
 

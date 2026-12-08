@@ -34,28 +34,36 @@ const SETTLED: &str = "FROM agent_runs r
      JOIN runs_launch_effects e ON e.agent_run_id = r.id AND e.state = 'applied'
      WHERE r.host = 't3_thread' AND r.t3_thread_id IS NOT NULL";
 
-/// Every live chat run whose launch has settled.
-pub(crate) async fn live_runs(database: &impl ConnectionTrait) -> Result<Vec<WatchedRun>, DbErr> {
+/// Every live chat run of `environment_id` whose launch has settled. Runs of
+/// another chat server's environment are never read: their threads 404 here.
+pub(crate) async fn live_runs(
+    database: &impl ConnectionTrait,
+    environment_id: &str,
+) -> Result<Vec<WatchedRun>, DbErr> {
     select(
         database,
-        format!("SELECT {COLUMNS} {SETTLED} AND r.ended_at IS NULL ORDER BY r.started_at"),
-        Vec::new(),
+        format!(
+            "SELECT {COLUMNS} {SETTLED} AND r.t3_environment_id = ? AND r.ended_at IS NULL
+             ORDER BY r.started_at"
+        ),
+        vec![environment_id.into()],
     )
     .await
 }
 
-/// The `limit` most recently ended chat runs.
+/// The `limit` most recently ended chat runs of `environment_id`.
 pub(crate) async fn ended_runs(
     database: &impl ConnectionTrait,
+    environment_id: &str,
     limit: u64,
 ) -> Result<Vec<WatchedRun>, DbErr> {
     select(
         database,
         format!(
-            "SELECT {COLUMNS} {SETTLED} AND r.ended_at IS NOT NULL
+            "SELECT {COLUMNS} {SETTLED} AND r.t3_environment_id = ? AND r.ended_at IS NOT NULL
              ORDER BY r.ended_at DESC LIMIT ?"
         ),
-        vec![(limit as i64).into()],
+        vec![environment_id.into(), (limit as i64).into()],
     )
     .await
 }

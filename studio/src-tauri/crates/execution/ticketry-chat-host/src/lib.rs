@@ -119,7 +119,7 @@ mod test_store;
 mod test_support;
 
 pub use archive_unpack::inspect_release_archive;
-pub use chat_endpoint::{ChatEndpoint, SupervisedEndpoint};
+pub use chat_endpoint::{ChatEndpoint, SupervisedEndpoint, ThreadLookupError};
 pub use chat_host_executable::ChatHostExecutable;
 pub use dev_endpoint::{DevEndpoint, DevEndpointError, PublicChatEndpoint, DEV_ENDPOINT_VARIABLE};
 pub use host_config::{
@@ -144,6 +144,7 @@ pub use pin::{T3Pin, T3_PIN};
 pub use release_pin::{t3_release_pin, ReleaseAsset, ReleaseTree, T3ReleasePin};
 pub use route_verdict::{route_verdict, RouteReport, RouteVerdict};
 pub use run_grant::TicketRunAuthority;
+pub use run_threads::RunThread;
 pub use runtime_installer::{ChatHostInstaller, InstallSupervision};
 pub use sidecar_process::stop_recorded_chat_host;
 pub use supervisor::ChatHostSupervisor;

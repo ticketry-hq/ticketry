@@ -9,7 +9,7 @@ use crate::chat_endpoint::{ChatEndpoint, SupervisedEndpoint};
 use crate::command_journal::{CommandJournal, CommandKind};
 use crate::orchestration_commands::DISPATCH_COMMAND;
 use crate::rpc_connection::{RpcConnection, RpcError};
-use crate::run_threads::has_ended;
+use crate::run_threads::{has_ended, on_other_environment};
 use crate::thread_projection::{read_projection, ProjectionRead};
 
 impl ChatLaunchRecovery {
@@ -27,6 +27,9 @@ impl ChatLaunchRecovery {
         };
         let bearer = endpoint.bearer_token();
         for run in runs {
+            if on_other_environment(database, endpoint.environment_id(), &run).await {
+                continue;
+            }
             let Ok(commands) = CommandJournal::pending_for_run(database, &run).await else {
                 continue;
             };

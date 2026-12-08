@@ -109,6 +109,7 @@ ticketry-chat-host|ReleaseTree
 ticketry-chat-host|RetryReason
 ticketry-chat-host|RouteReport
 ticketry-chat-host|RouteVerdict
+ticketry-chat-host|RunThread
 ticketry-chat-host|SupervisedEndpoint
 ticketry-chat-host|SupervisorHold
 ticketry-chat-host|T3ConnectStatus
@@ -118,6 +119,7 @@ ticketry-chat-host|T3_DEFAULT_PORT
 ticketry-chat-host|T3_EXECUTABLE_VARIABLE
 ticketry-chat-host|T3_PIN
 ticketry-chat-host|T3_PORT_VARIABLE
+ticketry-chat-host|ThreadLookupError
 ticketry-chat-host|ThreadStanding
 ticketry-chat-host|TicketRunAuthority
 ticketry-chat-host|TreeListing

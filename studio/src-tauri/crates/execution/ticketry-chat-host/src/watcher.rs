@@ -180,7 +180,7 @@ impl Watcher {
         let Ok(endpoint) = self.host.ready_endpoint() else {
             return pass;
         };
-        let runs = match live_runs(&self.host.database).await {
+        let runs = match live_runs(&self.host.database, endpoint.environment_id()).await {
             Ok(runs) => runs,
             Err(error) => {
                 log("scan", error);
@@ -297,7 +297,7 @@ impl Watcher {
         let Ok(endpoint) = self.host.ready_endpoint() else {
             return pass;
         };
-        let runs = match ended_runs(&self.host.database, ENDED_CHATS).await {
+        let runs = match ended_runs(&self.host.database, endpoint.environment_id(), ENDED_CHATS).await {
             Ok(runs) => runs,
             Err(error) => {
                 log("ended scan", error);

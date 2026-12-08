@@ -31,7 +31,7 @@ use crate::launch_settlement::{settle_failed, withdraw_ended};
 use crate::rpc_connection::RpcConnection;
 use crate::run_cleanup::stop_thread_work;
 use crate::run_servers::{reconcile, thread_names};
-use crate::run_threads::has_ended;
+use crate::run_threads::{has_ended, on_other_environment};
 use crate::thread_projection::{read_projection, ProjectionRead};
 
 /// Proposed periodic pass interval while the host stays Ready.
@@ -122,6 +122,15 @@ impl ChatLaunchRecovery {
         {
             Ok(effects) => {
                 for effect in effects {
+                    if on_other_environment(
+                        &self.host.database,
+                        endpoint.environment_id(),
+                        &effect.agent_run_id,
+                    )
+                    .await
+                    {
+                        continue;
+                    }
                     if effect.state == "cleanup_pending" {
                         self.clean_effect(&endpoint, &effect, &mut pass).await;
                     } else {

@@ -7,12 +7,12 @@
 use std::time::Duration;
 
 use super::{log, ChatLaunchRecovery, RecoveryPass};
-use crate::chat_endpoint::SupervisedEndpoint;
+use crate::chat_endpoint::{ChatEndpoint, SupervisedEndpoint};
 use crate::command_journal::{CleanupRow, CommandJournal};
 use crate::run_cleanup::{
     confirm_idle, finish_cleanup, run_and_child_threads, stop_threads, CleanupConfirmation,
 };
-use crate::run_threads::launch_unsettled;
+use crate::run_threads::{launch_unsettled, on_other_environment};
 
 impl ChatLaunchRecovery {
     /// Only the End cleanups a live poll owes: untried ones, and tried ones
@@ -49,6 +49,9 @@ impl ChatLaunchRecovery {
             .into_iter()
             .filter(|row| live.is_none_or(|base| row.due_on_live_poll(now, base)))
         {
+            if on_other_environment(&self.host.database, endpoint.environment_id(), &run).await {
+                continue;
+            }
             match launch_unsettled(&self.host.database, &run).await {
                 Ok(false) => {}
                 Ok(true) => continue,

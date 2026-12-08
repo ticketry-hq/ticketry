@@ -24,7 +24,7 @@ pub(crate) const GET_THREAD_FAMILY: &str = "orchestration.getThreadFamily";
 
 /// A ticket run's own thread and the server only it had switched on.
 #[derive(Clone, Debug)]
-pub(crate) struct RunThread {
+pub(crate) struct RunServerThread {
     pub(crate) thread_id: String,
     pub(crate) server_name: String,
 }
@@ -37,7 +37,7 @@ pub(crate) struct ChildThreadError;
 pub(crate) async fn child_threads(
     origin: &str,
     bearer: &BearerToken,
-    run: &RunThread,
+    run: &RunServerThread,
 ) -> Result<Vec<String>, ChildThreadError> {
     let shell = fetch_shell(origin, bearer)
         .await
@@ -58,7 +58,7 @@ pub(crate) async fn child_threads(
 }
 
 /// The union of the override criterion and the family, minus the run thread.
-pub(crate) fn children(run: &RunThread, shell: &[ShellThread], family: Vec<String>) -> Vec<String> {
+pub(crate) fn children(run: &RunServerThread, shell: &[ShellThread], family: Vec<String>) -> Vec<String> {
     let mut found: BTreeSet<String> = shell
         .iter()
         .filter(|thread| thread.enabled_servers.contains(&run.server_name))
@@ -96,8 +96,8 @@ mod tests {
         }
     }
 
-    fn run() -> RunThread {
-        RunThread {
+    fn run() -> RunServerThread {
+        RunServerThread {
             thread_id: "thread-a".into(),
             server_name: "ticketry-r1".into(),
         }

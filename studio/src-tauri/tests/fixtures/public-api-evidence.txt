@@ -108,6 +108,7 @@ ticketry-chat-host|ReleaseTree|struct|
 ticketry-chat-host|RetryReason|enum|
 ticketry-chat-host|RouteReport|struct|
 ticketry-chat-host|RouteVerdict|enum|
+ticketry-chat-host|RunThread|enum|
 ticketry-chat-host|SupervisedEndpoint|struct|
 ticketry-chat-host|SupervisorHold|struct|
 ticketry-chat-host|T3ConnectStatus|struct|
@@ -117,6 +118,7 @@ ticketry-chat-host|T3_DEFAULT_PORT|const|
 ticketry-chat-host|T3_EXECUTABLE_VARIABLE|const|
 ticketry-chat-host|T3_PIN|static|
 ticketry-chat-host|T3_PORT_VARIABLE|const|
+ticketry-chat-host|ThreadLookupError|struct|
 ticketry-chat-host|ThreadStanding|enum|
 ticketry-chat-host|TicketRunAuthority|struct|
 ticketry-chat-host|TreeListing|struct|

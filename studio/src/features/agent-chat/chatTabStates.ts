@@ -9,7 +9,8 @@ import { chatTabInstallView } from "./chatTabInstallView";
  * Every state a chat tab body can show. The view reports the first nine; the
  * page derives `covered` (a Ticketry overlay is open while the chat is
  * selected), `browser-development` (no second web view) and `select-failed`
- * (the select command itself was refused). A hosted chat also shows the chat
+ * (the select command itself was refused) and `other-server` (the run's
+ * thread is on the chat server this launch does not use). A hosted chat also shows the chat
  * host's own state ahead of the view's: `host-*`, `version-mismatch` and
  * `browser-hosted` (hosted chats need the desktop app). Ahead of those,
  * `host-install` shows the install status whenever it is not installed or
@@ -20,6 +21,7 @@ export type ChatTabState =
   | "covered"
   | "browser-development"
   | "select-failed"
+  | "other-server"
   | "host-off"
   | "host-checking"
   | "host-unknown"
@@ -115,6 +117,11 @@ const VIEWS: Record<Exclude<ChatTabState, DetailedState>, ChatTabStateView> = {
   "thread-missing": {
     skeleton: false, message: "This chat no longer exists on the chat host.",
     delayed: null, announcement: null, icon: "ended", action: null,
+  },
+  "other-server": {
+    skeleton: false,
+    message: "This chat is on the other chat server. Switch back in Settings to open it.",
+    delayed: null, announcement: null, icon: "warning", action: null,
   },
   "browser-development": {
     skeleton: false, message: "Chat opens in the browser", delayed: null,

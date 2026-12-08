@@ -115,9 +115,13 @@ async fn launched_and_ended(fixture: &ChatFixture, request: &str) -> (String, St
     fixture.launch_ticket(&prepared).await.unwrap();
     let run = prepared.effect.agent_run_id.clone();
     let endpoint = fixture.host.ready_endpoint().unwrap();
-    let thread = thread_for_run(&fixture.database, endpoint.environment_id(), &run)
-        .await
-        .unwrap();
+    let crate::run_threads::RunThread::Thread(thread) =
+        thread_for_run(&fixture.database, endpoint.environment_id(), &run)
+            .await
+            .unwrap()
+    else {
+        panic!("a launched ticket run has its thread");
+    };
     end(fixture, &run).await;
     (run, thread)
 }
@@ -242,4 +246,51 @@ async fn the_drain_confirms_only_after_a_re_read_finds_no_late_child() {
 
     assert_eq!(recovery.pass().await.cleaned, 1);
     assert_eq!(cleanup_state(&fixture).await.as_deref(), Some("confirmed"));
+}
+
+// Phase 6 S1 (review P1): a run the endpoint cannot identify is unconfirmed,
+// never idle; nothing is switched off or removed for it.
+#[tokio::test]
+async fn a_run_of_another_environment_leaves_the_cleanup_pending() {
+    let fixture = ChatFixture::start_ticketed().await;
+    let prepared = fixture.prepare_ticket("req-elsewhere").await.unwrap();
+    fixture.launch_ticket(&prepared).await.unwrap();
+    let run = &prepared.effect.agent_run_id;
+    end(&fixture, run).await;
+    use sea_orm::ConnectionTrait;
+    fixture
+        .database
+        .execute_unprepared("UPDATE agent_runs SET t3_environment_id = 'env-other'")
+        .await
+        .unwrap();
+    assert!(matches!(
+        confirm(&fixture, run, Duration::ZERO).await,
+        CleanupConfirmation::Pending(_)
+    ));
+    assert_eq!(cleanup_state(&fixture).await.as_deref(), Some("pending"));
+    assert!(fixture.chat.ticket.overrides.lock().unwrap().is_empty());
+    assert_eq!(fixture.chat.ticket.servers.lock().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn a_run_that_cannot_be_read_leaves_the_cleanup_pending() {
+    let fixture = ChatFixture::start_ticketed().await;
+    let prepared = fixture.prepare_ticket("req-unreadable").await.unwrap();
+    fixture.launch_ticket(&prepared).await.unwrap();
+    let run = &prepared.effect.agent_run_id;
+    end(&fixture, run).await;
+    use sea_orm::ConnectionTrait;
+    fixture
+        .database
+        .execute_unprepared(
+            "PRAGMA foreign_keys = OFF; ALTER TABLE agent_runs RENAME TO agent_runs_hidden",
+        )
+        .await
+        .unwrap();
+    assert!(matches!(
+        confirm(&fixture, run, Duration::ZERO).await,
+        CleanupConfirmation::Pending(_)
+    ));
+    assert!(fixture.chat.ticket.overrides.lock().unwrap().is_empty());
+    assert_eq!(fixture.chat.ticket.servers.lock().unwrap().len(), 1);
 }

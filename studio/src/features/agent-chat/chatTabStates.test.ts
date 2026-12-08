@@ -25,6 +25,7 @@ describe("chat tab states", () => {
       "host-unreachable",
       "live",
       "loading",
+      "other-server",
       "returning",
       "select-failed",
       "sign-in-failed",
@@ -60,6 +61,14 @@ describe("chat tab states", () => {
     expect(chatTabStateView("select-failed", "no thread").message).toBe(
       "Could not open this chat: no thread",
     );
+  });
+
+  it("names the other chat server and offers no action (Phase 6 S1)", () => {
+    expect(chatTabStateView("other-server")).toMatchObject({
+      skeleton: false,
+      message: "This chat is on the other chat server. Switch back in Settings to open it.",
+      action: null,
+    });
   });
 
   it("uses the exact Phase 1 copy", () => {

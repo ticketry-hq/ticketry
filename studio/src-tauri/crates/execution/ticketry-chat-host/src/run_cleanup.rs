@@ -20,7 +20,7 @@ use std::time::Duration;
 use ticketry_launch::RunHostError;
 
 use crate::chat_endpoint::{ChatEndpoint, SupervisedEndpoint};
-use crate::child_threads::{child_threads, RunThread};
+use crate::child_threads::{child_threads, RunServerThread};
 use crate::command_journal::CommandJournal;
 use crate::launch_participant::mint_id;
 use crate::launch_send::{pending, storage};
@@ -29,7 +29,7 @@ use crate::orchestration_commands::set_tool_override;
 use crate::rpc_connection::{RpcConnection, RpcError};
 use crate::run_interrupt::{interrupt_active_runs, Interrupted};
 use crate::run_servers::{remove, server_for_run};
-use crate::run_threads::{launch_unsettled, thread_for_run};
+use crate::run_threads::{launch_unsettled, thread_for_run, RunThread};
 use crate::thread_projection::{read_projection, ProjectionRead};
 
 const WAIT_CAP: Duration = Duration::from_secs(780);
@@ -49,17 +49,35 @@ pub(crate) fn idle_bound() -> Duration {
 
 /// Interrupts the run's active T3 runs on its own thread. `Some(true)` when
 /// none is left, `Some(false)` when one may be, `None` when nothing could be
-/// read.
+/// read, which includes a run this endpoint cannot identify (another
+/// environment's, or a run row that could not be read).
 pub(crate) async fn stop_thread_work(
     host: &ChatRunHost,
     endpoint: &SupervisedEndpoint,
     agent_run_id: &str,
 ) -> Option<bool> {
-    let thread_id = thread_for_run(&host.database, endpoint.environment_id(), agent_run_id).await;
-    let Some(thread_id) = thread_id else {
-        return Some(true);
-    };
-    stop_one_thread(host, endpoint, agent_run_id, &thread_id).await
+    match thread_for_run(&host.database, endpoint.environment_id(), agent_run_id).await {
+        Ok(RunThread::Thread(thread_id)) => {
+            stop_one_thread(host, endpoint, agent_run_id, &thread_id).await
+        }
+        Ok(RunThread::NoThread) => Some(true),
+        Ok(RunThread::OtherEnvironment) | Err(_) => None,
+    }
+}
+
+/// The run's own thread, `None` when it has none; `Err` when this endpoint
+/// cannot identify the run, so nothing may be confirmed for it.
+async fn own_thread(
+    host: &ChatRunHost,
+    endpoint: &SupervisedEndpoint,
+    agent_run_id: &str,
+) -> Result<Option<String>, &'static str> {
+    match thread_for_run(&host.database, endpoint.environment_id(), agent_run_id).await {
+        Ok(RunThread::Thread(thread_id)) => Ok(Some(thread_id)),
+        Ok(RunThread::NoThread) => Ok(None),
+        Ok(RunThread::OtherEnvironment) => Err("the run is on another chat server"),
+        Err(_) => Err("the run could not be read"),
+    }
 }
 
 /// The run's thread and, for a ticket run, every child thread, read before
@@ -69,8 +87,7 @@ pub(crate) async fn run_and_child_threads(
     endpoint: &SupervisedEndpoint,
     agent_run_id: &str,
 ) -> Result<Vec<String>, &'static str> {
-    let thread_id = thread_for_run(&host.database, endpoint.environment_id(), agent_run_id).await;
-    let Some(thread_id) = thread_id else {
+    let Some(thread_id) = own_thread(host, endpoint, agent_run_id).await? else {
         return Ok(Vec::new());
     };
     let server = server_for_run(&host.database, agent_run_id)
@@ -78,7 +95,7 @@ pub(crate) async fn run_and_child_threads(
         .map_err(|_| "the run server could not be read")?;
     let mut threads = vec![thread_id.clone()];
     if let Some(server_name) = server {
-        let run = RunThread {
+        let run = RunServerThread {
             thread_id,
             server_name,
         };
@@ -192,9 +209,11 @@ pub(crate) async fn finish_cleanup(
         let connection = RpcConnection::open(endpoint.origin(), &endpoint.bearer_token())
             .await
             .map_err(pending)?;
-        if let Some(thread_id) =
-            thread_for_run(&host.database, endpoint.environment_id(), agent_run_id).await
-        {
+        let thread_id = match own_thread(host, endpoint, agent_run_id).await {
+            Ok(thread_id) => thread_id,
+            Err(reason) => return Ok(CleanupConfirmation::Pending(reason)),
+        };
+        if let Some(thread_id) = thread_id {
             let command = set_tool_override(&mint_id("ticketry-tools"), &thread_id, &server, false);
             match connection.call(command.tag, command.payload).await {
                 // A refusal is a thread T3 no longer holds.

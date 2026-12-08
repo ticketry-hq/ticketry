@@ -60,6 +60,16 @@ describe("useChatViewState", () => {
     expect(a.result.current.state).toBe("loading");
   });
 
+  it("shows a chat on the other chat server as its own state, not a failure (Phase 6 S1)", () => {
+    const { result } = renderHook(() => useChatViewState("run-a"));
+    let selection = 0;
+    act(() => {
+      selection = beginChatSelection("run-a");
+    });
+    act(() => recordChatSelectFailure("run-a", selection, "otherServer"));
+    expect(result.current).toMatchObject({ selection, state: "other-server", reason: null });
+  });
+
   it("reloads the page on a hot update instead of restarting the selection counter", () => {
     // Vitest has no `import.meta.hot`, so this guards the source: Vite treats
     // the module as self-accepting only when the literal call is present, and

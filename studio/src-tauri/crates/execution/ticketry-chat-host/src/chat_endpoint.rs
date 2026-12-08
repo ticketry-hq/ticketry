@@ -16,6 +16,7 @@ use async_trait::async_trait;
 use crate::dev_endpoint::{DevEndpoint, PublicChatEndpoint};
 use crate::host_config::ChatHostConfig;
 use crate::pairing::{argv_command, run_pairing_command, PairingError, PairingToken};
+use crate::run_threads::RunThread;
 use crate::secret::BearerToken;
 use crate::sidecar_process::t3_command;
 use crate::thread_snapshot::{standing_with_bearer, ThreadStanding};
@@ -40,8 +41,9 @@ pub trait ChatEndpoint: sealed::EndpointBearer + Send + Sync + fmt::Debug {
     /// What a page may know: no bearer, no command.
     fn public_view(&self) -> PublicChatEndpoint;
 
-    /// The thread hosting `agent_run_id`, if this endpoint knows one.
-    async fn thread_for_run(&self, agent_run_id: &str) -> Option<String>;
+    /// The thread hosting `agent_run_id` as this endpoint sees it: its
+    /// thread, none, or a thread on another chat server's environment.
+    async fn thread_for_run(&self, agent_run_id: &str) -> Result<RunThread, ThreadLookupError>;
 
     /// A one-time sign-in token for a chat view's URL fragment.
     async fn mint_pairing_token(&self) -> Result<PairingToken, PairingError>;
@@ -66,6 +68,18 @@ pub trait ChatEndpoint: sealed::EndpointBearer + Send + Sync + fmt::Debug {
         }
     }
 }
+
+/// The run store could not be read, so the run's thread is unknown.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ThreadLookupError;
+
+impl fmt::Display for ThreadLookupError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("the run could not be read")
+    }
+}
+
+impl std::error::Error for ThreadLookupError {}
 
 pub(crate) fn url_on_origin(origin: &str, url: &str) -> bool {
     url == origin
@@ -144,12 +158,16 @@ impl ChatEndpoint for SupervisedEndpoint {
         }
     }
 
-    /// The run row's thread (`agent_runs.t3_thread_id`), only for a chat run
-    /// launched in this host's environment. A terminal run, a run from another
-    /// environment, or a configuration without a run store has none.
-    async fn thread_for_run(&self, agent_run_id: &str) -> Option<String> {
-        let database = self.config.run_store()?;
-        crate::run_threads::thread_for_run(database, &self.environment_id, agent_run_id).await
+    /// The run row's thread (`agent_runs.t3_thread_id`) for a chat run
+    /// launched in this host's environment. A terminal run or a configuration
+    /// without a run store has none; a run row that cannot be read is an error.
+    async fn thread_for_run(&self, agent_run_id: &str) -> Result<RunThread, ThreadLookupError> {
+        let Some(database) = self.config.run_store() else {
+            return Ok(RunThread::NoThread);
+        };
+        crate::run_threads::thread_for_run(database, &self.environment_id, agent_run_id)
+            .await
+            .map_err(|_| ThreadLookupError)
     }
 
     /// `t3 auth pairing create --json` against this profile's T3 home. (`t3
@@ -195,8 +213,9 @@ impl ChatEndpoint for DevEndpoint {
         DevEndpoint::public_view(self)
     }
 
-    async fn thread_for_run(&self, agent_run_id: &str) -> Option<String> {
-        DevEndpoint::thread_for_run(self, agent_run_id).map(str::to_owned)
+    async fn thread_for_run(&self, agent_run_id: &str) -> Result<RunThread, ThreadLookupError> {
+        Ok(DevEndpoint::thread_for_run(self, agent_run_id)
+            .map_or(RunThread::NoThread, |thread| RunThread::Thread(thread.to_owned())))
     }
 
     async fn mint_pairing_token(&self) -> Result<PairingToken, PairingError> {

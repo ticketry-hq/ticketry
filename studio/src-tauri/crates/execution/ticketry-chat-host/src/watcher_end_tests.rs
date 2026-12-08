@@ -181,3 +181,23 @@ async fn a_ticket_run_the_host_closed_reads_ending_until_its_cleanup_is_confirme
     assert!(fixture.chat.ticket.servers.lock().unwrap().is_empty());
     assert_eq!(fixture.host.standing(&run).await.unwrap(), RunStanding::Ended);
 }
+
+// Phase 6 S1: a run of another chat server's environment is never ended Lost,
+// never polled and never cleaned by this one.
+#[tokio::test]
+async fn a_run_of_another_environment_is_left_as_it_is() {
+    use sea_orm::ConnectionTrait;
+    let fixture = ChatFixture::start().await;
+    let (run, thread) = launched(&fixture, "req-1").await;
+    fixture.chat.threads.lock().unwrap().remove(&thread);
+    fixture
+        .database
+        .execute_unprepared("UPDATE agent_runs SET t3_environment_id = 'env-other'")
+        .await
+        .unwrap();
+    let watcher = Watcher::new(fixture.host.clone());
+    let pass = watcher.reconcile_once().await;
+    assert_eq!((pass.polled, pass.ended), (0, 0));
+    assert_eq!(column(&fixture, &run, "ended_at").await, None);
+    assert_eq!(watcher.poll_ended().await.polled, 0);
+}

@@ -366,3 +366,51 @@ async fn a_project_server_error_leaves_the_launch_pending() {
 
 #[path = "launch_recovery_end_tests.rs"]
 mod end;
+
+async fn move_runs_elsewhere(fixture: &ChatFixture) {
+    use sea_orm::ConnectionTrait;
+    fixture
+        .database
+        .execute_unprepared("UPDATE agent_runs SET t3_environment_id = 'env-other'")
+        .await
+        .unwrap();
+}
+
+// Phase 6 S1: recovery leaves another chat server's runs as they are.
+#[tokio::test]
+async fn a_cleanup_of_another_environment_is_not_tried_or_counted() {
+    let fixture = ChatFixture::start().await;
+    let prepared = fixture.prepare("req-1", "reply with ok").await.unwrap();
+    fixture.launch(&prepared).await.unwrap();
+    let transaction = sea_orm::TransactionTrait::begin(&fixture.database)
+        .await
+        .unwrap();
+    ticketry_runs::record_chat_cleanup_in(&transaction, &prepared.effect.agent_run_id)
+        .await
+        .unwrap();
+    transaction.commit().await.unwrap();
+    move_runs_elsewhere(&fixture).await;
+    let pass = recovery(&fixture).pass().await;
+    assert_eq!(pass.cleaned, 0, "{pass:?}");
+    assert_eq!(fixture.chat.interrupts.load(Ordering::SeqCst), 0);
+    let rows = CommandJournal::pending_cleanups(&fixture.database)
+        .await
+        .unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].attempts, 0);
+}
+
+#[tokio::test]
+async fn an_unsettled_launch_of_another_environment_is_not_recovered() {
+    let fixture = ChatFixture::start().await;
+    fixture.chat.drop_launch_reply.store(true, Ordering::SeqCst);
+    let prepared = fixture.prepare("req-1", "reply with ok").await.unwrap();
+    let _ = fixture.launch(&prepared).await;
+    fixture.expire_leases().await;
+    let before = fixture.effect_state(&prepared).await;
+    let launches = fixture.chat.launches.load(Ordering::SeqCst);
+    move_runs_elsewhere(&fixture).await;
+    recovery(&fixture).pass().await;
+    assert_eq!(fixture.effect_state(&prepared).await, before);
+    assert_eq!(fixture.chat.launches.load(Ordering::SeqCst), launches);
+}

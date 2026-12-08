@@ -1,5 +1,7 @@
 import { useEffect, useRef } from "react";
 import { apiErrorMessage } from "../../../shared/api/errors";
+import { attachedLaunchNow, T3_CODE_NOT_RUNNING } from "../../agent-chat";
+import { chatServerSwitchPendingNow, SERVER_COPY } from "../../agent-chat/server-mode";
 import { launchChatConversation, type ChatLaunchResult } from "../../agents/terminal";
 import {
   notifyConversationLaunchFailure,
@@ -33,6 +35,17 @@ export interface ChatLaunchRequest extends HeldChatRequest {
  */
 let mountedComposer: { readonly launched: () => void } | null = null;
 
+/**
+ * What a chat refused for a host that is not running says: a pending
+ * chat-server switch needs a restart (plan D17); an attached launch names
+ * T3 Code; otherwise the default.
+ */
+function notRunningMessage(): string | undefined {
+  if (chatServerSwitchPendingNow()) return SERVER_COPY.switchPending;
+  if (attachedLaunchNow()) return T3_CODE_NOT_RUNNING;
+  return undefined;
+}
+
 function store() {
   return useConversationComposerStore;
 }
@@ -65,6 +78,7 @@ async function run(
         ...(request.provider ? { provider: request.provider } : {}),
       },
       request.hostReady,
+      notRunningMessage(),
     );
   } catch (error) {
     // Nothing says where this failed, so the chat may exist: never offer a terminal.

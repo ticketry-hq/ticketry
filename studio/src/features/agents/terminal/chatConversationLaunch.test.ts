@@ -51,6 +51,17 @@ describe("launchChatConversation", () => {
     });
   });
 
+  it("words both refusals as the caller says, for an attached launch or a pending switch", async () => {
+    const t3 = "T3 Code is not running. Open T3 Code; Ticketry reconnects by itself.";
+    expect(await launchChatConversation(input, false, t3))
+      .toEqual({ kind: "refused", refusal: { message: t3, offerTerminal: true } });
+    transport.create.mockRejectedValueOnce(
+      new ApiError(503, "chat host unavailable", { code: "chat_host_unavailable" }),
+    );
+    expect(await launchChatConversation(input, true, t3))
+      .toEqual({ kind: "refused", refusal: { message: t3, offerTerminal: true } });
+  });
+
   it.each([
     ["chat_launch_rejected", "T3 rejected launchThread"],
     ["invalid_input", "A chat needs a first message."],

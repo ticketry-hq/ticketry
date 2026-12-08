@@ -5,4 +5,5 @@
  * section 8.
  */
 export { ChatServerBlock } from "./ChatServerBlock";
-export { useChatServerLaunchMode } from "./chatServerStore";
+export { chatServerSwitchPendingNow, useChatServerLaunchMode } from "./chatServerStore";
+export { SERVER_COPY } from "./chatServerCopy";

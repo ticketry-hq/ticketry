@@ -160,6 +160,17 @@ export function useChatServerLaunchMode(): ChatServerMode | null {
   return chatServerStore((state) => state.answer?.launchMode ?? null);
 }
 
+/**
+ * True while a chat-server switch waits for a restart: the saved mode
+ * differs from this launch's and no environment setting decided the launch
+ * mode. The desktop refuses every Chat launch then (plan D17); it raises
+ * that flag only through `setMode`, whose answer this row holds.
+ */
+export function chatServerSwitchPendingNow(): boolean {
+  const answer = chatServerStore.getState().answer;
+  return answer !== null && answer.overriddenBy === null && answer.savedMode !== answer.launchMode;
+}
+
 /** Test seam: forget the state, the re-reads and the revision. */
 export function resetChatServerForTests(): void {
   revision = 0;

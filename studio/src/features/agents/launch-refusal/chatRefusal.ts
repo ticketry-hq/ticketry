@@ -1,4 +1,5 @@
 import { attachedLaunchNow, T3_CODE_NOT_RUNNING } from "../../agent-chat";
+import { chatServerSwitchPendingNow, SERVER_COPY } from "../../agent-chat/server-mode";
 import { launchFailureMessage } from "../terminal";
 
 /** A way out of a chat refusal that does not loop back to the same refusal. */
@@ -60,12 +61,20 @@ export function isChatRefusalCode(code: string | null | undefined): boolean {
  */
 export function chatRefusalFor(
   code: string | null | undefined,
-  { detail = null, liveChatRunId = null, chatRun = false, attached = attachedLaunchNow() }: {
+  {
+    detail = null,
+    liveChatRunId = null,
+    chatRun = false,
+    attached = attachedLaunchNow(),
+    switchPending = chatServerSwitchPendingNow(),
+  }: {
     detail?: string | null;
     liveChatRunId?: string | null;
     chatRun?: boolean;
     /** This launch uses the person's own T3 Code; read from the install row when not given. */
     attached?: boolean;
+    /** A chat-server switch waits for a restart; read from the chat-server row when not given. */
+    switchPending?: boolean;
   } = {},
 ): ChatRefusal | null {
   if (chatRun && code && code in CHAT_RUN_FAILURE_ACTIONS) {
@@ -88,10 +97,14 @@ export function chatRefusalFor(
       };
     }
   }
+  if (code === "chat_host_unavailable" && switchPending) {
+    // Plan D17: every Chat launch is refused until the restart, so Retry
+    // would only be refused again.
+    return { code, message: SERVER_COPY.switchPending, actions: ["run_in_terminal"], previousRunId: null };
+  }
   return {
     code,
-    // An attached launch names T3 Code. The same code also covers a chat
-    // server switch waiting for a restart; Settings explains that one.
+    // An attached launch names T3 Code.
     message: attached && code === "chat_host_unavailable" ? T3_CODE_NOT_RUNNING : launchFailureMessage(code),
     actions: CHAT_REFUSAL_ACTIONS[code]!,
     previousRunId: null,

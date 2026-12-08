@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { chatHostInstallStore } from "../../agent-chat/chatHostInstall";
 import { installStatus } from "../../../test/chatHostInstallFixture";
+import { chatServerStore, resetChatServerForTests } from "../../agent-chat/server-mode/chatServerStore";
+import { serverState } from "../../agent-chat/server-mode/chatServerTestHarness";
 import { chatRefusalFor, launchRefusalCode, LIVE_CHAT_INCUMBENT_MESSAGE } from "./chatRefusal";
 
 describe("chat refusals", () => {
@@ -37,6 +39,37 @@ describe("chat refusals", () => {
     // Other refusals are not about the server.
     expect(chatRefusalFor("chat_provider_unsupported", { attached: true })?.message)
       .toBe("Chat runs only Claude and Codex agents; this stage uses another provider.");
+  });
+
+  it("asks for a restart while a chat-server switch waits for one, offering only Run in terminal (plan D17)", () => {
+    expect(chatRefusalFor("chat_host_unavailable", { attached: true, switchPending: true })).toEqual({
+      code: "chat_host_unavailable",
+      message: "Restart Ticketry to finish switching chat servers.",
+      actions: ["run_in_terminal"],
+      previousRunId: null,
+    });
+    expect(chatRefusalFor("chat_host_unavailable", { attached: false, switchPending: true })?.message)
+      .toBe("Restart Ticketry to finish switching chat servers.");
+    // Other refusals are not about the switch.
+    expect(chatRefusalFor("chat_provider_unsupported", { switchPending: true })?.message)
+      .toBe("Chat runs only Claude and Codex agents; this stage uses another provider.");
+  });
+
+  it("reads a pending switch from the chat-server row when the caller does not say", () => {
+    chatServerStore.setState({
+      answer: serverState({ savedMode: "attached", launchMode: "builtIn" }),
+      readRefusal: null, reading: false, notice: null,
+    });
+    try {
+      expect(chatRefusalFor("chat_host_unavailable")?.message).toBe("Restart Ticketry to finish switching chat servers.");
+      // An environment setting that decides the launch mode is not a switch.
+      chatServerStore.setState({
+        answer: serverState({ savedMode: "attached", launchMode: "builtIn", overriddenBy: "TICKETRY_T3_EXECUTABLE" }),
+      });
+      expect(chatRefusalFor("chat_host_unavailable")?.message).toBe("Chat host is not running.");
+    } finally {
+      resetChatServerForTests();
+    }
   });
 
   it("reads an attached launch from the install row when the caller does not say", () => {

@@ -34,6 +34,8 @@ export const SERVER_COPY = {
   connecting: "Connecting…",
   connectingSentence: "Connecting to T3 Code…",
   builtInAfterRestart: "Restart Ticketry to go back to the built-in server.",
+  /** A Chat launch refused while the saved mode differs from the launch mode (plan D17). */
+  switchPending: "Restart Ticketry to finish switching chat servers.",
   notRunning: "T3 Code is not running. Open T3 Code; Ticketry reconnects by itself.",
   serverChanged:
     "A different T3 server is answering on this Mac now. Open your T3 Code, or paste a new pairing link.",

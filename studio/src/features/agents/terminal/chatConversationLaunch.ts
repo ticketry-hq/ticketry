@@ -27,10 +27,8 @@ export type ChatLaunchResult =
   | { readonly kind: "refused"; readonly refusal: ChatLaunchRefusal }
   | { readonly kind: "unconfirmed"; readonly message: string };
 
-const HOST_NOT_RUNNING: ChatLaunchRefusal = {
-  message: "Chat host is not running",
-  offerTerminal: true,
-};
+/** What a refusal for a host that is not running says, unless the caller words it. */
+const HOST_NOT_RUNNING = "Chat host is not running";
 
 /**
  * Server codes raised before anything is written: the host check, request
@@ -75,18 +73,22 @@ export function resolveRunHost(
  * Ready it refuses before writing anything, and a server refusal for the
  * same reason reads the same way, so the caller can offer a terminal instead.
  * A failure that may have come after the run was written is `unconfirmed`.
+ * `notRunning` words that refusal: the caller knows whether this launch is
+ * attached to the person's T3 Code or waits for a restart to switch servers.
  */
 export async function launchChatConversation(
   input: ChatConversationInput,
   hostReady: boolean,
+  notRunning: string = HOST_NOT_RUNNING,
 ): Promise<ChatLaunchResult> {
-  if (!hostReady) return { kind: "refused", refusal: HOST_NOT_RUNNING };
+  const notRunningRefusal: ChatLaunchRefusal = { message: notRunning, offerTerminal: true };
+  if (!hostReady) return { kind: "refused", refusal: notRunningRefusal };
   let created;
   try {
     created = await createChatConversation(input);
   } catch (error) {
     if (isChatHostUnavailable(error)) {
-      return { kind: "refused", refusal: HOST_NOT_RUNNING };
+      return { kind: "refused", refusal: notRunningRefusal };
     }
     if (chatStartRefusedBeforeWrite(error)) {
       return {

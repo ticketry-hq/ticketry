@@ -22,6 +22,8 @@ import { ApiError } from "../../../shared/api/errors";
 import { ConversationComposer } from "./ConversationComposer";
 import { IDLE_CHAT_LAUNCH, useConversationComposerStore } from "./conversationComposerStore";
 import { CHAT_START_TIMEOUT_MS } from "./useComposerChatLaunch";
+import { chatServerStore, resetChatServerForTests } from "../../agent-chat/server-mode/chatServerStore";
+import { serverState } from "../../agent-chat/server-mode/chatServerTestHarness";
 
 const fake = vi.hoisted(() => ({
   chatOffered: true,
@@ -42,9 +44,9 @@ vi.mock("../../agents/terminal/chatConversationLaunch", async (importOriginal) =
   >();
   return {
     ...original,
-    launchChatConversation: vi.fn((input: never, hostReady: boolean) => {
+    launchChatConversation: vi.fn((input: never, hostReady: boolean, notRunning?: string) => {
       fake.launches.push({ input, hostReady });
-      if (!hostReady) return original.launchChatConversation(input, hostReady);
+      if (!hostReady) return original.launchChatConversation(input, hostReady, notRunning);
       return new Promise<ChatLaunchResult>((resolve, reject) => {
         fake.answer = (result) => result instanceof Error ? reject(result) : resolve(result);
       });
@@ -436,6 +438,21 @@ describe("ConversationComposer host select", () => {
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
     await act(async () => fake.answer?.({ kind: "launched", agentRunId: "chat-run-1" }));
     expect(useConversationComposerStore.getState().open).toBe(false);
+  });
+
+  it("Launch refused while a chat-server switch waits for a restart says so (plan D17)", async () => {
+    chatServerStore.setState({ answer: serverState({ savedMode: "attached", launchMode: "builtIn" }) });
+    try {
+      renderComposer();
+      fireEvent.click(await screen.findByRole("radio", { name: "Chat" }));
+      typePrompt();
+      fireEvent.click(screen.getByRole("button", { name: "Start" }));
+      const refusal = await screen.findByRole("alert");
+      expect(refusal).toHaveTextContent("Restart Ticketry to finish switching chat servers.");
+      expect(screen.getByRole("button", { name: "Start in a terminal instead" })).toBeInTheDocument();
+    } finally {
+      resetChatServerForTests();
+    }
   });
 
   it("a refusal that arrives after the composer closed is not lost", async () => {

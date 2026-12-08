@@ -43,7 +43,7 @@ name were exercised.
 | S6 | done: `agent_chat_server_read`, `_connect`, `_set_mode`, `_disconnect` (desktop and the unavailable stubs, registered in every list); D17 blocking work (`blocking_work`), the in-memory switch-pending flag that refuses ticket launches and new Conversations only (overhaul-943, chat-host, launch and desktop tests), Connect's guard before the code is spent, Disconnect that removes only this install's run servers then deletes the record and clears the chat views' store; no answer carries the sentinel sign-in. Acceptance markers [overhaul-942] (Rust, S4's test) and [overhaul-943] (desktop) join the gate. Page types only (`chatServerPayload.ts`, `ChatServerRuntime`); the invoke client is S7's | f8da0ce5 |
 | S7 | done: Settings > Conversations **Chat server** choice, connect form, Disconnect confirm, host rows and refusals (`features/agent-chat/server-mode/`, invoke client `desktopChatServer.ts`); install state `attached` with `installBlocksChat` false and attached wording on the tab, composer, run-host menu, Default host and refusal toast; the attached protocol-mismatch notice in Rust; `ConfirmStrip` moved to `shared/ui`. Acceptance [overhaul-939], [overhaul-941], [overhaul-945] (vitest) and [overhaul-946] join the gate. Built by two Opus helpers on disjoint files (vitest only); typecheck, desktop tests and the gate run by me | 67364c90 |
 | S8 | done: in an attached launch the six phone commands answer `noChatHost.attached` before any host lookup (desktop test, red first, overhaul-944); Settings > Phone shows "Your phone pairs with T3 Code itself. In T3 Code, open Settings > Sharing & access." with no route, code, list or button, from the install state at once or from the refused read, and an attached lede. Acceptance [overhaul-944] (vitest) joins the gate | f4a44ba2 |
-| S9 | done: `attached_search.rs` reads the descriptor, with no credential, on every port of the search range when the saved origin stops answering or names another environment, adopts the lowest whose environment is the record's, saves it with the same sign-in (never over a Disconnect or new link saved meanwhile) and lets the next poll sign in there; the desktop passes `T3_CODE_SEARCH_PORTS` from its own file, the scan's only allowed file. Red first: four search tests and overhaul-940 (launch refused while down, found on another port, next launch runs, no new link). Acceptance [overhaul-940] (Rust) joins the gate with both sentences | (this commit) |
+| S9 | done: `attached_search.rs` reads the descriptor, with no credential, on every port of the search range when the saved origin stops answering or names another environment, adopts the lowest whose environment is the record's, saves it with the same sign-in (never over a Disconnect or new link saved meanwhile) and lets the next poll sign in there; the desktop passes `T3_CODE_SEARCH_PORTS` from its own file, the scan's only allowed file. Red first: four search tests and overhaul-940 (launch refused while down, found on another port, next launch runs, no new link). Acceptance [overhaul-940] (Rust) joins the gate with both sentences | d8889928 |
 
 ## Where the code or the spike differed from the plan
 
@@ -116,6 +116,24 @@ name were exercised.
   (`ChatHostInstallPanel`, `chatTabStates`, `ConversationComposerInstall`)
   now treat `attached` like `external`: no panel, no install block, no note.
   Full vitest after the fix shows only the six baseline failures.
+- After S9, a follow-up to S6 and S7 (not a new slice): the page never said
+  "Restart Ticketry to finish switching chat servers" (plan D17, section 8).
+  A launch refused during a pending switch read "Chat host is not running" or
+  "T3 Code is not running", and a new Conversation's composer refusal said
+  "Chat host is not running" even in an attached launch. The desktop still
+  answers `chat_host_unavailable`. The page now reads the pending switch from
+  the Chat server row (saved mode differs from launch mode, no environment
+  setting deciding it). It says the restart sentence with **Run in terminal**
+  only, since Retry would be refused again until the restart. The composer
+  refusal also names T3 Code in an attached launch. Red tests first:
+  `chatRefusal.test.ts` (2) and `ConversationComposer.test.tsx` (1); then
+  `chatConversationLaunch.test.ts` (1). Limit: a page reloaded since the
+  switch learns of it only once Settings > Conversations reads the row; until
+  then it says "not running".
+- Feature map by hand (rule 9): `agent-chat.md` gains the `agent-chat-server`
+  and `agent-chat-server-connect` sub-features with `desktop-only:` coverage
+  rows naming their unit tests. `ticket-chat-runs.md` gains the
+  pending-switch wording. `test:e2e:features --check` reports no violations.
 - S8: the plan names no lede for an attached launch; the default one speaks of
   this Mac's chat host, so the panel uses "Ticketry's chats run on your own T3
   Code, so the T3 app on your phone pairs with it there." `ConfirmStrip` had
@@ -199,6 +217,9 @@ name were exercised.
 - About 02:00: I ran `git stash list` once (read-only, nothing stashed or popped)
   while checking the tree. Rule 24 forbids any `stash` command; recorded here.
   It changed nothing.
+- About 05:17 (S9), a second read-only `git stash list` slipped into a
+  command that checked rustfmt (its output was discarded). Rule 24 again; it
+  changed nothing.
 - S1 full vitest: the 6 baseline failures plus `overhaulTaskStageSkillWarningAcceptance`
   `[overhaul-820]`, which passed 3 of 3 runs alone (a timing flake under the
   single-worker load; S1 touches only `features/agent-chat`).

@@ -18,6 +18,9 @@ const DISABLED: &str = "70000000000000000000000000000002";
 const INTERACTIVE: &str = "70000000000000000000000000000003";
 const GPT: &str = "80000000000000000000000000000000";
 const OPUS: &str = "80000000000000000000000000000001";
+#[path = "launch_policy_resolution/chat_agent.rs"]
+mod chat_agent;
+
 const DISABLED_MODEL: &str = "80000000000000000000000000000002";
 const INTERACTIVE_MODEL: &str = "80000000000000000000000000000003";
 const HIGH: &str = "90000000000000000000000000000000";
@@ -115,6 +118,10 @@ async fn fixture() -> (tempfile::TempDir, DatabaseConnection, LaunchPolicyResolv
                 doc_rel_path text, runtime_cleanup_pending bool NOT NULL DEFAULT 0,
                 runtime_namespace text, output_identity text,
                 output_sequence bigint NOT NULL DEFAULT 0, last_output_at text, agent text
+            );
+            CREATE TABLE agent_runs (
+                id text PRIMARY KEY, scope text NOT NULL, issue_id text,
+                host text NOT NULL DEFAULT 'terminal', ended_at text
             );
             CREATE TABLE runs_status_events (
                 cursor integer PRIMARY KEY AUTOINCREMENT,

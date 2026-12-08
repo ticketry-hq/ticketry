@@ -42,3 +42,38 @@ pub(super) fn log_failure(decision: &LaunchPolicyDecision, error: DeliveryFailur
     );
     error.code
 }
+
+#[cfg(test)]
+mod tests {
+    use ticketry_launch::TerminalLaunchErrorCode;
+
+    use super::*;
+
+    #[test]
+    fn chat_codes_and_an_unconfirmed_previous_run_reach_the_log_by_name() {
+        for (code, name) in [
+            (
+                TerminalLaunchErrorCode::ChatHostUnavailable,
+                "chat_host_unavailable",
+            ),
+            (
+                TerminalLaunchErrorCode::ChatProviderUnsupported,
+                "chat_provider_unsupported",
+            ),
+            (
+                TerminalLaunchErrorCode::ChatProfileUnsupported,
+                "chat_profile_unsupported",
+            ),
+            (
+                TerminalLaunchErrorCode::PreviousRunUnconfirmed,
+                "previous_run_unconfirmed",
+            ),
+        ] {
+            let failure = DeliveryFailure::from(TerminalLaunchError::new(code, "refused"));
+            assert_eq!(failure.code, name);
+        }
+        // Replacement reports its settled code as text.
+        let failure = DeliveryFailure::from("previous_run_unconfirmed".to_owned());
+        assert_eq!(failure.code, "previous_run_unconfirmed");
+    }
+}

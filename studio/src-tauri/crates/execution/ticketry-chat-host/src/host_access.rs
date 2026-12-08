@@ -16,11 +16,13 @@ pub(crate) enum HostAccess {
     Fixed(Arc<Mutex<FixedHost>>),
 }
 
-/// A test host: always Ready, on one endpoint and Ready epoch the test sets.
+/// A test host: Ready unless the test takes it down, on one endpoint and
+/// Ready epoch the test sets.
 #[cfg(test)]
 pub(crate) struct FixedHost {
     pub(crate) endpoint: Arc<SupervisedEndpoint>,
     pub(crate) ready_epoch: u64,
+    pub(crate) down: bool,
 }
 
 impl HostAccess {
@@ -31,7 +33,7 @@ impl HostAccess {
                 supervisor.status() == ChatHostStatus::Ready && supervisor.endpoint().is_some()
             }
             #[cfg(test)]
-            Self::Fixed(_) => true,
+            Self::Fixed(host) => !host.lock().unwrap().down,
         }
     }
 

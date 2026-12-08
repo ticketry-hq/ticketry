@@ -2,8 +2,8 @@
 //!
 //! It supplies the participant that joins the Terminal Launch preparation
 //! transaction, sends and settles a launch that is already prepared and
-//! leased, delivers follow-ups as journaled commands, and stops a run's T3
-//! work. Recovery of launches and follow-ups with no recorded answer is
+//! leased, delivers follow-ups as journaled commands, stops a run's T3 work,
+//! and says whether a run is live, still ending, or ended. Recovery of launches and follow-ups with no recorded answer is
 //! [`crate::ChatLaunchRecovery`].
 //!
 //! A ticket launch needs the injected [`TicketRunAuthority`] and reconciled
@@ -15,8 +15,8 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use ticketry_entities::agent_run;
-use ticketry_launch::{ChatStartRequest, RunHost, RunHostError};
-use ticketry_runs::{LaunchPreparationParticipant, RunHostKind, RunsServices};
+use ticketry_launch::{ChatStartRequest, RunHost, RunHostError, RunStanding};
+use ticketry_runs::{work_item_id_forms, LaunchPreparationParticipant, RunHostKind, RunsServices};
 
 use crate::chat_endpoint::{ChatEndpoint, SupervisedEndpoint};
 use crate::command_journal::{digest, CommandJournal, CommandKind, JournaledCommand};
@@ -193,10 +193,11 @@ impl RunHost for ChatRunHost {
         }
     }
 
-    /// The Work Item's chat runs that have not ended.
+    /// The Work Item's chat runs that have not ended, whichever spelling of
+    /// its id the run recorded.
     async fn live_runs(&self, work_item_id: &str) -> Result<Vec<String>, RunHostError> {
         Ok(agent_run::Entity::find()
-            .filter(agent_run::Column::IssueId.eq(work_item_id))
+            .filter(agent_run::Column::IssueId.is_in(work_item_id_forms(work_item_id)))
             .filter(agent_run::Column::Host.eq(RunHostKind::T3Thread.as_str()))
             .filter(agent_run::Column::EndedAt.is_null())
             .all(&self.database)
@@ -205,6 +206,31 @@ impl RunHost for ChatRunHost {
             .into_iter()
             .map(|run| run.id)
             .collect())
+    }
+
+    /// Live while not ended (Unknown while the host is not Ready, since its
+    /// T3 work cannot be read); Ending while its cleanup is unconfirmed.
+    async fn standing(&self, agent_run_id: &str) -> Result<RunStanding, RunHostError> {
+        let run = agent_run::Entity::find_by_id(agent_run_id)
+            .one(&self.database)
+            .await
+            .map_err(storage)?
+            .filter(|run| run.host == RunHostKind::T3Thread.as_str())
+            .ok_or(RunHostError::Unsupported)?;
+        if run.ended_at.is_none() {
+            return Ok(if self.access.is_ready() {
+                RunStanding::Live
+            } else {
+                RunStanding::Unknown
+            });
+        }
+        let cleanup = CommandJournal::cleanup_state(&self.database, agent_run_id)
+            .await
+            .map_err(storage)?;
+        Ok(match cleanup.as_deref() {
+            Some(state) if state != "confirmed" => RunStanding::Ending,
+            _ => RunStanding::Ended,
+        })
     }
 
     /// Journals and sends one follow-up. No Phase 2 caller.
@@ -252,3 +278,7 @@ impl RunHost for ChatRunHost {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "launch_service_tests.rs"]
+mod tests;

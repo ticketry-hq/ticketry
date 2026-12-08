@@ -12,3 +12,4 @@ mod execution_legacy_fixture;
 mod launch_initial_lifecycle;
 mod stage_skill_warning;
 mod terminal_persistence_adoption;
+mod terminal_run_host;

@@ -18,8 +18,8 @@ use super::launch_delivery::{count, decision, SettlingCleanupRuntime};
 
 /// A terminal runtime whose sessions always start and then run.
 #[derive(Default)]
-struct StartingRuntime {
-    running: AtomicBool,
+pub(super) struct StartingRuntime {
+    pub(super) running: AtomicBool,
 }
 
 #[async_trait]
@@ -46,17 +46,15 @@ impl TerminalLaunchRuntime for StartingRuntime {
     }
 }
 
-/// Until routing arrives no product route reaches the chat host: a task
-/// launch opens a terminal session even with a Ready chat host in the slot.
-#[tokio::test]
-async fn ticket_launch_stays_terminal_until_routing() {
-    let directory = tempfile::tempdir().unwrap();
-    execution_legacy_fixture::provision_current(directory.path()).await;
-    ticketry_runs::adopt(directory.path()).await.unwrap();
-    ticketry_terminal::adopt_terminal_persistence(directory.path())
+/// A migrated store with the task's module linked to `directory`, as a
+/// launch delivery needs it.
+pub(super) async fn delivery_store(directory: &std::path::Path) -> sea_orm::DatabaseConnection {
+    execution_legacy_fixture::provision_current(directory).await;
+    ticketry_runs::adopt(directory).await.unwrap();
+    ticketry_terminal::adopt_terminal_persistence(directory)
         .await
         .unwrap();
-    let database = open_for_commands(&directory.path().join("state.db"))
+    let database = open_for_commands(&directory.join("state.db"))
         .await
         .unwrap();
     ticketry_work_management::install_workspace_tab_order_schema(&database)
@@ -78,9 +76,18 @@ async fn ticket_launch_stays_terminal_until_routing() {
         .await
         .unwrap();
     ticketry_work_management::ModuleLinkStore::new(database.clone())
-        .set(MODULE, directory.path().to_str().unwrap())
+        .set(MODULE, directory.to_str().unwrap())
         .await
         .unwrap();
+    database
+}
+
+/// Until routing arrives no product route reaches the chat host: a task
+/// launch opens a terminal session even with a Ready chat host in the slot.
+#[tokio::test]
+async fn ticket_launch_stays_terminal_until_routing() {
+    let directory = tempfile::tempdir().unwrap();
+    let database = delivery_store(directory.path()).await;
     let decision = decision();
     record(&database, &decision).await.unwrap();
     let (slot, host) = super::chat_host_fake::ready_slot();

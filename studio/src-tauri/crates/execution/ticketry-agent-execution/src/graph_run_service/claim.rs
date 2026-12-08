@@ -14,8 +14,11 @@ use ticketry_entities::{
     session, {agent_run, launch_effect, launch_material}, {graph_run, launch_claim},
 };
 use ticketry_runs::{
-    LaunchIntent, LaunchPreparationParticipant, RunsPersistenceError, RunsPersistenceErrorCode,
+    LaunchIntent, LaunchPreparationParticipant, RunHostKind, RunsPersistenceError,
+    RunsPersistenceErrorCode,
 };
+
+use super::run_standings::ChatRunStandings;
 
 pub(super) struct CampaignClaim<'a> {
     pub root_id: &'a str,
@@ -25,6 +28,8 @@ pub(super) struct CampaignClaim<'a> {
     pub access: &'a GraphAccess,
     pub identity: ClaimGeneration,
     pub selection: ClaimSelection,
+    /// Chat runs under this root, read through the host before preparing.
+    pub standings: &'a ChatRunStandings,
 }
 
 #[derive(Clone, Copy)]
@@ -117,7 +122,9 @@ impl LaunchPreparationParticipant for CampaignClaim<'_> {
         let candidates = match self.selection {
             ClaimSelection::Manual => manual_candidates(&facts, self.mode),
             ClaimSelection::Automatic => {
-                let pending = serial_frontier_pending(transaction, self.root_id, &facts).await?;
+                let pending =
+                    serial_frontier_pending(transaction, self.root_id, &facts, self.standings)
+                        .await?;
                 automatic_candidates(&facts, self.mode, pending)
             }
         };
@@ -149,7 +156,7 @@ impl LaunchPreparationParticipant for CampaignClaim<'_> {
             if self.identity.generation != existing.launch_generation.saturating_add(1) {
                 return Err(claim_conflict());
             }
-            validate_retry(transaction, &existing).await?;
+            validate_retry(transaction, &existing, self.standings).await?;
             let updated = launch_claim::Entity::update_many()
                 .col_expr(
                     launch_claim::Column::ClaimId,
@@ -199,26 +206,31 @@ impl LaunchPreparationParticipant for CampaignClaim<'_> {
     }
 }
 
+/// True while a claimed child still holds the serial frontier: it is not
+/// satisfied, has live work, or its chat run's end is not confirmed.
 pub(super) async fn serial_frontier_pending(
     database: &impl sea_orm::ConnectionTrait,
     root_id: &str,
     facts: &[ChildSchedulingFacts],
+    standings: &ChatRunStandings,
 ) -> Result<bool, sea_orm::DbErr> {
     let claims = launch_claim::Entity::find()
         .filter(launch_claim::Column::RootId.eq(root_id))
         .all(database)
         .await?;
     Ok(claims.into_iter().any(|claim| {
-        facts
-            .iter()
-            .find(|facts| compact(&facts.child.id) == claim.task_id)
-            .is_none_or(|facts| !facts.child.is_satisfied() || facts.has_live_work)
+        standings.unconfirmed(&claim.agent_run_id)
+            || facts
+                .iter()
+                .find(|facts| compact(&facts.child.id) == claim.task_id)
+                .is_none_or(|facts| !facts.child.is_satisfied() || facts.has_live_work)
     }))
 }
 
 async fn validate_retry(
     transaction: &DatabaseTransaction,
     claim: &launch_claim::Model,
+    standings: &ChatRunStandings,
 ) -> Result<(), RunsPersistenceError> {
     let effect = launch_effect::Entity::find_by_id(&claim.launch_effect_id)
         .one(transaction)
@@ -229,14 +241,19 @@ async fn validate_retry(
         .one(transaction)
         .await?
         .ok_or_else(claim_conflict)?;
-    let terminals = session::Entity::find()
-        .filter(session::Column::AgentRunId.eq(&claim.agent_run_id))
-        .all(transaction)
-        .await?;
-    let inactive = run.ended_at.is_some()
-        && terminals
-            .iter()
-            .all(|terminal| terminal.terminated_at.is_some() && !terminal.runtime_cleanup_pending);
+    let inactive = if run.host == RunHostKind::T3Thread.as_str() {
+        // A chat run has no session row: only its host can say it ended.
+        chat_run_ended(standings, &claim.agent_run_id)? && run.ended_at.is_some()
+    } else {
+        let terminals = session::Entity::find()
+            .filter(session::Column::AgentRunId.eq(&claim.agent_run_id))
+            .all(transaction)
+            .await?;
+        run.ended_at.is_some()
+            && terminals.iter().all(|terminal| {
+                terminal.terminated_at.is_some() && !terminal.runtime_cleanup_pending
+            })
+    };
     let ambiguous = effect.state != "applied" && effect.state != "failed"
         || matches!(
             effect.last_error_code.as_deref(),
@@ -249,6 +266,22 @@ async fn validate_retry(
         ));
     }
     Ok(())
+}
+
+/// A chat run's previous launch is over only when its host reports Ended;
+/// Live, Ending or Unknown refuses the retry as unconfirmed.
+fn chat_run_ended(
+    standings: &ChatRunStandings,
+    agent_run_id: &str,
+) -> Result<bool, RunsPersistenceError> {
+    match standings.of(agent_run_id) {
+        Some(standing) if standing.is_ended() => Ok(true),
+        Some(_) => Err(RunsPersistenceError::new(
+            RunsPersistenceErrorCode::PreviousRunUnconfirmed,
+            "The previous chat run is not confirmed stopped.",
+        )),
+        None => Err(claim_conflict()),
+    }
 }
 
 fn validate_intent(
@@ -295,4 +328,35 @@ fn claim_conflict() -> RunsPersistenceError {
         RunsPersistenceErrorCode::LaunchConflict,
         "The Work Item campaign claim is already bound to another launch generation.",
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use ticketry_launch::RunStanding;
+
+    use super::*;
+
+    #[test]
+    fn a_chat_runs_retry_waits_for_its_host_to_report_ended() {
+        let standings = ChatRunStandings::from_pairs(&[
+            ("ended", RunStanding::Ended),
+            ("ending", RunStanding::Ending),
+            ("unknown", RunStanding::Unknown),
+            ("live", RunStanding::Live),
+        ]);
+        assert!(matches!(chat_run_ended(&standings, "ended"), Ok(true)));
+        for run in ["ending", "unknown", "live"] {
+            assert_eq!(
+                chat_run_ended(&standings, run).unwrap_err().code(),
+                RunsPersistenceErrorCode::PreviousRunUnconfirmed,
+                "{run}"
+            );
+        }
+        assert_eq!(
+            chat_run_ended(&standings, "changed").unwrap_err().code(),
+            RunsPersistenceErrorCode::LaunchConflict
+        );
+        assert!(standings.unconfirmed("ending") && !standings.unconfirmed("ended"));
+        assert!(!standings.unconfirmed("a-terminal-run"));
+    }
 }

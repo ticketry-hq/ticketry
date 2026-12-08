@@ -32,6 +32,7 @@ pub(crate) fn set_production_mutations_open(open: bool) {
 use super::claim::{serial_frontier_pending, CampaignClaim, ClaimGeneration, ClaimSelection};
 use super::edition_mode::press_mode;
 use super::legacy_stage_skills;
+use super::run_standings::ChatRunStandings;
 use super::taken_child::taken_by_another_launch;
 use super::{
     DeletedGraphRunResult, GraphRunAdvanceResult, GraphRunRequest, GraphRunResult,
@@ -319,6 +320,9 @@ impl GraphRunService {
             {
                 dirty_base_task_ids.push(child_id.clone());
             }
+            let standings =
+                ChatRunStandings::read(&self.database, self.terminal_launch.chat_host(), &root_id)
+                    .await?;
             let claim = CampaignClaim {
                 root_id: &root_id,
                 child_id: &child_id,
@@ -327,6 +331,7 @@ impl GraphRunService {
                 access: &request.access,
                 identity: identity.clone(),
                 selection: ClaimSelection::Manual,
+                standings: &standings,
             };
             let mut child_decision = decision.clone();
             child_decision.task_id = child_id.clone();
@@ -481,7 +486,10 @@ impl GraphRunService {
         let access = GraphAccess::project(&graph.project_id);
         let facts = scheduling_facts(&self.database, &root_id, &access, None).await?;
         let frontier_pending = if mode == ExecutionMode::Serial {
-            serial_frontier_pending(&self.database, &root_id, &facts).await?
+            let standings =
+                ChatRunStandings::read(&self.database, self.terminal_launch.chat_host(), &root_id)
+                    .await?;
+            serial_frontier_pending(&self.database, &root_id, &facts, &standings).await?
         } else {
             false
         };
@@ -518,6 +526,9 @@ impl GraphRunService {
                 )
                 .await?;
             }
+            let standings =
+                ChatRunStandings::read(&self.database, self.terminal_launch.chat_host(), &root_id)
+                    .await?;
             let claim = CampaignClaim {
                 root_id: &root_id,
                 child_id: &child_id,
@@ -526,6 +537,7 @@ impl GraphRunService {
                 access: &access,
                 identity: identity.clone(),
                 selection: ClaimSelection::Automatic,
+                standings: &standings,
             };
             let mut child_decision = LaunchPolicyDecision {
                 version: 4,

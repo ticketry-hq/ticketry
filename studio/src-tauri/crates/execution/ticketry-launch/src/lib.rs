@@ -28,6 +28,7 @@ mod chat_ticket;
 mod paths;
 mod planning;
 mod run_host;
+mod run_host_types;
 mod stage_skill_warning;
 mod terminal_session;
 mod trace_reasons;
@@ -50,6 +51,7 @@ pub use planning::{
     TaskPromptInput, TaskSummary, TimeoutUnit, WorkspaceIdentity,
 };
 pub use run_host::{ChatHostSlot, ChatStartRequest, RunHost, RunHostError, RunHosts};
+pub use run_host_types::RunStanding;
 pub use stage_skill_warning::stage_skill_warning;
 pub use terminal_session::{
     CreateTerminalSession, TerminalLaunchError, TerminalLaunchErrorCode, TerminalLaunchKind,

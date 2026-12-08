@@ -7,6 +7,7 @@ mod graphql_scope;
 mod legacy_stage_skills;
 mod pipeline;
 mod placement;
+mod run_standings;
 mod service;
 mod taken_child;
 mod types;

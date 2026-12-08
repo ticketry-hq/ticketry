@@ -13,11 +13,15 @@ use axum::response::{IntoResponse, Response};
 use axum::Json;
 use serde_json::{json, Value};
 
+use crate::child_threads::GET_THREAD_FAMILY;
 use crate::orchestration_commands::{DISPATCH_COMMAND, LAUNCH_THREAD};
 
 #[path = "test_chat_ticket_fake.rs"]
 mod ticket;
 pub(crate) use ticket::TicketFake;
+
+#[path = "test_chat_shell_fake.rs"]
+mod shell;
 
 #[path = "test_chat_fixture.rs"]
 mod fixture;
@@ -53,6 +57,10 @@ pub(crate) struct ChatFake {
     pub(crate) interrupts: AtomicUsize,
     pub(crate) reads: AtomicUsize,
     pub(crate) ticket: TicketFake,
+    /// The shell snapshot answers 503 while the threads stay readable.
+    pub(crate) shell_unreadable: AtomicBool,
+    /// Forks and subagents per thread, for `getThreadFamily`.
+    pub(crate) families: Mutex<HashMap<String, Vec<String>>>,
     sequence: AtomicUsize,
 }
 
@@ -67,6 +75,7 @@ impl ChatFake {
         }
         match (tag, payload["type"].as_str()) {
             (LAUNCH_THREAD, _) => Some(self.launch(payload)),
+            (GET_THREAD_FAMILY, _) => Some(self.family(payload)),
             (DISPATCH_COMMAND, Some("message.dispatch")) => Some(self.dispatch(payload)),
             (DISPATCH_COMMAND, Some("run.interrupt")) => Some(self.interrupt(payload)),
             _ => None,

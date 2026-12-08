@@ -28,6 +28,8 @@ pub enum TerminalLaunchErrorCode {
     ChatProviderUnsupported,
     /// A profile governs the launch; the chat host cannot honour one.
     ChatProfileUnsupported,
+    /// A previous run's end is not confirmed yet (live, ending, or unknown).
+    PreviousRunUnconfirmed,
 }
 
 #[derive(Debug)]
@@ -77,6 +79,7 @@ impl TerminalLaunchError {
             TerminalLaunchErrorCode::ChatHostUnavailable => "chat_host_unavailable",
             TerminalLaunchErrorCode::ChatProviderUnsupported => "chat_provider_unsupported",
             TerminalLaunchErrorCode::ChatProfileUnsupported => "chat_profile_unsupported",
+            TerminalLaunchErrorCode::PreviousRunUnconfirmed => "previous_run_unconfirmed",
         }
     }
 }
@@ -90,6 +93,9 @@ impl From<RunsPersistenceError> for TerminalLaunchError {
             RunsPersistenceErrorCode::Storage => TerminalLaunchErrorCode::Storage,
             RunsPersistenceErrorCode::ChatHostUnavailable => {
                 TerminalLaunchErrorCode::ChatHostUnavailable
+            }
+            RunsPersistenceErrorCode::PreviousRunUnconfirmed => {
+                TerminalLaunchErrorCode::PreviousRunUnconfirmed
             }
             _ => TerminalLaunchErrorCode::InvalidRequest,
         };
@@ -143,8 +149,23 @@ mod tests {
                 TerminalLaunchErrorCode::ChatProfileUnsupported,
                 "chat_profile_unsupported",
             ),
+            (
+                TerminalLaunchErrorCode::PreviousRunUnconfirmed,
+                "previous_run_unconfirmed",
+            ),
         ] {
             assert_eq!(TerminalLaunchError::new(code, "no").code_str(), name);
         }
+    }
+
+    #[test]
+    fn an_unconfirmed_previous_run_keeps_its_code_through_the_launch_error() {
+        let error = TerminalLaunchError::from(RunsPersistenceError::new(
+            RunsPersistenceErrorCode::PreviousRunUnconfirmed,
+            "ending",
+        ));
+        assert_eq!(error.code, TerminalLaunchErrorCode::PreviousRunUnconfirmed);
+        assert_eq!(error.code_str(), "previous_run_unconfirmed");
+        assert_ne!(error.code, TerminalLaunchErrorCode::InvalidRequest);
     }
 }

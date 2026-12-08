@@ -14,7 +14,7 @@ use async_trait::async_trait;
 use common::terminal_lifecycle_harness::{TerminalLifecycleHarness, MODULE_ID, PROJECT_ID};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DatabaseTransaction, DbBackend, Statement};
 use serde_json::{json, Value};
-use ticketry_launch::{ChatStartRequest, RunHost, RunHostError};
+use ticketry_launch::{ChatStartRequest, RunHost, RunHostError, RunStanding};
 use ticketry_runs::{LaunchIntent, LaunchPreparationParticipant, RunsPersistenceError};
 
 #[derive(Default)]
@@ -74,6 +74,10 @@ impl RunHost for FakeChatHost {
 
     async fn live_runs(&self, _work_item_id: &str) -> Result<Vec<String>, RunHostError> {
         Ok(Vec::new())
+    }
+
+    async fn standing(&self, _agent_run_id: &str) -> Result<RunStanding, RunHostError> {
+        Ok(RunStanding::Ended)
     }
 
     async fn deliver(&self, _agent_run_id: &str, _text: &str) -> Result<(), RunHostError> {

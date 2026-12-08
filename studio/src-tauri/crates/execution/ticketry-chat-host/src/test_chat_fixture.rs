@@ -94,6 +94,11 @@ impl ChatFixture {
         self.fixed.lock().unwrap().ready_epoch += 1;
     }
 
+    /// The host is no longer Ready.
+    pub(crate) fn host_went_down(&self) {
+        self.fixed.lock().unwrap().down = true;
+    }
+
     pub(crate) async fn start() -> Self {
         Self::start_with(|_| None).await
     }
@@ -115,6 +120,7 @@ impl ChatFixture {
         let fixed = Arc::new(std::sync::Mutex::new(FixedHost {
             endpoint: Arc::new(endpoint),
             ready_epoch: 1,
+            down: false,
         }));
         let host = Arc::new(ChatRunHost::with_access(
             HostAccess::Fixed(fixed.clone()),

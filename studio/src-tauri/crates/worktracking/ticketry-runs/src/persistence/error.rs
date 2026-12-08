@@ -22,6 +22,9 @@ pub enum RunsPersistenceErrorCode {
     LaunchLeaseNotHeld,
     /// The chat host refused: it is not Ready or cannot take ticket launches.
     ChatHostUnavailable,
+    /// A previous run's end is not confirmed yet: its host reports it live,
+    /// ending, or cannot say.
+    PreviousRunUnconfirmed,
     Storage,
 }
 
@@ -80,6 +83,7 @@ impl RunsPersistenceError {
             RunsPersistenceErrorCode::LaunchEffectNotFound => "launch_effect_not_found",
             RunsPersistenceErrorCode::LaunchLeaseNotHeld => "launch_lease_not_held",
             RunsPersistenceErrorCode::ChatHostUnavailable => "chat_host_unavailable",
+            RunsPersistenceErrorCode::PreviousRunUnconfirmed => "previous_run_unconfirmed",
             RunsPersistenceErrorCode::Storage => "runs_storage_failed",
         }
     }
@@ -117,5 +121,18 @@ mod tests {
         );
         assert_eq!(error.code(), RunsPersistenceErrorCode::ChatHostUnavailable);
         assert_eq!(error.code_str(), "chat_host_unavailable");
+    }
+
+    #[test]
+    fn an_unconfirmed_previous_run_has_its_own_code() {
+        let error = RunsPersistenceError::new(
+            RunsPersistenceErrorCode::PreviousRunUnconfirmed,
+            "The previous run's end is not confirmed.",
+        );
+        assert_eq!(
+            error.code(),
+            RunsPersistenceErrorCode::PreviousRunUnconfirmed
+        );
+        assert_eq!(error.code_str(), "previous_run_unconfirmed");
     }
 }

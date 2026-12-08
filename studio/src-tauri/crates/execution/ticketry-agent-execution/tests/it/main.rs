@@ -10,6 +10,7 @@ mod launch_delivery_replay;
 mod launch_delivery_routing;
 mod post_integration_handoff;
 mod post_integration_workflow;
+mod run_ending;
 mod run_now_conversion;
 mod run_now_fixture;
 mod run_now_service;
@@ -34,6 +35,5 @@ mod stage_pipeline_lifecycle;
 
 mod post_integration_success_recovery;
 mod post_integration_success_retry;
-
 
 mod stage_pipeline_shell_recovery;

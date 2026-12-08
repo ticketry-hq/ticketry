@@ -1,24 +1,56 @@
-//! A fake chat run host for agent-execution tests: readiness is scripted and
-//! every start is recorded with its ticket material. No network.
+//! A fake chat run host for agent-execution tests: readiness, each run's
+//! standing and whether its end confirms are scripted; every start and end
+//! is recorded. No network.
 
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use sea_orm::DatabaseTransaction;
-use ticketry_launch::{ChatHostSlot, ChatStartRequest, RunHost, RunHostError};
+use ticketry_launch::{ChatHostSlot, ChatStartRequest, RunHost, RunHostError, RunStanding};
 use ticketry_runs::{LaunchIntent, LaunchPreparationParticipant, RunsPersistenceError};
 
 #[derive(Default)]
 pub struct FakeChatRunHost {
     pub ready: AtomicBool,
     pub starts: Mutex<Vec<ChatStartRequest>>,
+    /// Every run `end_and_confirm` was asked about, in order.
+    pub ends: Mutex<Vec<String>>,
+    /// Runs whose cleanup stays pending; any other run confirms.
+    pub unconfirmed: Mutex<HashSet<String>>,
+    /// Each run's standing; a run not listed is not this host's.
+    pub standings: Mutex<HashMap<String, RunStanding>>,
 }
 
 impl FakeChatRunHost {
     /// The requests the host was asked to start, in order.
     pub fn started(&self) -> Vec<ChatStartRequest> {
         self.starts.lock().unwrap().clone()
+    }
+
+    /// The runs the host was asked to end, in order.
+    pub fn ended(&self) -> Vec<String> {
+        self.ends.lock().unwrap().clone()
+    }
+
+    /// `run`'s cleanup stays pending until [`Self::confirm`].
+    pub fn hold(&self, run: &str) {
+        self.unconfirmed.lock().unwrap().insert(run.to_owned());
+        self.set_standing(run, RunStanding::Ending);
+    }
+
+    /// `run`'s next end confirms, and it reads Ended afterwards.
+    pub fn confirm(&self, run: &str) {
+        self.unconfirmed.lock().unwrap().remove(run);
+    }
+
+    /// `run` reads `standing` until its end is confirmed.
+    pub fn set_standing(&self, run: &str, standing: RunStanding) {
+        self.standings
+            .lock()
+            .unwrap()
+            .insert(run.to_owned(), standing);
     }
 }
 
@@ -49,12 +81,31 @@ impl RunHost for FakeChatRunHost {
         Ok(())
     }
 
-    async fn end_and_confirm(&self, _agent_run_id: &str) -> Result<(), RunHostError> {
+    async fn end_and_confirm(&self, agent_run_id: &str) -> Result<(), RunHostError> {
+        self.ends.lock().unwrap().push(agent_run_id.to_owned());
+        if !self.is_ready() {
+            return Err(RunHostError::Unavailable);
+        }
+        if self.unconfirmed.lock().unwrap().contains(agent_run_id) {
+            return Err(RunHostError::Pending {
+                message: "the thread did not go idle".to_owned(),
+            });
+        }
+        self.set_standing(agent_run_id, RunStanding::Ended);
         Ok(())
     }
 
     async fn live_runs(&self, _work_item_id: &str) -> Result<Vec<String>, RunHostError> {
         Ok(Vec::new())
+    }
+
+    async fn standing(&self, agent_run_id: &str) -> Result<RunStanding, RunHostError> {
+        self.standings
+            .lock()
+            .unwrap()
+            .get(agent_run_id)
+            .copied()
+            .ok_or(RunHostError::Unsupported)
     }
 
     async fn deliver(&self, _agent_run_id: &str, _text: &str) -> Result<(), RunHostError> {
@@ -76,7 +127,6 @@ pub fn ready_slot() -> (ChatHostSlot, Arc<FakeChatRunHost>) {
 }
 
 /// A slot holding a host that is not Ready.
-#[allow(dead_code)]
 pub fn down_slot() -> (ChatHostSlot, Arc<FakeChatRunHost>) {
     slot_with(false)
 }

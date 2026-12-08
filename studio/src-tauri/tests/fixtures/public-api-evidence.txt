@@ -547,6 +547,7 @@ ticketry-launch|ResolvedLaunchMaterial|struct|
 ticketry-launch|RunHost|trait|
 ticketry-launch|RunHostError|enum|
 ticketry-launch|RunHosts|struct|
+ticketry-launch|RunStanding|enum|
 ticketry-launch|RuntimeSettings|struct|
 ticketry-launch|StartupScreen|enum|
 ticketry-launch|TaskPromptFacts|struct|
@@ -755,6 +756,7 @@ ticketry-runs|restrict_sprint_suggestion_run_in|fn|
 ticketry-runs|run_holding_in|fn|
 ticketry-runs|terminating_signal|fn|
 ticketry-runs|unavailable_error|fn|
+ticketry-runs|work_item_id_forms|fn|
 ticketry-settings|AdoptionEvidence|struct|
 ticketry-settings|AppSetting|struct|
 ticketry-settings|AppSettingRepository|struct|

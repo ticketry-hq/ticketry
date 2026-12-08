@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use sea_orm::{ConnectionTrait, DatabaseConnection, DatabaseTransaction, DbBackend, Statement};
 use ticketry_launch::{
-    ChatHostSlot, ChatStartRequest, CreateTerminalSession, RunHost, RunHostError,
+    ChatHostSlot, ChatStartRequest, CreateTerminalSession, RunHost, RunHostError, RunStanding,
     TerminalLaunchError, TerminalLaunchKind,
 };
 use ticketry_runs::{LaunchIntent, LaunchPreparationParticipant, RunsPersistenceError};
@@ -77,6 +77,9 @@ impl RunHost for FakeChatHost {
     }
     async fn live_runs(&self, _work_item: &str) -> Result<Vec<String>, RunHostError> {
         Ok(Vec::new())
+    }
+    async fn standing(&self, _run: &str) -> Result<RunStanding, RunHostError> {
+        Ok(RunStanding::Ended)
     }
     async fn deliver(&self, _run: &str, _text: &str) -> Result<(), RunHostError> {
         Err(RunHostError::Unsupported)

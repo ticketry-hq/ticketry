@@ -194,6 +194,7 @@ impl FakeServer {
             .route("/.well-known/t3/environment", get(environment))
             .route("/api/auth/websocket-ticket", post(ticket))
             .route("/api/orchestration/threads/{id}", get(thread))
+            .route("/api/orchestration/shell", get(shell))
             .route("/api/projects", get(projects))
             .route("/api/projects/mutate", post(project_mutate))
             .route("/ws", get(socket))
@@ -284,6 +285,14 @@ async fn thread(
             Json(json!({"code": "not_found", "reason": "thread_not_found"})),
         )
             .into_response()
+    }
+}
+
+async fn shell(State(state): State<Arc<FakeServerState>>, headers: HeaderMap) -> Response {
+    match (bearer(&headers), chat_of(&state)) {
+        (Some(_), Some(chat)) => chat.shell(),
+        (None, _) => StatusCode::UNAUTHORIZED.into_response(),
+        (_, None) => StatusCode::NOT_FOUND.into_response(),
     }
 }
 

@@ -3,9 +3,15 @@
 A work item has at most one live task agent. The transition edge's existing
 handoff mark is the only thing that decides what happens to that agent on an
 agent move or Run Now: a handoff edge continues the agent in its own session,
-a replacing edge ends it with the terminal cleanup kill before the destination
-starts fresh. If the kill fails, the state still commits, nothing starts, and
-the launch-failure indicator offers retry. Manual moves in Studio never end or
+a replacing edge ends it on its host and waits for confirmed cleanup before
+the destination starts fresh, whichever host either agent runs on. A terminal
+agent's cleanup is a verified kill; a chat agent's is its end recorded, no
+active T3 run on its thread or its child threads, and its run server removed.
+If the cleanup is not confirmed, the state still commits, nothing starts, and
+the launch-failure indicator offers retry (`previous_agent_not_ended`, or
+`previous_run_unconfirmed` for a chat agent). A build with no chat host
+installed cannot confirm an ended chat agent's cleanup, so there only a live
+chat agent blocks the start. Manual moves in Studio never end or
 start an agent while one is live.
 
 Handoff notes — the document an ending agent leaves for its replacement, named

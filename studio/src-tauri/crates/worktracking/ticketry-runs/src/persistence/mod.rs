@@ -120,6 +120,7 @@ pub use status_frames::{
     RunStatusSnapshot, StatusEventPayload, SUPPORTED_PAYLOAD_VERSION,
 };
 pub use status_stream::{StatusStreamRequest, MAX_REPLAY_BYTES, MAX_REPLAY_EVENTS};
+pub use work_item_scope::work_item_id_forms;
 
 pub fn register_status_graphql(builder: seaography::Builder) -> seaography::Builder {
     status_subscription::register(builder)

@@ -1,5 +1,7 @@
 #[path = "graph_run_service/authored_delivery.rs"]
 mod authored_delivery;
+#[path = "graph_run_service/chat_standing.rs"]
+mod chat_standing;
 mod common;
 #[path = "graph_run_service/merge.rs"]
 mod merge;

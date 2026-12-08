@@ -78,3 +78,32 @@ pub async fn holding_scopes(
         .all(database)
         .await
 }
+
+/// Both spellings of a Work Item id: hyphenated, as launch delivery writes
+/// it, and compact, as graph runs write it. Seam queries match either with
+/// `IN`; writes keep their own spelling. A value that is not a UUID is both.
+pub fn work_item_id_forms(id: &str) -> [String; 2] {
+    match uuid::Uuid::parse_str(id) {
+        Ok(uuid) => [uuid.hyphenated().to_string(), uuid.simple().to_string()],
+        Err(_) => [id.to_owned(), id.to_owned()],
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::work_item_id_forms;
+
+    #[test]
+    fn a_hyphenated_and_a_compact_id_give_the_same_pair() {
+        let pair = [
+            "6f9619ff-8b86-d011-b42d-00cf4fc964ff".to_owned(),
+            "6f9619ff8b86d011b42d00cf4fc964ff".to_owned(),
+        ];
+        assert_eq!(work_item_id_forms(&pair[0]), pair);
+        assert_eq!(work_item_id_forms(&pair[1]), pair);
+        assert_eq!(
+            work_item_id_forms("task"),
+            ["task".to_owned(), "task".to_owned()]
+        );
+    }
+}

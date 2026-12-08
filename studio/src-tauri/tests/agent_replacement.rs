@@ -25,6 +25,9 @@ const DECISION: &str = "c2000000000000000000000000000001";
 const DESTINATION_PROMPT: &str =
     "Review the completed implementation against its acceptance criteria.";
 
+#[path = "agent_replacement/chat_incumbent.rs"]
+mod chat_incumbent;
+
 #[tokio::test]
 async fn a_replacing_delivery_ends_the_live_agent_before_launching_once() {
     let harness = TerminalLifecycleHarness::start().await;

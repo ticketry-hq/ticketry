@@ -512,6 +512,7 @@ ticketry-launch|ResolvedLaunchMaterial
 ticketry-launch|RunHost
 ticketry-launch|RunHostError
 ticketry-launch|RunHosts
+ticketry-launch|RunStanding
 ticketry-launch|RuntimeSettings
 ticketry-launch|StartupScreen
 ticketry-launch|TaskPromptFacts
@@ -720,6 +721,7 @@ ticketry-runs|restrict_sprint_suggestion_run_in
 ticketry-runs|run_holding_in
 ticketry-runs|terminating_signal
 ticketry-runs|unavailable_error
+ticketry-runs|work_item_id_forms
 ticketry-settings|AdoptionEvidence
 ticketry-settings|AppSetting
 ticketry-settings|AppSettingRepository

@@ -109,3 +109,88 @@ async fn a_missing_thread_waits_for_a_live_sender_then_is_cleaned() {
     );
     assert_eq!(cleanup_state(&fixture).await.as_deref(), Some("confirmed"));
 }
+
+async fn launched_and_ended(fixture: &ChatFixture, request: &str) -> (String, String) {
+    let prepared = fixture.prepare_ticket(request).await.unwrap();
+    fixture.launch_ticket(&prepared).await.unwrap();
+    let run = prepared.effect.agent_run_id.clone();
+    let endpoint = fixture.host.ready_endpoint().unwrap();
+    let thread = thread_for_run(&fixture.database, endpoint.environment_id(), &run)
+        .await
+        .unwrap();
+    end(fixture, &run).await;
+    (run, thread)
+}
+
+fn run_status(fixture: &ChatFixture, thread: &str) -> String {
+    fixture.chat.threads.lock().unwrap()[thread]["runs"][0]["status"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+#[tokio::test]
+async fn a_busy_run_thread_and_a_busy_child_share_one_bound() {
+    let fixture = ChatFixture::start_ticketed().await;
+    let (run, thread) = launched_and_ended(&fixture, "req-child").await;
+    fixture.chat.add_child("mcp:child", Some("ticketry-r1"));
+    fixture.chat.ignore_interrupts.store(true, Ordering::SeqCst);
+
+    // Both stay busy: one deadline covers them together, not one each.
+    let wait = Duration::from_millis(400);
+    let started = std::time::Instant::now();
+    assert!(matches!(
+        confirm(&fixture, &run, wait).await,
+        CleanupConfirmation::Pending(_)
+    ));
+    let elapsed = started.elapsed();
+    assert!(elapsed >= wait, "{elapsed:?}");
+    assert!(
+        elapsed < wait * 2 - Duration::from_millis(100),
+        "{elapsed:?}"
+    );
+    assert_eq!(run_status(&fixture, &thread), "running");
+    assert!(fixture.chat.interrupts.load(Ordering::SeqCst) >= 1);
+    assert_eq!(cleanup_state(&fixture).await.as_deref(), Some("pending"));
+    assert_eq!(fixture.chat.ticket.servers.lock().unwrap().len(), 1);
+
+    fixture
+        .chat
+        .ignore_interrupts
+        .store(false, Ordering::SeqCst);
+    assert_eq!(
+        confirm(&fixture, &run, wait).await,
+        CleanupConfirmation::Done
+    );
+    assert_eq!(run_status(&fixture, "mcp:child"), "interrupted");
+    assert_eq!(run_status(&fixture, &thread), "interrupted");
+    assert!(fixture.chat.ticket.servers.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn family_members_are_stopped_and_another_runs_threads_are_left_alone() {
+    let fixture = ChatFixture::start_ticketed().await;
+    let (run, thread) = launched_and_ended(&fixture, "req-family").await;
+    fixture.chat.add_child("fork-1", None);
+    fixture.chat.add_family_member(&thread, "fork-1");
+    fixture.chat.add_child("other-run", Some("ticketry-r9"));
+
+    fixture.host.end_and_confirm(&run).await.unwrap();
+    assert_eq!(run_status(&fixture, "fork-1"), "interrupted");
+    assert_eq!(run_status(&fixture, &thread), "interrupted");
+    assert_eq!(run_status(&fixture, "other-run"), "running");
+    assert_eq!(cleanup_state(&fixture).await.as_deref(), Some("confirmed"));
+}
+
+#[tokio::test]
+async fn children_that_cannot_be_read_leave_the_cleanup_pending() {
+    let fixture = ChatFixture::start_ticketed().await;
+    let (run, _) = launched_and_ended(&fixture, "req-shell").await;
+    fixture.chat.shell_unreadable.store(true, Ordering::SeqCst);
+    assert_eq!(
+        confirm(&fixture, &run, Duration::from_millis(300)).await,
+        CleanupConfirmation::Pending("the child threads could not be read")
+    );
+    assert_eq!(cleanup_state(&fixture).await.as_deref(), Some("pending"));
+    assert_eq!(fixture.chat.ticket.servers.lock().unwrap().len(), 1);
+}

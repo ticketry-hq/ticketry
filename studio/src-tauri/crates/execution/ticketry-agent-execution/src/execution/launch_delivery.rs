@@ -214,6 +214,7 @@ async fn execute_traced(
     replacement::end_live_agents(
         database,
         cleanup,
+        service.chat_host(),
         decision,
         automation_attempt_id.as_deref(),
         &accepted.agent_run_id,

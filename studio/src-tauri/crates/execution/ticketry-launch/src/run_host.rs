@@ -16,6 +16,7 @@ use async_trait::async_trait;
 use ticketry_runs::LaunchPreparationParticipant;
 
 use crate::chat_ticket::ChatTicket;
+use crate::run_host_types::RunStanding;
 
 /// What a chat host needs to send the first prompt of a prepared, leased
 /// launch. Every T3 id was minted and journaled during preparation; this
@@ -94,6 +95,10 @@ pub trait RunHost: Send + Sync + 'static {
     /// The live runs of one Work Item in this host.
     async fn live_runs(&self, work_item_id: &str) -> Result<Vec<String>, RunHostError>;
 
+    /// Where one run stands in this host. Callers that need a run's end
+    /// confirmed (serial claims, retries, replacement) admit only `Ended`.
+    async fn standing(&self, agent_run_id: &str) -> Result<RunStanding, RunHostError>;
+
     /// Delivers a follow-up message. No Phase 2 caller: chat views send their
     /// own follow-ups.
     async fn deliver(&self, agent_run_id: &str, text: &str) -> Result<(), RunHostError>;
@@ -130,6 +135,18 @@ impl ChatHostSlot {
     pub fn accepts_ticket_launches(&self) -> bool {
         self.host()
             .is_some_and(|host| host.accepts_ticket_launches())
+    }
+
+    /// A run's standing through the installed host; `Unknown` when no host
+    /// is installed or the host cannot answer.
+    pub async fn standing(&self, agent_run_id: &str) -> RunStanding {
+        match self.host() {
+            Some(host) => host
+                .standing(agent_run_id)
+                .await
+                .unwrap_or(RunStanding::Unknown),
+            None => RunStanding::Unknown,
+        }
     }
 
     /// The installed host when it is Ready, else [`RunHostError::Unavailable`].
@@ -217,6 +234,13 @@ mod tests {
         async fn live_runs(&self, _work_item: &str) -> Result<Vec<String>, RunHostError> {
             Ok(Vec::new())
         }
+        async fn standing(&self, run: &str) -> Result<RunStanding, RunHostError> {
+            match run {
+                "ended" => Ok(RunStanding::Ended),
+                "ending" => Ok(RunStanding::Ending),
+                _ => Err(RunHostError::Unsupported),
+            }
+        }
         async fn deliver(&self, _run: &str, _text: &str) -> Result<(), RunHostError> {
             Err(RunHostError::Unsupported)
         }
@@ -269,5 +293,17 @@ mod tests {
             slot.accepts_ticket_launches(),
             "the default follows is_ready"
         );
+    }
+
+    #[tokio::test]
+    async fn a_slot_answers_unknown_unless_its_host_can_say() {
+        let slot = ChatHostSlot::new();
+        assert_eq!(slot.standing("ended").await, RunStanding::Unknown);
+        slot.install(Arc::new(FakeHost::default()));
+        assert_eq!(slot.standing("ended").await, RunStanding::Ended);
+        assert_eq!(slot.standing("ending").await, RunStanding::Ending);
+        assert_eq!(slot.standing("other").await, RunStanding::Unknown);
+        assert!(RunStanding::Ended.is_ended());
+        assert!(!RunStanding::Ending.is_ended());
     }
 }

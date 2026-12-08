@@ -33,6 +33,7 @@
 
 mod auth_session;
 mod chat_endpoint;
+mod child_threads;
 mod command_journal;
 mod dev_endpoint;
 mod first_turn_check;
@@ -67,6 +68,7 @@ mod runtime_record;
 mod secret;
 mod settings_access;
 mod settings_patch;
+mod shell_snapshot;
 mod sidecar_process;
 mod supervisor;
 mod t3_project;

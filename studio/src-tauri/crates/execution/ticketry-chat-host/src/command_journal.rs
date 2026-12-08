@@ -323,6 +323,21 @@ impl CommandJournal {
             .collect()
     }
 
+    /// The run's cleanup state, if the end transaction journaled one.
+    pub(crate) async fn cleanup_state<C: ConnectionTrait>(
+        connection: &C,
+        agent_run_id: &str,
+    ) -> Result<Option<String>, DbErr> {
+        connection
+            .query_one_raw(statement(
+                "SELECT state FROM t3_cleanup_journal WHERE agent_run_id = ?",
+                vec![agent_run_id.into()],
+            ))
+            .await?
+            .map(|row| row.try_get("", "state"))
+            .transpose()
+    }
+
     /// The cleanup is done: T3 holds no active run for this Agent Run.
     pub(crate) async fn mark_cleanup_done<C: ConnectionTrait>(
         connection: &C,

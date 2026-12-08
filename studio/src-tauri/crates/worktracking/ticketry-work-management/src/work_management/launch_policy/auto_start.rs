@@ -8,9 +8,11 @@ use super::{
     LaunchPolicyResolver,
 };
 use ticketry_entities::{
-    launch_policy_decision, launch_policy_rejection, session, transition_occurrence,
+    agent_run, launch_policy_decision, launch_policy_rejection, session, transition_occurrence,
 };
-use ticketry_runs::{AttemptOutcome, RunsServices, TransitionOccurrence};
+use ticketry_runs::{
+    work_item_id_forms, AttemptOutcome, RunHostKind, RunsServices, TransitionOccurrence,
+};
 
 /// Resolve pending auto-start occurrences into decisions or into a rejection
 /// explaining what still blocks them.
@@ -129,11 +131,33 @@ async fn has_live_task_session(
     database: &DatabaseConnection,
     task_id: &str,
 ) -> Result<bool, LaunchPolicyError> {
-    Ok(session::Entity::find()
+    let terminal = session::Entity::find()
         .filter(session::Column::TaskId.eq(task_id.replace('-', "")))
         .filter(session::Column::Scope.eq("task"))
         .filter(session::Column::TerminatedAt.is_null())
         .filter(session::Column::RuntimeCleanupPending.eq(false))
+        .one(database)
+        .await?
+        .is_some();
+    Ok(terminal || has_live_chat_run(database, task_id).await?)
+}
+
+/// A chat agent has no session row: it is live until its end is recorded,
+/// whichever spelling of the id it recorded. An ended chat run whose cleanup
+/// is still pending does not count, as a cleanup-pending session does not:
+/// the decision goes to replacement, which takes that cleanup up again.
+async fn has_live_chat_run(
+    database: &DatabaseConnection,
+    task_id: &str,
+) -> Result<bool, LaunchPolicyError> {
+    Ok(agent_run::Entity::find()
+        .select_only()
+        .column(agent_run::Column::Id)
+        .filter(agent_run::Column::Host.eq(RunHostKind::T3_THREAD))
+        .filter(agent_run::Column::Scope.eq("task"))
+        .filter(agent_run::Column::EndedAt.is_null())
+        .filter(agent_run::Column::IssueId.is_in(work_item_id_forms(task_id)))
+        .into_tuple::<String>()
         .one(database)
         .await?
         .is_some())

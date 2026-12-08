@@ -214,13 +214,14 @@ fn found_names(settings: &Value) -> Vec<(String, i64)> {
         .collect()
 }
 
-/// The run-server names the threads' `toolOverrides` switch on, from T3's
-/// shell snapshot. Such a thread outlives its server's removal, so its name
-/// must never go to a new run, which would adopt the thread as its child.
+/// The run-server names the threads' `toolOverrides` name, switched on or
+/// off (cleanup switches the run thread's off), from T3's shell snapshot.
+/// Such a thread outlives its server's removal, so its name must never go to
+/// a new run, which would adopt the thread as its child.
 pub(crate) fn thread_names(threads: &[crate::shell_snapshot::ShellThread]) -> Vec<String> {
     let mut names: Vec<String> = threads
         .iter()
-        .flat_map(|thread| thread.enabled_servers.iter())
+        .flat_map(|thread| thread.named_servers.iter())
         .filter(|name| sequence_of(name).is_some())
         .cloned()
         .collect();

@@ -25,6 +25,8 @@ pub(crate) struct ShellThread {
     pub(crate) project_id: Option<String>,
     /// The MCP servers its `toolOverrides` switch on.
     pub(crate) enabled_servers: Vec<String>,
+    /// Every MCP server its `toolOverrides` name, switched on or off.
+    pub(crate) named_servers: Vec<String>,
     pub(crate) archived: bool,
 }
 
@@ -73,17 +75,23 @@ fn listed(list: &Value, archived: bool) -> Result<Vec<ShellThread>, ShellUnreada
         .iter()
         .map(|thread| {
             let id = thread["id"].as_str().ok_or(ShellUnreadable)?.to_owned();
-            let enabled_servers = thread["toolOverrides"]["mcpServers"]
-                .as_object()
+            let overrides = thread["toolOverrides"]["mcpServers"].as_object();
+            let enabled_servers = overrides
                 .into_iter()
                 .flatten()
                 .filter(|(_, enabled)| enabled.as_bool() == Some(true))
+                .map(|(name, _)| name.clone())
+                .collect();
+            let named_servers = overrides
+                .into_iter()
+                .flatten()
                 .map(|(name, _)| name.clone())
                 .collect();
             Ok(ShellThread {
                 id,
                 project_id: thread["projectId"].as_str().map(str::to_owned),
                 enabled_servers,
+                named_servers,
                 archived: archived || !thread["archivedAt"].is_null(),
             })
         })
@@ -113,18 +121,21 @@ mod tests {
                     id: "thread-a".into(),
                     project_id: Some("p1".into()),
                     enabled_servers: vec!["ticketry-r1".into()],
+                    named_servers: vec!["ticketry-r1".into(), "ticketry-r2".into()],
                     archived: false,
                 },
                 ShellThread {
                     id: "mcp:child".into(),
                     project_id: Some("p1".into()),
                     enabled_servers: Vec::new(),
+                    named_servers: Vec::new(),
                     archived: false,
                 },
                 ShellThread {
                     id: "thread-old".into(),
                     project_id: Some("p2".into()),
                     enabled_servers: vec!["ticketry-r1".into()],
+                    named_servers: vec!["ticketry-r1".into()],
                     archived: true,
                 },
             ]

@@ -81,34 +81,44 @@ still `queued` and still switched on `ticketry-r1`, `ticketry-r2` and
 
 Fix (product, `ticketry-chat-host`):
 - `run_servers::reconcile` also tombstones every `ticketry-r<n>` that a thread
-  in T3's shell snapshot switches on, archived threads included.
+  in T3's shell snapshot names, switched on or off, archived threads included.
+  Cleanup switches the run thread's server off, so a reset database beside a
+  surviving T3 home would otherwise reuse `ticketry-r1` (review finding 2).
+  `ShellThread::named_servers` feeds tombstoning, and `enabled_servers` (on
+  only) still decides which threads are a run's children.
   `launch_recovery` reads the shell first; while it cannot, no name is handed
   out.
-- `run_cleanup::stop_one_thread` ignores a run only if both hold:
-  - it was requested before the sidecar's `startedAt`, read from
-    `server-runtime.json` by `SupervisedEndpoint::sidecar_started_at` and
-    `ThreadProjection::without_runs_before`;
-  - it never started: `queued` or `pending`, with no `startedAt` of its own.
+- `run_cleanup::stop_one_thread` ignores a run only when T3 holds it: status
+  `queued`, `queueHeld: true`, and no `startedAt` of its own
+  (`ThreadProjection::without_held_unstarted_runs`). No wall clock is read
+  (review finding 1).
+  - In T3 0.1.14, restart recovery puts a run it found in flight back as
+    `queued` with `queueHeld: true`.
+  - Only a person's web or mobile send releases a held run.
+  - An unheld queued run may still be started by the live sidecar when the run
+    before it ends, because Ticketry's `run.interrupt` sends no `holdQueue`.
+    Such a run is kept and waited for, as is a run reported running.
 
-  A run reported running or streaming before the restart is still interrupted
-  and waited for, and the slow tick's retry remains its way out. With no
-  sidecar start or no request time, the run is kept. (Coordinator's
-  narrowing.)
+  The previous rule compared `requestedAt` with `server-runtime.json`'s
+  `startedAt`, so a clock step could drop an unheld queued run.
+  `queued-run.cancel` (option a) was not needed.
 - Past `LIVE_CLEANUP_RETRIES`, the slow tick's recovery pass still drains the
   row. The LLD defines no later state. A test now pins this.
 
-Regression tests are in `src/run_cleanup_restart_tests.rs`. The first two
-failed before the fix, with `ticketry-r1` handed out again and
-`Pending("the thread did not go idle")`. The third failed against the first,
-broad version of the rule, which ignored any active turn from before the
-restart:
-- `a_name_an_old_thread_still_switches_on_is_never_handed_out_again`
-- `a_turn_still_queued_from_before_the_sidecar_restarted_counts_as_stopped`
-- `a_turn_running_from_before_the_sidecar_restarted_is_still_waited_for`
-- `a_turn_requested_since_the_sidecar_started_is_still_waited_for`
+Regression tests are in `src/run_cleanup_restart_tests.rs`:
+- `a_name_an_old_thread_still_switches_on_is_never_handed_out_again`: red
+  before the first fix.
+- `a_name_an_old_thread_switched_off_is_never_handed_out_again`: red against
+  99c739f0, which handed out `ticketry-r1`.
+- `a_held_queued_turn_that_never_started_counts_as_stopped`
+- `an_unheld_queued_turn_is_waited_for_whatever_the_clocks_say`: a clock step;
+  red against 99c739f0, which confirmed.
+- `a_turn_running_from_before_the_sidecar_restarted_is_still_waited_for`: red
+  against the first, broad rule.
+- `a_held_turn_that_had_started_is_still_waited_for`
 - `a_cleanup_past_the_live_retries_is_confirmed_by_the_slow_tick`
 
-`cargo test -p ticketry-chat-host` passes: 378 tests, 2 ignored.
+`cargo test -p ticketry-chat-host` passes: 380 tests, 2 ignored.
 `cargo test -p ticketry-agent-execution --test it chat_host_acceptance` passes
 3 tests.
 
@@ -126,6 +136,13 @@ Live after the fix, the whole file ran on port 47333: 6 passed.
   after the 09:49 restart.
 - The live case now accepts either of D-28's branches at the retry, with
   `cleanup_at_retry` asserted.
+- After the review fixes, the serial case and the new
+  `restart_queue::held_queued_turn_after_sidecar_kill_confirms` passed on
+  47333, and the provider folders were unchanged.
+- In the new case, the turn was `starting` at the SIGKILL. After the restart T3
+  listed it `queued`, `queueHeld: true`, never started. `end_and_confirm`
+  answered `Ok` and the cleanup was `confirmed`, so the held-queue rule is now
+  exercised live.
 
 ## Provider folders
 

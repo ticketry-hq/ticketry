@@ -37,6 +37,8 @@ pub(crate) struct ProjectedRun {
     pub(crate) requested_at: Option<String>,
     #[serde(default)]
     pub(crate) started_at: Option<String>,
+    #[serde(default)]
+    pub(crate) queue_held: Option<bool>,
 }
 
 impl ProjectedRun {
@@ -44,10 +46,12 @@ impl ProjectedRun {
         !RunStatus::from(self.status.clone()).is_final()
     }
 
-    /// Requested but never reported running: `queued` or `pending`, with no
-    /// start recorded.
-    fn never_started(&self) -> bool {
-        matches!(self.status.as_str(), "queued" | "pending") && self.started_at.is_none()
+    /// Queued, held and never started. T3's restart recovery puts a run it
+    /// found in flight back as `queued` with `queueHeld: true`, and only a
+    /// person's send releases a held run; an unheld queued run is started by
+    /// the live sidecar once the run before it ends.
+    fn held_and_never_started(&self) -> bool {
+        self.status == "queued" && self.queue_held == Some(true) && self.started_at.is_none()
     }
 }
 
@@ -82,27 +86,13 @@ impl ThreadProjection {
         self.runs.iter().filter(|run| run.is_active())
     }
 
-    /// Leaves out every run that was requested before the sidecar started
-    /// and never started. T3 keeps such a run `queued` across a restart (a
-    /// SIGKILL leaves it so for good), and no process of the running sidecar
-    /// drives it, so an interrupt never settles it. A run that was reported
-    /// running or streaming may still have an agent behind it, so it is kept,
-    /// interrupted and waited for. So is a run with no readable request time,
-    /// and every run when the sidecar's start is unknown.
-    pub(crate) fn without_runs_before(
-        mut self,
-        started: Option<chrono::DateTime<chrono::Utc>>,
-    ) -> Self {
-        let Some(started) = started else {
-            return self;
-        };
-        self.runs.retain(|run| {
-            let requested = run
-                .requested_at
-                .as_deref()
-                .and_then(crate::lifecycle_mapping::stored_time);
-            !(run.never_started() && requested.is_some_and(|requested| requested < started))
-        });
+    /// Leaves out every held queued run that never started: no process
+    /// drives it and an interrupt never settles it (a SIGKILLed sidecar's
+    /// in-flight run comes back so). A run that was reported running, or an
+    /// unheld queued run the sidecar may still start, is kept, interrupted
+    /// and waited for. No wall clock decides it.
+    pub(crate) fn without_held_unstarted_runs(mut self) -> Self {
+        self.runs.retain(|run| !run.held_and_never_started());
         self
     }
 }
@@ -177,6 +167,7 @@ mod tests {
             status: status.into(),
             requested_at: None,
             started_at: None,
+            queue_held: None,
         };
         for status in [
             "preparing",

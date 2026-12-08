@@ -1,13 +1,16 @@
-//! Cleanup across a sidecar restart (Phase 3 S7 live finding): a run T3 left
-//! active from before its restart has no process to settle it, and a run
-//! server name a thread in T3's store still switches on is never handed out
-//! to a new run, so a fresh Ticketry database never adopts an old thread as
-//! its run's child.
+//! Cleanup across a sidecar restart (Phase 3 S7 live finding). T3's restart
+//! recovery puts a run it found in flight back as `queued` with
+//! `queueHeld: true`; nothing starts a held run but a person's send, so a
+//! held run that never started counts as stopped. No wall clock decides it.
+//! And a run server name a thread in T3's store still names, switched on or
+//! off, is never handed out to a new run, so a fresh Ticketry database never
+//! adopts an old thread as its run's child.
 
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use sea_orm::{ConnectionTrait, TransactionTrait};
+use serde_json::json;
 
 use super::*;
 use crate::launch_recovery::ChatLaunchRecovery;
@@ -36,6 +39,15 @@ async fn launched_and_ended_with(fixture: &ChatFixture, request: &str, status: &
     run
 }
 
+/// T3's restart recovery holds every queued turn, as after a SIGKILL.
+fn hold_queued_turns(fixture: &ChatFixture) {
+    for thread in fixture.chat.threads.lock().unwrap().values_mut() {
+        for turn in thread["runs"].as_array_mut().into_iter().flatten() {
+            turn["queueHeld"] = json!(true);
+        }
+    }
+}
+
 async fn confirm(fixture: &ChatFixture, run: &str) -> CleanupConfirmation {
     let endpoint = fixture.host.ready_endpoint().unwrap();
     confirm_cleanup(&fixture.host, &endpoint, run, Duration::from_millis(300))
@@ -43,14 +55,13 @@ async fn confirm(fixture: &ChatFixture, run: &str) -> CleanupConfirmation {
         .unwrap()
 }
 
-/// The fake's turns are requested at 2026-12-07T10:00:00Z.
 #[tokio::test]
-async fn a_turn_still_queued_from_before_the_sidecar_restarted_counts_as_stopped() {
+async fn a_held_queued_turn_that_never_started_counts_as_stopped() {
     let fixture = ChatFixture::start_ticketed().await;
     let run = launched_and_ended_with(&fixture, "req-orphan", "queued").await;
-    // T3 restored the turn as queued and nothing settles it any more.
+    // T3 restored the turn queued and held; nothing settles it any more.
+    hold_queued_turns(&fixture);
     fixture.chat.ignore_interrupts.store(true, Ordering::SeqCst);
-    fixture.sidecar_started("2026-12-07T11:00:00.000Z");
 
     assert_eq!(confirm(&fixture, &run).await, CleanupConfirmation::Done);
     assert_eq!(
@@ -63,12 +74,13 @@ async fn a_turn_still_queued_from_before_the_sidecar_restarted_counts_as_stopped
     assert!(fixture.chat.ticket.servers.lock().unwrap().is_empty());
 }
 
-/// A turn T3 reported running before the restart may still have an agent
-/// behind it: it is interrupted and waited for, never assumed stopped.
+/// The host clock stepped back after the sidecar started: by wall clock the
+/// queued turn predates the start, yet the live sidecar will still start an
+/// unheld queued turn once the one before it ends.
 #[tokio::test]
-async fn a_turn_running_from_before_the_sidecar_restarted_is_still_waited_for() {
+async fn an_unheld_queued_turn_is_waited_for_whatever_the_clocks_say() {
     let fixture = ChatFixture::start_ticketed().await;
-    let run = launched_and_ended(&fixture, "req-running").await;
+    let run = launched_and_ended_with(&fixture, "req-clock-step", "queued").await;
     fixture.chat.ignore_interrupts.store(true, Ordering::SeqCst);
     fixture.sidecar_started("2026-12-07T11:00:00.000Z");
 
@@ -79,18 +91,51 @@ async fn a_turn_running_from_before_the_sidecar_restarted_is_still_waited_for() 
     assert_eq!(fixture.chat.ticket.servers.lock().unwrap().len(), 1);
 }
 
+/// A turn T3 reported running before the restart may still have an agent
+/// behind it: it is interrupted and waited for, never assumed stopped.
 #[tokio::test]
-async fn a_turn_requested_since_the_sidecar_started_is_still_waited_for() {
+async fn a_turn_running_from_before_the_sidecar_restarted_is_still_waited_for() {
     let fixture = ChatFixture::start_ticketed().await;
-    let run = launched_and_ended_with(&fixture, "req-current", "queued").await;
+    let run = launched_and_ended(&fixture, "req-running").await;
+    hold_queued_turns(&fixture);
     fixture.chat.ignore_interrupts.store(true, Ordering::SeqCst);
-    fixture.sidecar_started("2026-12-07T09:00:00.000Z");
+    fixture.sidecar_started("2026-12-07T11:00:00.000Z");
 
     assert!(matches!(
         confirm(&fixture, &run).await,
         CleanupConfirmation::Pending(_)
     ));
     assert_eq!(fixture.chat.ticket.servers.lock().unwrap().len(), 1);
+}
+
+/// A held turn that had started before the restart is waited for too.
+#[tokio::test]
+async fn a_held_turn_that_had_started_is_still_waited_for() {
+    let fixture = ChatFixture::start_ticketed().await;
+    let run = launched_and_ended_with(&fixture, "req-started", "queued").await;
+    hold_queued_turns(&fixture);
+    for thread in fixture.chat.threads.lock().unwrap().values_mut() {
+        thread["runs"][0]["startedAt"] = json!("2026-12-07T10:00:01.000Z");
+    }
+    fixture.chat.ignore_interrupts.store(true, Ordering::SeqCst);
+
+    assert!(matches!(
+        confirm(&fixture, &run).await,
+        CleanupConfirmation::Pending(_)
+    ));
+}
+
+async fn next_name_after_reconcile(fixture: &ChatFixture) -> String {
+    fixture.host.names.clear();
+    ChatLaunchRecovery::new(fixture.host.clone()).pass().await;
+    assert!(fixture.host.names.is_set());
+    test_store::insert_chat_run(&fixture.database, "new-run", "env-fake", None).await;
+    let transaction = fixture.database.begin().await.unwrap();
+    let next = allocate_in(&transaction, "new-run", &fixture.host.names)
+        .await
+        .unwrap();
+    transaction.commit().await.unwrap();
+    next.name
 }
 
 #[tokio::test]
@@ -101,17 +146,20 @@ async fn a_name_an_old_thread_still_switches_on_is_never_handed_out_again() {
     fixture
         .chat
         .add_child("thread-from-before", Some("ticketry-r1"));
-    fixture.host.names.clear();
-    ChatLaunchRecovery::new(fixture.host.clone()).pass().await;
-    assert!(fixture.host.names.is_set());
+    assert_eq!(next_name_after_reconcile(&fixture).await, "ticketry-r2");
+}
 
-    test_store::insert_chat_run(&fixture.database, "new-run", "env-fake", None).await;
-    let transaction = fixture.database.begin().await.unwrap();
-    let next = allocate_in(&transaction, "new-run", &fixture.host.names)
-        .await
-        .unwrap();
-    transaction.commit().await.unwrap();
-    assert_eq!(next.name, "ticketry-r2");
+/// Cleanup switches the run thread's server off; the thread still names it.
+#[tokio::test]
+async fn a_name_an_old_thread_switched_off_is_never_handed_out_again() {
+    let fixture = ChatFixture::start_ticketed().await;
+    fixture
+        .chat
+        .add_child("thread-from-before", Some("ticketry-r1"));
+    fixture.chat.edit_thread("thread-from-before", |thread| {
+        thread["thread"]["toolOverrides"]["mcpServers"]["ticketry-r1"] = json!(false);
+    });
+    assert_eq!(next_name_after_reconcile(&fixture).await, "ticketry-r2");
 }
 
 /// Live polls give a cleanup up after `LIVE_CLEANUP_RETRIES`; the slow
@@ -121,6 +169,7 @@ async fn a_name_an_old_thread_still_switches_on_is_never_handed_out_again() {
 async fn a_cleanup_past_the_live_retries_is_confirmed_by_the_slow_tick() {
     let fixture = ChatFixture::start_ticketed().await;
     let run = launched_and_ended_with(&fixture, "req-exhausted", "queued").await;
+    hold_queued_turns(&fixture);
     fixture.chat.ignore_interrupts.store(true, Ordering::SeqCst);
     fixture
         .database
@@ -130,7 +179,6 @@ async fn a_cleanup_past_the_live_retries_is_confirmed_by_the_slow_tick() {
         ))
         .await
         .unwrap();
-    fixture.sidecar_started("2026-12-07T11:00:00.000Z");
 
     ChatLaunchRecovery::new(fixture.host.clone()).pass().await;
     assert_eq!(

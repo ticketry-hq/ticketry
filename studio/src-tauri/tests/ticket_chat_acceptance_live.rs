@@ -24,6 +24,8 @@ mod common;
 mod fixture;
 #[path = "ticket_chat_acceptance_live/harness.rs"]
 mod harness;
+#[path = "ticket_chat_acceptance_live/restart_queue.rs"]
+mod restart_queue;
 #[path = "ticket_chat_acceptance_live/scripted_terminal.rs"]
 mod scripted_terminal;
 #[path = "ticket_chat_acceptance_live/sidecar.rs"]
@@ -303,17 +305,6 @@ async fn serial_retry_after_sidecar_outage() {
         },
         "cleanup_attempts": harness.cleanup_attempts(&previous).await,
         "end_and_confirm_now": harness.end_and_confirm(&previous).await,
-        // Which restart rule the confirm used: a turn requested before this
-        // start counts as stopped.
-        "sidecar_started_at": std::fs::read(
-            harness
-                .settings
-                .t3_data_dir
-                .join("chat-host/t3-home/userdata/server-runtime.json"),
-        )
-        .ok()
-        .and_then(|text| serde_json::from_slice::<Value>(&text).ok())
-        .and_then(|record| record.get("startedAt").cloned()),
     });
     let confirmed = harness.press(ticket, Some("t3_thread")).await;
     let (_, after) = harness.deliver_when_ready(&confirmed).await;

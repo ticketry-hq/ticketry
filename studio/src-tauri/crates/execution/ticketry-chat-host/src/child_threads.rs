@@ -91,6 +91,7 @@ mod tests {
             id: id.into(),
             project_id: Some("p".into()),
             enabled_servers: servers.iter().map(|name| name.to_string()).collect(),
+            named_servers: servers.iter().map(|name| name.to_string()).collect(),
             archived: false,
         }
     }

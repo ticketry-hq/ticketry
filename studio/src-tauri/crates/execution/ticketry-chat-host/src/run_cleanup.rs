@@ -137,10 +137,9 @@ async fn stop_one_thread(
     thread_id: &str,
 ) -> Option<bool> {
     let bearer = endpoint.bearer_token();
-    // Runs left active from before the sidecar's restart are stopped already.
-    let started = endpoint.sidecar_started_at();
+    // Held queued runs that never started are stopped already.
     let projection = match read_projection(endpoint.origin(), &bearer, thread_id).await {
-        ProjectionRead::Present(projection) => projection.without_runs_before(started),
+        ProjectionRead::Present(projection) => projection.without_held_unstarted_runs(),
         ProjectionRead::Missing => return Some(true),
         ProjectionRead::Unreachable => return None,
     };
@@ -162,7 +161,7 @@ async fn stop_one_thread(
             match read_projection(endpoint.origin(), &bearer, thread_id).await {
                 ProjectionRead::Present(after) => Some(
                     after
-                        .without_runs_before(started)
+                        .without_held_unstarted_runs()
                         .active_runs()
                         .next()
                         .is_none(),

@@ -943,9 +943,11 @@ idle"). There were two causes:
 - A turn left `queued` by a SIGKILL has no process left to settle it.
 
 Fix: reconcile tombstones every run-server name a thread in T3's shell snapshot
-switches on. Cleanup treats a turn as stopped only when it was requested
-before the sidecar's `startedAt` (T3's `server-runtime.json`) and never started
-(`queued` or `pending`, no `startedAt` of its own). A turn reported running or
+names, switched on or off. Cleanup treats a turn as stopped only when T3 holds
+it: `queued` with `queueHeld: true` and no `startedAt`. T3's restart recovery
+re-queues in-flight runs held, and only a person's send releases one. An unheld
+queued turn could still be started by the live sidecar, so it is waited for.
+No wall clock is compared. A turn reported running or
 streaming before the restart is still interrupted and waited for, and the slow
 tick's retry remains its way out, so a second agent never starts beside a live
 one. Deviation from D-3:

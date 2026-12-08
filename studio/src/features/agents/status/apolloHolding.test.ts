@@ -2,9 +2,12 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { resetStudioApolloClient, studioApolloClient } from "../../../shared/apollo/client";
 import { installDesktopGraphQlRuntime } from "../../../test/desktopGraphQlRuntime";
-import type { RunRecord } from "./types";
+import type { AutomationAttemptRecord, RunRecord } from "./types";
 import {
   applyAgentRunState,
+  dropAutomationAttempt,
+  isNewestAutomationAttempt,
+  upsertAutomationAttempt,
   readAgentStatusHolding,
   replaceAgentStatusSnapshot,
   switchAgentStatusProject,
@@ -84,5 +87,38 @@ describe("Apollo status holding", () => {
         "2026-08-26T08:03:00Z",
       ),
     ).toBe(false);
+  });
+
+  it("drops a dismissed lineage only while the dismissed attempt is its newest", () => {
+    switchAgentStatusProject(PROJECT);
+    const source: AutomationAttemptRecord = {
+      attempt_id: "attempt-1",
+      root_attempt_id: "attempt-1",
+      retry_of_attempt_id: null,
+      work_item_id: "task-1",
+      status: "failed",
+      error: "chat_host_unavailable",
+      failure: null,
+      retryable: true,
+      delivery_mode: null,
+      agent_run_id: null,
+      updated_at: "2026-12-08T10:00:00Z",
+    };
+    upsertAutomationAttempt(source);
+    upsertAutomationAttempt({
+      ...source,
+      attempt_id: "attempt-2",
+      retry_of_attempt_id: "attempt-1",
+      status: "pending",
+      updated_at: "2026-12-08T10:01:00Z",
+    });
+
+    expect(isNewestAutomationAttempt("attempt-1")).toBe(false);
+    dropAutomationAttempt("attempt-1", "attempt-1");
+    expect(readAgentStatusHolding().automationAttempts["attempt-1"]?.attempt_id).toBe("attempt-2");
+
+    expect(isNewestAutomationAttempt("attempt-2")).toBe(true);
+    dropAutomationAttempt("attempt-1", "attempt-2");
+    expect(readAgentStatusHolding().automationAttempts["attempt-1"]).toBeUndefined();
   });
 });

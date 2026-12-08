@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { IconChevronDown } from "../../../shared/ui/icons";
 import type { ChosenRunHost } from "../terminal";
 
@@ -23,15 +23,28 @@ export interface RunHostMenuProps {
   readonly pending: boolean;
   /** The main action's name ('Run item', 'Run now'), for the menu's name. */
   readonly label: string;
+  /**
+   * The caret or menu held focus as the whole menu went away (the chat host
+   * stopped being offered); the owner puts focus somewhere that stays.
+   */
+  readonly onFocusLost?: () => void;
 }
 
 /**
  * The split button's caret and its two-item host menu (S6, D-22). Alt+Down,
  * Down or a press opens it on the first item; Up opens it on the last.
  * Arrows, Home and End move; Enter or Space chooses; Escape and Tab close it
- * and return focus to the caret; a press outside closes it.
+ * and return focus to the caret; a press outside closes it. Focus follows
+ * the pointer over the items, so only one row is ever lit.
  */
-export function RunHostMenu({ defaultHost, chatNote, onChoose, pending, label }: RunHostMenuProps) {
+export function RunHostMenu({
+  defaultHost,
+  chatNote,
+  onChoose,
+  pending,
+  label,
+  onFocusLost,
+}: RunHostMenuProps) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const caretRef = useRef<HTMLButtonElement>(null);
@@ -40,9 +53,21 @@ export function RunHostMenu({ defaultHost, chatNote, onChoose, pending, label }:
   const menuId = useId();
   const noteId = useId();
 
+  const onFocusLostRef = useRef(onFocusLost);
+  onFocusLostRef.current = onFocusLost;
+
   useEffect(() => {
-    if (pending) setOpen(false);
+    if (!pending) return;
+    // A launch started elsewhere (the shortcut, another surface): the menu
+    // closes, and focus inside it goes back to the caret, not the page body.
+    if (menuRef.current?.contains(document.activeElement)) caretRef.current?.focus();
+    setOpen(false);
   }, [pending]);
+
+  // Runs before React removes the menu's nodes, while focus is still inside.
+  useLayoutEffect(() => () => {
+    if (containerRef.current?.contains(document.activeElement)) onFocusLostRef.current?.();
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -114,7 +139,7 @@ export function RunHostMenu({ defaultHost, chatNote, onChoose, pending, label }:
   };
 
   return (
-    <div ref={containerRef} className="relative flex h-full">
+    <div ref={containerRef} data-run-host-menu="" className="relative flex h-full">
       <button
         ref={caretRef}
         type="button"
@@ -153,6 +178,9 @@ export function RunHostMenu({ defaultHost, chatNote, onChoose, pending, label }:
                 aria-disabled={unavailable ? true : undefined}
                 aria-describedby={unavailable ? noteId : undefined}
                 onClick={() => choose(host)}
+                onPointerMove={(event) => {
+                  if (document.activeElement !== event.currentTarget) event.currentTarget.focus();
+                }}
                 className={`block w-full px-3 py-1.5 text-left text-sm focus:bg-pane-title ${FOCUS_RING} ${
                   unavailable
                     ? "cursor-not-allowed text-text-muted"

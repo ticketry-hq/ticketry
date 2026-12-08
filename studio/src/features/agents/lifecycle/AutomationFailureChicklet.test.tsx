@@ -5,6 +5,8 @@ import { resetStudioApolloClient } from "../../../shared/apollo/client";
 import type { AutomationAttemptRecord } from "../status";
 import { useAgentStatusStore } from "../status/testStore";
 import { AutomationFailureChicklet } from "./AutomationFailureChicklet";
+import { FAILED_LAUNCH_ALREADY_RETRIED } from "./ChatRefusalChickletActions";
+import { useToastStore } from "../../../app/shell/toastStore";
 
 const TASK = "task-1";
 
@@ -129,5 +131,43 @@ describe("launch-failure chicklet on a chat refusal", () => {
     show(failed("module_folder_unusable", "folder missing", true));
     expect(screen.getByTestId("automation-failure-chicklet").title)
       .not.toContain("module_folder_unusable");
+  });
+
+  it("holds Retry while its Run in terminal launch is in flight", async () => {
+    let finish!: () => void;
+    writers.launchDefaultAgent.mockReturnValue(new Promise<void>((resolve) => { finish = resolve; }));
+    writers.dismissAutomationAttempt.mockResolvedValue(true);
+    show(failed("chat_host_unavailable", "chat host is not accepting", true));
+    const retry = screen.getByRole("button", { name: "Retry failed automated launch" });
+    fireEvent.click(screen.getByRole("button", { name: "Run in terminal" }));
+
+    expect(retry).toBeDisabled();
+    fireEvent.click(retry);
+    expect(writers.retryAutomationAttempt).not.toHaveBeenCalled();
+    await act(async () => finish());
+  });
+
+  it("holds Run in terminal while its Retry is in flight", async () => {
+    let finish!: () => void;
+    writers.retryAutomationAttempt.mockReturnValue(new Promise<void>((resolve) => { finish = resolve; }));
+    show(failed("chat_host_unavailable", "chat host is not accepting", true));
+    fireEvent.click(screen.getByRole("button", { name: "Retry failed automated launch" }));
+
+    const terminal = screen.getByRole("button", { name: "Run in terminal" });
+    expect(terminal).toBeDisabled();
+    fireEvent.click(terminal);
+    expect(writers.launchDefaultAgent).not.toHaveBeenCalled();
+    await act(async () => finish());
+  });
+
+  it("says so when the failed launch was retried meanwhile and so was not cleared", async () => {
+    writers.launchDefaultAgent.mockResolvedValue(undefined);
+    writers.dismissAutomationAttempt.mockResolvedValue(false);
+    show(failed("chat_host_unavailable", "chat host is not accepting", true));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Run in terminal" }));
+    });
+    await waitFor(() => expect(useToastStore.getState().toasts.map((toast) => toast.message))
+      .toContain(FAILED_LAUNCH_ALREADY_RETRIED));
   });
 });

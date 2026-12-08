@@ -48,4 +48,20 @@ describe("chat refusals", () => {
       .toBe("chat_profile_unsupported");
     expect(launchRefusalCode(new Error("boom"))).toBeNull();
   });
+
+  it("offers Run in terminal when the chat host refused the thread, never Retry", () => {
+    expect(chatRefusalFor("chat_launch_rejected")).toMatchObject({
+      actions: ["run_in_terminal"],
+    });
+  });
+
+  it("offers Run in terminal for a host start failure only when the run was a chat run", () => {
+    expect(chatRefusalFor("terminal_runtime_start_failed")).toBeNull();
+    expect(chatRefusalFor("terminal_runtime_start_failed", { chatRun: false })).toBeNull();
+    expect(chatRefusalFor("terminal_runtime_start_failed", { chatRun: true })).toMatchObject({
+      code: "terminal_runtime_start_failed",
+      actions: ["run_in_terminal"],
+      previousRunId: null,
+    });
+  });
 });

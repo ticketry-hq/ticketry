@@ -146,4 +146,36 @@ describe("Run host menu", () => {
     fireEvent.keyDown(held, { key: "ArrowDown", altKey: true });
     expect(menu()).toBeNull();
   });
+
+  it("returns focus to the caret when a launch started elsewhere closes the menu under focus", () => {
+    const { caret, view, onChoose } = renderMenu();
+    fireEvent.keyDown(caret, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(item(/^Run in terminal/));
+    view.rerender(
+      <div>
+        <RunHostMenu defaultHost="terminal" chatNote={null} onChoose={onChoose} pending label="Run item" />
+        <button type="button">Outside</button>
+      </div>,
+    );
+    expect(menu()).toBeNull();
+    expect(document.activeElement).toBe(caret);
+  });
+
+  it("moves focus with the pointer, so one row is lit and Enter chooses it", () => {
+    const { caret, onChoose } = renderMenu();
+    fireEvent.click(caret);
+    const chat = item(/^Run in chat$/);
+    fireEvent.pointerMove(chat);
+    expect(document.activeElement).toBe(chat);
+    fireEvent.keyDown(chat, { key: "Enter" });
+    expect(onChoose).toHaveBeenCalledWith("t3_thread");
+  });
+
+  it("moves focus with the pointer onto an unavailable item too", () => {
+    const { caret } = renderMenu({ chatNote: CHAT_HOST_DOWN_NOTE });
+    fireEvent.click(caret);
+    const chat = item(/^Run in chat$/);
+    fireEvent.pointerMove(chat);
+    expect(document.activeElement).toBe(chat);
+  });
 });

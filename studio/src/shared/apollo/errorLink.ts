@@ -74,6 +74,10 @@ export type FoundationDomainErrorCode =
   | "chat_provider_unsupported"
   | "chat_profile_unsupported"
   | "previous_run_unconfirmed"
+  | "terminal_runtime_start_failed"
+  | "prompt_delivery_failed"
+  | "chat_launch_rejected"
+  | "chat_launch_failed"
   | "unknown";
 
 const knownDomainErrorCodes = new Set<FoundationDomainErrorCode>([
@@ -100,6 +104,8 @@ const knownDomainErrorCodes = new Set<FoundationDomainErrorCode>([
   "agent_run_not_found", "viewer_lease_not_owned", "viewer_lease_storage_failed",
   "subtree_run_not_enabled", "chat_host_unavailable", "chat_provider_unsupported",
   "chat_profile_unsupported", "previous_run_unconfirmed", "chat_folder_not_a_checkout",
+  "terminal_runtime_start_failed", "prompt_delivery_failed", "chat_launch_rejected",
+  "chat_launch_failed",
   "unknown",
 ]);
 

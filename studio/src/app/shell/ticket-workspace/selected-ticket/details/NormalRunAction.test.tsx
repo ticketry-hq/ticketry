@@ -11,8 +11,9 @@ vi.mock("../../../../../features/agents/terminal", () => ({
   launchDefaultAgent: (...args: unknown[]) => launchDefaultAgent(...args),
   LifecycleBadge: () => null,
 }));
+const toastLaunchRefusal = vi.fn();
 vi.mock("../../../../../features/agents/launch-refusal", () => ({
-  toastLaunchRefusal: vi.fn(),
+  toastLaunchRefusal: (...args: unknown[]) => toastLaunchRefusal(...args),
 }));
 vi.mock("../../../../../features/agents/run-host", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../../../features/agents/run-host")>()),
@@ -80,6 +81,22 @@ describe("Run item host override", () => {
     await act(async () => finish());
     expect(main.textContent).toContain("Run");
     expect(main.hasAttribute("aria-disabled")).toBe(false);
+  });
+
+  it("tells the refusal toast which host the refused launch was sent with", async () => {
+    launchDefaultAgent.mockRejectedValue("terminal_runtime_start_failed");
+    render(<RunItemAction task={task} moduleId={null} registerShortcut={false} />);
+    fireEvent.click(screen.getByRole("button", { name: "Choose where to run" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitem", { name: "Run in chat (default)" }));
+    });
+    expect(toastLaunchRefusal).toHaveBeenCalledWith(
+      "Agent run could not be started",
+      "terminal_runtime_start_failed",
+      "item-1",
+      expect.anything(),
+      { host: "t3_thread" },
+    );
   });
 
   it("in the browser keeps a Terminal chip and no caret", () => {

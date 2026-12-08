@@ -30,6 +30,17 @@ const CHAT_REFUSAL_ACTIONS: Record<string, readonly ChatRefusalAction[]> = {
   // Never Retry: the folder will not become a checkout by trying again.
   chat_folder_not_a_checkout: ["run_in_terminal"],
   previous_run_unconfirmed: ["retry"],
+  // The chat host refused the thread; trying the same host again would only
+  // be refused again.
+  chat_launch_rejected: ["run_in_terminal"],
+};
+
+/**
+ * Codes either host raises, a chat refusal only when the run was a chat run:
+ * on a terminal run, 'Run in terminal' would loop back to the same failure.
+ */
+const CHAT_RUN_FAILURE_ACTIONS: Record<string, readonly ChatRefusalAction[]> = {
+  terminal_runtime_start_failed: ["run_in_terminal"],
 };
 
 export function isChatRefusalCode(code: string | null | undefined): boolean {
@@ -40,15 +51,25 @@ export function isChatRefusalCode(code: string | null | undefined): boolean {
  * What a chat refusal says and offers (D-10, D-31), or null for any other
  * code. `detail` is the refusal's detail where the caller has one (an
  * automation attempt); `liveChatRunId` is a live chat run on the same ticket,
- * for callers that get the bare code (Run item, Run now).
+ * for callers that get the bare code (Run item, Run now). `chatRun` says the
+ * refused launch was on the chat host, for codes either host raises.
  */
 export function chatRefusalFor(
   code: string | null | undefined,
-  { detail = null, liveChatRunId = null }: {
+  { detail = null, liveChatRunId = null, chatRun = false }: {
     detail?: string | null;
     liveChatRunId?: string | null;
+    chatRun?: boolean;
   } = {},
 ): ChatRefusal | null {
+  if (chatRun && code && code in CHAT_RUN_FAILURE_ACTIONS) {
+    return {
+      code,
+      message: launchFailureMessage(code),
+      actions: CHAT_RUN_FAILURE_ACTIONS[code]!,
+      previousRunId: null,
+    };
+  }
   if (!code || !isChatRefusalCode(code)) return null;
   if (code === "chat_host_unavailable") {
     const incumbent = detail?.match(LIVE_INCUMBENT_DETAIL)?.[1] ?? liveChatRunId;

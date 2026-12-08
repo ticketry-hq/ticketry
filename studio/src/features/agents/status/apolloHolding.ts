@@ -479,16 +479,26 @@ export function upsertAutomationAttempt(
   });
 }
 
-/** Drops a lineage a person dismissed: its root no longer shows anywhere. */
-export function dropAutomationAttempt(rootAttemptId: string): void {
+/**
+ * Drops a lineage a person dismissed: its root no longer shows anywhere. Only
+ * while the dismissed attempt is still the lineage's newest: a retry already
+ * held (Rust leaves its source 'failed', so the source can still be
+ * dismissed) keeps showing its own pending or failed state.
+ */
+export function dropAutomationAttempt(rootAttemptId: string, attemptId: string): void {
   const current = readCachedHolding();
   if (!current) return;
-  writeHolding({
-    ...current,
-    automationAttempts: current.automationAttempts.filter(
-      (held) => held.rootAttemptId !== rootAttemptId,
-    ),
-  });
+  const remaining = current.automationAttempts.filter(
+    (held) => held.rootAttemptId !== rootAttemptId || held.attemptId !== attemptId,
+  );
+  if (remaining.length === current.automationAttempts.length) return;
+  writeHolding({ ...current, automationAttempts: remaining });
+}
+
+/** Whether `attemptId` is still its lineage's newest held attempt (no retry since). */
+export function isNewestAutomationAttempt(attemptId: string): boolean {
+  return readCachedHolding()?.automationAttempts.some((held) => held.attemptId === attemptId)
+    ?? false;
 }
 
 export function markStalledAgentRuns(now: number = Date.now()): void {

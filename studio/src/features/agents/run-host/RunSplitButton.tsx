@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import type { ChosenRunHost } from "../terminal";
 import { RunHostMenu } from "./RunHostMenu";
 import type { RunHostOverride } from "./runHostOverrideModel";
@@ -9,6 +9,11 @@ const MAIN_CLASS =
 export interface RunSplitButtonProps {
   /** Accessible name of the main part ('Run item', 'Run now'). */
   readonly name: string;
+  /**
+   * The visible label while pending ('Starting…', 'Running now…'): it names
+   * the main part then (label in name), and the status region announces it.
+   */
+  readonly pendingLabel: string;
   readonly pending: boolean;
   /** The main part: launch with no host, so Rust resolves the default. */
   readonly onRun: () => void;
@@ -24,9 +29,12 @@ export interface RunSplitButtonProps {
  * installed, a caret with the host menu, divided by a 1px rule. While a
  * launch is in flight both parts are aria-disabled (still focusable) and the
  * menu is closed. Without the override it is a plain button in the same frame.
+ * If the caret goes away while it or its menu holds focus, focus moves to
+ * the main part.
  */
 export function RunSplitButton({
   name,
+  pendingLabel,
   pending,
   onRun,
   onChoose,
@@ -34,14 +42,20 @@ export function RunSplitButton({
   describedBy,
   children,
 }: RunSplitButtonProps) {
+  const mainRef = useRef<HTMLButtonElement>(null);
   return (
     <span
       className="inline-flex h-7 flex-none items-stretch border border-focus-accent"
       data-run-split={override.offered ? "split" : "plain"}
     >
+      {/* A bare polite region, not role=status: pages query their own status. */}
+      <span aria-live="polite" data-run-split-status="" className="sr-only">
+        {pending ? `${name}: ${pendingLabel}` : ""}
+      </span>
       <button
+        ref={mainRef}
         type="button"
-        aria-label={name}
+        aria-label={pending ? pendingLabel : name}
         title={name}
         aria-busy={pending}
         aria-disabled={pending || undefined}
@@ -62,6 +76,7 @@ export function RunSplitButton({
             onChoose={onChoose}
             pending={pending}
             label={name}
+            onFocusLost={() => mainRef.current?.focus()}
           />
         </>
       ) : null}

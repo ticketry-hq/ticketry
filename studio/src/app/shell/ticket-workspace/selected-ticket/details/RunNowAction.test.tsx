@@ -56,10 +56,10 @@ describe("Run now host override", () => {
     expect(screen.queryByRole("button", { name: "Choose where to run" })).toBeNull();
   });
 
-  it("reads 'Running now…' and holds the caret while pending", () => {
+  it("reads 'Running now…', named so, and holds the caret while pending", () => {
     pending = true;
     renderRunNow();
-    const main = screen.getByRole("button", { name: "Run now" });
+    const main = screen.getByRole("button", { name: "Running now…" });
     expect(main.textContent).toBe("Running now…");
     expect(main.getAttribute("aria-busy")).toBe("true");
     expect(

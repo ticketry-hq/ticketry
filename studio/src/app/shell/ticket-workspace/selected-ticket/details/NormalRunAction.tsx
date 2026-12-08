@@ -200,7 +200,7 @@ export function RunItemAction({
       toastLaunchRefusal("Agent run could not be started", error, task.id, {
         retry: () => void runLeaf(host),
         runInTerminal: () => void runLeaf("terminal"),
-      });
+      }, { host });
     } finally {
       inFlightRef.current = false;
       setPending(false);
@@ -215,6 +215,7 @@ export function RunItemAction({
   return (
     <RunSplitButton
       name="Run item"
+      pendingLabel="Starting…"
       pending={pending}
       onRun={() => void runLeaf()}
       onChoose={(host) => void runLeaf(host)}

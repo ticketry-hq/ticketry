@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { launchFailureMessage } from "../../features/agents/terminal/internal/launchFailure";
-import { FoundationGraphQlError } from "../../shared/apollo/errorLink";
+import { FoundationGraphQlError, foundationDomainErrorCode } from "../../shared/apollo/errorLink";
 import { graphQlMutationError } from "../../shared/api/graphqlError";
 
 
@@ -102,5 +102,25 @@ describe("launchFailureMessage", () => {
       refused = error;
     }
     expect(launchFailureMessage(refused)).toBe("forced launch recovery failure");
+  });
+
+  it("reads a host's start failure in words that name neither host (S6 review #7)", () => {
+    const reason = launchFailureMessage("terminal_runtime_start_failed");
+    expect(reason).not.toContain("terminal_runtime_start_failed");
+    expect(reason).not.toMatch(/terminal|chat/i);
+    expect(launchFailureMessage("chat_launch_rejected")).not.toContain("chat_launch_rejected");
+    expect(launchFailureMessage("chat_launch_failed")).not.toContain("chat_launch_failed");
+    expect(launchFailureMessage("prompt_delivery_failed")).not.toContain("prompt_delivery_failed");
+  });
+
+  it("keeps a host's start failure code through the GraphQL foundation", () => {
+    for (const code of [
+      "terminal_runtime_start_failed",
+      "chat_launch_rejected",
+      "chat_launch_failed",
+      "prompt_delivery_failed",
+    ]) {
+      expect(foundationDomainErrorCode(code)).toBe(code);
+    }
   });
 });

@@ -209,7 +209,7 @@ export const statusStreamFeed = {
       }
       switch (fact.family) {
         case "automation_attempt":
-          if (fact.dismissed) dropAutomationAttempt(fact.attempt.root_attempt_id);
+          if (fact.dismissed) dropAutomationAttempt(fact.attempt.root_attempt_id, fact.attempt.attempt_id);
           else upsertAutomationAttempt(fact.attempt);
           return;
         case "work_item":

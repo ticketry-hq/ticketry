@@ -33,6 +33,9 @@ export function AutomationFailureChicklet({
 }: Props) {
   const attempts = useTaskAutomationAttempts(issueId, descendantIds);
   const [isRetrying, setIsRetrying] = useState(false);
+  // 'Run in terminal' (or ending a chat run) in flight: Retry is held, or it
+  // could start a chat run over the terminal agent being launched (S6 #6).
+  const [actionBusy, setActionBusy] = useState(false);
   const [retryError, setRetryError] = useState<string | null>(null);
   const failed = attempts.filter((attempt) => attempt.status === "failed");
   if (failed.length === 0) return null;
@@ -57,7 +60,7 @@ export function AutomationFailureChicklet({
 
   const retry = async (event: MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
-    if (retryPending || retryable.length === 0) return;
+    if (retryPending || actionBusy || retryable.length === 0) return;
     setIsRetrying(true);
     setRetryError(null);
     try {
@@ -85,7 +88,7 @@ export function AutomationFailureChicklet({
           type="button"
           className="border-l border-red-500/40 px-1 hover:bg-red-500/15 disabled:cursor-wait"
           aria-label="Retry failed automated launch"
-          disabled={retryPending || retryable.length === 0}
+          disabled={retryPending || actionBusy || retryable.length === 0}
           onClick={(event) => void retry(event)}
         >
           {retryPending
@@ -102,6 +105,8 @@ export function AutomationFailureChicklet({
           refusal={chat}
           issueId={chatFailed.work_item_id}
           attemptId={chatFailed.attempt_id}
+          held={retryPending}
+          onBusyChange={setActionBusy}
         />
       ) : null}
     </span>

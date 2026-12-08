@@ -1,6 +1,7 @@
 import {
   chatRefusalFor,
   chatRefusalToastActions,
+  launchedOnChat,
   liveChatRunOn,
   toastLaunchRefusal,
 } from "../agents/launch-refusal";
@@ -37,7 +38,7 @@ async function runMovedItem(
     toastLaunchRefusal("Agent run could not be started", error, item.id, {
       retry: () => void runMovedItem(item, moduleId, host),
       runInTerminal: () => void runMovedItem(item, moduleId, "terminal"),
-    });
+    }, { host });
   }
 }
 
@@ -58,6 +59,7 @@ export function toastRunNowLaunchRefusal(
   const refusal = chatRefusalFor(code, {
     detail,
     liveChatRunId: code === "chat_host_unavailable" ? liveChatRunOn(item.id) : null,
+    chatRun: launchedOnChat(again.host),
   });
   if (!refusal) return false;
   if (!moved) {

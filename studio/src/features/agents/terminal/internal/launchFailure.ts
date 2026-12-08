@@ -33,6 +33,12 @@ const LAUNCH_FAILURE_REASONS: Record<string, string> = {
   chat_folder_not_a_checkout: "Chat runs need a git checkout for this ticket.",
   module_folder_unusable:
     "The module's folder is missing or cannot be used. Check its folder, then try again.",
+  // Raised by either host when its session does not start (a chat host's
+  // Unsupported or Pending among them), so it names neither (S6 review #7).
+  terminal_runtime_start_failed: "The agent's session did not start. Try again.",
+  chat_launch_rejected: "The chat host refused to start this run.",
+  chat_launch_failed: "The chat run could not be started.",
+  prompt_delivery_failed: "The agent's prompt could not be delivered.",
 };
 
 const ZERO_PROVIDER_GUIDANCE =

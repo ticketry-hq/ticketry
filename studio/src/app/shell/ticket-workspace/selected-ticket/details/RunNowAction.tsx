@@ -38,6 +38,7 @@ export function RunNowAction({
   return (
     <RunSplitButton
       name="Run now"
+      pendingLabel="Running now…"
       pending={pending}
       onRun={() => startRunNow(item, moduleId)}
       onChoose={(host) => startRunNow(item, moduleId, host)}

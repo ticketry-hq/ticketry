@@ -15,6 +15,7 @@ export {
   chatRefusalToastActions,
   END_PREVIOUS_CHAT_RUN,
   endPreviousChatRun,
+  launchedOnChat,
   PREVIOUS_CHAT_RUN_ENDED,
   toastLaunchRefusal,
   type ChatRefusalHandlers,

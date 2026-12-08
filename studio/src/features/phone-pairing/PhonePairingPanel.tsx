@@ -28,13 +28,14 @@ import { PhoneChecking, PhoneUnavailable } from "./PhoneUnavailable";
 export const NOT_STARTED_REREAD_MS = 5000;
 export const PAIRED_HIGHLIGHT_MS = 3000;
 const NOT_STARTED = "noChatHost.notStarted";
+const ATTACHED = "noChatHost.attached";
 
-function PhoneFrame({ children }: { children: ReactNode }) {
+function PhoneFrame({ lede, children }: { lede: string; children: ReactNode }) {
   return (
     <section aria-labelledby="phone-settings-heading" className="flex max-w-3xl flex-col gap-5">
       <div>
         <h2 id="phone-settings-heading" className={SETTINGS_SECTION_HEADING_CLASS}>{PHONE_COPY.heading}</h2>
-        <p className="mt-1 text-sm text-text-muted">{PHONE_COPY.lede}</p>
+        <p className="mt-1 text-sm text-text-muted">{lede}</p>
       </div>
       {children}
     </section>
@@ -44,8 +45,9 @@ function PhoneFrame({ children }: { children: ReactNode }) {
 /** Settings > Phone. See docs/feature-map/phone-pairing.md. */
 export function PhonePairingPanel() {
   const runtime = phoneRuntime();
+  const attached = useChatHostInstall()?.state === "attached";
   return (
-    <PhoneFrame>
+    <PhoneFrame lede={attached ? PHONE_COPY.ledeAttached : PHONE_COPY.lede}>
       {runtime ? <PhonePairingBody runtime={runtime} /> : (
         <p className="text-sm text-text-secondary">{PHONE_COPY.desktopOnly}</p>
       )}
@@ -147,6 +149,10 @@ function PhonePairingBody({ runtime }: { runtime: PhoneAccessRuntime }) {
     applyDevices(devices);
     setHighlightId(devices.find((device) => !before.has(device.sessionId))?.sessionId ?? null);
   }, [overview?.devices]);
+
+  // An attached launch pairs phones in T3 Code itself (Phase 6 D18): no route,
+  // pairing or device list, whatever the read answers (it answers `attached`).
+  if (install?.state === "attached") return <PhoneUnavailable code={ATTACHED} />;
 
   // notStarted reads as Checking until the second read says it again.
   const stillChecking = !shownError || (notStarted && notStartedReads < 2);

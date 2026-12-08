@@ -41,8 +41,8 @@ name were exercised.
 | S4 | done: run-server names come from one scheme (`ticketry-r<n>` built-in, `tk<tag>r<n>` attached) taken from the `HostAccess` variant; overhaul-942 (two tags on one server leave each other alone) and the D13 length test pass. Rule 17: only the pre-existing comment | e0782924 |
 | S5 | done: an attached launch reads the saved mode once, starts no installer or supervisor and polls the user's server (`AttachedHost`): Ready, Unreachable, `serverChanged` (D20, nothing signed in sent), `signInExpired`; launches, recovery, follow-ups and cleanup connect through it with the install's tagged names; overhaul-939 (tagged names, no `continueThreadsAfterServerUpdate`, across two starts) and D19 (no Rust source names a port in 3773–3783) pass. Rule 17: only the pre-existing comment | ad6a470f, c4591d58 |
 | S6 | done: `agent_chat_server_read`, `_connect`, `_set_mode`, `_disconnect` (desktop and the unavailable stubs, registered in every list); D17 blocking work (`blocking_work`), the in-memory switch-pending flag that refuses ticket launches and new Conversations only (overhaul-943, chat-host, launch and desktop tests), Connect's guard before the code is spent, Disconnect that removes only this install's run servers then deletes the record and clears the chat views' store; no answer carries the sentinel sign-in. Acceptance markers [overhaul-942] (Rust, S4's test) and [overhaul-943] (desktop) join the gate. Page types only (`chatServerPayload.ts`, `ChatServerRuntime`); the invoke client is S7's | f8da0ce5 |
-| S7 | done: Settings > Conversations **Chat server** choice, connect form, Disconnect confirm, host rows and refusals (`features/agent-chat/server-mode/`, invoke client `desktopChatServer.ts`); install state `attached` with `installBlocksChat` false and attached wording on the tab, composer, run-host menu, Default host and refusal toast; the attached protocol-mismatch notice in Rust; `ConfirmStrip` moved to `shared/ui`. Acceptance [overhaul-939], [overhaul-941], [overhaul-945] (vitest) and [overhaul-946] join the gate. Built by two Opus helpers on disjoint files (vitest only); typecheck, desktop tests and the gate run by me | (this commit) |
-| S8 | not started | |
+| S7 | done: Settings > Conversations **Chat server** choice, connect form, Disconnect confirm, host rows and refusals (`features/agent-chat/server-mode/`, invoke client `desktopChatServer.ts`); install state `attached` with `installBlocksChat` false and attached wording on the tab, composer, run-host menu, Default host and refusal toast; the attached protocol-mismatch notice in Rust; `ConfirmStrip` moved to `shared/ui`. Acceptance [overhaul-939], [overhaul-941], [overhaul-945] (vitest) and [overhaul-946] join the gate. Built by two Opus helpers on disjoint files (vitest only); typecheck, desktop tests and the gate run by me | 67364c90 |
+| S8 | done: in an attached launch the six phone commands answer `noChatHost.attached` before any host lookup (desktop test, red first, overhaul-944); Settings > Phone shows "Your phone pairs with T3 Code itself. In T3 Code, open Settings > Sharing & access." with no route, code, list or button, from the install state at once or from the refused read, and an attached lede. Acceptance [overhaul-944] (vitest) joins the gate | (this commit) |
 | S9 | not started | |
 
 ## Where the code or the spike differed from the plan
@@ -116,6 +116,10 @@ name were exercised.
   (`ChatHostInstallPanel`, `chatTabStates`, `ConversationComposerInstall`)
   now treat `attached` like `external`: no panel, no install block, no note.
   Full vitest after the fix shows only the six baseline failures.
+- S8: the plan names no lede for an attached launch; the default one speaks of
+  this Mac's chat host, so the panel uses "Ticketry's chats run on your own T3
+  Code, so the T3 app on your phone pairs with it there." `ConfirmStrip` had
+  already moved in S7.
 - S6: no revoke on Disconnect. The spike found the root sign-in cannot revoke
   itself (`403 current_session_revoke_not_allowed`) and chat-view session ids
   are never returned to Ticketry, so steps (2)'s revoke is skipped and the

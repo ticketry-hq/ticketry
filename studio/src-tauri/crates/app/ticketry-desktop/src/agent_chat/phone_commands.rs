@@ -5,7 +5,8 @@
 //! recorded. Reading and saving the route work in every host state; minting,
 //! checking a code and revoking a phone need a Ready host. Every failure
 //! crosses IPC as a code: `PhoneAccessError::code()`, `hostNotReady`,
-//! `routeIsT3Connect`, `pairingCancelled` or `noChatHost.<reason>`. No command
+//! `routeIsT3Connect`, `pairingCancelled` or `noChatHost.<reason>` (`attached`
+//! in an attached launch, before any host is looked up). No command
 //! takes or returns a credential or a pairing URL.
 
 use std::sync::Arc;
@@ -22,6 +23,7 @@ use super::phone_payloads::{
     device_views, ConnectGuide, PhoneAppView, PhoneOverview, PhonePairingCheck, PhonePairingView,
     PhoneRevokeView, TailscaleGuide,
 };
+use crate::desktop::attached_chat_host::is_attached_launch;
 use crate::desktop::chat_host_runtime::chat_host_absence;
 use crate::desktop::main_webview::require_main_webview;
 use crate::desktop::service_state::DesktopServiceState;
@@ -31,11 +33,16 @@ const HOST_NOT_READY: &str = "hostNotReady";
 /// The lifetime `auth pairing create --ttl 5m` gives a link.
 const LINK_LIFETIME: chrono::Duration = chrono::Duration::minutes(5);
 
-/// The supervisor, or `noChatHost.<reason>`.
+/// The supervisor, or `noChatHost.<reason>`. An attached launch answers
+/// `noChatHost.attached` first (plan D18): the phone pairs with the user's
+/// own T3 Code, so no command touches that server.
 fn supervisor<R: Runtime>(app: &AppHandle<R>) -> Result<Arc<ChatHostSupervisor>, String> {
     let state = app
         .try_state::<DesktopServiceState>()
         .ok_or_else(|| "noChatHost.notStarted".to_owned())?;
+    if is_attached_launch(&state) {
+        return Err("noChatHost.attached".to_owned());
+    }
     let running = state
         .chat_host
         .lock()

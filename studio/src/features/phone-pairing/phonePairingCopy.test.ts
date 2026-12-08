@@ -23,7 +23,7 @@ describe("phone pairing copy", () => {
     for (const why of ["empty", "scheme", "host", "loopback", "path"]) {
       expect(phoneFailureCopy(`invalidAddress.${why}`)).toBe(invalidAddressCopy(why));
     }
-    for (const reason of ["needsMacOS14", "configInvalid", "dataDirNotOwned", "stopping"]) {
+    for (const reason of ["needsMacOS14", "configInvalid", "dataDirNotOwned", "stopping", "attached"]) {
       expect(noChatHostCopy(reason)).toBeTruthy();
     }
     expect(noChatHostCopy("notConfigured")).toBeNull();

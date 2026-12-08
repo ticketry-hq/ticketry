@@ -4,7 +4,9 @@ import { ModalHost } from "../app/modal/ModalHost";
 import { useModalStore } from "../app/modal/modalStore";
 import { StudioFooter } from "../app/shell/StudioFooter";
 import { resetChatHostStatusForTests } from "../features/agent-chat/chatHostStatus";
+import { resetChatHostInstallForTests } from "../features/agent-chat/chatHostInstall";
 import { resetPhoneAccessStoreForTests } from "../features/phone-pairing/phoneAccessStore";
+import { fakeInstallRuntime, installStatus } from "./chatHostInstallFixture";
 import { PhoneAccessFailure } from "../runtime";
 import {
   hostStatus,
@@ -81,6 +83,7 @@ describe("overhaul acceptance — phone pairing", () => {
     uninstallPhoneRuntime();
     resetPhoneAccessStoreForTests();
     resetChatHostStatusForTests();
+    resetChatHostInstallForTests();
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
@@ -144,5 +147,20 @@ describe("overhaul acceptance — phone pairing", () => {
     expect(await within(dialog).findByText(/Could not revoke this phone/)).toBeTruthy();
     expect(within(dialog).getByText("iPad · iPadOS 18")).toBeTruthy();
     expect(within(dialog).getByRole("button", { name: "Retry" })).toBeTruthy();
+  });
+  it("[overhaul-944] in an attached launch the Phone panel says the phone pairs with T3 Code itself and calls no pairing or device command", async () => {
+    const install = fakeInstallRuntime(installStatus("attached"));
+    fake = installPhoneRuntime(async () => {
+      throw new PhoneAccessFailure("noChatHost.attached");
+    }, hostStatus("off"), install.runtime);
+    const dialog = await openPhoneSettings();
+
+    expect(await within(dialog).findByText("Your phone pairs with T3 Code itself. In T3 Code, open Settings > Sharing & access.")).toBeTruthy();
+    expect(within(dialog).queryByRole("radiogroup", { name: "How your phone reaches this Mac" })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: /pairing code/ })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: /^Revoke / })).toBeNull();
+    for (const command of [fake.phone.saveRoute, fake.phone.createPairing, fake.phone.checkPairing, fake.phone.withdrawPairing, fake.phone.revokeDevice]) {
+      expect(command).not.toHaveBeenCalled();
+    }
   });
 });

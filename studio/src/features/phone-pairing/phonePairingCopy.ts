@@ -8,6 +8,8 @@ import type { PhoneAddressCheck } from "../../runtime";
 export const PHONE_COPY = {
   heading: "Phone",
   lede: "Pair the T3 app on your phone with this Mac's chat host. Ticketry makes the code and lists the phones; you set up how the phone reaches this Mac.",
+  /** The lede in an attached launch (Phase 6 D18): T3 Code pairs the phone. */
+  ledeAttached: "Ticketry's chats run on your own T3 Code, so the T3 app on your phone pairs with it there.",
   desktopOnly: "Phone pairing needs the Ticketry desktop app.",
   chatNotBuilt: "Chat is not part of this build.",
   needsHost: "Pairing and paired phones appear when the chat host is running.",
@@ -150,6 +152,8 @@ const NO_CHAT_HOST: Record<string, string> = {
   configInvalid: "The chat host settings could not be read, so it did not start. Fix them and restart Ticketry; the log names the problem.",
   dataDirNotOwned: "Another Ticketry is using this data folder, so this one does not run the chat host. Pair phones from that one.",
   stopping: "Ticketry is quitting.",
+  // Phase 6 D18: in an attached launch the phone pairs with the user's own T3 Code.
+  attached: "Your phone pairs with T3 Code itself. In T3 Code, open Settings > Sharing & access.",
 };
 
 /**

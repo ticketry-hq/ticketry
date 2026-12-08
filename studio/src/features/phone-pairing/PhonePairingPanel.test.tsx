@@ -16,6 +16,8 @@ import { NOT_STARTED_REREAD_MS, PhonePairingPanel } from "./PhonePairingPanel";
 
 /** The managed chat host's Off sentence (Phase 5 D-51): no variable named. */
 const HOST_OFF = "Ticketry could not reach the chat host. Restart it, or restart Ticketry.";
+/** Settings > Phone in an attached launch (Phase 6 D18). */
+const ATTACHED_PHONE = "Your phone pairs with T3 Code itself. In T3 Code, open Settings > Sharing & access.";
 
 function refusing(code: string) {
   return async (): Promise<PhoneOverview> => {
@@ -66,6 +68,28 @@ describe("Settings > Phone panel", () => {
     expect(await screen.findByText(sentence)).toBeTruthy();
     expect(screen.queryByRole("radiogroup")).toBeNull();
     expect(screen.queryByRole("button", { name: /pairing code/ })).toBeNull();
+  });
+
+  it("in an attached launch says the phone pairs with T3 Code itself, with no route, Pair or list (Phase 6 D18)", async () => {
+    const fake = installPhoneRuntime(refusing("noChatHost.attached"), hostStatus("off"));
+    render(<PhonePairingPanel />);
+    expect(await screen.findByText(ATTACHED_PHONE)).toBeTruthy();
+    expect(screen.queryByRole("radiogroup")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
+    for (const command of [fake.phone.saveRoute, fake.phone.createPairing, fake.phone.checkPairing, fake.phone.withdrawPairing, fake.phone.revokeDevice]) {
+      expect(command).not.toHaveBeenCalled();
+    }
+  });
+
+  it("shows the attached sentence at once from the install state, before the read answers (Phase 6 D18)", async () => {
+    const install = fakeInstallRuntime(installStatus("attached"));
+    installPhoneRuntime(() => new Promise<PhoneOverview>(() => {}), hostStatus("off"), install.runtime);
+    render(<PhonePairingPanel />);
+    expect(await screen.findByText(ATTACHED_PHONE)).toBeTruthy();
+    expect(screen.queryByText("Checking the chat host…")).toBeNull();
+    // Nothing on the panel speaks of a chat host on this Mac, the lede included.
+    expect(screen.queryByText(/chat host/i)).toBeNull();
+    expect(screen.getByText(/pairs with it there\.$/)).toBeTruthy();
   });
 
   it("shows not installed with its Download action when the chat host is not set up (Phase 5)", async () => {

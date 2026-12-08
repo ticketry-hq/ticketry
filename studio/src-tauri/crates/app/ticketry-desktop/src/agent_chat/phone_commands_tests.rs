@@ -133,6 +133,37 @@ fn phone_commands_no_supervisor_answers_the_recorded_reason() {
     }
 }
 
+/// overhaul-944 (Rust, plan D18): in an attached launch every phone command
+/// answers `noChatHost.attached` before it looks for a host, so none lists,
+/// mints or revokes anything on the user's own T3 Code, even if a host were
+/// installed.
+#[test]
+fn overhaul_944_an_attached_launch_answers_attached_to_every_phone_command() {
+    use crate::desktop::attached_chat_host::LaunchMode;
+    let app = phone_app();
+    let _ = app
+        .main
+        .state::<DesktopServiceState>()
+        .chat_launch_mode
+        .set(LaunchMode::Attached);
+    for (command, arguments) in every_command() {
+        assert_eq!(
+            code(invoke(&app.main, command, arguments)),
+            "noChatHost.attached",
+            "{command}"
+        );
+    }
+    let host = NotReadyHost::attach(&app, 47335);
+    host.write_route(r#"{"kind":"address","origin":"https://h.example"}"#);
+    for (command, arguments) in every_command() {
+        assert_eq!(
+            code(invoke(&app.main, command, arguments)),
+            "noChatHost.attached",
+            "{command}"
+        );
+    }
+}
+
 #[test]
 fn phone_commands_refuses_writes_when_not_ready() {
     let app = phone_app();

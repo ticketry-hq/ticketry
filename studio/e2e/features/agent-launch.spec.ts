@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { expect, test, type Locator } from "@playwright/test";
 import { featureSuite } from "./featureSuite";
 import { chatHostCases } from "../chat-host-support";
+import { chatHostInstallCases } from "../chat-host-install-support";
 import { planningCommitmentAndReload } from "../agent-planning-success";
 import { planningFolderGateAndCancel, planningBlankPrompt, planningEmptyProviders } from "../agent-planning-gates";
 import { planningCreateRecovery, planningProviderReadRecovery } from "../agent-planning-recovery";
@@ -390,6 +391,9 @@ featureSuite("agent-launch", { isolation: "case" }, () => {
   });
   test("opens the composer on Chat for a no-prompt launch when the default host is Chat", { tag: "@case-agent-launch-chat-no-prompt" }, async ({ page, request }) => {
     await chatHostCases.agentLaunchChatNoPrompt(page, request, { moduleId: fixture.module.id, open: () => openModule(page, names.module) });
+  });
+  test("refuses a Chat launch with no chat host download offered in the browser", { tag: "@case-agent-launch-chat-install-absent" }, async ({ page }) => {
+    await chatHostInstallCases.agentLaunchChatInstallAbsent(page, { moduleId: fixture.module.id, open: () => openModule(page, names.module) });
   });
   test("dismisses an empty task prompt and keeps a blank conversation uncommitted", { tag: "@case-launch-empty-input" }, async ({ page }) => {
     await openModule(page, names.module);

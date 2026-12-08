@@ -9,7 +9,14 @@ import {
   resetChatHostStatusForTests,
   startChatHostStatus,
 } from "../../agent-chat/chatHostStatus";
-import { DEFAULT_HOST_SPINNER_DELAY_MS } from "./DefaultHostControl";
+import { resetChatHostInstallForTests } from "../../agent-chat/chatHostInstall";
+import {
+  fakeInstallRuntime,
+  installChatHostRuntime,
+  installStatus,
+  uninstallChatHostRuntime,
+} from "../../../test/chatHostInstallFixture";
+import { CHAT_NEEDS_INSTALL_NOTE, DEFAULT_HOST_SPINNER_DELAY_MS } from "./DefaultHostControl";
 import { InstantSettingsPanel } from "./InstantSettingsPanel";
 
 const gate = vi.hoisted(() => ({ chatOffered: true }));
@@ -230,3 +237,85 @@ describe("Settings > Conversations default host", () => {
       .toHaveAttribute("aria-checked", "true"));
   });
 });
+
+describe("Settings > Conversations, Chat host panel (Phase 5)", () => {
+  const hostFailed = (reason: string) => ({ state: "failed", reason, found: null, expected: null }) as const;
+
+  beforeEach(() => {
+    gate.chatOffered = true;
+    stored = { initial_prompt: "Keep changes local.", auto_close: false, default_host: "t3_thread" };
+    saves = [];
+    operations = [];
+    readAnswer = "answer";
+    saveAnswer = "answer";
+    installRuntime();
+    resetChatHostStatusForTests();
+    resetChatHostInstallForTests();
+  });
+
+  afterEach(() => {
+    resetChatHostStatusForTests();
+    resetChatHostInstallForTests();
+    uninstallChatHostRuntime();
+  });
+
+  async function renderWith(install: ReturnType<typeof fakeInstallRuntime> | null, host?: Parameters<typeof installChatHostRuntime>[1]) {
+    installChatHostRuntime(install, host);
+    startChatHostStatus();
+    renderPanel();
+    await screen.findByRole("textbox", { name: "Conversation starter prompt" });
+    await act(async () => {
+      for (let tick = 0; tick < 6; tick += 1) await Promise.resolve();
+    });
+  }
+
+  it("places the panel under Default host when the runtime installs a chat host", async () => {
+    await renderWith(fakeInstallRuntime(installStatus("notInstalled")));
+    const panel = screen.getByTestId("chat-host-install-panel");
+    expect(panel).toHaveTextContent("Chat runs in T3 Code 0.1.14, a one-time 150 MB download from GitHub.");
+    expect(hostGroup().compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("has no panel where the runtime installs nothing (browser)", async () => {
+    await renderWith(null);
+    expect(hostGroup()).toBeVisible();
+    expect(screen.queryByTestId("chat-host-install-panel")).toBeNull();
+  });
+
+  it("hides both Default host and the panel before macOS 14 (D-46)", async () => {
+    await renderWith(fakeInstallRuntime(installStatus("unsupported")));
+    expect(screen.queryByRole("radiogroup", { name: "New agents start in" })).toBeNull();
+    expect(screen.queryByTestId("chat-host-install-panel")).toBeNull();
+  });
+
+  it("points a Chat default to the download below while not installed", async () => {
+    await renderWith(fakeInstallRuntime(installStatus("notInstalled")));
+    await waitFor(() => expect(screen.getByRole("radio", { name: "Chat" })).toHaveAttribute("aria-checked", "true"));
+    const note = screen.getByText(CHAT_NEEDS_INSTALL_NOTE);
+    expect(hostGroup().getAttribute("aria-describedby")).toContain(note.id);
+  });
+
+  it("says macOS would not run the installed T3 program, naming no variable (D-51)", async () => {
+    await renderWith(fakeInstallRuntime(installStatus("installed")), hostFailed("spawnFailed"));
+    expect(screen.getByTestId("chat-host-line")).toHaveTextContent(
+      "Chat host could not start: macOS would not run the T3 program. Reinstall it from Settings > Conversations",
+    );
+    expect(screen.queryByText(/TICKETRY_T3_EXECUTABLE/)).toBeNull();
+  });
+
+  it("says an installed chat host changed after it was checked", async () => {
+    await renderWith(fakeInstallRuntime(installStatus("installed")), hostFailed("executableChanged"));
+    expect(screen.getByTestId("chat-host-line")).toHaveTextContent(
+      "The installed chat host changed after it was checked, so Ticketry will not run it. Reinstall it from Settings > Conversations.",
+    );
+  });
+
+  it("keeps today's text for an external T3 build", async () => {
+    await renderWith(fakeInstallRuntime(installStatus("external")), hostFailed("spawnFailed"));
+    expect(screen.getByTestId("chat-host-install-status")).toHaveTextContent("TICKETRY_T3_EXECUTABLE");
+    expect(screen.getByTestId("chat-host-line")).toHaveTextContent(
+      "Check that TICKETRY_T3_EXECUTABLE names the T3 build, then Retry.",
+    );
+  });
+});
+

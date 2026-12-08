@@ -7,6 +7,8 @@ import type {
   ChatHostStatus,
 } from "../../runtime";
 import { CHAT_HOST_CHECK_TIMEOUT_MS, resetChatHostStatusForTests } from "./chatHostStatus";
+import { fakeInstallRuntime, installStatus } from "../../test/chatHostInstallFixture";
+import { resetChatHostInstallForTests } from "./chatHostInstall";
 import { ChatTabBody } from "./ChatTabBody";
 import { resetChatEndpointForTests } from "./chatEndpoint";
 import { resetChatOverlayForTests } from "./useChatOverlayOcclusion";
@@ -45,6 +47,7 @@ const fake = vi.hoisted(() => {
     restartHost: vi.fn(async () => true),
     host: (status: ChatHostStatus) => hostListener?.(status),
     acknowledge: vi.fn(async (_runId: string) => {}),
+    install: undefined as unknown,
   };
 });
 
@@ -61,6 +64,7 @@ vi.mock("../../runtime", async (importOriginal) => ({
       views: fake.desktop ? fake.views : undefined,
       subscribeHostStatus: fake.subscribeHostStatus,
       restartHost: fake.restartHost,
+      install: fake.install,
     },
   }),
 }));
@@ -244,6 +248,8 @@ describe("ChatTabBody for a hosted chat", () => {
     resetChatOverlayForTests();
     resetChatEndpointForTests();
     resetChatHostStatusForTests();
+    resetChatHostInstallForTests();
+    fake.install = undefined;
     resetOutsideActivityAcknowledgementsForTests();
     vi.useRealTimers();
     vi.restoreAllMocks();
@@ -254,9 +260,16 @@ describe("ChatTabBody for a hosted chat", () => {
     await act(async () => {});
   }
 
-  it("never offers a host restart while checking, and says the status is unknown after the wait", async () => {
-    vi.useFakeTimers();
+  /** A T3 build named by TICKETRY_T3_EXECUTABLE: today's host copy (D-51). */
+  async function selectExternalHosted() {
+    fake.install = fakeInstallRuntime(installStatus("external")).runtime;
     await selectHosted();
+    await act(async () => {});
+  }
+
+  it("never offers a host restart while checking, and says an external host's status is unknown after the wait", async () => {
+    vi.useFakeTimers();
+    await selectExternalHosted();
     expect(screen.getByRole("status")).toHaveAttribute("data-state", "host-checking");
     expect(screen.queryByRole("button")).toBeNull();
     act(() => vi.advanceTimersByTime(CHAT_HOST_CHECK_TIMEOUT_MS));
@@ -267,9 +280,9 @@ describe("ChatTabBody for a hosted chat", () => {
     expect(screen.getByRole("status")).toHaveAttribute("data-state", "host-off");
   });
 
-  it("checks again without restarting the host, and opens the chat once the endpoint is served", async () => {
+  it("checks again without restarting an external host, and opens the chat once the endpoint is served", async () => {
     vi.useFakeTimers();
-    await selectHosted();
+    await selectExternalHosted();
     act(() => vi.advanceTimersByTime(CHAT_HOST_CHECK_TIMEOUT_MS));
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Check again" })));
     expect(fake.restartHost).not.toHaveBeenCalled();
@@ -325,12 +338,46 @@ describe("ChatTabBody for a hosted chat", () => {
     expect(fake.acknowledge).not.toHaveBeenCalled();
   });
 
-  it("names what to set when the host is off, with no Retry", async () => {
-    await selectHosted();
+  it("names what to set when an external host is off, with no Retry", async () => {
+    await selectExternalHosted();
     host("off");
     expect(screen.getByRole("status")).toHaveAttribute("data-state", "host-off");
     expect(screen.getByRole("status")).toHaveTextContent("TICKETRY_T3_EXECUTABLE");
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+  });
+
+  it("names no variable for the managed host, and offers Restart chat host once the status stays unknown", async () => {
+    vi.useFakeTimers();
+    fake.install = fakeInstallRuntime(installStatus("installed")).runtime;
+    await selectHosted();
+    await act(async () => {});
+    act(() => vi.advanceTimersByTime(CHAT_HOST_CHECK_TIMEOUT_MS));
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Ticketry could not reach the chat host. Restart it, or restart Ticketry.",
+    );
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Restart chat host" })));
+    expect(fake.restartHost).toHaveBeenCalledTimes(1);
+    host("off");
+    expect(screen.getByRole("status")).not.toHaveTextContent("TICKETRY_T3_EXECUTABLE");
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("shows the install state ahead of the host's, with its Download action", async () => {
+    const install = fakeInstallRuntime(installStatus("notInstalled"));
+    fake.install = install.runtime;
+    await selectHosted();
+    await act(async () => {});
+    host("off");
+    expect(screen.getByRole("status")).toHaveAttribute("data-state", "host-install");
+    expect(screen.getByRole("status")).toHaveTextContent("Chat host is not installed.");
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Download chat host (150 MB)" })));
+    expect(install.calls).toEqual(["install"]);
+    act(() => install.emit(installStatus("downloading")));
+    expect(screen.getByRole("status")).toHaveTextContent("Downloading chat host — 39%");
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "39");
+    expect(screen.queryByRole("button")).toBeNull();
+    act(() => install.emit(installStatus("installed")));
+    expect(screen.getByRole("status")).toHaveAttribute("data-state", "host-off");
   });
 
   it("offers Retry for a stopped host, which asks the host to come up again", async () => {

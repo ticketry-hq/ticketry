@@ -1,5 +1,7 @@
 import { useId } from "react";
 import type { RunHost } from "../../agents/terminal";
+import { ChatHostInstallNote, installBlocksChat } from "../../agent-chat";
+import type { ChatHostInstallStatus } from "../../../runtime/chatHostInstallPayload";
 import { SegmentedControl, type SegmentedOption } from "../../../shared/ui/SegmentedControl";
 import type { ComposerHostChoice } from "./conversationComposerStore";
 
@@ -12,13 +14,16 @@ function hostName(host: RunHost): string {
 /**
  * Default (naming the saved host), Terminal or Chat. Chat stays selectable
  * whatever the chat host is doing; when Chat would be used and the host is
- * not running, a visible note says so and describes the group.
+ * not running, a visible note says so and describes the group. While the
+ * chat host is not installed and usable, the note is the install's own: its
+ * sentence and main button, its progress, or Retry and Open Settings (D-44).
  */
 export function ComposerHostSelect({
   choice,
   onChange,
   defaultHost,
   chatUnavailable,
+  install = null,
   busy,
 }: {
   choice: ComposerHostChoice;
@@ -26,6 +31,8 @@ export function ComposerHostSelect({
   /** `undefined` while the saved setting loads. */
   defaultHost: RunHost | undefined;
   chatUnavailable: boolean;
+  /** The chat host's install status; null where none is known (browser). */
+  install?: ChatHostInstallStatus | null;
   /** A chat start is in flight: the choice is held, focus stays put. */
   busy: boolean;
 }) {
@@ -51,7 +58,9 @@ export function ComposerHostSelect({
         busy={busy}
         describedBy={showNote ? noteId : undefined}
       />
-      {showNote ? (
+      {showNote && installBlocksChat(install) ? (
+        <ChatHostInstallNote id={noteId} status={install} />
+      ) : showNote ? (
         <span id={noteId} className="min-w-0 text-xs text-lifecycle-attention">
           {CHAT_HOST_NOT_RUNNING_NOTE}
         </span>

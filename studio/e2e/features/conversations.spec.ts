@@ -5,6 +5,7 @@ import { featureSuite } from "./featureSuite";
 import { graphql } from "../support";
 import { LoadInstantLaunchSettingDocument, UpdateInstantLaunchDefaultHostDocument } from "../../src/features/settings/generated/instantLaunch.documents";
 import { hostedRow, mockChatHost, mockInstantRunTickets } from "../chat-host-support";
+import { chatHostInstallCases } from "../chat-host-install-support";
 import { completedConversations, conversationRows, createConversationModule, fixtureConversation, observeConversationLaunch, releaseConversation, removeConversationModule } from "../conversation-support";
 
 featureSuite("conversations", { isolation: "case" }, () => {
@@ -225,6 +226,16 @@ featureSuite("conversations", { isolation: "case" }, () => {
     } finally {
       await graphql(request, UpdateInstantLaunchDefaultHostDocument, { ...restore, defaultHost: "terminal" });
     }
+  });
+
+  test("keeps the composer's Chat note to the host and offers no chat host download in the browser", { tag: "@case-conversation-composer-install-absent" }, async ({ page }) => {
+    await chatHostInstallCases.conversationComposerInstallAbsent(page, {
+      moduleId: context.module.id,
+      open: async () => {
+        await page.goto("/");
+        await page.getByRole("tab", { name: context.module.name, exact: true }).click();
+      },
+    });
   });
 
   test("recovers a failed conversation launch without inventing a successful run", { tag: "@case-conversation-launch-recovery" }, async ({ page, request }) => {

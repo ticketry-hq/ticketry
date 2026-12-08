@@ -3,6 +3,7 @@ import { executeDeclaredMutation } from "../../../shared/apollo/declaredMutation
 import { DescriptorEditor } from "../../../shared/editorLifecycle";
 import { SETTINGS_SECTION_HEADING_CLASS } from "../../../shared/ui/SettingsPrimitives";
 import { DEFAULT_INSTANT_LAUNCH_SETTINGS } from "../instantLaunchSettings";
+import { ChatHostInstallPanel, useChatOffered } from "../../agent-chat";
 import { DefaultHostControl } from "./DefaultHostControl";
 import { enqueueInstantLaunchSave } from "./instantLaunchSaveQueue";
 import { useInstantLaunchSettingQuery } from "./instantLaunchSettingQuery";
@@ -20,6 +21,8 @@ export function InstantSettingsPanel({
   showHeading?: boolean;
 }) {
   const setting = useInstantLaunchSettingQuery();
+  // The Chat host panel sits under Default host, and like it only where Chat is offered.
+  const chatOffered = useChatOffered();
   // A failed read leaves an empty, saveable prompt, as before the Apollo read.
   const saved = setting.error ? DEFAULT_INSTANT_LAUNCH_SETTINGS : setting.data;
   const authoritative = useMemo<StarterPromptDraft | undefined>(
@@ -63,6 +66,7 @@ export function InstantSettingsPanel({
         loadError={setting.error}
         onRetryLoad={setting.retry}
       />
+      {chatOffered ? <ChatHostInstallPanel /> : null}
     </div>
   );
 }

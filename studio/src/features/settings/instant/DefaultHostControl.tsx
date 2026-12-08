@@ -6,7 +6,7 @@ import {
   SettingsStatusLine,
   settingsButtonClass,
 } from "../../../shared/ui/SettingsPrimitives";
-import { chatAvailable, useChatHostStatus } from "../../agent-chat";
+import { useChatHostInstall, useChatHostStatus, useChatOffered } from "../../agent-chat";
 import type { DefaultHost, InstantLaunchSettings } from "../instantLaunchSettings";
 import { cachedInstantLaunchSettings } from "./instantLaunchSettingQuery";
 import { enqueueInstantLaunchSave } from "./instantLaunchSaveQueue";
@@ -22,6 +22,12 @@ export const DEFAULT_HOST_SPINNER_DELAY_MS = 300;
 
 const CHAT_UNAVAILABLE_NOTE =
   "Chat host is not running. When a chat cannot start, you can start it in a terminal instead.";
+
+/** Chat chosen while the chat host needs a download; the panel is directly below. */
+export const CHAT_NEEDS_INSTALL_NOTE = "Chat needs the chat host. Download it below.";
+
+/** Install states the person resolves with a click in the Chat host panel. */
+const INSTALL_NEEDED = new Set(["notInstalled", "updateNeeded", "failed", "damaged"]);
 
 type SaveState =
   | { readonly kind: "idle" }
@@ -49,8 +55,8 @@ async function saveDefaultHost(host: DefaultHost): Promise<InstantLaunchSettings
 
 /**
  * Settings > Conversations "New agents start in": where a Conversation the
- * composer does not place, and a ticket run nobody chose a host for, runs. Each change saves at once. Builds without chat
- * show nothing.
+ * composer does not place, and a ticket run nobody chose a host for, runs. Each change saves at once. Builds without chat,
+ * and Macs that cannot run it (D-46), show nothing.
  */
 export function DefaultHostControl({
   saved,
@@ -63,7 +69,7 @@ export function DefaultHostControl({
   loadError: unknown;
   onRetryLoad: () => void;
 }) {
-  if (!chatAvailable()) return null;
+  if (!useChatOffered()) return null;
   return (
     <DefaultHostChoice
       saved={saved}
@@ -89,6 +95,7 @@ function DefaultHostChoice({
   const noteId = useId();
   const errorId = useId();
   const hostStatus = useChatHostStatus().state;
+  const installState = useChatHostInstall()?.state ?? null;
   const [save, setSave] = useState<SaveState>(IDLE);
   const [spinner, setSpinner] = useState(false);
   const saving = save.kind === "saving";
@@ -147,7 +154,8 @@ function DefaultHostChoice({
   }
 
   const shown: DefaultHost = save.kind === "saving" ? save.host : saved ?? "terminal";
-  const chatUnavailable = hostStatus !== "ready" && hostStatus !== "unknown";
+  const needsInstall = shown === "t3_thread" && installState !== null && INSTALL_NEEDED.has(installState);
+  const chatUnavailable = needsInstall || (hostStatus !== "ready" && hostStatus !== "unknown");
   const describedBy = [
     chatUnavailable ? noteId : null,
     save.kind === "failed" ? errorId : null,
@@ -185,7 +193,9 @@ function DefaultHostChoice({
         ) : null}
       </div>
       {chatUnavailable ? (
-        <p id={noteId} className="mt-2 text-sm text-text-muted">{CHAT_UNAVAILABLE_NOTE}</p>
+        <p id={noteId} className="mt-2 text-sm text-text-muted">
+          {needsInstall ? CHAT_NEEDS_INSTALL_NOTE : CHAT_UNAVAILABLE_NOTE}
+        </p>
       ) : null}
       {save.kind === "failed" ? (
         <SettingsStatusLine id={errorId} tone="danger" className="mt-2 flex items-center gap-3">

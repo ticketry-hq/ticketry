@@ -19,7 +19,7 @@ import {
   type RunHost,
   type TerminalProvider,
 } from "../../agents/terminal";
-import { chatAvailable } from "../../agent-chat";
+import { chatAvailable, readChatOffered } from "../../agent-chat";
 import { chatMayHaveStartedMessage } from "../../conversations/composer/composerLaunchNotices";
 import { openConversationComposer } from "../../conversations/composer/conversationComposerStore";
 import { readDefaultHost } from "../../settings";
@@ -181,14 +181,15 @@ function startTerminalConversation(options: InstantConversationOptions): void {
  * global default and the user types in its terminal; the inline composer
  * passes its chosen provider and first message. A chat needs a first message,
  * so an entry with no prompt whose saved default host is Chat opens the
- * composer preset to Chat instead of launching.
+ * composer preset to Chat instead of launching. Where Chat is not offered
+ * (macOS before 14, D-46) a saved Chat default starts a terminal.
  */
 export function startInstantChangeFlow(
   options: InstantConversationOptions = {},
 ): void {
   if (!options.prompt && !options.host && chatAvailable()) {
-    void readDefaultHost().then((defaultHost) => {
-      if (resolveRunHost(null, defaultHost, true) === "t3_thread") {
+    void Promise.all([readDefaultHost(), readChatOffered()]).then(([defaultHost, offered]) => {
+      if (resolveRunHost(null, defaultHost, offered) === "t3_thread") {
         openConversationComposer({ host: "t3_thread" });
         return;
       }

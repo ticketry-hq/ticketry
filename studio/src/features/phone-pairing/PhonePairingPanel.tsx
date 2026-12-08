@@ -5,6 +5,7 @@ import {
   chatTabStateView,
   hostedChatTabState,
   useChatHostCheckTimedOut,
+  useChatHostInstall,
   useChatHostStatus,
 } from "../agent-chat";
 import { PairedPhoneList } from "./PairedPhoneList";
@@ -56,6 +57,7 @@ function PhonePairingBody({ runtime }: { runtime: PhoneAccessRuntime }) {
   const { overview, loading, loadError, saving, saveError, routeRevision, connectRevision } = usePhoneAccess();
   const liveHost = useChatHostStatus();
   const checkTimedOut = useChatHostCheckTimedOut();
+  const install = useChatHostInstall();
   const [draftEdited, setDraftEdited] = useState(false);
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const [notStartedReads, setNotStartedReads] = useState(0);
@@ -126,14 +128,14 @@ function PhonePairingBody({ runtime }: { runtime: PhoneAccessRuntime }) {
   const stillChecking = !loadError || (notStarted && notStartedReads < 2);
   if (!overview) return stillChecking ? <PhoneChecking /> : <PhoneUnavailable code={loadError} />;
 
-  const hosted = hostedChatTabState(host, "live", { checkTimedOut });
+  const hosted = hostedChatTabState(host, "live", { checkTimedOut, install });
   return (
     <>
       {loadError && !notStarted ? <PhoneUnavailable code={loadError} /> : null}
       {hostReady ? null : (
         <PhoneHostBlock
           ref={hostBlock}
-          view={chatTabStateView(hosted.state, hosted.reason)}
+          view={chatTabStateView(hosted.state, hosted.reason, { install })}
           checking={hosted.state === "host-checking"}
         />
       )}

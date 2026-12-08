@@ -8,10 +8,13 @@ import {
   uninstallPhoneRuntime,
 } from "../../test/phoneAccessFixture";
 import { resetChatHostStatusForTests } from "../agent-chat/chatHostStatus";
+import { resetChatHostInstallForTests } from "../agent-chat/chatHostInstall";
+import { fakeInstallRuntime, installStatus } from "../../test/chatHostInstallFixture";
 import { resetPhoneAccessStoreForTests } from "./phoneAccessStore";
 import { NOT_STARTED_REREAD_MS, PhonePairingPanel } from "./PhonePairingPanel";
 
-const HOST_OFF = "Chat host is not running. Set TICKETRY_T3_EXECUTABLE to a T3 build and restart Ticketry.";
+/** The managed chat host's Off sentence (Phase 5 D-51): no variable named. */
+const HOST_OFF = "Ticketry could not reach the chat host. Restart it, or restart Ticketry.";
 
 function refusing(code: string) {
   return async (): Promise<PhoneOverview> => {
@@ -31,6 +34,7 @@ describe("Settings > Phone panel", () => {
     uninstallPhoneRuntime();
     resetPhoneAccessStoreForTests();
     resetChatHostStatusForTests();
+    resetChatHostInstallForTests();
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
@@ -61,6 +65,18 @@ describe("Settings > Phone panel", () => {
     expect(await screen.findByText(sentence)).toBeTruthy();
     expect(screen.queryByRole("radiogroup")).toBeNull();
     expect(screen.queryByRole("button", { name: /pairing code/ })).toBeNull();
+  });
+
+  it("shows not installed with its Download action when the chat host is not set up (Phase 5)", async () => {
+    const install = fakeInstallRuntime(installStatus("notInstalled"));
+    installPhoneRuntime(refusing("noChatHost.notConfigured"), hostStatus("off"), install.runtime);
+    render(<PhonePairingPanel />);
+    expect(await screen.findByText(/^Chat host is not installed\./)).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Download chat host (150 MB)" }));
+    });
+    expect(install.calls).toEqual(["install"]);
+    expect(screen.queryByText(/TICKETRY_T3_EXECUTABLE/)).toBeNull();
   });
 
   it("reads Checking for notStarted, reads once more after 5 s, then shows not set up", async () => {

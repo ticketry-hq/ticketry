@@ -3,6 +3,7 @@ import { featureSuite } from "./featureSuite";
 import { ensureWorkflowFixture } from "../workflow-fixture";
 import { createWorkItem, getModules, getWorkItem, getWorkspace } from "../support";
 import { mockChatHost } from "../chat-host-support";
+import { chatHostInstallCases } from "../chat-host-install-support";
 
 featureSuite("startup-and-service-health", () => {
   test("starts without a chat host and reports it only where chats are chosen", { tag: "@case-startup-chat-host-failed-ready" }, async ({ page }) => {
@@ -28,6 +29,16 @@ featureSuite("startup-and-service-health", () => {
     await page.reload();
     await expect(page.getByTestId("module-workspace-region")).toBeVisible();
     await expect(page.getByText(/chat host/i)).toHaveCount(0);
+  });
+
+  test("never checks for or offers the chat host install at startup in the browser", { tag: "@case-startup-chat-host-install-absent" }, async ({ page }) => {
+    await chatHostInstallCases.startupChatHostInstallAbsent(page, {
+      moduleId: "",
+      open: async () => {
+        await page.goto("/");
+        await page.getByRole("tab", { name: "Onboarding Tour Module", exact: true }).click();
+      },
+    });
   });
 
   test("recovers bootstrap after the local Rust adapter is initially unavailable", { tag: "@case-startup-bootstrap-retry" }, async ({ page }) => {

@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { studioRuntime } from "../../runtime";
+import type { ChatHostInstallStatus } from "../../runtime/chatHostInstallPayload";
 import { useChatEndpoint, threadForRun, threadUrl } from "./chatEndpoint";
+import { ChatHostDownloadProgress } from "./ChatHostDownloadProgress";
+import { ChatHostInstallAction } from "./ChatHostInstallAction";
+import { useChatHostInstall } from "./chatHostInstall";
 import {
   checkChatHostAgain,
   retryChatHost,
@@ -41,14 +45,16 @@ function ChatStatePanel({
   state,
   reason,
   stateKey,
+  install = null,
   onAction,
 }: {
   state: ChatTabState;
   reason: string | null;
   stateKey: string;
+  install?: ChatHostInstallStatus | null;
   onAction: (kind: ChatTabAction) => void;
 }) {
-  const view = chatTabStateView(state, reason);
+  const view = chatTabStateView(state, reason, { install });
   const delayedText = useDelayedText(stateKey, view.delayed);
   const text = view.message ?? delayedText;
   return (
@@ -73,7 +79,12 @@ function ChatStatePanel({
           >
             {text ?? view.announcement ?? ""}
           </p>
-          {view.action ? (
+          {view.progress ? (
+            <ChatHostDownloadProgress progress={view.progress} label="Chat host install progress" />
+          ) : null}
+          {view.action?.kind === "install" && view.action.command ? (
+            <ChatHostInstallAction command={view.action.command} label={view.action.label} />
+          ) : view.action ? (
             <button
               type="button"
               onClick={() => onAction(view.action!.kind)}
@@ -112,7 +123,8 @@ function BrowserChatLink({ href }: { href: string }) {
  * recovery buttons. In browser development a development chat links to its
  * thread; a hosted chat needs the desktop app.
  *
- * A hosted chat shows the chat host's state first. An ended hosted chat stays
+ * A hosted chat shows the chat host's install state first, unless it is
+ * installed or external, then the chat host's state. An ended hosted chat stays
  * live and readable here; its tab and row carry the end. Opening a hosted chat
  * clears its outside-activity mark; a keyboard preview neither clears it nor
  * takes the keyboard.
@@ -139,6 +151,7 @@ export function ChatTabBody({
   const endpoint = useChatEndpoint();
   const host = useChatHostStatus();
   const checkTimedOut = useChatHostCheckTimedOut();
+  const install = useChatHostInstall();
   const pageVisible = usePageVisible();
   const threadId = threadForRun(endpoint, runId);
   const { reopen } = useChatViewPlacement({
@@ -152,13 +165,15 @@ export function ChatTabBody({
   const overlayOpen = useChatOverlayOcclusion({ hostRef, selected, views });
   const status = useChatViewState(runId);
   const viewState = effectiveChatTabState(status.state, overlayOpen);
-  const hostedState = hosted ? hostedChatTabState(host, viewState, { checkTimedOut }) : null;
+  const hostedState = hosted
+    ? hostedChatTabState(host, viewState, { checkTimedOut, install })
+    : null;
   const state = hostedState?.state ?? viewState;
   const reason = hostedState?.reason ?? status.reason;
   const onAction = (kind: ChatTabAction) => {
     if (kind === "retry-host") void retryChatHost();
     else if (kind === "check-host") void checkChatHostAgain();
-    else reopen();
+    else if (kind !== "install") reopen();
   };
   return (
     <div
@@ -183,6 +198,7 @@ export function ChatTabBody({
           state={state}
           reason={reason}
           stateKey={`${status.selection}:${state}`}
+          install={hosted ? install : null}
           onAction={onAction}
         />
       )}

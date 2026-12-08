@@ -1,6 +1,12 @@
 import { forwardRef, useEffect, useState } from "react";
 import { settingsButtonClass } from "../../shared/ui/SettingsPrimitives";
-import { checkChatHostAgain, retryChatHost, type ChatTabStateView } from "../agent-chat";
+import {
+  ChatHostDownloadProgress,
+  ChatHostInstallAction,
+  checkChatHostAgain,
+  retryChatHost,
+  type ChatTabStateView,
+} from "../agent-chat";
 import { PhoneBusyText, PhoneStatusText } from "./PhoneStatusMarks";
 
 /**
@@ -19,7 +25,9 @@ export const PhoneHostBlock = forwardRef<HTMLDivElement, { view: ChatTabStateVie
     }, [delay]);
 
     const action = view.action;
-    const button = action && action.kind !== "back-to-chat" ? (
+    const button = action?.kind === "install" && action.command ? (
+      <ChatHostInstallAction command={action.command} label={action.label} />
+    ) : action && action.kind !== "back-to-chat" ? (
       <button
         type="button"
         data-host-action=""
@@ -41,6 +49,9 @@ export const PhoneHostBlock = forwardRef<HTMLDivElement, { view: ChatTabStateVie
           </PhoneStatusText>
         ) : view.announcement ? (
           <span role="status" className="sr-only">{view.announcement}</span>
+        ) : null}
+        {view.progress ? (
+          <ChatHostDownloadProgress progress={view.progress} label="Chat host install progress" className="mt-2" />
         ) : null}
       </div>
     );

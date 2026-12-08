@@ -78,6 +78,7 @@ export interface FakePhoneHost {
 export function installPhoneRuntime(
   overview: PhoneOverview | (() => Promise<PhoneOverview>) = phoneOverview(),
   initial: ChatHostStatus = hostStatus("ready"),
+  install?: AgentChatRuntime["install"],
 ): FakePhoneHost {
   const hostListeners = new Set<(status: ChatHostStatus) => void>();
   const connectListeners = new Set<(event: PhoneConnectStatusEvent) => void>();
@@ -117,6 +118,7 @@ export function installPhoneRuntime(
     },
     restartHost: host.restartHost,
     phone,
+    ...(install ? { install } : {}),
   };
   previous ??= studioRuntime();
   initializeStudioRuntime({ ...previous, agentChat });

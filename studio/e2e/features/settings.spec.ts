@@ -20,6 +20,7 @@ import {
 import { failGraphqlOperation, holdGraphqlOperation } from "../graphql-failure-injection";
 import { openSettings, readPersistedModelSettings } from "../settings-support";
 import { chatHostCases } from "../chat-host-support";
+import { chatHostInstallCases } from "../chat-host-install-support";
 
 const CHANGED_PROVIDER = "claude";
 const CHANGED_MODEL = "opus";
@@ -786,5 +787,9 @@ featureSuite("settings", { isolation: "case" }, () => {
 
   test("offers Retry for an unread Default host and keeps the old host when a save fails", { tag: "@case-settings-default-host-error" }, async ({ page, request }) => {
     await chatHostCases.settingsDefaultHostError(page, request, { moduleId: "", open: () => openModule(page, names.module) });
+  });
+
+  test("has no Chat host panel in the browser and keeps the Default host note", { tag: "@case-settings-chat-host-install-absent" }, async ({ page }) => {
+    await chatHostInstallCases.settingsChatHostInstallAbsent(page, { moduleId: "", open: () => openModule(page, names.module) });
   });
 });

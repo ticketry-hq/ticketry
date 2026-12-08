@@ -26,6 +26,17 @@ export {
   hostedChatTabState,
   type ChatTabStateView,
 } from "./chatTabStates";
+export {
+  installBlocksChat,
+  readChatOffered,
+  startChatHostInstall,
+  useChatHostInstall,
+  useChatOffered,
+} from "./chatHostInstall";
+export { ChatHostInstallPanel } from "./ChatHostInstallPanel";
+export { ChatHostInstallAction } from "./ChatHostInstallAction";
+export { ChatHostInstallNote } from "./ChatHostInstallNote";
+export { ChatHostDownloadProgress } from "./ChatHostDownloadProgress";
 export { usePageVisible } from "./usePageVisible";
 export { closeChatTab } from "./closeChatTab";
 export { EndChatControl } from "./EndChatControl";

@@ -23,13 +23,19 @@ function markedFiles(): string[] {
 }
 
 // Keep the integrated allocation contiguous: missing or unexpected cases fail.
-// Phone pairing (Phase 4) holds 936 to 938; 926 to 935 stay allocated to
-// Phases 3 and 5 until they land, so the matrix has a gap there.
+// The chat host install (Phase 5) holds 931 to 935 and phone pairing (Phase 4)
+// 936 to 938; 926 to 930 stay allocated to Phase 3 until it lands, so the
+// matrix has a gap there.
 const acceptanceIds = [
   ...Array.from({ length: 925 }, (_, index) =>
 
 
     String(index + 1).padStart(2, "0")),
+  "931",
+  "932",
+  "933",
+  "934",
+  "935",
   "936",
   "937",
   "938",

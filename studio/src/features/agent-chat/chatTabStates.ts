@@ -1,5 +1,9 @@
 import type { AgentChatViewState, ChatHostStatus } from "../../runtime";
+import type { ChatHostInstallStatus } from "../../runtime/chatHostInstallPayload";
 import { chatHostFailureCopy } from "./chatHostFailure";
+import { installBlocksChat, type ChatHostInstallCommand } from "./chatHostInstall";
+import type { InstallProgressView } from "./chatHostInstallCopy";
+import { chatTabInstallView } from "./chatTabInstallView";
 
 /**
  * Every state a chat tab body can show. The view reports the first nine; the
@@ -7,7 +11,9 @@ import { chatHostFailureCopy } from "./chatHostFailure";
  * selected), `browser-development` (no second web view) and `select-failed`
  * (the select command itself was refused). A hosted chat also shows the chat
  * host's own state ahead of the view's: `host-*`, `version-mismatch` and
- * `browser-hosted` (hosted chats need the desktop app).
+ * `browser-hosted` (hosted chats need the desktop app). Ahead of those,
+ * `host-install` shows the install status whenever it is not installed or
+ * external (D-43).
  */
 export type ChatTabState =
   | AgentChatViewState
@@ -20,13 +26,20 @@ export type ChatTabState =
   | "host-starting"
   | "host-failed"
   | "version-mismatch"
-  | "browser-hosted";
+  | "browser-hosted"
+  | "host-install";
 
 /**
  * `retry` reopens the view; `retry-host` asks the chat host to come up again;
- * `check-host` only reads the host's endpoint again and never restarts it.
+ * `check-host` only reads the host's endpoint again and never restarts it;
+ * `install` runs the install command the action names.
  */
-export type ChatTabAction = "retry" | "retry-host" | "check-host" | "back-to-chat";
+export type ChatTabAction = "retry" | "retry-host" | "check-host" | "back-to-chat" | "install";
+
+/** The install status a view is drawn for, when the caller knows it. */
+export interface ChatTabInstallInput {
+  readonly install?: ChatHostInstallStatus | null;
+}
 
 export interface ChatTabStateView {
   /** Draw the chat-shaped skeleton (the live page is never drawn by Ticketry). */
@@ -38,15 +51,26 @@ export interface ChatTabStateView {
   /** Read by screen readers when no visible message is shown yet. */
   readonly announcement: string | null;
   /** Error states carry an icon as well as text, never colour alone. */
-  readonly icon: "error" | "ended" | null;
-  readonly action: { readonly kind: ChatTabAction; readonly label: string } | null;
+  readonly icon: "error" | "ended" | "warning" | null;
+  readonly action: {
+    readonly kind: ChatTabAction;
+    readonly label: string;
+    /** For `install`: the command the button runs. */
+    readonly command?: ChatHostInstallCommand;
+  } | null;
+  /** The install's progress bar, for `host-install` while it works. */
+  readonly progress?: InstallProgressView | null;
 }
 
 const RETRY = { kind: "retry", label: "Retry" } as const;
 const RETRY_HOST = { kind: "retry-host", label: "Retry" } as const;
 
-/** States whose text carries a detail (a refusal reason, or found and expected versions). */
-type DetailedState = "select-failed" | "host-failed" | "version-mismatch";
+/**
+ * States whose text carries a detail (a refusal reason, found and expected
+ * versions, the install status) or depends on the chat host's source.
+ */
+type DetailedState =
+  | "select-failed" | "host-failed" | "version-mismatch" | "host-install" | "host-off" | "host-unknown";
 
 const VIEWS: Record<Exclude<ChatTabState, DetailedState>, ChatTabStateView> = {
   loading: {
@@ -96,23 +120,12 @@ const VIEWS: Record<Exclude<ChatTabState, DetailedState>, ChatTabStateView> = {
     skeleton: false, message: "Chat opens in the browser", delayed: null,
     announcement: null, icon: null, action: null,
   },
-  "host-off": {
-    skeleton: false,
-    message: "Chat host is not running. Set TICKETRY_T3_EXECUTABLE to a T3 build and restart Ticketry.",
-    delayed: null, announcement: null, icon: "error", action: null,
-  },
   // No action while checking: a host restart here would stop a sidecar this
   // page simply has not heard from (an Unreachable host may still be running
   // an agent turn) or replace a mismatched server.
   "host-checking": {
     skeleton: false, message: "Checking the chat host…", delayed: null,
     announcement: null, icon: null, action: null,
-  },
-  "host-unknown": {
-    skeleton: false,
-    message: "Chat host status unknown: Ticketry has had no word from the chat host. Check again. If the chat host is not set up, set TICKETRY_T3_EXECUTABLE to a T3 build and restart Ticketry.",
-    delayed: null, announcement: null, icon: null,
-    action: { kind: "check-host", label: "Check again" },
   },
   "host-starting": {
     skeleton: true, message: null,
@@ -125,19 +138,76 @@ const VIEWS: Record<Exclude<ChatTabState, DetailedState>, ChatTabStateView> = {
   },
 };
 
+const HOST_UNREACHED = "Ticketry could not reach the chat host. Restart it, or restart Ticketry.";
+
+/**
+ * Off and host-unknown for the chat host Ticketry installs (D-51): no
+ * variable named. Only unknown offers Restart chat host; Off is what a
+ * refused restart publishes, so a button there would only loop.
+ */
+const MANAGED_HOST_VIEWS = {
+  "host-off": {
+    skeleton: false, message: HOST_UNREACHED, delayed: null,
+    announcement: null, icon: "error", action: null,
+  },
+  "host-unknown": {
+    skeleton: false, message: HOST_UNREACHED, delayed: null,
+    announcement: null, icon: "error",
+    action: { kind: "retry-host", label: "Restart chat host" },
+  },
+} as const satisfies Record<"host-off" | "host-unknown", ChatTabStateView>;
+
+/** Today's Off and host-unknown text, kept for an external T3 build only. */
+const EXTERNAL_HOST_VIEWS = {
+  "host-off": {
+    skeleton: false,
+    message: "Chat host is not running. Set TICKETRY_T3_EXECUTABLE to a T3 build and restart Ticketry.",
+    delayed: null, announcement: null, icon: "error", action: null,
+  },
+  "host-unknown": {
+    skeleton: false,
+    message: "Chat host status unknown: Ticketry has had no word from the chat host. Check again. If the chat host is not set up, set TICKETRY_T3_EXECUTABLE to a T3 build and restart Ticketry.",
+    delayed: null, announcement: null, icon: null,
+    action: { kind: "check-host", label: "Check again" },
+  },
+} as const satisfies Record<"host-off" | "host-unknown", ChatTabStateView>;
+
+function installView(install: ChatHostInstallStatus | null | undefined): ChatTabStateView {
+  if (!install) return VIEWS["host-checking"];
+  const view = chatTabInstallView(install);
+  return {
+    skeleton: false, message: view.message, delayed: null, announcement: null,
+    icon: view.icon, progress: view.progress,
+    action: view.command ? { kind: "install", ...view.command } : null,
+  };
+}
+
 export const CHAT_TAB_STATES = [
   ...(Object.keys(VIEWS) as Exclude<ChatTabState, DetailedState>[]),
   "select-failed",
   "host-failed",
   "version-mismatch",
+  "host-install",
+  "host-off",
+  "host-unknown",
 ] as const satisfies readonly ChatTabState[];
 
-/** The state table as data: what the tab body draws for a state. */
+/**
+ * The state table as data: what the tab body draws for a state. `install`
+ * draws `host-install`, and an external source keeps the host copy that
+ * names TICKETRY_T3_EXECUTABLE; without it the managed copy is used.
+ */
 export function chatTabStateView(
   state: ChatTabState,
   reason?: string | null,
+  { install }: ChatTabInstallInput = {},
 ): ChatTabStateView {
   const detail = reason?.trim() || null;
+  const external = install?.state === "external";
+  if (state === "host-install") return installView(install);
+  if (state === "host-off" || state === "host-unknown") {
+    return (external ? EXTERNAL_HOST_VIEWS : MANAGED_HOST_VIEWS)[state];
+  }
   if (state === "select-failed") {
     return {
       skeleton: false,
@@ -149,7 +219,7 @@ export function chatTabStateView(
     };
   }
   if (state === "host-failed") {
-    const failure = chatHostFailureCopy(detail);
+    const failure = chatHostFailureCopy(detail, { external });
     return {
       skeleton: false,
       message: failure.message,
@@ -177,13 +247,15 @@ export function chatTabStateView(
  * mismatch, failed, off, unreachable, then starting or not yet known), and
  * only a ready host lets the view's state through. A status still unknown
  * once the page has waited `CHAT_HOST_CHECK_TIMEOUT_MS` reads as unknown
- * rather than checking.
+ * rather than checking. Before all of them, an install status that is not
+ * installed or external is shown instead (D-43).
  */
 export function hostedChatTabState(
   host: ChatHostStatus,
   viewState: ChatTabState,
-  { checkTimedOut = false }: { checkTimedOut?: boolean } = {},
+  { checkTimedOut = false, install }: { checkTimedOut?: boolean } & ChatTabInstallInput = {},
 ): { state: ChatTabState; reason: string | null } {
+  if (installBlocksChat(install ?? null)) return { state: "host-install", reason: null };
   switch (host.state) {
     case "versionMismatch":
       return {

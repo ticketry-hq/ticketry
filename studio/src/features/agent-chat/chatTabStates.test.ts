@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChatHostStatus } from "../../runtime";
+import { everyInstallStatus, installStatus } from "../../test/chatHostInstallFixture";
 import {
   CHAT_TAB_STATES,
   chatTabStateView,
@@ -17,6 +18,7 @@ describe("chat tab states", () => {
       "covered",
       "host-checking",
       "host-failed",
+      "host-install",
       "host-off",
       "host-starting",
       "host-unknown",
@@ -113,10 +115,18 @@ describe("hosted chat states", () => {
     expect(hostedChatTabState(host("ready"), "thread-missing").state).toBe("thread-missing");
   });
 
-  it("names what to set when the host is off, with no Retry", () => {
-    const view = chatTabStateView("host-off");
+  it("names what to set when an external host is off, with no Retry", () => {
+    const view = chatTabStateView("host-off", null, { install: installStatus("external") });
     expect(view.message).toContain("TICKETRY_T3_EXECUTABLE");
     expect(view.action).toBeNull();
+  });
+
+  it("names no variable for the managed chat host when it is off, with no Retry (D-51)", () => {
+    for (const install of [undefined, null, installStatus("installed")]) {
+      const view = chatTabStateView("host-off", null, { install });
+      expect(view.message).toBe("Ticketry could not reach the chat host. Restart it, or restart Ticketry.");
+      expect(view.action).toBeNull();
+    }
   });
 
   it("offers Retry for a stopped host, never for a version mismatch", () => {
@@ -137,12 +147,21 @@ describe("hosted chat states", () => {
     for (const reason of reasons) {
       const message = chatTabStateView("host-failed", reason).message ?? "";
       expect(message, reason).not.toContain(reason);
-      expect(message, reason).toMatch(/Retry|restart Ticketry/);
+      expect(message, reason).toMatch(/Retry|restart Ticketry|Reinstall/);
+      expect(message, reason).not.toContain("TICKETRY_T3_EXECUTABLE");
     }
     expect(chatTabStateView("host-failed", "homeInUse").message).toBe(
       "Chat host could not start: another T3 Code server is using this profile's chat home. Quit that server, then Retry.",
     );
-    expect(chatTabStateView("host-failed", "spawnFailed").message).toMatch(/^Chat host could not start:/);
+    expect(chatTabStateView("host-failed", "spawnFailed").message).toBe(
+      "Chat host could not start: macOS would not run the T3 program. Reinstall it from Settings > Conversations, or see the log in the chat-host folder of Ticketry's data directory.",
+    );
+    expect(chatTabStateView("host-failed", "spawnFailed", { install: installStatus("external") }).message)
+      .toContain("TICKETRY_T3_EXECUTABLE");
+    expect(chatTabStateView("host-failed", "executableChanged")).toMatchObject({
+      message: "The installed chat host changed after it was checked, so Ticketry will not run it. Reinstall it from Settings > Conversations.",
+      action: null,
+    });
     expect(chatTabStateView("host-failed", "gaveUp").message).toMatch(/^Chat host stopped: it failed to start five times/);
     expect(chatTabStateView("host-failed", "somethingNew").message).toMatch(/^Chat host stopped \(somethingNew\)\. Retry/);
   });
@@ -155,15 +174,67 @@ describe("hosted chat states", () => {
     expect(chatTabStateView("host-failed", "managedPolicy").message).toContain("restart Ticketry");
   });
 
-  it("never offers a host restart while the status is unknown", () => {
+  it("never offers a host restart while checking, nor for an external host's unknown status", () => {
     expect(chatTabStateView("host-checking").action).toBeNull();
-    const unknown = chatTabStateView("host-unknown");
+    const unknown = chatTabStateView("host-unknown", null, { install: installStatus("external") });
     expect(unknown.action).toEqual({ kind: "check-host", label: "Check again" });
     expect(unknown.message).toContain("Chat host status unknown");
     expect(unknown.message).toContain("TICKETRY_T3_EXECUTABLE");
   });
 
+  it("offers Restart chat host for the managed chat host's unknown status (D-51)", () => {
+    const unknown = chatTabStateView("host-unknown", null, { install: installStatus("installed") });
+    expect(unknown.action).toEqual({ kind: "retry-host", label: "Restart chat host" });
+    expect(unknown.message).toBe("Ticketry could not reach the chat host. Restart it, or restart Ticketry.");
+  });
+
   it("tells a browser that hosted chats need the desktop app", () => {
     expect(chatTabStateView("browser-hosted").message).toBe("Hosted chats open in the desktop app.");
+  });
+});
+
+describe("install states ahead of host states (D-43, D-51, AC-14)", () => {
+  const hostUnknown = { state: "unknown", reason: null, found: null, expected: null } as ChatHostStatus;
+
+  it("shows every install state but installed and external instead of the host's", () => {
+    for (const install of everyInstallStatus()) {
+      for (const checkTimedOut of [false, true]) {
+        const hosted = hostedChatTabState(hostUnknown, "live", { checkTimedOut, install });
+        const passes = install.state === "installed" || install.state === "external";
+        expect(hosted.state, install.state).toBe(passes ? (checkTimedOut ? "host-unknown" : "host-checking") : "host-install");
+        const view = chatTabStateView(hosted.state, hosted.reason, { install });
+        expect(view.message, install.state).toBeTruthy();
+        if (install.state !== "external") {
+          expect(view.message, install.state).not.toContain("TICKETRY_T3_EXECUTABLE");
+        }
+      }
+    }
+  });
+
+  it("gives not installed its sentence and the sized Download action", () => {
+    const view = chatTabStateView("host-install", null, { install: installStatus("notInstalled") });
+    expect(view.message).toBe(
+      "Chat host is not installed. Chat runs in T3 Code 0.1.14, a one-time 150 MB download from GitHub.",
+    );
+    expect(view.action).toEqual({ kind: "install", label: "Download chat host (150 MB)", command: "install" });
+  });
+
+  it("shows the progress note and bar while working, with no button", () => {
+    const view = chatTabStateView("host-install", null, { install: installStatus("downloading") });
+    expect(view.message).toBe("Downloading chat host — 39%");
+    expect(view.progress?.percent).toBe(39);
+    expect(view.action).toBeNull();
+  });
+
+  it("reads Checking while the install is checked, and Resume for a paused download", () => {
+    expect(chatTabStateView("host-install", null, { install: installStatus("checking") }).message)
+      .toBe("Checking the chat host…");
+    expect(chatTabStateView("host-install", null, { install: installStatus("notInstalled", { partialBytes: 5 }) }).action)
+      .toMatchObject({ kind: "install", label: "Resume download" });
+  });
+
+  it("keeps Phase 4's call shape: no install argument draws the managed host copy", () => {
+    const hosted = hostedChatTabState(hostUnknown, "live", { checkTimedOut: true });
+    expect(chatTabStateView(hosted.state, hosted.reason).message).not.toContain("TICKETRY_T3_EXECUTABLE");
   });
 });

@@ -1,5 +1,5 @@
 import { settingsButtonClass } from "../../shared/ui/SettingsPrimitives";
-import { chatTabStateView } from "../agent-chat";
+import { chatTabStateView, installBlocksChat, useChatHostInstall } from "../agent-chat";
 import { loadPhoneAccess } from "./phoneAccessStore";
 import { PhoneHostBlock } from "./PhoneHostBlock";
 import { PhoneStatusText, type PhoneTone } from "./PhoneStatusMarks";
@@ -31,13 +31,18 @@ export function PhoneChecking() {
  * The panel shows Checking for a first `notStarted`; here it reads as not set up.
  */
 export function PhoneUnavailable({ code }: { code: string }) {
+  const install = useChatHostInstall();
   if (code === "chatNotBuilt") {
     return <p className="text-sm text-text-secondary">{PHONE_COPY.chatNotBuilt}</p>;
   }
   if (code.startsWith(NO_HOST_PREFIX)) {
     const reason = code.slice(NO_HOST_PREFIX.length);
     const sentence = noChatHostCopy(reason);
-    if (!sentence) return <PhoneHostBlock view={chatTabStateView("host-off")} />;
+    if (!sentence) {
+      // Not set up: the install state, with its Download action, when it is the cause (Phase 5).
+      const state = installBlocksChat(install) ? "host-install" : "host-off";
+      return <PhoneHostBlock view={chatTabStateView(state, null, { install })} />;
+    }
     return (
       <PhoneStatusText tone={NO_HOST_TONE[reason] ?? "neutral"} live={false}>{sentence}</PhoneStatusText>
     );

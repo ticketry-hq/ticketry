@@ -2,6 +2,7 @@ import { expect, test, type Page, type Route } from "@playwright/test";
 import { featureSuite } from "./featureSuite";
 import { createConversationModule, fixtureConversation, observeConversationLaunch, releaseConversation, removeConversationModule } from "../conversation-support";
 import { chatHostCases, hostedRow } from "../chat-host-support";
+import { chatHostInstallCases } from "../chat-host-install-support";
 
 const ORIGIN = "http://127.0.0.1:3773";
 const ENVIRONMENT = "env-e2e";
@@ -362,6 +363,10 @@ featureSuite("agent-chat", { isolation: "case" }, () => {
 
   test("keeps the browser chat host Off, never checking or unreachable", { tag: "@case-agent-chat-host-unreachable" }, async ({ page }) => {
     await chatHostCases.agentChatHostUnreachable(page, { moduleId: context.module.id, open: () => openModuleTab(page) });
+  });
+
+  test("shows no chat host install state in the browser and keeps the desktop-app note", { tag: "@case-agent-chat-host-install" }, async ({ page }) => {
+    await chatHostInstallCases.agentChatHostInstall(page, { moduleId: context.module.id, open: () => openModuleTab(page) });
   });
 
   test("keeps the terminal when the chat endpoint fails", { tag: "@case-agent-chat-endpoint-error" }, async ({ page }) => {

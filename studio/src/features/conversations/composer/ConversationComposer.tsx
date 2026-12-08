@@ -10,7 +10,13 @@ import {
   resolveRunHost,
   type TerminalProvider,
 } from "../../agents/terminal";
-import { chatAvailable, useChatHostStatus } from "../../agent-chat";
+import {
+  chatAvailable,
+  installBlocksChat,
+  useChatHostInstall,
+  useChatHostStatus,
+  useChatOffered,
+} from "../../agent-chat";
 import { useInstantLaunchSettingQuery } from "../../settings";
 import { startInstantChangeFlow } from "../../studio/modals/PlanFeature";
 import { providerListPlaceholder, useActivatedProviders } from "../../workflows";
@@ -55,7 +61,9 @@ export function ConversationComposer() {
     if (presetHost) setHostChoice(presetHost);
   }, [presetHost]);
   const [opener] = useState(openerElement);
-  const offerChat = chatAvailable();
+  // Chat is offered once this Mac is known to run it (D-46): never before macOS 14.
+  const offerChat = useChatOffered();
+  const install = useChatHostInstall();
   const setting = useInstantLaunchSettingQuery();
   const hostState = useChatHostStatus().state;
   const activated = useActivatedProviders();
@@ -70,11 +78,18 @@ export function ConversationComposer() {
     defaultHost,
     offerChat,
   );
-  // "unknown" is the chat host not yet heard from: the server decides.
-  const chatUnavailable = hostState !== "ready" && hostState !== "unknown";
+  // "unknown" is the chat host not yet heard from: the server decides. Any
+  // install state but installed and external refuses Chat (D-43).
+  const chatUnavailable =
+    installBlocksChat(install) || (hostState !== "ready" && hostState !== "unknown");
+  // Whether Chat is offered is not known until the install status is read:
+  // Start waits only when the host would otherwise be Chat.
+  const wouldChat = hostChoice === "t3_thread" || (hostChoice === "default" && defaultHost === "t3_thread");
+  const offerUnread = chatAvailable() && !offerChat && install === null && wouldChat;
   // Default cannot be resolved until the saved setting is read: Start waits
   // rather than quietly running a terminal when the saved default is Chat.
-  const defaultUnread = offerChat && hostChoice === "default" && defaultHost === undefined;
+  const defaultUnread =
+    offerUnread || (offerChat && hostChoice === "default" && defaultHost === undefined);
 
   function finishLaunch(): void {
     draftRef.current = "";
@@ -203,6 +218,7 @@ export function ConversationComposer() {
             }}
             defaultHost={defaultHost}
             chatUnavailable={chatUnavailable}
+            install={install}
             busy={inFlight}
           />
         ) : null}
@@ -226,7 +242,9 @@ export function ConversationComposer() {
               ? undefined
               : !prompt
                 ? "Type a message to start"
-                : defaultUnread
+                : offerUnread
+                  ? "Checking the chat host…"
+                  : defaultUnread
                   ? "Reading the default host…"
                   : undefined
           }

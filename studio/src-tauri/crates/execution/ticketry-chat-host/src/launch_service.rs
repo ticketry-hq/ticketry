@@ -79,7 +79,7 @@ impl ChatRunHost {
         database: DatabaseConnection,
         ticket_authority: Option<TicketRunAuthority>,
     ) -> Self {
-        let names = Arc::new(NamesReconciled::default());
+        let names = Arc::new(NamesReconciled::new(access.run_server_names()));
         Self {
             participant: ChatLaunchParticipant {
                 access: access.clone(),

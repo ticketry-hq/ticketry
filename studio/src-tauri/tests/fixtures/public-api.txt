@@ -110,6 +110,7 @@ ticketry-chat-host|ReleaseTree
 ticketry-chat-host|RetryReason
 ticketry-chat-host|RouteReport
 ticketry-chat-host|RouteVerdict
+ticketry-chat-host|RunServerNames
 ticketry-chat-host|RunThread
 ticketry-chat-host|ServerMode
 ticketry-chat-host|SupervisedEndpoint

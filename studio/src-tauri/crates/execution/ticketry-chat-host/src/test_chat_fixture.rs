@@ -19,6 +19,7 @@ use crate::chat_endpoint::SupervisedEndpoint;
 use crate::host_access::{FixedHost, HostAccess};
 use crate::launch_service::ChatRunHost;
 use crate::run_grant::TicketRunAuthority;
+use crate::run_server_names::RunServerNames;
 use crate::secret::BearerToken;
 use crate::test_store::{self, MODULE, PROJECT};
 use crate::test_support::{FakeServer, FakeT3};
@@ -83,7 +84,7 @@ pub(crate) struct ChatFixture {
     pub(crate) database: DatabaseConnection,
     pub(crate) host: Arc<ChatRunHost>,
     pub(crate) folder: tempfile::TempDir,
-    fixed: Arc<std::sync::Mutex<FixedHost>>,
+    pub(crate) fixed: Arc<std::sync::Mutex<FixedHost>>,
     _store: tempfile::TempDir,
     _t3: FakeT3,
 }
@@ -131,6 +132,7 @@ impl ChatFixture {
             endpoint: Arc::new(endpoint),
             ready_epoch: 1,
             down: false,
+            names: RunServerNames::BuiltIn,
         }));
         let host = Arc::new(ChatRunHost::with_access(
             HostAccess::Fixed(fixed.clone()),

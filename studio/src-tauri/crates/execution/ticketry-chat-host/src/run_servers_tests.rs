@@ -4,6 +4,9 @@ use sea_orm::TransactionTrait;
 use serde_json::json;
 
 use super::*;
+use crate::host_access::HostAccess;
+use crate::launch_service::ChatRunHost;
+use crate::shell_snapshot::ShellThread;
 use crate::test_chat_fake::ChatFixture;
 use crate::test_store;
 
@@ -66,10 +69,11 @@ fn the_registration_is_the_probe_shape_with_the_grant_sensitive() {
                                    "value": "Bearer secret", "sensitive": true}]},
         }}}})
     );
-    assert_eq!(sequence_of("ticketry-r12"), Some(12));
-    assert_eq!(sequence_of("ticketry-r"), None);
-    assert_eq!(sequence_of("ticketry-rx"), None);
-    assert_eq!(sequence_of("ticketry"), None);
+    let built_in = RunServerNames::BuiltIn;
+    assert_eq!(built_in.sequence_of("ticketry-r12"), Some(12));
+    assert_eq!(built_in.sequence_of("ticketry-r"), None);
+    assert_eq!(built_in.sequence_of("ticketry-rx"), None);
+    assert_eq!(built_in.sequence_of("ticketry"), None);
 }
 
 #[tokio::test]
@@ -154,4 +158,139 @@ async fn a_failed_removal_is_retried_and_never_holds_the_flag_back() {
         .unwrap();
     assert_eq!((second.tombstoned, second.removed), (0, 1));
     assert!(fixture.chat.ticket.servers.lock().unwrap().is_empty());
+}
+
+fn tagged(tag: &str) -> RunServerNames {
+    RunServerNames::Attached {
+        tag: tag.to_owned(),
+    }
+}
+
+fn thread_naming(id: &str, servers: &[&str]) -> ShellThread {
+    ShellThread {
+        id: id.to_owned(),
+        project_id: None,
+        enabled_servers: Vec::new(),
+        named_servers: servers.iter().map(|name| (*name).to_owned()).collect(),
+        archived: false,
+    }
+}
+
+async fn record_server(database: &sea_orm::DatabaseConnection, seq: i64, run: &str, name: &str) {
+    database
+        .execute_raw(statement(
+            "INSERT INTO t3_run_servers (seq, agent_run_id, server_name, registered_at)
+             VALUES (?, ?, ?, '2026-12-09T00:00:00Z')",
+            vec![seq.into(), run.into(), name.into()],
+        ))
+        .await
+        .unwrap();
+}
+
+/// overhaul-942: two installs on one T3 server. Each reconcile tombstones and
+/// removes only its own tag's names, and allocates past only its own; the
+/// other install's live entry keeps its exact value.
+#[tokio::test]
+async fn two_install_tags_on_one_server_leave_each_other_alone() {
+    let fixture = ChatFixture::start().await;
+    let first = &fixture.database;
+    let (_store, second) = test_store::open().await;
+    test_store::insert_chat_run(first, "a-live", "env-fake", None).await;
+    record_server(first, 5, "a-live", "tkaaaar5").await;
+    test_store::insert_chat_run(&second, "b-live", "env-fake", None).await;
+    record_server(&second, 3, "b-live", "tkbbbbr3").await;
+    let b_entry = json!({"enabled": false, "transport": {"type": "stdio", "command": "b"}});
+    {
+        let mut servers = fixture.chat.ticket.servers.lock().unwrap();
+        servers.insert("tkaaaar5".into(), json!({"enabled": false}));
+        servers.insert("tkaaaar6".into(), json!({"enabled": false}));
+        servers.insert("tkbbbbr3".into(), b_entry.clone());
+        servers.insert("tkbbbbr7".into(), json!({"enabled": false}));
+        servers.insert("ticketry-r4".into(), json!({"enabled": false}));
+        servers.insert("other-server".into(), json!({"enabled": false}));
+    }
+    let threads = [
+        thread_naming("t-a", &["tkaaaar9"]),
+        thread_naming("t-b", &["tkbbbbr8", "ticketry-r2"]),
+    ];
+    let connection = connection(&fixture).await;
+
+    let a_names = NamesReconciled::new(tagged("aaaa"));
+    let a_threads = thread_names(&threads, a_names.scheme());
+    assert_eq!(a_threads, ["tkaaaar9"]);
+    let a = reconcile(&connection, first, &a_names, &a_threads).await.unwrap();
+    assert_eq!(
+        a,
+        Reconciled {
+            tombstoned: 2,
+            removed: 1,
+            failed: 0
+        }
+    );
+    let left = |fixture: &ChatFixture| -> Vec<String> {
+        let mut names: Vec<String> =
+            fixture.chat.ticket.servers.lock().unwrap().keys().cloned().collect();
+        names.sort();
+        names
+    };
+    assert_eq!(
+        left(&fixture),
+        ["other-server", "ticketry-r4", "tkaaaar5", "tkbbbbr3", "tkbbbbr7"]
+    );
+
+    let b_names = NamesReconciled::new(tagged("bbbb"));
+    let b_threads = thread_names(&threads, b_names.scheme());
+    assert_eq!(b_threads, ["tkbbbbr8"]);
+    let b = reconcile(&connection, &second, &b_names, &b_threads).await.unwrap();
+    assert_eq!((b.tombstoned, b.removed, b.failed), (2, 1, 0));
+    assert_eq!(
+        left(&fixture),
+        ["other-server", "ticketry-r4", "tkaaaar5", "tkbbbbr3"]
+    );
+    assert_eq!(
+        fixture.chat.ticket.servers.lock().unwrap()["tkbbbbr3"],
+        b_entry,
+        "the other install's live entry is not overwritten"
+    );
+    for (database, other) in [(first, "tkbbbb%"), (&second, "tkaaaa%")] {
+        let count = test_store::scalar::<i64>(
+            database,
+            &format!("SELECT COUNT(*) FROM t3_run_servers WHERE server_name LIKE '{other}' OR server_name LIKE 'ticketry-r%'"),
+        )
+        .await;
+        assert_eq!(count, Some(0), "no tombstone of another scheme's name");
+    }
+
+    // Each allocates past only its own names, in its own scheme.
+    test_store::insert_chat_run(first, "a-new", "env-fake", None).await;
+    let transaction = first.begin().await.unwrap();
+    let next = allocate_in(&transaction, "a-new", &a_names).await.unwrap();
+    transaction.commit().await.unwrap();
+    assert_eq!(next.name, "tkaaaar10");
+    test_store::insert_chat_run(&second, "b-new", "env-fake", None).await;
+    let transaction = second.begin().await.unwrap();
+    let next = allocate_in(&transaction, "b-new", &b_names).await.unwrap();
+    transaction.commit().await.unwrap();
+    assert_eq!(next.name, "tkbbbbr9");
+}
+
+/// The scheme comes from the HostAccess variant: a host built over an
+/// attached access names its runs with that tag.
+#[tokio::test]
+async fn the_host_takes_its_naming_scheme_from_its_access() {
+    let fixture = ChatFixture::start().await;
+    assert_eq!(fixture.host.names.scheme(), &RunServerNames::BuiltIn);
+    fixture.fixed.lock().unwrap().names = tagged("3fa2");
+    let host = ChatRunHost::with_access(
+        HostAccess::Fixed(fixture.fixed.clone()),
+        fixture.database.clone(),
+        None,
+    );
+    assert_eq!(host.names.scheme(), &tagged("3fa2"));
+    host.names.set();
+    test_store::insert_chat_run(&fixture.database, "run-1", "env-fake", None).await;
+    let transaction = fixture.database.begin().await.unwrap();
+    let server = allocate_in(&transaction, "run-1", &host.names).await.unwrap();
+    transaction.commit().await.unwrap();
+    assert_eq!(server.name, "tk3fa2r1");
 }

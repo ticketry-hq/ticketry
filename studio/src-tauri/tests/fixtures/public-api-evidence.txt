@@ -109,6 +109,7 @@ ticketry-chat-host|ReleaseTree|struct|
 ticketry-chat-host|RetryReason|enum|
 ticketry-chat-host|RouteReport|struct|
 ticketry-chat-host|RouteVerdict|enum|
+ticketry-chat-host|RunServerNames|enum|
 ticketry-chat-host|RunThread|enum|
 ticketry-chat-host|ServerMode|enum|
 ticketry-chat-host|SupervisedEndpoint|struct|

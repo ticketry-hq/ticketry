@@ -1,4 +1,5 @@
-//! The per-run T3 MCP servers named `ticketry-r<n>`: allocated in the launch
+//! The per-run T3 MCP servers (`ticketry-r<n>` on the built-in server,
+//! `tk<tag>r<n>` on the user's own; [`RunServerNames`]): allocated in the launch
 //! transaction, registered disabled environment-wide, switched on for one
 //! thread by `thread.create`, and removed at cleanup.
 //!
@@ -19,28 +20,44 @@ use ticketry_runs::{RunsPersistenceError, RunsPersistenceErrorCode};
 use crate::launch_send::{pending, storage};
 use crate::rpc_connection::{RpcConnection, RpcError};
 use crate::run_grant::RunGrant;
+use crate::run_server_names::RunServerNames;
 use crate::settings_patch::UPDATE_SETTINGS;
 
 pub(crate) const GET_SETTINGS: &str = "server.getSettings";
-const PREFIX: &str = "ticketry-r";
 const AUTHORIZATION_VARIABLE: &str = "TICKETRY_MCP_AUTHORIZATION";
 
-/// Set once a reconcile's tombstones commit; cleared at process start and
-/// when the host stops being Ready. Allocation is refused while clear.
+/// This host's naming scheme, and whether its names are reconciled: set
+/// once a reconcile's tombstones commit; cleared at process start and when
+/// the host stops being Ready. Allocation is refused while clear. The scheme
+/// comes from the host's `HostAccess` variant and never changes.
 #[derive(Debug, Default)]
-pub(crate) struct NamesReconciled(AtomicBool);
+pub(crate) struct NamesReconciled {
+    reconciled: AtomicBool,
+    scheme: RunServerNames,
+}
 
 impl NamesReconciled {
+    pub(crate) fn new(scheme: RunServerNames) -> Self {
+        Self {
+            reconciled: AtomicBool::new(false),
+            scheme,
+        }
+    }
+
+    pub(crate) fn scheme(&self) -> &RunServerNames {
+        &self.scheme
+    }
+
     pub(crate) fn is_set(&self) -> bool {
-        self.0.load(Ordering::SeqCst)
+        self.reconciled.load(Ordering::SeqCst)
     }
 
     pub(crate) fn set(&self) {
-        self.0.store(true, Ordering::SeqCst);
+        self.reconciled.store(true, Ordering::SeqCst);
     }
 
     pub(crate) fn clear(&self) {
-        self.0.store(false, Ordering::SeqCst);
+        self.reconciled.store(false, Ordering::SeqCst);
     }
 }
 
@@ -65,12 +82,6 @@ fn statement(sql: &str, values: Vec<sea_orm::Value>) -> Statement {
 
 fn now() -> String {
     chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
-}
-
-fn sequence_of(name: &str) -> Option<i64> {
-    name.strip_prefix(PREFIX)
-        .filter(|digits| !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()))
-        .and_then(|digits| digits.parse().ok())
 }
 
 /// Allocates the run's server name inside the launch transaction.
@@ -99,7 +110,7 @@ pub(crate) async fn allocate_in(
         .ok_or_else(|| failed(DbErr::RecordNotInserted))?
         .try_get("", "seq")
         .map_err(failed)?;
-    let name = format!("{PREFIX}{seq}");
+    let name = names.scheme().name(seq);
     transaction
         .execute_raw(statement(
             "UPDATE t3_run_servers SET server_name = ? WHERE seq = ?",
@@ -200,8 +211,8 @@ pub(crate) async fn remove<C: ConnectionTrait>(
     Ok(())
 }
 
-/// The `ticketry-r<n>` names in a settings answer.
-fn found_names(settings: &Value) -> Vec<(String, i64)> {
+/// This scheme's names in a settings answer; every other entry is left alone.
+fn found_names(settings: &Value, scheme: &RunServerNames) -> Vec<(String, i64)> {
     let servers = settings
         .get("mcpServers")
         .or_else(|| settings.pointer("/settings/mcpServers"))
@@ -210,7 +221,7 @@ fn found_names(settings: &Value) -> Vec<(String, i64)> {
         .unwrap_or_else(Map::new);
     servers
         .keys()
-        .filter_map(|name| sequence_of(name).map(|seq| (name.clone(), seq)))
+        .filter_map(|name| scheme.sequence_of(name).map(|seq| (name.clone(), seq)))
         .collect()
 }
 
@@ -218,11 +229,14 @@ fn found_names(settings: &Value) -> Vec<(String, i64)> {
 /// off (cleanup switches the run thread's off), from T3's shell snapshot.
 /// Such a thread outlives its server's removal, so its name must never go to
 /// a new run, which would adopt the thread as its child.
-pub(crate) fn thread_names(threads: &[crate::shell_snapshot::ShellThread]) -> Vec<String> {
+pub(crate) fn thread_names(
+    threads: &[crate::shell_snapshot::ShellThread],
+    scheme: &RunServerNames,
+) -> Vec<String> {
     let mut names: Vec<String> = threads
         .iter()
         .flat_map(|thread| thread.named_servers.iter())
-        .filter(|name| sequence_of(name).is_some())
+        .filter(|name| scheme.sequence_of(name).is_some())
         .cloned()
         .collect();
     names.sort();
@@ -245,7 +259,7 @@ pub(crate) async fn reconcile(
         .call(GET_SETTINGS, json!({}))
         .await
         .map_err(rpc_error)?;
-    let found = found_names(&settings);
+    let found = found_names(&settings, names.scheme());
     let mut reconciled = Reconciled::default();
     let transaction = sea_orm::TransactionTrait::begin(database)
         .await
@@ -280,7 +294,7 @@ pub(crate) async fn reconcile(
         }
     }
     for name in thread_names {
-        let Some(seq) = sequence_of(name) else {
+        let Some(seq) = names.scheme().sequence_of(name) else {
             continue;
         };
         let inserted = transaction

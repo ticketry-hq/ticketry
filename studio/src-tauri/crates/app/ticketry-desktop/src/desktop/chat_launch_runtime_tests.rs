@@ -73,3 +73,20 @@ async fn a_grant_from_the_mcp_runtime_authority_authenticates_through_the_listen
     assert_eq!(verdict["ok"], false, "{verdict}");
     runtime.shutdown().await;
 }
+
+/// Plan D13: on the user's own T3 server a run's tools are named
+/// `mcp__tk<tag>r<n>__<tool>`; that stays within 64 characters for every
+/// operation a ticket run may be granted, up to run 99999.
+#[test]
+fn attached_run_server_names_keep_every_granted_tool_within_64_characters() {
+    let data = tempfile::tempdir().unwrap();
+    let names = ticketry_chat_host::RunServerNames::attached_for(data.path());
+    let server = names.name(99_999);
+    assert_eq!(server.len(), 12, "tk + 4-character tag + r + 5 digits");
+    let too_long: Vec<String> = ticketry_mcp::allowed_provider_operations()
+        .into_iter()
+        .map(|tool| format!("mcp__{server}__{tool}"))
+        .filter(|name| name.len() > 64)
+        .collect();
+    assert!(too_long.is_empty(), "over 64 characters: {too_long:?}");
+}

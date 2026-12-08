@@ -7,6 +7,7 @@ use std::sync::Mutex;
 
 use crate::chat_endpoint::SupervisedEndpoint;
 use crate::host_status::ChatHostStatus;
+use crate::run_server_names::RunServerNames;
 use crate::supervisor::ChatHostSupervisor;
 
 #[derive(Clone)]
@@ -23,9 +24,20 @@ pub(crate) struct FixedHost {
     pub(crate) endpoint: Arc<SupervisedEndpoint>,
     pub(crate) ready_epoch: u64,
     pub(crate) down: bool,
+    pub(crate) names: RunServerNames,
 }
 
 impl HostAccess {
+    /// How this host names its run servers (plan D13): the built-in server
+    /// is Ticketry's alone.
+    pub(crate) fn run_server_names(&self) -> RunServerNames {
+        match self {
+            Self::Supervised(_) => RunServerNames::BuiltIn,
+            #[cfg(test)]
+            Self::Fixed(host) => host.lock().unwrap().names.clone(),
+        }
+    }
+
     /// True while the host can take a command now.
     pub(crate) fn is_ready(&self) -> bool {
         match self {

@@ -37,8 +37,8 @@ name were exercised.
 | --- | --- | --- |
 | S1 | done: cleanup never confirms a run it cannot identify; watch, recovery and cleanup read only this environment's runs; a chat of the other server shows its own tab state | e00ff6bd |
 | S2 | done: `server-mode.json` and `attached-server.json` written 0600 through one private-file writer; the bearer never formats | 556f31a9 |
-| S3 | done: pairing links (three forms) parsed to a local port; connect reads the descriptor, refuses another protocol, asks the guard before the code is spent, exchanges, checks scopes; chat-view tokens and session reads over HTTP. Rule 17: only the pre-existing `host_config.rs:25` comment | (this commit) |
-| S4 | not started | |
+| S3 | done: pairing links (three forms) parsed to a local port; connect reads the descriptor, refuses another protocol, asks the guard before the code is spent, exchanges, checks scopes; chat-view tokens and session reads over HTTP. Rule 17: only the pre-existing `host_config.rs:25` comment | 14aa5e18 |
+| S4 | done: run-server names come from one scheme (`ticketry-r<n>` built-in, `tk<tag>r<n>` attached) taken from the `HostAccess` variant; overhaul-942 (two tags on one server leave each other alone) and the D13 length test pass. Rule 17: only the pre-existing comment | (this commit) |
 | S5 | not started | |
 | S6 | not started | |
 | S7 | not started | |
@@ -67,6 +67,21 @@ name were exercised.
   not answer as T3 Code" text. Nothing new is exported from `lib.rs` until the
   desktop uses it (S5/S6), to keep each slice's rebuild small on a nearly
   full disk.
+- S4: the scheme lives in `NamesReconciled` (built from
+  `HostAccess::run_server_names()` when the host is made), so
+  `allocate_in`, `reconcile` and the participant take it through the object
+  they already hold; `thread_names` takes it explicitly. The D13 length test
+  sits in `ticketry-desktop`
+  (`chat_launch_runtime_tests.rs`), because `allowed_provider_operations()`
+  lives in `ticketry-mcp` (surfaces tier), which the chat host (execution
+  tier) may not depend on; `RunServerNames` is exported for it.
+- S4 finding (D13): every granted tool fits under `tk<tag>r<n>` up to
+  n = 99999 (the longest operation is 45 characters: `mcp__` + 12 + `__` + 45
+  = 64). The D13 test was not run red on its own; the slice's red was
+  overhaul-942 with the scheme ignored. Today's built-in `ticketry-r<n>` fits the same rule only up to
+  n = 99; built-in naming is unchanged tonight, as the plan says.
+- S3 code is not called outside tests until S5, so the library build warns
+  that its constants and functions are unused until then.
 - S1: `RunThread` became the public three-way answer (`Thread`, `NoThread`,
   `OtherEnvironment`); the crate-private struct of that name in
   `child_threads.rs` was renamed `RunServerThread`. `ChatEndpoint::thread_for_run`

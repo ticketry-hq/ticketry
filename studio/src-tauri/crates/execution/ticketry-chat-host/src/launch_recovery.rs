@@ -153,7 +153,7 @@ impl ChatLaunchRecovery {
             match crate::shell_snapshot::fetch_shell(endpoint.origin(), &endpoint.bearer_token())
                 .await
             {
-                Ok(threads) => thread_names(&threads),
+                Ok(threads) => thread_names(&threads, self.host.names.scheme()),
                 Err(_) => return log("run servers", "the thread list could not be read"),
             };
         let settings = match self.host.access.settings_connection(endpoint).await {

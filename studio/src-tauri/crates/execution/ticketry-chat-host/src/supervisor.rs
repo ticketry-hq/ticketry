@@ -28,7 +28,7 @@ use tokio::task::JoinHandle;
 
 use crate::auth_session::{AuthError, IssuedSession, Scopes, SessionLedger};
 use crate::chat_endpoint::SupervisedEndpoint;
-use crate::host_bring_up::{bring_up, BringUpError, RunningHost};
+use crate::host_bring_up::{bring_up, BringUpError, RunningHost, SpawnSlot};
 use crate::host_config::{ChatHostConfig, SupervisorTiming};
 use crate::host_health::{watch_health, Control, HealthEnd, HostSignals};
 use crate::host_status::{ChatHostStatus, ChatHostStatusReason};
@@ -36,7 +36,7 @@ use crate::phone_access::PhoneAccess;
 use crate::runtime_record::read_runtime_record;
 use crate::install_layout::{remove_other_versions, RuntimeLayout};
 use crate::sidecar_process::{is_our_sidecar, stop_owned, stop_recorded, SidecarIdentity};
-use crate::supervisor_hold::{HoldGate, SupervisorHold};
+use crate::supervisor_hold::{wait_while_held, HoldGate, SupervisorHold};
 
 /// How long quitting waits for the concurrent revokes. A session still
 /// unrevoked then lapses at its TTL: 24 hours, or 10 minutes for settings.
@@ -199,20 +199,6 @@ async fn wait_for_reset(
     }
 }
 
-/// Waits while a hold is alive. False on shutdown.
-async fn wait_while_held(holds: &HoldGate, control: &mut mpsc::UnboundedReceiver<Control>) -> bool {
-    while holds.held() {
-        tokio::select! {
-            () = holds.released() => {}
-            command = control.recv() => match command {
-                Some(Control::Restart) => {}
-                Some(Control::Shutdown) | None => return false,
-            },
-        }
-    }
-    true
-}
-
 async fn supervise(
     config: ChatHostConfig,
     signals: Arc<HostSignals>,
@@ -228,13 +214,20 @@ async fn supervise(
             return;
         }
         signals.not_ready(ChatHostStatus::Starting);
+        let spawned = SpawnSlot::default();
         let outcome = tokio::select! {
-            outcome = bring_up(&config, &ledger) => outcome,
+            outcome = bring_up(&config, &ledger, &spawned) => outcome,
             command = control.recv() => {
                 // The cancelled attempt may have issued sessions.
                 ledger.revoke_all(&config).await;
                 match command {
-                    Some(Control::Restart) => { attempts = 0; continue; }
+                    Some(Control::Restart) => {
+                        // A sidecar it spawned would run beside the next one.
+                        // Shutdown leaves it running, to be adopted.
+                        spawned.stop().await;
+                        attempts = 0;
+                        continue;
+                    }
                     Some(Control::Shutdown) | None => return,
                 }
             }

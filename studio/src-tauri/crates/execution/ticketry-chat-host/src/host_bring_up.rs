@@ -5,10 +5,12 @@
 //! Adoption, the wait for a spawned child and every health poll use the one
 //! identity predicate, [`identify`]; the spawned child must be the pid its
 //! runtime record names. A sidecar this attempt spawned is stopped on every
-//! error after the spawn. Every session is issued through the supervisor's
-//! [`SessionLedger`], so a cancelled attempt leaves nothing unrevoked.
+//! error after the spawn. Until Ready the child stays in the supervisor's
+//! [`SpawnSlot`], so a Retry that cancels the attempt stops it too. Every
+//! session is issued through the supervisor's [`SessionLedger`], so a
+//! cancelled attempt leaves nothing unrevoked.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use tokio::process::Child;
@@ -55,29 +57,56 @@ impl BringUpError {
     const RETRY: Self = Self::Transient(ChatHostStatusReason::GaveUp);
 }
 
+/// The child an attempt spawned, held outside the attempt's future until
+/// Ready. The sidecar outlives a dropped `Child` (`kill_on_drop(false)`, so a
+/// Ticketry quit leaves it to be adopted); a Retry that cancels the attempt
+/// takes it from here and stops it instead.
+#[derive(Debug, Default)]
+pub(crate) struct SpawnSlot(Mutex<Option<Child>>);
+
+impl SpawnSlot {
+    fn park(&self, child: Child) {
+        *self.0.lock().unwrap() = Some(child);
+    }
+
+    fn take(&self) -> Option<Child> {
+        self.0.lock().unwrap().take()
+    }
+
+    fn exited(&self) -> Option<std::process::ExitStatus> {
+        self.0.lock().unwrap().as_mut()?.try_wait().ok().flatten()
+    }
+
+    /// Stops the parked child, if any.
+    pub(crate) async fn stop(&self) {
+        if let Some(mut child) = self.take() {
+            stop_owned(&mut child).await;
+        }
+    }
+}
+
 pub(crate) async fn bring_up(
     config: &ChatHostConfig,
     ledger: &SessionLedger,
+    spawned: &SpawnSlot,
 ) -> Result<RunningHost, BringUpError> {
-    let (mut child, pid, descriptor) = match assess(config).await {
-        AdoptDecision::Adopt { pid, descriptor } => (None, pid, descriptor),
+    let (pid, descriptor) = match assess(config).await {
+        AdoptDecision::Adopt { pid, descriptor } => (pid, descriptor),
         AdoptDecision::VersionMismatch { found, expected } => {
             return Err(BringUpError::VersionMismatch { found, expected })
         }
-        AdoptDecision::Spawn(_) => spawn_and_wait(config).await?,
+        AdoptDecision::Spawn(_) => spawn_and_wait(config, spawned).await?,
     };
     match sign_in(config, ledger, descriptor).await {
         Ok(endpoint) => Ok(RunningHost {
-            child,
+            child: spawned.take(),
             pid,
             endpoint: Arc::new(endpoint),
             issued_at: Instant::now(),
             healthy_polls: 0,
         }),
         Err(error) => {
-            if let Some(child) = child.as_mut() {
-                stop_owned(child).await;
-            }
+            spawned.stop().await;
             Err(error)
         }
     }
@@ -110,19 +139,26 @@ async fn sign_in(
     ))
 }
 
-type Started = (Option<Child>, u32, EnvironmentDescriptor);
+/// The sidecar's pid and descriptor; a child this attempt owns is in the slot.
+type Started = (u32, EnvironmentDescriptor);
 
-async fn spawn_and_wait(config: &ChatHostConfig) -> Result<Started, BringUpError> {
+async fn spawn_and_wait(
+    config: &ChatHostConfig,
+    spawned: &SpawnSlot,
+) -> Result<Started, BringUpError> {
     check_installed_executable(config).await?;
-    let mut child = spawn_serve(config).map_err(|error| {
+    let child = spawn_serve(config).map_err(|error| {
         eprintln!("[chat-host] {error}");
         BringUpError::Failed(ChatHostStatusReason::SpawnFailed)
     })?;
     let pid = child.id().unwrap_or_default();
+    spawned.park(child);
     let deadline = Instant::now() + config.timing.ready_timeout;
     let poll = poll_interval(config);
     loop {
-        if let Ok(Some(status)) = child.try_wait() {
+        if let Some(status) = spawned.exited() {
+            // Exited and reaped: nothing is left to stop.
+            spawned.take();
             if status.code() == Some(HOME_LOCKED_EXIT) {
                 return await_lock_holder(config, deadline).await;
             }
@@ -132,15 +168,15 @@ async fn spawn_and_wait(config: &ChatHostConfig) -> Result<Started, BringUpError
             return Err(BringUpError::RETRY);
         }
         match identify(config, Some(pid)).await {
-            AdoptDecision::Adopt { descriptor, .. } => return Ok((Some(child), pid, descriptor)),
+            AdoptDecision::Adopt { descriptor, .. } => return Ok((pid, descriptor)),
             AdoptDecision::VersionMismatch { found, expected } => {
-                stop_owned(&mut child).await;
+                spawned.stop().await;
                 return Err(BringUpError::VersionMismatch { found, expected });
             }
             AdoptDecision::Spawn(_) => {}
         }
         if Instant::now() >= deadline {
-            stop_owned(&mut child).await;
+            spawned.stop().await;
             return Err(BringUpError::RETRY);
         }
         tokio::time::sleep(poll).await;
@@ -174,7 +210,7 @@ async fn await_lock_holder(
     let poll = poll_interval(config);
     loop {
         match assess(config).await {
-            AdoptDecision::Adopt { pid, descriptor } => return Ok((None, pid, descriptor)),
+            AdoptDecision::Adopt { pid, descriptor } => return Ok((pid, descriptor)),
             AdoptDecision::VersionMismatch { found, expected } => {
                 return Err(BringUpError::VersionMismatch { found, expected })
             }

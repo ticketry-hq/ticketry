@@ -72,14 +72,19 @@ async fn a_hold_keeps_the_loop_from_respawning_until_released() {
     let supervisor = ChatHostSupervisor::start(fake.config(server.port()));
     reach(&supervisor, ChatHostStatus::Ready).await;
     let hold = supervisor.hold();
-    kill(sidecar_pids(&fake)[0]);
+    let killed = sidecar_pids(&fake)[0];
+    kill(killed);
     supervisor.restart();
     tokio::time::sleep(Duration::from_millis(500)).await;
     assert_eq!(fake.serve_count(), 1, "no bring-up while held");
     drop(hold);
     supervisor.restart();
-    assert!(eventually(LIMIT, || fake.serve_count() == 2).await, "respawned");
     reach(&supervisor, ChatHostStatus::Ready).await;
+    assert!(fake.serve_count() >= 2, "respawned");
+    // Exactly one sidecar runs: no attempt the Retry cancelled is left behind.
+    let alive = || -> Vec<u32> { sidecar_pids(&fake).into_iter().filter(|p| pid_alive(*p)).collect() };
+    let one = eventually(Duration::from_secs(3), || alive().len() == 1).await;
+    assert!(one && !alive().contains(&killed), "live sidecars {:?}", alive());
     supervisor.shutdown().await;
 }
 

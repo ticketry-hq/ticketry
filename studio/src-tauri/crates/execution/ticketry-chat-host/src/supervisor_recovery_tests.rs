@@ -88,6 +88,48 @@ async fn retry_stops_the_owned_sidecar_before_spawning_another() {
     shut_down(&supervisor, &fake).await;
 }
 
+/// A `t3` that notes its pid, then waits before running the fake `serve`.
+/// The pid survives the `exec` and leads the sidecar's process group.
+fn marking_t3(fake: &FakeT3, folder: &std::path::Path) -> PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+    let script = folder.join("marking-t3");
+    let marks = folder.join("spawned");
+    std::fs::write(
+        &script,
+        format!(
+            "#!/bin/sh\ncase \"$1\" in serve) echo $$ >> \"{}\"; sleep 1 ;; esac\nexec \"{}\" \"$@\"\n",
+            marks.display(),
+            fake.executable().display()
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o700)).unwrap();
+    script
+}
+
+#[tokio::test]
+async fn a_retry_during_bring_up_stops_the_sidecar_it_spawned() {
+    let server = FakeServer::start().await;
+    let fake = FakeT3::new();
+    let folder = tempfile::tempdir().unwrap();
+    let marking = marking_t3(&fake, folder.path());
+    let supervisor = ChatHostSupervisor::start(config_with_executable(&fake, marking, server.port()));
+    let marks = folder.path().join("spawned");
+    let first_mark = || std::fs::read_to_string(&marks).ok()?.lines().next()?.parse::<u32>().ok();
+    assert!(eventually(LIMIT, || first_mark().is_some()).await, "never spawned");
+    let first = first_mark().unwrap();
+    supervisor.restart();
+    reach(&supervisor, ChatHostStatus::Ready).await;
+    let stopped = eventually(Duration::from_secs(3), || !pid_alive(first)).await;
+    let alive: Vec<u32> = sidecar_pids(&fake).into_iter().filter(|p| pid_alive(*p)).collect();
+    if !stopped {
+        kill(first);
+    }
+    assert!(stopped, "the cancelled attempt's sidecar {first} still runs");
+    assert_eq!(alive.len(), 1, "one sidecar, not {alive:?}");
+    shut_down(&supervisor, &fake).await;
+}
+
 #[tokio::test]
 async fn a_sidecar_that_dies_after_each_ready_still_gives_up() {
     let server = FakeServer::start().await;

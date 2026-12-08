@@ -8,7 +8,7 @@ use super::{log, ChatLaunchRecovery, RecoveryPass};
 use crate::chat_endpoint::{ChatEndpoint, SupervisedEndpoint};
 use crate::command_journal::{CommandJournal, CommandKind};
 use crate::orchestration_commands::DISPATCH_COMMAND;
-use crate::rpc_connection::{RpcConnection, RpcError};
+use crate::rpc_connection::RpcError;
 use crate::run_threads::{has_ended, on_other_environment};
 use crate::thread_projection::{read_projection, ProjectionRead};
 
@@ -87,7 +87,7 @@ impl ChatLaunchRecovery {
                     continue;
                 };
                 if connection.is_none() {
-                    connection = RpcConnection::open(endpoint.origin(), &bearer).await.ok();
+                    connection = self.host.access.open_connection(&endpoint).await.ok();
                 }
                 let Some(open) = connection.as_ref() else {
                     break;

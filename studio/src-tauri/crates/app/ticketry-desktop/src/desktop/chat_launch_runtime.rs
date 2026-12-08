@@ -19,17 +19,23 @@ use ticketry_launch::ChatHostSlot;
 
 use super::launch_runtime::DesktopLaunchRuntime;
 
-/// The run store the supervised endpoint resolves a run's thread through.
+/// The run store a chat endpoint resolves a run's thread through.
+pub(crate) fn run_store(application: &tauri::AppHandle) -> Option<DatabaseConnection> {
+    application
+        .state::<DesktopLaunchRuntime>()
+        .composed_runtime()
+        .ok()
+        .map(|composed| composed.commands().clone())
+}
+
+/// The supervised host's config with the run store, when there is one.
 pub(crate) fn with_run_store(
     application: &tauri::AppHandle,
     config: ChatHostConfig,
 ) -> ChatHostConfig {
-    match application
-        .state::<DesktopLaunchRuntime>()
-        .composed_runtime()
-    {
-        Ok(composed) => config.with_run_store(composed.commands().clone()),
-        Err(_) => config,
+    match run_store(application) {
+        Some(store) => config.with_run_store(store),
+        None => config,
     }
 }
 

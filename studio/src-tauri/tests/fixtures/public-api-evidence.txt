@@ -73,6 +73,8 @@ ticketry-agent-execution|relevant_armed_roots|fn|
 ticketry-agent-execution|scheduling_facts|fn|
 ticketry-chat-host|AfterReplyCheckpoint|type|cfg (feature = "test-checkpoints")
 ticketry-chat-host|AttachedConnection|struct|
+ticketry-chat-host|AttachedHost|struct|
+ticketry-chat-host|AttachedHostConfig|struct|
 ticketry-chat-host|ChatEndpoint|trait|
 ticketry-chat-host|ChatHostConfig|struct|
 ticketry-chat-host|ChatHostConfigError|enum|

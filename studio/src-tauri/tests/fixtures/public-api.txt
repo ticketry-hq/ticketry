@@ -74,6 +74,8 @@ ticketry-agent-execution|relevant_armed_roots
 ticketry-agent-execution|scheduling_facts
 ticketry-chat-host|AfterReplyCheckpoint
 ticketry-chat-host|AttachedConnection
+ticketry-chat-host|AttachedHost
+ticketry-chat-host|AttachedHostConfig
 ticketry-chat-host|ChatEndpoint
 ticketry-chat-host|ChatHostConfig
 ticketry-chat-host|ChatHostConfigError

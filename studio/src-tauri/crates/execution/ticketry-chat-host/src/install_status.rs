@@ -19,6 +19,9 @@ pub enum ChatHostInstallStatus {
     External,
     /// Another Ticketry owns this data directory.
     NotOwned,
+    /// This launch uses the user's own T3 Code server: nothing is installed
+    /// (plan S5, D-92).
+    Attached,
     /// A record exists; the launch-time tree check has not answered yet.
     Checking,
     /// Nothing installed. `complete` when the partial holds every byte.
@@ -75,6 +78,8 @@ pub enum InstallRefusal {
     External,
     NotOwned,
     Busy,
+    /// An attached launch: the user's own server needs no install.
+    AttachedServer,
 }
 
 /// The derived, tagged form of a status: `ChatHostInstallStatus::serialize`
@@ -130,6 +135,7 @@ mod tests {
             (S::Unsupported, json!({"state": "unsupported"})),
             (S::External, json!({"state": "external"})),
             (S::NotOwned, json!({"state": "notOwned"})),
+            (S::Attached, json!({"state": "attached"})),
             (S::Checking, json!({"state": "checking"})),
             (S::NotInstalled { partial_bytes: 7, complete: false }, json!({"state": "notInstalled", "partialBytes": 7, "complete": false})),
             (S::UpdateNeeded { installed_version: "0.1.13".into(), partial_bytes: 0 }, json!({"state": "updateNeeded", "installedVersion": "0.1.13", "partialBytes": 0})),
@@ -179,6 +185,7 @@ mod tests {
             (InstallRefusal::External, "external"),
             (InstallRefusal::NotOwned, "notOwned"),
             (InstallRefusal::Busy, "busy"),
+            (InstallRefusal::AttachedServer, "attachedServer"),
         ];
         for (refusal, text) in refusals {
             assert_eq!(serde_json::to_value(refusal).unwrap(), json!(text));

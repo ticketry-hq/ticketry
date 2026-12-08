@@ -13,15 +13,20 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
-use ticketry_chat_host::{ChatEndpoint, ChatHostExecutable, ChatHostSupervisor, DevEndpoint};
+use ticketry_chat_host::{
+    AttachedHost, ChatEndpoint, ChatHostExecutable, ChatHostSupervisor, DevEndpoint,
+};
 use tokio::sync::Notify;
 
 use super::views::ChatViews;
+use crate::desktop::attached_chat_host::{LaunchChoice, LaunchMode};
 
 /// Where this launch's chat views get their endpoint.
 pub(crate) enum ChatEndpointSource {
     /// The supervised sidecar; attached once the desktop runtime starts it.
     Supervised(OnceLock<Arc<ChatHostSupervisor>>),
+    /// The user's own T3 server; attached once the desktop starts its host.
+    Attached(OnceLock<Arc<AttachedHost>>),
     DevFile(Arc<DevEndpoint>),
 }
 
@@ -52,6 +57,8 @@ fn admit_endpoint<T>(endpoint: Option<T>, separate_data_store: bool) -> Option<T
 
 pub(crate) struct AgentChatState {
     source: Option<ChatEndpointSource>,
+    /// This launch's chat server, read once with the source.
+    launch: LaunchChoice,
     views: Mutex<ChatViews>,
     pub(crate) wake: Arc<Notify>,
     guard_started: AtomicBool,
@@ -63,8 +70,13 @@ pub(crate) struct AgentChatState {
 impl AgentChatState {
     /// Chooses the source once for `data_directory`. A bad development file
     /// is reported once by path and reason, never contents.
+    /// The launch mode is read here, once per launch (plan S5).
     pub(crate) fn for_data_directory(data_directory: &Path) -> Self {
+        let launch = LaunchChoice::read(data_directory);
         let source = match choose_source(&ChatHostExecutable::resolve(data_directory)) {
+            _ if launch.mode == LaunchMode::Attached => {
+                Some(ChatEndpointSource::Attached(OnceLock::new()))
+            }
             SourceChoice::Supervised => Some(ChatEndpointSource::Supervised(OnceLock::new())),
             SourceChoice::DevFile => match DevEndpoint::from_environment() {
                 Ok(endpoint) => endpoint.map(|e| ChatEndpointSource::DevFile(Arc::new(e))),
@@ -79,12 +91,18 @@ impl AgentChatState {
             Some(ChatEndpointSource::Supervised(_)) => {
                 eprintln!("[agent-chat] chat endpoint: supervised host");
             }
+            Some(ChatEndpointSource::Attached(_)) => {
+                eprintln!("[agent-chat] chat endpoint: the user's own T3 server");
+            }
             Some(ChatEndpointSource::DevFile(_)) => {
                 eprintln!("[agent-chat] chat endpoint: development file");
             }
             None => {}
         }
-        Self::with_source(source)
+        Self {
+            launch,
+            ..Self::with_source(source)
+        }
     }
 
     /// No endpoint: chat is off.
@@ -96,6 +114,7 @@ impl AgentChatState {
     pub(crate) fn with_source(source: Option<ChatEndpointSource>) -> Self {
         Self {
             source,
+            launch: LaunchChoice::default(),
             views: Mutex::new(ChatViews::default()),
             wake: Arc::new(Notify::new()),
             guard_started: AtomicBool::new(false),
@@ -111,6 +130,23 @@ impl AgentChatState {
     /// Keeps the first pointer remembered and returns it.
     pub(crate) fn remember_main_native_view(&self, pointer: usize) -> usize {
         *self.main_view.get_or_init(|| pointer)
+    }
+
+    /// This launch's chat server, and what overrode the saved mode.
+    pub(crate) fn launch(&self) -> LaunchChoice {
+        self.launch
+    }
+
+    /// True when this launch's chat views use the user's own server.
+    pub(crate) fn uses_attached_host(&self) -> bool {
+        matches!(self.source, Some(ChatEndpointSource::Attached(_)))
+    }
+
+    /// Hands the attached host to the views; ignored after the first call.
+    pub(crate) fn attach_attached_host(&self, host: Arc<AttachedHost>) {
+        if let Some(ChatEndpointSource::Attached(slot)) = &self.source {
+            let _ = slot.set(host);
+        }
     }
 
     /// True when this launch's chat views use the supervised host.
@@ -130,6 +166,10 @@ impl AgentChatState {
     pub(crate) fn endpoint(&self) -> Option<Arc<dyn ChatEndpoint>> {
         match self.source.as_ref()? {
             ChatEndpointSource::Supervised(slot) => slot
+                .get()?
+                .endpoint()
+                .map(|endpoint| endpoint as Arc<dyn ChatEndpoint>),
+            ChatEndpointSource::Attached(slot) => slot
                 .get()?
                 .endpoint()
                 .map(|endpoint| endpoint as Arc<dyn ChatEndpoint>),

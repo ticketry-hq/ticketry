@@ -6,6 +6,10 @@
 //!
 //! On a supervised host each use issues a 10-minute settings session through
 //! the supervisor's ledger and revokes it on [`SettingsConnection::close`].
+//! On the user's own server the root sign-in already holds those scopes, so
+//! no session is issued; a refusal of it is reported to the attached host.
+//! The attached host never changes `continueThreadsAfterServerUpdate`, a
+//! setting of the user's whole server (plan D12).
 //! A caller cancelled before closing leaves the id in the ledger, which the
 //! supervisor revokes with the watch's other sessions.
 
@@ -60,6 +64,15 @@ impl HostAccess {
                         Err(error.to_string())
                     }
                 }
+            }
+            Self::Attached(_) => {
+                self.open_connection(endpoint)
+                    .await
+                    .map(|connection| SettingsConnection {
+                        connection,
+                        session: None,
+                    })
+                    .map_err(|error| error.to_string())
             }
             #[cfg(test)]
             Self::Fixed(_) => RpcConnection::open(endpoint.origin(), &endpoint.bearer_token())

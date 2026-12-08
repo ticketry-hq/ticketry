@@ -95,6 +95,7 @@ fn refused_status(refusal: InstallRefusal) -> ChatHostInstallStatus {
         InstallRefusal::External => ChatHostInstallStatus::External,
         InstallRefusal::NotOwned => ChatHostInstallStatus::NotOwned,
         InstallRefusal::Busy => ChatHostInstallStatus::Checking,
+        InstallRefusal::AttachedServer => ChatHostInstallStatus::Attached,
     }
 }
 

@@ -20,6 +20,7 @@ use ticketry_runs::{work_item_id_forms, LaunchPreparationParticipant, RunHostKin
 
 #[cfg(feature = "test-checkpoints")]
 use crate::chat_endpoint::ChatEndpoint;
+use crate::attached_host::AttachedHost;
 use crate::chat_endpoint::SupervisedEndpoint;
 use crate::command_journal::CommandJournal;
 use crate::host_access::HostAccess;
@@ -69,6 +70,20 @@ impl ChatRunHost {
     ) -> Arc<Self> {
         Arc::new(Self::with_access(
             HostAccess::Supervised(supervisor),
+            database,
+            ticket_authority,
+        ))
+    }
+
+    /// A run host over the user's own T3 server (plan S5). Run servers there
+    /// carry this install's tag, and nothing server-wide is changed.
+    pub fn attached(
+        host: Arc<AttachedHost>,
+        database: DatabaseConnection,
+        ticket_authority: Option<TicketRunAuthority>,
+    ) -> Arc<Self> {
+        Arc::new(Self::with_access(
+            HostAccess::Attached(host),
             database,
             ticket_authority,
         ))

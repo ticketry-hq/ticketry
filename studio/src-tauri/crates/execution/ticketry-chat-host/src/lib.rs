@@ -41,6 +41,7 @@ mod archive_download;
 mod archive_import;
 mod archive_unpack;
 mod attached_auth_http;
+mod attached_host;
 mod attached_server_record;
 mod attached_sign_in;
 mod auth_session;
@@ -128,6 +129,7 @@ mod test_store;
 mod test_support;
 
 pub use archive_unpack::inspect_release_archive;
+pub use attached_host::{AttachedHost, AttachedHostConfig};
 pub use attached_server_record::AttachedConnection;
 pub use chat_endpoint::{ChatEndpoint, SupervisedEndpoint, ThreadLookupError};
 pub use chat_host_executable::ChatHostExecutable;

@@ -1,18 +1,22 @@
 //! How the launch and recovery code reach the chat host: through the
-//! supervisor in every build, or through one fixed endpoint in unit tests.
+//! supervisor of the built-in server, through the attached host of the
+//! user's own server, or through one fixed endpoint in unit tests.
 
 use std::sync::Arc;
 #[cfg(test)]
 use std::sync::Mutex;
 
-use crate::chat_endpoint::SupervisedEndpoint;
+use crate::attached_host::AttachedHost;
+use crate::chat_endpoint::{ChatEndpoint, SupervisedEndpoint};
 use crate::host_status::ChatHostStatus;
+use crate::rpc_connection::{RpcConnection, RpcError};
 use crate::run_server_names::RunServerNames;
 use crate::supervisor::ChatHostSupervisor;
 
 #[derive(Clone)]
 pub(crate) enum HostAccess {
     Supervised(Arc<ChatHostSupervisor>),
+    Attached(Arc<AttachedHost>),
     #[cfg(test)]
     Fixed(Arc<Mutex<FixedHost>>),
 }
@@ -29,13 +33,38 @@ pub(crate) struct FixedHost {
 
 impl HostAccess {
     /// How this host names its run servers (plan D13): the built-in server
-    /// is Ticketry's alone.
+    /// is Ticketry's alone; on the user's own server names carry this
+    /// install's tag.
     pub(crate) fn run_server_names(&self) -> RunServerNames {
         match self {
             Self::Supervised(_) => RunServerNames::BuiltIn,
+            Self::Attached(host) => host.run_server_names(),
             #[cfg(test)]
             Self::Fixed(host) => host.lock().unwrap().names.clone(),
         }
+    }
+
+    /// A launch, watch, cleanup or settings connection was refused with the
+    /// current sign-in. The attached host then shows `signInExpired` until a
+    /// new link replaces it; the supervisor re-issues its own sessions, so
+    /// this changes nothing for the built-in server.
+    pub(crate) fn report_auth_expired(&self) {
+        if let Self::Attached(host) = self {
+            host.report_auth_expired();
+        }
+    }
+
+    /// A command connection to `endpoint` with its bearer; a refused
+    /// sign-in is reported (see [`Self::report_auth_expired`]).
+    pub(crate) async fn open_connection(
+        &self,
+        endpoint: &SupervisedEndpoint,
+    ) -> Result<RpcConnection, RpcError> {
+        let opened = RpcConnection::open(endpoint.origin(), &endpoint.bearer_token()).await;
+        if matches!(opened, Err(RpcError::AuthExpired)) {
+            self.report_auth_expired();
+        }
+        opened
     }
 
     /// True while the host can take a command now.
@@ -43,6 +72,9 @@ impl HostAccess {
         match self {
             Self::Supervised(supervisor) => {
                 supervisor.status() == ChatHostStatus::Ready && supervisor.endpoint().is_some()
+            }
+            Self::Attached(host) => {
+                host.status() == ChatHostStatus::Ready && host.endpoint().is_some()
             }
             #[cfg(test)]
             Self::Fixed(host) => !host.lock().unwrap().down,
@@ -53,6 +85,7 @@ impl HostAccess {
     pub(crate) fn endpoint(&self) -> Option<Arc<SupervisedEndpoint>> {
         match self {
             Self::Supervised(supervisor) => supervisor.endpoint(),
+            Self::Attached(host) => host.endpoint(),
             #[cfg(test)]
             Self::Fixed(host) => Some(host.lock().unwrap().endpoint.clone()),
         }
@@ -63,6 +96,7 @@ impl HostAccess {
     pub(crate) fn ready_epoch(&self) -> u64 {
         match self {
             Self::Supervised(supervisor) => supervisor.ready_epoch(),
+            Self::Attached(host) => host.ready_epoch(),
             #[cfg(test)]
             Self::Fixed(host) => host.lock().unwrap().ready_epoch,
         }

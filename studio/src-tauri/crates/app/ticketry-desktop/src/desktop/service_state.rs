@@ -17,6 +17,12 @@ pub struct DesktopServiceState {
     /// The supervised chat host; agent-chat builds only.
     #[cfg(all(target_os = "macos", feature = "agent-chat"))]
     pub chat_host: Mutex<Option<std::sync::Arc<ticketry_chat_host::ChatHostSupervisor>>>,
+    /// The user's own T3 server as the chat host, in an attached launch.
+    #[cfg(all(target_os = "macos", feature = "agent-chat"))]
+    pub(crate) attached_host: Mutex<Option<std::sync::Arc<ticketry_chat_host::AttachedHost>>>,
+    /// This launch's chat server, fixed at startup (plan S5).
+    #[cfg(all(target_os = "macos", feature = "agent-chat"))]
+    pub(crate) chat_launch_mode: std::sync::OnceLock<crate::desktop::attached_chat_host::LaunchMode>,
     /// The chat watcher (recovery included); agent-chat builds only.
     #[cfg(all(target_os = "macos", feature = "agent-chat"))]
     pub chat_watcher: Mutex<Option<ticketry_chat_host::ChatWatcherRuntime>>,
@@ -53,6 +59,10 @@ impl DesktopServiceState {
             planner_runtime: Mutex::new(None),
             #[cfg(all(target_os = "macos", feature = "agent-chat"))]
             chat_host: Mutex::new(None),
+            #[cfg(all(target_os = "macos", feature = "agent-chat"))]
+            attached_host: Mutex::new(None),
+            #[cfg(all(target_os = "macos", feature = "agent-chat"))]
+            chat_launch_mode: std::sync::OnceLock::new(),
             #[cfg(all(target_os = "macos", feature = "agent-chat"))]
             chat_watcher: Mutex::new(None),
             #[cfg(all(target_os = "macos", feature = "agent-chat"))]

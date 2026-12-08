@@ -28,7 +28,6 @@ use crate::command_journal::CommandJournal;
 use crate::host_status::ChatHostStatus;
 use crate::launch_service::ChatRunHost;
 use crate::launch_settlement::{settle_failed, withdraw_ended};
-use crate::rpc_connection::RpcConnection;
 use crate::run_cleanup::stop_thread_work;
 use crate::run_servers::{reconcile, thread_names};
 use crate::run_threads::{has_ended, on_other_environment};
@@ -326,7 +325,7 @@ impl ChatLaunchRecovery {
                 {
                     log("accept", error);
                 }
-                let Ok(connection) = RpcConnection::open(endpoint.origin(), &bearer).await else {
+                let Ok(connection) = self.host.access.open_connection(endpoint).await else {
                     self.defer(
                         &effect.effect_id,
                         "chat_host_unreachable",

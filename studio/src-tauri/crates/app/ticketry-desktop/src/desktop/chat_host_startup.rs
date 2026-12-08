@@ -19,6 +19,7 @@ use ticketry_chat_host::{
 };
 use ticketry_launch::ChatHostSlot;
 
+use super::attached_chat_host::{is_attached_launch, start_attached_chat_host, LaunchMode};
 use super::chat_host_install_runtime::create_installer;
 use super::chat_host_runtime::{owns_directory, start_chat_host};
 use super::chat_launch_runtime::install_chat_launches;
@@ -45,6 +46,13 @@ pub(crate) fn begin_chat_host(application: &AppHandle, inputs: ChatHostStartInpu
         .chat_host_start
         .lock()
         .expect("chat host start lock poisoned") = Some(inputs.clone());
+    // The mode read once with the chat views' state; it holds for the launch.
+    let launch = application.state::<crate::agent_chat::AgentChatState>().launch();
+    let _ = state.chat_launch_mode.set(launch.mode);
+    if launch.mode == LaunchMode::Attached {
+        start_attached_chat_host(application, &inputs);
+        return;
+    }
     let source = ChatHostExecutable::resolve(&inputs.data_directory);
     let owned = {
         let ownership = application.state::<DesktopDataDirectoryOwnership>();
@@ -180,6 +188,9 @@ impl InstallSupervision for DesktopInstallSupervision {
 
     fn after_installed(&self) -> BoxFuture<'_, ()> {
         Box::pin(async move {
+            if is_attached_launch(&self.application.state::<DesktopServiceState>()) {
+                return;
+            }
             match self.hold.release_into(self.running()) {
                 AfterInstall::Restarted => {}
                 AfterInstall::StartHost => {

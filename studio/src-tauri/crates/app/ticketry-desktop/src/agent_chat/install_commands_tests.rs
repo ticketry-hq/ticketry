@@ -57,6 +57,8 @@ fn each_refusal_is_answered_as_a_value_with_its_status() {
         (InstallRefusal::Unsupported, "unsupported", "unsupported"),
         (InstallRefusal::External, "external", "external"),
         (InstallRefusal::NotOwned, "notOwned", "notOwned"),
+        // Plan S5, D-92: an attached launch installs nothing.
+        (InstallRefusal::AttachedServer, "attached", "attachedServer"),
     ] {
         let app = app(Some(Err(refusal)));
         let status = invoke(&app.main, "agent_chat_host_install_status", Value::Null).unwrap();

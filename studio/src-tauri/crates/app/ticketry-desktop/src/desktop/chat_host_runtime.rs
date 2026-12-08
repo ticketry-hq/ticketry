@@ -100,6 +100,10 @@ pub(crate) fn start_chat_host(
     ownership: &DataDirectoryGuard,
     data_directory: &Path,
 ) -> Option<Arc<ChatHostSupervisor>> {
+    // An attached launch never starts the built-in server (plan D11).
+    if super::attached_chat_host::is_attached_launch(&application.state::<DesktopServiceState>()) {
+        return None;
+    }
     let source = ChatHostExecutable::resolve(data_directory);
     let config = match ChatHostConfig::for_executable(&source, data_directory) {
         Ok(Some(config)) => config,
@@ -166,7 +170,12 @@ pub(crate) const NO_CHAT_HOST: &str = "no supervised chat host is running";
 /// Retry: asks the running supervisor to bring the host up again now. The
 /// supervisor stops an owned sidecar first, and over a version mismatch
 /// replaces the server in this profile's T3 home once verified as its own.
+/// In an attached launch it is Check again: one poll of the user's server,
+/// which is never restarted.
 pub(crate) fn restart_chat_host(state: &DesktopServiceState) -> Result<(), String> {
+    if super::attached_chat_host::check_attached_host(state) {
+        return Ok(());
+    }
     let supervisor = state
         .chat_host
         .lock()
@@ -197,6 +206,7 @@ pub(crate) fn stop_chat_host(state: &DesktopServiceState) {
     if let Some(watcher) = watcher {
         tauri::async_runtime::block_on(watcher.shutdown());
     }
+    super::attached_chat_host::stop_attached_chat_host(state);
     let supervisor = state
         .chat_host
         .lock()
@@ -225,7 +235,7 @@ pub(crate) fn owns_directory(ownership: &DataDirectoryGuard, data_directory: &Pa
 
 /// Calls `emit` with the current status and every later change until the
 /// supervisor is gone.
-async fn relay(mut status: watch::Receiver<ChatHostStatus>, mut emit: impl FnMut(&ChatHostStatus)) {
+pub(crate) async fn relay(mut status: watch::Receiver<ChatHostStatus>, mut emit: impl FnMut(&ChatHostStatus)) {
     loop {
         emit(&status.borrow_and_update().clone());
         if status.changed().await.is_err() {
@@ -234,7 +244,7 @@ async fn relay(mut status: watch::Receiver<ChatHostStatus>, mut emit: impl FnMut
     }
 }
 
-fn publish(application: &tauri::AppHandle, status: &ChatHostStatus) {
+pub(crate) fn publish(application: &tauri::AppHandle, status: &ChatHostStatus) {
     let _ = application.emit(CHAT_HOST_STATUS_EVENT, status);
     if let Some(notice) = notice_for(status) {
         let state = application.state::<DesktopServiceState>();

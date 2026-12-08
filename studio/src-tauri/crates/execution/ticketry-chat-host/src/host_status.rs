@@ -22,6 +22,12 @@ pub enum ChatHostStatusReason {
     /// The installed `t3` no longer hashes to the pinned value, so it was not
     /// run; the install is damaged and Reinstall is a person's click.
     ExecutableChanged,
+    /// The user's own server: another T3 server answers on the saved
+    /// address, so nothing signed in is sent there (plan D20).
+    ServerChanged,
+    /// The user's own server refused the saved sign-in; a new pairing link
+    /// restores it.
+    SignInExpired,
 }
 
 impl ChatHostStatusReason {
@@ -34,6 +40,8 @@ impl ChatHostStatusReason {
             Self::GaveUp => "gaveUp",
             Self::SettingsRefused => "settingsRefused",
             Self::ExecutableChanged => "executableChanged",
+            Self::ServerChanged => "serverChanged",
+            Self::SignInExpired => "signInExpired",
         }
     }
 }
@@ -137,6 +145,14 @@ mod tests {
             (
                 ChatHostStatus::Failed(ChatHostStatusReason::ExecutableChanged),
                 r#"{"state":"failed","reason":"executableChanged","found":null,"expected":null}"#,
+            ),
+            (
+                ChatHostStatus::Failed(ChatHostStatusReason::ServerChanged),
+                r#"{"state":"failed","reason":"serverChanged","found":null,"expected":null}"#,
+            ),
+            (
+                ChatHostStatus::Failed(ChatHostStatusReason::SignInExpired),
+                r#"{"state":"failed","reason":"signInExpired","found":null,"expected":null}"#,
             ),
             (
                 ChatHostStatus::VersionMismatch {

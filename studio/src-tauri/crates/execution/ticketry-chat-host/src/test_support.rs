@@ -176,6 +176,20 @@ pub(crate) struct FakeServerState {
     pub(crate) chat: Mutex<Option<Arc<crate::test_chat_fake::ChatFake>>>,
     /// The sign-in routes (Phase 6 attached server).
     pub(crate) auth: crate::test_auth_fake::AuthFake,
+    /// Every request's path and whether it carried an Authorization header.
+    pub(crate) seen: Mutex<Vec<(String, bool)>>,
+}
+
+async fn record_seen(
+    State(state): State<Arc<FakeServerState>>,
+    request: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> Response {
+    state.seen.lock().unwrap().push((
+        request.uri().path().to_owned(),
+        request.headers().contains_key("authorization"),
+    ));
+    next.run(request).await
 }
 
 fn chat_of(state: &FakeServerState) -> Option<Arc<crate::test_chat_fake::ChatFake>> {
@@ -201,6 +215,7 @@ impl FakeServer {
             .route("/api/projects/mutate", post(project_mutate))
             .route("/ws", get(socket))
             .merge(crate::test_auth_fake::routes())
+            .layer(axum::middleware::from_fn_with_state(state.clone(), record_seen))
             .with_state(state.clone());
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = listener.local_addr().unwrap().port();
@@ -224,6 +239,11 @@ impl FakeServer {
 
     pub(crate) fn requests(&self) -> Vec<(String, Value)> {
         self.state.requests.lock().unwrap().clone()
+    }
+
+    /// Each request's path and whether it carried a credential header.
+    pub(crate) fn seen(&self) -> Vec<(String, bool)> {
+        self.state.seen.lock().unwrap().clone()
     }
 
     pub(crate) fn client_frames(&self) -> Vec<Value> {

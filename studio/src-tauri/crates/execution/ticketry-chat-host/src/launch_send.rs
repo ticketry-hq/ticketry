@@ -125,7 +125,9 @@ impl ChatRunHost {
                 return fail("chat_project_rejected", message, true).await
             }
         };
-        let connection = RpcConnection::open(endpoint.origin(), &bearer)
+        let connection = self
+            .access
+            .open_connection(&endpoint)
             .await
             .map_err(pending)?;
         // An End may have landed while the project was ensured; an ended run

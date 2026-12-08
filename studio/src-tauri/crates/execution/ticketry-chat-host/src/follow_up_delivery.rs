@@ -23,7 +23,7 @@ use crate::launch_participant::mint_id;
 use crate::launch_send::{pending, storage};
 use crate::launch_service::ChatRunHost;
 use crate::orchestration_commands::dispatch_message;
-use crate::rpc_connection::{RpcConnection, RpcError};
+use crate::rpc_connection::RpcError;
 use crate::run_cleanup::idle_bound;
 use crate::thread_projection::{read_projection, ProjectionRead};
 
@@ -83,8 +83,7 @@ impl ChatRunHost {
             KeyedRecord::Existing(command) => return Ok(recorded(&command)),
             KeyedRecord::Journaled => {}
         }
-        let Ok(connection) = RpcConnection::open(endpoint.origin(), &endpoint.bearer_token()).await
-        else {
+        let Ok(connection) = self.access.open_connection(&endpoint).await else {
             return Ok(Delivery::InFlight);
         };
         // The row is journaled: from here an error is not "nothing was

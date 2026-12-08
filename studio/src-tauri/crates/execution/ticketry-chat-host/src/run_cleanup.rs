@@ -26,7 +26,7 @@ use crate::launch_participant::mint_id;
 use crate::launch_send::{pending, storage};
 use crate::launch_service::ChatRunHost;
 use crate::orchestration_commands::set_tool_override;
-use crate::rpc_connection::{RpcConnection, RpcError};
+use crate::rpc_connection::RpcError;
 use crate::run_interrupt::{interrupt_active_runs, Interrupted};
 use crate::run_servers::{remove, server_for_run};
 use crate::run_threads::{launch_unsettled, thread_for_run, RunThread};
@@ -163,7 +163,7 @@ async fn stop_one_thread(
     if projection.active_runs().next().is_none() {
         return Some(true);
     }
-    let connection = RpcConnection::open(endpoint.origin(), &bearer).await.ok()?;
+    let connection = host.access.open_connection(endpoint).await.ok()?;
     let interrupted = interrupt_active_runs(
         &host.database,
         &connection,
@@ -206,7 +206,9 @@ pub(crate) async fn finish_cleanup(
         .await
         .map_err(storage)?
     {
-        let connection = RpcConnection::open(endpoint.origin(), &endpoint.bearer_token())
+        let connection = host
+            .access
+            .open_connection(endpoint)
             .await
             .map_err(pending)?;
         let thread_id = match own_thread(host, endpoint, agent_run_id).await {

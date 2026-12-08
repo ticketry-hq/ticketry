@@ -79,7 +79,9 @@ impl<'a> TicketSend<'a> {
             .await
             .map_err(storage)?
             .ok_or_else(|| storage("The ticket launch has no run server."))?;
-        let connection = RpcConnection::open(endpoint.origin(), &endpoint.bearer_token())
+        let connection = host
+            .access
+            .open_connection(endpoint)
             .await
             .map_err(pending)?;
         Ok(Self {

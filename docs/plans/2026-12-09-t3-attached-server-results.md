@@ -39,7 +39,7 @@ name were exercised.
 | S2 | done: `server-mode.json` and `attached-server.json` written 0600 through one private-file writer; the bearer never formats | 556f31a9 |
 | S3 | done: pairing links (three forms) parsed to a local port; connect reads the descriptor, refuses another protocol, asks the guard before the code is spent, exchanges, checks scopes; chat-view tokens and session reads over HTTP. Rule 17: only the pre-existing `host_config.rs:25` comment | 14aa5e18 |
 | S4 | done: run-server names come from one scheme (`ticketry-r<n>` built-in, `tk<tag>r<n>` attached) taken from the `HostAccess` variant; overhaul-942 (two tags on one server leave each other alone) and the D13 length test pass. Rule 17: only the pre-existing comment | (this commit) |
-| S5 | not started | |
+| S5 | done: an attached launch reads the saved mode once, starts no installer or supervisor and polls the user's server (`AttachedHost`): Ready, Unreachable, `serverChanged` (D20, nothing signed in sent), `signInExpired`; launches, recovery, follow-ups and cleanup connect through it with the install's tagged names; overhaul-939 (tagged names, no `continueThreadsAfterServerUpdate`, across two starts) and D19 (no Rust source names a port in 3773–3783) pass. Rule 17: only the pre-existing comment | (this commit) |
 | S6 | not started | |
 | S7 | not started | |
 | S8 | not started | |
@@ -80,6 +80,25 @@ name were exercised.
   = 64). The D13 test was not run red on its own; the slice's red was
   overhaul-942 with the scheme ignored. Today's built-in `ticketry-r<n>` fits the same rule only up to
   n = 99; built-in naming is unchanged tonight, as the plan says.
+- S5: the launch mode is read in `AgentChatState::for_data_directory` (the
+  chat views' state is built first, at `manage`) and copied into
+  `DesktopServiceState` at `begin_chat_host`; the LLD placed the read in
+  startup. One read, held for the launch, as the plan asks.
+- S5: when the saved origin changes, the attached host reports one poll of
+  `Starting` (no endpoint) before Ready on the new origin, so the watcher and
+  recovery see a fresh Ready and the desktop closes the chat views (their
+  navigation lock is fixed to the old origin) before the status event.
+- S5: an attached launch's install status is a new `attached` state and every
+  install command is refused `attachedServer` (the installer slot holds that
+  refusal), rather than hiding the install rows only in the page.
+- S5: overhaul-939 was not red on its own: its behavior (tagged names, no
+  continuation patch) landed with S4 and S5a; the slice's reds were D20 (with
+  the environment check off) and D19 (a probe file naming a port), and the
+  desktop's `attached` install status (mapped to Checking).
+- S5: under load (load average about 8) the full chat-host suite flaked once
+  each in `supervisor_identity_tests` (`serve_count` 2) and `run_cleanup`
+  ("thread did not go idle"); each passed alone 3 of 3, and the suite passes
+  with `--test-threads=4`.
 - S3 code is not called outside tests until S5, so the library build warns
   that its constants and functions are unused until then.
 - S1: `RunThread` became the public three-way answer (`Thread`, `NoThread`,

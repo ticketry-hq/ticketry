@@ -42,13 +42,9 @@ pub fn launch_rust_runtime(
     startup_trace.record("planner-composed");
     let spool_directory = ticketry_runs::ensure_hook_spool_directory(&data_directory)?;
 
-    let terminal_launch = ticketry_terminal::TerminalLaunchService::new(
-        database.clone(),
-        Arc::new(composed.terminal_runtime().clone()),
-    )
-    .with_authority(Arc::new(ticketry_launch::LaunchAuthorityService::new(
-        database.clone(),
-    )));
+    // MCP's launch service shares the slot the chat host is installed into
+    // below, so `terminate_current_run` reaches it.
+    let terminal_launch = composed.terminal_launch_service();
     launch_runtime.configure_terminal_authority(ticketry_terminal::TerminalRuntimeAuthority {
         database: database.clone(),
         paths: ticketry_launch::LaunchPathsService::new(database.clone()),

@@ -36,8 +36,11 @@ pub struct WorktrackerMcpService {
     /// the GraphQL title resolver. MCP only renames through it; it never starts
     /// an app-server of its own.
     codex_titles: Option<ticketry_terminal::InstantRunTicketTitleService>,
-    /// The lent service's chat host slot (clones share it, so a host installed
-    /// after startup is seen), or an empty slot when no service is lent.
+    /// The lent service's chat host slot, or an empty slot when no service is
+    /// lent. A host installed later is seen only when the lent service was
+    /// composed with the installed slot
+    /// (`ComposedCommandRuntime::terminal_launch_service`); a bare
+    /// `TerminalLaunchService::new` holds a slot of its own that stays empty.
     chat_host: ticketry_launch::ChatHostSlot,
     readiness_data_directory: PathBuf,
     surface: Arc<ToolSurface>,

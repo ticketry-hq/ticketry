@@ -134,19 +134,38 @@ async fn terminate_chat_run(
 }
 
 /// After the response grace, asks a Ready chat host to stop the thread's work
-/// and confirm. Without one the cleanup row waits for the watcher.
+/// and confirm. Without one the cleanup row waits for the watcher, and the
+/// log says which: no host in this slot (a composition fault) or a host that
+/// is not Ready.
 fn confirm_after_grace(chat_host: &ChatHostSlot, agent_run_id: &str) {
     let chat_host = chat_host.clone();
     let agent_run_id = agent_run_id.to_owned();
     tokio::spawn(async move {
         tokio::time::sleep(RESPONSE_GRACE).await;
         let Ok(host) = chat_host.ready_host() else {
+            eprintln!(
+                "{}",
+                unconfirmed_cleanup_notice(&agent_run_id, chat_host.host().is_some())
+            );
             return;
         };
         if let Err(error) = host.end_and_confirm(&agent_run_id).await {
             eprintln!("Ticketry could not confirm the chat cleanup of {agent_run_id}: {error}");
         }
     });
+}
+
+/// The log line for a chat end whose cleanup the chat host did not confirm.
+fn unconfirmed_cleanup_notice(agent_run_id: &str, host_installed: bool) -> String {
+    if host_installed {
+        format!(
+            "Ticketry ended chat run {agent_run_id}; the chat host is not Ready, so its watcher will clean up the thread"
+        )
+    } else {
+        format!(
+            "Ticketry ended chat run {agent_run_id}, but this MCP service holds no chat host; the thread is cleaned up only by the chat host's watcher"
+        )
+    }
 }
 
 async fn terminate_terminal_run(
@@ -221,6 +240,12 @@ fn compatibility_code(error: &TerminalCleanupError) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_unconfirmed_chat_cleanup_names_why() {
+        assert!(unconfirmed_cleanup_notice("run-1", false).contains("holds no chat host"));
+        assert!(unconfirmed_cleanup_notice("run-1", true).contains("not Ready"));
+    }
 
     #[test]
     fn termination_errors_keep_the_established_run_control_codes() {

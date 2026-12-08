@@ -21,11 +21,14 @@ pub(crate) struct WatchedRun {
     pub(crate) lifecycle_updated_at: Option<String>,
     pub(crate) ended_at: Option<String>,
     pub(crate) outside_activity_at: Option<String>,
+    /// The first turn ended before the agent reached Ticketry; the watcher
+    /// checks again on every poll until it has (`first_turn_check`).
+    pub(crate) first_turn_pending: bool,
 }
 
 const COLUMNS: &str = "r.id, r.issue_id, e.project_id, r.t3_thread_id, r.t3_watch_ordinal,
      r.t3_watch_sequence, r.lifecycle_state, r.ended_at, r.t3_outside_activity_at,
-     r.lifecycle_updated_at, r.scope";
+     r.lifecycle_updated_at, r.scope, r.t3_first_turn_pending_at IS NOT NULL";
 
 const SETTLED: &str = "FROM agent_runs r
      JOIN runs_launch_effects e ON e.agent_run_id = r.id AND e.state = 'applied'
@@ -105,5 +108,6 @@ fn watched(row: &QueryResult) -> Result<WatchedRun, DbErr> {
         outside_activity_at: row.try_get_by_index(8)?,
         lifecycle_updated_at: row.try_get_by_index(9)?,
         scope: row.try_get_by_index(10)?,
+        first_turn_pending: row.try_get_by_index(11)?,
     })
 }

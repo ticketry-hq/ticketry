@@ -51,6 +51,7 @@ pub const AGENT_RUN_COLUMNS: &[&str] = &[
     "t3_outside_activity_at",
     "mcp_handshake_at",
     "mcp_handshake_cwd",
+    "t3_first_turn_pending_at",
 ];
 
 /// Additive `agent_runs` columns. The definitions are the exact text both
@@ -71,6 +72,10 @@ pub(crate) const AGENT_RUN_RECONCILED_COLUMNS: &[(&str, &str)] = &[
     // part of the generated entity or the GraphQL contract.
     ("mcp_handshake_at", "varchar NULL"),
     ("mcp_handshake_cwd", "text NULL"),
+    // Set when a ticket chat's first turn ended before its agent reached
+    // Ticketry; while set the chat host re-checks on each poll
+    // (`ticketry-chat-host` `first_turn_check.rs`). Internal: raw SQL only.
+    ("t3_first_turn_pending_at", "varchar NULL"),
 ];
 
 /// How a copy or digest of `agent_runs` reads a column an older store may
@@ -469,7 +474,8 @@ CREATE TABLE agent_runs__rust (
     t3_watch_sequence integer NULL,
     t3_outside_activity_at varchar NULL,
     mcp_handshake_at varchar NULL,
-    mcp_handshake_cwd text NULL
+    mcp_handshake_cwd text NULL,
+    t3_first_turn_pending_at varchar NULL
 );
 "#;
 
@@ -482,6 +488,33 @@ mod tests {
     use sea_orm::{ConnectionTrait, Database, DbBackend, Statement};
 
     use super::*;
+
+    #[tokio::test]
+    async fn an_upgraded_store_gains_the_first_turn_marker_empty() {
+        let database = Database::connect("sqlite::memory:").await.unwrap();
+        database
+            .execute_unprepared(
+                "CREATE TABLE agent_runs (id TEXT PRIMARY KEY, status TEXT);
+                 INSERT INTO agent_runs VALUES ('run-1', 'running');",
+            )
+            .await
+            .unwrap();
+        reconcile_agent_run_columns(&database).await.unwrap();
+        reconcile_agent_run_columns(&database).await.unwrap();
+        let row = database
+            .query_one_raw(Statement::from_string(
+                DbBackend::Sqlite,
+                "SELECT t3_first_turn_pending_at FROM agent_runs".to_owned(),
+            ))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            row.try_get::<Option<String>>("", "t3_first_turn_pending_at")
+                .unwrap(),
+            None
+        );
+    }
 
     #[tokio::test]
     async fn stage_skill_reconciliation_preserves_existing_run_history_and_warning() {

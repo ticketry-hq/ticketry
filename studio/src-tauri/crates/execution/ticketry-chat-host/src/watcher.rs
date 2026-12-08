@@ -211,7 +211,7 @@ impl Watcher {
             SnapshotRead::Present(snapshot) => {
                 let (facts, cursor) = map_snapshot(&run.cursor, &snapshot);
                 pass.facts += self.apply(run, facts, &cursor).await?;
-                if passed_first_run(run, &snapshot, &cursor) {
+                if first_turn_due(run, &snapshot, &cursor) {
                     self.check_first_turn(run).await;
                 }
                 match snapshot.projection.thread.closure() {
@@ -227,8 +227,9 @@ impl Watcher {
         Ok(())
     }
 
-    /// The ticket chat's first T3 run has ended: did its agent reach
-    /// Ticketry, from the worktree? Logged, never propagated.
+    /// The ticket chat's first T3 run has ended (or it ended before the
+    /// agent reached Ticketry): did its agent reach Ticketry, from the
+    /// worktree? Logged, never propagated.
     async fn check_first_turn(&self, run: &WatchedRun) {
         if let Err(error) = check_first_turn(&self.host.runs, &self.host.database, &run.id).await {
             log("first turn", error);
@@ -339,6 +340,18 @@ impl Watcher {
         }
         pass
     }
+}
+
+/// A ticket chat's first-turn check is due on the poll whose cursor moves
+/// past its first T3 run, and on every poll while that check is pending
+/// (the agent had not reached Ticketry). The marker, not the attention
+/// reason, keeps it due: the next lifecycle change clears the reason.
+fn first_turn_due(
+    run: &WatchedRun,
+    snapshot: &crate::thread_snapshot::ThreadSnapshot,
+    cursor: &WatchCursor,
+) -> bool {
+    run.scope == TICKET_SCOPE && (run.first_turn_pending || passed_first_run(run, snapshot, cursor))
 }
 
 /// True once, on the poll whose cursor moves past a ticket chat's first T3

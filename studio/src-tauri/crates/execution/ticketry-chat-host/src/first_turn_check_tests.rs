@@ -3,17 +3,10 @@ use sea_orm::ConnectionTrait;
 use super::*;
 use crate::test_store;
 
-/// The fixture store, upgraded with the two handshake columns, and one live
-/// chat run in `worktree`.
+/// The fixture store (it has the handshake columns and the first-turn
+/// marker) and one live chat run in `worktree`.
 async fn store(worktree: &str) -> (tempfile::TempDir, DatabaseConnection) {
     let (directory, database) = test_store::open().await;
-    database
-        .execute_unprepared(
-            "ALTER TABLE agent_runs ADD COLUMN mcp_handshake_at TEXT;
-             ALTER TABLE agent_runs ADD COLUMN mcp_handshake_cwd TEXT;",
-        )
-        .await
-        .unwrap();
     test_store::insert_chat_run(&database, "run-1", "env-1", Some("thread-1")).await;
     database
         .execute_raw(Statement::from_sql_and_values(
@@ -166,4 +159,158 @@ async fn first_turn_check_wrong_folder_ends_the_run_once() {
     .await
     .unwrap();
     assert_eq!(cleanups, 1, "the cleanup interrupts the thread");
+}
+
+async fn reason_events(database: &DatabaseConnection, reason: Option<&str>) -> i64 {
+    let filter = match reason {
+        Some(reason) => format!("= '{reason}'"),
+        None => "IS NULL".to_owned(),
+    };
+    test_store::scalar::<i64>(
+        database,
+        &format!(
+            "SELECT COUNT(*) FROM runs_status_events
+             WHERE agent_run_id = 'run-1' AND event_kind = 'agent_run.lifecycle'
+               AND json_extract(payload, '$.attentionReason') {filter}"
+        ),
+    )
+    .await
+    .unwrap()
+}
+
+async fn check(database: &DatabaseConnection) -> FirstTurn {
+    check_first_turn(&RunsServices::new(database.clone()), database, "run-1")
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn first_turn_check_not_reached_marks_the_run_pending() {
+    let worktree = tempfile::tempdir().unwrap();
+    let (_directory, database) = store(worktree.path().to_str().unwrap()).await;
+
+    assert_eq!(check(&database).await, FirstTurn::NotReached);
+    assert!(text(&database, "t3_first_turn_pending_at").await.is_some());
+}
+
+#[tokio::test]
+async fn first_turn_check_sets_the_reason_again_after_a_lifecycle_change_cleared_it() {
+    let worktree = tempfile::tempdir().unwrap();
+    let (_directory, database) = store(worktree.path().to_str().unwrap()).await;
+    assert_eq!(check(&database).await, FirstTurn::NotReached);
+    // The next turn's `working` fact writes the fact's own reason: none.
+    database
+        .execute_unprepared("UPDATE agent_runs SET attention_reason = NULL WHERE id = 'run-1'")
+        .await
+        .unwrap();
+
+    assert_eq!(check(&database).await, FirstTurn::NotReached);
+    assert_eq!(
+        text(&database, "attention_reason").await.as_deref(),
+        Some(UNREACHED_REASON)
+    );
+    assert_eq!(reason_events(&database, Some(UNREACHED_REASON)).await, 2);
+}
+
+#[tokio::test]
+async fn first_turn_check_never_overwrites_another_reason() {
+    let worktree = tempfile::tempdir().unwrap();
+    let (_directory, database) = store(worktree.path().to_str().unwrap()).await;
+    database
+        .execute_unprepared("UPDATE agent_runs SET attention_reason = 'other' WHERE id = 'run-1'")
+        .await
+        .unwrap();
+
+    assert_eq!(check(&database).await, FirstTurn::NotReached);
+    assert_eq!(
+        text(&database, "attention_reason").await.as_deref(),
+        Some("other")
+    );
+    assert!(
+        text(&database, "t3_first_turn_pending_at").await.is_some(),
+        "still checked again"
+    );
+    assert_eq!(reason_events(&database, Some(UNREACHED_REASON)).await, 0);
+}
+
+#[tokio::test]
+async fn first_turn_check_late_handshake_from_the_worktree_clears_the_mark() {
+    let worktree = tempfile::tempdir().unwrap();
+    let (_directory, database) = store(worktree.path().to_str().unwrap()).await;
+    assert_eq!(check(&database).await, FirstTurn::NotReached);
+    handshake(
+        &database,
+        &worktree.path().canonicalize().unwrap().to_string_lossy(),
+    )
+    .await;
+
+    assert_eq!(check(&database).await, FirstTurn::Reached);
+    assert_eq!(text(&database, "attention_reason").await, None);
+    assert_eq!(text(&database, "t3_first_turn_pending_at").await, None);
+    assert_eq!(text(&database, "ended_at").await, None);
+    assert_eq!(
+        reason_events(&database, None).await,
+        1,
+        "listeners see it clear"
+    );
+
+    // Settled: a further check writes nothing.
+    assert_eq!(check(&database).await, FirstTurn::Reached);
+    assert_eq!(reason_events(&database, None).await, 1);
+}
+
+#[tokio::test]
+async fn first_turn_check_late_handshake_keeps_a_reason_that_replaced_the_mark() {
+    let worktree = tempfile::tempdir().unwrap();
+    let (_directory, database) = store(worktree.path().to_str().unwrap()).await;
+    assert_eq!(check(&database).await, FirstTurn::NotReached);
+    database
+        .execute_unprepared("UPDATE agent_runs SET attention_reason = 'other' WHERE id = 'run-1'")
+        .await
+        .unwrap();
+    handshake(
+        &database,
+        &worktree.path().canonicalize().unwrap().to_string_lossy(),
+    )
+    .await;
+
+    assert_eq!(check(&database).await, FirstTurn::Reached);
+    assert_eq!(
+        text(&database, "attention_reason").await.as_deref(),
+        Some("other")
+    );
+    assert_eq!(text(&database, "t3_first_turn_pending_at").await, None);
+    assert_eq!(reason_events(&database, None).await, 0);
+}
+
+#[tokio::test]
+async fn first_turn_check_late_handshake_from_another_folder_ends_the_run() {
+    let worktree = tempfile::tempdir().unwrap();
+    let other = tempfile::tempdir().unwrap();
+    let (_directory, database) = store(worktree.path().to_str().unwrap()).await;
+    assert_eq!(check(&database).await, FirstTurn::NotReached);
+    handshake(&database, other.path().to_str().unwrap()).await;
+
+    assert_eq!(check(&database).await, FirstTurn::WrongFolder);
+    assert!(text(&database, "ended_at").await.is_some());
+    assert_eq!(
+        text(&database, "error").await.as_deref(),
+        Some(FOLDER_MISMATCH)
+    );
+    assert_eq!(text(&database, "t3_first_turn_pending_at").await, None);
+}
+
+#[tokio::test]
+async fn first_turn_check_does_not_mark_a_run_whose_handshake_is_recorded() {
+    let worktree = tempfile::tempdir().unwrap();
+    let (_directory, database) = store(worktree.path().to_str().unwrap()).await;
+    // The handshake lands after the check read the row: the guarded write
+    // leaves the reason alone and the marker makes the next poll settle it.
+    handshake(&database, "/anywhere").await;
+    mark_unreached(&RunsServices::new(database.clone()), &database, "run-1")
+        .await
+        .unwrap();
+    assert_eq!(text(&database, "attention_reason").await, None);
+    assert!(text(&database, "t3_first_turn_pending_at").await.is_some());
+    assert_eq!(reason_events(&database, Some(UNREACHED_REASON)).await, 0);
 }

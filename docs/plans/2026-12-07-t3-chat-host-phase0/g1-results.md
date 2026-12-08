@@ -81,12 +81,28 @@ scopes, so only this live gate would catch a regression.
 
 - **Codex wrote a trust entry to the user's own `~/.codex/config.toml`**
   (`[projects."<temp>/repo"] trust_level = "trusted"`, the scratch T3
-  project's root). T3-hosted Codex uses the user's Codex home. The entry was
-  removed after the run; the file is byte-identical to the snapshot taken
-  before (sha256 prefix `fbaacb7fdf12f25e`). The product leaves such entries
-  in place (D-20).
-- Nothing was written to `~/.claude`, `~/.t3` or the user's global `ticketry`
-  entries. MCP servers were registered only in the scratch T3 home.
+  project's root). T3-hosted Codex uses the user's Codex home. For the runs
+  recorded here the entry was removed by hand after the run; the file is
+  byte-identical to the snapshot taken before (sha256 prefix
+  `fbaacb7fdf12f25e`). The product leaves such entries in place (D-20).
+- **The harness now restores it.** A Codex round holds a drop guard
+  (`tests/chat_host_g1_live/provider_home.rs`) that snapshots
+  `$CODEX_HOME/config.toml` (else `~/.codex/config.toml`) before the harness
+  starts and writes it back byte for byte when the test ends, a panicking
+  test included. It cannot run on SIGKILL, and it never deletes: a file that
+  did not exist before is left in place with a warning.
+- **Provider transcripts are written to the user's own homes.** The
+  providers run with the user's `HOME`, so every run leaves transcript
+  folders: Claude under `~/.claude/projects` (one per working folder, named
+  from the scratch checkout and its `wt-<n>` worktrees, from this run and the
+  earlier attempts) and Codex as `rollout-*.jsonl` files under
+  `~/.codex/sessions/<yyyy>/<mm>/<dd>/`. The harness does not redirect
+  `CLAUDE_CONFIG_DIR`, because a scratch config folder can sign the user
+  out, and nothing removes these folders.
+- The providers' own bookkeeping in those homes (history, logs, session
+  state) is not audited by the gate. Nothing was written to `~/.t3` or the
+  user's global `ticketry` entries; MCP servers were registered only in the
+  scratch T3 home.
 - The sidecar outlives the test by design (it is adopted on the next start).
   After the last run the scratch one was confirmed by its command line
   (scratch binary, scratch base dir) and stopped by its own port; ports

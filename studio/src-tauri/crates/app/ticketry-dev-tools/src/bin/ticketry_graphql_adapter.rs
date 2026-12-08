@@ -127,13 +127,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             ticketry_edition::EDITION.name()
         ),
     }
-    let terminal_launch = ticketry_terminal::TerminalLaunchService::new(
-        database.clone(),
-        Arc::new(adopted.runtime.terminal_runtime().clone()),
-    )
-    .with_authority(Arc::new(ticketry_launch::LaunchAuthorityService::new(
-        database.clone(),
-    )));
+    // MCP's launch service shares the slot the chat host recovery installs
+    // into, so `terminate_current_run` reaches it.
+    let terminal_launch = adopted.runtime.terminal_launch_service();
     let mcp_runtime = mcp::start(
         &data_directory,
         &data_directory_guard,

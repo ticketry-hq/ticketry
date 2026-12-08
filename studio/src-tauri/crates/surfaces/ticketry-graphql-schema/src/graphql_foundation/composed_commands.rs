@@ -125,4 +125,19 @@ impl ComposedCommandRuntime {
     pub fn chat_host_slot(&self) -> ticketry_launch::ChatHostSlot {
         self.chat_host_slot.clone()
     }
+
+    /// A launch service for a surface outside the schema (MCP): the command
+    /// pool, the shared terminal runtime, launch authority, and this
+    /// runtime's chat host slot. Sharing the slot is what lets
+    /// `terminate_current_run` reach a chat host installed after startup.
+    pub fn terminal_launch_service(&self) -> ticketry_terminal::TerminalLaunchService {
+        ticketry_terminal::TerminalLaunchService::new(
+            self.commands.clone(),
+            std::sync::Arc::new(self.terminal_runtime.clone()),
+        )
+        .with_authority(std::sync::Arc::new(
+            ticketry_launch::LaunchAuthorityService::new(self.commands.clone()),
+        ))
+        .with_chat_host(self.chat_host_slot())
+    }
 }

@@ -15,7 +15,10 @@
 //! trivial. Every check is recorded (see `evidence`); a check never reached
 //! counts as failed. The sidecar is left running; stop it by its port.
 //! `g1_gate` also needs `TICKETRY_G1_T3_BINARY` (the scratch `t3` its F2
-//! kill verifies) and runs every check on one composed instance.
+//! kill verifies) and runs every check on one composed instance. A Codex
+//! round restores `~/.codex/config.toml` when it ends, panics included
+//! (`provider_home`); provider transcripts still land in the user's
+//! `~/.claude/projects` and `~/.codex/sessions`.
 
 mod common;
 
@@ -25,6 +28,8 @@ mod evidence;
 mod fixture;
 #[path = "chat_host_g1_live/harness.rs"]
 mod harness;
+#[path = "chat_host_g1_live/provider_home.rs"]
+mod provider_home;
 #[path = "chat_host_g1_live/round_one.rs"]
 mod round_one;
 #[path = "chat_host_g1_live/round_two.rs"]
@@ -42,6 +47,7 @@ use serde_json::json;
 
 use evidence::{Evidence, Verdict};
 use harness::{Harness, LiveSettings};
+use provider_home::ConfigRestore;
 
 const TURN: Duration = Duration::from_secs(240);
 
@@ -58,6 +64,8 @@ async fn g1_smoke() {
     let Some(settings) = LiveSettings::from_environment() else {
         panic!("TICKETRY_T3_LIVE_* and TICKETRY_G1_* must be set for the G1 gate");
     };
+    // Declared before the harness, so it restores after the harness drops.
+    let _codex_config = ConfigRestore::for_provider(&settings.provider);
     let mut evidence = Evidence::new(&settings.provider);
     let mut harness = Harness::start(settings).await;
     let ticket = fixture::TICKETS[0].clone();
@@ -124,6 +132,8 @@ async fn g1_gate() {
     } else {
         &CLAUDE_BLOCKING
     };
+    // Declared before the harness, so it restores after the harness drops.
+    let _codex_config = ConfigRestore::for_provider(&settings.provider);
     let mut evidence = Evidence::new(&settings.provider);
     let mut harness = Harness::start(settings).await;
     let registered = round_one::register_global_ticketry(&harness).await;

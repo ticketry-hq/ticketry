@@ -59,7 +59,9 @@ function ChatStatePanel({
   const view = chatTabStateView(state, reason, { install });
   const delayedText = useDelayedText(stateKey, view.delayed);
   const text = view.message ?? delayedText;
-  // The install's text ticks: its live regions hold only the stable part.
+  // The install's text ticks: its live regions hold only the stable part. The
+  // regions stay mounted in every state, so a new state is read from a region
+  // already on the page; only install failures use the alert region.
   const installing = state === "host-install";
   const line = useRef<HTMLParagraphElement>(null);
   const actions = useRef<HTMLDivElement>(null);
@@ -89,16 +91,15 @@ function ChatStatePanel({
           <p
             ref={line}
             tabIndex={-1}
-            role={installing ? undefined : "status"}
             data-testid="agent-chat-state"
             data-state={state}
             className={`outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-focus-accent ${text ? "text-sm text-text-primary" : "sr-only"}`}
           >
-            {installing ? (
-              <LiveStatusText text={text ?? ""} live={view.announcement} alert={view.icon === "error"} />
-            ) : (
-              text ?? view.announcement ?? ""
-            )}
+            <LiveStatusText
+              text={text ?? (installing ? "" : view.announcement ?? "")}
+              live={installing ? view.announcement : null}
+              alert={installing && view.icon === "error"}
+            />
           </p>
           {view.progress ? (
             <ChatHostDownloadProgress progress={view.progress} label="Chat host install progress" />

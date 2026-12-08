@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentChatStateEvent, ChatHostStatus } from "../../runtime";
 import { failedStatus, fakeInstallRuntime, installStatus } from "../../test/chatHostInstallFixture";
@@ -95,7 +95,31 @@ describe("ChatTabBody while the chat host is being installed", () => {
     expect(screen.queryByRole("button")).toBeNull();
     act(() => install.emit(installStatus("installed")));
     expect(panel()).toHaveAttribute("data-state", "host-off");
-    expect(screen.getByRole("status")).toBe(panel());
+    expect(panel()).toContainElement(screen.getByRole("status"));
+  });
+
+  // A live region added in the same render as its text is often not read, so
+  // the panel's regions stay mounted across every state and only their text changes.
+  it("reads each state change from live regions already on the page", async () => {
+    const install = fakeInstallRuntime(installStatus("downloading"));
+    await selectHosted(install);
+    const status = within(panel()).getByRole("status");
+    const alert = within(panel()).getByRole("alert");
+    expect(status).toHaveTextContent("Downloading chat host");
+    act(() => install.emit(installStatus("downloading", { received: 60_000_000 })));
+    expect(status.textContent).toBe("Downloading chat host");
+    act(() => install.emit(installStatus("installed")));
+    expect(panel()).toHaveAttribute("data-state", "host-off");
+    expect(within(panel()).getByRole("status")).toBe(status);
+    expect(status).toHaveTextContent("Ticketry could not reach the chat host.");
+    act(() => install.emit(installStatus("damaged")));
+    expect(panel()).toHaveAttribute("data-state", "host-install");
+    expect(within(panel()).getByRole("status")).toBe(status);
+    expect(status).not.toHaveTextContent("Ticketry could not reach the chat host.");
+    act(() => install.emit(failedStatus("offline")));
+    expect(within(panel()).getByRole("alert")).toBe(alert);
+    expect(alert).not.toHaveTextContent(/^$/);
+    expect(status).toHaveTextContent(/^$/);
   });
 
   // #9: a percent change is not a state change, so nothing is read out.

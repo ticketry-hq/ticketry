@@ -270,14 +270,14 @@ describe("ChatTabBody for a hosted chat", () => {
   it("never offers a host restart while checking, and says an external host's status is unknown after the wait", async () => {
     vi.useFakeTimers();
     await selectExternalHosted();
-    expect(screen.getByRole("status")).toHaveAttribute("data-state", "host-checking");
+    expect(screen.getByTestId("agent-chat-state")).toHaveAttribute("data-state", "host-checking");
     expect(screen.queryByRole("button")).toBeNull();
     act(() => vi.advanceTimersByTime(CHAT_HOST_CHECK_TIMEOUT_MS));
-    expect(screen.getByRole("status")).toHaveAttribute("data-state", "host-unknown");
+    expect(screen.getByTestId("agent-chat-state")).toHaveAttribute("data-state", "host-unknown");
     expect(screen.getByRole("status")).toHaveTextContent("Chat host status unknown");
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
     host("off");
-    expect(screen.getByRole("status")).toHaveAttribute("data-state", "host-off");
+    expect(screen.getByTestId("agent-chat-state")).toHaveAttribute("data-state", "host-off");
   });
 
   it("checks again without restarting an external host, and opens the chat once the endpoint is served", async () => {
@@ -286,7 +286,7 @@ describe("ChatTabBody for a hosted chat", () => {
     act(() => vi.advanceTimersByTime(CHAT_HOST_CHECK_TIMEOUT_MS));
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Check again" })));
     expect(fake.restartHost).not.toHaveBeenCalled();
-    expect(screen.getByRole("status")).toHaveAttribute("data-state", "loading");
+    expect(screen.getByTestId("agent-chat-state")).toHaveAttribute("data-state", "loading");
   });
 
   it("clears the outside-activity mark once per mark while the chat is opened", async () => {
@@ -341,7 +341,7 @@ describe("ChatTabBody for a hosted chat", () => {
   it("names what to set when an external host is off, with no Retry", async () => {
     await selectExternalHosted();
     host("off");
-    expect(screen.getByRole("status")).toHaveAttribute("data-state", "host-off");
+    expect(screen.getByTestId("agent-chat-state")).toHaveAttribute("data-state", "host-off");
     expect(screen.getByRole("status")).toHaveTextContent("TICKETRY_T3_EXECUTABLE");
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
   });
@@ -382,7 +382,7 @@ describe("ChatTabBody for a hosted chat", () => {
     await selectHosted();
     host("ready");
     act(() => fake.emit({ runId: "chat-1", selection: lastSelection(), state: "thread-missing" }));
-    expect(screen.getByRole("status")).toHaveAttribute("data-state", "thread-missing");
+    expect(screen.getByTestId("agent-chat-state")).toHaveAttribute("data-state", "thread-missing");
   });
 
   it("tells a browser that hosted chats need the desktop app", async () => {

@@ -12,6 +12,7 @@
 use std::fmt;
 
 use async_trait::async_trait;
+use sea_orm::DatabaseConnection;
 
 use crate::dev_endpoint::{DevEndpoint, PublicChatEndpoint};
 use crate::host_config::ChatHostConfig;
@@ -81,6 +82,22 @@ impl fmt::Display for ThreadLookupError {
 
 impl std::error::Error for ThreadLookupError {}
 
+/// The HTTP call's failure as the pairing errors a view already shows.
+fn pairing_error(error: crate::attached_auth_http::AuthCallError) -> PairingError {
+    use crate::attached_auth_http::AuthCallError;
+    match error {
+        AuthCallError::Transport => PairingError::CouldNotStart,
+        AuthCallError::Unauthorized => PairingError::Failed { status: Some(401) },
+        AuthCallError::Refused { status } => PairingError::Failed {
+            status: Some(i32::from(status)),
+        },
+        AuthCallError::Unreadable => PairingError::Unreadable,
+    }
+}
+
+/// What a chat view's token may do: load a thread and send to it (G5).
+const CHAT_VIEW_SCOPES: [&str; 2] = ["orchestration:read", "orchestration:operate"];
+
 pub(crate) fn url_on_origin(origin: &str, url: &str) -> bool {
     url == origin
         || url.strip_prefix(origin).is_some_and(|rest| {
@@ -88,18 +105,32 @@ pub(crate) fn url_on_origin(origin: &str, url: &str) -> bool {
         })
 }
 
-/// The supervised sidecar while it is Ready: its origin, its environment and
-/// the session the supervisor issued. Replaced, never mutated, when the session
-/// is re-issued or the sidecar restarts.
+/// Where a chat view's one-time sign-in token comes from.
+#[derive(Clone, Debug)]
+enum PairingSource {
+    /// `t3 auth pairing create` against the built-in server's own home.
+    Command(ChatHostConfig),
+    /// `POST /api/auth/pairing-token` with the root sign-in, labelled
+    /// `ticketry-chat-<tag>` (D-81).
+    Http { label: String },
+}
+
+/// A Ready chat host's endpoint: its origin, its environment and the bearer
+/// Ticketry signs in with. The built-in sidecar's carries the session the
+/// supervisor issued; the attached server's carries the root sign-in, which
+/// Ticketry never revokes. Replaced, never mutated, when the session is
+/// re-issued, the sidecar restarts or a new link is saved.
 pub struct SupervisedEndpoint {
     origin: String,
     environment_id: String,
-    session_id: String,
+    session_id: Option<String>,
     bearer: BearerToken,
-    config: ChatHostConfig,
+    run_store: Option<DatabaseConnection>,
+    pairing: PairingSource,
 }
 
 impl SupervisedEndpoint {
+    /// The built-in sidecar's endpoint.
     pub(crate) fn new(
         config: ChatHostConfig,
         environment_id: String,
@@ -109,14 +140,37 @@ impl SupervisedEndpoint {
         Self {
             origin: config.origin(),
             environment_id,
-            session_id,
+            session_id: Some(session_id),
             bearer,
-            config,
+            run_store: config.run_store().cloned(),
+            pairing: PairingSource::Command(config),
         }
     }
 
-    pub(crate) fn session_id(&self) -> &str {
-        &self.session_id
+    /// The user's own server's endpoint, signed in with the root bearer.
+    pub(crate) fn attached(
+        origin: String,
+        environment_id: String,
+        bearer: BearerToken,
+        run_store: Option<DatabaseConnection>,
+        tag: &str,
+    ) -> Self {
+        Self {
+            origin,
+            environment_id,
+            session_id: None,
+            bearer,
+            run_store,
+            pairing: PairingSource::Http {
+                label: format!("ticketry-chat-{tag}"),
+            },
+        }
+    }
+
+    /// The supervisor-issued session, which it revokes; `None` on the
+    /// attached server.
+    pub(crate) fn session_id(&self) -> Option<&str> {
+        self.session_id.as_deref()
     }
 
     /// The issued bearer, for this crate's own HTTP and WebSocket calls.
@@ -162,7 +216,7 @@ impl ChatEndpoint for SupervisedEndpoint {
     /// launched in this host's environment. A terminal run or a configuration
     /// without a run store has none; a run row that cannot be read is an error.
     async fn thread_for_run(&self, agent_run_id: &str) -> Result<RunThread, ThreadLookupError> {
-        let Some(database) = self.config.run_store() else {
+        let Some(database) = &self.run_store else {
             return Ok(RunThread::NoThread);
         };
         crate::run_threads::thread_for_run(database, &self.environment_id, agent_run_id)
@@ -170,11 +224,25 @@ impl ChatEndpoint for SupervisedEndpoint {
             .map_err(|_| ThreadLookupError)
     }
 
-    /// `t3 auth pairing create --json` against this profile's T3 home. (`t3
-    /// pair` prints a QR code and is not used.)
+    /// Built-in: `t3 auth pairing create --json` against this profile's T3
+    /// home (`t3 pair` prints a QR code and is not used). Attached: the HTTP
+    /// pairing-token call with the root sign-in.
     async fn mint_pairing_token(&self) -> Result<PairingToken, PairingError> {
+        let config = match &self.pairing {
+            PairingSource::Command(config) => config,
+            PairingSource::Http { label } => {
+                return crate::attached_auth_http::mint_pairing_token(
+                    &self.origin,
+                    &self.bearer,
+                    label,
+                    &CHAT_VIEW_SCOPES,
+                )
+                .await
+                .map_err(pairing_error);
+            }
+        };
         let command = t3_command(
-            &self.config,
+            config,
             &[
                 "auth",
                 "pairing",

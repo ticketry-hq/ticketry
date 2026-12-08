@@ -330,7 +330,7 @@ async fn shutdown_revokes_the_session_and_leaves_the_sidecar_running() {
     let fake = FakeT3::new();
     let supervisor = ChatHostSupervisor::start(fake.config(server.port()));
     reach(&supervisor, ChatHostStatus::Ready).await;
-    let session = supervisor.endpoint().unwrap().session_id().to_owned();
+    let session = supervisor.endpoint().unwrap().session_id().unwrap().to_owned();
     supervisor.shutdown().await;
     assert!(
         pid_alive(sidecar_pids(&fake)[0]),

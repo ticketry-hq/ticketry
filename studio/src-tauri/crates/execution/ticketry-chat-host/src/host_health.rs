@@ -180,7 +180,9 @@ async fn reissue_session(
     ));
     running.issued_at = Instant::now();
     signals.ready(running.endpoint.clone());
-    ledger.revoke(config, previous.session_id()).await;
+    if let Some(session_id) = previous.session_id() {
+        ledger.revoke(config, session_id).await;
+    }
 }
 
 #[cfg(test)]

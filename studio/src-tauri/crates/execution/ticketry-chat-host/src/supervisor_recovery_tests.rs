@@ -11,7 +11,7 @@ async fn a_sidecar_that_dies_has_its_session_revoked() {
     let fake = FakeT3::new();
     let supervisor = ChatHostSupervisor::start(fake.config(server.port()));
     reach(&supervisor, ChatHostStatus::Ready).await;
-    let session = supervisor.endpoint().unwrap().session_id().to_owned();
+    let session = supervisor.endpoint().unwrap().session_id().unwrap().to_owned();
     kill(sidecar_pids(&fake)[0]);
     assert!(eventually(LIMIT, || revoked(&fake).contains(&session)).await);
     shut_down(&supervisor, &fake).await;
@@ -23,7 +23,7 @@ async fn an_unresponsive_sidecar_has_its_session_revoked() {
     let fake = FakeT3::new();
     let supervisor = ChatHostSupervisor::start(fake.config(server.port()));
     reach(&supervisor, ChatHostStatus::Ready).await;
-    let session = supervisor.endpoint().unwrap().session_id().to_owned();
+    let session = supervisor.endpoint().unwrap().session_id().unwrap().to_owned();
     server.state.unhealthy.store(true, Ordering::SeqCst);
     assert!(eventually(LIMIT, || revoked(&fake).contains(&session)).await);
     shut_down(&supervisor, &fake).await;
@@ -56,7 +56,7 @@ async fn shutdown_abandons_a_slow_revoke_within_two_seconds() {
     let slow = slow_t3(&fake, folder.path(), "session revoke", 5.5);
     let supervisor = ChatHostSupervisor::start(config_with_executable(&fake, slow, server.port()));
     reach(&supervisor, ChatHostStatus::Ready).await;
-    let session = supervisor.endpoint().unwrap().session_id().to_owned();
+    let session = supervisor.endpoint().unwrap().session_id().unwrap().to_owned();
     let started = std::time::Instant::now();
     supervisor.shutdown().await;
     let waited = started.elapsed();

@@ -65,6 +65,7 @@ ticketry-agent-execution|dependency_graph
 ticketry-agent-execution|ensure_adopted
 ticketry-agent-execution|execute_launch_delivery
 ticketry-agent-execution|install_stage_pipeline_schema
+ticketry-agent-execution|launch_run_item
 ticketry-agent-execution|preflight_execution
 ticketry-agent-execution|register_graph_run_graphql
 ticketry-agent-execution|register_run_now_graphql

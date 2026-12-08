@@ -39,6 +39,7 @@ pub use execution::graph_run::register_graphql as register_graph_run_graphql;
 pub use execution::launch_delivery::execute as execute_launch_delivery;
 pub use execution::launched_run::LaunchedRun;
 pub use execution::merge_preparation_launcher::TerminalMergePreparationLauncher;
+pub use execution::run_item::launch_run_item;
 pub use execution::persistence::{
     adopt as adopt_execution, preflight as preflight_execution, AdoptionEvidence,
     ExecutionPersistenceError, ExecutionPersistenceErrorCode, SourceClassification, TableEvidence,

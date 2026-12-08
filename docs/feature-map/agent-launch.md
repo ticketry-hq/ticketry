@@ -23,7 +23,7 @@ Editions: pocock, core
 
 - Select a work item and open Details. The button named `Run item` invokes its current-stage launch; `normal-run-command` defaults to Cmd+Enter. A branch can route that same command to Run subtree; see [dependency-graph runs](dependency-graph-runs.md).
 - An eligible leaf Story in Ideas offers `Run now`; `run-now` defaults to R.
-- Desktop with a chat host installed: Run item and Run now are split buttons whose caret (`Choose where to run`, Alt+Down) opens **Run in terminal** / **Run in chat** for that one launch. The browser has no caret: Run item keeps its 'Terminal' chip and Run now stays plain (D-22).
+- Desktop with a chat host installed: Run item and Run now are split buttons whose caret (`Choose where to run`, Alt+Down) opens **Run in terminal** / **Run in chat** for that one launch. The browser has no caret: Run item's chip reads 'Terminal' (or, when the adapter runs a chat host, the stored default) and Run now stays plain (D-22).
 - `open-agent` defaults to O and opens `Select Agent` for the selected task. The task workspace's `＋ Agent` button opens the same picker with captured task context.
 - `open-with-prompt` defaults to Shift+Enter; `open-with-prompt-command` defaults to Cmd+Shift+Enter. Both open `Prompt`, then `Select Agent`. A missing module-folder link first opens the folder gate.
 - `plan` defaults to N. With a selected project and module, it calls `startPlanFlow`: missing folder → `Module Folder` → `Prompt` → `Select Agent`, or directly `Prompt` → `Select Agent` when a folder is linked. This is the global agent-planning action, separate from the core-edition [sprint Plan workspace](plan-workspace-navigation.md).

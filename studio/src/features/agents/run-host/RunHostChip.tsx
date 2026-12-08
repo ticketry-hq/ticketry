@@ -1,6 +1,7 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { chatAvailable, useChatHostStatus } from "../../agent-chat";
 import { useInstantLaunchSettingQuery } from "../../settings/instant/instantLaunchSettingQuery";
+import { useBrowserChatHostInstalled } from "./browserChatHost";
 import { runHostChipFor } from "./runHostChipModel";
 
 const CHIP_CLASS =
@@ -11,10 +12,13 @@ const CHIP_CLASS =
  * default. Display only; the per-run choice is the host menu (S6).
  */
 export function RunHostChip({ id }: { id: string }) {
+  const browser = !isTauri();
   const hostState = useChatHostStatus().state;
+  const browserChatHost = useBrowserChatHostInstalled(browser);
   const setting = useInstantLaunchSettingQuery();
   const chip = runHostChipFor({
-    browser: !isTauri(),
+    browser,
+    browserChatHost,
     chatBuild: chatAvailable(),
     hostState,
     defaultHost: setting.data?.defaultHost,

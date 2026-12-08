@@ -8,6 +8,7 @@ import type { GraphQlTransportProxy } from "../graphql-foundation/generated/taur
 import { encodeDocumentPath } from "./documentAssetUrl";
 import { inertLaunchkeyRuntime } from "./launchkey";
 import { browserAgentChat } from "./browserAgentChat";
+import { browserRunItem } from "./browserRunItem";
 
 export interface BrowserRuntimeEnvironment {
   readonly VITE_GRAPHQL_API?: string;
@@ -229,6 +230,7 @@ export function createBrowserRuntime({
         encodeDocumentPath(relPath)
       }`,
     agentChat: browserAgentChat(graphQlApi),
+    browserRunItem: browserRunItem(graphQlApi),
     pickFolder: async () => null,
     retryServices: async () => {
       throw new Error("Service recovery is available only in desktop Studio");

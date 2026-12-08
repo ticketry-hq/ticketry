@@ -22,10 +22,10 @@ use super::RunNowRefusal;
 
 const CHAT_REMEDY: &str = "Run it in a terminal, or start the chat host and try again.";
 
-/// Refuses, before anything commits, a Run Now whose resolved host is Chat
-/// and that the chat host cannot take: not installed or not accepting, a
+/// Refuses, before anything commits, a Run Now or Run item whose resolved
+/// host is Chat and that the chat host cannot take: not installed or not accepting, a
 /// provider it cannot run, a profile, or a folder with no branch checked out.
-pub(super) async fn chat_preflight(
+pub(crate) async fn chat_preflight(
     database: &DatabaseConnection,
     chat_host: &ChatHostSlot,
     target: &str,

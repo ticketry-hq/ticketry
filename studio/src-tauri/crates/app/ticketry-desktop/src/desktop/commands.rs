@@ -38,29 +38,13 @@ pub async fn desktop_launch_default_coding_agent(
         return Err("agent launch is restricted to the local main window".to_owned());
     }
     // A person's choice of host ("Run in terminal"); absent, Rust resolves
-    // the stored default (D-9). A Chat host that cannot take the run is
-    // refused in delivery before any incumbent is touched.
+    // the stored default (D-9). A Chat run the host cannot take is refused
+    // before the decision is recorded (D-10).
     let host = chosen_host(host.as_deref())?;
     // Reuse the pool composition already opened. A pool per click would
     // re-run the launch-policy DDL and take an exclusive write lock on a
     // `state.db` several writers are already sharing.
     let database = launch.commands()?;
-    let resolver = ticketry_work_management::LaunchPolicyResolver::new(database.clone());
-    let decision = resolver
-        .resolve(ticketry_work_management::LaunchPolicyRequest {
-            task_id: issue_id,
-            destination_state_id: None,
-            provider_override: None,
-            caller_scope: ticketry_work_management::CallerScope::Interactive,
-            idempotency_key: uuid::Uuid::new_v4().simple().to_string(),
-            handoff: false,
-            host,
-        })
-        .await
-        .map_err(|error| error.code().to_owned())?;
-    let decision = ticketry_work_management::record(database, &decision)
-        .await
-        .map_err(|error| error.code().to_owned())?;
     let terminal_launch = services
         .terminal_launch
         .lock()
@@ -68,22 +52,23 @@ pub async fn desktop_launch_default_coding_agent(
         .clone()
         .ok_or_else(|| "terminal launch is unavailable".to_owned())?;
     let cleanup = ticketry_terminal::TerminalCleanupService::with_tmux(database.clone());
-    let session = ticketry_agent_execution::execute_launch_delivery(
+    let session = ticketry_agent_execution::launch_run_item(
         database,
         &terminal_launch,
         &cleanup,
-        &decision,
+        issue_id,
+        host,
     )
     .await?;
     Ok(serde_json::json!({ "agent_run_id": session.agent_run_id }))
 }
 
 /// The host a person chose, allowlisted; an unknown value is refused.
-fn chosen_host(host: Option<&str>) -> Result<Option<String>, String> {
+fn chosen_host(host: Option<&str>) -> Result<Option<ticketry_runs::RunHostKind>, String> {
     match host {
         None => Ok(None),
         Some(value) => ticketry_runs::RunHostKind::parse(value)
-            .map(|kind| Some(kind.as_str().to_owned()))
+            .map(Some)
             .ok_or_else(|| "launch_host_invalid".to_owned()),
     }
 }

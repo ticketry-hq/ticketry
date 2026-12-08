@@ -11,6 +11,7 @@ describe("developmentProxy", () => {
     expect(proxy["/documents"].target).toBe("http://127.0.0.1:43210");
     expect(proxy["/runtime-configuration"].target).toBe("http://127.0.0.1:43210");
     expect(proxy["/agent-chat-dev"].target).toBe("http://127.0.0.1:43210");
+    expect(proxy["/run-item"].target).toBe("http://127.0.0.1:43210");
     expect(proxy["/graphql"].changeOrigin).toBe(false);
   });
 
@@ -37,6 +38,7 @@ describe("developmentProxy", () => {
       "/documents",
       "/runtime-configuration",
       "/agent-chat-dev",
+      "/run-item",
       "/ws/terminal",
     ]);
   });

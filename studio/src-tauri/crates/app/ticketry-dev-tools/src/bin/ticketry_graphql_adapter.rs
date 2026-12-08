@@ -43,6 +43,8 @@ mod runtime_configuration;
 mod agent_chat_dev;
 #[path = "ticketry_graphql_adapter/chat_recovery.rs"]
 mod chat_recovery;
+#[path = "ticketry_graphql_adapter/run_item.rs"]
+mod run_item;
 
 #[derive(Clone)]
 struct AdapterState {
@@ -174,9 +176,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             adopted.runtime.viewer_ownership().clone(),
         )),
     };
+    let chat_host = adopted.runtime.chat_host_slot();
+    let run_item = run_item::RunItemRoute {
+        database: database.clone(),
+        terminal_launch: adopted.runtime.terminal_launch_service(),
+        cleanup: ticketry_terminal::TerminalCleanupService::with_tmux(database.clone()),
+    };
     let app = Router::new()
         .route("/graphql", post(execute))
-        .merge(runtime_configuration::routes())
+        .merge(runtime_configuration::routes(Arc::new(move || {
+            chat_host.host().is_some()
+        })))
+        .merge(run_item::routes(run_item))
         .merge(agent_chat_dev::routes())
         .route("/graphql/subscribe", post(subscribe))
         .route("/documents/{document_id}/{*asset_path}", get(document))

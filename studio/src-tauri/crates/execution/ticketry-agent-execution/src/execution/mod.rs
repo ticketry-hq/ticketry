@@ -14,6 +14,7 @@ pub(crate) mod merge_preparation_launcher;
 pub(crate) mod persistence;
 pub(crate) mod reconciliation;
 mod replacement;
+pub(crate) mod run_item;
 mod run_ending;
 pub(crate) mod run_now;
 mod stage_skills;

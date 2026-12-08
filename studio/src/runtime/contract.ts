@@ -290,6 +290,18 @@ export interface AgentChatRuntime {
   readonly install?: ChatHostInstallRuntime;
 }
 
+/**
+ * Browser development's Run item while the adapter runs a chat host. The
+ * desktop's twin is its launch command; `terminal_session_create` can only
+ * start a terminal, so a run Rust sends to Chat goes through here.
+ */
+export interface BrowserRunItemRuntime {
+  /** Whether the adapter has a chat host installed; false when it cannot say. */
+  chatHostInstalled(): Promise<boolean>;
+  /** Runs the item where Rust resolves, or on `host` when a person chose. */
+  launch(issueId: string, host?: string): Promise<{ agent_run_id: string }>;
+}
+
 /** Platform-neutral boundary consumed by the shared Studio application. */
 export interface StudioRuntime {
   readonly platform: StudioPlatform;
@@ -347,6 +359,8 @@ export interface StudioRuntime {
   retryServices(): Promise<void>;
   /** Development T3 chat tabs; absent where the platform offers none. */
   readonly agentChat?: AgentChatRuntime;
+  /** Browser development only: Run item through the adapter (D-9). */
+  readonly browserRunItem?: BrowserRunItemRuntime;
   /** Re-read the current listener after background startup or a service failure. */
   plannerEndpoint?(): Promise<PlannerEndpoint | null>;
   startup(): RuntimeStartupConfiguration;

@@ -16,7 +16,7 @@ use super::stage_pipeline_fixture::git;
 
 /// The worktree index a launch resolves its folder through; empty, so the
 /// task runs in the module folder.
-async fn worktree_index(fixture: &Fixture) {
+pub(super) async fn worktree_index(fixture: &Fixture) {
     fixture
         .database
         .execute_unprepared(
@@ -57,7 +57,7 @@ async fn module_checkout(fixture: &Fixture) -> tempfile::TempDir {
     folder
 }
 
-async fn default_host(fixture: &Fixture, host: &str) {
+pub(super) async fn default_host(fixture: &Fixture, host: &str) {
     fixture
         .database
         .execute_unprepared(&format!(
@@ -70,7 +70,7 @@ async fn default_host(fixture: &Fixture, host: &str) {
         .unwrap();
 }
 
-async fn decisions(fixture: &Fixture) -> u64 {
+pub(super) async fn decisions(fixture: &Fixture) -> u64 {
     launch_policy_decision::Entity::find()
         .count(&fixture.database)
         .await

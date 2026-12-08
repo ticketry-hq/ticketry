@@ -2,8 +2,9 @@ import type { ProxyOptions } from "vite";
 
 // Studio dev proxy table (:5174).
 // /graphql forwards same-origin to the Rust browser-development adapter.
-// /runtime-configuration exposes the adapter's compiled edition to e2e.
+// /runtime-configuration exposes the adapter's compiled edition and chat host.
 // /agent-chat-dev exposes the T3 chat endpoint's public view (no secrets).
+// /run-item runs Run item through the adapter while it has a chat host.
 //
 // GraphQL subscriptions use an SSE-over-fetch POST. There is
 // no WebSocket entry on that route. Terminal bytes attach through the
@@ -29,6 +30,10 @@ export function developmentProxy(
       changeOrigin: false,
     },
     "/agent-chat-dev": {
+      target: graphQlOrigin,
+      changeOrigin: false,
+    },
+    "/run-item": {
       target: graphQlOrigin,
       changeOrigin: false,
     },

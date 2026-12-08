@@ -18,6 +18,7 @@ export type {
   AppUpdateProgress,
   AppUpdateProgressListener,
   AppUpdatesRuntime,
+  BrowserRunItemRuntime,
   CrashCollectionOutcome,
   CrashReportsRuntime,
   DirectoryTrustResult,

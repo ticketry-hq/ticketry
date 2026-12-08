@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import {
+  createBrowserRuntime,
+  initializeStudioRuntime,
+  type BrowserRunItemRuntime,
+} from "../../../../runtime";
 import { resetStudioApolloClient } from "../../../../shared/apollo/client";
 import {
   deferWorktreeTrust,
@@ -27,7 +32,10 @@ describe("default agent launch worktree trust", () => {
     deferWorktreeTrust(TASK, PATH);
   });
 
-  afterEach(async () => resetStudioApolloClient());
+  afterEach(async () => {
+    initializeStudioRuntime(createBrowserRuntime({ environment: {} }));
+    await resetStudioApolloClient();
+  });
 
   it("resumes trust requests when a desktop execution starts", async () => {
     tauri.isTauri.mockReturnValue(true);
@@ -66,5 +74,51 @@ describe("default agent launch worktree trust", () => {
       "desktop_launch_default_coding_agent",
       { issueId: TASK, host: "terminal" },
     );
+  });
+
+  describe("in the browser", () => {
+    function adapter(chatHost: boolean): BrowserRunItemRuntime {
+      const runItem: BrowserRunItemRuntime = {
+        chatHostInstalled: vi.fn(async () => chatHost),
+        launch: vi.fn(async () => ({ agent_run_id: "run-1" })),
+      };
+      initializeStudioRuntime({
+        ...createBrowserRuntime({ environment: {} }),
+        browserRunItem: runItem,
+      });
+      tauri.isTauri.mockReturnValue(false);
+      return runItem;
+    }
+
+    const context = { projectId: "project-1", moduleId: "module-1" };
+
+    // TICKETRY_ADAPTER_CHAT_HOST=1: Run item takes the Rust path Run now,
+    // auto-start and graph runs take, so Rust resolves the host (D-9).
+    it("runs where Rust resolves when the adapter has a chat host", async () => {
+      const runItem = adapter(true);
+
+      await launchDefaultAgent(TASK, context);
+      await launchDefaultAgent(TASK, undefined, "terminal");
+
+      expect(runItem.launch).toHaveBeenNthCalledWith(1, TASK, undefined);
+      expect(runItem.launch).toHaveBeenNthCalledWith(2, TASK, "terminal");
+      expect(createDefaultInteractiveTaskLaunch).not.toHaveBeenCalled();
+    });
+
+    it("keeps the terminal launch when the adapter has no chat host", async () => {
+      const runItem = adapter(false);
+      vi.mocked(createDefaultInteractiveTaskLaunch).mockResolvedValue({
+        agent_run_id: "run-1",
+      });
+
+      await launchDefaultAgent(TASK, context);
+
+      expect(runItem.launch).not.toHaveBeenCalled();
+      expect(createDefaultInteractiveTaskLaunch).toHaveBeenCalledWith({
+        projectId: "project-1",
+        issueId: TASK,
+        moduleId: "module-1",
+      });
+    });
   });
 });

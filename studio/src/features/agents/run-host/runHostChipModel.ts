@@ -7,8 +7,13 @@ export type RunHostChip =
   | { readonly kind: "host"; readonly label: "Terminal" | "Chat" };
 
 export interface RunHostChipSources {
-  /** Browser development: no chat host, every run is on the terminal. */
+  /** Browser development: the adapter's chat host decides, not `hostState`. */
   readonly browser: boolean;
+  /**
+   * Browser development: whether the adapter runs a chat host
+   * (`TICKETRY_ADAPTER_CHAT_HOST=1`); null until it answers.
+   */
+  readonly browserChatHost: boolean | null;
   /** Whether this build offers chat at all. */
   readonly chatBuild: boolean;
   readonly hostState: ChatHostState;
@@ -22,12 +27,17 @@ const HIDDEN: RunHostChip = { kind: "hidden" };
 
 /**
  * The host a plain Run would use (D-9). With no chat host installed every run
- * is on the terminal, so the button is a plain Run. A failed read shows no
- * chip; while the default loads the chip says so.
+ * is on the terminal, so the button is a plain Run; the browser says
+ * 'Terminal' instead. A failed read shows no chip; while the default (or, in
+ * the browser, the adapter's chat host) loads the chip says so.
  */
 export function runHostChipFor(sources: RunHostChipSources): RunHostChip {
-  if (sources.browser) return { kind: "host", label: "Terminal" };
-  if (!sources.chatBuild || sources.hostState === "off") return HIDDEN;
+  if (sources.browser) {
+    if (sources.browserChatHost === null) return { kind: "loading" };
+    if (!sources.browserChatHost) return { kind: "host", label: "Terminal" };
+  } else if (!sources.chatBuild || sources.hostState === "off") {
+    return HIDDEN;
+  }
   if (sources.defaultHost === undefined) {
     return sources.failed && !sources.loading ? HIDDEN : { kind: "loading" };
   }

@@ -1,0 +1,9 @@
+Baseline at 3b9fff7f, 2026-12-09 01:30-01:43 IST. Single-worker vitest (--minWorkers=1 --maxWorkers=1) under load.
+Rust: typecheck, cargo test -p ticketry-chat-host, -p ticketry-desktop --features agent-chat, -p ticketry-launch, public_api_boundary_contract, cargo check --locked -p ticketry --tests, -p ticketry-dev-tools: all exit 0.
+vitest: 6 failed | 2649 passed (535 files). Failing before any Phase 6 change:
+- src/test/authoredOrderByContract.test.ts > authored orderBy contract > writes multi-key orderBy keys in the entity column order Seaography applies
+- src/test/editionSeamContract.test.ts > the host-reported edition is informational: only the runtime contract and its validator touch it
+- src/test/worktree/WorktreeBlock.test.tsx > WorktreeBlock (#589, shared CODIN-922) > shows + Worktree when none exists, and creates on click
+- src/test/worktree/WorktreeBlock.test.tsx > WorktreeBlock (#589, shared CODIN-922) > discards only after explicit confirmation
+- src/features/agents/status/stream/statusStreamFeed.test.ts > connection lifecycle > refetches canonical holdings before installing a reset baseline
+- src/features/agents/status/stream/statusStreamFeed.test.ts > worktree holdings > re-reads every visible holding at each caught-up boundary

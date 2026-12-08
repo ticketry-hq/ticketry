@@ -19,7 +19,7 @@ export function ChatHostInstallAction({
 }: {
   command: ChatHostInstallCommand;
   label: string;
-  /** Also offer Open Settings, where the full panel says more (failed). */
+  /** Also offer Open Settings at Conversations, where the full panel says more (failed). */
   openSettings?: boolean;
   className?: string;
 }) {
@@ -40,7 +40,7 @@ export function ChatHostInstallAction({
         {openSettings ? (
           <button
             type="button"
-            onClick={() => useModalStore.getState().openSettings()}
+            onClick={() => useModalStore.getState().openSettingsAt("instant")}
             className={BUTTON_CLASS}
           >
             Open Settings

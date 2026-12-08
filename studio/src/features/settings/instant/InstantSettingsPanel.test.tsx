@@ -16,7 +16,7 @@ import {
   installStatus,
   uninstallChatHostRuntime,
 } from "../../../test/chatHostInstallFixture";
-import { CHAT_NEEDS_INSTALL_NOTE, DEFAULT_HOST_SPINNER_DELAY_MS } from "./DefaultHostControl";
+import { CHAT_NEEDS_FINISH_NOTE, CHAT_NEEDS_INSTALL_NOTE, DEFAULT_HOST_SPINNER_DELAY_MS } from "./DefaultHostControl";
 import { InstantSettingsPanel } from "./InstantSettingsPanel";
 
 const gate = vi.hoisted(() => ({ chatOffered: true }));
@@ -293,6 +293,15 @@ describe("Settings > Conversations, Chat host panel (Phase 5)", () => {
     await waitFor(() => expect(screen.getByRole("radio", { name: "Chat" })).toHaveAttribute("aria-checked", "true"));
     const note = screen.getByText(CHAT_NEEDS_INSTALL_NOTE);
     expect(hostGroup().getAttribute("aria-describedby")).toContain(note.id);
+  });
+
+  // #16: a complete download is finished, not downloaded again (D-45).
+  it("points a Chat default to Finish installing when the download is complete", async () => {
+    await renderWith(fakeInstallRuntime(installStatus("notInstalled", { complete: true })));
+    await waitFor(() => expect(screen.getByRole("radio", { name: "Chat" })).toHaveAttribute("aria-checked", "true"));
+    expect(screen.getByText("Chat needs the chat host. Finish installing it below.")).toBeVisible();
+    expect(screen.queryByText(CHAT_NEEDS_INSTALL_NOTE)).toBeNull();
+    expect(CHAT_NEEDS_FINISH_NOTE).toBe("Chat needs the chat host. Finish installing it below.");
   });
 
   it("says macOS would not run the installed T3 program, naming no variable (D-51)", async () => {

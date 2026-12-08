@@ -9,7 +9,8 @@ import {
 } from "../../test/phoneAccessFixture";
 import { resetChatHostStatusForTests } from "../agent-chat/chatHostStatus";
 import { resetChatHostInstallForTests } from "../agent-chat/chatHostInstall";
-import { fakeInstallRuntime, installStatus } from "../../test/chatHostInstallFixture";
+import { failedStatus, fakeInstallRuntime, installStatus } from "../../test/chatHostInstallFixture";
+import { installCopyFor } from "../agent-chat/chatHostInstallCopy";
 import { resetPhoneAccessStoreForTests } from "./phoneAccessStore";
 import { NOT_STARTED_REREAD_MS, PhonePairingPanel } from "./PhonePairingPanel";
 
@@ -144,5 +145,72 @@ describe("Settings > Phone panel", () => {
     await screen.findByRole("radiogroup");
     expect(fake.phone.subscribeConnectStatus.mock.invocationCallOrder[0])
       .toBeLessThan(fake.phone.read.mock.invocationCallOrder[0] ?? 0);
+  });
+
+  describe("while the chat host is being installed (Phase 5)", () => {
+    async function notInstalled() {
+      const install = fakeInstallRuntime(installStatus("notInstalled"));
+      const fake = installPhoneRuntime(refusing("noChatHost.notConfigured"), hostStatus("off"), install.runtime);
+      render(<PhonePairingPanel />);
+      await screen.findByText(/^Chat host is not installed\./);
+      return { install, fake };
+    }
+
+    // #6: the first read said not set up; nothing read again after the install.
+    it("reads again when the install completes", async () => {
+      const { install, fake } = await notInstalled();
+      const reads = fake.phone.read.mock.calls.length;
+      act(() => install.emit(installStatus("installed")));
+      await waitFor(() => expect(fake.phone.read.mock.calls.length).toBe(reads + 1));
+    });
+
+    it("reads again when the host becomes Ready with no overview yet, and lays out pairing", async () => {
+      const { install, fake } = await notInstalled();
+      act(() => install.emit(installStatus("installed")));
+      await act(async () => {});
+      fake.phone.read.mockResolvedValue(phoneOverview());
+      const reads = fake.phone.read.mock.calls.length;
+      act(() => fake.report(hostStatus("ready")));
+      await waitFor(() => expect(fake.phone.read.mock.calls.length).toBe(reads + 1));
+      expect(await screen.findByRole("button", { name: "Show pairing code" })).toBeTruthy();
+    });
+
+    // #9: progress ticks must not be read out one by one.
+    it("announces the download once, not each percent", async () => {
+      const { install } = await notInstalled();
+      act(() => install.emit(installStatus("downloading")));
+      const block = screen.getByRole("group", { name: "Chat host" });
+      const live = () => [...block.querySelectorAll('[role="status"],[role="alert"]')].map((node) => node.textContent).join("|");
+      const before = live();
+      expect(before).toContain("Downloading chat host");
+      act(() => install.emit(installStatus("downloading", { received: 60_000_000 })));
+      expect(block).toHaveTextContent("Downloading chat host — 40%");
+      expect(live()).toBe(before);
+      const alert = block.querySelector('[role="alert"]');
+      expect(alert).not.toBeNull();
+      act(() => install.emit(failedStatus("offline")));
+      expect(block.querySelector('[role="alert"]')).toBe(alert);
+      expect(alert).toHaveTextContent("Could not reach GitHub");
+    });
+
+    // #8: the working state has no button, so the clicked one unmounts.
+    it("keeps the keyboard in the host block when Download goes away, then moves it to Retry", async () => {
+      const { install } = await notInstalled();
+      const download = screen.getByRole("button", { name: "Download chat host (150 MB)" });
+      download.focus();
+      await act(async () => fireEvent.click(download));
+      act(() => install.emit(installStatus("downloading")));
+      expect(document.activeElement).toBe(screen.getByRole("group", { name: "Chat host" }));
+      act(() => install.emit(failedStatus("offline")));
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Retry" }));
+    });
+
+    // #15: a warning is drawn as a warning, not as plain information.
+    it("draws a warning install state in the attention tone", async () => {
+      const { install } = await notInstalled();
+      act(() => install.emit(installStatus("notOwned")));
+      const line = screen.getByText(installCopyFor(installStatus("notOwned")).sentence).closest("div");
+      expect(line?.className).toContain("text-lifecycle-attention");
+    });
   });
 });

@@ -25,6 +25,8 @@ const CHAT_UNAVAILABLE_NOTE =
 
 /** Chat chosen while the chat host needs a download; the panel is directly below. */
 export const CHAT_NEEDS_INSTALL_NOTE = "Chat needs the chat host. Download it below.";
+/** A complete download only needs Finish installing, which downloads nothing (D-45). */
+export const CHAT_NEEDS_FINISH_NOTE = "Chat needs the chat host. Finish installing it below.";
 
 /** Install states the person resolves with a click in the Chat host panel. */
 const INSTALL_NEEDED = new Set(["notInstalled", "updateNeeded", "failed", "damaged"]);
@@ -95,7 +97,9 @@ function DefaultHostChoice({
   const noteId = useId();
   const errorId = useId();
   const hostStatus = useChatHostStatus().state;
-  const installState = useChatHostInstall()?.state ?? null;
+  const install = useChatHostInstall();
+  const installState = install?.state ?? null;
+  const downloaded = install?.state === "notInstalled" && install.complete;
   const [save, setSave] = useState<SaveState>(IDLE);
   const [spinner, setSpinner] = useState(false);
   const saving = save.kind === "saving";
@@ -194,7 +198,7 @@ function DefaultHostChoice({
       </div>
       {chatUnavailable ? (
         <p id={noteId} className="mt-2 text-sm text-text-muted">
-          {needsInstall ? CHAT_NEEDS_INSTALL_NOTE : CHAT_UNAVAILABLE_NOTE}
+          {needsInstall ? (downloaded ? CHAT_NEEDS_FINISH_NOTE : CHAT_NEEDS_INSTALL_NOTE) : CHAT_UNAVAILABLE_NOTE}
         </p>
       ) : null}
       {save.kind === "failed" ? (

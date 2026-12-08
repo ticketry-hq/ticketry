@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { documentOperationName } from "../../../graphql-foundation/typedDocument";
 import { StudioApolloProvider } from "../../../shared/apollo/StudioApolloProvider";
@@ -39,6 +39,8 @@ vi.mock("../../agents/terminal/chatConversationLaunch", async (importOriginal) =
 });
 
 let terminalCreates: Array<Record<string, unknown>> = [];
+/** When set, the saved-setting read waits for it (a read still out). */
+let settingGate: Promise<void> | null = null;
 
 function installRuntime() {
   const reads = terminalSessionReadExecutor({
@@ -50,6 +52,7 @@ function installRuntime() {
   installDesktopGraphQlRuntime(async (document, variables) => {
     const operation = documentOperationName(document);
     if (operation === "LoadInstantLaunchSetting") {
+      if (settingGate) await settingGate;
       return {
         instant_launch_setting: {
           __typename: "KeybindingSetting",
@@ -101,6 +104,7 @@ describe("ConversationComposer, chat host install (Phase 5)", () => {
   beforeEach(() => {
     launches.length = 0;
     terminalCreates = [];
+    settingGate = null;
     vi.spyOn(console, "warn").mockImplementation(() => {});
     installRuntime();
     resetChatHostStatusForTests();
@@ -170,8 +174,97 @@ describe("ConversationComposer, chat host install (Phase 5)", () => {
     await renderWith(fakeInstallRuntime(installStatus("downloading")));
     const note = screen.getByTestId("chat-host-install-note");
     expect(note).toHaveTextContent("Downloading chat host — 39%");
-    expect(note).toHaveAttribute("role", "status");
+    expect(within(note).getByRole("status")).toHaveTextContent("Downloading chat host");
     expect(screen.queryByTestId("chat-host-install-action")).toBeNull();
+  });
+
+  // #9: the percent changes about a hundred times per phase.
+  it("announces the download once, not each percent", async () => {
+    const install = fakeInstallRuntime(installStatus("downloading"));
+    await renderWith(install);
+    const note = () => screen.getByTestId("chat-host-install-note");
+    const live = () => [note(), ...note().querySelectorAll("*")]
+      .filter((node) => node.matches('[role="status"],[role="alert"]'))
+      .map((node) => node.textContent)
+      .join("|");
+    const before = live();
+    act(() => install.emit(installStatus("downloading", { received: 60_000_000 })));
+    expect(note()).toHaveTextContent("Downloading chat host — 40%");
+    expect(live()).toBe(before);
+  });
+
+  // #8: the working note has no button, so the clicked one unmounts.
+  it("keeps the keyboard in the composer when Download goes away, then moves it to Retry", async () => {
+    const install = fakeInstallRuntime(installStatus("notInstalled"));
+    await renderWith(install);
+    const download = screen.getByRole("button", { name: "Download chat host (150 MB)" });
+    download.focus();
+    await act(async () => fireEvent.click(download));
+    act(() => install.emit(installStatus("downloading")));
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "First message for the new conversation" }));
+    act(() => install.emit(failedStatus("offline")));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Retry" }));
+  });
+
+  it("leaves the keyboard in the prompt once the person types there, when Retry appears", async () => {
+    const install = fakeInstallRuntime(installStatus("notInstalled"));
+    await renderWith(install);
+    const download = screen.getByRole("button", { name: "Download chat host (150 MB)" });
+    download.focus();
+    await act(async () => fireEvent.click(download));
+    act(() => install.emit(installStatus("downloading")));
+    const prompt = screen.getByRole("textbox", { name: "First message for the new conversation" });
+    fireEvent.keyDown(prompt, { key: "a" });
+    act(() => install.emit(failedStatus("offline")));
+    expect(document.activeElement).toBe(prompt);
+  });
+
+  // #10: Open Settings lands where the Chat host panel is.
+  it("Open Settings opens Settings at Conversations", async () => {
+    await renderWith(fakeInstallRuntime(failedStatus("offline")));
+    fireEvent.click(screen.getByRole("button", { name: "Open Settings" }));
+    expect(useModalStore.getState().modalStack.at(-1)).toEqual({ type: "settings", payload: { section: "instant" } });
+  });
+
+  // #2: the small install button shows its refusal inline.
+  it("shows a refusal inline under the note's button", async () => {
+    const install = fakeInstallRuntime(installStatus("notInstalled"));
+    install.refusals.install = "busy";
+    await renderWith(install);
+    const download = screen.getByRole("button", { name: "Download chat host (150 MB)" });
+    await act(async () => fireEvent.click(download));
+    const alert = within(screen.getByTestId("chat-host-install-note")).getByText("An install is already running.");
+    expect(alert.closest('[role="alert"]')).not.toBeNull();
+    expect(document.activeElement).toBe(download);
+  });
+
+  // #7: before both the install status and the saved default are read, a
+  // saved Default of Chat must not quietly start a terminal.
+  it("waits while both the install status and the saved default are unread", async () => {
+    let releaseSetting = () => {};
+    settingGate = new Promise((resolve) => {
+      releaseSetting = resolve;
+    });
+    const install = fakeInstallRuntime(installStatus("installed"));
+    install.runtime.status = () => new Promise(() => {});
+    installChatHostRuntime(install);
+    startChatHostStatus();
+    render(
+      <StudioApolloProvider>
+        <ConversationComposer />
+      </StudioApolloProvider>,
+    );
+    await flush();
+    const prompt = screen.getByRole("textbox", { name: "First message for the new conversation" });
+    fireEvent.change(prompt, { target: { value: "Explain the flicker" } });
+    fireEvent.keyDown(prompt, { key: "Enter", metaKey: true });
+    await flush();
+    expect(screen.getByRole("button", { name: "Start" })).toHaveAttribute("aria-disabled", "true");
+    expect(useConversationComposerStore.getState().open).toBe(true);
+    expect(terminalCreates).toHaveLength(0);
+    releaseSetting();
+    await flush();
   });
 
   it("unsupported: no host choice, and a Chat default starts a terminal", async () => {

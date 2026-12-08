@@ -176,7 +176,8 @@ function installView(install: ChatHostInstallStatus | null | undefined): ChatTab
   if (!install) return VIEWS["host-checking"];
   const view = chatTabInstallView(install);
   return {
-    skeleton: false, message: view.message, delayed: null, announcement: null,
+    // The announcement is what the live region reads while the numbers after it tick.
+    skeleton: false, message: view.message, delayed: null, announcement: view.live,
     icon: view.icon, progress: view.progress,
     action: view.command ? { kind: "install", ...view.command } : null,
   };

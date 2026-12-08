@@ -362,24 +362,6 @@ describe("ChatTabBody for a hosted chat", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
-  it("shows the install state ahead of the host's, with its Download action", async () => {
-    const install = fakeInstallRuntime(installStatus("notInstalled"));
-    fake.install = install.runtime;
-    await selectHosted();
-    await act(async () => {});
-    host("off");
-    expect(screen.getByRole("status")).toHaveAttribute("data-state", "host-install");
-    expect(screen.getByRole("status")).toHaveTextContent("Chat host is not installed.");
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Download chat host (150 MB)" })));
-    expect(install.calls).toEqual(["install"]);
-    act(() => install.emit(installStatus("downloading")));
-    expect(screen.getByRole("status")).toHaveTextContent("Downloading chat host — 39%");
-    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "39");
-    expect(screen.queryByRole("button")).toBeNull();
-    act(() => install.emit(installStatus("installed")));
-    expect(screen.getByRole("status")).toHaveAttribute("data-state", "host-off");
-  });
-
   it("offers Retry for a stopped host, which asks the host to come up again", async () => {
     await selectHosted();
     host("failed", { reason: "gaveUp" });

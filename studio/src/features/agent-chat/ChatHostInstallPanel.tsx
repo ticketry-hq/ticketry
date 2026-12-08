@@ -15,8 +15,9 @@ import {
 import { ChatHostDownloadProgress } from "./ChatHostDownloadProgress";
 import { ChatHostLine } from "./ChatHostLine";
 import { ChatStateIcon } from "./ChatStateIcon";
+import { LiveStatusText } from "./LiveStatusText";
 import { useInstallCommand } from "./useInstallCommand";
-import { useInstallPanelFocus } from "./useInstallPanelFocus";
+import { useInstallFocus } from "./useInstallFocus";
 
 /** True once `active` has lasted `afterMs`; resets when it ends. */
 function useDelayedFlag(active: boolean, afterMs: number): boolean {
@@ -64,11 +65,10 @@ function InstallPanelBody({ status }: { status: ChatHostInstallStatus | null }) 
   const copy = status && !checking ? installCopyFor(status) : null;
   const progress = useHeldProgress(status, copy);
   const actions = copy?.actions ?? [];
-  const focus = useInstallPanelFocus({
-    stateName: status?.state ?? null,
-    statusRef,
-    mainRef,
-    hasMain: actions.length > 0,
+  const focus = useInstallFocus({
+    stateKey: status?.state ?? null,
+    fallback: () => statusRef.current,
+    main: () => (actions.length > 0 ? mainRef.current : null),
   });
   const sentence = checking ? (checkingShown ? CHECKING_SENTENCE : "") : copy?.sentence ?? "";
   const tone = copy?.tone ?? "neutral";
@@ -82,19 +82,21 @@ function InstallPanelBody({ status }: { status: ChatHostInstallStatus | null }) 
       className="border-t border-pane-border pt-4"
       onFocus={focus.onFocus}
       onBlur={focus.onBlur}
+      onKeyDown={focus.onKeyDown}
     >
       <h3 id={headingId} className={SETTINGS_EYEBROW_CLASS}>Chat host</h3>
       <div
         ref={statusRef}
         tabIndex={-1}
-        role={tone === "error" ? "alert" : "status"}
         data-testid="chat-host-install-status"
         className={`mt-2 flex items-start gap-2 text-sm outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-focus-accent ${
           tone === "error" ? "text-lifecycle-danger" : tone === "warning" ? "text-lifecycle-attention" : "text-text-primary"
         }`}
       >
         {tone === "neutral" ? null : <ChatStateIcon kind={tone} />}
-        <p className={sentence ? "" : "sr-only"}>{sentence}</p>
+        <p className={sentence ? "" : "sr-only"}>
+          <LiveStatusText text={sentence} live={copy?.live ?? null} alert={tone === "error"} />
+        </p>
       </div>
       {progress ? (
         <ChatHostDownloadProgress progress={progress} label="Chat host install progress" className="mt-2" />

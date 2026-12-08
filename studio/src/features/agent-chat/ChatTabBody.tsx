@@ -20,9 +20,11 @@ import {
   type ChatTabAction,
   type ChatTabState,
 } from "./chatTabStates";
+import { LiveStatusText } from "./LiveStatusText";
 import { useChatOverlayOcclusion } from "./useChatOverlayOcclusion";
 import { useChatViewPlacement } from "./useChatViewPlacement";
 import { useChatViewState } from "./useChatViewState";
+import { useInstallFocus } from "./useInstallFocus";
 import { useOutsideActivityAcknowledgement } from "./useOutsideActivityAcknowledgement";
 import { usePageVisible } from "./usePageVisible";
 
@@ -57,6 +59,15 @@ function ChatStatePanel({
   const view = chatTabStateView(state, reason, { install });
   const delayedText = useDelayedText(stateKey, view.delayed);
   const text = view.message ?? delayedText;
+  // The install's text ticks: its live regions hold only the stable part.
+  const installing = state === "host-install";
+  const line = useRef<HTMLParagraphElement>(null);
+  const actions = useRef<HTMLDivElement>(null);
+  const focus = useInstallFocus({
+    stateKey: `${state}:${install?.state ?? ""}`,
+    fallback: () => line.current,
+    main: () => actions.current?.querySelector<HTMLElement>("button") ?? null,
+  });
   return (
     <>
       {view.skeleton ? <ChatSkeleton /> : null}
@@ -66,18 +77,28 @@ function ChatStatePanel({
         }`}
       >
         <div
+          ref={actions}
+          onFocus={focus.onFocus}
+          onBlur={focus.onBlur}
+          onKeyDown={focus.onKeyDown}
           className={`flex max-w-md flex-col items-center gap-3 ${
             view.skeleton && text ? "pointer-events-auto border border-pane-border bg-pane-panel px-4 py-3" : ""
           }`}
         >
           {view.icon ? <ChatStateIcon kind={view.icon} /> : null}
           <p
-            role="status"
+            ref={line}
+            tabIndex={-1}
+            role={installing ? undefined : "status"}
             data-testid="agent-chat-state"
             data-state={state}
-            className={text ? "text-sm text-text-primary" : "sr-only"}
+            className={`outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-focus-accent ${text ? "text-sm text-text-primary" : "sr-only"}`}
           >
-            {text ?? view.announcement ?? ""}
+            {installing ? (
+              <LiveStatusText text={text ?? ""} live={view.announcement} alert={view.icon === "error"} />
+            ) : (
+              text ?? view.announcement ?? ""
+            )}
           </p>
           {view.progress ? (
             <ChatHostDownloadProgress progress={view.progress} label="Chat host install progress" />

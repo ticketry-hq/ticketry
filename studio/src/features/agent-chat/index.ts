@@ -27,6 +27,7 @@ export {
   type ChatTabStateView,
 } from "./chatTabStates";
 export {
+  chatHostInstallRuntime,
   installBlocksChat,
   readChatOffered,
   startChatHostInstall,
@@ -37,6 +38,8 @@ export { ChatHostInstallPanel } from "./ChatHostInstallPanel";
 export { ChatHostInstallAction } from "./ChatHostInstallAction";
 export { ChatHostInstallNote } from "./ChatHostInstallNote";
 export { ChatHostDownloadProgress } from "./ChatHostDownloadProgress";
+export { LiveStatusText } from "./LiveStatusText";
+export { useInstallFocus } from "./useInstallFocus";
 export { usePageVisible } from "./usePageVisible";
 export { closeChatTab } from "./closeChatTab";
 export { EndChatControl } from "./EndChatControl";

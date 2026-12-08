@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { installStatus } from "../../../test/chatHostInstallFixture";
 import {
   CHAT_HOST_DOWN_NOTE,
   CHAT_HOST_STARTING_NOTE,
@@ -11,6 +12,8 @@ const desktop: RunHostOverrideSources = {
   chatBuild: true,
   hostState: "ready",
   defaultHost: "terminal",
+  installRuntime: true,
+  install: installStatus("installed"),
 };
 
 describe("per-run host override", () => {
@@ -41,5 +44,28 @@ describe("per-run host override", () => {
     }
     expect(runHostOverrideFor({ ...desktop, hostState: "unknown" }))
       .toMatchObject({ chatNote: null });
+  });
+
+  // D-46: with no chat host installed the Run item stays a plain Run item.
+  // The desktop never publishes Off for a missing host (it reads unknown),
+  // so the install status decides.
+  it.each(["notInstalled", "unsupported", "damaged", "checking", "downloading", "failed", "updateNeeded"] as const)(
+    "is not offered while the install is %s, whatever the host status",
+    (state) => {
+      for (const hostState of ["unknown", "ready"] as const) {
+        expect(runHostOverrideFor({ ...desktop, hostState, install: installStatus(state) }))
+          .toEqual({ offered: false });
+      }
+    },
+  );
+
+  it("is not offered before the install status is read, and is for an external host", () => {
+    expect(runHostOverrideFor({ ...desktop, hostState: "unknown", install: null }))
+      .toEqual({ offered: false });
+    expect(runHostOverrideFor({ ...desktop, install: installStatus("external") }))
+      .toMatchObject({ offered: true });
+    // A desktop build without install commands keeps Phase 3's rule.
+    expect(runHostOverrideFor({ ...desktop, installRuntime: false, install: null }))
+      .toMatchObject({ offered: true });
   });
 });

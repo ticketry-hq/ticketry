@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import type { ChatHostInstallStatus } from "../../runtime/chatHostInstallPayload";
 import { settingsButtonClass } from "../../shared/ui/SettingsPrimitives";
 import {
@@ -6,15 +7,20 @@ import {
   useChatHostCheckTimedOut,
   useChatHostStatus,
 } from "./chatHostStatus";
+import { ChatHostReinstallConfirm } from "./ChatHostReinstallConfirm";
 import { ChatStateIcon } from "./ChatStateIcon";
 import { chatTabStateView, hostedChatTabState } from "./chatTabStates";
+import { useInstallFocus } from "./useInstallFocus";
 
 export const CHAT_HOST_READY = "Chat host ready";
 
 /**
  * The chat host's own state under an installed or external install line:
  * Starting, Ready, or the host's failure with its next step. The words are
- * the hosted chat body's (chatTabStates), so the two never disagree.
+ * the hosted chat body's (chatTabStates), so the two never disagree. When
+ * macOS would not run the managed copy, the line offers the Reinstall its
+ * sentence names. When Retry goes away (Starting), the keyboard waits on the
+ * line and moves on to the next Retry.
  */
 export function ChatHostLine({ install }: { install: ChatHostInstallStatus | null }) {
   const host = useChatHostStatus();
@@ -27,13 +33,29 @@ export function ChatHostLine({ install }: { install: ChatHostInstallStatus | nul
     : view.message ?? view.delayed?.text ?? view.announcement ?? "";
   const action = view.action;
   const icon = view.icon === "error" || view.icon === "warning" ? view.icon : null;
+  const root = useRef<HTMLDivElement>(null);
+  const line = useRef<HTMLParagraphElement>(null);
+  const focus = useInstallFocus({
+    stateKey: `${hosted.state}:${hosted.reason ?? ""}`,
+    fallback: () => line.current,
+    main: () => root.current?.querySelector<HTMLElement>("[data-host-line-action]") ?? null,
+  });
+  const reinstall = install?.state === "installed" && hosted.state === "host-failed" && hosted.reason === "spawnFailed";
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-3">
+    <div
+      ref={root}
+      className="mt-3 flex flex-wrap items-center gap-3"
+      onFocus={focus.onFocus}
+      onBlur={focus.onBlur}
+      onKeyDown={focus.onKeyDown}
+    >
       <p
+        ref={line}
+        tabIndex={-1}
         role={icon === "error" ? "alert" : "status"}
         data-testid="chat-host-line"
         data-state={hosted.state}
-        className={`flex items-start gap-2 text-sm ${
+        className={`flex items-start gap-2 text-sm outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-focus-accent ${
           ready ? "text-lifecycle-success" : icon === "error" ? "text-lifecycle-danger" : "text-text-muted"
         }`}
       >
@@ -43,12 +65,14 @@ export function ChatHostLine({ install }: { install: ChatHostInstallStatus | nul
       {action && (action.kind === "retry-host" || action.kind === "check-host") ? (
         <button
           type="button"
+          data-host-line-action=""
           onClick={() => void (action.kind === "retry-host" ? retryChatHost() : checkChatHostAgain())}
           className={settingsButtonClass("secondary", "py-0.5")}
         >
           {action.label}
         </button>
       ) : null}
+      {reinstall ? <ChatHostReinstallConfirm install={install} /> : null}
     </div>
   );
 }

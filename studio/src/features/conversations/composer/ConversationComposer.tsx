@@ -16,6 +16,7 @@ import {
   useChatHostInstall,
   useChatHostStatus,
   useChatOffered,
+  useInstallFocus,
 } from "../../agent-chat";
 import { useInstantLaunchSettingQuery } from "../../settings";
 import { startInstantChangeFlow } from "../../studio/modals/PlanFeature";
@@ -84,7 +85,9 @@ export function ConversationComposer() {
     installBlocksChat(install) || (hostState !== "ready" && hostState !== "unknown");
   // Whether Chat is offered is not known until the install status is read:
   // Start waits only when the host would otherwise be Chat.
-  const wouldChat = hostChoice === "t3_thread" || (hostChoice === "default" && defaultHost === "t3_thread");
+  // An unread saved default may be Chat, so it counts as Chat until read.
+  const wouldChat = hostChoice === "t3_thread"
+    || (hostChoice === "default" && (defaultHost === undefined || defaultHost === "t3_thread"));
   const offerUnread = chatAvailable() && !offerChat && install === null && wouldChat;
   // Default cannot be resolved until the saved setting is read: Start waits
   // rather than quietly running a terminal when the saved default is Chat.
@@ -97,6 +100,14 @@ export function ConversationComposer() {
     closeComposer();
   }
   const chat = useComposerChatLaunch(finishLaunch);
+  // The install note's button goes away when its install starts: the
+  // keyboard waits in the prompt, then moves on to Retry if the install fails.
+  const root = useRef<HTMLLIElement>(null);
+  const installFocus = useInstallFocus({
+    stateKey: install?.state ?? null,
+    fallback: () => inputRef.current,
+    main: () => root.current?.querySelector<HTMLElement>('[data-testid="chat-host-install-note"] button') ?? null,
+  });
   const pending = chat.state.kind === "pending";
   const inFlight = chat.inFlight;
 
@@ -168,9 +179,15 @@ export function ConversationComposer() {
 
   return (
     <li
+      ref={root}
       role="none"
       data-conversation-composer
-      onKeyDown={handleKeyDown}
+      onKeyDown={(event) => {
+        installFocus.onKeyDown();
+        handleKeyDown(event);
+      }}
+      onFocus={installFocus.onFocus}
+      onBlur={installFocus.onBlur}
       className="my-1 ml-5 mr-1 border border-focus-accent bg-pane-bg shadow-[0_0_0_2px_rgba(122,162,247,0.25)]"
     >
       <textarea

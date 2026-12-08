@@ -49,10 +49,14 @@ describe("chat host install copy (D-44, D-51, AC-14)", () => {
       actions: [{ command: "cancel", label: "Cancel" }],
       note: "Downloading chat host — 39%",
     });
-    expect(installCopyFor(installStatus("retrying")).sentence)
-      .toBe("Could not connect. Trying again in 4 s (attempt 1 of 3).");
+    // #13: the desktop sends Retrying once, so no count of seconds is shown
+    // (it would never count down); the suffix counts retries.
+    expect(installCopyFor(installStatus("retrying"))).toMatchObject({
+      sentence: "Could not connect. Trying again shortly (retry 1 of 3).",
+      note: "Trying again shortly",
+    });
     expect(installCopyFor(installStatus("retrying", { reason: "lost", attempt: 3 })).sentence)
-      .toBe("Connection lost. Trying again in 4 s (attempt 2 of 3).");
+      .toBe("Connection lost. Trying again shortly (retry 2 of 3).");
     expect(installCopyFor(installStatus("unpacking")).sentence).toBe("Installing — 1,204 of 3,169 files");
     expect(installCopyFor(installStatus("verifying")).progress).toEqual({ percent: null, valueText: "Checking the download" });
     expect(installCopyFor(installStatus("damaged")).actions).toEqual([{ command: "reinstall", label: "Reinstall (150 MB)" }]);
@@ -88,5 +92,25 @@ describe("chat host install copy (D-44, D-51, AC-14)", () => {
     };
     expect(pin.asset.name).toBe(chatHostAssetName(pin.version));
     expect(pin.asset.url).toContain(chatHostReleasePage(pin.version).replace("/tag/", "/download/"));
+  });
+
+  // #9: live regions read `live`, which changes only with the state; the
+  // running numbers after it stay on the page and the progressbar.
+  it("gives each ticking state a stable live prefix of its sentence and note", () => {
+    for (const [status, live] of [
+      [installStatus("downloading"), "Downloading chat host"],
+      [installStatus("downloading", { received: 60_000_000 }), "Downloading chat host"],
+      [installStatus("unpacking"), "Installing"],
+      [installStatus("unpacking", { files: 3000 }), "Installing"],
+    ] as const) {
+      const copy = installCopyFor(status);
+      expect(copy.live).toBe(live);
+      expect(copy.sentence.startsWith(live)).toBe(true);
+      expect(copy.note.startsWith(live)).toBe(true);
+    }
+    for (const status of everyInstallStatus()) {
+      if (status.state === "downloading" || status.state === "unpacking") continue;
+      expect(installCopyFor(status).live, status.state).toBeNull();
+    }
   });
 });

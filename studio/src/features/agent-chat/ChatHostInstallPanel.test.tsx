@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   everyInstallStatus,
@@ -10,6 +10,7 @@ import {
   type FakeInstall,
 } from "../../test/chatHostInstallFixture";
 import { resetChatHostInstallForTests } from "./chatHostInstall";
+import { installCopyFor } from "./chatHostInstallCopy";
 import { ChatHostInstallPanel } from "./ChatHostInstallPanel";
 import { resetChatHostStatusForTests } from "./chatHostStatus";
 
@@ -23,6 +24,16 @@ async function mount(install: FakeInstall | null, host?: Parameters<typeof insta
 }
 
 const status = () => screen.getByTestId("chat-host-install-status");
+const panel = () => screen.getByTestId("chat-host-install-panel");
+
+/** Every live region's role and text, in order: what a screen reader is told. */
+function liveText(root: HTMLElement): string {
+  return [...root.querySelectorAll('[role="status"],[role="alert"]')]
+    .map((node) => `${node.getAttribute("role")}:${node.textContent}`)
+    .join("|");
+}
+
+const alertRegion = () => panel().querySelector<HTMLElement>('[role="alert"]');
 
 describe("Settings > Conversations, Chat host panel", () => {
   beforeEach(() => {
@@ -55,7 +66,8 @@ describe("Settings > Conversations, Chat host panel", () => {
       act(() => install.emit(next));
       expect(status().textContent, next.state).toBeTruthy();
       const error = next.state === "failed" || next.state === "damaged";
-      expect(status().getAttribute("role"), next.state).toBe(error ? "alert" : "status");
+      // Errors are read from the always-mounted alert region, the rest from the status region.
+      expect(alertRegion()?.textContent, next.state).toBe(error ? installCopyFor(next).sentence : "");
       expect(screen.queryByTestId("agent-chat-icon-error") !== null, next.state).toBe(error);
     }
   });
@@ -103,7 +115,7 @@ describe("Settings > Conversations, Chat host panel", () => {
     await mount(install);
     act(() => install.emit(installStatus("retrying")));
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "39");
-    expect(status()).toHaveTextContent("Could not connect. Trying again in 4 s (attempt 1 of 3).");
+    expect(status()).toHaveTextContent("Could not connect. Trying again shortly (retry 1 of 3).");
   });
 
   it("never takes focus from elsewhere on the page", async () => {
@@ -179,5 +191,92 @@ describe("Settings > Conversations, Chat host panel", () => {
     expect(status()).toHaveTextContent("The installed chat host changed after it was checked, so Ticketry will not run it.");
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Reinstall (150 MB)" })));
     expect(install.calls).toEqual(["reinstall"]);
+  });
+
+  // #9: a 150 MB download emits progress up to four times a second.
+  it("announces state changes, not each progress tick, and errors through an alert region mounted beforehand", async () => {
+    const install = fakeInstallRuntime(installStatus("downloading"));
+    await mount(install);
+    const downloading = liveText(panel());
+    expect(downloading).toContain("Downloading chat host");
+    act(() => install.emit(installStatus("downloading", { received: 60_000_000 })));
+    expect(status()).toHaveTextContent("Downloading chat host — 60.0 of 150.2 MB");
+    expect(liveText(panel())).toBe(downloading);
+    act(() => install.emit(installStatus("unpacking")));
+    const unpacking = liveText(panel());
+    expect(unpacking).not.toBe(downloading);
+    act(() => install.emit(installStatus("unpacking", { files: 2000 })));
+    expect(status()).toHaveTextContent("Installing — 2,000 of 3,169 files");
+    expect(liveText(panel())).toBe(unpacking);
+    const alert = alertRegion();
+    expect(alert).not.toBeNull();
+    expect(alert).toHaveTextContent("");
+    act(() => install.emit(failedStatus("checksumMismatch")));
+    expect(alertRegion()).toBe(alert);
+    expect(alert).toHaveTextContent("The download was not the expected T3 Code 0.1.14");
+  });
+
+  // #2: the panel draws the page's own refusal when the command itself throws.
+  it("shows the commandFailed line when the install command is rejected", async () => {
+    const install = fakeInstallRuntime(installStatus("notInstalled"));
+    install.runtime.install = async () => {
+      throw new Error("invoke failed");
+    };
+    await mount(install);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Download chat host (150 MB)" })));
+    expect(screen.getByTestId("chat-host-install-refusal")).toHaveTextContent(
+      "Ticketry could not reach its chat host installer. Try again, or restart Ticketry.",
+    );
+  });
+
+  // #12: Retry publishes Starting at once, which has no button.
+  it("keeps the keyboard in the panel when the host line's Retry goes away, then moves it to the next Retry", async () => {
+    const { reportHost } = await mount(
+      fakeInstallRuntime(installStatus("installed")),
+      { state: "failed", reason: "gaveUp", found: null, expected: null },
+    );
+    const line = screen.getByTestId("chat-host-line");
+    const retry = within(line.parentElement!).getByRole("button", { name: "Retry" });
+    retry.focus();
+    await act(async () => fireEvent.click(retry));
+    expect(screen.getByTestId("chat-host-line")).toHaveTextContent("Starting the chat host");
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toBe(screen.getByTestId("chat-host-line"));
+    act(() => reportHost({ state: "failed", reason: "gaveUp", found: null, expected: null }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Retry" }));
+  });
+
+  // #11: spawnFailed tells the person to reinstall from this panel, so the panel offers it.
+  it("offers a confirmed Reinstall when macOS would not run the managed chat host", async () => {
+    const install = fakeInstallRuntime(installStatus("installed"));
+    await mount(install, { state: "failed", reason: "spawnFailed", found: null, expected: null });
+    expect(screen.getByTestId("chat-host-line")).toHaveTextContent("Reinstall it from Settings > Conversations");
+    fireEvent.click(screen.getByRole("button", { name: "Reinstall…" }));
+    expect(install.calls).toEqual([]);
+    const confirm = screen.getByRole("group", { name: "Reinstall the chat host" });
+    expect(confirm).toHaveTextContent("Reinstalling deletes the installed T3 Code 0.1.14 and downloads it again (150 MB).");
+    const keep = within(confirm).getByRole("button", { name: "Keep it" });
+    expect(document.activeElement).toBe(keep);
+    fireEvent.click(keep);
+    expect(screen.queryByRole("group", { name: "Reinstall the chat host" })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Reinstall…" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reinstall…" }));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Reinstall (150 MB)" })));
+    expect(install.calls).toEqual(["reinstall"]);
+  });
+
+  it("offers no Reinstall for an external host, or for other host failures", async () => {
+    const { reportHost } = await mount(
+      fakeInstallRuntime(installStatus("external")),
+      { state: "failed", reason: "spawnFailed", found: null, expected: null },
+    );
+    expect(screen.queryByRole("button", { name: "Reinstall…" })).toBeNull();
+    cleanup();
+    resetChatHostInstallForTests();
+    resetChatHostStatusForTests();
+    uninstallChatHostRuntime();
+    void reportHost;
+    await mount(fakeInstallRuntime(installStatus("installed")), { state: "failed", reason: "gaveUp", found: null, expected: null });
+    expect(screen.queryByRole("button", { name: "Reinstall…" })).toBeNull();
   });
 });

@@ -130,7 +130,10 @@ describe("overhaul acceptance — chat host install", () => {
     act(() => install.emit(installStatus("verifying")));
     expect(within(panel()).getByRole("progressbar")).not.toHaveAttribute("aria-valuenow");
     act(() => install.emit(installStatus("unpacking")));
-    expect(within(panel()).getByText("Installing — 1,204 of 3,169 files")).toBeVisible();
+    expect(within(panel()).getByTestId("chat-host-install-status")).toHaveTextContent("Installing — 1,204 of 3,169 files");
+    const files = within(panel()).getByRole("progressbar", { name: "Chat host install progress" });
+    expect(files).toHaveAttribute("aria-valuenow", "38");
+    expect(files).toHaveAttribute("aria-valuetext", "1,204 of 3,169 files");
     act(() => install.emit(installStatus("installed")));
     act(() => reportHost(STARTING));
     act(() => reportHost(READY));
@@ -182,7 +185,8 @@ describe("overhaul acceptance — chat host install", () => {
     await flush();
     expect(install.calls).toEqual(["install"]);
     act(() => install.emit(installStatus("downloading", { received: 1_000_000 })));
-    expect(within(panel()).queryByRole("alert")).toBeNull();
+    // The alert region stays mounted (so a later failure is read) and is empty.
+    expect(within(panel()).getByRole("alert")).toHaveTextContent("");
     // Retry swaps in place to Cancel, so the keyboard stays on it.
     expect(within(panel()).getByRole("button", { name: "Cancel" })).toHaveFocus();
   });
@@ -228,10 +232,23 @@ describe("overhaul acceptance — chat host install", () => {
     fireEvent.click(within(panel()).getByRole("button", { name: "Reinstall (150 MB)" }));
     await flush();
     expect(install.calls).toEqual(["reinstall"]);
+    const afterFailure = () => {
+      expect(within(panel()).getByTestId("chat-host-install-status")).not.toHaveTextContent("changed after it was checked");
+      expect(within(within(panel()).getByTestId("chat-host-install-status")).getByRole("alert")).toHaveTextContent("");
+      expect(within(panel()).queryByRole("button", { name: /Reinstall/ })).toBeNull();
+    };
     act(() => install.emit(installStatus("downloading")));
+    afterFailure();
+    expect(within(panel()).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "39");
     act(() => install.emit(installStatus("verifying")));
+    afterFailure();
+    expect(within(panel()).getByText("Checking the download…")).toBeVisible();
     act(() => install.emit(installStatus("unpacking")));
+    afterFailure();
+    expect(within(panel()).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "38");
     act(() => install.emit(installStatus("installed")));
+    afterFailure();
+    expect(within(panel()).queryByRole("progressbar")).toBeNull();
     act(() => reportHost(STARTING));
     act(() => reportHost(READY));
     expect(within(panel()).getByTestId("chat-host-line")).toHaveTextContent("Chat host ready");

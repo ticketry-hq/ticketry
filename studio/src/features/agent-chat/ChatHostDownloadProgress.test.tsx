@@ -21,4 +21,15 @@ describe("ChatHostDownloadProgress", () => {
     expect(fill.className).toContain("motion-safe:animate-pulse");
     expect(fill.className.replace("motion-safe:animate-pulse", "")).not.toMatch(/animate-/);
   });
+
+  // #14: a partial fill reads as a value (Verifying looked like 100% falling to 33%).
+  it("draws indeterminate as a full-width hatched track, never a partial fill", () => {
+    render(<ChatHostDownloadProgress label="Chat host install progress" progress={{ percent: null, valueText: "Checking the download" }} />);
+    const fill = screen.getByTestId("chat-host-install-progress-fill");
+    expect(fill.className).toContain("w-full");
+    expect(fill.className).not.toMatch(/w-1\/3/);
+    expect(fill.className).toContain("repeating-linear-gradient");
+    expect(fill).not.toHaveAttribute("style");
+  });
+
 });

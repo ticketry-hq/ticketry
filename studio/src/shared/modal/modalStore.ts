@@ -46,6 +46,8 @@ interface ModalState {
   notifyUser: (notice: UserNotice) => void;
   openKeyboardShortcuts: () => void;
   openSettings: () => void;
+  /** Opens Settings at one section; idempotent like `openSettings`. */
+  openSettingsAt: (section: "instant" | "keyboard-shortcuts") => void;
   popModal: () => void;
 }
 
@@ -88,6 +90,12 @@ export const useModalStore = createApolloStore<ModalState>("modal", (set) => ({
       state.modalStack.some((modal) => modal.type === "settings")
         ? state
         : { modalStack: [...state.modalStack, { type: "settings" }] },
+    ),
+  openSettingsAt: (section) =>
+    set((state) =>
+      state.modalStack.some((modal) => modal.type === "settings")
+        ? state
+        : { modalStack: [...state.modalStack, { type: "settings", payload: { section } }] },
     ),
   popModal: () =>
     set((state) => ({ modalStack: state.modalStack.slice(0, -1) })),

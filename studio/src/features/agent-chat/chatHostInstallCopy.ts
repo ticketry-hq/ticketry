@@ -35,6 +35,13 @@ export interface InstallCopy {
   readonly actions: readonly InstallAction[];
   /** The composer's short note. */
   readonly note: string;
+  /**
+   * What a live region reads while the numbers after it tick: a prefix of
+   * both `sentence` and `note` that changes only with the state, so a
+   * screen reader hears "Downloading chat host" once, not each percent.
+   * Null when the whole text is stable.
+   */
+  readonly live: string | null;
   /** Show the text only after this long (Checking). */
   readonly delayMs: number | null;
 }
@@ -72,6 +79,19 @@ function sized(label: string, archiveBytes: number | null): string {
   return archiveBytes ? `${label} (${wholeMb(archiveBytes)})` : label;
 }
 
+/**
+ * The host line's Reinstall, offered when macOS would not run the managed T3
+ * (spawnFailed): a confirmed step, since it deletes the installed copy.
+ */
+export function chatHostReinstallCopy(status: ChatHostInstallStatus): { confirm: string; label: string } {
+  const product = status.version ? `T3 Code ${status.version}` : "T3 Code";
+  const size = status.archiveBytes ? ` (${wholeMb(status.archiveBytes)})` : "";
+  return {
+    confirm: `Reinstalling deletes the installed ${product} and downloads it again${size}.`,
+    label: sized("Reinstall", status.archiveBytes),
+  };
+}
+
 export const NOT_OWNED_SENTENCE =
   "Another Ticketry window owns this data folder, so this one cannot install the chat host. Use that window, or quit it and reopen Ticketry.";
 
@@ -101,7 +121,7 @@ const CANCEL: InstallAction = { command: "cancel", label: "Cancel" };
 function base(sentence: string, rest: Partial<InstallCopy> = {}): InstallCopy {
   return {
     sentence, tone: "neutral", working: false, progress: null,
-    actions: [], note: sentence, delayMs: null, ...rest,
+    actions: [], note: sentence, delayMs: null, live: null, ...rest,
   };
 }
 
@@ -163,6 +183,9 @@ function failedCopy(
   }
 }
 
+const DOWNLOADING = "Downloading chat host";
+const INSTALLING = "Installing";
+
 /** The copy, progress and actions for one install status. */
 export function installCopyFor(status: ChatHostInstallStatus): InstallCopy {
   const version = status.version;
@@ -200,18 +223,20 @@ export function installCopyFor(status: ChatHostInstallStatus): InstallCopy {
       );
     case "downloading": {
       const total = status.total || archive || 0;
-      const sentence = `Downloading chat host — ${mb(status.received)} of ${mb(total)} MB`;
+      const sentence = `${DOWNLOADING} — ${mb(status.received)} of ${mb(total)} MB`;
       const percent = percentOf(status.received, total);
       return base(sentence, {
-        working: true, actions: [CANCEL],
+        working: true, actions: [CANCEL], live: DOWNLOADING,
         progress: { percent, valueText: `${mb(status.received)} of ${mb(total)} MB` },
-        note: `Downloading chat host — ${percent}%`,
+        note: `${DOWNLOADING} — ${percent}%`,
       });
     }
     case "retrying": {
       const why = status.reason === "connect" ? "Could not connect." : "Connection lost.";
-      const wait = `Trying again in ${status.inSeconds} s`;
-      return base(`${why} ${wait} (attempt ${Math.max(1, status.attempt - 1)} of 3).`, {
+      // The desktop sends Retrying once per wait, so a count of seconds would
+      // never count down: say "shortly" and count the retries instead.
+      const wait = "Trying again shortly";
+      return base(`${why} ${wait} (retry ${Math.max(1, status.attempt - 1)} of 3).`, {
         working: true, actions: [CANCEL], note: wait,
         progress: { percent: null, valueText: wait },
       });
@@ -223,8 +248,8 @@ export function installCopyFor(status: ChatHostInstallStatus): InstallCopy {
     case "unpacking": {
       const percent = percentOf(status.files, status.totalFiles);
       const files = `${status.files.toLocaleString("en-US")} of ${status.totalFiles.toLocaleString("en-US")} files`;
-      return base(`Installing — ${files}`, {
-        working: true, progress: { percent, valueText: files }, note: `Installing — ${percent}%`,
+      return base(`${INSTALLING} — ${files}`, {
+        working: true, progress: { percent, valueText: files }, note: `${INSTALLING} — ${percent}%`, live: INSTALLING,
       });
     }
     case "installed":

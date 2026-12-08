@@ -1,5 +1,5 @@
 import { isTauri } from "@tauri-apps/api/core";
-import { chatAvailable, useChatHostStatus } from "../../agent-chat";
+import { chatAvailable, chatHostInstallRuntime, useChatHostInstall, useChatHostStatus } from "../../agent-chat";
 import { useInstantLaunchSettingQuery } from "../../settings/instant/instantLaunchSettingQuery";
 import { useBrowserChatHostInstalled } from "./browserChatHost";
 import { runHostChipFor } from "./runHostChipModel";
@@ -14,6 +14,7 @@ const CHIP_CLASS =
 export function RunHostChip({ id }: { id: string }) {
   const browser = !isTauri();
   const hostState = useChatHostStatus().state;
+  const install = useChatHostInstall();
   const browserChatHost = useBrowserChatHostInstalled(browser);
   const setting = useInstantLaunchSettingQuery();
   const chip = runHostChipFor({
@@ -22,6 +23,8 @@ export function RunHostChip({ id }: { id: string }) {
     chatBuild: chatAvailable(),
     hostState,
     defaultHost: setting.data?.defaultHost,
+    installRuntime: chatHostInstallRuntime() !== null,
+    install,
     loading: setting.loading,
     failed: Boolean(setting.error),
   });

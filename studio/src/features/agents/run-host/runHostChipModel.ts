@@ -1,4 +1,6 @@
 import type { ChatHostState } from "../../../runtime";
+import type { ChatHostInstallStatus } from "../../../runtime/chatHostInstallPayload";
+import { chatHostMissing } from "./runHostOverrideModel";
 
 /** What the Run item's host chip shows. Rust decides the host; this reports it. */
 export type RunHostChip =
@@ -21,12 +23,17 @@ export interface RunHostChipSources {
   readonly defaultHost: string | undefined;
   readonly loading: boolean;
   readonly failed: boolean;
+  /** Whether this desktop build has install commands (Phase 5). */
+  readonly installRuntime: boolean;
+  /** The chat host install status; null until read. */
+  readonly install: ChatHostInstallStatus | null;
 }
 
 const HIDDEN: RunHostChip = { kind: "hidden" };
 
 /**
- * The host a plain Run would use (D-9). With no chat host installed every run
+ * The host a plain Run would use (D-9). With no chat host installed (or its
+ * install status not yet read, D-46) every run
  * is on the terminal, so the button is a plain Run; the browser says
  * 'Terminal' instead. A failed read shows no chip; while the default (or, in
  * the browser, the adapter's chat host) loads the chip says so.
@@ -35,7 +42,7 @@ export function runHostChipFor(sources: RunHostChipSources): RunHostChip {
   if (sources.browser) {
     if (sources.browserChatHost === null) return { kind: "loading" };
     if (!sources.browserChatHost) return { kind: "host", label: "Terminal" };
-  } else if (!sources.chatBuild || sources.hostState === "off") {
+  } else if (!sources.chatBuild || sources.hostState === "off" || chatHostMissing(sources)) {
     return HIDDEN;
   }
   if (sources.defaultHost === undefined) {

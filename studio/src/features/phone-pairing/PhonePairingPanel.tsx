@@ -87,7 +87,13 @@ function PhonePairingBody({ runtime }: { runtime: PhoneAccessRuntime }) {
     };
   }, [readCountingNotStarted]);
 
-  const notStarted = loadError === NOT_STARTED;
+  // A re-read after "no chat host" keeps that line (and the keyboard on it)
+  // until the answer arrives, rather than flashing Checking.
+  const lastNoHost = useRef<string | null>(null);
+  if (loadError) lastNoHost.current = loadError.startsWith("noChatHost.") ? loadError : null;
+  else if (overview) lastNoHost.current = null;
+  const shownError = loadError ?? (loading ? lastNoHost.current : null);
+  const notStarted = shownError === NOT_STARTED;
   useEffect(() => {
     if (notStartedReads !== 1) return;
     const timer = window.setTimeout(() => void readCountingNotStarted(), NOT_STARTED_REREAD_MS);
@@ -96,6 +102,24 @@ function PhonePairingBody({ runtime }: { runtime: PhoneAccessRuntime }) {
 
   const host = overview && liveHost.state === "unknown" ? overview.host : liveHost;
   const hostReady = host.state === "ready";
+
+  // With no overview yet (the first read said no chat host), read again once
+  // the install completes or the host becomes Ready (Phase 5).
+  const installed = install?.state === "installed" || install?.state === "external";
+  const seen = useRef({ install: install?.state ?? null, host: host.state });
+  useEffect(() => {
+    // A change seen while a read is out waits for it, then reads once more.
+    if (loading && !overview) return;
+    const before = seen.current;
+    seen.current = { install: install?.state ?? null, host: host.state };
+    const becameInstalled = installed && before.install !== null
+      && before.install !== "installed" && before.install !== "external";
+    // From a known state only: the first status read is not a change.
+    const becameReady = hostReady && before.host !== "unknown" && before.host !== "ready";
+    if (overview || !(becameInstalled || becameReady)) return;
+    setNotStartedReads(0);
+    void readCountingNotStarted();
+  }, [install?.state, installed, host.state, hostReady, overview, loading, readCountingNotStarted]);
 
   // On Ready, read again; on leaving Ready, the code unmounts (and is withdrawn).
   useEffect(() => {
@@ -125,8 +149,8 @@ function PhonePairingBody({ runtime }: { runtime: PhoneAccessRuntime }) {
   }, [overview?.devices]);
 
   // notStarted reads as Checking until the second read says it again.
-  const stillChecking = !loadError || (notStarted && notStartedReads < 2);
-  if (!overview) return stillChecking ? <PhoneChecking /> : <PhoneUnavailable code={loadError} />;
+  const stillChecking = !shownError || (notStarted && notStartedReads < 2);
+  if (!overview) return stillChecking || !shownError ? <PhoneChecking /> : <PhoneUnavailable code={shownError} />;
 
   const hosted = hostedChatTabState(host, "live", { checkTimedOut, install });
   return (

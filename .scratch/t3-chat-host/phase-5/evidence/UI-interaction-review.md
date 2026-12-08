@@ -39,7 +39,7 @@ whose label and handler change in place, so the keyboard stays on it.
 | downloaded, not installed | "T3 Code 0.1.14 is downloaded but not installed yet." | **Finish installing** | moves to the status region when the button disappears | click |
 | updateNeeded | "This version of Ticketry needs T3 Code 0.1.15. You have 0.1.14. Chats started in 0.1.14 stay; new chats wait for the update." | **Download update (150 MB)** or **Resume download**, Install from a file… | as notInstalled | update installed |
 | downloading | "Downloading chat host — 58.1 of 150.2 MB" + bar (bytes) | **Cancel** (same element as Download) | stays on the element | complete, cancel, failure |
-| retrying | "Could not connect." / "Connection lost." + "Trying again in 4 s (attempt 2 of 3)." Bar keeps its value. | **Cancel** | stays | transfer resumes, cancel, attempts used |
+| retrying | "Could not connect." / "Connection lost." + "Trying again shortly (retry 1 of 3)." Bar keeps its value. | **Cancel** | stays | transfer resumes, cancel, attempts used |
 | verifying | "Checking the download…" + indeterminate bar (still under reduced motion) | none | the status region (tabIndex −1) when Cancel disappears | unpacking, failure |
 | unpacking | "Installing — 1,204 of 3,169 files" + bar (files) | none | as verifying | installed, failure |
 | installed | "Chat host installed (T3 Code 0.1.14)." then the host line: Starting…, "Chat host ready", the host failure with Retry, or (no host status after 5 s) "Ticketry could not reach the chat host. Restart it, or restart Ticketry." with **Restart chat host** | host line's own | the status region, then the host action if one appears | damaged |
@@ -59,7 +59,7 @@ whose label and handler change in place, so the keyboard stays on it.
 | Condition | Note under the control |
 | --- | --- |
 | Chat not offered (unsupported, or no status read yet on desktop) | the control is hidden |
-| install notInstalled, paused, updateNeeded, failed or damaged | "Chat needs the chat host. Download it below." The choice is still saved. |
+| install notInstalled, paused, updateNeeded, failed or damaged | "Chat needs the chat host. Download it below." ("Finish installing it below." once the download is complete). The choice is still saved. |
 | otherwise | today's note when the host is not running |
 
 ### Composer host choice (resolved host Chat)
@@ -67,7 +67,7 @@ whose label and handler change in place, so the keyboard stays on it.
 | Install state | Note | Buttons | Chat launch |
 | --- | --- | --- | --- |
 | notInstalled, paused, complete, updateNeeded, damaged | the panel's sentence (small) | the main action | refused with **Start in a terminal instead** |
-| checking, downloading, retrying, verifying, unpacking | "Checking the chat host…", "Downloading chat host — 39%", "Trying again in 4 s", "Checking the download…", "Installing — 38%" (status) | none | refused, same |
+| checking, downloading, retrying, verifying, unpacking | "Checking the chat host…", "Downloading chat host — 39%", "Trying again shortly", "Checking the download…", "Installing — 38%" (only the stable prefix is in the status region) | none | refused, same |
 | failed | "Chat host download failed." (alert) | Retry, Open Settings | refused, same |
 | notOwned | the not-owned sentence | none | refused, same |
 | installed or external | today's host note | none | as today |
@@ -141,3 +141,54 @@ from the page.
 - The download label helper is a function, `chatHostDownloadLabel(bytes)`, not the LLD's
   constant `CHAT_HOST_DOWNLOAD_LABEL`, because the size comes from the payload.
 - Open question: whether to restart on managed host-unknown (see section 3).
+
+## 5. Addendum: review fixes (2026-12-08)
+
+A review found 17 problems in the UI above. Each change below gives the state before and
+after it. Each behaviour fix has a vitest that failed before the fix; the red output is
+kept with the review notes.
+
+| # | Surface and state | Before | After |
+|---|---|---|---|
+| 5 | Run item chip and host menu, install not installed / unsupported / damaged / unread | A missing managed host reads `unknown`, never Off, so the chip said Chat and the caret offered **Run in chat**. A plain Run went to the terminal. | `chatHostMissing` hides the chip and the caret while the install status is unread or blocks chat. External and installed are unchanged; the browser branch is untouched. |
+| 6 | Settings > Phone, first read said not set up | The panel did not read again after the install or after Ready, so it stayed on the host-off block until it was reopened. | It reads again when the install completes or the host turns Ready from a known state, and keeps the host block mounted while that read is out. |
+| 7 | Composer, install status and saved default both unread | `wouldChat` was false for Default while the default was unread, so Cmd+Enter could start a terminal before a saved Chat default was known. | An unread default counts as Chat. Start waits (`aria-disabled`, "Checking the chat host…"). |
+| 8, 12 | Composer note, tab body, Phone block, Settings host line: the clicked button unmounts | Focus fell to the document body. In the composer, Esc and Cmd+Enter stopped working. | `useInstallFocus` parks focus on the surface's status line (the composer's prompt), then moves it to the next state's button (Retry). Focus is never taken back once the person has typed or moved. |
+| 9 | Every progress surface | Polite regions held the byte, file or percent text and re-announced every tick. The panel swapped `role` between status and alert on one node. | `LiveStatusText` keeps a status region and an alert region mounted. They hold only the stable prefix ("Downloading chat host", "Installing") or the error sentence; the numbers stay visible and on the bar. |
+| 10 | Composer, download failed, **Open Settings** | Settings opened on Models. | Settings opens at Conversations (`openSettingsAt("instant")`). |
+| 11 | Settings host line, managed `spawnFailed` | The copy said "Reinstall it from Settings > Conversations", but the panel offered only Retry. | The line offers **Reinstall…**, which asks first: "Reinstalling deletes the installed T3 Code 0.1.14 and downloads it again (150 MB)." **Reinstall (150 MB)** / **Keep it**. Keep it has focus first; Esc keeps it and returns focus to **Reinstall…**. |
+| 13 | Retrying | "Trying again in 4 s" never counted down: the desktop sends Retrying once per wait. | "Trying again shortly (retry N of 3)." |
+| 14 | Indeterminate bar | A third-width pulsing fill. After a full bar it looked like progress going backwards. | Full-width hatched stripes at low contrast, pulsing only under `motion-safe`. |
+| 15 | Phone, warning install state (notOwned) | Drawn in the neutral information tone. | Drawn in the attention tone with the warning icon. |
+| 16 | Default host note, download complete | "Download it below." | "Chat needs the chat host. Finish installing it below." |
+| 0, 1 | Overhaul 931 and 935 | 931 never read the unpacking bar. 935 emitted four states without checking any of them. | 931 checks `aria-valuenow` 38 and the file count while unpacking. After each state, 935 checks the empty alert region, the absent Reinstall, the bar and the verifying text. |
+| 2 | Refusal lines | No rendered test of `commandFailed` or the small button's refusal. | `ChatHostInstallPanel.test.tsx` covers commandFailed. `ConversationComposerInstall.test.tsx` covers the note's inline busy refusal, with focus kept on the button. |
+| 3, 4 | Feature maps | settings.md cited the wrong test. agent-chat.md stated the Off and unknown rules without saying they apply only to an external host. | Both are corrected. |
+
+### Review checklist, re-run
+
+1. **Feedback within 100 ms; progress for waits over 1 s.** Pass, unchanged.
+2. **Errors: icon, text and colour, plus what, why and next step.** Pass. The `spawnFailed`
+   next step now exists on the page (#11). The Phone warning tone matches its icon (#15).
+3. **Focus stays on swapped controls; a removed control never drops focus to the body.**
+   Pass on all five surfaces, not just the panel (#8, #12). Tests check
+   `document.activeElement`, not just "is not body".
+4. **Live regions announce state changes, not ticks; errors come from a region that was
+   already mounted.** Pass for the panel, the composer note, the Phone host block and the
+   tab body while an install state is shown (#9). This deviates from LLD row 158 (whole
+   sentence as the status): the sentence is still visible, but the status region holds
+   only its stable prefix. Open deviation: when the tab body leaves the install states
+   for a host state (Off, Starting), its `<p>` gains `role=status` in the same render as
+   its new text. Host states keep the single status paragraph that the browser e2e
+   suites read.
+5. **No disabled control without a reason.** Pass. The Run item is plain, with no caret,
+   while nothing is installed (#5). Start shows its wait reason in its title (#7).
+6. **Copy is true.** Pass. Retrying no longer claims a countdown (#13), and the complete
+   download is not called a download (#16).
+7. **Destructive actions confirm.** Pass. The host line's Reinstall asks first and names
+   the version and size. The safe choice has focus first.
+8. **Reduced motion.** Pass. The only animation is still `motion-safe:animate-pulse`.
+
+Deviation: `openSettings` keeps its signature, because footer buttons pass it the click
+event. The new `openSettingsAt(section)` is the sectioned entry.
+

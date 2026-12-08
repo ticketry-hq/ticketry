@@ -1,11 +1,16 @@
 import type { InstallProgressView } from "./chatHostInstallCopy";
 
+const INDETERMINATE_FILL =
+  "w-full opacity-60 bg-[repeating-linear-gradient(135deg,theme(colors.lifecycle.attention)_0_4px,transparent_4px_8px)] motion-safe:animate-pulse";
+
 /**
  * The chat host install's progress bar: bytes while downloading, files while
  * unpacking, indeterminate while checking the download or waiting to retry.
  * Markup follows UpdateDownloadProgress.tsx; the words come from
- * chatHostInstallCopy. An indeterminate bar has no aria-valuenow and pulses
- * only when the person allows motion.
+ * chatHostInstallCopy. An indeterminate bar has no aria-valuenow and fills
+ * the whole track with stripes, so no length can be read as a value (a
+ * third-full bar after a full one read as progress going backwards); it
+ * pulses only when the person allows motion.
  */
 export function ChatHostDownloadProgress({
   progress,
@@ -31,11 +36,7 @@ export function ChatHostDownloadProgress({
     >
       <div
         data-testid="chat-host-install-progress-fill"
-        className={`h-full ${
-          percent === null
-            ? "w-1/3 bg-lifecycle-attention/60 motion-safe:animate-pulse"
-            : "bg-lifecycle-attention"
-        }`}
+        className={`h-full ${percent === null ? INDETERMINATE_FILL : "bg-lifecycle-attention"}`}
         style={percent === null ? undefined : { width: `${percent}%` }}
       />
     </div>

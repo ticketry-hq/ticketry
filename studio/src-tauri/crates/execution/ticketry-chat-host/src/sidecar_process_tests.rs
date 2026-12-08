@@ -274,7 +274,7 @@ async fn a_process_running_another_binary_is_never_stopped() {
     let host = FakeHostProcess::start("0.1.14").await;
     let fake = FakeT3::new();
     let config = fake.config(host.port());
-    assert!(!is_our_sidecar(&config, host.pid()).await);
+    assert_eq!(is_our_sidecar(&config, host.pid()).await, SidecarIdentity::NotOurs);
     assert!(!stop_recorded(&config, host.pid()).await);
     tokio::time::sleep(Duration::from_millis(200)).await;
     assert!(host.alive());
@@ -291,4 +291,38 @@ async fn a_process_not_listening_on_the_port_is_never_stopped() {
     assert!(!stop_recorded(&config, host.pid()).await);
     tokio::time::sleep(Duration::from_millis(200)).await;
     assert!(host.alive());
+}
+
+#[test]
+fn an_installed_older_version_is_ours_and_a_foreign_path_is_not() {
+    let dir = tempfile::tempdir().unwrap();
+    let layout = crate::install_layout::RuntimeLayout::for_data_dir(dir.path());
+    let older = layout.version_dir("0.1.13").join("t3");
+    let current = layout.version_dir("0.1.14").join("t3");
+    let foreign = dir.path().join("elsewhere/t3");
+    for path in [&older, &current, &foreign] {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, "t3").unwrap();
+    }
+    let managed = crate::install_layout::managed_executables(&layout, "t3");
+    let canonical = |p: &std::path::Path| p.canonicalize().unwrap();
+    assert_eq!(classify_executable(&canonical(&current), &current, &managed), SidecarIdentity::Configured);
+    assert_eq!(classify_executable(&canonical(&older), &current, &managed), SidecarIdentity::ManagedOlder);
+    assert_eq!(classify_executable(&canonical(&foreign), &current, &managed), SidecarIdentity::NotOurs);
+}
+
+#[tokio::test]
+async fn stop_recorded_chat_host_stops_only_a_matching_executable() {
+    let host = FakeHostProcess::start("0.1.13").await;
+    let fake = FakeT3::new();
+    let config = fake.config(host.port());
+    crate::test_support::write_runtime_record(&config, host.pid(), host.port());
+    let other = fake.data_dir().join("other-t3");
+    std::fs::write(&other, "t3").unwrap();
+    assert!(!stop_recorded_on_port(&fake.data_dir(), &other, host.port()).await);
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert!(host.alive());
+    let running = std::env::current_exe().unwrap();
+    assert!(stop_recorded_on_port(&fake.data_dir(), &running, host.port()).await);
+    assert!(eventually(Duration::from_secs(5), || !host.alive()).await);
 }

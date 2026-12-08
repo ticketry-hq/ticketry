@@ -34,14 +34,39 @@ pub const PHONE_APP_PIN: PhoneAppPin = PhoneAppPin {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pin::T3_PIN;
+    use crate::pin::{T3Pin, T3_PIN};
+    use crate::release_pin::T3ReleasePin;
+
+    /// The phone check holds for a server pin only at its version and protocol.
+    fn phone_check(phone: &PhoneAppPin, server: &T3Pin) -> Result<(), &'static str> {
+        if phone.checked_for_server != server.version {
+            return Err("T3_PIN moved: redo the phone app check and update PHONE_APP_PIN");
+        }
+        if phone.protocol != server.protocol {
+            return Err("T3_PIN's protocol moved: redo the phone app check");
+        }
+        Ok(())
+    }
+
+    /// A server pin parsed from the committed pin file with one field edited.
+    fn pin_file_with(field: &str, value: serde_json::Value) -> T3Pin {
+        let text = include_str!("../../../../../../config/t3-pin.json");
+        let mut json: serde_json::Value = serde_json::from_str(text).unwrap();
+        json[field] = value;
+        let release = T3ReleasePin::parse(&json.to_string()).unwrap();
+        T3Pin::of(Box::leak(Box::new(release)))
+    }
 
     #[test]
     fn phone_app_pin_matches_server_pin() {
-        assert_eq!(
-            PHONE_APP_PIN.checked_for_server, T3_PIN.version,
-            "T3_PIN moved: redo the phone app check and update PHONE_APP_PIN"
-        );
-        assert_eq!(PHONE_APP_PIN.protocol, T3_PIN.protocol);
+        assert_eq!(phone_check(&PHONE_APP_PIN, &T3_PIN), Ok(()));
+    }
+
+    #[test]
+    fn phone_app_pin_check_fails_when_the_server_pin_moves_alone() {
+        let version = pin_file_with("version", serde_json::json!("0.1.15"));
+        assert!(phone_check(&PHONE_APP_PIN, &version).is_err());
+        let protocol = pin_file_with("protocol", serde_json::json!(3));
+        assert!(phone_check(&PHONE_APP_PIN, &protocol).is_err());
     }
 }

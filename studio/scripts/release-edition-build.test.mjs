@@ -55,7 +55,7 @@ test("release logs the resolved edition and its source exactly once", async () =
   }
 });
 
-test("Tauri build arguments add the core Cargo feature before the binary separator", () => {
+test("Tauri build arguments add chat and the core Cargo feature before the binary separator", () => {
   const target = manifest.targets[0];
   const core = tauriBuildArguments(manifest, target, {}, {
     allowUnsigned: true,
@@ -64,7 +64,7 @@ test("Tauri build arguments add the core Cargo feature before the binary separat
   const separator = core.indexOf("--", core.indexOf("--config"));
   const features = core.indexOf("--features");
   assert.ok(features !== -1 && features < separator, `--features must precede "--": ${core.join(" ")}`);
-  assert.equal(core[features + 1], "edition-core");
+  assert.equal(core[features + 1], "agent-chat,edition-core", "one argument, extra features first");
   assert.deepEqual(core.slice(-3), ["--", "--bin", "ticketry"]);
   assert.equal(core.some((argument) => argument.includes("--no-default-features")), false);
 
@@ -73,7 +73,13 @@ test("Tauri build arguments add the core Cargo feature before the binary separat
     editionBuild: resolveEditionBuild({}),
   });
   assert.equal(pocock.some((argument) => argument.includes("edition-core")), false);
-  assert.equal(pocock.includes("--features"), false);
+  assert.deepEqual(pocock.slice(pocock.indexOf("--features"), pocock.indexOf("--features") + 2), ["--features", "agent-chat"]);
+
+  const withoutChat = tauriBuildArguments(manifest, target, { TICKETRY_AGENT_CHAT: "0" }, {
+    allowUnsigned: true,
+    editionBuild: resolveEditionBuild({}),
+  });
+  assert.equal(withoutChat.includes("--features"), false);
 });
 
 async function capturedRelease(environment, { allowUnsigned = false } = {}) {
@@ -155,7 +161,7 @@ test("core release compiles core into the frontend and Tauri builds with the edi
     assert.equal(packaging.environment.TICKETRY_EDITION, "core");
     const features = packaging.args.indexOf("--features");
     assert.ok(features !== -1, packaging.args.join(" "));
-    assert.equal(packaging.args[features + 1], "edition-core");
+    assert.equal(packaging.args[features + 1], "agent-chat,edition-core");
     assert.ok(features < packaging.args.lastIndexOf("--"));
     assert.equal(hookRunner.args.some((argument) => argument.includes("edition-core")), false);
     assert.deepEqual(lines.filter((line) => /Edition/.test(line)), ["Edition: core (explicit)"]);
@@ -185,4 +191,33 @@ test("release builds carry no Roadmap availability switch", async () => {
   }
   const source = await readFile(new URL("./release-build.mjs", import.meta.url), "utf8");
   assert.doesNotMatch(source, /ROADMAP_ENABLED|roadmap-build-policy|resolveRoadmapAvailability/);
+});
+
+test("a release tells both builds about chat once, and TICKETRY_AGENT_CHAT=0 leaves it out", async () => {
+  const on = await capturedRelease(releaseEnvironment(true), { allowUnsigned: true });
+  const frontend = on.calls.find(({ label }) => label === "frontend build");
+  const packaging = on.calls.find(({ label }) => label.startsWith("Tauri build"));
+  assert.equal(frontend.environment.VITE_TICKETRY_AGENT_CHAT, "1");
+  assert.equal(packaging.environment.VITE_TICKETRY_AGENT_CHAT, "1");
+  assert.deepEqual(on.lines.filter((line) => /Agent chat/.test(line)), ["Agent chat: on"]);
+  assert.equal(on.lines.indexOf("Agent chat: on"), on.lines.findIndex((line) => /Edition/.test(line)) + 1);
+
+  const off = await capturedRelease({ ...releaseEnvironment(true), TICKETRY_AGENT_CHAT: "0" }, { allowUnsigned: true });
+  const offFrontend = off.calls.find(({ label }) => label === "frontend build");
+  const offPackaging = off.calls.find(({ label }) => label.startsWith("Tauri build"));
+  assert.equal(offFrontend.environment.VITE_TICKETRY_AGENT_CHAT, undefined);
+  assert.equal(offPackaging.environment.VITE_TICKETRY_AGENT_CHAT, undefined);
+  assert.equal(offPackaging.args.includes("--features"), false);
+  assert.deepEqual(off.lines.filter((line) => /Agent chat/.test(line)), ["Agent chat: off"]);
+});
+
+test("release rejects an invalid TICKETRY_AGENT_CHAT before any command runs", async () => {
+  let commands = 0;
+  await assert.rejects(buildRelease(manifest, [], {
+    environment: { ...signedEnvironment, TICKETRY_AGENT_CHAT: "yes" },
+    log: () => {},
+    capture: async () => { commands += 1; return commit; },
+    execute: async () => { commands += 1; },
+  }), /TICKETRY_AGENT_CHAT must be unset, 1 or 0/);
+  assert.equal(commands, 0);
 });

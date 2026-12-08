@@ -31,8 +31,9 @@ development-tools = []
 # build script uses it to stage the resources owned by `tauri.conf.json`.
 desktop-acceptance = ["ticketry-desktop/desktop-acceptance"]
 native-libghostty = ["ticketry-desktop/native-libghostty"]
-# T3 chat tabs for development and acceptance builds (TICKETRY_AGENT_CHAT=1).
-agent-chat-dev = ["ticketry-desktop/agent-chat-dev"]
+# T3 chat tabs: on in release builds (TICKETRY_AGENT_CHAT=0 turns them off),
+# opt-in for development builds (TICKETRY_AGENT_CHAT=1).
+agent-chat = ["ticketry-desktop/agent-chat"]
 # CODING-2851 — builds the Core edition. Pocock is the absence of this feature,
 # so a raw `cargo build` is Pocock and the release manifest's
 # `--no-default-features` refusal stays valid. `ticketry-edition` alone reads
@@ -120,6 +121,7 @@ axum = { version = "=0.8.9", features = ["ws"] }
 base64 = "0.22"
 blake2 = "0.10"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
+flate2 = "=1.1.9"
 futures-util = "=0.3.32"
 http = "=1.4.2"
 libc = "0.2"
@@ -140,6 +142,7 @@ schemars = "=1.2.1"
 serde_json = "=1.0.151"
 sha2 = "0.10"
 specta = { version = "=2.0.0-rc.25", features = ["derive"] }
+tar = "=0.4.46"
 tauri = "=2.11.5"
 tauri-graphql = { path = "crates/foundation/tauri-graphql" }
 tauri-plugin-launchkey-adaptor = { git = "https://github.com/charleeagni/launchkey-adaptor", rev = "60e7b541ba1225491f2b3083960bdf1f1f362b8c" }

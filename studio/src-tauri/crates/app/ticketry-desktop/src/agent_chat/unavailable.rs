@@ -1,4 +1,4 @@
-//! The chat commands in a build without `agent-chat-dev`: the endpoint is
+//! The chat commands in a build without `agent-chat`: the endpoint is
 //! always absent and every other command reports that chat is not built in.
 //! Arguments keep the real commands' names, which are their invoke keys.
 
@@ -13,7 +13,7 @@ const UNAVAILABLE: &str = "agent chat is not part of this build";
 pub(crate) struct AgentChatState;
 
 impl AgentChatState {
-    pub(crate) fn from_environment() -> Self {
+    pub(crate) fn for_data_directory(_data_directory: &std::path::Path) -> Self {
         Self
     }
 
@@ -153,6 +153,95 @@ pub(crate) async fn phone_device_revoke<R: Runtime>(
     session_id: String,
 ) -> Result<(), String> {
     unavailable(&webview)
+}
+
+/// The install status here: no version or archive size, since this build
+/// carries no pin.
+fn unsupported_status() -> serde_json::Value {
+    serde_json::json!({ "state": "unsupported" })
+}
+
+fn refused_unsupported<R: Runtime>(webview: &Webview<R>) -> Result<serde_json::Value, String> {
+    require_main_webview(webview, REFUSAL)?;
+    Ok(serde_json::json!({ "refused": "unsupported" }))
+}
+
+#[tauri::command]
+pub(crate) async fn agent_chat_host_install_status<R: Runtime>(
+    webview: Webview<R>,
+) -> Result<serde_json::Value, String> {
+    require_main_webview(&webview, REFUSAL)?;
+    Ok(unsupported_status())
+}
+
+#[tauri::command]
+pub(crate) async fn agent_chat_host_install<R: Runtime>(
+    webview: Webview<R>,
+) -> Result<serde_json::Value, String> {
+    refused_unsupported(&webview)
+}
+
+#[tauri::command]
+pub(crate) async fn agent_chat_host_install_cancel<R: Runtime>(
+    webview: Webview<R>,
+) -> Result<serde_json::Value, String> {
+    refused_unsupported(&webview)
+}
+
+#[tauri::command]
+pub(crate) async fn agent_chat_host_install_from_file<R: Runtime>(
+    webview: Webview<R>,
+) -> Result<serde_json::Value, String> {
+    refused_unsupported(&webview)
+}
+
+#[tauri::command]
+pub(crate) async fn agent_chat_host_reinstall<R: Runtime>(
+    webview: Webview<R>,
+) -> Result<serde_json::Value, String> {
+    refused_unsupported(&webview)
+}
+
+#[cfg(test)]
+mod unavailable_install_tests {
+    use serde_json::{json, Value};
+
+    use super::*;
+    use crate::desktop::child_webview_harness::{app_with_chat_child, invoke};
+
+    #[test]
+    fn unavailable_install_commands_answer_unsupported_to_the_main_page_only() {
+        let app = app_with_chat_child(
+            |builder| builder,
+            tauri::generate_handler![
+                agent_chat_host_install_status,
+                agent_chat_host_install,
+                agent_chat_host_install_cancel,
+                agent_chat_host_install_from_file,
+                agent_chat_host_reinstall,
+            ],
+        );
+        assert_eq!(
+            invoke(&app.main, "agent_chat_host_install_status", Value::Null),
+            Ok(json!({ "state": "unsupported" }))
+        );
+        for command in [
+            "agent_chat_host_install",
+            "agent_chat_host_install_cancel",
+            "agent_chat_host_install_from_file",
+            "agent_chat_host_reinstall",
+        ] {
+            assert_eq!(
+                invoke(&app.main, command, Value::Null),
+                Ok(json!({ "refused": "unsupported" })),
+                "{command}"
+            );
+        }
+        for command in ["agent_chat_host_install_status", "agent_chat_host_reinstall"] {
+            let refusal = invoke(&app.chat, command, Value::Null).expect_err(command);
+            assert!(refusal.contains(REFUSAL), "{command}: {refusal}");
+        }
+    }
 }
 
 #[cfg(test)]

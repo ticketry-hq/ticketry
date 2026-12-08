@@ -20,7 +20,7 @@ Select a Story and use **Run item** (`Meta+Enter`) or, for a Story in Ideas, **R
 
 ## Prerequisites
 
-- Chat runs need the supervised chat host (desktop, `TICKETRY_AGENT_CHAT=1` builds or development). Browser development has none: every ticket run there is a terminal run and the chip reads 'Terminal'.
+- Chat runs need the supervised chat host (desktop release builds, unless made with `TICKETRY_AGENT_CHAT=0`, or development builds made with `TICKETRY_AGENT_CHAT=1`). Browser development has none: every ticket run there is a terminal run and the chip reads 'Terminal'.
 - With no chat host installed (chat host status Off) Rust always resolves Terminal, so the desktop chip is hidden and Run is plain.
 
 ## Expected behavior

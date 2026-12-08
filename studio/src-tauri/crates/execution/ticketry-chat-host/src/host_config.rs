@@ -1,14 +1,16 @@
-//! The development settings that turn the chat host on and place it.
+//! The settings that place the chat host and say which `t3` it runs.
 //!
-//! `TICKETRY_T3_EXECUTABLE` names the pinned `t3` executable; unset or empty
-//! means the chat host is off for this launch. `TICKETRY_T3_PORT` overrides the
+//! `TICKETRY_T3_EXECUTABLE` overrides the installed pinned `t3` (see
+//! `ChatHostExecutable::resolve` for the order); an installed `t3` is
+//! re-hashed before every spawn. `TICKETRY_T3_PORT` overrides the
 //! fixed default port. The port must stay stable across restarts because T3's
 //! session cookie name contains it. A development and a packaged profile on one
 //! machine would share the default, so adoption matches the runtime record in
 //! this profile's own T3 home, never the port alone.
 //!
 //! All T3 state lives under `<data-dir>/chat-host/`: the T3 home in `t3-home`
-//! and the sidecar's stderr in `logs/sidecar.stderr.log`.
+//! and the sidecar's stderr in `logs/sidecar.stderr.log`, and the installed
+//! release under `runtime/`.
 
 use std::ffi::OsString;
 use std::fmt;
@@ -22,6 +24,11 @@ pub const T3_PORT_VARIABLE: &str = "TICKETRY_T3_PORT";
 /// The sidecar port when none is set. Proposed value: clear of T3's own default
 /// 3773 and of the Phase 0 scratch sidecar's 47313.
 pub const T3_DEFAULT_PORT: u16 = 47830;
+
+/// `<data-dir>/chat-host`: every chat host file of this data directory.
+pub(crate) fn chat_host_dir(data_dir: &Path) -> PathBuf {
+    data_dir.join("chat-host")
+}
 
 const MANAGED_POLICY_PATH: &str = "/Library/Managed Preferences/com.t3tools.t3code.plist";
 
@@ -63,6 +70,9 @@ pub struct ChatHostConfig {
     executable: PathBuf,
     port: u16,
     chat_host_dir: PathBuf,
+    /// The pinned hash of an installed `t3`, checked before each spawn;
+    /// `None` for the override, which is never hashed.
+    executable_sha256: Option<String>,
     pub(crate) managed_policy_path: PathBuf,
     pub(crate) timing: SupervisorTiming,
     run_store: RunStore,
@@ -134,15 +144,19 @@ impl ChatHostConfig {
         if !executable.is_file() {
             return Err(ChatHostConfigError::ExecutableMissing);
         }
-        let port = match port.filter(|value| !value.is_empty()) {
-            None => T3_DEFAULT_PORT,
-            Some(value) => value
-                .to_str()
-                .and_then(|text| text.trim().parse::<u16>().ok())
-                .filter(|port| *port != 0)
-                .ok_or(ChatHostConfigError::BadPort)?,
-        };
-        Self::new(executable, port, data_dir).map(Some)
+        Self::new(executable, parse_port(port)?, data_dir).map(Some)
+    }
+
+    /// An installed `t3`, hashed against `executable_sha256` before each spawn.
+    pub(crate) fn installed(
+        executable: PathBuf,
+        executable_sha256: String,
+        port: u16,
+        data_dir: &Path,
+    ) -> Result<Self, ChatHostConfigError> {
+        let mut config = Self::new(executable, port, data_dir)?;
+        config.executable_sha256 = Some(executable_sha256);
+        Ok(config)
     }
 
     /// A configuration for an explicit executable and port.
@@ -160,7 +174,8 @@ impl ChatHostConfig {
         Ok(Self {
             executable,
             port,
-            chat_host_dir: data_dir.join("chat-host"),
+            chat_host_dir: chat_host_dir(data_dir),
+            executable_sha256: None,
             managed_policy_path: PathBuf::from(MANAGED_POLICY_PATH),
             timing: SupervisorTiming::default(),
             run_store: RunStore::default(),
@@ -201,6 +216,15 @@ impl ChatHostConfig {
         &self.executable
     }
 
+    pub(crate) fn expected_executable_sha256(&self) -> Option<&str> {
+        self.executable_sha256.as_deref()
+    }
+
+    /// `<data-dir>/chat-host`.
+    pub(crate) fn chat_host_folder(&self) -> &Path {
+        &self.chat_host_dir
+    }
+
     pub(crate) fn runtime_record_path(&self) -> PathBuf {
         self.t3_home().join("userdata").join("server-runtime.json")
     }
@@ -208,6 +232,22 @@ impl ChatHostConfig {
     /// The route a phone takes to this host, beside the T3 home.
     pub(crate) fn phone_route_path(&self) -> PathBuf {
         self.chat_host_dir.join("phone-route.json")
+    }
+}
+
+/// `TICKETRY_T3_PORT`, or the default when it is unset or empty.
+pub(crate) fn port_from_environment() -> Result<u16, ChatHostConfigError> {
+    parse_port(std::env::var_os(T3_PORT_VARIABLE))
+}
+
+fn parse_port(port: Option<OsString>) -> Result<u16, ChatHostConfigError> {
+    match port.filter(|value| !value.is_empty()) {
+        None => Ok(T3_DEFAULT_PORT),
+        Some(value) => value
+            .to_str()
+            .and_then(|text| text.trim().parse::<u16>().ok())
+            .filter(|port| *port != 0)
+            .ok_or(ChatHostConfigError::BadPort),
     }
 }
 

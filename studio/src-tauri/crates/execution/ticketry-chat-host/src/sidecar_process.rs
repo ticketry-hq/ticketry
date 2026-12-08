@@ -26,7 +26,12 @@ use std::time::Duration;
 
 use tokio::process::{Child, Command};
 
-use crate::host_config::ChatHostConfig;
+use crate::host_config::{port_from_environment, ChatHostConfig};
+use crate::install_layout::{managed_executables, RuntimeLayout};
+use crate::runtime_record::read_runtime_record;
+
+/// The installed executable's name inside a version folder.
+const MANAGED_EXECUTABLE: &str = "t3";
 
 /// The only parent variables a `t3` process receives.
 pub(crate) const ENV_ALLOWLIST: &[&str] = &[
@@ -192,19 +197,53 @@ pub(crate) async fn listens_on(pid: u32, port: u16) -> bool {
         .any(|line| line.trim() == pid.to_string())
 }
 
+/// Whose a recorded sidecar is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SidecarIdentity {
+    /// The configured executable.
+    Configured,
+    /// A `t3` Ticketry installed in this data directory's `versions/` (D-48).
+    ManagedOlder,
+    NotOurs,
+}
+
 /// The sidecar recorded in Ticketry's own T3 home is Ticketry's to stop only
-/// when it is still the configured binary listening on the configured port.
-pub(crate) async fn is_our_sidecar(config: &ChatHostConfig, pid: u32) -> bool {
+/// when it listens on the configured port and runs the configured binary or
+/// one of this data directory's installed versions.
+pub(crate) async fn is_our_sidecar(config: &ChatHostConfig, pid: u32) -> SidecarIdentity {
     if !pid_alive(pid) {
-        return false;
+        return SidecarIdentity::NotOurs;
     }
-    let (Some(running), Ok(configured)) = (
-        executable_of(pid).and_then(|path| path.canonicalize().ok()),
-        expected_binary(config).canonicalize(),
-    ) else {
-        return false;
+    let Some(running) = executable_of(pid).and_then(|path| path.canonicalize().ok()) else {
+        return SidecarIdentity::NotOurs;
     };
-    running == configured && listens_on(pid, config.port()).await
+    let identity = classify_executable(&running, &expected_binary(config), &managed_binaries(config));
+    if identity != SidecarIdentity::NotOurs && listens_on(pid, config.port()).await {
+        identity
+    } else {
+        SidecarIdentity::NotOurs
+    }
+}
+
+/// `running` (canonical) against the configured and the installed binaries.
+pub(crate) fn classify_executable(running: &Path, configured: &Path, managed: &[PathBuf]) -> SidecarIdentity {
+    if configured.canonicalize().is_ok_and(|configured| configured == running) {
+        SidecarIdentity::Configured
+    } else if managed.iter().any(|path| path == running) {
+        SidecarIdentity::ManagedOlder
+    } else {
+        SidecarIdentity::NotOurs
+    }
+}
+
+/// Every installed `versions/*/t3` of the configuration's data directory.
+fn managed_binaries(config: &ChatHostConfig) -> Vec<PathBuf> {
+    let layout = RuntimeLayout::new(config.chat_host_folder());
+    #[allow(unused_mut)]
+    let mut managed = managed_executables(&layout, MANAGED_EXECUTABLE);
+    #[cfg(test)]
+    managed.extend(test_binaries::lookup_managed(config.port()));
+    managed
 }
 
 /// The binary a sidecar on this configuration runs: the configured executable.
@@ -239,14 +278,29 @@ pub(crate) mod test_binaries {
     pub(crate) fn lookup(port: u16) -> Option<PathBuf> {
         BY_PORT.lock().unwrap().as_ref()?.get(&port).cloned()
     }
+
+    static MANAGED_BY_PORT: Mutex<Option<HashMap<u16, PathBuf>>> = Mutex::new(None);
+
+    /// Makes the listener on `port` count as an installed older version.
+    pub(crate) fn set_managed(port: u16, binary: PathBuf) {
+        MANAGED_BY_PORT
+            .lock()
+            .unwrap()
+            .get_or_insert_with(HashMap::new)
+            .insert(port, binary);
+    }
+
+    pub(crate) fn lookup_managed(port: u16) -> Option<PathBuf> {
+        MANAGED_BY_PORT.lock().unwrap().as_ref()?.get(&port).cloned()
+    }
 }
 
 /// Stops a sidecar this supervisor did not spawn, after [`is_our_sidecar`]
-/// confirms it: SIGTERM (and SIGCONT, in case it is stopped) to its group
+/// confirms it as the configured binary or an installed version: SIGTERM (and SIGCONT, in case it is stopped) to its group
 /// when it leads one, else to the pid; SIGKILL after 5 s. False, and nothing
 /// signalled, when the check fails.
 pub(crate) async fn stop_recorded(config: &ChatHostConfig, pid: u32) -> bool {
-    if !is_our_sidecar(config, pid).await {
+    if is_our_sidecar(config, pid).await == SidecarIdentity::NotOurs {
         return false;
     }
     let Ok(raw) = libc::pid_t::try_from(pid) else {
@@ -272,6 +326,27 @@ pub(crate) async fn stop_recorded(config: &ChatHostConfig, pid: u32) -> bool {
         signal(libc::SIGKILL);
     }
     true
+}
+
+/// Stops the sidecar recorded in `data_dir`'s T3 home when it runs
+/// `executable` (or an installed version) on the configured port. For the
+/// desktop: before an install replaces a version folder, and on a damaged
+/// launch check. False when nothing was verified and stopped.
+pub async fn stop_recorded_chat_host(data_dir: &Path, executable: &Path) -> bool {
+    match port_from_environment() {
+        Ok(port) => stop_recorded_on_port(data_dir, executable, port).await,
+        Err(_) => false,
+    }
+}
+
+pub(crate) async fn stop_recorded_on_port(data_dir: &Path, executable: &Path, port: u16) -> bool {
+    let Ok(config) = ChatHostConfig::new(executable.to_path_buf(), port, data_dir) else {
+        return false;
+    };
+    let Some(record) = read_runtime_record(&config.runtime_record_path()) else {
+        return false;
+    };
+    stop_recorded(&config, record.pid).await
 }
 
 fn signal_group(pid: u32, signal: libc::c_int) {

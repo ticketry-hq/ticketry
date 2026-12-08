@@ -11,10 +11,10 @@ pub const PLANNER_PORT_ENV: &str = "TICKETRY_PLANNER_PORT";
 pub const STARTUP_TRACE_ID_ENV: &str = "MUXED_STARTUP_TRACE_ID";
 #[cfg(debug_assertions)]
 pub const DEVELOPMENT_FORCE_PANIC_ABORT_ENV: &str = "MUXED_DEVELOPMENT_FORCE_PANIC_ABORT";
-/// Agent-chat builds only: the supervised T3 chat host's executable (absolute
-/// path; unset means no chat host) and its port (default 47830). The chat-host
-/// crate reads them itself; these names follow its constants.
-#[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
+/// Agent-chat builds only: the supervised T3 chat host's executable override
+/// (absolute path; unset means the installed release) and its port (default
+/// 47830). The chat-host crate reads them itself; the test pins the names.
+#[cfg(all(test, target_os = "macos", feature = "agent-chat"))]
 pub use ticketry_chat_host::T3_EXECUTABLE_VARIABLE as CHAT_HOST_EXECUTABLE_ENV;
 
 pub fn development_log_path() -> Option<std::path::PathBuf> {
@@ -53,7 +53,7 @@ mod tests {
         );
     }
 
-    #[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
+    #[cfg(all(target_os = "macos", feature = "agent-chat"))]
     #[test]
     fn the_chat_host_variables_are_named() {
         assert_eq!(CHAT_HOST_EXECUTABLE_ENV, "TICKETRY_T3_EXECUTABLE");

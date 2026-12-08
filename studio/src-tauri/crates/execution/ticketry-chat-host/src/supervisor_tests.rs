@@ -350,3 +350,5 @@ async fn shutdown_revokes_the_session_and_leaves_the_sidecar_running() {
 mod identity;
 #[path = "supervisor_recovery_tests.rs"]
 mod recovery;
+#[path = "supervisor_upgrade_tests.rs"]
+mod upgrade;

@@ -46,6 +46,10 @@ name = "mint_run_grant"
 path = "src/bin/mint_run_grant.rs"
 
 [[bin]]
+name = "t3-pin-inspect"
+path = "src/bin/t3_pin_inspect.rs"
+
+[[bin]]
 name = "ticketry_graphql_adapter"
 path = "src/bin/ticketry_graphql_adapter.rs"
 

@@ -12,6 +12,7 @@ test-checkpoints = []
 [dependencies]
 async-trait.workspace = true
 chrono.workspace = true
+flate2.workspace = true
 futures-util.workspace = true
 libc.workspace = true
 qrcodegen.workspace = true
@@ -20,6 +21,7 @@ sea-orm.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
+tar.workspace = true
 ticketry-entities.workspace = true
 ticketry-launch.workspace = true
 ticketry-runs.workspace = true

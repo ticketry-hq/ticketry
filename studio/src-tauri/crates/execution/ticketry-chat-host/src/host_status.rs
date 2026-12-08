@@ -19,6 +19,9 @@ pub enum ChatHostStatusReason {
     /// The host settings patch (no thread continuation after a T3 update)
     /// failed on every attempt; Retry or the slow probe resumes.
     SettingsRefused,
+    /// The installed `t3` no longer hashes to the pinned value, so it was not
+    /// run; the install is damaged and Reinstall is a person's click.
+    ExecutableChanged,
 }
 
 impl ChatHostStatusReason {
@@ -30,6 +33,7 @@ impl ChatHostStatusReason {
             Self::SpawnFailed => "spawnFailed",
             Self::GaveUp => "gaveUp",
             Self::SettingsRefused => "settingsRefused",
+            Self::ExecutableChanged => "executableChanged",
         }
     }
 }
@@ -129,6 +133,10 @@ mod tests {
             (
                 ChatHostStatus::Failed(ChatHostStatusReason::SettingsRefused),
                 r#"{"state":"failed","reason":"settingsRefused","found":null,"expected":null}"#,
+            ),
+            (
+                ChatHostStatus::Failed(ChatHostStatusReason::ExecutableChanged),
+                r#"{"state":"failed","reason":"executableChanged","found":null,"expected":null}"#,
             ),
             (
                 ChatHostStatus::VersionMismatch {

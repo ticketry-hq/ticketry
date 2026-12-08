@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "version": "0.1.14",
+  "commit": "c0eed732",
+  "provenanceCommit": "d0773a6540ff5095c0713b32a2dfeca3b8823815",
+  "protocol": 2,
+  "migration": 130,
+  "platform": "darwin-arm64",
+  "asset": {
+    "name": "t3-0.1.14-darwin-arm64.tar.gz",
+    "url": "https://github.com/pingdotgg/t3code/releases/download/v0.1.14/t3-0.1.14-darwin-arm64.tar.gz",
+    "bytes": 150171916,
+    "sha256": "3c81a83ff430ab595097d573b78adeb4b2106b981bba0ea1f8d138af7c7260ab"
+  },
+  "tree": {
+    "root": "t3-0.1.14-darwin-arm64",
+    "files": 3169,
+    "directories": 182,
+    "bytes": 406808725,
+    "digest": "4033d3dbe2cdf8dcd1cff522bfacc6f0e6acd806d8fee948720375ce1e3953e1",
+    "executable": "t3",
+    "executableSha256": "1c3445454ddaf458d98e83e91188b51f619456b0103ed6ed8c01b99f193309f5"
+  },
+  "signing": {
+    "teamId": "ARK85ZXQ4Z"
+  }
+}

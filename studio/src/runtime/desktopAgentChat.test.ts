@@ -44,3 +44,13 @@ describe("desktop phone access", () => {
     expect(invoke).toHaveBeenCalledWith("phone_device_revoke", { sessionId: "s-1" });
   });
 });
+
+describe("desktop chat host install", () => {
+  it("is composed into the desktop runtime and answers the stub build's unsupported", async () => {
+    const invoke = vi.fn(async (command: string) =>
+      command === "agent_chat_host_install_status" ? { state: "unsupported" } : { refused: "unsupported" });
+    const install = desktopAgentChat(invoke as unknown as DesktopInvoke).install;
+    await expect(install?.status()).resolves.toMatchObject({ state: "unsupported" });
+    await expect(install?.install()).resolves.toEqual({ kind: "refused", refusal: "unsupported" });
+  });
+});

@@ -1,7 +1,7 @@
-//! The supervised T3 chat host: started once after MCP, stopped on shutdown,
-//! its status relayed on its own event.
+//! The supervised T3 chat host: started once after MCP (or when an install
+//! completes), stopped on shutdown, its status relayed on its own event.
 //!
-//! Compiled only with the `agent-chat-dev` build switch. Nothing here touches
+//! Compiled only with the `agent-chat` build switch. Nothing here touches
 //! Studio's service health and startup never waits on the sidecar: a host that
 //! cannot start reports its own status and leaves the rest of Ticketry ready.
 //! Shutdown stops supervision and revokes the session but leaves the sidecar
@@ -13,7 +13,7 @@ use std::sync::Arc;
 
 use tauri::{Emitter, Manager};
 use ticketry_chat_host::{
-    ChatHostConfig, ChatHostStatus, ChatHostStatusReason, ChatHostSupervisor,
+    ChatHostConfig, ChatHostExecutable, ChatHostStatus, ChatHostStatusReason, ChatHostSupervisor,
 };
 use ticketry_data_directory::DataDirectoryGuard;
 use tokio::sync::watch;
@@ -90,15 +90,18 @@ pub(crate) fn chat_host_absence(state: &DesktopServiceState) -> &'static str {
         .map_or("notStarted", ChatHostAbsence::code)
 }
 
-/// Starts the supervisor when `TICKETRY_T3_EXECUTABLE` configures one and this
-/// process owns `data_directory`. Returns `None` (chat host off) otherwise,
-/// recording why.
+/// Starts the supervisor for an override or the installed release when this
+/// process owns `data_directory`; the caller has passed the launch-time tree
+/// check. Returns `None` (chat host off) otherwise, recording why: a
+/// development file, an update needed or nothing installed is
+/// `notConfigured`.
 pub(crate) fn start_chat_host(
     application: &tauri::AppHandle,
     ownership: &DataDirectoryGuard,
     data_directory: &Path,
 ) -> Option<Arc<ChatHostSupervisor>> {
-    let config = match ChatHostConfig::from_environment(data_directory) {
+    let source = ChatHostExecutable::resolve(data_directory);
+    let config = match ChatHostConfig::for_executable(&source, data_directory) {
         Ok(Some(config)) => config,
         Ok(None) => {
             record_absence(application, StartStep::NoExecutable);
@@ -130,7 +133,12 @@ pub(crate) fn start_chat_host(
     if let Some(running) = slot.as_ref() {
         return Some(running.clone());
     }
-    let supervisor = tauri::async_runtime::block_on(async { ChatHostSupervisor::start(config) });
+    // Entered, not blocked on: an install completing calls this from a task.
+    let supervisor = {
+        let runtime = tauri::async_runtime::handle();
+        let _context = runtime.inner().enter();
+        ChatHostSupervisor::start(config)
+    };
     *slot = Some(supervisor.clone());
     drop(slot);
     *state
@@ -140,6 +148,10 @@ pub(crate) fn start_chat_host(
     application
         .state::<AgentChatState>()
         .attach_supervisor(supervisor.clone());
+    super::chat_host_install_runtime::mark_damaged_on_executable_change(
+        &state,
+        supervisor.subscribe_status(),
+    );
     let handle = application.clone();
     tauri::async_runtime::spawn(relay(supervisor.subscribe_status(), move |status| {
         publish(&handle, status);
@@ -165,8 +177,18 @@ pub(crate) fn restart_chat_host(state: &DesktopServiceState) -> Result<(), Strin
     Ok(())
 }
 
-/// Stops supervision; the sidecar keeps running for the next launch to adopt.
+/// How long quitting waits for a cancelled download to fsync its partial.
+const INSTALL_CANCEL_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// Cancels a running install (its partial kept), then stops supervision; the
+/// sidecar keeps running for the next launch to adopt.
 pub(crate) fn stop_chat_host(state: &DesktopServiceState) {
+    if let Some(Ok(installer)) = state.chat_host_installer.get() {
+        let cancelled = installer.cancel();
+        tauri::async_runtime::block_on(async {
+            let _ = tokio::time::timeout(INSTALL_CANCEL_WAIT, cancelled).await;
+        });
+    }
     let watcher = state
         .chat_watcher
         .lock()
@@ -186,7 +208,7 @@ pub(crate) fn stop_chat_host(state: &DesktopServiceState) {
 }
 
 /// The host runs under the owned data directory and nowhere else.
-fn owns_directory(ownership: &DataDirectoryGuard, data_directory: &Path) -> Result<(), String> {
+pub(crate) fn owns_directory(ownership: &DataDirectoryGuard, data_directory: &Path) -> Result<(), String> {
     let owned = ownership
         .lock_path()
         .parent()
@@ -274,6 +296,7 @@ mod tests {
             ChatHostStatus::Failed(ChatHostStatusReason::SignInRefused),
             ChatHostStatus::Failed(ChatHostStatusReason::SpawnFailed),
             ChatHostStatus::Failed(ChatHostStatusReason::SettingsRefused),
+            ChatHostStatus::Failed(ChatHostStatusReason::ExecutableChanged),
         ] {
             assert!(notice_for(&quiet).is_none(), "{quiet:?}");
         }

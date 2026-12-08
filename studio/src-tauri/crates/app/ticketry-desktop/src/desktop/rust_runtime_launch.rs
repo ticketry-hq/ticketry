@@ -84,46 +84,28 @@ pub fn launch_rust_runtime(
         }
     };
     startup_trace.record("mcp-listener-started");
-    // The chat host starts after MCP and never gates startup. Its watcher runs
-    // launch recovery on the supervisor's Ready transitions, not once here.
-    #[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
-    {
-        let guard = ownership
-            .guard
-            .lock()
-            .expect("data-directory lock poisoned");
-        if let Some(guard) = guard.as_ref() {
-            if let Some(supervisor) = crate::desktop::chat_host_runtime::start_chat_host(
-                application,
-                guard,
-                &data_directory,
-            ) {
-                startup_trace.record("chat-host-started");
-                // Ticket runs get grants the listener knows; with MCP down
-                // the host takes Conversations only.
-                let ticket_authority =
-                    mcp_runtime
-                        .as_ref()
-                        .map(|runtime| ticketry_chat_host::TicketRunAuthority {
-                            run_authority: runtime.authority(),
-                            operations: ticketry_mcp::allowed_provider_operations(),
-                            hook_runner: hook_runner.clone(),
-                            data_directory: data_directory.clone(),
-                        });
-                if let Some(watcher) = crate::desktop::chat_launch_runtime::install_chat_launches(
-                    &supervisor,
-                    &composed.chat_host_slot(),
-                    database.clone(),
-                    ticket_authority,
-                ) {
-                    *state
-                        .chat_watcher
-                        .lock()
-                        .expect("chat watcher lock poisoned") = Some(watcher);
+    // The chat host starts after MCP and never gates startup: an installed
+    // release is checked on a spawned task first. Its watcher runs launch
+    // recovery on the supervisor's Ready transitions, not once here.
+    #[cfg(all(target_os = "macos", feature = "agent-chat"))]
+    crate::desktop::chat_host_startup::begin_chat_host(
+        application,
+        crate::desktop::chat_host_startup::ChatHostStartInputs {
+            data_directory: data_directory.clone(),
+            database: database.clone(),
+            // Ticket runs get grants the listener knows; with MCP down the
+            // host takes Conversations only.
+            ticket_authority: mcp_runtime.as_ref().map(|runtime| {
+                ticketry_chat_host::TicketRunAuthority {
+                    run_authority: runtime.authority(),
+                    operations: ticketry_mcp::allowed_provider_operations(),
+                    hook_runner: hook_runner.clone(),
+                    data_directory: data_directory.clone(),
                 }
-            }
-        }
-    }
+            }),
+            chat_host_slot: composed.chat_host_slot(),
+        },
+    );
     // A configured bridge can only complete its heartbeat once the listener's
     // startup attempt has finished. Registration and probes stay detached.
     start_global_mcp_registration(

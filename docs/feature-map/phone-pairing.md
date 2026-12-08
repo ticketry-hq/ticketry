@@ -41,7 +41,7 @@ Beyond the [index baseline](README.md), everything past the desktop-only sentenc
 | `studio/src/runtime/phoneAccess.test.ts`, `studio/src/runtime/desktopAgentChat.test.ts` | Payload parsing (SVG-only QR, nullable revoke devices, `lastOrigin`, connect events) and command arguments. | `bun run --cwd studio test src/runtime/phoneAccess.test.ts src/runtime/desktopAgentChat.test.ts` |
 | `studio/src/test/overhaulPhonePairingAcceptance.test.tsx` | overhaul-936 pair from the footer through Settings; 937 withdraw once on host failure; 938 revoke confirm, success and failure. | `bun run --cwd studio test src/test/overhaulPhonePairingAcceptance.test.tsx` |
 | `studio/src-tauri/crates/execution/ticketry-chat-host` (`phone_*` tests) | Route storage, address verdicts, pairing, devices, QR and T3 Connect status against a fake `t3`. | `cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-chat-host phone` |
-| `studio/src-tauri/crates/app/ticketry-desktop/src/agent_chat` (`phone_*` tests) | The six desktop commands, the pairing slot and the connect cache. | `cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-desktop --features agent-chat-dev phone` |
+| `studio/src-tauri/crates/app/ticketry-desktop/src/agent_chat` (`phone_*` tests) | The six desktop commands, the pairing slot and the connect cache. | `cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-desktop --features agent-chat phone` |
 
 Manual desktop check: open Settings > Phone in a desktop build with the chat host Ready, save an address, show a code and cancel it, and revoke a test phone. A real phone scan is not automated.
 

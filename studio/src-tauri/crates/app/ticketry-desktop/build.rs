@@ -39,9 +39,9 @@ fn main() {
 
     // T3 chat tabs only: the key monitor for chat web views. Default builds
     // compile no chat code. It links against the host unit's chord classifier.
-    println!("cargo:rerun-if-env-changed=CARGO_FEATURE_AGENT_CHAT_DEV");
+    println!("cargo:rerun-if-env-changed=CARGO_FEATURE_AGENT_CHAT");
     println!("cargo:rerun-if-env-changed=CARGO_FEATURE_DESKTOP_ACCEPTANCE");
-    if env::var_os("CARGO_FEATURE_AGENT_CHAT_DEV").is_some() {
+    if env::var_os("CARGO_FEATURE_AGENT_CHAT").is_some() {
         let monitor = native.join("libghostty_chat_key_monitor.m");
         println!("cargo:rerun-if-changed={}", monitor.display());
         cc::Build::new()

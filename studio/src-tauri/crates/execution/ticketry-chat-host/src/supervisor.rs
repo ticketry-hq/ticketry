@@ -6,7 +6,11 @@
 //! count resets only once a restarted sidecar passes a health poll, so one
 //! that dies right after Ready still gives up. The give-up is resettable:
 //! [`ChatHostSupervisor::restart`] or the 60 s probe starts the loop again. A
-//! version mismatch spawns nothing and is reported until a Retry.
+//! version mismatch spawns nothing and is reported until a Retry, except
+//! one from a `t3` Ticketry installed in this data directory, which is
+//! replaced at once (D-48). An install holds the loop off with
+//! [`ChatHostSupervisor::hold`]; after an installed release first reaches
+//! Ready, every other installed version is removed.
 //! Status is the host's own and never Studio's service health.
 //!
 //! Every session dies with the watch that used it: it is revoked when the
@@ -30,7 +34,9 @@ use crate::host_health::{watch_health, Control, HealthEnd, HostSignals};
 use crate::host_status::{ChatHostStatus, ChatHostStatusReason};
 use crate::phone_access::PhoneAccess;
 use crate::runtime_record::read_runtime_record;
-use crate::sidecar_process::{stop_owned, stop_recorded};
+use crate::install_layout::{remove_other_versions, RuntimeLayout};
+use crate::sidecar_process::{is_our_sidecar, stop_owned, stop_recorded, SidecarIdentity};
+use crate::supervisor_hold::{HoldGate, SupervisorHold};
 
 /// How long quitting waits for the concurrent revokes. A session still
 /// unrevoked then lapses at its TTL: 24 hours, or 10 minutes for settings.
@@ -42,6 +48,7 @@ pub struct ChatHostSupervisor {
     signals: Arc<HostSignals>,
     ledger: SessionLedger,
     control: mpsc::UnboundedSender<Control>,
+    holds: HoldGate,
     task: Mutex<Option<JoinHandle<()>>>,
 }
 
@@ -60,17 +67,20 @@ impl ChatHostSupervisor {
         let signals = Arc::new(HostSignals::new(ChatHostStatus::Starting));
         let ledger = SessionLedger::default();
         let (control, commands) = mpsc::unbounded_channel();
+        let holds = HoldGate::new();
         let task = tokio::spawn(supervise(
             config.clone(),
             signals.clone(),
             ledger.clone(),
             commands,
+            holds.clone(),
         ));
         Arc::new(Self {
             config,
             signals,
             ledger,
             control,
+            holds,
             task: Mutex::new(Some(task)),
         })
     }
@@ -123,6 +133,12 @@ impl ChatHostSupervisor {
         let _ = self.control.send(Control::Restart);
     }
 
+    /// Holds the loop off until the returned hold is dropped: no bring-up,
+    /// probe or Retry runs meanwhile. Call [`Self::restart`] after dropping it.
+    pub fn hold(&self) -> SupervisorHold {
+        self.holds.hold()
+    }
+
     /// Stops supervising and revokes every session; the sidecar keeps
     /// running. Waits at most [`SHUTDOWN_WAIT`]; the revokes still running
     /// then are abandoned, counted in the log and left to lapse at their TTL.
@@ -162,18 +178,39 @@ enum Next {
     Stop,
 }
 
-/// Waits for a Retry or the slow probe. `Stop` on shutdown.
+/// Waits for a Retry or the slow probe; neither counts while a hold is
+/// alive. `Stop` on shutdown.
 async fn wait_for_reset(
     timing: &SupervisorTiming,
     control: &mut mpsc::UnboundedReceiver<Control>,
+    holds: &HoldGate,
 ) -> Next {
-    tokio::select! {
-        command = control.recv() => match command {
-            Some(Control::Restart) => Next::Restart,
-            Some(Control::Shutdown) | None => Next::Stop,
-        },
-        () = tokio::time::sleep(timing.give_up_probe) => Next::Probe,
+    loop {
+        tokio::select! {
+            command = control.recv() => match command {
+                Some(Control::Restart) if !holds.held() => return Next::Restart,
+                Some(Control::Restart) => {}
+                Some(Control::Shutdown) | None => return Next::Stop,
+            },
+            () = tokio::time::sleep(timing.give_up_probe) => if !holds.held() {
+                return Next::Probe;
+            },
+        }
     }
+}
+
+/// Waits while a hold is alive. False on shutdown.
+async fn wait_while_held(holds: &HoldGate, control: &mut mpsc::UnboundedReceiver<Control>) -> bool {
+    while holds.held() {
+        tokio::select! {
+            () = holds.released() => {}
+            command = control.recv() => match command {
+                Some(Control::Restart) => {}
+                Some(Control::Shutdown) | None => return false,
+            },
+        }
+    }
+    true
 }
 
 async fn supervise(
@@ -181,10 +218,15 @@ async fn supervise(
     signals: Arc<HostSignals>,
     ledger: SessionLedger,
     mut control: mpsc::UnboundedReceiver<Control>,
+    holds: HoldGate,
 ) {
     let timing = config.timing;
     let mut attempts = 0u32;
+    let (mut older_replaced, mut others_removed) = (false, false);
     loop {
+        if !wait_while_held(&holds, &mut control).await {
+            return;
+        }
         signals.not_ready(ChatHostStatus::Starting);
         let outcome = tokio::select! {
             outcome = bring_up(&config, &ledger) => outcome,
@@ -200,6 +242,11 @@ async fn supervise(
         let failure = match outcome {
             Ok(mut running) => {
                 signals.ready(running.endpoint.clone());
+                older_replaced = false;
+                if !others_removed {
+                    others_removed = true;
+                    remove_other_installed_versions(&config).await;
+                }
                 let end =
                     watch_health(&mut running, &config, &ledger, &signals, &mut control).await;
                 signals.not_ready(ChatHostStatus::Unreachable);
@@ -225,6 +272,12 @@ async fn supervise(
             Err(error) => {
                 ledger.revoke_all(&config).await;
                 match error {
+                    BringUpError::VersionMismatch { .. }
+                        if !older_replaced && replace_managed_older(&config).await =>
+                    {
+                        older_replaced = true;
+                        continue;
+                    }
                     BringUpError::VersionMismatch { found, expected } => {
                         Failure::Blocked(ChatHostStatus::VersionMismatch { found, expected })
                     }
@@ -245,7 +298,7 @@ async fn supervise(
         if let Some(status) = blocked {
             let mismatch = matches!(status, ChatHostStatus::VersionMismatch { .. });
             signals.not_ready(status);
-            match wait_for_reset(&timing, &mut control).await {
+            match wait_for_reset(&timing, &mut control, &holds).await {
                 Next::Restart if mismatch => replace_mismatched(&config).await,
                 Next::Restart | Next::Probe => {}
                 Next::Stop => return,
@@ -299,6 +352,37 @@ async fn replace_mismatched(config: &ChatHostConfig) {
             "[chat-host] left pid {} running: not verified as this home's sidecar",
             record.pid
         );
+    }
+}
+
+/// A recorded sidecar running an older `t3` Ticketry installed in this data
+/// directory is stopped at once, with no notice and no Retry (D-48).
+async fn replace_managed_older(config: &ChatHostConfig) -> bool {
+    let Some(record) = read_runtime_record(&config.runtime_record_path()) else {
+        return false;
+    };
+    is_our_sidecar(config, record.pid).await == SidecarIdentity::ManagedOlder
+        && stop_recorded(config, record.pid).await
+}
+
+/// After an installed release first reaches Ready, every other version
+/// folder and record goes; the one in use never does.
+async fn remove_other_installed_versions(config: &ChatHostConfig) {
+    if config.expected_executable_sha256().is_none() {
+        return;
+    }
+    let Some(keep) = config
+        .executable()
+        .parent()
+        .and_then(|dir| dir.file_name())
+        .map(|name| name.to_string_lossy().into_owned())
+    else {
+        return;
+    };
+    let layout = RuntimeLayout::new(config.chat_host_folder());
+    let removed = tokio::task::spawn_blocking(move || remove_other_versions(&layout, &keep)).await;
+    if !matches!(removed, Ok(Ok(()))) {
+        eprintln!("[chat-host] could not remove every older installed version");
     }
 }
 

@@ -1,16 +1,20 @@
 //! The one T3 release this build supervises, and the check that refuses any
 //! other server before a command is sent.
 //!
-//! Phase 0 pinned `t3@0.1.14` (archive sha256 below, orchestration protocol 2,
-//! database migration 130). The archive checksum is recorded for packaging in
-//! Phase 5; Phase 2 runs a development executable and compares the running
-//! server's environment descriptor instead. No commit hash is pinned: Phase 0
-//! did not record one, so the archive checksum stands in for it.
+//! [`T3_PIN`] is derived from `config/t3-pin.json` (read by `release_pin`),
+//! the only copy of every pin value: `t3@0.1.14`, built from commit
+//! `c0eed732`, orchestration protocol 2, database migration 130. The archive
+//! checksum drives Phase 5's download and install; every running server's
+//! environment descriptor is compared with the version, protocol and
+//! migration here.
 
 use std::fmt;
+use std::sync::LazyLock;
 use std::time::Duration;
 
 use serde::Deserialize;
+
+use crate::release_pin::{t3_release_pin, T3ReleasePin};
 
 /// HTTP header naming the orchestration protocol on every request.
 pub(crate) const PROTOCOL_HEADER: &str = "x-t3-orchestration-protocol";
@@ -25,13 +29,8 @@ pub struct T3Pin {
     pub migration: u32,
 }
 
-/// The release this build of Ticketry speaks to.
-pub const T3_PIN: T3Pin = T3Pin {
-    version: "0.1.14",
-    archive_sha256: "3c81a83ff430ab595097d573b78adeb4b2106b981bba0ea1f8d138af7c7260ab",
-    protocol: 2,
-    migration: 130,
-};
+/// The release this build of Ticketry speaks to, read from the pin file.
+pub static T3_PIN: LazyLock<T3Pin> = LazyLock::new(|| T3Pin::of(t3_release_pin()));
 
 /// `GET /.well-known/t3/environment`, read permissively.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
@@ -65,6 +64,16 @@ impl fmt::Display for PinMismatch {
 }
 
 impl T3Pin {
+    /// The server facts of a parsed release pin.
+    pub(crate) fn of(release: &'static T3ReleasePin) -> Self {
+        Self {
+            version: &release.version,
+            archive_sha256: &release.asset.sha256,
+            protocol: release.protocol,
+            migration: release.migration,
+        }
+    }
+
     /// The protocol version as the header and query parameter carry it.
     pub(crate) fn protocol_text(&self) -> String {
         self.protocol.to_string()
@@ -131,6 +140,15 @@ mod tests {
             orchestration_protocol_version: 2,
             database_migration: 130,
         }
+    }
+
+    #[test]
+    fn the_pin_is_the_pin_files_values() {
+        let release = t3_release_pin();
+        assert_eq!(T3_PIN.version, release.version);
+        assert_eq!(T3_PIN.archive_sha256, release.asset.sha256);
+        assert_eq!(T3_PIN.protocol, release.protocol);
+        assert_eq!(T3_PIN.migration, release.migration);
     }
 
     #[test]

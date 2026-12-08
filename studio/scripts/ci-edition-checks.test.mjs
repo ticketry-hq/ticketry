@@ -67,7 +67,7 @@ test("the Pocock leg runs the Pocock Vitest config and Rust without edition-core
   assert.equal(legs.pocock.vitest, "test:pocock");
   assert.equal(legs.core.vitest, "test");
   for (const edition of manifest.editions) {
-    const expected = editionFeatureArguments(resolveEditionBuild({ TICKETRY_EDITION: edition }), ["native-libghostty"]);
+    const expected = editionFeatureArguments(resolveEditionBuild({ TICKETRY_EDITION: edition }), ["native-libghostty", "agent-chat"]);
     assert.deepEqual(["--features", legs[edition]["cargo-features"]], expected, `${edition} leg Cargo features`);
   }
   assert.doesNotMatch(legs.pocock["cargo-features"], /edition-core/);

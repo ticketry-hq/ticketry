@@ -3,7 +3,7 @@ import { editionFeatureArguments } from "./edition-build-policy.mjs";
 
 /**
  * `tauri dev` arguments for one resolved edition; Core adds its Cargo feature
- * and TICKETRY_AGENT_CHAT=1 adds `agent-chat-dev`.
+ * and TICKETRY_AGENT_CHAT=1 adds `agent-chat`.
  */
 export function buildTauriDevArguments({ tauriCli, config, editionBuild }) {
   const features = editionFeatureArguments(editionBuild, agentChatFeatureArguments(editionBuild.environment));

@@ -7,7 +7,13 @@
 //! or spawns one with a built environment, checks the running release against
 //! [`T3_PIN`], issues a bearer session through the pinned CLI, speaks T3's
 //! orchestration protocol over one WebSocket, and publishes the host's own
-//! [`ChatHostStatus`]. Chat views reach either the supervised host or, when no
+//! [`ChatHostStatus`]. The pinned release is read from `config/t3-pin.json`
+//! ([`t3_release_pin`]); [`ChatHostInstaller`] downloads it on a person's
+//! click (or installs it from a chosen file), verifies it against the pin's
+//! sha256 and tree digest, and installs it read-only under the data
+//! directory, which every launch re-verifies. [`ChatHostExecutable`] decides
+//! once per launch whether the override, the installed release or the
+//! development file runs. Chat views reach either the supervised host or, when no
 //! supervised host is configured, the Phase 1 development file, through one
 //! [`ChatEndpoint`]. It also decides what a chat tab shows from one
 //! route-guard sample.
@@ -31,11 +37,16 @@
 //! caller puts it straight into a navigation. The bearer type is never
 //! exported.
 
+mod archive_download;
+mod archive_import;
+mod archive_unpack;
 mod auth_session;
 mod chat_endpoint;
+mod chat_host_executable;
 mod child_threads;
 mod command_journal;
 mod dev_endpoint;
+mod download_partial;
 mod first_turn_check;
 mod follow_up_delivery;
 mod host_access;
@@ -43,6 +54,11 @@ mod host_bring_up;
 mod host_config;
 mod host_health;
 mod host_status;
+mod install_failure;
+mod install_layout;
+mod install_record;
+mod install_status;
+mod installed_runtime_check;
 mod launch_fence;
 mod launch_participant;
 mod launch_recovery;
@@ -62,6 +78,8 @@ mod phone_pairing;
 mod phone_qr;
 mod phone_route;
 mod pin;
+mod quarantine_attribute;
+mod release_pin;
 mod route_verdict;
 mod rpc_connection;
 mod rpc_envelope;
@@ -72,6 +90,7 @@ mod run_interrupt;
 mod run_servers;
 mod run_threads;
 mod run_tools_preamble;
+mod runtime_installer;
 mod runtime_record;
 mod secret;
 mod settings_access;
@@ -79,12 +98,14 @@ mod settings_patch;
 mod shell_snapshot;
 mod sidecar_process;
 mod supervisor;
+mod supervisor_hold;
 mod t3_connect_status;
 mod t3_project;
 mod t3_watch_store;
 mod thread_projection;
 mod thread_snapshot;
 mod ticket_launch;
+mod tree_digest;
 mod watcher;
 mod ws_ticket;
 
@@ -97,12 +118,17 @@ mod test_store;
 #[cfg(test)]
 mod test_support;
 
+pub use archive_unpack::inspect_release_archive;
 pub use chat_endpoint::{ChatEndpoint, SupervisedEndpoint};
+pub use chat_host_executable::ChatHostExecutable;
 pub use dev_endpoint::{DevEndpoint, DevEndpointError, PublicChatEndpoint, DEV_ENDPOINT_VARIABLE};
 pub use host_config::{
     ChatHostConfig, ChatHostConfigError, T3_DEFAULT_PORT, T3_EXECUTABLE_VARIABLE, T3_PORT_VARIABLE,
 };
 pub use host_status::{ChatHostStatus, ChatHostStatusReason};
+pub use install_record::InstallSource;
+pub use install_status::{ChatHostInstallStatus, InstallFailureReason, InstallRefusal, RetryReason};
+pub use installed_runtime_check::{verify_installation_at_launch, LaunchCheck};
 pub use launch_recovery::ChatLaunchRecovery;
 #[cfg(feature = "test-checkpoints")]
 pub use launch_service::AfterReplyCheckpoint;
@@ -115,9 +141,14 @@ pub use phone_devices::PhoneDevice;
 pub use phone_pairing::PhonePairing;
 pub use phone_route::PhoneRoute;
 pub use pin::{T3Pin, T3_PIN};
+pub use release_pin::{t3_release_pin, ReleaseAsset, ReleaseTree, T3ReleasePin};
 pub use route_verdict::{route_verdict, RouteReport, RouteVerdict};
 pub use run_grant::TicketRunAuthority;
+pub use runtime_installer::{ChatHostInstaller, InstallSupervision};
+pub use sidecar_process::stop_recorded_chat_host;
 pub use supervisor::ChatHostSupervisor;
+pub use supervisor_hold::SupervisorHold;
 pub use t3_connect_status::T3ConnectStatus;
 pub use thread_snapshot::{fetch_thread_standing, ThreadStanding};
+pub use tree_digest::TreeListing;
 pub use watcher::ChatWatcherRuntime;

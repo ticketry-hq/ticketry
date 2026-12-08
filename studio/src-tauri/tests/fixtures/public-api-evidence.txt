@@ -74,6 +74,9 @@ ticketry-chat-host|AfterReplyCheckpoint|type|cfg (feature = "test-checkpoints")
 ticketry-chat-host|ChatEndpoint|trait|
 ticketry-chat-host|ChatHostConfig|struct|
 ticketry-chat-host|ChatHostConfigError|enum|
+ticketry-chat-host|ChatHostExecutable|enum|
+ticketry-chat-host|ChatHostInstallStatus|enum|
+ticketry-chat-host|ChatHostInstaller|struct|
 ticketry-chat-host|ChatHostStatus|enum|
 ticketry-chat-host|ChatHostStatusReason|enum|
 ticketry-chat-host|ChatHostSupervisor|struct|
@@ -83,6 +86,11 @@ ticketry-chat-host|ChatWatcherRuntime|struct|
 ticketry-chat-host|DEV_ENDPOINT_VARIABLE|const|
 ticketry-chat-host|DevEndpoint|struct|
 ticketry-chat-host|DevEndpointError|enum|
+ticketry-chat-host|InstallFailureReason|enum|
+ticketry-chat-host|InstallRefusal|enum|
+ticketry-chat-host|InstallSource|enum|
+ticketry-chat-host|InstallSupervision|trait|
+ticketry-chat-host|LaunchCheck|enum|
 ticketry-chat-host|PHONE_APP_PIN|const|
 ticketry-chat-host|PairingError|enum|
 ticketry-chat-host|PairingToken|struct|
@@ -94,20 +102,30 @@ ticketry-chat-host|PhoneDevice|struct|
 ticketry-chat-host|PhonePairing|struct|
 ticketry-chat-host|PhoneRoute|enum|
 ticketry-chat-host|PublicChatEndpoint|struct|
+ticketry-chat-host|ReleaseAsset|struct|
+ticketry-chat-host|ReleaseTree|struct|
+ticketry-chat-host|RetryReason|enum|
 ticketry-chat-host|RouteReport|struct|
 ticketry-chat-host|RouteVerdict|enum|
 ticketry-chat-host|SupervisedEndpoint|struct|
+ticketry-chat-host|SupervisorHold|struct|
 ticketry-chat-host|T3ConnectStatus|struct|
 ticketry-chat-host|T3Pin|struct|
+ticketry-chat-host|T3ReleasePin|struct|
 ticketry-chat-host|T3_DEFAULT_PORT|const|
 ticketry-chat-host|T3_EXECUTABLE_VARIABLE|const|
-ticketry-chat-host|T3_PIN|const|
+ticketry-chat-host|T3_PIN|static|
 ticketry-chat-host|T3_PORT_VARIABLE|const|
 ticketry-chat-host|ThreadStanding|enum|
 ticketry-chat-host|TicketRunAuthority|struct|
+ticketry-chat-host|TreeListing|struct|
 ticketry-chat-host|fetch_thread_standing|fn|
+ticketry-chat-host|inspect_release_archive|fn|
 ticketry-chat-host|mint_pairing_token|fn|
 ticketry-chat-host|route_verdict|fn|
+ticketry-chat-host|stop_recorded_chat_host|fn|
+ticketry-chat-host|t3_release_pin|fn|
+ticketry-chat-host|verify_installation_at_launch|fn|
 ticketry-codex-app-server|CodexAppServerClient|struct|
 ticketry-codex-app-server|CodexAppServerError|struct|
 ticketry-codex-app-server|CodexThreadTitles|trait|
@@ -125,22 +143,32 @@ ticketry-desktop|SCROLL_DIRECTION_DOWN|const|
 ticketry-desktop|SCROLL_DIRECTION_NONE|const|
 ticketry-desktop|SCROLL_DIRECTION_UP|const|
 ticketry-desktop|ScrollGestureSink|struct|
-ticketry-desktop|__cmd__agent_chat_close|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
-ticketry-desktop|__cmd__agent_chat_close|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
-ticketry-desktop|__cmd__agent_chat_deselect|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
-ticketry-desktop|__cmd__agent_chat_deselect|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
-ticketry-desktop|__cmd__agent_chat_endpoint|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
-ticketry-desktop|__cmd__agent_chat_endpoint|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
-ticketry-desktop|__cmd__agent_chat_focus|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
-ticketry-desktop|__cmd__agent_chat_focus|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
-ticketry-desktop|__cmd__agent_chat_host_restart|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
-ticketry-desktop|__cmd__agent_chat_host_restart|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
-ticketry-desktop|__cmd__agent_chat_place|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
-ticketry-desktop|__cmd__agent_chat_place|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
-ticketry-desktop|__cmd__agent_chat_select|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
-ticketry-desktop|__cmd__agent_chat_select|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
-ticketry-desktop|__cmd__agent_chat_set_overlay|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
-ticketry-desktop|__cmd__agent_chat_set_overlay|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
+ticketry-desktop|__cmd__agent_chat_close|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
+ticketry-desktop|__cmd__agent_chat_close|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
+ticketry-desktop|__cmd__agent_chat_deselect|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
+ticketry-desktop|__cmd__agent_chat_deselect|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
+ticketry-desktop|__cmd__agent_chat_endpoint|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
+ticketry-desktop|__cmd__agent_chat_endpoint|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
+ticketry-desktop|__cmd__agent_chat_focus|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
+ticketry-desktop|__cmd__agent_chat_focus|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
+ticketry-desktop|__cmd__agent_chat_host_install|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
+ticketry-desktop|__cmd__agent_chat_host_install|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
+ticketry-desktop|__cmd__agent_chat_host_install_cancel|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
+ticketry-desktop|__cmd__agent_chat_host_install_cancel|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
+ticketry-desktop|__cmd__agent_chat_host_install_from_file|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
+ticketry-desktop|__cmd__agent_chat_host_install_from_file|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
+ticketry-desktop|__cmd__agent_chat_host_install_status|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
+ticketry-desktop|__cmd__agent_chat_host_install_status|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
+ticketry-desktop|__cmd__agent_chat_host_reinstall|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
+ticketry-desktop|__cmd__agent_chat_host_reinstall|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
+ticketry-desktop|__cmd__agent_chat_host_restart|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
+ticketry-desktop|__cmd__agent_chat_host_restart|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
+ticketry-desktop|__cmd__agent_chat_place|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
+ticketry-desktop|__cmd__agent_chat_place|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
+ticketry-desktop|__cmd__agent_chat_select|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
+ticketry-desktop|__cmd__agent_chat_select|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
+ticketry-desktop|__cmd__agent_chat_set_overlay|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
+ticketry-desktop|__cmd__agent_chat_set_overlay|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
 ticketry-desktop|__cmd__desktop_append_frontend_log|macro|
 ticketry-desktop|__cmd__desktop_apply_global_mcp_setup|macro|
 ticketry-desktop|__cmd__desktop_approve_executable_path|macro|
@@ -181,40 +209,50 @@ ticketry-desktop|__cmd__native_terminal_set_webview_interaction|macro|cfg (not (
 ticketry-desktop|__cmd__native_terminal_show|macro|cfg (all (target_os = "macos" , feature = "native-libghostty"))
 ticketry-desktop|__cmd__native_terminal_show|macro|cfg (not (all (target_os = "macos" , feature = "native-libghostty")))
 ticketry-desktop|__cmd__native_terminal_trace|macro|
-ticketry-desktop|__cmd__phone_access_read|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
-ticketry-desktop|__cmd__phone_access_read|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
-ticketry-desktop|__cmd__phone_access_save_route|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
-ticketry-desktop|__cmd__phone_access_save_route|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
-ticketry-desktop|__cmd__phone_device_revoke|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
-ticketry-desktop|__cmd__phone_device_revoke|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
-ticketry-desktop|__cmd__phone_pairing_check|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
-ticketry-desktop|__cmd__phone_pairing_check|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
-ticketry-desktop|__cmd__phone_pairing_create|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
-ticketry-desktop|__cmd__phone_pairing_create|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
-ticketry-desktop|__cmd__phone_pairing_withdraw|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
-ticketry-desktop|__cmd__phone_pairing_withdraw|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
+ticketry-desktop|__cmd__phone_access_read|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
+ticketry-desktop|__cmd__phone_access_read|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
+ticketry-desktop|__cmd__phone_access_save_route|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
+ticketry-desktop|__cmd__phone_access_save_route|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
+ticketry-desktop|__cmd__phone_device_revoke|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
+ticketry-desktop|__cmd__phone_device_revoke|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
+ticketry-desktop|__cmd__phone_pairing_check|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
+ticketry-desktop|__cmd__phone_pairing_check|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
+ticketry-desktop|__cmd__phone_pairing_create|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
+ticketry-desktop|__cmd__phone_pairing_create|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
+ticketry-desktop|__cmd__phone_pairing_withdraw|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
+ticketry-desktop|__cmd__phone_pairing_withdraw|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
 ticketry-desktop|__cmd__viewer_attach|macro|
 ticketry-desktop|__cmd__viewer_detach|macro|
 ticketry-desktop|__cmd__viewer_input|macro|
 ticketry-desktop|__cmd__viewer_resize|macro|
 ticketry-desktop|__cmd__viewer_scroll|macro|
 ticketry-desktop|__cmd__viewer_status|macro|
-ticketry-desktop|__tauri_command_name_agent_chat_close|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
-ticketry-desktop|__tauri_command_name_agent_chat_close|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
-ticketry-desktop|__tauri_command_name_agent_chat_deselect|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
-ticketry-desktop|__tauri_command_name_agent_chat_deselect|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
-ticketry-desktop|__tauri_command_name_agent_chat_endpoint|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
-ticketry-desktop|__tauri_command_name_agent_chat_endpoint|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
-ticketry-desktop|__tauri_command_name_agent_chat_focus|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
-ticketry-desktop|__tauri_command_name_agent_chat_focus|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
-ticketry-desktop|__tauri_command_name_agent_chat_host_restart|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
-ticketry-desktop|__tauri_command_name_agent_chat_host_restart|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
-ticketry-desktop|__tauri_command_name_agent_chat_place|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
-ticketry-desktop|__tauri_command_name_agent_chat_place|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
-ticketry-desktop|__tauri_command_name_agent_chat_select|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
-ticketry-desktop|__tauri_command_name_agent_chat_select|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
-ticketry-desktop|__tauri_command_name_agent_chat_set_overlay|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
-ticketry-desktop|__tauri_command_name_agent_chat_set_overlay|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
+ticketry-desktop|__tauri_command_name_agent_chat_close|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
+ticketry-desktop|__tauri_command_name_agent_chat_close|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
+ticketry-desktop|__tauri_command_name_agent_chat_deselect|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
+ticketry-desktop|__tauri_command_name_agent_chat_deselect|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
+ticketry-desktop|__tauri_command_name_agent_chat_endpoint|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
+ticketry-desktop|__tauri_command_name_agent_chat_endpoint|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
+ticketry-desktop|__tauri_command_name_agent_chat_focus|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
+ticketry-desktop|__tauri_command_name_agent_chat_focus|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
+ticketry-desktop|__tauri_command_name_agent_chat_host_install|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
+ticketry-desktop|__tauri_command_name_agent_chat_host_install|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
+ticketry-desktop|__tauri_command_name_agent_chat_host_install_cancel|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
+ticketry-desktop|__tauri_command_name_agent_chat_host_install_cancel|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
+ticketry-desktop|__tauri_command_name_agent_chat_host_install_from_file|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
+ticketry-desktop|__tauri_command_name_agent_chat_host_install_from_file|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
+ticketry-desktop|__tauri_command_name_agent_chat_host_install_status|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
+ticketry-desktop|__tauri_command_name_agent_chat_host_install_status|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
+ticketry-desktop|__tauri_command_name_agent_chat_host_reinstall|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
+ticketry-desktop|__tauri_command_name_agent_chat_host_reinstall|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
+ticketry-desktop|__tauri_command_name_agent_chat_host_restart|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
+ticketry-desktop|__tauri_command_name_agent_chat_host_restart|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
+ticketry-desktop|__tauri_command_name_agent_chat_place|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
+ticketry-desktop|__tauri_command_name_agent_chat_place|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
+ticketry-desktop|__tauri_command_name_agent_chat_select|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
+ticketry-desktop|__tauri_command_name_agent_chat_select|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
+ticketry-desktop|__tauri_command_name_agent_chat_set_overlay|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
+ticketry-desktop|__tauri_command_name_agent_chat_set_overlay|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
 ticketry-desktop|__tauri_command_name_desktop_append_frontend_log|macro|
 ticketry-desktop|__tauri_command_name_desktop_apply_global_mcp_setup|macro|
 ticketry-desktop|__tauri_command_name_desktop_approve_executable_path|macro|
@@ -255,18 +293,18 @@ ticketry-desktop|__tauri_command_name_native_terminal_set_webview_interaction|ma
 ticketry-desktop|__tauri_command_name_native_terminal_show|macro|cfg (all (target_os = "macos" , feature = "native-libghostty"))
 ticketry-desktop|__tauri_command_name_native_terminal_show|macro|cfg (not (all (target_os = "macos" , feature = "native-libghostty")))
 ticketry-desktop|__tauri_command_name_native_terminal_trace|macro|
-ticketry-desktop|__tauri_command_name_phone_access_read|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
-ticketry-desktop|__tauri_command_name_phone_access_read|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
-ticketry-desktop|__tauri_command_name_phone_access_save_route|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
-ticketry-desktop|__tauri_command_name_phone_access_save_route|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
-ticketry-desktop|__tauri_command_name_phone_device_revoke|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
-ticketry-desktop|__tauri_command_name_phone_device_revoke|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
-ticketry-desktop|__tauri_command_name_phone_pairing_check|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
-ticketry-desktop|__tauri_command_name_phone_pairing_check|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
-ticketry-desktop|__tauri_command_name_phone_pairing_create|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
-ticketry-desktop|__tauri_command_name_phone_pairing_create|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
-ticketry-desktop|__tauri_command_name_phone_pairing_withdraw|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
-ticketry-desktop|__tauri_command_name_phone_pairing_withdraw|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
+ticketry-desktop|__tauri_command_name_phone_access_read|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
+ticketry-desktop|__tauri_command_name_phone_access_read|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
+ticketry-desktop|__tauri_command_name_phone_access_save_route|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
+ticketry-desktop|__tauri_command_name_phone_access_save_route|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
+ticketry-desktop|__tauri_command_name_phone_device_revoke|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
+ticketry-desktop|__tauri_command_name_phone_device_revoke|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
+ticketry-desktop|__tauri_command_name_phone_pairing_check|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
+ticketry-desktop|__tauri_command_name_phone_pairing_check|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
+ticketry-desktop|__tauri_command_name_phone_pairing_create|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
+ticketry-desktop|__tauri_command_name_phone_pairing_create|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
+ticketry-desktop|__tauri_command_name_phone_pairing_withdraw|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
+ticketry-desktop|__tauri_command_name_phone_pairing_withdraw|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
 ticketry-desktop|__tauri_command_name_viewer_attach|macro|
 ticketry-desktop|__tauri_command_name_viewer_detach|macro|
 ticketry-desktop|__tauri_command_name_viewer_input|macro|

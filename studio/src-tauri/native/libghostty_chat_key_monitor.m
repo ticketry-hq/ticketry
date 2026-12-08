@@ -1,4 +1,4 @@
-// Studio chords pressed inside a T3 chat web view (agent-chat-dev builds only).
+// Studio chords pressed inside a T3 chat web view (agent-chat builds only).
 //
 // One local keyDown monitor. It acts only when the key window's first responder
 // is inside a registered chat WKWebView that is visible; then a Studio chord

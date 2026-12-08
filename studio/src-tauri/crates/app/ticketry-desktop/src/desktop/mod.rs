@@ -5,9 +5,15 @@
 //! directory, starts process-local tasks, and publishes
 //! service health plus user notices to the frontend.
 
-#[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
+#[cfg(all(target_os = "macos", feature = "agent-chat"))]
+pub(crate) mod archive_file_selection;
+#[cfg(all(target_os = "macos", feature = "agent-chat"))]
+pub(crate) mod chat_host_install_runtime;
+#[cfg(all(target_os = "macos", feature = "agent-chat"))]
 pub(crate) mod chat_host_runtime;
-#[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
+#[cfg(all(target_os = "macos", feature = "agent-chat"))]
+pub(crate) mod chat_host_startup;
+#[cfg(all(target_os = "macos", feature = "agent-chat"))]
 pub(crate) mod chat_launch_runtime;
 #[cfg(test)]
 pub(crate) mod child_webview_harness;

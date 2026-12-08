@@ -15,14 +15,23 @@ pub const USER_NOTICE_EVENT: &str = "desktop-user-notice";
 pub struct DesktopServiceState {
     pub planner_runtime: Mutex<Option<ticketry_planner::PlannerService>>,
     /// The supervised chat host; agent-chat builds only.
-    #[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
+    #[cfg(all(target_os = "macos", feature = "agent-chat"))]
     pub chat_host: Mutex<Option<std::sync::Arc<ticketry_chat_host::ChatHostSupervisor>>>,
     /// The chat watcher (recovery included); agent-chat builds only.
-    #[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
+    #[cfg(all(target_os = "macos", feature = "agent-chat"))]
     pub chat_watcher: Mutex<Option<ticketry_chat_host::ChatWatcherRuntime>>,
     /// Why there is no supervised chat host, once startup has decided.
-    #[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
+    #[cfg(all(target_os = "macos", feature = "agent-chat"))]
     pub(crate) chat_host_absence: Mutex<Option<crate::desktop::chat_host_runtime::ChatHostAbsence>>,
+    /// What startup saved to start the host again after an install.
+    #[cfg(all(target_os = "macos", feature = "agent-chat"))]
+    pub(crate) chat_host_start: Mutex<Option<crate::desktop::chat_host_startup::ChatHostStartInputs>>,
+    /// The pinned runtime's installer, or why this launch has none; set once
+    /// at startup.
+    #[cfg(all(target_os = "macos", feature = "agent-chat"))]
+    pub(crate) chat_host_installer: std::sync::OnceLock<
+        Result<std::sync::Arc<ticketry_chat_host::ChatHostInstaller>, ticketry_chat_host::InstallRefusal>,
+    >,
     pub mcp_runtime: Mutex<Option<ticketry_mcp::McpRuntime>>,
     pub terminal_runtime:
         Mutex<Option<std::sync::Arc<ticketry_terminal::TerminalLifecycleRuntime>>>,
@@ -42,12 +51,16 @@ impl DesktopServiceState {
     pub fn new() -> Self {
         Self {
             planner_runtime: Mutex::new(None),
-            #[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
+            #[cfg(all(target_os = "macos", feature = "agent-chat"))]
             chat_host: Mutex::new(None),
-            #[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
+            #[cfg(all(target_os = "macos", feature = "agent-chat"))]
             chat_watcher: Mutex::new(None),
-            #[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
+            #[cfg(all(target_os = "macos", feature = "agent-chat"))]
             chat_host_absence: Mutex::new(None),
+            #[cfg(all(target_os = "macos", feature = "agent-chat"))]
+            chat_host_start: Mutex::new(None),
+            #[cfg(all(target_os = "macos", feature = "agent-chat"))]
+            chat_host_installer: std::sync::OnceLock::new(),
             mcp_runtime: Mutex::new(None),
             terminal_runtime: Mutex::new(None),
             hook_spool_runtime: Mutex::new(None),

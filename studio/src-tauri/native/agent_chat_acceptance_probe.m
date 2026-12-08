@@ -1,5 +1,5 @@
 // Acceptance-only probes for T3 chat views (desktop-acceptance plus
-// agent-chat-dev builds). The in-app driver reads what AppKit really shows and
+// agent-chat builds). The in-app driver reads what AppKit really shows and
 // posts real key events, so the report does not trust Ticketry's own
 // bookkeeping. Never compiled into desktop:dev or release builds.
 

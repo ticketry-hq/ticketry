@@ -4,6 +4,7 @@ import type { TypedDocumentNode } from "../graphql-foundation/typedDocument";
 import type { CreateGraphQlTransportProxy } from "./graphQlTransport";
 import type { LaunchkeyRuntime } from "./launchkey";
 import type { PhoneAccessRuntime } from "./phoneAccess";
+import type { ChatHostInstallAnswer, ChatHostInstallStatus } from "./chatHostInstallPayload";
 import type { Edition } from "../shared/config/edition";
 
 export type StudioPlatform = "browser" | "desktop";
@@ -234,11 +235,32 @@ export type ChatHostState =
 
 export interface ChatHostStatus {
   readonly state: ChatHostState;
-  /** Why it failed: homeInUse, managedPolicy, signInRefused, spawnFailed, gaveUp, settingsRefused. */
+  /**
+   * Why it failed: homeInUse, managedPolicy, signInRefused, spawnFailed,
+   * gaveUp, settingsRefused, executableChanged (the installed `t3` no longer
+   * matches the pin; only Reinstall helps).
+   */
   readonly reason: string | null;
   /** The release found and the one expected, for a version mismatch. */
   readonly found: string | null;
   readonly expected: string | null;
+}
+
+/**
+ * The pinned chat host's install (D-43). Commands answer the status after
+ * acting, or a refusal (unsupported, external, notOwned, busy); no path
+ * crosses this boundary: a file comes from the desktop's own chooser.
+ */
+export interface ChatHostInstallRuntime {
+  status(): Promise<ChatHostInstallStatus>;
+  /** The status, then every change. Resolves once the listener is registered; returns its release. */
+  subscribe(listener: (status: ChatHostInstallStatus) => void): Promise<() => void>;
+  install(): Promise<ChatHostInstallAnswer>;
+  /** Stops a download, keeping what arrived. */
+  cancel(): Promise<ChatHostInstallAnswer>;
+  /** Opens the desktop's chooser for a release archive; cancelling it changes nothing. */
+  installFromFile(): Promise<ChatHostInstallAnswer>;
+  reinstall(): Promise<ChatHostInstallAnswer>;
 }
 
 export interface AgentChatRuntime {
@@ -260,6 +282,12 @@ export interface AgentChatRuntime {
    * chat host. Browser development has none and shows the desktop-only state.
    */
   readonly phone?: PhoneAccessRuntime;
+  /**
+   * The pinned chat host's install: present on desktop builds (a build
+   * without chat answers unsupported). Browser development has none, so no
+   * install surface appears there.
+   */
+  readonly install?: ChatHostInstallRuntime;
 }
 
 /** Platform-neutral boundary consumed by the shared Studio application. */

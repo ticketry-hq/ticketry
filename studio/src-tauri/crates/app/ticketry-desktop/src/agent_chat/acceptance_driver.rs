@@ -1,5 +1,5 @@
 //! The in-app acceptance run for chat tabs (desktop-acceptance plus
-//! agent-chat-dev builds only).
+//! agent-chat builds only).
 //!
 //! WebDriver cannot reach a window that holds a second web view, so the desktop
 //! harness launches the acceptance build with `TICKETRY_AGENT_CHAT_ACCEPTANCE`

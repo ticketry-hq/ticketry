@@ -6,6 +6,9 @@ import path from "node:path";
 
 import { inspectReleaseBundle } from "./release-bundle-inspection.mjs";
 import { resolveReleaseCommit } from "./release-provenance.mjs";
+import {
+  agentChatEnabled, agentChatFeatureArguments, agentChatPageEnvironment, releaseAgentChatEnvironment,
+} from "./agent-chat-build-policy.mjs";
 import { editionFeatureArguments, resolveEditionBuild } from "./edition-build-policy.mjs";
 
 // The update feed manifest keeps its own module; this re-export keeps one
@@ -250,7 +253,11 @@ export function tauriBuildArguments(
   manifest,
   target,
   environment = process.env,
-  { allowUnsigned = false, editionBuild = resolveEditionBuild(environment) } = {},
+  {
+    allowUnsigned = false,
+    editionBuild = resolveEditionBuild(environment),
+    releaseEnvironment = releaseAgentChatEnvironment(environment),
+  } = {},
 ) {
   const [, ...tauriArgs] = manifest.artifacts.tauri.command;
   return [
@@ -259,8 +266,9 @@ export function tauriBuildArguments(
     target.rust_target,
     "--config",
     macosTauriSigningConfig(manifest, environment, { allowUnsigned }),
-    // The core edition adds its Cargo feature on top of the default features.
-    ...editionFeatureArguments(editionBuild),
+    // Chat and the core edition add their Cargo features on top of the
+    // default features, as one --features argument.
+    ...editionFeatureArguments(editionBuild, agentChatFeatureArguments(releaseEnvironment)),
     "--",
     "--bin",
     manifest.artifacts.tauri.binary_name,
@@ -718,9 +726,12 @@ export async function buildRelease(
   // Resolve the edition once, before any child process: the frontend and Tauri
   // builds both receive this value even if the caller's environment changes.
   const editionBuild = resolveEditionBuild(environment);
+  // Chat ships unless TICKETRY_AGENT_CHAT=0; resolved once, like the edition.
+  const releaseEnvironment = releaseAgentChatEnvironment(environment);
   validateMacOSReleaseEnvironment(environment, { allowUnsigned });
-  const buildEnvironment = editionBuild.environment;
+  const buildEnvironment = { ...editionBuild.environment, ...agentChatPageEnvironment(releaseEnvironment) };
   log(editionBuild.description);
+  log(agentChatEnabled(releaseEnvironment) ? "Agent chat: on" : "Agent chat: off");
   const tauriEnvironment = await releaseTauriBuildEnvironment(buildEnvironment, {
     allowUnsigned,
     allowDirty,
@@ -749,7 +760,7 @@ export async function buildRelease(
     const [tauriCommand] = manifest.artifacts.tauri.command;
     await execute(
       tauriCommand,
-      tauriBuildArguments(manifest, target, environment, { allowUnsigned, editionBuild }),
+      tauriBuildArguments(manifest, target, environment, { allowUnsigned, editionBuild, releaseEnvironment }),
       `Tauri build for ${target.id}`,
       { environment: tauriEnvironment },
     );

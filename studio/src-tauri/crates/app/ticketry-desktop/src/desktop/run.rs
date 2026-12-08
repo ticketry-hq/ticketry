@@ -76,6 +76,11 @@ macro_rules! native_invoke_handler {
             agent_chat::phone_pairing_check,
             agent_chat::phone_pairing_withdraw,
             agent_chat::phone_device_revoke,
+            agent_chat::agent_chat_host_install_status,
+            agent_chat::agent_chat_host_install,
+            agent_chat::agent_chat_host_install_cancel,
+            agent_chat::agent_chat_host_install_from_file,
+            agent_chat::agent_chat_host_reinstall,
             $($acceptance_command),*
         ]
     };
@@ -177,17 +182,18 @@ pub fn run(context: tauri::Context, file_logging_requested: bool, app_version: &
     let builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
     // A chat web view shares the window; channel payloads must not wait in
     // Tauri's app-wide queue where its page could collect them.
-    #[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
+    #[cfg(all(target_os = "macos", feature = "agent-chat"))]
     let builder = builder.channel_interceptor(agent_chat::deliver_channel_payload);
     let native_handler = native_invoke_handler();
     // Registered last so its setup marks the end of plugin initialization.
     // Tauri creates the configured windows right after it and before `setup`,
     // so the gap to `tauri-setup-entered` is native window and WebView creation.
     let builder = builder.plugin(trace_plugin("plugins-initialized"));
-    #[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
+    #[cfg(all(target_os = "macos", feature = "agent-chat"))]
     let builder = builder
         .manage(agent_chat::PhonePairingSlot::default())
         .manage(agent_chat::PhoneConnectCache::default());
+    let chat_data_directory = ownership.data_directory.clone();
     let application = match builder
         .manage(ownership)
         .manage(crash_reports)
@@ -198,7 +204,7 @@ pub fn run(context: tauri::Context, file_logging_requested: bool, app_version: &
         .manage(DesktopLaunchRuntime::new())
         .manage(ViewerCommandState::new())
         .manage(native_terminal::NativeTerminalState::new())
-        .manage(agent_chat::AgentChatState::from_environment())
+        .manage(agent_chat::AgentChatState::for_data_directory(&chat_data_directory))
         .invoke_handler(ticketry_graphql_schema::combine_with_native_handler(
             edition_peripherals::with_voice_transcription_command(native_handler),
             graphql_api,
@@ -228,7 +234,7 @@ pub fn run(context: tauri::Context, file_logging_requested: bool, app_version: &
                     // Chat tab acceptance, likewise inert unless its harness asked.
                     #[cfg(all(
                         target_os = "macos",
-                        feature = "agent-chat-dev",
+                        feature = "agent-chat",
                         feature = "desktop-acceptance"
                     ))]
                     crate::agent_chat::run_agent_chat_acceptance_if_requested(webview.app_handle());

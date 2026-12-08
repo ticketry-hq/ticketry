@@ -251,6 +251,18 @@ test("Tauri builds only the shipping desktop binary", () => {
   assert.deepEqual(args.slice(-3), ["--", "--bin", "ticketry"]);
 });
 
+test("release Tauri builds compile chat unless TICKETRY_AGENT_CHAT=0", () => {
+  const featuresFor = (environment) => {
+    const args = tauriBuildArguments(manifest, manifest.targets[0], environment, { allowUnsigned: true });
+    const features = args.indexOf("--features");
+    return features === -1 ? undefined : args[features + 1];
+  };
+  assert.equal(featuresFor({}), "agent-chat");
+  assert.equal(featuresFor({ TICKETRY_AGENT_CHAT: "1" }), "agent-chat");
+  assert.equal(featuresFor({ TICKETRY_AGENT_CHAT: "0" }), undefined);
+  assert.throws(() => featuresFor({ TICKETRY_AGENT_CHAT: "yes" }), /unset, 1 or 0/);
+});
+
 test("release arguments preserve validation and unsigned controls", () => {
   assert.deepEqual(parseArguments(["--target", "macos-aarch64", "--validate"]), {
     target: "macos-aarch64", validateOnly: true, allowUnsigned: false, allowDirty: false,

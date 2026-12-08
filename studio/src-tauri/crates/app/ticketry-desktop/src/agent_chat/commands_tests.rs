@@ -20,9 +20,22 @@ fn chat_app() -> ChildWebviews {
             agent_chat_focus,
             agent_chat_close,
             agent_chat_host_restart,
+            agent_chat_host_install_status,
+            agent_chat_host_install,
+            agent_chat_host_install_cancel,
+            agent_chat_host_install_from_file,
+            agent_chat_host_reinstall,
         ],
     )
 }
+
+const INSTALL_COMMANDS: [&str; 5] = [
+    "agent_chat_host_install_status",
+    "agent_chat_host_install",
+    "agent_chat_host_install_cancel",
+    "agent_chat_host_install_from_file",
+    "agent_chat_host_reinstall",
+];
 
 fn every_command() -> Vec<(&'static str, Value)> {
     let frame = json!({
@@ -48,6 +61,9 @@ fn every_command() -> Vec<(&'static str, Value)> {
         ("agent_chat_close", json!({ "runId": "run-1" })),
         ("agent_chat_host_restart", Value::Null),
     ]
+    .into_iter()
+    .chain(INSTALL_COMMANDS.map(|command| (command, Value::Null)))
+    .collect()
 }
 
 #[test]
@@ -81,4 +97,13 @@ fn without_a_supervised_host_retry_is_refused_plainly() {
     let error =
         invoke(&app.main, "agent_chat_host_restart", Value::Null).expect_err("no host to restart");
     assert!(!error.contains(REFUSAL), "{error}");
+}
+
+#[test]
+fn the_main_page_may_call_each_install_command() {
+    let app = chat_app();
+    for command in INSTALL_COMMANDS {
+        let answer = invoke(&app.main, command, Value::Null).expect(command);
+        assert!(answer.is_object(), "{command}: {answer}");
+    }
 }

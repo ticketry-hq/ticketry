@@ -1,6 +1,6 @@
-//! One attempt to bring the sidecar to Ready: adopt or spawn, wait for the
-//! environment descriptor, check the pin, issue the orchestration session and
-//! apply the host settings patch.
+//! One attempt to bring the sidecar to Ready: adopt or spawn (an installed
+//! `t3` is re-hashed first), wait for the environment descriptor, check the
+//! pin, issue the orchestration session and apply the host settings patch.
 //!
 //! Adoption, the wait for a spawned child and every health poll use the one
 //! identity predicate, [`identify`]; the spawned child must be the pid its
@@ -17,6 +17,7 @@ use crate::auth_session::{Scopes, SessionLedger};
 use crate::chat_endpoint::SupervisedEndpoint;
 use crate::host_config::ChatHostConfig;
 use crate::host_status::ChatHostStatusReason;
+use crate::installed_runtime_check::verify_executable_before_spawn;
 use crate::pin::EnvironmentDescriptor;
 use crate::rpc_connection::{RpcConnection, RpcError};
 use crate::runtime_record::{assess, identify, AdoptDecision};
@@ -112,6 +113,7 @@ async fn sign_in(
 type Started = (Option<Child>, u32, EnvironmentDescriptor);
 
 async fn spawn_and_wait(config: &ChatHostConfig) -> Result<Started, BringUpError> {
+    check_installed_executable(config).await?;
     let mut child = spawn_serve(config).map_err(|error| {
         eprintln!("[chat-host] {error}");
         BringUpError::Failed(ChatHostStatusReason::SpawnFailed)
@@ -142,6 +144,24 @@ async fn spawn_and_wait(config: &ChatHostConfig) -> Result<Started, BringUpError
             return Err(BringUpError::RETRY);
         }
         tokio::time::sleep(poll).await;
+    }
+}
+
+/// An installed `t3` is re-hashed before every spawn (D-38); the override is
+/// not. A changed one is never run.
+async fn check_installed_executable(config: &ChatHostConfig) -> Result<(), BringUpError> {
+    let Some(sha256) = config.expected_executable_sha256().map(str::to_owned) else {
+        return Ok(());
+    };
+    let executable = config.executable().to_path_buf();
+    let checked =
+        tokio::task::spawn_blocking(move || verify_executable_before_spawn(&executable, &sha256)).await;
+    match checked {
+        Ok(Ok(())) => Ok(()),
+        _ => {
+            eprintln!("[chat-host] the installed t3 changed after it was checked; not run");
+            Err(BringUpError::Failed(ChatHostStatusReason::ExecutableChanged))
+        }
     }
 }
 

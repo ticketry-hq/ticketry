@@ -48,7 +48,7 @@ use ticketry_desktop::{
     __tauri_command_name_viewer_scroll, __tauri_command_name_viewer_status,
 };
 
-// Chat tab commands: the real ones with `agent-chat-dev` on macOS, the
+// Chat tab commands: the real ones with `agent-chat` on macOS, the
 // unavailable stub otherwise. Both builds export the same leaves.
 use ticketry_desktop::{
     __cmd__agent_chat_close, __cmd__agent_chat_deselect, __cmd__agent_chat_endpoint,
@@ -60,7 +60,7 @@ use ticketry_desktop::{
     __tauri_command_name_agent_chat_select, __tauri_command_name_agent_chat_set_overlay,
 };
 
-// Settings > Phone commands: real with `agent-chat-dev` on macOS, the
+// Settings > Phone commands: real with `agent-chat` on macOS, the
 // unavailable stub otherwise.
 use ticketry_desktop::{
     __cmd__phone_access_read, __cmd__phone_access_save_route, __cmd__phone_device_revoke,
@@ -68,6 +68,18 @@ use ticketry_desktop::{
     __tauri_command_name_phone_access_read, __tauri_command_name_phone_access_save_route,
     __tauri_command_name_phone_device_revoke, __tauri_command_name_phone_pairing_check,
     __tauri_command_name_phone_pairing_create, __tauri_command_name_phone_pairing_withdraw,
+};
+
+// Chat host install commands: real with `agent-chat` on macOS, the
+// unavailable stub otherwise.
+use ticketry_desktop::{
+    __cmd__agent_chat_host_install, __cmd__agent_chat_host_install_cancel,
+    __cmd__agent_chat_host_install_from_file, __cmd__agent_chat_host_install_status,
+    __cmd__agent_chat_host_reinstall, __tauri_command_name_agent_chat_host_install,
+    __tauri_command_name_agent_chat_host_install_cancel,
+    __tauri_command_name_agent_chat_host_install_from_file,
+    __tauri_command_name_agent_chat_host_install_status,
+    __tauri_command_name_agent_chat_host_reinstall,
 };
 
 #[cfg(feature = "desktop-acceptance")]

@@ -4,7 +4,9 @@ import test from "node:test";
 import {
   agentChatDescription,
   agentChatFeatureArguments,
+  agentChatEnabled,
   agentChatPageEnvironment,
+  releaseAgentChatEnvironment,
 } from "./agent-chat-build-policy.mjs";
 import { desktopAcceptanceFeatureArguments } from "./desktop-acceptance-build.mjs";
 import { buildTauriDevArguments, createDesktopDevEnvironment } from "./desktop-dev-launch-plan.mjs";
@@ -36,22 +38,40 @@ test("agent chat is off unless TICKETRY_AGENT_CHAT is exactly 1", () => {
   }
 });
 
-test("TICKETRY_AGENT_CHAT=1 builds agent-chat-dev and tells the page", () => {
+test("TICKETRY_AGENT_CHAT=1 builds agent-chat and tells the page", () => {
   const environment = { TICKETRY_AGENT_CHAT: "1" };
   assert.equal(agentChatDescription(environment), "Agent chat: on");
   assert.deepEqual(devArguments(environment), [
-    "/cli/tauri.js", "dev", "--no-watch", "--features", "agent-chat-dev", "--config", "{}",
+    "/cli/tauri.js", "dev", "--no-watch", "--features", "agent-chat", "--config", "{}",
   ]);
   assert.equal(devEnvironment(environment).VITE_TICKETRY_AGENT_CHAT, "1");
   assert.deepEqual(desktopAcceptanceFeatureArguments(environment), [
-    "--features", "desktop-acceptance,agent-chat-dev",
+    "--features", "desktop-acceptance,agent-chat",
   ]);
 });
 
 test("agent chat composes with the Core edition feature", () => {
   const environment = { TICKETRY_AGENT_CHAT: "1", TICKETRY_EDITION: "core" };
-  assert.deepEqual(devArguments(environment).slice(3, 5), ["--features", "agent-chat-dev,edition-core"]);
+  assert.deepEqual(devArguments(environment).slice(3, 5), ["--features", "agent-chat,edition-core"]);
   assert.deepEqual(desktopAcceptanceFeatureArguments(environment), [
-    "--features", "desktop-acceptance,agent-chat-dev,edition-core",
+    "--features", "desktop-acceptance,agent-chat,edition-core",
   ]);
+});
+
+test("development builds stay opt-in: unset is off, 1 is on", () => {
+  assert.equal(agentChatEnabled({}), false);
+  assert.equal(agentChatEnabled({ TICKETRY_AGENT_CHAT: "1" }), true);
+});
+
+test("a release build has chat unless TICKETRY_AGENT_CHAT=0", () => {
+  for (const environment of [{ HOME: "/h" }, { HOME: "/h", TICKETRY_AGENT_CHAT: "1" }]) {
+    const release = releaseAgentChatEnvironment(environment);
+    assert.deepEqual(release, { HOME: "/h", TICKETRY_AGENT_CHAT: "1" });
+    assert.notEqual(release, environment, "a copy");
+    assert.deepEqual(agentChatFeatureArguments(release), ["agent-chat"]);
+  }
+  const off = releaseAgentChatEnvironment({ HOME: "/h", TICKETRY_AGENT_CHAT: "0" });
+  assert.deepEqual(off, { HOME: "/h" });
+  assert.deepEqual(agentChatFeatureArguments(off), []);
+  assert.throws(() => releaseAgentChatEnvironment({ TICKETRY_AGENT_CHAT: "yes" }), /unset, 1 or 0/);
 });

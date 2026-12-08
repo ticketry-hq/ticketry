@@ -12,11 +12,11 @@ desktop-acceptance = ["dep:tauri-plugin-wdio-webdriver"]
 # The macOS libghostty viewer. This crate owns both the Rust calls and their
 # native bridge; the root package only stages Tauri resources.
 native-libghostty = []
-# T3 chat tabs (Phase 1, development and acceptance builds only): chat web
-# views are children of the main window, which needs Tauri's unstable
-# add_child. TICKETRY_AGENT_CHAT=1 turns it on; default and release builds
-# compile the unavailable stub instead.
-agent-chat-dev = ["tauri/unstable", "native-libghostty", "dep:ticketry-chat-host"]
+# T3 chat tabs: chat web views are children of the main window, which needs
+# Tauri's unstable add_child. Release builds turn it on unless
+# TICKETRY_AGENT_CHAT=0; development builds need TICKETRY_AGENT_CHAT=1. Builds
+# without it compile the unavailable stub instead.
+agent-chat = ["tauri/unstable", "native-libghostty", "dep:ticketry-chat-host"]
 
 [build-dependencies]
 cc = "1"

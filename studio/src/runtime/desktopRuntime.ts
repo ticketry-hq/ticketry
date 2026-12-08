@@ -41,7 +41,12 @@ type DesktopCommand =
   | "phone_pairing_create"
   | "phone_pairing_check"
   | "phone_pairing_withdraw"
-  | "phone_device_revoke";
+  | "phone_device_revoke"
+  | "agent_chat_host_install_status"
+  | "agent_chat_host_install"
+  | "agent_chat_host_install_cancel"
+  | "agent_chat_host_install_from_file"
+  | "agent_chat_host_reinstall";
 
 export type DesktopInvoke = <T>(
   command: DesktopCommand,
@@ -54,7 +59,8 @@ export type DesktopRuntimeListen = (
     | "desktop-update-progress"
     | "agent-chat-state"
     | "chat-host-status"
-    | "phone-connect-status",
+    | "phone-connect-status"
+    | "chat-host-install",
   handler: (event: { payload: unknown }) => void,
 ) => Promise<() => void>;
 

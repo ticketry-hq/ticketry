@@ -1,6 +1,6 @@
 //! Chat launches in the desktop: the chat host as a run host, plus its watcher.
 //!
-//! Compiled only with the `agent-chat-dev` build switch. Once the supervisor
+//! Compiled only with the `agent-chat` build switch. Once the supervisor
 //! exists its [`ChatRunHost`] is installed into the composed schema's chat
 //! slot, so `agent_run_create` can launch through it, and a
 //! [`ChatWatcherRuntime`] runs launch recovery on every Ready transition and

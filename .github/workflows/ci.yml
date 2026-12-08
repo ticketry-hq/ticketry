@@ -110,10 +110,10 @@ jobs:
           # the Pocock suite. Pocock is the absence of the edition-core feature.
           - edition: pocock
             vitest: test:pocock
-            cargo-features: native-libghostty
+            cargo-features: native-libghostty,agent-chat
           - edition: core
             vitest: test
-            cargo-features: native-libghostty,edition-core
+            cargo-features: native-libghostty,agent-chat,edition-core
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.1.1.app/Contents/Developer
       CARGO_INCREMENTAL: "0"

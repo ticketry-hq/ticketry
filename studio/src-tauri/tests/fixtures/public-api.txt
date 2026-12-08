@@ -73,6 +73,7 @@ ticketry-agent-execution|register_sprint_execution_graphql
 ticketry-agent-execution|relevant_armed_roots
 ticketry-agent-execution|scheduling_facts
 ticketry-chat-host|AfterReplyCheckpoint
+ticketry-chat-host|AttachedConnection
 ticketry-chat-host|ChatEndpoint
 ticketry-chat-host|ChatHostConfig
 ticketry-chat-host|ChatHostConfigError
@@ -110,6 +111,7 @@ ticketry-chat-host|RetryReason
 ticketry-chat-host|RouteReport
 ticketry-chat-host|RouteVerdict
 ticketry-chat-host|RunThread
+ticketry-chat-host|ServerMode
 ticketry-chat-host|SupervisedEndpoint
 ticketry-chat-host|SupervisorHold
 ticketry-chat-host|T3ConnectStatus
@@ -126,10 +128,12 @@ ticketry-chat-host|TreeListing
 ticketry-chat-host|fetch_thread_standing
 ticketry-chat-host|inspect_release_archive
 ticketry-chat-host|mint_pairing_token
+ticketry-chat-host|read_server_mode
 ticketry-chat-host|route_verdict
 ticketry-chat-host|stop_recorded_chat_host
 ticketry-chat-host|t3_release_pin
 ticketry-chat-host|verify_installation_at_launch
+ticketry-chat-host|write_server_mode
 ticketry-codex-app-server|CodexAppServerClient
 ticketry-codex-app-server|CodexAppServerError
 ticketry-codex-app-server|CodexThreadTitles

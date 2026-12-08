@@ -72,6 +72,7 @@ ticketry-agent-execution|register_sprint_execution_graphql|fn|
 ticketry-agent-execution|relevant_armed_roots|fn|
 ticketry-agent-execution|scheduling_facts|fn|
 ticketry-chat-host|AfterReplyCheckpoint|type|cfg (feature = "test-checkpoints")
+ticketry-chat-host|AttachedConnection|struct|
 ticketry-chat-host|ChatEndpoint|trait|
 ticketry-chat-host|ChatHostConfig|struct|
 ticketry-chat-host|ChatHostConfigError|enum|
@@ -109,6 +110,7 @@ ticketry-chat-host|RetryReason|enum|
 ticketry-chat-host|RouteReport|struct|
 ticketry-chat-host|RouteVerdict|enum|
 ticketry-chat-host|RunThread|enum|
+ticketry-chat-host|ServerMode|enum|
 ticketry-chat-host|SupervisedEndpoint|struct|
 ticketry-chat-host|SupervisorHold|struct|
 ticketry-chat-host|T3ConnectStatus|struct|
@@ -125,10 +127,12 @@ ticketry-chat-host|TreeListing|struct|
 ticketry-chat-host|fetch_thread_standing|fn|
 ticketry-chat-host|inspect_release_archive|fn|
 ticketry-chat-host|mint_pairing_token|fn|
+ticketry-chat-host|read_server_mode|fn|
 ticketry-chat-host|route_verdict|fn|
 ticketry-chat-host|stop_recorded_chat_host|fn|
 ticketry-chat-host|t3_release_pin|fn|
 ticketry-chat-host|verify_installation_at_launch|fn|
+ticketry-chat-host|write_server_mode|fn|
 ticketry-codex-app-server|CodexAppServerClient|struct|
 ticketry-codex-app-server|CodexAppServerError|struct|
 ticketry-codex-app-server|CodexThreadTitles|trait|

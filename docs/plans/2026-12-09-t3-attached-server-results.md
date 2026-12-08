@@ -35,8 +35,8 @@ name were exercised.
 
 | Slice | State | Commits |
 | --- | --- | --- |
-| S1 | done: cleanup never confirms a run it cannot identify; watch, recovery and cleanup read only this environment's runs; a chat of the other server shows its own tab state | (this commit) |
-| S2 | not started | |
+| S1 | done: cleanup never confirms a run it cannot identify; watch, recovery and cleanup read only this environment's runs; a chat of the other server shows its own tab state | e00ff6bd |
+| S2 | done: `server-mode.json` and `attached-server.json` written 0600 through one private-file writer; the bearer never formats | (this commit) |
 | S3 | not started | |
 | S4 | not started | |
 | S5 | not started | |
@@ -71,6 +71,10 @@ name were exercised.
 (filled in at step D)
 
 ## Refused, skipped, left behind
+
+- About 02:20, disk at 7.5 GiB (rule 23): deleted the one test executable older
+  than 90 minutes (`target/debug/deps/ticketry_chat_host-7fed1a941aff10ee`,
+  44 MB). There were no `.dSYM` folders and no e2e result folders.
 
 - About 02:00: I ran `git stash list` once (read-only, nothing stashed or popped)
   while checking the tree. Rule 24 forbids any `stash` command; recorded here.

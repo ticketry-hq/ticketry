@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { ModalHost } from "../app/modal";
 import { useGlobalKeymap } from "../app/navigation/useGlobalKeymap";
@@ -105,7 +105,12 @@ describe("overhaul acceptance — Conversation shortcuts and composer", () => {
       automationAttempts: {},
       automationByTask: {},
     });
-    useConversationComposerStore.setState({ open: false, draft: "" });
+    useConversationComposerStore.setState({
+      open: false,
+      draft: "",
+      presetHost: null,
+      chatLaunch: { kind: "idle" },
+    });
     useClientStore.setState({
       selectedModuleId: "module-1",
       selectedTaskId: TEMP_TASK_ID,
@@ -161,6 +166,31 @@ describe("overhaul acceptance — Conversation shortcuts and composer", () => {
     expect(screen.queryByRole("textbox", {
       name: "First message for the new conversation",
     })).toBeNull();
+  });
+
+  it("arrow keys move the composer's host choice; the Conversations tree does not take them", async () => {
+    renderStories();
+    fireEvent.keyDown(window, { key: "I", metaKey: true, shiftKey: true });
+    const hosts = await screen.findByRole("radiogroup", { name: "Where the conversation runs" });
+    const initial = within(hosts).getByRole("radio", { name: /^Default/ });
+    initial.focus();
+    const selectedBefore = useClientStore.getState().selectedTaskId;
+
+    fireEvent.keyDown(initial, { key: "ArrowRight" });
+    const terminal = within(hosts).getByRole("radio", { name: "Terminal" });
+    expect(terminal).toHaveAttribute("aria-checked", "true");
+    expect(terminal).toHaveFocus();
+    fireEvent.keyDown(terminal, { key: "ArrowDown" });
+    const chat = within(hosts).getByRole("radio", { name: "Chat" });
+    expect(chat).toHaveAttribute("aria-checked", "true");
+    fireEvent.keyDown(chat, { key: "Home" });
+    expect(within(hosts).getByRole("radio", { name: /^Default/ })).toHaveAttribute("aria-checked", "true");
+    fireEvent.keyDown(within(hosts).getByRole("radio", { name: /^Default/ }), { key: "ArrowLeft" });
+    expect(chat).toHaveAttribute("aria-checked", "true");
+
+    expect(useClientStore.getState().selectedTaskId).toBe(selectedBefore);
+    expect(useClientStore.getState().editViewZone).toBe("stories");
+    expect(creates).toHaveLength(0);
   });
 
   it("keeps a typed prompt when Escape closes the composer", async () => {

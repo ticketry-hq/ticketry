@@ -14,9 +14,13 @@ import { chatAvailable, useChatHostStatus } from "../../agent-chat";
 import { useInstantLaunchSettingQuery } from "../../settings";
 import { startInstantChangeFlow } from "../../studio/modals/PlanFeature";
 import { providerListPlaceholder, useActivatedProviders } from "../../workflows";
-import { ComposerHostSelect, type ComposerHostChoice } from "./ComposerHostSelect";
+import { ComposerHostSelect } from "./ComposerHostSelect";
 import { ComposerLaunchNotice } from "./ComposerLaunchNotice";
-import { useConversationComposerStore } from "./conversationComposerStore";
+import {
+  heldChatRequest,
+  useConversationComposerStore,
+  type ComposerHostChoice,
+} from "./conversationComposerStore";
 import { useComposerChatLaunch } from "./useComposerChatLaunch";
 
 const DEFAULT_PROVIDER = "";
@@ -37,10 +41,14 @@ export function ConversationComposer() {
   const [draft, setDraft] = useState(
     () => useConversationComposerStore.getState().draft,
   );
-  const [provider, setProvider] = useState<TerminalProvider | "">(DEFAULT_PROVIDER);
+  // Reopened while a chat start is still open: show what that start was asked for.
+  const [held] = useState(() => heldChatRequest(useConversationComposerStore.getState().chatLaunch));
+  const [provider, setProvider] = useState<TerminalProvider | "">(
+    () => (held?.provider ?? DEFAULT_PROVIDER) as TerminalProvider | "",
+  );
   const presetHost = useConversationComposerStore((s) => s.presetHost);
   const [hostChoice, setHostChoice] = useState<ComposerHostChoice>(
-    () => presetHost ?? "default",
+    () => held?.hostChoice ?? presetHost ?? "default",
   );
   // An entry that resolved Chat while the composer was already open presets it too.
   useEffect(() => {
@@ -64,9 +72,13 @@ export function ConversationComposer() {
   );
   // "unknown" is the chat host not yet heard from: the server decides.
   const chatUnavailable = hostState !== "ready" && hostState !== "unknown";
+  // Default cannot be resolved until the saved setting is read: Start waits
+  // rather than quietly running a terminal when the saved default is Chat.
+  const defaultUnread = offerChat && hostChoice === "default" && defaultHost === undefined;
 
   function finishLaunch(): void {
     draftRef.current = "";
+    useConversationComposerStore.getState().setDraft("");
     closeComposer();
   }
   const chat = useComposerChatLaunch(finishLaunch);
@@ -98,14 +110,15 @@ export function ConversationComposer() {
   }
 
   function start(): void {
-    if (!prompt || inFlight) return;
+    if (!prompt || inFlight || defaultUnread) return;
     if (host === "terminal") {
       startInTerminal();
       return;
     }
     chat.start({
       prompt,
-      provider: provider || undefined,
+      provider,
+      hostChoice,
       hostReady: !chatUnavailable,
     });
   }
@@ -150,7 +163,9 @@ export function ConversationComposer() {
         aria-label="First message for the new conversation"
         rows={2}
         value={draft}
-        readOnly={pending}
+        // Frozen for the whole open request: it is the text being sent, and
+        // nothing could send an edit until the request settles.
+        readOnly={inFlight}
         placeholder="Ask anything. The agent runs in this module's folder…"
         onChange={(event) => {
           setDraft(event.target.value);
@@ -163,11 +178,14 @@ export function ConversationComposer() {
         <select
           aria-label="Agent for the new conversation"
           value={provider}
-          disabled={inFlight}
-          onChange={(event) =>
-            setProvider(event.target.value as TerminalProvider | "")
-          }
-          className="border border-pane-border bg-pane-bg px-1 text-xs text-text-secondary outline-none hover:border-focus-accent focus-visible:border-focus-accent"
+          // aria-disabled, not disabled: Cmd+Enter from here must not drop
+          // focus to the page. A change while busy is ignored.
+          aria-disabled={inFlight || undefined}
+          onChange={(event) => {
+            if (inFlight) return;
+            setProvider(event.target.value as TerminalProvider | "");
+          }}
+          className="border border-pane-border bg-pane-bg px-1 text-xs text-text-secondary outline-none hover:border-focus-accent focus-visible:border-focus-accent aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
         >
           <option value={DEFAULT_PROVIDER}>Default agent</option>
           {providers.map((slug) => (
@@ -201,9 +219,17 @@ export function ConversationComposer() {
           // In flight, Start keeps the keyboard (aria-disabled, not disabled):
           // a disabled button would drop focus to the page.
           disabled={!prompt}
-          aria-disabled={inFlight || undefined}
-          aria-busy={inFlight || undefined}
-          title={inFlight ? undefined : prompt ? undefined : "Type a message to start"}
+          aria-disabled={inFlight || defaultUnread || undefined}
+          aria-busy={inFlight || defaultUnread || undefined}
+          title={
+            inFlight
+              ? undefined
+              : !prompt
+                ? "Type a message to start"
+                : defaultUnread
+                  ? "Reading the default host…"
+                  : undefined
+          }
           onClick={start}
           className="border border-focus-accent px-2 text-xs text-focus-accent hover:bg-pane-title disabled:cursor-not-allowed disabled:border-pane-border disabled:text-text-muted disabled:hover:bg-transparent aria-disabled:cursor-not-allowed aria-disabled:border-pane-border aria-disabled:text-text-muted aria-disabled:hover:bg-transparent"
         >

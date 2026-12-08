@@ -121,7 +121,17 @@ featureSuite("conversations", { isolation: "case" }, () => {
     const input = page.getByRole("textbox", { name: "First message for the new conversation" });
     const hosts = page.getByRole("radiogroup", { name: "Where the conversation runs" });
     await expect(hosts.getByRole("radio", { name: "Default (Terminal)" })).toHaveAttribute("aria-checked", "true");
-    await hosts.getByRole("radio", { name: "Chat", exact: true }).click();
+    // Arrow keys move the choice like native radios; the Conversations tree
+    // behind the composer must not take them.
+    const selectedRows = () => page.locator('[role="treeitem"][aria-selected="true"]').evaluateAll((rows) => rows.map((row) => row.getAttribute("data-task-id")));
+    const selectedBefore = await selectedRows();
+    await hosts.getByRole("radio", { name: "Default (Terminal)" }).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(hosts.getByRole("radio", { name: "Terminal", exact: true })).toHaveAttribute("aria-checked", "true");
+    await page.keyboard.press("ArrowRight");
+    await expect(hosts.getByRole("radio", { name: "Chat", exact: true })).toHaveAttribute("aria-checked", "true");
+    await expect(hosts.getByRole("radio", { name: "Chat", exact: true })).toBeFocused();
+    expect(await selectedRows()).toEqual(selectedBefore);
     await expect(page.getByText("Chat host is not running", { exact: true })).toBeVisible();
     await input.fill("Chat refusal prompt");
     await page.getByRole("button", { name: "Start", exact: true }).click();

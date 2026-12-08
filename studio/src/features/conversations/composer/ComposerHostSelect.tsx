@@ -1,9 +1,7 @@
 import { useId } from "react";
 import type { RunHost } from "../../agents/terminal";
 import { SegmentedControl, type SegmentedOption } from "../../../shared/ui/SegmentedControl";
-
-/** The composer's host choice: the saved default, or one host for this launch only. */
-export type ComposerHostChoice = "default" | RunHost;
+import type { ComposerHostChoice } from "./conversationComposerStore";
 
 export const CHAT_HOST_NOT_RUNNING_NOTE = "Chat host is not running";
 

@@ -1,13 +1,16 @@
 import { useEffect, useRef } from "react";
-import type { ComposerChatLaunch } from "./useComposerChatLaunch";
+import { chatMayHaveStartedMessage } from "./composerLaunchNotices";
+import type { ComposerChatLaunch } from "./conversationComposerStore";
 
 export const CHAT_START_TIMED_OUT =
   "The chat host has not answered in 30 seconds. The chat may still start: this composer closes if it does, or shows why not.";
 
 /**
  * What happened to a chat start that did not open a chat: the refusal (with
- * "Start in a terminal instead" when a terminal can stand in) or the
- * timeout. It takes focus when it appears so the reason is read first.
+ * "Start in a terminal instead" when a terminal can stand in), a failure that
+ * may have come after the chat was made (no terminal offer: that could start
+ * a second agent), or the timeout. It takes focus when it appears so the
+ * reason is read first.
  */
 export function ComposerLaunchNotice({
   launch,
@@ -17,7 +20,8 @@ export function ComposerLaunchNotice({
   onStartInTerminal: () => void;
 }) {
   const notice = useRef<HTMLDivElement>(null);
-  const shown = launch.kind === "refused" || launch.kind === "timed_out";
+  const shown =
+    launch.kind === "refused" || launch.kind === "unconfirmed" || launch.kind === "timed_out";
 
   useEffect(() => {
     if (shown) notice.current?.focus({ preventScroll: true });
@@ -45,6 +49,20 @@ export function ComposerLaunchNotice({
             Start in a terminal instead
           </button>
         ) : null}
+      </div>
+    );
+  }
+  if (launch.kind === "unconfirmed") {
+    return (
+      <div
+        ref={notice}
+        role="status"
+        tabIndex={-1}
+        data-conversation-launch-unconfirmed
+        className="mx-2 mb-1.5 border-l-2 border-l-lifecycle-attention bg-lifecycle-attention/10 px-2 py-1 text-xs text-lifecycle-attention outline-none focus-visible:ring-1 focus-visible:ring-focus-accent"
+      >
+        <span aria-hidden="true">! </span>
+        {chatMayHaveStartedMessage(launch.message)}
       </div>
     );
   }

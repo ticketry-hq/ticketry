@@ -18,8 +18,9 @@ import type { ChatLaunchResult } from "../../agents/terminal";
 import { seedModuleLinks } from "../../module-links";
 import { useStudioStore } from "../../projects/store";
 import { startInstantChangeFlow } from "../../studio/modals/PlanFeature";
+import { ApiError } from "../../../shared/api/errors";
 import { ConversationComposer } from "./ConversationComposer";
-import { useConversationComposerStore } from "./conversationComposerStore";
+import { IDLE_CHAT_LAUNCH, useConversationComposerStore } from "./conversationComposerStore";
 import { CHAT_START_TIMEOUT_MS } from "./useComposerChatLaunch";
 
 const fake = vi.hoisted(() => ({
@@ -53,7 +54,8 @@ vi.mock("../../agents/terminal/chatConversationLaunch", async (importOriginal) =
 
 let terminalCreates: Array<Record<string, unknown>> = [];
 let savedDefaultHost: string | null = null;
-let settingRead: "answer" | "fail" = "answer";
+let settingRead: "answer" | "fail" | "hold" = "answer";
+let releaseSettingRead = () => {};
 
 function installRuntime() {
   const reads = terminalSessionReadExecutor({
@@ -66,6 +68,11 @@ function installRuntime() {
     const operation = documentOperationName(document);
     if (operation === "LoadInstantLaunchSetting") {
       if (settingRead === "fail") throw new Error("settings offline");
+      if (settingRead === "hold") {
+        await new Promise<void>((resolve) => {
+          releaseSettingRead = resolve;
+        });
+      }
       return {
         instant_launch_setting: {
           __typename: "KeybindingSetting",
@@ -141,7 +148,12 @@ describe("ConversationComposer host select", () => {
     seedModuleLinks([{ id: "link-1", moduleId: "module-1", path: "/repos/ticketry" }]);
     useStudioStore.setState({ selectedProjectId: "project-1" });
     useClientStore.setState({ selectedModuleId: "module-1", collapsedStateIds: new Set() });
-    useConversationComposerStore.setState({ open: true, draft: "", presetHost: null });
+    useConversationComposerStore.setState({
+      open: true,
+      draft: "",
+      presetHost: null,
+      chatLaunch: IDLE_CHAT_LAUNCH,
+    });
   });
 
   afterEach(() => {
@@ -254,8 +266,10 @@ describe("ConversationComposer host select", () => {
     fireEvent.keyDown(startAgain, { key: "Enter", metaKey: true });
     fireEvent.click(startAgain);
     expect(fake.launches).toHaveLength(1);
-    expect(screen.getByRole("textbox", { name: "First message for the new conversation" }))
-      .toHaveValue("Explain the resize flicker");
+    // Still the text being sent: read-only until the request settles.
+    const draft = screen.getByRole("textbox", { name: "First message for the new conversation" });
+    expect(draft).toHaveValue("Explain the resize flicker");
+    expect(draft).toHaveAttribute("readonly");
     await act(async () => fake.answer?.({ kind: "launched", agentRunId: "chat-run-late" }));
     expect(useConversationComposerStore.getState().open).toBe(false);
   });
@@ -285,11 +299,133 @@ describe("ConversationComposer host select", () => {
     fireEvent.click(await screen.findByRole("radio", { name: "Chat" }));
     typePrompt();
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
-    await act(async () => fake.answer?.(new Error("T3 rejected the launchThread command")));
+    await act(async () => fake.answer?.({
+      kind: "refused",
+      refusal: { message: "T3 rejected the launchThread command", offerTerminal: true },
+    }));
     expect(await screen.findByRole("alert")).toHaveTextContent("T3 rejected the launchThread command");
     expect(screen.getByRole("button", { name: "Start in a terminal instead" })).toBeVisible();
     typePrompt("Explain the resize flicker, briefly");
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it.each([
+    ["unconfirmed by the launch", { kind: "unconfirmed", message: "The chat run could not be read." } as const],
+    ["thrown past the launch", new ApiError(500, "IPC channel closed", { detail: "IPC channel closed" })],
+  ])("a failure that may come after the chat was made offers no terminal (%s)", async (_case, answer) => {
+    setHost(CHAT_HOST_READY);
+    renderComposer();
+    fireEvent.click(await screen.findByRole("radio", { name: "Chat" }));
+    typePrompt();
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    await act(async () => fake.answer?.(answer));
+    const notice = await screen.findByRole("status");
+    expect(notice).toHaveTextContent("The chat may still have started: check Conversations before starting it again.");
+    await waitFor(() => expect(notice).toHaveFocus());
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Start in a terminal instead" })).toBeNull();
+    expect(screen.getByRole("textbox", { name: "First message for the new conversation" }))
+      .toHaveValue("Explain the resize flicker");
+    expect(terminalCreates).toHaveLength(0);
+  });
+
+  it("closing mid-start: a reopened composer is still Starting…, holds Start and shows the chosen host", async () => {
+    setHost(CHAT_HOST_READY);
+    const first = renderComposer();
+    fireEvent.click(await screen.findByRole("radio", { name: "Chat" }));
+    typePrompt();
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    fireEvent.keyDown(
+      screen.getByRole("textbox", { name: "First message for the new conversation" }),
+      { key: "Escape" },
+    );
+    first.unmount();
+    expect(useConversationComposerStore.getState().open).toBe(false);
+
+    act(() => useConversationComposerStore.getState().openComposer());
+    renderComposer();
+    const starting = await screen.findByRole("button", { name: "Starting…" });
+    expect(starting).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("radio", { name: "Chat" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("textbox", { name: "First message for the new conversation" }))
+      .toHaveAttribute("readonly");
+    fireEvent.keyDown(starting, { key: "Enter", metaKey: true });
+    fireEvent.click(starting);
+    expect(fake.launches).toHaveLength(1);
+
+    // The late success closes the composer that is open now and drops the sent prompt.
+    await act(async () => fake.answer?.({ kind: "launched", agentRunId: "chat-run-late" }));
+    expect(useConversationComposerStore.getState().open).toBe(false);
+    expect(useConversationComposerStore.getState().draft).toBe("");
+  });
+
+  it("a success that lands after the composer closed forgets the sent prompt", async () => {
+    setHost(CHAT_HOST_READY);
+    const view = renderComposer();
+    fireEvent.click(await screen.findByRole("radio", { name: "Chat" }));
+    typePrompt();
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    act(() => useConversationComposerStore.getState().closeComposer());
+    view.unmount();
+    expect(useConversationComposerStore.getState().draft).toBe("Explain the resize flicker");
+    await act(async () => fake.answer?.({ kind: "launched", agentRunId: "chat-run-1" }));
+    expect(useConversationComposerStore.getState().draft).toBe("");
+    expect(useConversationComposerStore.getState().chatLaunch).toEqual(IDLE_CHAT_LAUNCH);
+
+    act(() => useConversationComposerStore.getState().openComposer());
+    renderComposer();
+    expect(await screen.findByRole("button", { name: "Start" })).toBeDisabled();
+    expect(screen.getByRole("textbox", { name: "First message for the new conversation" })).toHaveValue("");
+  });
+
+  it("Default waits for the saved setting: Start is held until it is read, then uses it", async () => {
+    savedDefaultHost = "t3_thread";
+    settingRead = "hold";
+    setHost(CHAT_HOST_READY);
+    renderComposer();
+    typePrompt();
+    const start = screen.getByRole("button", { name: "Start" });
+    expect(start).toHaveAttribute("aria-disabled", "true");
+    expect(start).toHaveAttribute("title", "Reading the default host…");
+    fireEvent.keyDown(start, { key: "Enter", metaKey: true });
+    fireEvent.click(start);
+    await act(async () => {});
+    expect(terminalCreates).toHaveLength(0);
+    expect(fake.launches).toHaveLength(0);
+
+    await act(async () => releaseSettingRead());
+    await screen.findByRole("radio", { name: "Default (Chat)" });
+    expect(screen.getByRole("button", { name: "Start" })).not.toHaveAttribute("aria-disabled");
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    expect(fake.launches).toHaveLength(1);
+    expect(terminalCreates).toHaveLength(0);
+  });
+
+  it("a choice made while the setting loads needs no default: Terminal starts at once", async () => {
+    settingRead = "hold";
+    renderComposer();
+    fireEvent.click(screen.getByRole("radio", { name: "Terminal" }));
+    typePrompt();
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    await waitFor(() => expect(terminalCreates).toHaveLength(1));
+    await act(async () => releaseSettingRead());
+  });
+
+  it("the agent select keeps focus while a chat starts from it: aria-disabled, changes ignored", async () => {
+    setHost(CHAT_HOST_READY);
+    renderComposer();
+    fireEvent.click(await screen.findByRole("radio", { name: "Chat" }));
+    typePrompt();
+    const agent = screen.getByRole("combobox", { name: "Agent for the new conversation" });
+    agent.focus();
+    fireEvent.keyDown(agent, { key: "Enter", metaKey: true });
+    expect(fake.launches).toHaveLength(1);
+    // Native disabled would drop the focused select's keyboard to the page.
+    expect(agent).not.toBeDisabled();
+    expect(agent).toHaveAttribute("aria-disabled", "true");
+    expect(agent).toHaveFocus();
+    fireEvent.change(agent, { target: { value: "codex" } });
+    expect(agent).toHaveValue("");
   });
 
   it("Launched: the composer closes and forgets the draft", async () => {

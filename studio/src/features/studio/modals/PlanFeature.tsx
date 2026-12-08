@@ -20,6 +20,7 @@ import {
   type TerminalProvider,
 } from "../../agents/terminal";
 import { chatAvailable } from "../../agent-chat";
+import { chatMayHaveStartedMessage } from "../../conversations/composer/composerLaunchNotices";
 import { openConversationComposer } from "../../conversations/composer/conversationComposerStore";
 import { readDefaultHost } from "../../settings";
 import { useStudioStore } from "../../projects";
@@ -101,6 +102,20 @@ export function notifyConversationLaunchFailure(message: string): void {
     severity: "error",
     title: "Conversation did not start",
     message,
+    acknowledgementLabel: "Close",
+  });
+}
+
+/**
+ * A chat start that failed where the chat may already exist, after the
+ * composer closed. It must not say "did not start": it may have.
+ */
+export function notifyConversationLaunchUnconfirmed(reason: string): void {
+  useModalStore.getState().notifyUser({
+    id: `conversation-launch-unconfirmed:${crypto.randomUUID()}`,
+    severity: "warning",
+    title: "Conversation may have started",
+    message: chatMayHaveStartedMessage(reason),
     acknowledgementLabel: "Close",
   });
 }

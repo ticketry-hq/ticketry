@@ -19,6 +19,7 @@ import {
   EndChatControl,
   endedChatState,
   OutsideActivityMark,
+  useEndChatFailed,
 } from "../../../../../features/agent-chat";
 
 // The backend's name for a conversation whose title has not been generated.
@@ -60,6 +61,8 @@ export function InstantRunPlanningRow({
     (holding) => holding.runs[row.runId]?.agent ?? null,
   );
   const live = !row.ended && isLiveAgentRunState(runState);
+  // A refused End stays on its row after the selection moves on.
+  const endFailed = useEndChatFailed(row.runId);
   const untitled = row.name === FALLBACK_TITLE;
   const started = startedAtLabel(row.startedAt);
   return (
@@ -103,7 +106,7 @@ export function InstantRunPlanningRow({
       trailing={
         <>
           <ClaudeStartupAttentionAction runId={row.runId} />
-          {row.hosted && !row.ended && isSelected ? (
+          {row.hosted && !row.ended && (isSelected || endFailed) ? (
             <EndChatControl runId={row.runId} title={row.name} />
           ) : null}
           {row.outsideActivityAt ? <OutsideActivityMark /> : null}

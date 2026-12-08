@@ -222,9 +222,17 @@ featureSuite("agent-chat", { isolation: "case" }, () => {
     await expect(liveRow).toBeFocused();
     expect(hosted.ends).toEqual([]);
 
-    // A refused end stays on the row with Retry; Retry ends it.
+    // A refused end stays on the row with Retry, which takes the keyboard.
+    // Moving the selection away does not make the refusal disappear.
     await liveRow.getByRole("button", { name: "End chat: Live hosted chat" }).click();
     await liveRow.getByRole("button", { name: "End chat", exact: true }).click();
+    await expect(liveRow.getByRole("alert")).toContainText("Not ended");
+    await expect(liveRow.getByRole("button", { name: "Retry ending Live hosted chat" })).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(liveRow).not.toHaveAttribute("aria-selected", "true");
+    await expect(liveRow.getByRole("alert")).toContainText("Not ended");
+    await page.keyboard.press("ArrowUp");
+    await expect(liveRow).toHaveAttribute("aria-selected", "true");
     await expect(liveRow.getByRole("alert")).toContainText("Not ended");
     await liveRow.getByRole("button", { name: "Retry ending Live hosted chat" }).click();
     await expect.poll(() => hosted.ends).toEqual([LIVE_CHAT, LIVE_CHAT]);

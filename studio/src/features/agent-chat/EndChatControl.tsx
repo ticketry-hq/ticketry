@@ -1,13 +1,21 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+} from "react";
 import { apiErrorMessage } from "../../shared/api/errors";
 import { endAgentRun } from "../agents/actions/agentRunActions";
 import { CHAT_RUN_HOST } from "../agents/status";
+import { useEndChatFailures } from "./endChatFailures";
 
+/** A refused end is not a phase: it is kept per run in `useEndChatFailures`. */
 type EndPhase =
   | { readonly kind: "idle" }
   | { readonly kind: "confirming" }
-  | { readonly kind: "ending" }
-  | { readonly kind: "failed"; readonly message: string };
+  | { readonly kind: "ending" };
 
 const IDLE: EndPhase = { kind: "idle" };
 
@@ -25,14 +33,29 @@ function contained(handler: () => void) {
 }
 
 /**
+ * Keeps focus where it is on a mouse press. WebKit (the macOS desktop app)
+ * does not focus a pressed button: focus would go to the row or nowhere, the
+ * confirm would read that as leaving and close before the click landed.
+ */
+function holdFocus(event: MouseEvent): void {
+  event.preventDefault();
+}
+
+/**
  * End on a live chat's Conversations row. Ending stops the chat's turn and
  * cannot be undone, so it asks first: "End" turns into "End chat" / "Keep".
- * While the end is sent the row says "Ending…"; a failure stays on the row
- * with Retry. Once ended, the row shows its end and this control goes away.
+ * While the end is sent the row says "Ending…" and keeps the keyboard; a
+ * refused end stays with the run, "Not ended" with Retry focused, until it
+ * is retried. Once ended, the row shows its end and this control goes away.
  */
 export function EndChatControl({ runId, title }: { runId: string; title: string }) {
   const [phase, setPhase] = useState<EndPhase>(IDLE);
+  const failure = useEndChatFailures((state) => state.failures[runId] ?? null);
   const confirmRef = useRef<HTMLButtonElement>(null);
+  const endingRef = useRef<HTMLButtonElement>(null);
+  const retryRef = useRef<HTMLButtonElement>(null);
+  // Set when this control's own end was refused: Retry takes the keyboard once.
+  const focusRetry = useRef(false);
   // The row the control sits in: the keyboard goes back there afterwards.
   const rowRef = useRef<HTMLElement | null>(null);
   const mounted = useRef(true);
@@ -49,15 +72,30 @@ export function EndChatControl({ runId, title }: { runId: string; title: string 
     if (phase.kind === "confirming") confirmRef.current?.focus({ preventScroll: true });
   }, [phase.kind]);
 
+  // Before paint, so the keyboard never falls to the page between the
+  // pressed button and the one that replaces it.
+  useLayoutEffect(() => {
+    if (phase.kind === "ending") {
+      endingRef.current?.focus({ preventScroll: true });
+    } else if (phase.kind === "idle" && failure !== null && focusRetry.current) {
+      focusRetry.current = false;
+      retryRef.current?.focus({ preventScroll: true });
+    }
+  }, [phase.kind, failure]);
+
   async function end(): Promise<void> {
     setPhase({ kind: "ending" });
+    const failures = useEndChatFailures.getState();
     try {
       await endAgentRun(runId, CHAT_RUN_HOST);
+      failures.clearFailure(runId);
       returnToRow();
       if (mounted.current) setPhase(IDLE);
     } catch (error) {
       console.warn("[agent-chat] chat was not ended", error);
-      if (mounted.current) setPhase({ kind: "failed", message: apiErrorMessage(error) });
+      focusRetry.current = mounted.current;
+      failures.recordFailure(runId, apiErrorMessage(error));
+      if (mounted.current) setPhase(IDLE);
     }
   }
 
@@ -95,6 +133,7 @@ export function EndChatControl({ runId, title }: { runId: string; title: string 
         role="group"
         aria-label={`End ${title}?`}
         onKeyDown={onKeyDown}
+        onMouseDown={holdFocus}
         onBlur={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setPhase(IDLE);
         }}
@@ -118,34 +157,51 @@ export function EndChatControl({ runId, title }: { runId: string; title: string 
     );
   }
   if (phase.kind === "ending") {
+    // A button, aria-disabled: it holds the keyboard the pressed button had.
     return (
-      <span role="status" className="ml-2 flex shrink-0 items-center gap-1 text-xs text-text-muted">
-        <span
-          aria-hidden="true"
-          className="size-2.5 border-2 border-text-muted border-t-transparent motion-safe:animate-spin"
-        />
-        Ending…
+      <span role="status" className="ml-2 flex shrink-0 items-center text-xs text-text-muted">
+        <button
+          ref={endingRef}
+          type="button"
+          data-conversation-end
+          aria-disabled="true"
+          aria-busy="true"
+          onClick={(event) => event.stopPropagation()}
+          onKeyDown={onKeyDown}
+          className="flex shrink-0 cursor-not-allowed items-center gap-1 px-1.5 text-xs text-text-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-focus-accent"
+        >
+          <span
+            aria-hidden="true"
+            className="size-2.5 border-2 border-text-muted border-t-transparent motion-safe:animate-spin"
+          />
+          Ending…
+        </button>
       </span>
     );
   }
-  if (phase.kind === "failed") {
+  if (failure !== null) {
     return (
       <span
         role="alert"
-        title={phase.message}
+        title={failure}
         onKeyDown={onKeyDown}
         className="ml-2 flex shrink-0 items-center gap-1 text-xs text-lifecycle-danger"
       >
         <span>
           <span aria-hidden="true">! </span>
           Not ended
-          <span className="sr-only">: {phase.message}</span>
+          <span className="sr-only">: {failure}</span>
         </span>
         <button
+          ref={retryRef}
           type="button"
           data-conversation-end
           aria-label={`Retry ending ${title}`}
-          onClick={contained(() => void end())}
+          onClick={(event) => {
+            event.stopPropagation();
+            rowRef.current = event.currentTarget.closest<HTMLElement>('[role="treeitem"]');
+            void end();
+          }}
           className={QUIET_BUTTON}
         >
           Retry

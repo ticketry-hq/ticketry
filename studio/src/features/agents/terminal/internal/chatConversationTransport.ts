@@ -3,6 +3,7 @@ import type { WorkTrackerGraphQlExecute } from "../../../../runtime/contract";
 import { graphQlMutationError } from "../../../../shared/api/graphqlError";
 import { ApiError } from "../../../../shared/api/errors";
 import { refreshTerminalHoldings } from "../refresh";
+import { writeEndedRunToTickets } from "../endedRunTickets";
 import { CreateAgentRunDocument } from "../generated/agentRunCreate.documents";
 import { AcknowledgeChatOutsideActivityDocument } from "../generated/acknowledgeOutsideActivity.documents";
 import { EndChatConversationDocument } from "../generated/endChatConversation.documents";
@@ -25,10 +26,28 @@ export interface CreatedChatConversation {
   readonly host: string;
 }
 
+/** The server's error code for a refused chat write, if it gave one. */
+export function chatErrorCode(error: unknown): string | null {
+  if (!(error instanceof ApiError)) return null;
+  const code = (error.body as { code?: unknown } | undefined)?.code;
+  return typeof code === "string" ? code : null;
+}
+
 /** The server refused because the chat host is not running. */
 export function isChatHostUnavailable(error: unknown): boolean {
-  return error instanceof ApiError &&
-    (error.body as { code?: unknown } | undefined)?.code === "chat_host_unavailable";
+  return chatErrorCode(error) === "chat_host_unavailable";
+}
+
+/**
+ * Refreshes the lists after a committed write. The write already happened,
+ * so a failed refresh is logged and never reported as a failed write.
+ */
+async function refreshAfterWrite(): Promise<void> {
+  try {
+    await refreshTerminalHoldings();
+  } catch (error) {
+    console.warn("[agent-chat] lists not refreshed after a chat write", error);
+  }
 }
 
 async function writeRun<T>(
@@ -59,14 +78,21 @@ export async function createChatConversation(
       },
     })).agent_run_create
   );
-  await refreshTerminalHoldings();
+  await refreshAfterWrite();
   return { agentRunId: run.id, agent: run.agent ?? null, host: run.host };
 }
 
-/** Ends a chat run: the chat host stops its turn and the row shows it ended. */
+/**
+ * Ends a chat run: the chat host stops its turn and the row shows it ended.
+ * Throws only when the end itself fails; the returned run marks the row
+ * ended at once, whatever the refresh after it does.
+ */
 export async function endChatConversation(runId: string): Promise<void> {
-  await writeRun((execute) => execute(EndChatConversationDocument, { id: runId }));
-  await refreshTerminalHoldings();
+  const ended = await writeRun(async (execute) =>
+    (await execute(EndChatConversationDocument, { id: runId })).update_agent_run
+  );
+  writeEndedRunToTickets(ended);
+  await refreshAfterWrite();
 }
 
 /** Clears the "active outside Ticketry" mark once the chat has been opened. */

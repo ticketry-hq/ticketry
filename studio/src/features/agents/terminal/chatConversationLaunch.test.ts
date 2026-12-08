@@ -41,13 +41,39 @@ describe("launchChatConversation", () => {
     expect(transport.create).not.toHaveBeenCalled();
   });
 
-  it("reads the server's chat_host_unavailable as the same refusal and rethrows other errors", async () => {
+  it("reads the server's chat_host_unavailable as the same refusal", async () => {
     transport.create.mockRejectedValueOnce(
       new ApiError(503, "chat host unavailable", { code: "chat_host_unavailable" }),
     );
-    expect(await launchChatConversation(input, true)).toMatchObject({ kind: "refused" });
-    transport.create.mockRejectedValueOnce(new Error("T3 rejected launchThread"));
-    await expect(launchChatConversation(input, true)).rejects.toThrow("T3 rejected launchThread");
+    expect(await launchChatConversation(input, true)).toEqual({
+      kind: "refused",
+      refusal: { message: "Chat host is not running", offerTerminal: true },
+    });
+  });
+
+  it.each([
+    ["chat_launch_rejected", "T3 rejected launchThread"],
+    ["invalid_input", "A chat needs a first message."],
+    ["chat_provider_unsupported", "Chat cannot run gemini."],
+  ])("offers a terminal only for a failure known to come before any write (%s)", async (code, detail) => {
+    transport.create.mockRejectedValueOnce(new ApiError(422, detail, { code, detail }));
+    expect(await launchChatConversation(input, true)).toEqual({
+      kind: "refused",
+      refusal: { message: detail, offerTerminal: true },
+    });
+  });
+
+  it.each([
+    ["chat_launch_failed", new ApiError(422, "The chat run could not be read.", {
+      code: "chat_launch_failed",
+      detail: "The chat run could not be read.",
+    })],
+    ["an unknown transport error", new Error("IPC channel closed")],
+  ])("a failure that may come after the run was written is unconfirmed (%s)", async (_case, error) => {
+    transport.create.mockRejectedValueOnce(error);
+    const result = await launchChatConversation(input, true);
+    expect(result).toMatchObject({ kind: "unconfirmed" });
+    expect(result).not.toHaveProperty("refusal");
   });
 });
 

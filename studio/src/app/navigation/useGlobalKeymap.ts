@@ -69,6 +69,18 @@ function isWorkspaceTabNavigation(event: KeyboardEvent): boolean {
     event.target.closest('[data-workspace-tablist] [role="tab"]') !== null;
 }
 
+const RADIO_GROUP_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"]);
+
+/**
+ * Arrows, Home and End inside a radiogroup move its choice (the composer's
+ * host, for one), like a native radio set; the tree must not claim them.
+ */
+function isRadioGroupNavigation(event: KeyboardEvent): boolean {
+  return !hasModifier(event) && RADIO_GROUP_KEYS.has(event.key) &&
+    event.target instanceof HTMLElement &&
+    event.target.closest('[role="radiogroup"]') !== null;
+}
+
 function isButtonActivation(event: KeyboardEvent): boolean {
   return !hasModifier(event) && (event.key === "Enter" || event.key === " ") &&
     event.target instanceof HTMLElement && event.target.closest("button") !== null;
@@ -122,6 +134,7 @@ export function useGlobalKeymap(taskRows: TreeRow[] = EMPTY_TASK_ROWS): void {
       if (isLaunchMenuTarget(event.target)) return;
       if (isChangesEntryActivation(event)) return;
       if (isWorkspaceTabNavigation(event)) return;
+      if (isRadioGroupNavigation(event)) return;
       if (isButtonActivation(event)) return;
 
       // Cmd+W must reach the selected run while its terminal owns typing.
@@ -180,6 +193,7 @@ export function useGlobalKeymap(taskRows: TreeRow[] = EMPTY_TASK_ROWS): void {
       }
       if (isConversationRenameActivation(event)) return;
       if (isWorkspaceTabNavigation(event)) return;
+      if (isRadioGroupNavigation(event)) return;
       if (isButtonActivation(event)) return;
       if (event.target instanceof HTMLElement && event.target.closest("[data-story-sprint-picker]")) return;
       if (isChangesNavigationTarget(event)) return;

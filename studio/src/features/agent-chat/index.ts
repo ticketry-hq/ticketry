@@ -21,4 +21,5 @@ export {
 } from "./chatHostStatus";
 export { closeChatTab } from "./closeChatTab";
 export { EndChatControl } from "./EndChatControl";
+export { useEndChatFailed } from "./endChatFailures";
 export { endedChatState, OutsideActivityMark, OUTSIDE_ACTIVITY_LABEL } from "./chatRunBadge";

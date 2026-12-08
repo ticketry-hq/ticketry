@@ -98,7 +98,9 @@ export function createWebStackPool({ repoDir, temporaryRoot = tmpdir(), environm
       await writeFile(path.join(dataDir, 'approved-executables.json'), JSON.stringify({ tools: [{ tool: 'codex', path: codex }, { tool: 'tmux', path: tmux }] }));
       env = { ...environment, ...Object.fromEntries(productIdentity.dataDirectoryPathEnvironmentVariables.map(name => [name, dataDir])), MUXED_FORCE_SQLITE: 'true',
         MUXED_DATA_DIR: dataDir, MUXED_TMUX_SOCKET: tmuxSocket, MUXED_FRONTEND_PORT: String(frontendPort),
-        TICKETRY_GRAPHQL_ADAPTER_PORT: String(adapterPort), MUXED_DEVELOPMENT_LOG_PATH: path.join(temporaryDir, 'development.log'), CODEX_HOME: path.join(temporaryDir, 'codex-settings') };
+        TICKETRY_GRAPHQL_ADAPTER_PORT: String(adapterPort), MUXED_DEVELOPMENT_LOG_PATH: path.join(temporaryDir, 'development.log'), CODEX_HOME: path.join(temporaryDir, 'codex-settings'),
+        // The chat host stays Off in disposable stacks, whatever the shell opted into.
+        TICKETRY_ADAPTER_CHAT_HOST: '0' };
       const defaults = loadWebDevDefaults({ configPath: path.join(repoDir, '.ticketry-dev/web-defaults.json'), environment: env });
       const isolationSettings = ['TICKETRY_EDITION', 'MUXED_DATA_DIR', 'MUXED_TMUX_SOCKET', 'MUXED_FRONTEND_PORT', 'TICKETRY_GRAPHQL_ADAPTER_PORT'];
       if (defaults.reuseGraphqlAdapter || isolationSettings.some(name => defaults.environment[name] !== env[name])) {

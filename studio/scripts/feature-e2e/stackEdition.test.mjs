@@ -64,6 +64,8 @@ test("debug servers use the subtree harness stack default and preserve explicit 
   const profile = { dataDirectory: "/tmp/profile", providerDirectory: "/tmp/profile/provider", frontendPort: 1, edition: "core" };
   assert.equal(stackServerEnvironment({ ...profile, environment: {} }).RUST_MIN_STACK, "16777216");
   assert.equal(stackServerEnvironment({ ...profile, environment: { RUST_MIN_STACK: "33554432" } }).RUST_MIN_STACK, "33554432");
+  // A shell's chat-host opt-in never reaches a disposable browser stack.
+  assert.equal(stackServerEnvironment({ ...profile, environment: { TICKETRY_ADAPTER_CHAT_HOST: "1" } }).TICKETRY_ADAPTER_CHAT_HOST, "0");
 });
 
 test("concurrent editions own separate optimizer caches inside the checkout even with linked dependencies", async () => {

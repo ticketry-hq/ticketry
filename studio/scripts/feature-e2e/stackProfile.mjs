@@ -48,5 +48,9 @@ export function stackServerEnvironment({ dataDirectory, providerDirectory, front
     // Vite's `--open` would otherwise start another copy of the app in the
     // developer's own browser for every e2e server.
     BROWSER: "none",
+    // A browser suite's chat host is always Off: a developer shell's opt-in
+    // must not start a real T3 sidecar under a disposable stack. The adapter
+    // starts one only for exactly "1".
+    TICKETRY_ADAPTER_CHAT_HOST: "0",
   };
 }

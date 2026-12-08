@@ -36,8 +36,8 @@ name were exercised.
 | Slice | State | Commits |
 | --- | --- | --- |
 | S1 | done: cleanup never confirms a run it cannot identify; watch, recovery and cleanup read only this environment's runs; a chat of the other server shows its own tab state | e00ff6bd |
-| S2 | done: `server-mode.json` and `attached-server.json` written 0600 through one private-file writer; the bearer never formats | (this commit) |
-| S3 | not started | |
+| S2 | done: `server-mode.json` and `attached-server.json` written 0600 through one private-file writer; the bearer never formats | 556f31a9 |
+| S3 | done: pairing links (three forms) parsed to a local port; connect reads the descriptor, refuses another protocol, asks the guard before the code is spent, exchanges, checks scopes; chat-view tokens and session reads over HTTP. Rule 17: only the pre-existing `host_config.rs:25` comment | (this commit) |
 | S4 | not started | |
 | S5 | not started | |
 | S6 | not started | |
@@ -60,6 +60,13 @@ name were exercised.
   thread id in one update, and preflight's `chat-run-identity-incomplete`
   invariant forbids a `t3_thread` run with no environment, so a NULL row
   cannot be one of this server's runs. The LLD was revised to match.
+- S3: the exchange body is form-encoded by hand (`reqwest` is built without
+  its `form` feature; no dependency was added). A descriptor answering 503 (T3
+  still starting) is "not answering", not "not T3". Connect refusals also
+  include `ExchangeFailed` (a non-401 exchange failure), shown with the "did
+  not answer as T3 Code" text. Nothing new is exported from `lib.rs` until the
+  desktop uses it (S5/S6), to keep each slice's rebuild small on a nearly
+  full disk.
 - S1: `RunThread` became the public three-way answer (`Thread`, `NoThread`,
   `OtherEnvironment`); the crate-private struct of that name in
   `child_threads.rs` was renamed `RunServerThread`. `ChatEndpoint::thread_for_run`

@@ -40,7 +40,9 @@
 mod archive_download;
 mod archive_import;
 mod archive_unpack;
+mod attached_auth_http;
 mod attached_server_record;
+mod attached_sign_in;
 mod auth_session;
 mod chat_endpoint;
 mod chat_host_executable;
@@ -71,6 +73,7 @@ mod model_selection;
 mod orchestration_commands;
 mod outside_activity;
 mod pairing;
+mod pairing_link;
 mod phone_access;
 mod phone_address_check;
 mod phone_app_pin;
@@ -112,6 +115,8 @@ mod tree_digest;
 mod watcher;
 mod ws_ticket;
 
+#[cfg(test)]
+mod test_auth_fake;
 #[cfg(test)]
 mod test_chat_fake;
 #[cfg(test)]

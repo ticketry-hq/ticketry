@@ -174,6 +174,8 @@ pub(crate) struct FakeServerState {
     pub(crate) client_frames: Mutex<Vec<Value>>,
     /// A chat-capable T3 (threads, projects, launches); S3 launch tests set it.
     pub(crate) chat: Mutex<Option<Arc<crate::test_chat_fake::ChatFake>>>,
+    /// The sign-in routes (Phase 6 attached server).
+    pub(crate) auth: crate::test_auth_fake::AuthFake,
 }
 
 fn chat_of(state: &FakeServerState) -> Option<Arc<crate::test_chat_fake::ChatFake>> {
@@ -198,6 +200,7 @@ impl FakeServer {
             .route("/api/projects", get(projects))
             .route("/api/projects/mutate", post(project_mutate))
             .route("/ws", get(socket))
+            .merge(crate::test_auth_fake::routes())
             .with_state(state.clone());
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = listener.local_addr().unwrap().port();
@@ -245,10 +248,11 @@ async fn environment(State(state): State<Arc<FakeServerState>>) -> Response {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     }
     let version = state.version.lock().unwrap().clone();
-    Json(
-        json!({"environmentId": "env-fake", "label": "fake", "serverVersion": version,
-                "orchestrationProtocolVersion": 2, "databaseMigration": 130}),
-    )
+    let environment = state.auth.environment_id.lock().unwrap().clone();
+    let protocol = state.auth.protocol.lock().unwrap().unwrap_or(2);
+    Json(json!({"environmentId": environment.as_deref().unwrap_or("env-fake"), "label": "fake",
+                "serverVersion": version, "orchestrationProtocolVersion": protocol,
+                "databaseMigration": 130}))
     .into_response()
 }
 

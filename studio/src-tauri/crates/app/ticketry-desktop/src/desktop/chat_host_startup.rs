@@ -129,6 +129,10 @@ pub(crate) fn start_chat_host_with_launches(
         &inputs.chat_host_slot,
         inputs.database.clone(),
         inputs.ticket_authority.clone(),
+        application
+            .state::<DesktopServiceState>()
+            .chat_switch_pending
+            .clone(),
     ) {
         *application
             .state::<DesktopServiceState>()

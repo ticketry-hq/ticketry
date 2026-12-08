@@ -46,7 +46,11 @@ type DesktopCommand =
   | "agent_chat_host_install"
   | "agent_chat_host_install_cancel"
   | "agent_chat_host_install_from_file"
-  | "agent_chat_host_reinstall";
+  | "agent_chat_host_reinstall"
+  | "agent_chat_server_read"
+  | "agent_chat_server_connect"
+  | "agent_chat_server_set_mode"
+  | "agent_chat_server_disconnect";
 
 export type DesktopInvoke = <T>(
   command: DesktopCommand,

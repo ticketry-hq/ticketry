@@ -187,11 +187,11 @@ async fn record_server(database: &sea_orm::DatabaseConnection, seq: i64, run: &s
         .unwrap();
 }
 
-/// overhaul-942: two installs on one T3 server. Each reconcile tombstones and
+/// [overhaul-942] Two installs on one T3 server. Each reconcile tombstones and
 /// removes only its own tag's names, and allocates past only its own; the
 /// other install's live entry keeps its exact value.
 #[tokio::test]
-async fn two_install_tags_on_one_server_leave_each_other_alone() {
+async fn overhaul_942_two_install_tags_on_one_server_leave_each_other_alone() {
     let fixture = ChatFixture::start().await;
     let first = &fixture.database;
     let (_store, second) = test_store::open().await;

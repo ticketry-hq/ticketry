@@ -24,7 +24,8 @@ function markedFiles(): string[] {
 
 // Keep the integrated allocation contiguous: missing or unexpected cases fail.
 // Chat ticket runs (Phase 3) hold 926 to 930, the chat host install (Phase 5)
-// 931 to 935 and phone pairing (Phase 4) 936 to 938.
+// 931 to 935, phone pairing (Phase 4) 936 to 938 and the attached T3
+// server (Phase 6) 939 to 946, each added as its slice lands.
 const acceptanceIds = [
   ...Array.from({ length: 930 }, (_, index) =>
 
@@ -38,6 +39,8 @@ const acceptanceIds = [
   "936",
   "937",
   "938",
+  "942",
+  "943",
 ];
 
 describe("overhaul acceptance gate", () => {

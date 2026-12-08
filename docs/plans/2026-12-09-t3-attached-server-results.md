@@ -38,9 +38,9 @@ name were exercised.
 | S1 | done: cleanup never confirms a run it cannot identify; watch, recovery and cleanup read only this environment's runs; a chat of the other server shows its own tab state | e00ff6bd |
 | S2 | done: `server-mode.json` and `attached-server.json` written 0600 through one private-file writer; the bearer never formats | 556f31a9 |
 | S3 | done: pairing links (three forms) parsed to a local port; connect reads the descriptor, refuses another protocol, asks the guard before the code is spent, exchanges, checks scopes; chat-view tokens and session reads over HTTP. Rule 17: only the pre-existing `host_config.rs:25` comment | 14aa5e18 |
-| S4 | done: run-server names come from one scheme (`ticketry-r<n>` built-in, `tk<tag>r<n>` attached) taken from the `HostAccess` variant; overhaul-942 (two tags on one server leave each other alone) and the D13 length test pass. Rule 17: only the pre-existing comment | (this commit) |
-| S5 | done: an attached launch reads the saved mode once, starts no installer or supervisor and polls the user's server (`AttachedHost`): Ready, Unreachable, `serverChanged` (D20, nothing signed in sent), `signInExpired`; launches, recovery, follow-ups and cleanup connect through it with the install's tagged names; overhaul-939 (tagged names, no `continueThreadsAfterServerUpdate`, across two starts) and D19 (no Rust source names a port in 3773–3783) pass. Rule 17: only the pre-existing comment | (this commit) |
-| S6 | not started | |
+| S4 | done: run-server names come from one scheme (`ticketry-r<n>` built-in, `tk<tag>r<n>` attached) taken from the `HostAccess` variant; overhaul-942 (two tags on one server leave each other alone) and the D13 length test pass. Rule 17: only the pre-existing comment | e0782924 |
+| S5 | done: an attached launch reads the saved mode once, starts no installer or supervisor and polls the user's server (`AttachedHost`): Ready, Unreachable, `serverChanged` (D20, nothing signed in sent), `signInExpired`; launches, recovery, follow-ups and cleanup connect through it with the install's tagged names; overhaul-939 (tagged names, no `continueThreadsAfterServerUpdate`, across two starts) and D19 (no Rust source names a port in 3773–3783) pass. Rule 17: only the pre-existing comment | ad6a470f, c4591d58 |
+| S6 | done: `agent_chat_server_read`, `_connect`, `_set_mode`, `_disconnect` (desktop and the unavailable stubs, registered in every list); D17 blocking work (`blocking_work`), the in-memory switch-pending flag that refuses ticket launches and new Conversations only (overhaul-943, chat-host, launch and desktop tests), Connect's guard before the code is spent, Disconnect that removes only this install's run servers then deletes the record and clears the chat views' store; no answer carries the sentinel sign-in. Acceptance markers [overhaul-942] (Rust, S4's test) and [overhaul-943] (desktop) join the gate. Page types only (`chatServerPayload.ts`, `ChatServerRuntime`); the invoke client is S7's | (this commit) |
 | S7 | not started | |
 | S8 | not started | |
 | S9 | not started | |
@@ -80,6 +80,27 @@ name were exercised.
   = 64). The D13 test was not run red on its own; the slice's red was
   overhaul-942 with the scheme ignored. Today's built-in `ticketry-r<n>` fits the same rule only up to
   n = 99; built-in naming is unchanged tonight, as the plan says.
+- S6: no revoke on Disconnect. The spike found the root sign-in cannot revoke
+  itself (`403 current_session_revoke_not_allowed`) and chat-view session ids
+  are never returned to Ticketry, so steps (2)'s revoke is skipped and the
+  page (S7) asks the person to remove Ticketry under Authorized clients.
+- S6: the chat-host parts (blocking work, the switch flag, the launch
+  refusals, Disconnect) were written with their tests rather than red first;
+  the desktop's overhaul-943 test was written before its wiring and first
+  failed on a setup mistake (an attached launch with no saved `attached`
+  mode), not on the code. Recorded as not run red.
+- S6: Disconnect clears the chat views' data store with Tauri's
+  `remove_data_store` after closing every view, only where the store is
+  supported (macOS 14+); a failure there is ignored, since the record is
+  already gone and no view is open.
+- S6: `set_mode` to the mode already saved skips the D17 check (nothing
+  changes on disk), but still sets the flag from saved versus launch mode.
+  A blocked `set_mode` writes nothing and leaves the flag as it was.
+- S6: Connect's guard counts the saved server's work: its pending cleanups
+  count only while this launch's host serves that environment and is Ready.
+  With no database (never in a real launch) every guard refuses.
+- S6: the TypeScript side is types only (`ChatServerRuntime` in `contract.ts`,
+  `chatServerPayload.ts`); the desktop invoke client and parsing are S7's.
 - S5: the launch mode is read in `AgentChatState::for_data_directory` (the
   chat views' state is built first, at `manage`) and copied into
   `DesktopServiceState` at `begin_chat_host`; the LLD placed the read in

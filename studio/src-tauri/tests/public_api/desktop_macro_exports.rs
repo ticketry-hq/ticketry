@@ -82,6 +82,17 @@ use ticketry_desktop::{
     __tauri_command_name_agent_chat_host_reinstall,
 };
 
+// Chat-server commands (Phase 6 S6): real with `agent-chat` on macOS, the
+// unavailable stub otherwise.
+use ticketry_desktop::{
+    __cmd__agent_chat_server_connect, __cmd__agent_chat_server_disconnect,
+    __cmd__agent_chat_server_read, __cmd__agent_chat_server_set_mode,
+    __tauri_command_name_agent_chat_server_connect,
+    __tauri_command_name_agent_chat_server_disconnect,
+    __tauri_command_name_agent_chat_server_read,
+    __tauri_command_name_agent_chat_server_set_mode,
+};
+
 #[cfg(feature = "desktop-acceptance")]
 use ticketry_desktop::{
     __cmd__native_terminal_retention_benchmark,

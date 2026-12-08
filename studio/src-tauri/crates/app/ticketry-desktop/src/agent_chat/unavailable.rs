@@ -202,6 +202,38 @@ pub(crate) async fn agent_chat_host_reinstall<R: Runtime>(
     refused_unsupported(&webview)
 }
 
+#[tauri::command]
+pub(crate) async fn agent_chat_server_read<R: Runtime>(
+    webview: Webview<R>,
+) -> Result<serde_json::Value, String> {
+    refused_unsupported(&webview)
+}
+
+#[tauri::command]
+pub(crate) async fn agent_chat_server_connect<R: Runtime>(
+    webview: Webview<R>,
+    link: String,
+) -> Result<serde_json::Value, String> {
+    let _ = link;
+    refused_unsupported(&webview)
+}
+
+#[tauri::command]
+pub(crate) async fn agent_chat_server_set_mode<R: Runtime>(
+    webview: Webview<R>,
+    mode: String,
+) -> Result<serde_json::Value, String> {
+    let _ = mode;
+    refused_unsupported(&webview)
+}
+
+#[tauri::command]
+pub(crate) async fn agent_chat_server_disconnect<R: Runtime>(
+    webview: Webview<R>,
+) -> Result<serde_json::Value, String> {
+    refused_unsupported(&webview)
+}
+
 #[cfg(test)]
 mod unavailable_install_tests {
     use serde_json::{json, Value};

@@ -41,7 +41,7 @@ impl AgentRunCreateMutations {
         let hosts = ctx
             .data::<RunHosts>()
             .map_err(|_| typed("chat_host_unavailable", "Chat host is not running"))?;
-        if !hosts.chat.is_ready() {
+        if hosts.chat.ready_for_new_chat().is_err() {
             return Err(typed("chat_host_unavailable", "Chat host is not running"));
         }
         let prompt = input.prompt.trim();

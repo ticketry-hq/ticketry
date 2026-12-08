@@ -5,6 +5,7 @@ import type { CreateGraphQlTransportProxy } from "./graphQlTransport";
 import type { LaunchkeyRuntime } from "./launchkey";
 import type { PhoneAccessRuntime } from "./phoneAccess";
 import type { ChatHostInstallAnswer, ChatHostInstallStatus } from "./chatHostInstallPayload";
+import type { ChatServerAnswer, ChatServerDisconnectAnswer, ChatServerMode } from "./chatServerPayload";
 import type { Edition } from "../shared/config/edition";
 
 export type StudioPlatform = "browser" | "desktop";
@@ -263,6 +264,20 @@ export interface ChatHostInstallRuntime {
   reinstall(): Promise<ChatHostInstallAnswer>;
 }
 
+/**
+ * Settings > Chat server (Phase 6): which T3 server chats use. Every answer
+ * is the state after acting or a refusal; none carries a sign-in, link or
+ * code. A mode takes effect at the next start.
+ */
+export interface ChatServerRuntime {
+  /** Polls the server now, then answers the state. */
+  read(): Promise<ChatServerAnswer>;
+  /** Signs in with a pasted T3 Code pairing link. */
+  connect(link: string): Promise<ChatServerAnswer>;
+  setMode(mode: ChatServerMode): Promise<ChatServerAnswer>;
+  disconnect(): Promise<ChatServerDisconnectAnswer>;
+}
+
 export interface AgentChatRuntime {
   /** The endpoint's public view, or null when this launch has none. */
   endpoint(): Promise<AgentChatEndpoint | null>;
@@ -288,6 +303,8 @@ export interface AgentChatRuntime {
    * install surface appears there.
    */
   readonly install?: ChatHostInstallRuntime;
+  /** The chat-server choice: present on desktop builds only. */
+  readonly server?: ChatServerRuntime;
 }
 
 /**

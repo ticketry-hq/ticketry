@@ -2,6 +2,7 @@
 //! runtime whose grants the listener accepts.
 
 use super::*;
+use ticketry_chat_host::SwitchPending;
 use ticketry_data_directory::DataDirectoryGuard;
 
 #[path = "../../../../../tests/common/mcp_database.rs"]
@@ -14,11 +15,11 @@ async fn the_slot_gets_one_host_and_reports_unready_until_the_sidecar_is() {
     let supervisor = ChatHostSupervisor::start(config);
     let database = sea_orm::Database::connect("sqlite::memory:").await.unwrap();
     let slot = ChatHostSlot::new();
-    let watcher = install_chat_launches(&supervisor, &slot, database.clone(), None).unwrap();
+    let watcher = install_chat_launches(&supervisor, &slot, database.clone(), None, SwitchPending::new()).unwrap();
     assert!(slot.host().is_some());
     assert!(!slot.is_ready());
     assert!(!slot.accepts_ticket_launches());
-    assert!(install_chat_launches(&supervisor, &slot, database, None).is_none());
+    assert!(install_chat_launches(&supervisor, &slot, database, None, SwitchPending::new()).is_none());
     watcher.shutdown().await;
     supervisor.shutdown().await;
 }

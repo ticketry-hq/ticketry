@@ -81,6 +81,10 @@ macro_rules! native_invoke_handler {
             agent_chat::agent_chat_host_install_cancel,
             agent_chat::agent_chat_host_install_from_file,
             agent_chat::agent_chat_host_reinstall,
+            agent_chat::agent_chat_server_read,
+            agent_chat::agent_chat_server_connect,
+            agent_chat::agent_chat_server_set_mode,
+            agent_chat::agent_chat_server_disconnect,
             $($acceptance_command),*
         ]
     };

@@ -202,6 +202,11 @@ impl ChatHostConfig {
         format!("http://127.0.0.1:{}", self.port)
     }
 
+    /// The environment id of this profile's own T3 home, once it has one.
+    pub fn home_environment_id(&self) -> Option<String> {
+        crate::runtime_record::read_environment_id(&self.t3_home())
+    }
+
     /// `T3CODE_HOME` for the sidecar and every CLI call.
     pub fn t3_home(&self) -> PathBuf {
         self.chat_host_dir.join("t3-home")

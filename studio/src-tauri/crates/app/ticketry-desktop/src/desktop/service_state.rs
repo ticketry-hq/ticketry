@@ -23,6 +23,10 @@ pub struct DesktopServiceState {
     /// This launch's chat server, fixed at startup (plan S5).
     #[cfg(all(target_os = "macos", feature = "agent-chat"))]
     pub(crate) chat_launch_mode: std::sync::OnceLock<crate::desktop::attached_chat_host::LaunchMode>,
+    /// Set while the saved chat-server mode differs from this launch's
+    /// (plan D17); the installed chat host refuses new chats meanwhile.
+    #[cfg(all(target_os = "macos", feature = "agent-chat"))]
+    pub(crate) chat_switch_pending: ticketry_chat_host::SwitchPending,
     /// The chat watcher (recovery included); agent-chat builds only.
     #[cfg(all(target_os = "macos", feature = "agent-chat"))]
     pub chat_watcher: Mutex<Option<ticketry_chat_host::ChatWatcherRuntime>>,
@@ -63,6 +67,8 @@ impl DesktopServiceState {
             attached_host: Mutex::new(None),
             #[cfg(all(target_os = "macos", feature = "agent-chat"))]
             chat_launch_mode: std::sync::OnceLock::new(),
+            #[cfg(all(target_os = "macos", feature = "agent-chat"))]
+            chat_switch_pending: ticketry_chat_host::SwitchPending::new(),
             #[cfg(all(target_os = "macos", feature = "agent-chat"))]
             chat_watcher: Mutex::new(None),
             #[cfg(all(target_os = "macos", feature = "agent-chat"))]

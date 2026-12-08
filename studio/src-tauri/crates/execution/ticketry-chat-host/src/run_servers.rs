@@ -212,7 +212,7 @@ pub(crate) async fn remove<C: ConnectionTrait>(
 }
 
 /// This scheme's names in a settings answer; every other entry is left alone.
-fn found_names(settings: &Value, scheme: &RunServerNames) -> Vec<(String, i64)> {
+pub(crate) fn found_names(settings: &Value, scheme: &RunServerNames) -> Vec<(String, i64)> {
     let servers = settings
         .get("mcpServers")
         .or_else(|| settings.pointer("/settings/mcpServers"))

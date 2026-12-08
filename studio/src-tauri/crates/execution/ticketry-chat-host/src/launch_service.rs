@@ -10,6 +10,7 @@
 //! run-server names; without either the host refuses ticket launches while
 //! Conversations go on.
 
+use crate::switch_pending::SwitchPending;
 use std::sync::Arc;
 
 use async_trait::async_trait;
@@ -47,6 +48,8 @@ pub struct ChatRunHost {
     pub(crate) ticket_authority: Option<TicketRunAuthority>,
     pub(crate) names: Arc<NamesReconciled>,
     participant: ChatLaunchParticipant,
+    /// The desktop's switch-pending flag, once it hands it over (plan D17).
+    switch: std::sync::OnceLock<SwitchPending>,
     #[cfg(feature = "test-checkpoints")]
     after_reply: std::sync::Mutex<Option<AfterReplyCheckpoint>>,
 }
@@ -105,9 +108,16 @@ impl ChatRunHost {
             access,
             runs: RunsServices::new(database.clone()),
             database,
+            switch: std::sync::OnceLock::new(),
             #[cfg(feature = "test-checkpoints")]
             after_reply: std::sync::Mutex::new(None),
         }
+    }
+
+    /// Follows `flag`: while it is set, new chats and ticket launches are
+    /// refused `chat_host_unavailable` (plan D17). Ignored after the first.
+    pub fn follow_switch(&self, flag: SwitchPending) {
+        let _ = self.switch.set(flag);
     }
 
     /// Installs the checkpoint run after each `launchThread` answer.
@@ -172,7 +182,14 @@ impl RunHost for ChatRunHost {
 
     /// Ready, run-server names reconciled, and the ticket authority present.
     fn accepts_ticket_launches(&self) -> bool {
-        self.access.is_ready() && self.names.is_set() && self.ticket_authority.is_some()
+        self.access.is_ready()
+            && self.names.is_set()
+            && self.ticket_authority.is_some()
+            && !self.switching_servers()
+    }
+
+    fn switching_servers(&self) -> bool {
+        self.switch.get().is_some_and(SwitchPending::is_set)
     }
 
     fn preparation_participant(&self) -> Result<&dyn LaunchPreparationParticipant, RunHostError> {

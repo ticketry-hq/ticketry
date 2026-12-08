@@ -83,6 +83,13 @@ pub trait RunHost: Send + Sync + 'static {
         self.is_ready()
     }
 
+    /// True while a change of chat server is saved but not yet applied
+    /// (plan D17): no new chat may start, on either server, until restart.
+    /// Ending, watching and cleanup are unaffected.
+    fn switching_servers(&self) -> bool {
+        false
+    }
+
     /// The participant that joins the Terminal Launch preparation transaction.
     fn preparation_participant(&self) -> Result<&dyn LaunchPreparationParticipant, RunHostError>;
 
@@ -185,7 +192,7 @@ impl ChatHostSlot {
     /// True only when a host is installed and accepts ticket launches now.
     pub fn accepts_ticket_launches(&self) -> bool {
         self.host()
-            .is_some_and(|host| host.accepts_ticket_launches())
+            .is_some_and(|host| host.accepts_ticket_launches() && !host.switching_servers())
     }
 
     /// A run's standing through the installed host; `Unknown` when no host
@@ -205,6 +212,18 @@ impl ChatHostSlot {
         self.host()
             .filter(|host| host.is_ready())
             .ok_or(RunHostError::Unavailable)
+    }
+
+    /// The host for a new Conversation: Ready and not switching chat servers.
+    /// Run termination keeps using [`Self::ready_host`].
+    pub fn ready_for_new_chat(&self) -> Result<Arc<dyn RunHost>, RunHostError> {
+        self.ready_host().and_then(|host| {
+            if host.switching_servers() {
+                Err(RunHostError::Unavailable)
+            } else {
+                Ok(host)
+            }
+        })
     }
 
     /// Starts through the installed host; an empty or not-Ready slot refuses.
@@ -250,6 +269,7 @@ mod tests {
     #[derive(Default)]
     struct FakeHost {
         ready: AtomicBool,
+        switching: AtomicBool,
         starts: AtomicUsize,
     }
 
@@ -269,6 +289,9 @@ mod tests {
     impl RunHost for FakeHost {
         fn is_ready(&self) -> bool {
             self.ready.load(Ordering::SeqCst)
+        }
+        fn switching_servers(&self) -> bool {
+            self.switching.load(Ordering::SeqCst)
         }
         fn preparation_participant(
             &self,
@@ -372,6 +395,24 @@ mod tests {
             slot.accepts_ticket_launches(),
             "the default follows is_ready"
         );
+    }
+
+    /// Plan D17: while a server switch is pending, new chats and ticket
+    /// launches are refused, but the host stays Ready for ending runs.
+    #[test]
+    fn a_pending_server_switch_refuses_new_chats_only() {
+        let slot = ChatHostSlot::new();
+        let host = Arc::new(FakeHost::default());
+        slot.install(host.clone());
+        host.ready.store(true, Ordering::SeqCst);
+        assert!(slot.ready_for_new_chat().is_ok());
+        host.switching.store(true, Ordering::SeqCst);
+        assert_eq!(slot.ready_for_new_chat().err(), Some(RunHostError::Unavailable));
+        assert!(!slot.accepts_ticket_launches());
+        assert!(slot.ready_host().is_ok(), "termination still reaches the host");
+        host.switching.store(false, Ordering::SeqCst);
+        assert!(slot.ready_for_new_chat().is_ok());
+        assert!(slot.accepts_ticket_launches());
     }
 
     #[tokio::test]

@@ -31,7 +31,7 @@ async fn host_from_files(data_dir: &std::path::Path) -> Arc<AttachedHost> {
 }
 
 #[tokio::test]
-async fn a_ticket_run_after_a_restart_uses_a_tagged_server_and_leaves_server_settings_alone() {
+async fn overhaul_939_a_ticket_run_after_a_restart_uses_a_tagged_server_and_leaves_server_settings_alone() {
     let data = tempfile::tempdir().unwrap();
     let mut fixture = ChatFixture::start_ticketed().await;
     write_server_mode(data.path(), ServerMode::Attached).unwrap();

@@ -45,6 +45,8 @@ mod phone_payloads;
 #[cfg(all(target_os = "macos", feature = "agent-chat"))]
 mod route_guard;
 #[cfg(all(target_os = "macos", feature = "agent-chat"))]
+mod server_commands;
+#[cfg(all(target_os = "macos", feature = "agent-chat"))]
 mod state;
 #[cfg(all(target_os = "macos", feature = "agent-chat"))]
 mod view_builder;
@@ -71,6 +73,8 @@ pub(crate) use key_monitor::data_store_supported;
 pub(crate) use phone_commands::*;
 #[cfg(all(target_os = "macos", feature = "agent-chat"))]
 pub(crate) use install_commands::*;
+#[cfg(all(target_os = "macos", feature = "agent-chat"))]
+pub(crate) use server_commands::*;
 #[cfg(all(target_os = "macos", feature = "agent-chat"))]
 pub(crate) use phone_connect_cache::PhoneConnectCache;
 #[cfg(all(target_os = "macos", feature = "agent-chat"))]

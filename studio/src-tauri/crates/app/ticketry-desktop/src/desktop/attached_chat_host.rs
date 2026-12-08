@@ -10,7 +10,6 @@
 //! process it may stop is a built-in sidecar left from an earlier launch,
 //! through the identity-checked `stop_recorded_chat_host`.
 
-use std::sync::Arc;
 
 use tauri::{AppHandle, Manager};
 use ticketry_chat_host::{
@@ -25,7 +24,8 @@ use super::service_state::DesktopServiceState;
 use crate::agent_chat::AgentChatState;
 
 /// Which chat server this launch uses, fixed for the launch.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) enum LaunchMode {
     #[default]
     BuiltIn,
@@ -113,6 +113,7 @@ pub(crate) fn start_attached_chat_host(application: &AppHandle, inputs: &ChatHos
             inputs.database.clone(),
             inputs.ticket_authority.clone(),
         );
+        run_host.follow_switch(state.chat_switch_pending.clone());
         inputs.chat_host_slot.install(run_host.clone());
         *state
             .chat_watcher

@@ -111,6 +111,12 @@ pub(crate) fn write_record(data_dir: &Path, record: &AttachedServerRecord) -> io
     write_private(&record_path(data_dir), &bytes)
 }
 
+/// What may be shown about the saved connection; `None` when none is saved
+/// or the file cannot be read.
+pub fn saved_connection(data_dir: &Path) -> Option<AttachedConnection> {
+    read_record(data_dir).ok().flatten().map(|record| record.connection)
+}
+
 /// Forgets the attached server.
 pub(crate) fn delete_record(data_dir: &Path) -> io::Result<()> {
     remove_if_present(&record_path(data_dir))

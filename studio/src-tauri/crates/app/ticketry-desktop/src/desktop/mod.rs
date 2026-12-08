@@ -17,6 +17,8 @@ pub(crate) mod chat_host_runtime;
 pub(crate) mod chat_host_startup;
 #[cfg(all(target_os = "macos", feature = "agent-chat"))]
 pub(crate) mod chat_launch_runtime;
+#[cfg(all(target_os = "macos", feature = "agent-chat"))]
+pub(crate) mod chat_server_choice;
 #[cfg(test)]
 pub(crate) mod child_webview_harness;
 pub(crate) mod commands;

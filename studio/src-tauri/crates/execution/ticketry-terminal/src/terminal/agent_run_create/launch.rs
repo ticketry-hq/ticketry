@@ -65,7 +65,7 @@ pub(super) async fn launch_chat(
     slot: &ChatHostSlot,
     input: ChatLaunchInput,
 ) -> Result<agent_run::Model> {
-    let host = slot.ready_host().map_err(host_error)?;
+    let host = slot.ready_for_new_chat().map_err(host_error)?;
     let participant = host.preparation_participant().map_err(host_error)?;
     let project_id = input.project_id.clone();
     let prepared = service

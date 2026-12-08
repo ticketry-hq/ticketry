@@ -79,6 +79,7 @@ enum AttachedControl {
 /// The handle to the attached host.
 pub struct AttachedHost {
     data_dir: PathBuf,
+    run_store: Option<DatabaseConnection>,
     names: RunServerNames,
     signals: Arc<HostSignals>,
     /// The bearer a connection reported expired; cleared when the record's
@@ -105,6 +106,7 @@ impl AttachedHost {
         let names = RunServerNames::attached_for(&config.data_dir);
         let tag = install_tag(&config.data_dir);
         let data_dir = config.data_dir.clone();
+        let run_store = config.run_store.clone();
         let task = tokio::spawn(poll_loop(
             config,
             tag,
@@ -114,6 +116,7 @@ impl AttachedHost {
         ));
         Arc::new(Self {
             data_dir,
+            run_store,
             names,
             signals,
             expired,
@@ -141,6 +144,10 @@ impl AttachedHost {
 
     pub(crate) fn run_server_names(&self) -> RunServerNames {
         self.names.clone()
+    }
+
+    pub(crate) fn run_store(&self) -> Option<&DatabaseConnection> {
+        self.run_store.as_ref()
     }
 
     /// What may be shown about the saved connection.

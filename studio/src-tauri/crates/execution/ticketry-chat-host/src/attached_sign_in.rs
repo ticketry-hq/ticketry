@@ -93,6 +93,11 @@ impl SignedIn {
     pub fn connection(&self) -> &AttachedConnection {
         &self.record.connection
     }
+
+    /// Saves the sign-in (0600), replacing the earlier one in place.
+    pub fn save(&self, data_dir: &std::path::Path) -> std::io::Result<()> {
+        crate::attached_server_record::write_record(data_dir, &self.record)
+    }
 }
 
 /// Connects with `link_text`. `guard` receives the server's environment id

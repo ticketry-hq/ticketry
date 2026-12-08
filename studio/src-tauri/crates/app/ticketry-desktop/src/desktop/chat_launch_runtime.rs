@@ -47,11 +47,13 @@ pub(crate) fn install_chat_launches(
     slot: &ChatHostSlot,
     database: DatabaseConnection,
     ticket_authority: Option<TicketRunAuthority>,
+    switch: ticketry_chat_host::SwitchPending,
 ) -> Option<ChatWatcherRuntime> {
     if slot.host().is_some() {
         return None;
     }
     let host = ChatRunHost::new(supervisor.clone(), database, ticket_authority);
+    host.follow_switch(switch);
     slot.install(host.clone());
     let runtime = tauri::async_runtime::handle();
     let _context = runtime.inner().enter();

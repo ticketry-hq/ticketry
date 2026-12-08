@@ -140,3 +140,44 @@ async fn a_late_turn_carrying_ticketrys_own_message_is_not_outside_activity() {
         "a turn T3 started itself"
     );
 }
+
+#[tokio::test]
+async fn a_ticket_run_the_host_closed_reads_ending_until_its_cleanup_is_confirmed() {
+    use ticketry_launch::{RunHost, RunStanding};
+    let fixture = ChatFixture::start_ticketed().await;
+    let prepared = fixture.prepare_ticket("req-archived").await.unwrap();
+    fixture.launch_ticket(&prepared).await.unwrap();
+    let run = prepared.effect.agent_run_id.clone();
+    let thread = fixture
+        .text(&format!(
+            "SELECT t3_thread_id FROM agent_runs WHERE id = '{run}'"
+        ))
+        .await
+        .unwrap();
+    // The agent's subagent is still busy when the person archives in T3.
+    fixture.chat.add_child("sub-1", Some("ticketry-r1"));
+    fixture.chat.edit_thread(&thread, |projection| {
+        projection["thread"]["archivedAt"] = json!(t3(5, 0, 0));
+    });
+
+    let pass = Watcher::new(fixture.host.clone()).reconcile_once().await;
+    assert_eq!(pass.ended, 1);
+    assert_eq!(
+        fixture
+            .text("SELECT state FROM t3_cleanup_journal")
+            .await
+            .as_deref(),
+        Some("pending")
+    );
+    assert_eq!(fixture.host.standing(&run).await.unwrap(), RunStanding::Ending);
+
+    crate::ChatLaunchRecovery::new(fixture.host.clone())
+        .pass()
+        .await;
+    assert_eq!(
+        fixture.chat.threads.lock().unwrap()["sub-1"]["runs"][0]["status"],
+        "interrupted"
+    );
+    assert!(fixture.chat.ticket.servers.lock().unwrap().is_empty());
+    assert_eq!(fixture.host.standing(&run).await.unwrap(), RunStanding::Ended);
+}

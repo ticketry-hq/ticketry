@@ -194,3 +194,52 @@ async fn children_that_cannot_be_read_leave_the_cleanup_pending() {
     assert_eq!(cleanup_state(&fixture).await.as_deref(), Some("pending"));
     assert_eq!(fixture.chat.ticket.servers.lock().unwrap().len(), 1);
 }
+
+#[tokio::test]
+async fn a_child_started_while_the_run_is_interrupted_is_found_by_the_re_read() {
+    let fixture = ChatFixture::start_ticketed().await;
+    let (run, thread) = launched_and_ended(&fixture, "req-late-child").await;
+    *fixture.chat.child_on_interrupt.lock().unwrap() =
+        Some(("late-child".into(), "ticketry-r1".into()));
+
+    assert_eq!(
+        confirm(&fixture, &run, Duration::from_secs(5)).await,
+        CleanupConfirmation::Done
+    );
+    assert_eq!(run_status(&fixture, &thread), "interrupted");
+    assert_eq!(run_status(&fixture, "late-child"), "interrupted");
+}
+
+#[tokio::test]
+async fn the_bound_covers_the_child_read_and_each_slow_pass() {
+    let fixture = ChatFixture::start_ticketed().await;
+    let (run, _) = launched_and_ended(&fixture, "req-slow").await;
+    // Every shell and thread read outlasts the whole bound.
+    *fixture.chat.read_delay.lock().unwrap() = Some(Duration::from_secs(2));
+
+    let started = std::time::Instant::now();
+    assert!(matches!(
+        confirm(&fixture, &run, Duration::from_millis(300)).await,
+        CleanupConfirmation::Pending(_)
+    ));
+    let elapsed = started.elapsed();
+    assert!(elapsed < Duration::from_millis(1500), "{elapsed:?}");
+    assert_eq!(cleanup_state(&fixture).await.as_deref(), Some("pending"));
+    assert_eq!(fixture.chat.ticket.servers.lock().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn the_drain_confirms_only_after_a_re_read_finds_no_late_child() {
+    let fixture = ChatFixture::start_ticketed().await;
+    launched_and_ended(&fixture, "req-drain-late").await;
+    *fixture.chat.child_on_interrupt.lock().unwrap() =
+        Some(("late-child".into(), "ticketry-r1".into()));
+    let recovery = crate::ChatLaunchRecovery::new(fixture.host.clone());
+
+    assert_eq!(recovery.pass().await.cleaned, 0, "a new child was found");
+    assert_eq!(run_status(&fixture, "late-child"), "interrupted");
+    assert_eq!(cleanup_state(&fixture).await.as_deref(), Some("interrupted"));
+
+    assert_eq!(recovery.pass().await.cleaned, 1);
+    assert_eq!(cleanup_state(&fixture).await.as_deref(), Some("confirmed"));
+}

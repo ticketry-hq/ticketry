@@ -270,11 +270,13 @@ async fn review_handoff(pipeline: bool, existing: bool) {
             "Review must replace the stale pipeline session: {:?}",
             run.held_reason
         );
-        session::Entity::find_by_id(run.agent_run_id.unwrap())
-            .one(&db)
-            .await
-            .unwrap()
-            .unwrap()
+        ticketry_agent_execution::LaunchedRun::from_session(
+            &session::Entity::find_by_id(run.agent_run_id.unwrap())
+                .one(&db)
+                .await
+                .unwrap()
+                .unwrap(),
+        )
     } else {
         execute_launch_delivery(&db, &launch, &cleanup, &review)
             .await

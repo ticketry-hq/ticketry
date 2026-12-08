@@ -37,6 +37,7 @@ ticketry-agent-execution|GraphRunService
 ticketry-agent-execution|GraphRunServiceError
 ticketry-agent-execution|GraphRunServiceErrorCode
 ticketry-agent-execution|LaunchedChild
+ticketry-agent-execution|LaunchedRun
 ticketry-agent-execution|MERGE_MIGRATION_ID
 ticketry-agent-execution|PIPELINE_MIGRATION_ID
 ticketry-agent-execution|RECOVERY_MIGRATION_ID
@@ -484,6 +485,7 @@ ticketry-launch|ChatHostSlot
 ticketry-launch|ChatStartRequest
 ticketry-launch|ChatTicket
 ticketry-launch|CreateTerminalSession
+ticketry-launch|Delivery
 ticketry-launch|DocumentChatPrompt
 ticketry-launch|DurableLaunchMaterial
 ticketry-launch|ExecutionAuthority

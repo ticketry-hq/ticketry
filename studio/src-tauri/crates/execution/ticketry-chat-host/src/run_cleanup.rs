@@ -6,11 +6,14 @@
 //! Shared by `end_and_confirm`, which waits for every thread to go idle within
 //! one bound, the handoff readiness timeout (capped at 780 s so a waiting
 //! launch's lease still holds), and the recovery drain, which never waits and
-//! tries again on its next pass. A ticket run's children are read once, from
-//! the shell snapshot and the thread family, before anything is switched off;
-//! a child T3 no longer has counts as gone. A Conversation has no server, so
-//! for it only the interrupt step on its own thread applies. Threads are
-//! never archived or deleted.
+//! tries again on its next pass. A ticket run's children are read from the
+//! shell snapshot and the thread family before anything is switched off, and
+//! read again once every thread is idle: an interrupt takes effect late, so
+//! the run's turn may still start a child or wake an idle one. Only a re-read
+//! that finds no new thread, with every thread still idle, confirms. A child
+//! T3 no longer has counts as gone. A Conversation has no server, so for it
+//! only the interrupt step on its own thread applies. Threads are never
+//! archived or deleted.
 
 use std::time::Duration;
 
@@ -59,8 +62,8 @@ pub(crate) async fn stop_thread_work(
     stop_one_thread(host, endpoint, agent_run_id, &thread_id).await
 }
 
-/// The run's thread and, for a ticket run, every child thread, read once
-/// before anything is switched off. `Err` when the children cannot be read.
+/// The run's thread and, for a ticket run, every child thread, read before
+/// anything is switched off. `Err` when the children cannot be read.
 pub(crate) async fn run_and_child_threads(
     host: &ChatRunHost,
     endpoint: &SupervisedEndpoint,
@@ -87,23 +90,43 @@ pub(crate) async fn run_and_child_threads(
     Ok(threads)
 }
 
-/// One pass over `threads`: interrupts each one's active runs and keeps
-/// only those still busy. `Some(true)` once none is left, `None` when a
-/// thread could not be read.
+/// One pass over every thread seen so far: interrupts each one's active
+/// runs. An idle thread stays tracked, since the run's turn may wake it
+/// again. `Some(true)` when every thread read idle in this pass, `None` when
+/// a thread could not be read.
 pub(crate) async fn stop_threads(
     host: &ChatRunHost,
     endpoint: &SupervisedEndpoint,
     agent_run_id: &str,
-    threads: &mut Vec<String>,
+    threads: &[String],
 ) -> Option<bool> {
-    let mut busy = Vec::new();
-    for thread_id in threads.drain(..) {
-        if !stop_one_thread(host, endpoint, agent_run_id, &thread_id).await? {
-            busy.push(thread_id);
+    let mut idle = true;
+    for thread_id in threads {
+        idle &= stop_one_thread(host, endpoint, agent_run_id, thread_id).await?;
+    }
+    Some(idle)
+}
+
+/// After a pass found `threads` idle: reads the run's children again, adds
+/// any new one to `threads`, and passes over them all once more. `Ok(true)`
+/// only when the re-read added nothing and every thread is still idle.
+pub(crate) async fn confirm_idle(
+    host: &ChatRunHost,
+    endpoint: &SupervisedEndpoint,
+    agent_run_id: &str,
+    threads: &mut Vec<String>,
+) -> Result<bool, &'static str> {
+    let mut added = false;
+    for thread_id in run_and_child_threads(host, endpoint, agent_run_id).await? {
+        if !threads.contains(&thread_id) {
+            threads.push(thread_id);
+            added = true;
         }
     }
-    *threads = busy;
-    Some(threads.is_empty())
+    let idle = stop_threads(host, endpoint, agent_run_id, threads)
+        .await
+        .ok_or("the thread could not be read")?;
+    Ok(idle && !added)
 }
 
 /// Interrupts one thread's active runs; a thread T3 no longer has is idle.
@@ -196,7 +219,7 @@ pub(crate) async fn finish_cleanup(
 }
 
 /// Reads the children, interrupts, waits up to `wait` for the run's thread
-/// and every child to go idle, then finishes.
+/// and every child to go idle and stay so on a re-read, then finishes.
 /// A launch still prepared or leased may yet create the thread, so while
 /// one is unsettled the cleanup stays pending.
 pub(crate) async fn confirm_cleanup(
@@ -205,6 +228,10 @@ pub(crate) async fn confirm_cleanup(
     agent_run_id: &str,
     wait: Duration,
 ) -> Result<CleanupConfirmation, RunHostError> {
+    // One bound from here: the child reads, every pass and the re-read. A
+    // step cut off at the deadline is a step whose answer never came. Never
+    // under one poll, so a check of threads already idle always completes.
+    let deadline = tokio::time::Instant::now() + wait.max(IDLE_POLL);
     if launch_unsettled(&host.database, agent_run_id)
         .await
         .map_err(storage)?
@@ -213,23 +240,31 @@ pub(crate) async fn confirm_cleanup(
             "a sender still holds the launch",
         ));
     }
-    let mut threads = match run_and_child_threads(host, endpoint, agent_run_id).await {
-        Ok(threads) => threads,
-        Err(reason) => return Ok(CleanupConfirmation::Pending(reason)),
-    };
-    // One bound for the run's thread and every child together.
-    let deadline = tokio::time::Instant::now() + wait;
-    loop {
-        match stop_threads(host, endpoint, agent_run_id, &mut threads).await {
-            Some(true) => break,
-            None => return Ok(CleanupConfirmation::Pending("the thread could not be read")),
-            Some(false) if tokio::time::Instant::now() >= deadline => {
-                return Ok(CleanupConfirmation::Pending("the thread did not go idle"))
-            }
-            Some(false) => tokio::time::sleep(IDLE_POLL).await,
-        }
+    let stopped =
+        tokio::time::timeout_at(deadline, stop_until_idle(host, endpoint, agent_run_id)).await;
+    match stopped {
+        Err(_) => Ok(CleanupConfirmation::Pending("the thread did not go idle")),
+        Ok(Err(reason)) => Ok(CleanupConfirmation::Pending(reason)),
+        Ok(Ok(())) => finish_cleanup(host, endpoint, agent_run_id).await,
     }
-    finish_cleanup(host, endpoint, agent_run_id).await
+}
+
+/// Interrupts and polls until every thread is idle and a re-read confirms.
+async fn stop_until_idle(
+    host: &ChatRunHost,
+    endpoint: &SupervisedEndpoint,
+    agent_run_id: &str,
+) -> Result<(), &'static str> {
+    let mut threads = run_and_child_threads(host, endpoint, agent_run_id).await?;
+    loop {
+        let idle = stop_threads(host, endpoint, agent_run_id, &threads)
+            .await
+            .ok_or("the thread could not be read")?;
+        if idle && confirm_idle(host, endpoint, agent_run_id, &mut threads).await? {
+            return Ok(());
+        }
+        tokio::time::sleep(IDLE_POLL).await;
+    }
 }
 
 #[cfg(test)]

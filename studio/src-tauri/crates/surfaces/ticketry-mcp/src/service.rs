@@ -93,7 +93,7 @@ pub(super) async fn execute_launch_decision(
     service: Option<&ticketry_terminal::TerminalLaunchService>,
     cleanup: &TerminalCleanupService,
     decision: &ticketry_work_management::LaunchPolicyDecision,
-) -> Result<ticketry_entities::session::Model, String> {
+) -> Result<ticketry_agent_execution::LaunchedRun, String> {
     let Some(service) = service else {
         return Err("terminal_launch_unavailable".to_owned());
     };

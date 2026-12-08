@@ -106,7 +106,7 @@ async fn ticket_launch_stays_terminal_until_routing() {
         .await
         .unwrap();
 
-    assert!(session.terminated_at.is_none());
+    assert_eq!(session.host, ticketry_runs::RunHostKind::Terminal);
     assert_eq!(
         count(
             &database,

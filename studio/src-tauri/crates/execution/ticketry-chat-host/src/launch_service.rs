@@ -2,7 +2,7 @@
 //!
 //! It supplies the participant that joins the Terminal Launch preparation
 //! transaction, sends and settles a launch that is already prepared and
-//! leased, delivers follow-ups as journaled commands, stops a run's T3 work,
+//! leased, delivers keyed follow-ups as journaled commands, stops a run's T3 work,
 //! and says whether a run is live, still ending, or ended. Recovery of launches and follow-ups with no recorded answer is
 //! [`crate::ChatLaunchRecovery`].
 //!
@@ -15,16 +15,16 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use ticketry_entities::agent_run;
-use ticketry_launch::{ChatStartRequest, RunHost, RunHostError, RunStanding};
+use ticketry_launch::{ChatStartRequest, Delivery, RunHost, RunHostError, RunStanding};
 use ticketry_runs::{work_item_id_forms, LaunchPreparationParticipant, RunHostKind, RunsServices};
 
-use crate::chat_endpoint::{ChatEndpoint, SupervisedEndpoint};
-use crate::command_journal::{digest, CommandJournal, CommandKind, JournaledCommand};
+#[cfg(feature = "test-checkpoints")]
+use crate::chat_endpoint::ChatEndpoint;
+use crate::chat_endpoint::SupervisedEndpoint;
+use crate::command_journal::CommandJournal;
 use crate::host_access::HostAccess;
-use crate::launch_participant::{mint_id, ChatLaunchParticipant};
+use crate::launch_participant::ChatLaunchParticipant;
 use crate::launch_send::{pending, storage};
-use crate::orchestration_commands::dispatch_message;
-use crate::rpc_connection::{RpcConnection, RpcError};
 use crate::run_cleanup::{confirm_cleanup, idle_bound, CleanupConfirmation};
 use crate::run_grant::TicketRunAuthority;
 use crate::run_servers::NamesReconciled;
@@ -233,49 +233,14 @@ impl RunHost for ChatRunHost {
         })
     }
 
-    /// Journals and sends one follow-up. No Phase 2 caller.
-    async fn deliver(&self, agent_run_id: &str, text: &str) -> Result<(), RunHostError> {
-        let endpoint = self.ready_endpoint()?;
-        let thread_id = self.thread_of(agent_run_id).await?;
-        let command_id = mint_id("ticketry-message-command");
-        let message_id = mint_id("ticketry-message");
-        let command = dispatch_message(&command_id, &thread_id, &message_id, text);
-        let payload = command.payload.to_string();
-        CommandJournal::record_in(
-            &self.database,
-            &JournaledCommand {
-                command_id: command_id.clone(),
-                agent_run_id: agent_run_id.to_owned(),
-                kind: CommandKind::DispatchMessage,
-                thread_id,
-                message_id: Some(message_id),
-                payload_digest: digest(&[&payload]),
-                payload: Some(payload),
-                state: "pending".to_owned(),
-                launch_step: 0,
-            },
-        )
-        .await
-        .map_err(storage)?;
-        let connection = RpcConnection::open(endpoint.origin(), &endpoint.bearer_token())
-            .await
-            .map_err(pending)?;
-        match connection.call(command.tag, command.payload).await {
-            Ok(reply) => {
-                let sequence = reply.get("sequence").and_then(serde_json::Value::as_i64);
-                CommandJournal::mark_accepted(&self.database, &command_id, sequence)
-                    .await
-                    .map_err(storage)?;
-                Ok(())
-            }
-            Err(RpcError::Rejected { message, .. }) => {
-                CommandJournal::mark_rejected(&self.database, &command_id, &message)
-                    .await
-                    .map_err(storage)?;
-                Err(RunHostError::Rejected { message })
-            }
-            Err(error) => Err(pending(error)),
-        }
+    /// Sends one follow-up per key; see [`crate::follow_up_delivery`].
+    async fn deliver(
+        &self,
+        agent_run_id: &str,
+        text: &str,
+        key: &str,
+    ) -> Result<Delivery, RunHostError> {
+        self.deliver_keyed(agent_run_id, text, key).await
     }
 }
 

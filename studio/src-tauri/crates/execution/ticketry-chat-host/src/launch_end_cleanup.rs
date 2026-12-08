@@ -1,8 +1,8 @@
 //! End cleanup for [`ChatLaunchRecovery`]: interrupting the T3 work of
 //! chat runs a person ended, as journaled by the end transaction, on recovery
 //! passes and, backed off, on the watcher's live polls. The steps themselves
-//! are `run_cleanup`'s, a ticket run's child threads included; a pass never
-//! waits for a busy thread.
+//! are `run_cleanup`'s, a ticket run's child threads included, and so is the
+//! re-read that confirms them idle; a pass never waits for a busy thread.
 
 use std::time::Duration;
 
@@ -10,7 +10,7 @@ use super::{log, ChatLaunchRecovery, RecoveryPass};
 use crate::chat_endpoint::SupervisedEndpoint;
 use crate::command_journal::{CleanupRow, CommandJournal};
 use crate::run_cleanup::{
-    finish_cleanup, run_and_child_threads, stop_threads, CleanupConfirmation,
+    confirm_idle, finish_cleanup, run_and_child_threads, stop_threads, CleanupConfirmation,
 };
 use crate::run_threads::launch_unsettled;
 
@@ -58,7 +58,13 @@ impl ChatLaunchRecovery {
                 }
             }
             let stopped = match run_and_child_threads(&self.host, endpoint, &run).await {
-                Ok(mut threads) => stop_threads(&self.host, endpoint, &run, &mut threads).await,
+                Ok(mut threads) => match stop_threads(&self.host, endpoint, &run, &threads).await {
+                    // Idle: confirmed only if a re-read finds nothing new or busy.
+                    Some(true) => confirm_idle(&self.host, endpoint, &run, &mut threads)
+                        .await
+                        .ok(),
+                    stopped => stopped,
+                },
                 Err(_) => None,
             };
             let state = match stopped {

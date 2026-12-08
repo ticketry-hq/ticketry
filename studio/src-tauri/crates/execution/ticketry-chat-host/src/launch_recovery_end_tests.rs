@@ -100,8 +100,9 @@ async fn an_end_refuses_follow_ups_that_were_never_answered() {
         .chat
         .drop_dispatch_reply
         .store(true, Ordering::SeqCst);
-    let error = fixture.host.deliver(&run, "and again").await.unwrap_err();
-    assert!(matches!(error, RunHostError::Pending { .. }), "{error:?}");
+    fixture.chat.complete_turn(&thread_of(&fixture, &run).await);
+    let delivery = fixture.host.deliver(&run, "and again", "root-1").await;
+    assert_eq!(delivery, Ok(Delivery::InFlight), "a lost reply after journaling");
     fixture
         .chat
         .drop_dispatch_reply

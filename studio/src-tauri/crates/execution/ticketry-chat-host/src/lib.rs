@@ -37,6 +37,7 @@ mod child_threads;
 mod command_journal;
 mod dev_endpoint;
 mod first_turn_check;
+mod follow_up_delivery;
 mod host_access;
 mod host_bring_up;
 mod host_config;

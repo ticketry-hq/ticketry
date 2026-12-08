@@ -10,7 +10,7 @@
 use sea_orm::{ConnectionTrait, DbBackend, DbErr, QueryResult, Statement, Value};
 use sha2::{Digest, Sha256};
 
-/// The commands Phase 2 journals.
+/// The commands Ticketry journals.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum CommandKind {
     LaunchThread,
@@ -350,6 +350,10 @@ impl CommandJournal {
 #[path = "command_journal_launch.rs"]
 mod launch;
 pub(crate) use launch::{LaunchSteps, PayloadSave};
+
+#[path = "command_journal_keyed.rs"]
+mod keyed;
+pub(crate) use keyed::KeyedRecord;
 
 #[cfg(test)]
 #[path = "command_journal_tests.rs"]

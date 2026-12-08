@@ -51,7 +51,7 @@ pub use planning::{
     TaskPromptInput, TaskSummary, TimeoutUnit, WorkspaceIdentity,
 };
 pub use run_host::{ChatHostSlot, ChatStartRequest, RunHost, RunHostError, RunHosts};
-pub use run_host_types::RunStanding;
+pub use run_host_types::{Delivery, RunStanding};
 pub use stage_skill_warning::stage_skill_warning;
 pub use terminal_session::{
     CreateTerminalSession, TerminalLaunchError, TerminalLaunchErrorCode, TerminalLaunchKind,

@@ -18,3 +18,17 @@ impl RunStanding {
         self == Self::Ended
     }
 }
+
+/// What became of a keyed follow-up. A key names one delivery for good: a
+/// second call with the same key answers from the first one's record and
+/// never sends again.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Delivery {
+    /// The host accepted the message.
+    Sent,
+    /// The message is journaled but its answer is not known yet (a lost
+    /// reply, or an earlier call still sending); recovery settles it.
+    InFlight,
+    /// The host refused the message; the key stays spent.
+    Rejected,
+}

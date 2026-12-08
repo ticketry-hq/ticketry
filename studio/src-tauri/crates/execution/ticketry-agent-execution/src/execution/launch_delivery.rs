@@ -1,4 +1,5 @@
-//! Delivering one durable launch policy decision to the terminal owner.
+//! Delivering one durable launch policy decision to the terminal owner, or
+//! as a follow-up to the work item's live chat run on a handoff edge.
 //!
 //! Work management decides *whether* a run may start and records the
 //! decision; carrying that decision to the Terminal Launch Service is
@@ -16,10 +17,12 @@ use ticketry_terminal::{TerminalCleanupService, TerminalLaunchService};
 use ticketry_work_management::{mark_delivered, CallerScope, LaunchPolicyDecision};
 
 use super::{
-    handoff,
+    chat_handoff, handoff,
     launch_delivery_failure::{log_failure, DeliveryFailure},
+    launched_run::LaunchedRun,
     replacement,
 };
+use ticketry_runs::RunHostKind;
 
 /// Prepare one durable policy decision through the Rust Terminal owner, then
 /// mark it delivered before attempting the recoverable external effect.
@@ -28,7 +31,7 @@ pub async fn execute(
     service: &TerminalLaunchService,
     cleanup: &TerminalCleanupService,
     decision: &LaunchPolicyDecision,
-) -> Result<ticketry_entities::session::Model, String> {
+) -> Result<LaunchedRun, String> {
     if decision.pipeline.is_some()
         && ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines)
     {
@@ -69,7 +72,10 @@ pub async fn execute(
     }
     ticketry_diagnostics::requested_by(
         decision.caller_scope.into(),
-        execute_traced(database, service, cleanup, decision),
+        // Boxed for stack headroom: the traced delivery is deep, and the
+        // startup reconciliation chain above it already uses most of a
+        // 2 MiB test thread's stack.
+        Box::pin(execute_traced(database, service, cleanup, decision)),
     )
     .await
     .map_err(|error| log_failure(decision, error))
@@ -80,7 +86,7 @@ async fn execute_traced(
     service: &TerminalLaunchService,
     cleanup: &TerminalCleanupService,
     decision: &LaunchPolicyDecision,
-) -> Result<ticketry_entities::session::Model, DeliveryFailure> {
+) -> Result<LaunchedRun, DeliveryFailure> {
     if let Some(attempt) = ticketry_diagnostics::current() {
         attempt.note(|facts| {
             facts.work_item_id = Some(decision.task_id.clone());
@@ -171,13 +177,25 @@ async fn execute_traced(
         {
             super::stage_skills::record_for_handoff(database, &live, &decision.stage_skills)
                 .await?;
+            if live.host == RunHostKind::T3Thread {
+                return chat_handoff::continue_in_chat(
+                    database,
+                    service.chat_host(),
+                    decision,
+                    automation_attempt_id.as_deref(),
+                    &live,
+                    prompt,
+                )
+                .await
+                .map_err(Into::into);
+            }
             // The decision is spent the moment typed delivery begins. Marking
             // it delivered first is what stops a replay from pasting the
             // destination prompt into the same session twice.
             mark_delivered(database, &decision.decision_id)
                 .await
                 .map_err(|error| error.code().to_owned())?;
-            let delivered = handoff::deliver(&live, prompt).await;
+            let delivered = handoff::type_into(&live, prompt).await;
             if delivered.is_ok() {
                 record_delivery_mode(
                     database,
@@ -233,14 +251,14 @@ async fn execute_traced(
         DeliveryMode::StartedFresh,
     )
     .await?;
-    Ok(session)
+    Ok(LaunchedRun::from_session(&session))
 }
 
 /// Settle the Automation Attempt a continued handoff owns. A typed delivery
 /// that reached the session is the attempt succeeding in that session; one
 /// that did not is retryable only on the original attempt. A failed retry is
 /// terminal so the status feed cannot offer a second retry.
-async fn settle_handoff_attempt(
+pub(super) async fn settle_handoff_attempt(
     database: &DatabaseConnection,
     automation_attempt_id: Option<&str>,
     live: &handoff::LiveAgentSession,
@@ -275,7 +293,7 @@ async fn settle_handoff_attempt(
 /// Record on the durable Automation Attempt whether the destination continued
 /// a live session or started a fresh one. Callers with no attempt — an
 /// interactive or Run Now launch — have no automation lineage to annotate.
-async fn record_delivery_mode(
+pub(super) async fn record_delivery_mode(
     database: &DatabaseConnection,
     automation_attempt_id: Option<&str>,
     mode: DeliveryMode,
@@ -291,16 +309,18 @@ async fn record_delivery_mode(
         .map_err(|error| error.to_string())
 }
 
-/// The session a handoff continued. It already exists, so a handoff returns
-/// the same shape a fresh launch does without minting anything.
+/// The terminal session a handoff or pipeline continued. It already exists,
+/// so the caller gets the same answer a fresh launch gives without minting
+/// anything.
 async fn session_of(
     database: &DatabaseConnection,
     agent_run_id: &str,
-) -> Result<ticketry_entities::session::Model, String> {
+) -> Result<LaunchedRun, String> {
     ticketry_entities::session::Entity::find_by_id(agent_run_id)
         .one(database)
         .await
         .map_err(|error| error.to_string())?
+        .map(|session| LaunchedRun::from_session(&session))
         .ok_or_else(|| format!("continued session {agent_run_id} is no longer recorded"))
 }
 

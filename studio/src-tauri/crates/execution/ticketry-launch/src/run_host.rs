@@ -16,7 +16,7 @@ use async_trait::async_trait;
 use ticketry_runs::LaunchPreparationParticipant;
 
 use crate::chat_ticket::ChatTicket;
-use crate::run_host_types::RunStanding;
+use crate::run_host_types::{Delivery, RunStanding};
 
 /// What a chat host needs to send the first prompt of a prepared, leased
 /// launch. Every T3 id was minted and journaled during preparation; this
@@ -99,9 +99,16 @@ pub trait RunHost: Send + Sync + 'static {
     /// confirmed (serial claims, retries, replacement) admit only `Ended`.
     async fn standing(&self, agent_run_id: &str) -> Result<RunStanding, RunHostError>;
 
-    /// Delivers a follow-up message. No Phase 2 caller: chat views send their
-    /// own follow-ups.
-    async fn deliver(&self, agent_run_id: &str, text: &str) -> Result<(), RunHostError>;
+    /// Delivers a follow-up message once per `key`, the caller's root
+    /// Automation Attempt (or its decision when it has none). A key already
+    /// seen answers from its record without sending; an error means nothing
+    /// was journaled for the key.
+    async fn deliver(
+        &self,
+        agent_run_id: &str,
+        text: &str,
+        key: &str,
+    ) -> Result<Delivery, RunHostError>;
 }
 
 /// The late-bound chat host. Empty until the desktop (or a test) installs one;
@@ -241,8 +248,16 @@ mod tests {
                 _ => Err(RunHostError::Unsupported),
             }
         }
-        async fn deliver(&self, _run: &str, _text: &str) -> Result<(), RunHostError> {
-            Err(RunHostError::Unsupported)
+        async fn deliver(
+            &self,
+            _run: &str,
+            _text: &str,
+            key: &str,
+        ) -> Result<Delivery, RunHostError> {
+            match key {
+                "sent" => Ok(Delivery::Sent),
+                _ => Err(RunHostError::Unsupported),
+            }
         }
     }
 
@@ -305,5 +320,17 @@ mod tests {
         assert_eq!(slot.standing("other").await, RunStanding::Unknown);
         assert!(RunStanding::Ended.is_ended());
         assert!(!RunStanding::Ending.is_ended());
+    }
+
+    #[tokio::test]
+    async fn an_installed_host_takes_the_delivery_key() {
+        let slot = ChatHostSlot::new();
+        slot.install(Arc::new(FakeHost::default()));
+        let host = slot.host().unwrap();
+        assert_eq!(host.deliver("run", "go on", "sent").await, Ok(Delivery::Sent));
+        assert_eq!(
+            host.deliver("run", "go on", "other").await,
+            Err(RunHostError::Unsupported)
+        );
     }
 }

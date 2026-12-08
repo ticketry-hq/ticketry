@@ -36,6 +36,7 @@ ticketry-agent-execution|GraphRunService|struct|
 ticketry-agent-execution|GraphRunServiceError|struct|
 ticketry-agent-execution|GraphRunServiceErrorCode|enum|
 ticketry-agent-execution|LaunchedChild|struct|
+ticketry-agent-execution|LaunchedRun|struct|
 ticketry-agent-execution|MERGE_MIGRATION_ID|const|
 ticketry-agent-execution|PIPELINE_MIGRATION_ID|const|
 ticketry-agent-execution|RECOVERY_MIGRATION_ID|const|
@@ -519,6 +520,7 @@ ticketry-launch|ChatHostSlot|struct|
 ticketry-launch|ChatStartRequest|struct|
 ticketry-launch|ChatTicket|struct|
 ticketry-launch|CreateTerminalSession|struct|
+ticketry-launch|Delivery|enum|
 ticketry-launch|DocumentChatPrompt|struct|
 ticketry-launch|DurableLaunchMaterial|struct|
 ticketry-launch|ExecutionAuthority|struct|

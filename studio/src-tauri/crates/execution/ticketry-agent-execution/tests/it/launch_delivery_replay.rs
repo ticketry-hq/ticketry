@@ -172,8 +172,16 @@ async fn a_reconcilers_stale_decision_does_not_end_a_fresh_storys_acknowledged_l
         .await
         .unwrap();
     assert_eq!(replay.agent_run_id, first.agent_run_id);
+    let replayed = {
+        use sea_orm::EntityTrait as _;
+        ticketry_entities::session::Entity::find_by_id(&replay.agent_run_id)
+            .one(&database)
+            .await
+            .unwrap()
+            .unwrap()
+    };
     assert!(
-        replay.terminated_at.is_none(),
+        replayed.terminated_at.is_none(),
         "replay must acknowledge the live session"
     );
     assert!(

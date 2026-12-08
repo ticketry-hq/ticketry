@@ -4,13 +4,17 @@
 //! settled ⇒ Lost; both attributed to [`EndOfLifeOrigin::HostThreadClosed`].
 //! A phone or web stop only finishes a turn and is never an end. Ticketry's
 //! own End is recorded by `update_agent_run` (the fact plus a cleanup journal
-//! row in one transaction); its cleanup is replayed by
-//! [`crate::ChatLaunchRecovery`]'s drain on every Ready transition and tick.
-//! Nothing here archives or deletes a thread.
+//! row in one transaction). A host end records the same row with its fact:
+//! closing a thread stops neither a child thread's turn nor the run's MCP
+//! server, and with no row the run would read Ended with both still there.
+//! Every cleanup is replayed by [`crate::ChatLaunchRecovery`]'s drain on
+//! every Ready transition and tick. Nothing here archives or deletes a thread.
 
 use chrono::Utc;
+use sea_orm::TransactionTrait;
 use ticketry_runs::{
-    EndOfLifeOrigin, LifecycleService, RunsPersistenceError, TerminalFact, TerminalOutcome,
+    record_chat_cleanup_in, EndOfLifeOrigin, LifecycleService, RunsPersistenceError,
+    TerminalFact, TerminalOutcome,
 };
 
 use crate::thread_snapshot::ThreadStanding;
@@ -25,7 +29,7 @@ pub(crate) fn host_outcome(standing: ThreadStanding) -> Option<TerminalOutcome> 
 }
 
 /// Ends a settled chat run whose thread the host closed, at T3's time when
-/// it gave one. Returns whether the run was ended now.
+/// it gave one, with its cleanup row. Returns whether the run was ended now.
 pub(crate) async fn end_by_host(
     lifecycle: &LifecycleService,
     agent_run_id: &str,
@@ -36,8 +40,10 @@ pub(crate) async fn end_by_host(
         return Ok(false);
     };
     let occurred_at = host_time.unwrap_or_else(|| Utc::now().to_rfc3339());
+    let transaction = lifecycle.database().begin().await?;
     let acceptance = lifecycle
-        .apply_terminal_fact_attributed(
+        .apply_terminal_fact_in_attributed(
+            &transaction,
             TerminalFact {
                 agent_run_id: agent_run_id.to_owned(),
                 outcome,
@@ -47,6 +53,13 @@ pub(crate) async fn end_by_host(
             EndOfLifeOrigin::HostThreadClosed,
         )
         .await?;
+    if acceptance.applied {
+        record_chat_cleanup_in(&transaction, agent_run_id).await?;
+    }
+    transaction.commit().await?;
+    if acceptance.applied {
+        lifecycle.events().wake_committed();
+    }
     Ok(acceptance.applied)
 }
 

@@ -290,7 +290,12 @@ async fn thread(
 
 async fn shell(State(state): State<Arc<FakeServerState>>, headers: HeaderMap) -> Response {
     match (bearer(&headers), chat_of(&state)) {
-        (Some(_), Some(chat)) => chat.shell(),
+        (Some(_), Some(chat)) => {
+            if let Some(delay) = chat.read_delay() {
+                tokio::time::sleep(delay).await;
+            }
+            chat.shell()
+        }
         (None, _) => StatusCode::UNAUTHORIZED.into_response(),
         (_, None) => StatusCode::NOT_FOUND.into_response(),
     }

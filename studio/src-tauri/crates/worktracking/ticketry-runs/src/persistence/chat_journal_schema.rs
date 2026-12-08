@@ -12,6 +12,8 @@
 //! tombstone rows raise the floor past names found in T3's settings. A ticket
 //! launch's own two commands carry `launch_step` 1 (thread.create, kind
 //! `launch_thread`) and 2 (its first message), so follow-up replay skips them.
+//! A keyed follow-up carries its caller's `delivery_key` (the root Automation
+//! Attempt); the partial unique index keeps one row per key and run.
 //! None of these tables is in the Runs ownership manifest: the chat-journal
 //! installation step owns them.
 
@@ -64,27 +66,52 @@ CREATE TABLE IF NOT EXISTS t3_run_servers (
 );
 ";
 
-/// Creates the journal tables and the `launch_step` column. Idempotent: a
-/// store that has them is unchanged. The column is always added by ALTER
-/// TABLE, so fresh and upgraded stores end with the same shape.
+pub(crate) const T3_DELIVERY_KEY_INDEX_DDL: &str = "
+CREATE UNIQUE INDEX IF NOT EXISTS t3_thread_commands_delivery_key
+    ON t3_thread_commands (agent_run_id, delivery_key)
+    WHERE delivery_key IS NOT NULL;
+";
+
+/// Creates the journal tables and the `launch_step` and `delivery_key`
+/// columns. Idempotent: a store that has them is unchanged. The columns are
+/// always added by ALTER TABLE, so fresh and upgraded stores end with the
+/// same shape.
 pub async fn install_chat_journal_schema(database: &DatabaseConnection) -> Result<(), DbErr> {
     database.execute_unprepared(T3_THREAD_COMMANDS_DDL).await?;
     database.execute_unprepared(T3_CLEANUP_JOURNAL_DDL).await?;
     database.execute_unprepared(T3_RUN_SERVERS_DDL).await?;
-    let has_launch_step = database
-        .query_one_raw(Statement::from_string(
+    add_column(
+        database,
+        "launch_step",
+        "launch_step INTEGER NOT NULL DEFAULT 0",
+    )
+    .await?;
+    add_column(database, "delivery_key", "delivery_key TEXT NULL").await?;
+    database
+        .execute_unprepared(T3_DELIVERY_KEY_INDEX_DDL)
+        .await?;
+    Ok(())
+}
+
+/// Adds `definition` to `t3_thread_commands` unless `name` is already there.
+async fn add_column(
+    database: &DatabaseConnection,
+    name: &str,
+    definition: &str,
+) -> Result<(), DbErr> {
+    let present = database
+        .query_one_raw(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            "SELECT 1 FROM pragma_table_info('t3_thread_commands') WHERE name = 'launch_step'"
-                .to_owned(),
+            "SELECT 1 FROM pragma_table_info('t3_thread_commands') WHERE name = ?",
+            [name.into()],
         ))
         .await?
         .is_some();
-    if !has_launch_step {
+    if !present {
         database
-            .execute_unprepared(
-                "ALTER TABLE t3_thread_commands
-                 ADD COLUMN launch_step INTEGER NOT NULL DEFAULT 0",
-            )
+            .execute_unprepared(&format!(
+                "ALTER TABLE t3_thread_commands ADD COLUMN {definition}"
+            ))
             .await?;
     }
     Ok(())
@@ -154,7 +181,7 @@ mod tests {
         install_chat_journal_schema(&database).await.unwrap();
         let first = tables(&database).await;
         install_chat_journal_schema(&database).await.unwrap();
-        assert_eq!(first.len(), 5, "three tables and two indexes");
+        assert_eq!(first.len(), 6, "three tables and three indexes");
         assert_eq!(tables(&database).await, first);
     }
 
@@ -330,5 +357,69 @@ mod tests {
             column(&database, "SELECT CAST(seq AS TEXT) FROM t3_run_servers").await,
             ["2"]
         );
+    }
+
+    #[tokio::test]
+    async fn a_delivery_key_owns_one_row_per_run() {
+        let database = store().await;
+        install_chat_journal_schema(&database).await.unwrap();
+        database
+            .execute_unprepared("INSERT INTO agent_runs VALUES ('run-2')")
+            .await
+            .unwrap();
+        let insert = |command: &str, run: &str, key: &str| {
+            format!(
+                "INSERT INTO t3_thread_commands
+                 (command_id, agent_run_id, kind, thread_id, payload_digest, created_at,
+                  delivery_key)
+                 VALUES ('{command}', '{run}', 'dispatch_message', 't', 'd', 'now', {key})"
+            )
+        };
+        for (command, run, key) in [
+            ("first", "run-1", "'root-1'"),
+            ("other-run", "run-2", "'root-1'"),
+            ("unkeyed-1", "run-1", "NULL"),
+            ("unkeyed-2", "run-1", "NULL"),
+        ] {
+            database
+                .execute_unprepared(&insert(command, run, key))
+                .await
+                .unwrap();
+        }
+        let second = database
+            .execute_unprepared(&insert("second", "run-1", "'root-1'"))
+            .await;
+        assert!(second.is_err(), "one row per key and run");
+    }
+
+    #[tokio::test]
+    async fn an_upgraded_journal_gains_an_empty_delivery_key() {
+        let database = store().await;
+        database
+            .execute_unprepared(T3_THREAD_COMMANDS_DDL)
+            .await
+            .unwrap();
+        database
+            .execute_unprepared(
+                "ALTER TABLE t3_thread_commands
+                 ADD COLUMN launch_step INTEGER NOT NULL DEFAULT 0;
+                 INSERT INTO t3_thread_commands
+                 (command_id, agent_run_id, kind, thread_id, payload_digest, created_at)
+                 VALUES ('old', 'run-1', 'dispatch_message', 't', 'd', 'now')",
+            )
+            .await
+            .unwrap();
+        install_chat_journal_schema(&database).await.unwrap();
+        assert_eq!(
+            column(
+                &database,
+                "SELECT command_id || ':' || COALESCE(delivery_key, '-') FROM t3_thread_commands"
+            )
+            .await,
+            ["old:-"]
+        );
+        let fresh = store().await;
+        install_chat_journal_schema(&fresh).await.unwrap();
+        assert_eq!(tables(&fresh).await, tables(&database).await);
     }
 }

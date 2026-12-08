@@ -171,10 +171,10 @@ async fn launch_default_coding_agent(
     )
     .await;
     match result {
-        Ok(session) => Ok(json!({
+        Ok(launched) => Ok(json!({
             "target_id": task.id,
-            "agent": session.agent,
-            "agent_run_id": session.agent_run_id,
+            "agent": launched.provider,
+            "agent_run_id": launched.agent_run_id,
         })),
         Err(error) => Ok(json!({
             "target_id": task.id,

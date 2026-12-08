@@ -10,7 +10,9 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use sea_orm::{ConnectionTrait, DatabaseTransaction, EntityTrait};
 use ticketry_entities::{agent_run, automation_attempt};
-use ticketry_launch::{ChatHostSlot, ChatStartRequest, RunHost, RunHostError, RunStanding};
+use ticketry_launch::{
+    ChatHostSlot, ChatStartRequest, Delivery, RunHost, RunHostError, RunStanding,
+};
 use ticketry_runs::{LaunchIntent, LaunchPreparationParticipant, RunsPersistenceError};
 use ticketry_terminal::{CleanupRuntimeObservation, TerminalCleanupService, TerminalLaunchService};
 use ticketry_work_management::CallerScope;
@@ -77,7 +79,7 @@ impl RunHost for ConfirmingChatHost {
             RunStanding::Ending
         })
     }
-    async fn deliver(&self, _run: &str, _text: &str) -> Result<(), RunHostError> {
+    async fn deliver(&self, _: &str, _: &str, _key: &str) -> Result<Delivery, RunHostError> {
         Err(RunHostError::Unsupported)
     }
 }

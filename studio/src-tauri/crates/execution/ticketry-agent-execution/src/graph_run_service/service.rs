@@ -485,14 +485,18 @@ impl GraphRunService {
         };
         let access = GraphAccess::project(&graph.project_id);
         let facts = scheduling_facts(&self.database, &root_id, &access, None).await?;
-        let frontier_pending = if mode == ExecutionMode::Serial {
+        let frontier = if mode == ExecutionMode::Serial {
             let standings =
                 ChatRunStandings::read(&self.database, self.terminal_launch.chat_host(), &root_id)
                     .await?;
             serial_frontier_pending(&self.database, &root_id, &facts, &standings).await?
         } else {
-            false
+            Default::default()
         };
+        if let Some(held_by) = &frontier.held_by {
+            eprintln!("[graph-run] serial frontier of {root_id} held by chat run {held_by}");
+        }
+        let frontier_pending = frontier.pending;
         let terminal_reconciliation_requested = mode == ExecutionMode::Serial
             && frontier_pending
             && facts
@@ -636,6 +640,7 @@ impl GraphRunService {
             root_id,
             launched,
             terminal_reconciliation_requested,
+            frontier_held_by: frontier.held_by,
         })
     }
 

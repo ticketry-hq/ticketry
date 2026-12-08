@@ -32,13 +32,17 @@ impl MergePreparationLauncher for TerminalMergePreparationLauncher {
     ) -> Result<LaunchedAgent, MergePreparationError> {
         let decision = record(&self.database, decision).await?;
         let cleanup = ticketry_terminal::TerminalCleanupService::with_tmux(self.database.clone());
-        let session =
-            super::launch_delivery::execute(&self.database, &self.terminals, &cleanup, &decision)
-                .await
-                .map_err(MergePreparationError::launch_failed)?;
+        let launched = Box::pin(super::launch_delivery::execute(
+            &self.database,
+            &self.terminals,
+            &cleanup,
+            &decision,
+        ))
+        .await
+        .map_err(MergePreparationError::launch_failed)?;
         Ok(LaunchedAgent {
-            agent: session.agent.unwrap_or(decision.provider),
-            agent_run_id: session.agent_run_id,
+            agent: launched.provider.unwrap_or(decision.provider),
+            agent_run_id: launched.agent_run_id,
         })
     }
 }

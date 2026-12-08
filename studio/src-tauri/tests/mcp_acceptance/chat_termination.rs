@@ -11,7 +11,9 @@ use tokio::time::{timeout, Duration};
 
 use super::{prepare_command_database, terminal_record, MissingTerminalRuntime};
 use ticketry_data_directory::DataDirectoryGuard;
-use ticketry_launch::{ChatHostSlot, ChatStartRequest, RunHost, RunHostError, RunStanding};
+use ticketry_launch::{
+    ChatHostSlot, ChatStartRequest, Delivery, RunHost, RunHostError, RunStanding,
+};
 use ticketry_mcp::{allowed_provider_operations, McpConfiguration, McpRuntime, SocketClient};
 use ticketry_runs::{LaunchIntent, LaunchPreparationParticipant, RunsPersistenceError};
 use ticketry_terminal::TerminalLaunchService;
@@ -52,7 +54,7 @@ impl RunHost for ConfirmingHost {
     async fn standing(&self, _: &str) -> Result<RunStanding, RunHostError> {
         Ok(RunStanding::Ended)
     }
-    async fn deliver(&self, _: &str, _: &str) -> Result<(), RunHostError> {
+    async fn deliver(&self, _: &str, _: &str, _key: &str) -> Result<Delivery, RunHostError> {
         Err(RunHostError::Unsupported)
     }
 }

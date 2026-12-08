@@ -28,6 +28,10 @@ pub struct GraphRunAdvanceResult {
     pub root_id: String,
     pub launched: Vec<LaunchedChild>,
     pub terminal_reconciliation_requested: bool,
+    /// `<code>:<agent run id>` of the chat run holding a serial frontier
+    /// because its end is unconfirmed: `chat_host_unavailable` when it is
+    /// live with no chat host installed, else `previous_run_unconfirmed`.
+    pub frontier_held_by: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

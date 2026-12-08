@@ -1,14 +1,16 @@
 //! A fake chat run host for agent-execution tests: readiness, each run's
-//! standing and whether its end confirms are scripted; every start and end
-//! is recorded. No network.
+//! standing, whether its end confirms and each follow-up's answer are
+//! scripted; every start, end and delivery is recorded. No network.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use sea_orm::DatabaseTransaction;
-use ticketry_launch::{ChatHostSlot, ChatStartRequest, RunHost, RunHostError, RunStanding};
+use ticketry_launch::{
+    ChatHostSlot, ChatStartRequest, Delivery, RunHost, RunHostError, RunStanding,
+};
 use ticketry_runs::{LaunchIntent, LaunchPreparationParticipant, RunsPersistenceError};
 
 #[derive(Default)]
@@ -21,6 +23,12 @@ pub struct FakeChatRunHost {
     pub unconfirmed: Mutex<HashSet<String>>,
     /// Each run's standing; a run not listed is not this host's.
     pub standings: Mutex<HashMap<String, RunStanding>>,
+    /// The next `end_and_confirm` signals `.0` on entry, then waits for `.1`.
+    pub gate: Mutex<Option<(Arc<tokio::sync::Notify>, Arc<tokio::sync::Notify>)>>,
+    /// Every follow-up asked for, as `(run, text, key)`, in order.
+    pub deliveries: Mutex<Vec<(String, String, String)>>,
+    /// The next follow-ups' answers, in order; once empty, `Unsupported`.
+    pub answers: Mutex<VecDeque<Result<Delivery, RunHostError>>>,
 }
 
 impl FakeChatRunHost {
@@ -40,9 +48,34 @@ impl FakeChatRunHost {
         self.set_standing(run, RunStanding::Ending);
     }
 
+    /// Holds the next end open: returns `(entered, release)`.
+    pub fn gate_next_end(&self) -> (Arc<tokio::sync::Notify>, Arc<tokio::sync::Notify>) {
+        let gate = (
+            Arc::new(tokio::sync::Notify::new()),
+            Arc::new(tokio::sync::Notify::new()),
+        );
+        *self.gate.lock().unwrap() = Some(gate.clone());
+        gate
+    }
+
     /// `run`'s next end confirms, and it reads Ended afterwards.
     pub fn confirm(&self, run: &str) {
         self.unconfirmed.lock().unwrap().remove(run);
+    }
+
+    /// The next follow-ups answer `answers`, in order.
+    pub fn answer(&self, answers: impl IntoIterator<Item = Result<Delivery, RunHostError>>) {
+        self.answers.lock().unwrap().extend(answers);
+    }
+
+    /// The keys the follow-ups were asked under, in order.
+    pub fn delivery_keys(&self) -> Vec<String> {
+        self.deliveries
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|(_, _, key)| key.clone())
+            .collect()
     }
 
     /// `run` reads `standing` until its end is confirmed.
@@ -86,6 +119,11 @@ impl RunHost for FakeChatRunHost {
         if !self.is_ready() {
             return Err(RunHostError::Unavailable);
         }
+        let gate = self.gate.lock().unwrap().take();
+        if let Some((entered, release)) = gate {
+            entered.notify_one();
+            release.notified().await;
+        }
         if self.unconfirmed.lock().unwrap().contains(agent_run_id) {
             return Err(RunHostError::Pending {
                 message: "the thread did not go idle".to_owned(),
@@ -108,8 +146,22 @@ impl RunHost for FakeChatRunHost {
             .ok_or(RunHostError::Unsupported)
     }
 
-    async fn deliver(&self, _agent_run_id: &str, _text: &str) -> Result<(), RunHostError> {
-        Err(RunHostError::Unsupported)
+    async fn deliver(
+        &self,
+        agent_run_id: &str,
+        text: &str,
+        key: &str,
+    ) -> Result<Delivery, RunHostError> {
+        self.deliveries.lock().unwrap().push((
+            agent_run_id.to_owned(),
+            text.to_owned(),
+            key.to_owned(),
+        ));
+        self.answers
+            .lock()
+            .unwrap()
+            .pop_front()
+            .unwrap_or(Err(RunHostError::Unsupported))
     }
 }
 

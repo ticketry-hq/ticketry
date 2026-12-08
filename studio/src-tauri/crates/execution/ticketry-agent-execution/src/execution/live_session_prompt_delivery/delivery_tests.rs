@@ -124,6 +124,7 @@ async fn a_refused_about_to_type_hook_prevents_delivery() {
     let live = LiveAgentSession {
         agent_run_id: "missing-run".to_owned(),
         provider: Provider::Claude,
+        host: ticketry_runs::RunHostKind::Terminal,
     };
     let mut calls = 0;
     let result = deliver(&live, "prompt".to_owned(), || {

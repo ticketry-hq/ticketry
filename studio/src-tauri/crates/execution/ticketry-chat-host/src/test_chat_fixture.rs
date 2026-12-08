@@ -99,6 +99,16 @@ impl ChatFixture {
         self.fixed.lock().unwrap().down = true;
     }
 
+    /// A new run host over the same store and T3, as after a restart: it
+    /// holds nothing in memory from the old one.
+    pub(crate) fn restarted_host(&self) -> Arc<ChatRunHost> {
+        Arc::new(ChatRunHost::with_access(
+            HostAccess::Fixed(self.fixed.clone()),
+            self.database.clone(),
+            None,
+        ))
+    }
+
     pub(crate) async fn start() -> Self {
         Self::start_with(|_| None).await
     }

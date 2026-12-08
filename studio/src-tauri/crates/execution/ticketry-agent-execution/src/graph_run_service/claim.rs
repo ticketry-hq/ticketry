@@ -124,7 +124,8 @@ impl LaunchPreparationParticipant for CampaignClaim<'_> {
             ClaimSelection::Automatic => {
                 let pending =
                     serial_frontier_pending(transaction, self.root_id, &facts, self.standings)
-                        .await?;
+                        .await?
+                        .pending;
                 automatic_candidates(&facts, self.mode, pending)
             }
         };
@@ -206,25 +207,49 @@ impl LaunchPreparationParticipant for CampaignClaim<'_> {
     }
 }
 
-/// True while a claimed child still holds the serial frontier: it is not
+/// Whether a serial frontier is held, and by which chat run when that run's
+/// end is unconfirmed: the reason an advance that launches nothing gives.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(super) struct SerialFrontier {
+    pub(super) pending: bool,
+    /// `<code>:<agent run id>`: `chat_host_unavailable` for a live chat run
+    /// with no chat host installed, else `previous_run_unconfirmed`.
+    pub(super) held_by: Option<String>,
+}
+
+/// Pending while a claimed child still holds the serial frontier: it is not
 /// satisfied, has live work, or its chat run's end is not confirmed.
 pub(super) async fn serial_frontier_pending(
     database: &impl sea_orm::ConnectionTrait,
     root_id: &str,
     facts: &[ChildSchedulingFacts],
     standings: &ChatRunStandings,
-) -> Result<bool, sea_orm::DbErr> {
+) -> Result<SerialFrontier, sea_orm::DbErr> {
     let claims = launch_claim::Entity::find()
         .filter(launch_claim::Column::RootId.eq(root_id))
         .all(database)
         .await?;
-    Ok(claims.into_iter().any(|claim| {
-        standings.unconfirmed(&claim.agent_run_id)
-            || facts
-                .iter()
-                .find(|facts| compact(&facts.child.id) == claim.task_id)
-                .is_none_or(|facts| !facts.child.is_satisfied() || facts.has_live_work)
-    }))
+    let mut frontier = SerialFrontier::default();
+    for claim in claims {
+        let run = claim.agent_run_id.as_str();
+        let child_pending = facts
+            .iter()
+            .find(|facts| compact(&facts.child.id) == claim.task_id)
+            .is_none_or(|facts| !facts.child.is_satisfied() || facts.has_live_work);
+        let unconfirmed = standings.unconfirmed(run);
+        frontier.pending |= child_pending || unconfirmed;
+        // Named only when the chat run is what holds it, not a child at work.
+        let needs_host = standings.needs_chat_host(run);
+        if unconfirmed && (needs_host || !child_pending) {
+            let code = if needs_host {
+                "chat_host_unavailable"
+            } else {
+                "previous_run_unconfirmed"
+            };
+            frontier.held_by.get_or_insert_with(|| format!("{code}:{run}"));
+        }
+    }
+    Ok(frontier)
 }
 
 async fn validate_retry(
@@ -268,14 +293,21 @@ async fn validate_retry(
     Ok(())
 }
 
-/// A chat run's previous launch is over only when its host reports Ended;
-/// Live, Ending or Unknown refuses the retry as unconfirmed.
+/// A chat run's previous launch is over only when its standing is Ended.
+/// A live one with no chat host installed refuses `chat_host_unavailable`
+/// (only a person's End releases it); Live, Ending or Unknown otherwise
+/// refuses the retry as unconfirmed.
 fn chat_run_ended(
     standings: &ChatRunStandings,
     agent_run_id: &str,
 ) -> Result<bool, RunsPersistenceError> {
     match standings.of(agent_run_id) {
         Some(standing) if standing.is_ended() => Ok(true),
+        Some(_) if standings.needs_chat_host(agent_run_id) => Err(RunsPersistenceError::new(
+            RunsPersistenceErrorCode::ChatHostUnavailable,
+            "The previous chat run is still live and no chat host is running to stop it. \
+             End it, then try again.",
+        )),
         Some(_) => Err(RunsPersistenceError::new(
             RunsPersistenceErrorCode::PreviousRunUnconfirmed,
             "The previous chat run is not confirmed stopped.",
@@ -338,12 +370,15 @@ mod tests {
 
     #[test]
     fn a_chat_runs_retry_waits_for_its_host_to_report_ended() {
-        let standings = ChatRunStandings::from_pairs(&[
-            ("ended", RunStanding::Ended),
-            ("ending", RunStanding::Ending),
-            ("unknown", RunStanding::Unknown),
-            ("live", RunStanding::Live),
-        ]);
+        let standings = ChatRunStandings::from_pairs(
+            &[
+                ("ended", RunStanding::Ended),
+                ("ending", RunStanding::Ending),
+                ("unknown", RunStanding::Unknown),
+                ("live", RunStanding::Live),
+            ],
+            true,
+        );
         assert!(matches!(chat_run_ended(&standings, "ended"), Ok(true)));
         for run in ["ending", "unknown", "live"] {
             assert_eq!(
@@ -358,5 +393,22 @@ mod tests {
         );
         assert!(standings.unconfirmed("ending") && !standings.unconfirmed("ended"));
         assert!(!standings.unconfirmed("a-terminal-run"));
+    }
+
+    #[test]
+    fn with_no_chat_host_a_live_chat_run_names_the_missing_host() {
+        let standings = ChatRunStandings::from_pairs(
+            &[
+                ("ended", RunStanding::Ended),
+                ("live", RunStanding::Unknown),
+            ],
+            false,
+        );
+        assert!(matches!(chat_run_ended(&standings, "ended"), Ok(true)));
+        assert_eq!(
+            chat_run_ended(&standings, "live").unwrap_err().code(),
+            RunsPersistenceErrorCode::ChatHostUnavailable
+        );
+        assert!(standings.needs_chat_host("live") && !standings.needs_chat_host("ended"));
     }
 }

@@ -149,6 +149,18 @@ impl TerminalLaunchService {
                 report.cleanup_pending += 1;
                 continue;
             }
+            // Its delivery is still ending the item's live runs.
+            if effect.state == "prepared"
+                && super::undelivered_policy::awaits_policy_delivery(
+                    &self.database,
+                    &effect.request_id,
+                )
+                .await
+                .map_err(super::service::storage)?
+            {
+                report.deferred += 1;
+                continue;
+            }
             match self.execute(material).await {
                 Ok(_) => report.applied += 1,
                 Err(error)

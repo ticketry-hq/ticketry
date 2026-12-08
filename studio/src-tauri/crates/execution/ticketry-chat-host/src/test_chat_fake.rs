@@ -1,7 +1,7 @@
 //! A chat-capable fake T3 for the launch and recovery tests: it keeps threads
 //! and projects in memory and answers `launchThread`, `message.dispatch` and
 //! `run.interrupt` the way t3@0.1.14 did in Phase 0, with switches for a
-//! refusal, a lost reply and an unreadable thread. The fixture around it is
+//! refusal, a lost reply, a lost command and an unreadable thread. The fixture around it is
 //! `test_chat_fixture.rs`.
 
 use std::collections::HashMap;
@@ -41,6 +41,8 @@ pub(crate) struct ChatFake {
     pub(crate) refuse_launch: AtomicBool,
     pub(crate) drop_launch_reply: AtomicBool,
     pub(crate) drop_dispatch_reply: AtomicBool,
+    /// A dispatch never reaches T3: counted, not applied, no answer.
+    pub(crate) lose_dispatch: AtomicBool,
     pub(crate) unreadable: AtomicBool,
     /// The folder T3 reports instead of the one asked for.
     pub(crate) elsewhere: Mutex<Option<String>>,
@@ -50,8 +52,11 @@ pub(crate) struct ChatFake {
     pub(crate) project_answer: Mutex<Option<(u16, String)>>,
     /// Interrupts are counted and answered but leave the run as it was.
     pub(crate) ignore_interrupts: AtomicBool,
-    /// How long each thread read takes.
+    /// How long each thread read and shell snapshot takes.
     pub(crate) read_delay: Mutex<Option<std::time::Duration>>,
+    /// A child `(thread, server)` the agent's turn starts as its next
+    /// interrupt arrives, as a turn stopped late may still do.
+    pub(crate) child_on_interrupt: Mutex<Option<(String, String)>>,
     pub(crate) launches: AtomicUsize,
     pub(crate) dispatches: AtomicUsize,
     pub(crate) interrupts: AtomicUsize,
@@ -123,6 +128,9 @@ impl ChatFake {
 
     fn dispatch(&self, payload: &Value) -> ChatAnswer {
         self.dispatches.fetch_add(1, Ordering::SeqCst);
+        if self.lose_dispatch.load(Ordering::SeqCst) {
+            return ChatAnswer::Drop;
+        }
         let mut threads = self.threads.lock().unwrap();
         let Some(thread) = threads.get_mut(payload["threadId"].as_str().unwrap_or_default()) else {
             return ChatAnswer::Refuse("Thread not found.".into());
@@ -162,6 +170,10 @@ impl ChatFake {
             if run["id"] == payload["runId"] && !ignore {
                 run["status"] = json!("interrupted");
             }
+        }
+        drop(threads);
+        if let Some((child, server)) = self.child_on_interrupt.lock().unwrap().take() {
+            self.add_child(&child, Some(&server));
         }
         ChatAnswer::Reply(json!({"sequence": self.next_sequence()}))
     }

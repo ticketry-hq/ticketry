@@ -9,7 +9,7 @@
 use async_trait::async_trait;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use ticketry_entities::session;
-use ticketry_launch::{ChatStartRequest, RunHost, RunHostError, RunStanding};
+use ticketry_launch::{ChatStartRequest, Delivery, RunHost, RunHostError, RunStanding};
 use ticketry_runs::{work_item_id_forms, LaunchPreparationParticipant};
 
 /// The terminal host.
@@ -67,7 +67,13 @@ impl RunHost for TerminalRunHost {
         })
     }
 
-    async fn deliver(&self, _agent_run_id: &str, _text: &str) -> Result<(), RunHostError> {
+    /// Terminal follow-ups are typed by the handoff path, not keyed here.
+    async fn deliver(
+        &self,
+        _agent_run_id: &str,
+        _text: &str,
+        _key: &str,
+    ) -> Result<Delivery, RunHostError> {
         Err(RunHostError::Unsupported)
     }
 }

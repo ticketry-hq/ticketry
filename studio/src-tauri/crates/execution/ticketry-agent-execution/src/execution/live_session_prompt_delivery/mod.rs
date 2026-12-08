@@ -1,9 +1,15 @@
 //! Find live input-capable agent sessions and deliver composed prompts.
+//!
+//! A terminal session is input-capable when its provider publishes a
+//! ready-composer marker and its tmux session verifies. A chat run (a T3
+//! thread) is input-capable while it has not ended; its follow-ups go
+//! through the chat host's keyed delivery, not through typing.
 
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder};
 
-use ticketry_entities::session;
+use ticketry_entities::{agent_run, session};
 use ticketry_launch::{provider_contract, Provider};
+use ticketry_runs::{work_item_id_forms, RunHostKind};
 use ticketry_terminal::TmuxAdapter;
 use ticketry_terminal::{
     DeliveryTimings, PromptDelivery, PromptDeliveryError, PromptDeliveryTmux, TmuxPromptDelivery,
@@ -11,31 +17,34 @@ use ticketry_terminal::{
 
 const HANDOFF_READINESS_TIMEOUT_SECONDS_ENV: &str = "TICKETRY_HANDOFF_READINESS_TIMEOUT_SECONDS";
 
-/// A live input-capable session, and the provider whose composer
-/// contract governs typed delivery into it.
+/// A live input-capable session, the provider whose composer contract
+/// governs typed delivery into it, and the host it lives on.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct LiveAgentSession {
     pub agent_run_id: String,
     pub provider: Provider,
+    pub host: RunHostKind,
 }
 
 /// The work item's newest live, input-capable task session, if it has one.
 ///
-/// Open rows are checked against tmux newest first. If none verifies, the
-/// newest durable candidate still blocks a fresh spawn. Delivery then records
-/// the verification failure for an explicit retry instead of guessing that the
-/// existing agent is gone.
+/// Open terminal rows are checked against tmux newest first; a verified one
+/// wins. Otherwise the newest chat run that has not ended is the live agent.
+/// If neither, the newest durable terminal candidate still blocks a fresh
+/// spawn. Delivery then records the verification failure for an explicit
+/// retry instead of guessing that the existing agent is gone.
 pub(crate) async fn for_work_item(
     database: &DatabaseConnection,
     task_id: &str,
 ) -> Result<Option<LiveAgentSession>, sea_orm::DbErr> {
+    let chat = live_chat_run(database, task_id).await?;
     let candidates = open_sessions(database, task_id)
         .await?
         .into_iter()
         .filter_map(input_capable)
         .collect::<Vec<_>>();
     if candidates.is_empty() {
-        return Ok(None);
+        return Ok(chat);
     }
     // Runtime verification shells out to tmux, so it never runs on the async
     // executor. If every verification fails, preserve the newest durable
@@ -48,8 +57,34 @@ pub(crate) async fn for_work_item(
             .await
             .ok()
             .flatten()
+            .or(chat)
             .or(fallback),
     )
+}
+
+/// The work item's newest task run on the chat host that has not ended,
+/// whichever spelling of the work item id it recorded.
+async fn live_chat_run(
+    database: &DatabaseConnection,
+    task_id: &str,
+) -> Result<Option<LiveAgentSession>, sea_orm::DbErr> {
+    let runs = agent_run::Entity::find()
+        .filter(agent_run::Column::Host.eq(RunHostKind::T3Thread.as_str()))
+        .filter(agent_run::Column::Scope.eq("task"))
+        .filter(agent_run::Column::EndedAt.is_null())
+        .filter(agent_run::Column::IssueId.is_in(work_item_id_forms(task_id)))
+        .order_by_desc(agent_run::Column::StartedAt)
+        .order_by_desc(agent_run::Column::Id)
+        .all(database)
+        .await?;
+    Ok(runs.into_iter().find_map(|run| {
+        let provider = Provider::try_from(run.agent.as_deref()?).ok()?;
+        Some(LiveAgentSession {
+            agent_run_id: run.id,
+            provider,
+            host: RunHostKind::T3Thread,
+        })
+    }))
 }
 
 /// Find this run's open input-capable task session without selecting a
@@ -68,8 +103,9 @@ pub(crate) async fn for_agent_run(
         .and_then(input_capable))
 }
 
-/// Deliver a prompt after the caller's fallible preparation completes.
-/// The hook can persist a delivery marker; a refusal prevents all typing.
+/// Type a prompt into a terminal session after the caller's fallible
+/// preparation completes. The hook can persist a delivery marker; a refusal
+/// prevents all typing.
 pub(crate) async fn deliver<F, Fut>(
     live: &LiveAgentSession,
     prompt: String,
@@ -151,6 +187,7 @@ fn live_agent(agent: Option<&str>, agent_run_id: String) -> Option<LiveAgentSess
     Some(LiveAgentSession {
         agent_run_id,
         provider,
+        host: RunHostKind::Terminal,
     })
 }
 

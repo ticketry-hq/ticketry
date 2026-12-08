@@ -2,10 +2,12 @@
 //!
 //! Terminal incumbents are the task's open session rows, ended by the
 //! terminal cleanup service as before. Chat incumbents are the task's chat
-//! runs that have not ended, and ended ones whose host still reports their
-//! cleanup unconfirmed: each is ended with a workflow-decision fact, then its
-//! host must confirm the T3 work stopped (D-12). Nothing here decides between
-//! handoff and replacement (ADR 0013); runs are ended one at a time.
+//! runs whose standing is not Ended (`chat_run_standing`): each is ended with
+//! a workflow-decision fact, then its host must confirm the T3 work stopped
+//! (D-12). A live one with no chat host installed is refused before anything
+//! is recorded, so every attempt refuses it alike until a person ends it.
+//! Nothing here decides between handoff and replacement (ADR 0013); runs are
+//! ended one at a time.
 
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder};
 use ticketry_entities::agent_run;
@@ -13,6 +15,7 @@ use ticketry_launch::{ChatHostSlot, RunHostError};
 use ticketry_runs::{end_chat_run, work_item_id_forms, EndOfLifeOrigin, RunHostKind};
 use ticketry_terminal::{CleanupCause, TerminalCleanupService};
 
+use super::chat_run_standing::chat_run_standing;
 use super::handoff;
 
 /// Why a Work Item's previous run is not known to have ended.
@@ -20,6 +23,9 @@ use super::handoff;
 pub(crate) enum RunEndingError {
     /// The run's host could not confirm its work stopped.
     Unconfirmed { run: String, host: RunHostKind },
+    /// A live chat run, and no chat host installed to stop it. Nothing was
+    /// recorded; a person's End (which needs no host) lets the next one in.
+    NoChatHost { run: String },
     /// Ending the run failed outright.
     Failed { run: String, message: String },
 }
@@ -33,6 +39,7 @@ impl RunEndingError {
                 host: RunHostKind::T3Thread,
                 ..
             } => "previous_run_unconfirmed",
+            Self::NoChatHost { .. } => "chat_host_unavailable",
             _ => "previous_agent_not_ended",
         }
     }
@@ -40,6 +47,7 @@ impl RunEndingError {
     pub(crate) fn detail(&self) -> String {
         match self {
             Self::Unconfirmed { run, .. } => format!("{run}: cleanup unconfirmed"),
+            Self::NoChatHost { run } => format!("{run}: live, no chat host installed"),
             Self::Failed { run, message } => format!("{run}: {message}"),
         }
     }
@@ -82,16 +90,15 @@ pub(crate) async fn end_live_runs(
     Ok(())
 }
 
-/// The task's chat runs still live, and ended ones the installed host says
-/// are still ending (or cannot say). With no host installed (chat gate
-/// closed) nothing could ever confirm an ended run's cleanup, so only unended
-/// runs count; counting ended ones would leave the item unreplaceable.
+/// The task's chat runs whose standing is not Ended: live ones, and ended
+/// ones the installed host says are still ending. With no host installed an
+/// ended run counts as Ended (`chat_run_standing`), so only live ones count.
 async fn chat_incumbents(
     database: &DatabaseConnection,
     chat: &ChatHostSlot,
     work_item_id: &str,
     except_run: Option<&str>,
-) -> Result<Vec<String>, RunEndingError> {
+) -> Result<Vec<agent_run::Model>, RunEndingError> {
     let runs = agent_run::Entity::find()
         .filter(agent_run::Column::Host.eq(RunHostKind::T3Thread.as_str()))
         .filter(agent_run::Column::Scope.eq("task"))
@@ -100,26 +107,33 @@ async fn chat_incumbents(
         .all(database)
         .await
         .map_err(|error| failed("", error))?;
-    let installed = chat.host().is_some();
     let mut incumbents = Vec::new();
     for run in runs {
         if except_run == Some(run.id.as_str()) {
             continue;
         }
-        if run.ended_at.is_none() || (installed && !chat.standing(&run.id).await.is_ended()) {
-            incumbents.push(run.id);
+        if !chat_run_standing(chat, &run).await.is_ended() {
+            incumbents.push(run);
         }
     }
     Ok(incumbents)
 }
 
 /// Records the end (a no-op on an ended run), then waits for the host to
-/// confirm the run's T3 work stopped.
+/// confirm the run's T3 work stopped. With no host installed only a live run
+/// gets here, and it is refused before its end is recorded: recording it
+/// would turn this refusal into the fact that lets the next attempt pass.
 async fn end_chat(
     database: &DatabaseConnection,
     chat: &ChatHostSlot,
-    run: &str,
+    run: &agent_run::Model,
 ) -> Result<(), RunEndingError> {
+    let Some(host) = chat.host() else {
+        return Err(RunEndingError::NoChatHost {
+            run: run.id.clone(),
+        });
+    };
+    let run = run.id.as_str();
     end_chat_run(database, run, EndOfLifeOrigin::WorkflowDecision, None)
         .await
         .map_err(|error| failed(run, error))?;
@@ -127,7 +141,6 @@ async fn end_chat(
         run: run.to_owned(),
         host: RunHostKind::T3Thread,
     };
-    let host = chat.host().ok_or_else(unconfirmed)?;
     match host.end_and_confirm(run).await {
         Ok(()) => Ok(()),
         Err(RunHostError::Storage { message }) => Err(RunEndingError::Failed {
@@ -162,5 +175,7 @@ mod tests {
         assert_eq!(chat.code(), "previous_run_unconfirmed");
         assert_eq!(terminal.code(), "previous_agent_not_ended");
         assert_eq!(terminal.detail(), "run-2: terminal_cleanup_failed");
+        let no_host = RunEndingError::NoChatHost { run: "run-3".into() };
+        assert_eq!(no_host.code(), "chat_host_unavailable");
     }
 }

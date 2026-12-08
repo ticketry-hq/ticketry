@@ -5,6 +5,8 @@ use super::live_session_prompt_delivery;
 pub(crate) use live_session_prompt_delivery::{task_sessions, LiveAgentSession};
 use sea_orm::{DatabaseConnection, EntityTrait};
 use ticketry_entities::agent_run;
+use ticketry_launch::{ChatHostSlot, Delivery};
+use ticketry_runs::RunHostKind;
 
 pub(crate) async fn live_agent_session(
     database: &DatabaseConnection,
@@ -13,7 +15,32 @@ pub(crate) async fn live_agent_session(
     live_session_prompt_delivery::for_work_item(database, task_id).await
 }
 
-pub(crate) async fn deliver(live: &LiveAgentSession, prompt: String) -> Result<(), String> {
+/// Delivers `prompt` to the live session. A terminal session is typed into
+/// and answers `Sent` once typing succeeds. A chat run goes through the chat
+/// host's keyed delivery: `key` (the root Automation Attempt, else the
+/// decision) names one delivery for good, so a replay or a Retry child never
+/// sends a second message. An error means nothing was sent.
+pub(crate) async fn deliver(
+    live: &LiveAgentSession,
+    prompt: String,
+    key: &str,
+    chat: &ChatHostSlot,
+) -> Result<Delivery, String> {
+    match live.host {
+        RunHostKind::Terminal => type_into(live, prompt).await.map(|()| Delivery::Sent),
+        RunHostKind::T3Thread => {
+            let host = chat
+                .host()
+                .ok_or_else(|| "chat_host_unavailable".to_owned())?;
+            host.deliver(&live.agent_run_id, &prompt, key)
+                .await
+                .map_err(|error| error.to_string())
+        }
+    }
+}
+
+/// Types `prompt` into a terminal session.
+pub(crate) async fn type_into(live: &LiveAgentSession, prompt: String) -> Result<(), String> {
     live_session_prompt_delivery::deliver(live, prompt, || async { Ok(()) }).await
 }
 

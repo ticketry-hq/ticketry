@@ -4,7 +4,7 @@ use super::*;
 use crate::command_journal::CommandKind;
 use crate::test_chat_fake::ChatFixture;
 use sea_orm::ConnectionTrait;
-use ticketry_launch::{RunHost, RunHostError};
+use ticketry_launch::{Delivery, RunHost, RunHostError};
 
 fn recovery(fixture: &ChatFixture) -> Arc<ChatLaunchRecovery> {
     ChatLaunchRecovery::new(fixture.host.clone())
@@ -204,8 +204,9 @@ async fn a_follow_up_with_a_lost_reply_is_settled_from_the_thread() {
         .chat
         .drop_dispatch_reply
         .store(true, Ordering::SeqCst);
-    let error = fixture.host.deliver(&run, "and again").await.unwrap_err();
-    assert!(matches!(error, RunHostError::Pending { .. }), "{error:?}");
+    fixture.chat.complete_turn(&thread_of(&fixture, &run).await);
+    let delivery = fixture.host.deliver(&run, "and again", "root-1").await;
+    assert_eq!(delivery, Ok(Delivery::InFlight), "a lost reply after journaling");
     fixture
         .chat
         .drop_dispatch_reply

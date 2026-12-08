@@ -60,7 +60,7 @@ impl StagePipelineAgent for TerminalPipelineAgent {
                 &first,
             ))
             .await
-            .map(|s| s.agent_run_id);
+            .map(|launched| launched.agent_run_id);
         }
         if let Some(live) = if existing_run_id.is_some() || decision.handoff {
             let paths = ticketry_launch::LaunchPathsService::new(self.database.clone())
@@ -75,6 +75,8 @@ impl StagePipelineAgent for TerminalPipelineAgent {
                 })
                 .await
                 .map_err(|e| e.to_string())?;
+            // Stage pipelines stay on the terminal host: a chat incumbent is
+            // replaced by the fresh launch below, never typed into.
             crate::execution::handoff::live_agent_session_in_directory(
                 &self.database,
                 &decision.task_id,
@@ -82,10 +84,11 @@ impl StagePipelineAgent for TerminalPipelineAgent {
             )
             .await
             .map_err(|e| e.to_string())?
+            .filter(|live| live.host == ticketry_runs::RunHostKind::Terminal)
         } else {
             None
         } {
-            crate::execution::handoff::deliver(&live, prompt).await?;
+            crate::execution::handoff::type_into(&live, prompt).await?;
             return Ok(live.agent_run_id);
         }
         let mut launch = decision.clone();
@@ -100,14 +103,14 @@ impl StagePipelineAgent for TerminalPipelineAgent {
         let launch = ticketry_work_management::record(&self.database, &launch)
             .await
             .map_err(|e| e.to_string())?;
-        let session = Box::pin(crate::execution::launch_delivery::execute(
+        let launched = Box::pin(crate::execution::launch_delivery::execute(
             &self.database,
             &self.launch,
             &self.cleanup,
             &launch,
         ))
         .await?;
-        Ok(session.agent_run_id)
+        Ok(launched.agent_run_id)
     }
 
     async fn terminate(&self, agent_run_id: &str, attempt_id: &str) -> Result<(), String> {

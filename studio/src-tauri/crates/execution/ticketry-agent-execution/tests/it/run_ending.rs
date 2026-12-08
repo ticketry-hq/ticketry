@@ -1,7 +1,9 @@
 //! Replacement ends a Work Item's live runs on both hosts before the next
 //! agent starts: a chat incumbent is ended and its host must confirm its T3
-//! work stopped; one that does not confirm, or whose host is down or absent,
-//! settles `previous_run_unconfirmed` and nothing starts.
+//! work stopped; one that does not confirm, or whose host is down, settles
+//! `previous_run_unconfirmed` and nothing starts. With no chat host installed
+//! a live one refuses `chat_host_unavailable` without being ended, until a
+//! person ends it. Terminal recovery never starts the destination meanwhile.
 
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
@@ -10,7 +12,7 @@ use sea_orm::{ConnectionTrait, DatabaseConnection};
 use ticketry_agent_execution::execute_launch_delivery as execute;
 use ticketry_launch::{ChatHostSlot, RunStanding};
 use ticketry_terminal::{TerminalCleanupService, TerminalLaunchService};
-use ticketry_work_management::{record, LaunchPolicyDecision};
+use ticketry_work_management::{record, CallerScope, LaunchPolicyDecision};
 
 use super::chat_host_fake::{down_slot, ready_slot};
 use super::launch_delivery::execution_legacy_fixture::CLAIMED_CHILD;
@@ -70,7 +72,7 @@ impl Delivery {
     async fn deliver(
         &self,
         decision_id: &str,
-    ) -> Result<ticketry_entities::session::Model, String> {
+    ) -> Result<ticketry_agent_execution::LaunchedRun, String> {
         let decision = LaunchPolicyDecision {
             decision_id: decision_id.to_owned(),
             idempotency_key: format!("key-{decision_id}"),
@@ -102,9 +104,9 @@ async fn a_chat_incumbent_is_ended_and_confirmed_then_the_terminal_agent_starts(
     let delivery = Delivery::start(Some(slot)).await;
     delivery.chat_run("chat-live", 9001, false).await;
 
-    let session = delivery.deliver("decision-chat-1").await.unwrap();
+    let launched = delivery.deliver("decision-chat-1").await.unwrap();
 
-    assert!(session.terminated_at.is_none());
+    assert_eq!(launched.host, ticketry_runs::RunHostKind::Terminal);
     assert_eq!(host.ended(), ["chat-live"]);
     assert!(delivery.ended_at_recorded("chat-live").await);
 }
@@ -136,7 +138,7 @@ async fn an_unconfirmed_chat_incumbent_starts_nothing_until_its_host_confirms() 
 }
 
 #[tokio::test]
-async fn a_chat_host_that_is_down_or_absent_leaves_the_incumbent_unconfirmed() {
+async fn a_chat_host_that_is_down_leaves_the_incumbent_unconfirmed() {
     let (slot, _host) = down_slot();
     let down = Delivery::start(Some(slot)).await;
     down.chat_run("chat-down", 9003, false).await;
@@ -145,14 +147,95 @@ async fn a_chat_host_that_is_down_or_absent_leaves_the_incumbent_unconfirmed() {
         "previous_run_unconfirmed"
     );
     assert!(!down.started());
+}
 
+/// No chat host installed: a live chat run is refused the same way every
+/// time, never ended by replacement; a person's End needs no host and
+/// releases the item.
+#[tokio::test]
+async fn without_a_chat_host_a_live_chat_run_refuses_alike_until_a_person_ends_it() {
     let absent = Delivery::start(None).await;
     absent.chat_run("chat-absent", 9004, false).await;
-    assert_eq!(
-        absent.deliver("decision-absent").await.unwrap_err(),
-        "previous_run_unconfirmed"
+    for decision in ["decision-absent-1", "decision-absent-2"] {
+        assert_eq!(
+            absent.deliver(decision).await.unwrap_err(),
+            "chat_host_unavailable"
+        );
+        assert!(!absent.started());
+        assert!(!absent.ended_at_recorded("chat-absent").await);
+    }
+
+    ticketry_runs::end_chat_run(
+        &absent.database,
+        "chat-absent",
+        ticketry_runs::EndOfLifeOrigin::PersonStopAction,
+        None,
+    )
+    .await
+    .unwrap();
+    absent.deliver("decision-absent-3").await.unwrap();
+    assert!(absent.started());
+}
+
+/// Recovery leaves the destination's prepared launch to the delivery that is
+/// still ending the incumbent, and a failed replacement settles it failed:
+/// no recovery pass ever starts a second agent on the item.
+#[tokio::test]
+async fn terminal_recovery_never_starts_a_launch_whose_incumbent_is_not_ended() {
+    let (slot, host) = ready_slot();
+    host.hold("chat-slow");
+    let (entered, release) = host.gate_next_end();
+    let delivery = Delivery::start(Some(slot)).await;
+    delivery.chat_run("chat-slow", 9008, false).await;
+    let decision = LaunchPolicyDecision {
+        decision_id: "decision-slow".to_owned(),
+        idempotency_key: "key-decision-slow".to_owned(),
+        caller_scope: CallerScope::Interactive,
+        ..decision()
+    };
+    record(&delivery.database, &decision).await.unwrap();
+
+    let (delivered, ()) = tokio::join!(
+        execute(
+            &delivery.database,
+            &delivery.launch,
+            &delivery.cleanup,
+            &decision
+        ),
+        async {
+            tokio::time::timeout(std::time::Duration::from_secs(30), entered.notified())
+                .await
+                .expect("the delivery reached the incumbent's end");
+            // The end is still being confirmed; the destination is prepared.
+            assert_eq!(
+                count(
+                    &delivery.database,
+                    "SELECT COUNT(*) AS count FROM runs_launch_effects WHERE state = 'prepared'",
+                )
+                .await,
+                1
+            );
+            let report = delivery.launch.reconcile().await.unwrap();
+            assert_eq!(report.applied, 0, "{report:?}");
+            assert!(!delivery.started());
+            release.notify_one();
+        }
     );
-    assert!(!absent.started());
+    assert_eq!(delivered.unwrap_err(), "previous_run_unconfirmed");
+    assert_eq!(
+        count(
+            &delivery.database,
+            "SELECT COUNT(*) AS count FROM runs_launch_effects \
+             WHERE state = 'failed' AND last_error_code = 'previous_run_unconfirmed'",
+        )
+        .await,
+        1
+    );
+
+    // The end was never confirmed: still nothing to recover.
+    let report = delivery.launch.reconcile().await.unwrap();
+    assert_eq!(report.applied, 0, "{report:?}");
+    assert!(!delivery.started());
 }
 
 /// A build without a chat host can never confirm an ended chat run's

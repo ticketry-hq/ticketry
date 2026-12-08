@@ -52,6 +52,7 @@ Browser cases needing task/workflow state explicitly provision their disposable 
 - Task launch directories resolve through Workspace Runtime's nearest-owner traversal. A child's own active/conflict record selects its checkout; descendants share it. Integrated records are skipped for launches, which use the nearest ancestor's active/conflict task worktree or the module checkout. Status and Changes continue to show the integrated record; see [worktrees and changes](worktrees-and-changes.md).
 - Task launch preparation records the resolved working directory on the Agent Run. Production provider execution refreshes it from the materialized command before spawning, so readback follows the actual execution directory if integration changed ownership after preparation.
 - A workflow handoff continues a live session only when its recorded Agent Run working directory matches the resolved destination. After child integration, a session still in the child's isolated checkout is replaced with a fresh run in the shared ancestor or module checkout. The same rule applies to destination bindings with stage pipelines.
+- A handoff can continue a live chat run (a T3 thread) as well as a terminal session; a verified terminal session is preferred. The destination prompt goes to the chat host as one follow-up keyed by the root Automation Attempt, so a replayed decision or a Retry child never sends a second message. The host waits for the thread to go idle (up to the handoff readiness timeout) before sending. While a sent follow-up's reply is outstanding the decision stays pending and the attempt unsettled; the next pass answers from the journaled row without waiting, and restart recovery resends a lost send once with its saved ids. A refused follow-up settles the attempt failed without a retry; a failure before anything was journaled settles it retryable. Stage pipelines stay on terminal sessions and replace a chat incumbent.
 - The composer's **Where the conversation runs** radiogroup offers **Default (Terminal)** or **Default (Chat)** (from Settings > Conversations > **Default host**), **Terminal** and **Chat**. The choice applies to that one launch: closing the composer forgets it and leaves the saved default unchanged. A no-prompt entry (the **New conversation** row or Cmd+I) with a saved Chat default opens the composer preset to Chat instead of launching, and **Start** stays disabled (title **Type a message to start**) until there is text. While the resolved host is Chat and the chat host is not Ready, the composer says **Chat host is not running**; **Start** then shows a focused alert that sends no `CreateAgentRun` or terminal request, and its **Start in a terminal instead** button starts the same prompt and agent as a terminal Conversation. A successful Chat launch needs the supervised chat host (desktop only); browser development always reports it Off.
 - Durable run and terminal records support restoration after reload; the desktop harness proves that round-trip for Run item. Conversation restoration and run status are detailed in [conversations](conversations.md) and [agent lifecycle and status](agent-lifecycle-and-status.md).
 - Fresh task launches and handoffs check stage skills with the same read-only checker used by workflow configuration, against the resolved provider and actual working directory (including a selected worktree). Missing names and provider read failures produce a persistent run warning, not a launch refusal. The terminal surface shows every missing/unchecked name and provider after acknowledgement and when revisiting the run. A new run checks again after installation; the historical run keeps its warning. Warning text does not enter PTY output or provider arguments. Existing stage-skill prompt text and pinned required-skill refusal remain unchanged.
@@ -59,6 +60,14 @@ Browser cases needing task/workflow state explicitly provision their disposable 
 - If background recovery already owns a launch effect, the requesting launch waits for that same effect to settle and acknowledges its durable session. It does not create a second terminal or report lease contention as launch refusal.
 
 ## Verifying it
+
+`ticketry-agent-execution/tests/it/post_integration_handoff_chat.rs` covers a chat
+handoff left pending while its follow-up is in flight and settled once when sent,
+a Retry child sharing its root's key, a refused follow-up and a failure before
+journaling; `ticketry-chat-host`'s `follow_up_delivery` tests cover one dispatch
+per key and a lost dispatch resent once after a restart. Run
+`cargo test -p ticketry-agent-execution --test it post_integration_handoff` and
+`cargo test -p ticketry-chat-host --lib follow_up_delivery`.
 
 CODING-2968's `ticketry-agent-execution/tests/it/post_integration_handoff.rs`
 covers an integrated child entering Review with sibling work present in the
@@ -111,7 +120,7 @@ The initial migration probe found the historical Cmd+Enter picker trigger stale:
 
 ## Relevant code
 
-- `studio/src-tauri/crates/execution/ticketry-agent-execution/src/execution/live_session_prompt_delivery/`: private live-session lookup and fallible pre-delivery preparation; handoff delegates typed delivery while retaining the destination-directory fence.
+- `studio/src-tauri/crates/execution/ticketry-agent-execution/src/execution/live_session_prompt_delivery/`: private live-session lookup (verified terminal sessions, then live chat runs) and fallible pre-delivery preparation; handoff delegates typed delivery while retaining the destination-directory fence, and `execution/chat_handoff.rs` sends a chat incumbent's keyed follow-up through `ticketry-chat-host`'s `follow_up_delivery.rs`.
 
 - `studio/src/features/agents`: launch, lifecycle/status, run actions and terminal integration, shared with [Agent lifecycle and status](agent-lifecycle-and-status.md) and the terminal map entries.
 - `studio/src/features/agents/terminal/StageSkillWarning.tsx`: Apollo-backed persistent warning banner outside the terminal renderer.

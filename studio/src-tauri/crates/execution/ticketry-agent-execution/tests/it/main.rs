@@ -5,11 +5,14 @@
 
 mod chat_delivery;
 mod chat_host_fake;
+mod chat_module_checkout;
+mod chat_startup_grace;
 mod execution_graph_facts;
 mod launch_delivery;
 mod launch_delivery_replay;
 mod launch_delivery_routing;
 mod post_integration_handoff;
+mod stage_pipeline_chat_incumbent;
 mod post_integration_handoff_chat;
 mod post_integration_workflow;
 mod run_ending;

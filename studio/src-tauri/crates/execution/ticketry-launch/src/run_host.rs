@@ -11,6 +11,7 @@
 
 use std::fmt;
 use std::sync::{Arc, RwLock};
+use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use ticketry_runs::LaunchPreparationParticipant;
@@ -116,6 +117,7 @@ pub trait RunHost: Send + Sync + 'static {
 #[derive(Clone, Default)]
 pub struct ChatHostSlot {
     host: Arc<RwLock<Option<Arc<dyn RunHost>>>>,
+    installed_at: Arc<RwLock<Option<Instant>>>,
 }
 
 impl ChatHostSlot {
@@ -126,6 +128,25 @@ impl ChatHostSlot {
     /// Installs (or replaces) the chat host every clone of this slot sees.
     pub fn install(&self, host: Arc<dyn RunHost>) {
         *self.host.write().expect("chat host slot poisoned") = Some(host);
+        *self.installed_at.write().expect("chat host slot poisoned") = Some(Instant::now());
+    }
+
+    /// True while the installed host is not taking ticket launches yet and
+    /// was installed less than `grace` ago: a host still starting up, whose
+    /// refusal an automated delivery waits out instead of spending.
+    pub fn is_starting(&self, grace: Duration) -> bool {
+        let installed = *self.installed_at.read().expect("chat host slot poisoned");
+        self.host().is_some()
+            && !self.accepts_ticket_launches()
+            && installed.is_some_and(|at| at.elapsed() < grace)
+    }
+
+    /// Moves the install time back by `by`, as if the host had been
+    /// installed that long ago.
+    #[doc(hidden)]
+    pub fn backdate_install(&self, by: Duration) {
+        let mut installed = self.installed_at.write().expect("chat host slot poisoned");
+        *installed = installed.and_then(|at| at.checked_sub(by));
     }
 
     /// The installed host, Ready or not.
@@ -327,7 +348,10 @@ mod tests {
         let slot = ChatHostSlot::new();
         slot.install(Arc::new(FakeHost::default()));
         let host = slot.host().unwrap();
-        assert_eq!(host.deliver("run", "go on", "sent").await, Ok(Delivery::Sent));
+        assert_eq!(
+            host.deliver("run", "go on", "sent").await,
+            Ok(Delivery::Sent)
+        );
         assert_eq!(
             host.deliver("run", "go on", "other").await,
             Err(RunHostError::Unsupported)

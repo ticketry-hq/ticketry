@@ -87,22 +87,26 @@ impl ChatRunHost {
         else {
             return Ok(Delivery::InFlight);
         };
-        match connection.call(command.tag, command.payload).await {
+        // The row is journaled: from here an error is not "nothing was
+        // journaled", so a failed settle leaves it pending for recovery.
+        let settled = match connection.call(command.tag, command.payload).await {
             Ok(reply) => {
                 let sequence = reply.get("sequence").and_then(Value::as_i64);
                 CommandJournal::mark_accepted(&self.database, &command_id, sequence)
                     .await
-                    .map_err(storage)?;
-                Ok(Delivery::Sent)
+                    .map(|_| Delivery::Sent)
             }
             Err(RpcError::Rejected { message, .. }) => {
                 CommandJournal::mark_rejected(&self.database, &command_id, &message)
                     .await
-                    .map_err(storage)?;
-                Ok(Delivery::Rejected)
+                    .map(|_| Delivery::Rejected)
             }
             Err(_) => Ok(Delivery::InFlight),
-        }
+        };
+        Ok(settled.unwrap_or_else(|error| {
+            eprintln!("Ticketry follow-up {command_id}: settle deferred to recovery: {error}");
+            Delivery::InFlight
+        }))
     }
 
     /// The thread of a chat run that has not ended.

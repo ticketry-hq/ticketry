@@ -9,11 +9,11 @@
 //! goes back through interactive authority: the decision's material is used
 //! as resolved. Nothing here speaks T3, opens tmux or writes a session row.
 
-use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
-use ticketry_entities::{agent_run, issue, project, worktree};
+use sea_orm::EntityTrait;
+use ticketry_entities::{agent_run, issue, project};
 use ticketry_launch::{
-    admit_chat_ticket, ChatStartRequest, ChatTicket, CreateTerminalSession, RunHostError,
-    TerminalLaunchError, TerminalLaunchErrorCode,
+    admit_chat_ticket, chat_ticket_checkout, ChatStartRequest, ChatTicket, CreateTerminalSession,
+    RunHostError, TerminalLaunchError, TerminalLaunchErrorCode,
 };
 use ticketry_runs::{
     LaunchPreparationParticipant, ParticipantPair, RunHostKind, RunsPersistenceErrorCode,
@@ -67,8 +67,8 @@ fn lease_for(readiness: Option<&str>) -> i64 {
 impl TerminalLaunchService {
     /// Admits, prepares and leases a ticket run for the chat host. Every
     /// refusal (material the chat host cannot run, a host that cannot take a
-    /// ticket now, a task without a worktree) comes before anything is
-    /// written. `claim` joins a caller's own row to the transaction.
+    /// ticket now, a folder that is not a Git checkout on a branch) comes
+    /// before anything is written. `claim` joins a caller's own row to the transaction.
     pub async fn prepare_chat_ticket(
         &self,
         mut request: CreateTerminalSession,
@@ -181,8 +181,10 @@ impl TerminalLaunchService {
     }
 
     /// The ticket's key, branch and repository root, read before anything
-    /// is written. A chat thread is created on the task worktree's branch,
-    /// so a task without one is refused rather than run elsewhere.
+    /// is written. The thread is created on the branch checked out in the
+    /// ticket's folder: its task worktree, or the module checkout when the
+    /// ticket has none (D-33). A folder that is not a Git checkout on a
+    /// branch is refused rather than run elsewhere.
     async fn ticket_material(
         &self,
         request: &CreateTerminalSession,
@@ -199,24 +201,19 @@ impl TerminalLaunchService {
             .map_err(storage)?
             .map(|row| row.slug)
             .ok_or_else(|| invalid("The ticket's project does not exist."))?;
-        let folder = self.working_directory(request).await?.unwrap_or_default();
-        let checkout = worktree::Entity::find()
-            .filter(worktree::Column::Path.eq(&folder))
-            .one(&self.database)
-            .await
-            .map_err(storage)?
-            .ok_or_else(|| {
-                TerminalLaunchError::new(
-                    TerminalLaunchErrorCode::UnusableFolder,
-                    "A chat ticket run needs its task worktree.",
-                )
-            })?;
+        let checkout = chat_ticket_checkout(
+            &self.database,
+            &request.project_id,
+            &request.module_id,
+            &request.issue_id,
+        )
+        .await?;
         Ok(ChatTicket {
             key: format!("{slug}-{}", task.sequence_id),
             state_name: decision.state_name.clone().unwrap_or_default(),
             branch: checkout.branch,
             reasoning: decision.reasoning.clone(),
-            repository_root: checkout.repo_root,
+            repository_root: checkout.repository_root,
         })
     }
 }

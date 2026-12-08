@@ -26,7 +26,7 @@ mod legacy;
 use legacy::{CLAIMED_CHILD, MODULE, PARALLEL_ROOT, PROJECT};
 
 #[derive(Default)]
-struct ProviderBoundary(Mutex<Vec<String>>);
+pub(super) struct ProviderBoundary(pub(super) Mutex<Vec<String>>);
 #[async_trait]
 impl TerminalLaunchRuntime for ProviderBoundary {
     async fn preflight(&self, _: &CreateTerminalSession) -> Result<(), TerminalLaunchError> {

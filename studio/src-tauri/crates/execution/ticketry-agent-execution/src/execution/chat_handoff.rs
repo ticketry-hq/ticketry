@@ -50,7 +50,7 @@ pub(crate) async fn continue_in_chat(
     prompt: String,
 ) -> Result<LaunchedRun, String> {
     let key = delivery_key(database, automation_attempt_id, decision).await?;
-    let delivered = handoff::deliver(live, prompt, &key, chat).await;
+    let delivered = handoff::deliver(database, live, prompt, &key, chat).await;
     let launched = LaunchedRun {
         agent_run_id: live.agent_run_id.clone(),
         provider: Some(decision.provider.clone()),

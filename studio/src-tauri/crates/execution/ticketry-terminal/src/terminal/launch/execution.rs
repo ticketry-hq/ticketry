@@ -149,12 +149,9 @@ impl TerminalLaunchService {
                 report.cleanup_pending += 1;
                 continue;
             }
-            // Its delivery is still ending the item's live runs.
-            if effect.state == "prepared"
-                && super::undelivered_policy::awaits_policy_delivery(
-                    &self.database,
-                    &effect.request_id,
-                )
+            // Its delivery is still ending the item's live runs, or left it
+            // leased and died: replay owns it while the decision is undelivered.
+            if super::undelivered_policy::awaits_policy_delivery(&self.database, &effect.request_id)
                 .await
                 .map_err(super::service::storage)?
             {

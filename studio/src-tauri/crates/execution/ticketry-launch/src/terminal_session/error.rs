@@ -30,6 +30,10 @@ pub enum TerminalLaunchErrorCode {
     ChatProfileUnsupported,
     /// A previous run's end is not confirmed yet (live, ending, or unknown).
     PreviousRunUnconfirmed,
+    /// A chat ticket's folder is not a Git checkout on a branch (D-33).
+    ChatFolderNotACheckout,
+    /// The chat host refused to start the ticket's thread.
+    ChatLaunchRejected,
 }
 
 #[derive(Debug)]
@@ -80,6 +84,8 @@ impl TerminalLaunchError {
             TerminalLaunchErrorCode::ChatProviderUnsupported => "chat_provider_unsupported",
             TerminalLaunchErrorCode::ChatProfileUnsupported => "chat_profile_unsupported",
             TerminalLaunchErrorCode::PreviousRunUnconfirmed => "previous_run_unconfirmed",
+            TerminalLaunchErrorCode::ChatFolderNotACheckout => "chat_folder_not_a_checkout",
+            TerminalLaunchErrorCode::ChatLaunchRejected => "chat_launch_rejected",
         }
     }
 }
@@ -108,9 +114,10 @@ impl From<RunHostError> for TerminalLaunchError {
         let code = match &error {
             RunHostError::Unavailable => TerminalLaunchErrorCode::ChatHostUnavailable,
             RunHostError::Storage { .. } => TerminalLaunchErrorCode::Storage,
-            RunHostError::Rejected { .. }
-            | RunHostError::Unsupported
-            | RunHostError::Pending { .. } => TerminalLaunchErrorCode::RuntimeStartFailed,
+            RunHostError::Rejected { .. } => TerminalLaunchErrorCode::ChatLaunchRejected,
+            RunHostError::Unsupported | RunHostError::Pending { .. } => {
+                TerminalLaunchErrorCode::RuntimeStartFailed
+            }
         };
         Self::new(code, error.to_string())
     }
@@ -140,6 +147,10 @@ mod tests {
         assert_eq!(outage.code_str(), "chat_host_unavailable");
         let host = TerminalLaunchError::from(RunHostError::Unavailable);
         assert_eq!(host.code_str(), "chat_host_unavailable");
+        let rejected = TerminalLaunchError::from(RunHostError::Rejected {
+            message: "no".to_owned(),
+        });
+        assert_eq!(rejected.code_str(), "chat_launch_rejected");
         for (code, name) in [
             (
                 TerminalLaunchErrorCode::ChatProviderUnsupported,
@@ -152,6 +163,10 @@ mod tests {
             (
                 TerminalLaunchErrorCode::PreviousRunUnconfirmed,
                 "previous_run_unconfirmed",
+            ),
+            (
+                TerminalLaunchErrorCode::ChatFolderNotACheckout,
+                "chat_folder_not_a_checkout",
             ),
         ] {
             assert_eq!(TerminalLaunchError::new(code, "no").code_str(), name);

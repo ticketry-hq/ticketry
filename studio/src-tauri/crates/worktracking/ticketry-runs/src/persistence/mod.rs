@@ -23,6 +23,7 @@ mod delivery_mode;
 mod end_of_life;
 mod error;
 mod intent;
+mod keyed_dispatch;
 mod launch_claim;
 mod launch_cleanup;
 mod launch_defer;
@@ -34,6 +35,7 @@ mod launch_preparation;
 mod launch_probe;
 mod launch_reconciliation;
 mod launch_scan;
+mod launch_unstarted_failure;
 mod lifecycle;
 mod lifecycle_types;
 mod mcp_handshake;
@@ -69,6 +71,7 @@ pub use delivery_mode::DeliveryMode;
 pub use end_of_life::{record_run_ended, record_sweep_ended, terminating_signal, EndOfLifeOrigin};
 pub use error::{RunsPersistenceError, RunsPersistenceErrorCode};
 pub use intent::LaunchIntent;
+pub use keyed_dispatch::keyed_dispatch_state;
 pub use launch_claim::{ClaimedLaunch, MAX_LEASE_SECONDS};
 pub use launch_cleanup::CleanupProgress;
 pub use launch_dispatch::LaunchDispatchService;
@@ -78,7 +81,6 @@ pub use launch_outcome::LaunchSettlementParticipant;
 pub use launch_outcome::{LaunchOutcome, RecordedLaunch};
 pub use launch_preparation::LaunchPreparationParticipant;
 pub use launch_preparation::{PrepareLaunchRequest, PreparedLaunch, RunSnapshot};
-pub use participant_pair::ParticipantPair;
 pub use launch_probe::{LaunchRuntimeProbe, RuntimeIdentity, RuntimeObservation};
 pub use launch_reconciliation::{
     LaunchReconciliationService, ReconciledEffect, ReconciliationDecision, ReconciliationReport,
@@ -92,6 +94,7 @@ pub use ownership_manifest::{
     owned_tables as owned_run_tables, ADOPTED_TABLES, ATTEMPT_COLUMNS,
     AUTHORED_TABLES as RUN_OWNED_AUTHORED_TABLES, DJANGO_COMPATIBILITY_PORTS, DJANGO_OWNER_ENV,
 };
+pub use participant_pair::ParticipantPair;
 pub use queries::run_holding_in;
 pub use readiness::{
     publish as publish_readiness, published_readiness_is_complete, unavailable_error,

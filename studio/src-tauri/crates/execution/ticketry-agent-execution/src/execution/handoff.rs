@@ -6,7 +6,7 @@ pub(crate) use live_session_prompt_delivery::{task_sessions, LiveAgentSession};
 use sea_orm::{DatabaseConnection, EntityTrait};
 use ticketry_entities::agent_run;
 use ticketry_launch::{ChatHostSlot, Delivery};
-use ticketry_runs::RunHostKind;
+use ticketry_runs::{keyed_dispatch_state, RunHostKind};
 
 pub(crate) async fn live_agent_session(
     database: &DatabaseConnection,
@@ -19,8 +19,11 @@ pub(crate) async fn live_agent_session(
 /// and answers `Sent` once typing succeeds. A chat run goes through the chat
 /// host's keyed delivery: `key` (the root Automation Attempt, else the
 /// decision) names one delivery for good, so a replay or a Retry child never
-/// sends a second message. An error means nothing was sent.
+/// sends a second message. An error means nothing was sent. With no chat
+/// host installed the key is answered from the journal alone: a row means a
+/// delivery may already have gone out, so only a key with none is refused.
 pub(crate) async fn deliver(
+    database: &DatabaseConnection,
     live: &LiveAgentSession,
     prompt: String,
     key: &str,
@@ -28,14 +31,22 @@ pub(crate) async fn deliver(
 ) -> Result<Delivery, String> {
     match live.host {
         RunHostKind::Terminal => type_into(live, prompt).await.map(|()| Delivery::Sent),
-        RunHostKind::T3Thread => {
-            let host = chat
-                .host()
-                .ok_or_else(|| "chat_host_unavailable".to_owned())?;
-            host.deliver(&live.agent_run_id, &prompt, key)
+        RunHostKind::T3Thread => match chat.host() {
+            Some(host) => host
+                .deliver(&live.agent_run_id, &prompt, key)
                 .await
-                .map_err(|error| error.to_string())
-        }
+                .map_err(|error| error.to_string()),
+            None => match keyed_dispatch_state(database, &live.agent_run_id, key)
+                .await
+                .map_err(|error| error.to_string())?
+                .as_deref()
+            {
+                Some("accepted") => Ok(Delivery::Sent),
+                Some("rejected") => Ok(Delivery::Rejected),
+                Some(_) => Ok(Delivery::InFlight),
+                None => Err("chat_host_unavailable".to_owned()),
+            },
+        },
     }
 }
 

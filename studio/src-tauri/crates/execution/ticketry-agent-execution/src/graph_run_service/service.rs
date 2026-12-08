@@ -17,8 +17,7 @@ use ticketry_entities::{
     issue, {graph_run, launch_claim},
 };
 use ticketry_launch::{compose_task_prompt, TaskPromptSource};
-use ticketry_launch::{resolve_ticket_host, CreateTerminalSession, TerminalLaunchKind};
-use ticketry_runs::RunHostKind;
+use ticketry_launch::{CreateTerminalSession, TerminalLaunchKind};
 use ticketry_terminal::TerminalLaunchService;
 use ticketry_work_management::{
     CallerScope, LaunchPolicyDecision, LaunchPolicyRequest, LaunchPolicyResolver,
@@ -30,6 +29,7 @@ pub(crate) fn set_production_mutations_open(open: bool) {
     PRODUCTION_MUTATIONS_OPEN.store(open, Ordering::Release);
 }
 
+use super::campaign_host::campaign_host as new_campaign_host;
 use super::child_launch::{campaign_host, launch_child, ChildLaunchFailure};
 use super::claim::{serial_frontier_pending, CampaignClaim, ClaimGeneration, ClaimSelection};
 use super::edition_mode::press_mode;
@@ -202,18 +202,6 @@ impl GraphRunService {
     /// Policy and graph validation finish before the first Graph Run write.
     /// Each child claim then commits with its Runs and Terminal launch material;
     /// runtime creation happens only after that transaction closes.
-    /// The host a new campaign's children run on (D-9): the stored default
-    /// while a chat host is installed, else a terminal. A Chat default the
-    /// host cannot take now is kept, so each child's preparation refuses it
-    /// with `chat_host_unavailable` rather than silently running elsewhere.
-    async fn campaign_host(&self) -> Result<RunHostKind, GraphRunServiceError> {
-        let settings = ticketry_settings::load_instant_launch_settings(&self.database).await?;
-        Ok(
-            resolve_ticket_host(None, &settings, self.terminal_launch.chat_host())
-                .unwrap_or(RunHostKind::T3Thread),
-        )
-    }
-
     pub async fn create_or_press(
         &self,
         request: GraphRunRequest,
@@ -278,7 +266,8 @@ impl GraphRunService {
                 "Launch policy resolved outside the dependency graph scope.",
             ));
         }
-        let host = self.campaign_host().await?;
+        let host =
+            new_campaign_host(&self.database, &self.terminal_launch, &decision, &root_id).await?;
         let policy_snapshot = serde_json::to_string(&GraphRunPolicySnapshot {
             policy_version: POLICY_SNAPSHOT_VERSION,
             workflow_revision: decision.policy_version,

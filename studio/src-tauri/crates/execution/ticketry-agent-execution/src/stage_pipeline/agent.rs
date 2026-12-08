@@ -30,6 +30,35 @@ pub(crate) struct TerminalPipelineAgent {
     pub cleanup: TerminalCleanupService,
 }
 
+impl TerminalPipelineAgent {
+    /// The work item's live run in the checkout the pipeline runs in.
+    async fn live_in_checkout(
+        &self,
+        decision: &LaunchPolicyDecision,
+        attempt_id: &str,
+    ) -> Result<Option<crate::execution::handoff::LiveAgentSession>, String> {
+        let paths = ticketry_launch::LaunchPathsService::new(self.database.clone())
+            .resolve(ticketry_launch::LaunchPathsRequest {
+                version: 1,
+                scope: ticketry_launch::LaunchScope::Task,
+                agent_run_id: attempt_id.to_owned(),
+                project_id: decision.project_id.clone(),
+                module_id: Some(decision.module_link.module_id.clone()),
+                task_id: Some(decision.task_id.clone()),
+                document_id: None,
+            })
+            .await
+            .map_err(|e| e.to_string())?;
+        crate::execution::handoff::live_agent_session_in_directory(
+            &self.database,
+            &decision.task_id,
+            paths.working_directory.as_deref(),
+        )
+        .await
+        .map_err(|e| e.to_string())
+    }
+}
+
 #[async_trait]
 impl StagePipelineAgent for TerminalPipelineAgent {
     async fn deliver(
@@ -56,6 +85,16 @@ impl StagePipelineAgent for TerminalPipelineAgent {
             // Stage pipelines stay on the terminal host (no chat pipeline in
             // Phase 3), whatever the default host says.
             first.host = Some(ticketry_runs::RunHostKind::Terminal.as_str().to_owned());
+            // A live chat run in the checkout is replaced, never continued:
+            // the kickoff's handoff would otherwise send it a follow-up.
+            if first.handoff
+                && self
+                    .live_in_checkout(decision, attempt_id)
+                    .await?
+                    .is_some_and(|live| live.host == ticketry_runs::RunHostKind::T3Thread)
+            {
+                first.handoff = false;
+            }
             return Box::pin(crate::execution::launch_delivery::execute(
                 &self.database,
                 &self.launch,
@@ -66,28 +105,11 @@ impl StagePipelineAgent for TerminalPipelineAgent {
             .map(|launched| launched.agent_run_id);
         }
         if let Some(live) = if existing_run_id.is_some() || decision.handoff {
-            let paths = ticketry_launch::LaunchPathsService::new(self.database.clone())
-                .resolve(ticketry_launch::LaunchPathsRequest {
-                    version: 1,
-                    scope: ticketry_launch::LaunchScope::Task,
-                    agent_run_id: attempt_id.to_owned(),
-                    project_id: decision.project_id.clone(),
-                    module_id: Some(decision.module_link.module_id.clone()),
-                    task_id: Some(decision.task_id.clone()),
-                    document_id: None,
-                })
-                .await
-                .map_err(|e| e.to_string())?;
             // Stage pipelines stay on the terminal host: a chat incumbent is
             // replaced by the fresh launch below, never typed into.
-            crate::execution::handoff::live_agent_session_in_directory(
-                &self.database,
-                &decision.task_id,
-                paths.working_directory.as_deref(),
-            )
-            .await
-            .map_err(|e| e.to_string())?
-            .filter(|live| live.host == ticketry_runs::RunHostKind::Terminal)
+            self.live_in_checkout(decision, attempt_id)
+                .await?
+                .filter(|live| live.host == ticketry_runs::RunHostKind::Terminal)
         } else {
             None
         } {

@@ -1,5 +1,6 @@
-//! A prepared launch whose policy decision is not delivered yet belongs to
-//! that decision's delivery, not to recovery.
+//! A due launch (prepared, or leased with an expired lease) whose policy
+//! decision is not delivered yet belongs to that decision's delivery, not to
+//! recovery.
 //!
 //! Delivery prepares the destination's Launch Effect, then ends the Work
 //! Item's live runs (a chat run's end can take minutes to confirm), and marks

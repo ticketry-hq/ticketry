@@ -67,7 +67,7 @@ pub trait LaunchSettlementParticipant: Send + Sync {
     ) -> Result<(), RunsPersistenceError>;
 }
 
-struct NoLaunchSettlementParticipant;
+pub(super) struct NoLaunchSettlementParticipant;
 
 #[async_trait]
 impl LaunchSettlementParticipant for NoLaunchSettlementParticipant {
@@ -105,6 +105,25 @@ impl EffectService {
         outcome: LaunchOutcome,
         participant: &dyn LaunchSettlementParticipant,
     ) -> Result<RecordedLaunch, RunsPersistenceError> {
+        self.settle(
+            effect_id,
+            lease_owner,
+            outcome,
+            participant,
+            LeaseRule::Held,
+        )
+        .await
+    }
+
+    /// Settles `outcome` in one transaction once `lease` admits the reporter.
+    pub(super) async fn settle(
+        &self,
+        effect_id: &str,
+        lease_owner: &str,
+        outcome: LaunchOutcome,
+        participant: &dyn LaunchSettlementParticipant,
+        lease: LeaseRule,
+    ) -> Result<RecordedLaunch, RunsPersistenceError> {
         validate_owner(lease_owner)?;
         validate_outcome(&outcome)?;
         let effect_id = database_uuid(effect_id);
@@ -127,7 +146,10 @@ impl EffectService {
                 settled: false,
             });
         }
-        validate_lease(&current, lease_owner)?;
+        match lease {
+            LeaseRule::Held => validate_lease(&current, lease_owner)?,
+            LeaseRule::Unstarted => validate_unstarted(&current, lease_owner)?,
+        }
 
         let now = Utc::now();
         let settled_at = timestamp::database_format(now);
@@ -377,6 +399,37 @@ fn already_settled(
         )),
         _ => Ok(None),
     }
+}
+
+/// Who may report an outcome.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum LeaseRule {
+    /// Only the holder of a live lease.
+    Held,
+    /// Anyone, while no other executor holds a live lease: the effect is
+    /// prepared, its lease expired, or `lease_owner` holds it.
+    Unstarted,
+}
+
+fn validate_unstarted(
+    current: &LaunchEffectRecord,
+    lease_owner: &str,
+) -> Result<(), RunsPersistenceError> {
+    let now = timestamp::database_now();
+    let free = current.state == "prepared"
+        || (current.state == "leased"
+            && (current.lease_owner.as_deref() == Some(lease_owner)
+                || current
+                    .lease_expires_at
+                    .as_deref()
+                    .is_none_or(|expires| expires <= now.as_str())));
+    if free {
+        return Ok(());
+    }
+    Err(RunsPersistenceError::new(
+        RunsPersistenceErrorCode::LaunchConflict,
+        "The Launch Effect is leased by another executor.",
+    ))
 }
 
 fn validate_lease(

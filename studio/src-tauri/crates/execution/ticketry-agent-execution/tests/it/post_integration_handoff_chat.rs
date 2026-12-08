@@ -35,11 +35,19 @@ impl Handoff {
     /// A store whose claimed child has a live chat run in the task's
     /// checkout and a pending root Automation Attempt.
     async fn start() -> Self {
+        Self::start_with(true).await
+    }
+
+    /// `installed`: whether the launch service has the chat host at all.
+    async fn start_with(installed: bool) -> Self {
         let directory = tempfile::tempdir().unwrap();
         let database = delivery_store(directory.path()).await;
         let (slot, host) = ready_slot();
-        let launch = TerminalLaunchService::new(database.clone(), Arc::new(StartingRuntime::default()))
-            .with_chat_host(slot);
+        let mut launch =
+            TerminalLaunchService::new(database.clone(), Arc::new(StartingRuntime::default()));
+        if installed {
+            launch = launch.with_chat_host(slot);
+        }
         let cleanup =
             TerminalCleanupService::new(database.clone(), Arc::new(SettlingCleanupRuntime));
         let handoff = Self {
@@ -126,7 +134,11 @@ impl Handoff {
     }
 
     async fn attempts(&self) -> i64 {
-        count(&self.database, "SELECT COUNT(*) AS count FROM automation_attempts").await
+        count(
+            &self.database,
+            "SELECT COUNT(*) AS count FROM automation_attempts",
+        )
+        .await
     }
 }
 
@@ -148,7 +160,9 @@ async fn an_in_flight_follow_up_stays_pending_then_settles_once_when_sent() {
     handoff
         .host
         .answer([Ok(Delivery::InFlight), Ok(Delivery::Sent)]);
-    let decision = handoff.decision("decision-chat-handoff", CallerScope::AutoStart).await;
+    let decision = handoff
+        .decision("decision-chat-handoff", CallerScope::AutoStart)
+        .await;
 
     assert_eq!(handoff.deliver(&decision).await, Ok(continued()));
     assert!(handoff.is_pending("decision-chat-handoff").await);
@@ -165,7 +179,11 @@ async fn an_in_flight_follow_up_stays_pending_then_settles_once_when_sent() {
             )
             .await
     );
-    assert_eq!(handoff.host.delivery_keys(), [ROOT, ROOT], "one key throughout");
+    assert_eq!(
+        handoff.host.delivery_keys(),
+        [ROOT, ROOT],
+        "one key throughout"
+    );
     assert_eq!(handoff.attempts().await, 1, "no Retry");
     assert!(handoff.host.started().is_empty() && handoff.host.ended().is_empty());
 }
@@ -182,7 +200,9 @@ async fn a_retry_child_delivers_under_its_roots_key() {
         .unwrap();
     handoff.attempt(CHILD, "pending", Some(ROOT)).await;
     handoff.host.answer([Ok(Delivery::Sent)]);
-    let decision = handoff.decision("decision-chat-retry", CallerScope::Retry).await;
+    let decision = handoff
+        .decision("decision-chat-retry", CallerScope::Retry)
+        .await;
 
     assert_eq!(handoff.deliver(&decision).await, Ok(continued()));
 
@@ -194,23 +214,88 @@ async fn a_retry_child_delivers_under_its_roots_key() {
 async fn a_rejected_follow_up_spends_the_decision_and_offers_no_retry() {
     let handoff = Handoff::start().await;
     handoff.host.answer([Ok(Delivery::Rejected)]);
-    let decision = handoff.decision("decision-chat-rejected", CallerScope::AutoStart).await;
+    let decision = handoff
+        .decision("decision-chat-rejected", CallerScope::AutoStart)
+        .await;
 
     assert_eq!(handoff.deliver(&decision).await, Ok(continued()));
 
     assert!(!handoff.is_pending("decision-chat-rejected").await);
-    assert!(handoff.attempt_is(ROOT, "failed", "AND retryable = 0").await);
+    assert!(
+        handoff
+            .attempt_is(ROOT, "failed", "AND retryable = 0")
+            .await
+    );
 }
 
 #[tokio::test]
 async fn an_error_before_journaling_spends_the_decision_and_settles_retryable() {
     let handoff = Handoff::start().await;
     handoff.host.answer([Err(RunHostError::Unavailable)]);
-    let decision = handoff.decision("decision-chat-down", CallerScope::AutoStart).await;
+    let decision = handoff
+        .decision("decision-chat-down", CallerScope::AutoStart)
+        .await;
 
     assert!(handoff.deliver(&decision).await.is_err());
 
     assert!(!handoff.is_pending("decision-chat-down").await);
-    assert!(handoff.attempt_is(ROOT, "failed", "AND retryable = 1").await);
+    assert!(
+        handoff
+            .attempt_is(ROOT, "failed", "AND retryable = 1")
+            .await
+    );
     assert!(handoff.host.started().is_empty(), "no fresh launch");
+}
+
+/// D-34: with no chat host installed, the key's journal row answers for the
+/// follow-up. A row still pending may already have reached the thread, so
+/// the decision stays pending and no Retry is offered; once the row is
+/// accepted the attempt settles continued.
+#[tokio::test]
+async fn without_a_chat_host_a_journaled_follow_up_is_answered_from_its_row() {
+    let handoff = Handoff::start_with(false).await;
+    ticketry_runs::install_chat_journal_schema(&handoff.database)
+        .await
+        .unwrap();
+    handoff
+        .database
+        .execute_unprepared(&format!(
+            "INSERT INTO t3_thread_commands (command_id, agent_run_id, kind, thread_id, \
+             payload_digest, state, created_at, delivery_key) VALUES ('command-keyed', \
+             '{CHAT_RUN}', 'dispatch_message', 'thread-keyed', 'digest', 'pending', \
+             '2026-12-08T09:30:00Z', '{ROOT}')"
+        ))
+        .await
+        .unwrap();
+    let decision = handoff
+        .decision("decision-chat-hostless", CallerScope::AutoStart)
+        .await;
+
+    assert_eq!(handoff.deliver(&decision).await, Ok(continued()));
+    assert!(
+        handoff.is_pending("decision-chat-hostless").await,
+        "not spent"
+    );
+    assert!(
+        handoff.attempt_is(ROOT, "pending", "").await,
+        "no failure, no Retry"
+    );
+
+    handoff
+        .database
+        .execute_unprepared("UPDATE t3_thread_commands SET state = 'accepted'")
+        .await
+        .unwrap();
+    assert_eq!(handoff.deliver(&decision).await, Ok(continued()));
+    assert!(!handoff.is_pending("decision-chat-hostless").await);
+    assert!(
+        handoff
+            .attempt_is(ROOT, "succeeded", "AND delivery_mode = 'continued'")
+            .await
+    );
+    assert_eq!(handoff.attempts().await, 1, "no Retry");
+    assert!(
+        handoff.host.deliveries.lock().unwrap().is_empty(),
+        "never asked a host"
+    );
 }

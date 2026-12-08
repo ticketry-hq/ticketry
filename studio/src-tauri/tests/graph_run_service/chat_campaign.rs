@@ -180,3 +180,87 @@ async fn an_auto_advanced_child_of_a_chat_campaign_launches_on_chat() {
         [first_run, launched[0].1.to_owned()]
     );
 }
+
+/// A seeded harness with a Chat default and a chat host that takes ticket
+/// launches; the root has no worktree row, so its children run in the
+/// module checkout (D-33).
+async fn chat_press_harness() -> (
+    TerminalLifecycleHarness,
+    DatabaseConnection,
+    Arc<TakingHost>,
+    GraphRunService,
+) {
+    let harness = TerminalLifecycleHarness::start().await;
+    let database = harness.database().await;
+    seed(&database, harness.data_directory()).await;
+    ticketry_runs::install_chat_journal_schema(&database)
+        .await
+        .unwrap();
+    database
+        .execute_unprepared(&format!(
+            "UPDATE worktracker_issue SET is_archived=1 WHERE id IN ('{BLOCKED}','{READY}')"
+        ))
+        .await
+        .unwrap();
+    default_host(&database, "t3_thread").await;
+    let host = Arc::new(TakingHost::default());
+    let slot = ChatHostSlot::new();
+    slot.install(host.clone());
+    let service = service_with_terminal(
+        &database,
+        launch_service(database.clone(), Arc::new(Runtime::default())).with_chat_host(slot),
+    );
+    (harness, database, host, service)
+}
+
+fn serial_press() -> GraphRunRequest {
+    GraphRunRequest {
+        root_id: TASK_ID.to_owned(),
+        access: GraphAccess::project(PROJECT_ID),
+        mode: Some(ExecutionMode::Serial),
+        provider_override: None,
+    }
+}
+
+#[tokio::test]
+async fn a_chat_campaign_runs_in_the_module_checkout_without_a_worktree_row() {
+    let (_harness, database, host, service) = chat_press_harness().await;
+
+    let first = service.create_or_press(serial_press()).await.unwrap();
+
+    assert_eq!(task_ids(&first), [CHILD_A]);
+    let run = first.launched[0].agent_run_id.clone();
+    assert_eq!(run_host(&database, &run).await, "t3_thread");
+    assert_eq!(*host.started.lock().unwrap(), [run]);
+}
+
+#[tokio::test]
+async fn a_chat_campaign_whose_folder_is_not_a_checkout_is_refused_before_any_write() {
+    let (harness, database, host, service) = chat_press_harness().await;
+    std::fs::remove_dir_all(harness.data_directory().join("module-base/.git")).unwrap();
+    let before = row_counts(&database).await;
+
+    let refused = service.create_or_press(serial_press()).await.unwrap_err();
+
+    assert_eq!(refused.code_str(), "chat_folder_not_a_checkout");
+    assert_eq!(row_counts(&database).await, before, "nothing written");
+    assert!(host.started.lock().unwrap().is_empty());
+}
+
+async fn row_counts(database: &DatabaseConnection) -> Vec<(&'static str, i64)> {
+    let mut counts = Vec::new();
+    for table in ["graph_runs", "agent_runs", "runs_launch_effects"] {
+        let count = database
+            .query_one_raw(Statement::from_string(
+                DbBackend::Sqlite,
+                format!("SELECT COUNT(*) AS count FROM {table}"),
+            ))
+            .await
+            .unwrap()
+            .unwrap()
+            .try_get::<i64>("", "count")
+            .unwrap();
+        counts.push((table, count));
+    }
+    counts
+}

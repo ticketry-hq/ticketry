@@ -549,6 +549,7 @@ ticketry-installation|select_bridge|fn|
 ticketry-installation|stage_import|fn|
 ticketry-installation|validate_recovery|fn|
 ticketry-installation|verify_snapshot|fn|
+ticketry-launch|ChatCheckout|struct|
 ticketry-launch|ChatHostSlot|struct|
 ticketry-launch|ChatStartRequest|struct|
 ticketry-launch|ChatTicket|struct|
@@ -601,6 +602,7 @@ ticketry-launch|build_document_chat_prompt|fn|
 ticketry-launch|build_instant_prompt|fn|
 ticketry-launch|build_planning_prompt|fn|
 ticketry-launch|build_task_prompt|fn|
+ticketry-launch|chat_ticket_checkout|fn|
 ticketry-launch|compose_task_prompt|fn|
 ticketry-launch|materialize|fn|
 ticketry-launch|mcp_server_spec|fn|
@@ -774,6 +776,7 @@ ticketry-runs|ensure_hook_spool_directory|fn|
 ticketry-runs|format_timestamp|fn|
 ticketry-runs|hook_spool_directory|fn|
 ticketry-runs|install_chat_journal_schema|fn|
+ticketry-runs|keyed_dispatch_state|fn|
 ticketry-runs|normalize_timestamp|fn|
 ticketry-runs|open_status_stream|fn|
 ticketry-runs|outbox_adopted|fn|

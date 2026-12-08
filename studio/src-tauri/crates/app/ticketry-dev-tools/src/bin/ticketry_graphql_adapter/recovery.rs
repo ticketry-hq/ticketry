@@ -1,4 +1,4 @@
-use std::{path::Path, sync::Arc, time::Duration};
+use std::{future::Future, path::Path, sync::Arc, time::Duration};
 
 use super::chat_recovery::ChatRuntimes;
 use ticketry_agent_execution::{
@@ -28,6 +28,24 @@ impl RecoveryRuntimes {
         chat_host: bool,
         ticket_authority: Option<TicketRunAuthority>,
     ) -> Result<Self, Box<dyn std::error::Error>> {
+        Self::start_with(composed, data_directory, || async move {
+            ChatRuntimes::start(composed, data_directory, chat_host, ticket_authority)
+        })
+        .await
+    }
+
+    /// [`Self::start`] with the chat step supplied. The chat host is
+    /// installed before the execution reconciler starts, so its startup
+    /// pass resolves recorded ticket decisions against the filled slot.
+    async fn start_with<F, Fut>(
+        composed: &ComposedCommandRuntime,
+        data_directory: &Path,
+        start_chat: F,
+    ) -> Result<Self, Box<dyn std::error::Error>>
+    where
+        F: FnOnce() -> Fut,
+        Fut: Future<Output = Option<ChatRuntimes>>,
+    {
         let database = composed.commands().clone();
         let spool = HookSpool::new(
             ticketry_runs::ensure_hook_spool_directory(data_directory)?,
@@ -50,6 +68,7 @@ impl RecoveryRuntimes {
             )
             .await?,
         );
+        let chat = start_chat().await;
         let execution = match ExecutionReconciliationRuntime::start(
             ExecutionReconciliationService::new(
                 database.clone(),
@@ -58,9 +77,9 @@ impl RecoveryRuntimes {
                     database.clone(),
                     Arc::new(composed.terminal_runtime().clone()),
                 )
-                .with_authority(Arc::new(
-                    ticketry_launch::LaunchAuthorityService::new(database),
-                ))
+                .with_authority(Arc::new(ticketry_launch::LaunchAuthorityService::new(
+                    database,
+                )))
                 // Recorded ticket decisions resolve their host here too, so
                 // the reconciler must see the chat host recovery installs.
                 .with_chat_host(composed.chat_host_slot()),
@@ -72,6 +91,7 @@ impl RecoveryRuntimes {
         {
             Ok(execution) => execution,
             Err(error) => {
+                stop_chat(chat).await;
                 stop_terminal(&terminal).await;
                 return Err(error.into());
             }
@@ -79,12 +99,12 @@ impl RecoveryRuntimes {
         let hooks = match spool.start(Duration::from_secs(1)).await {
             Ok((_, hooks)) => hooks,
             Err(error) => {
+                stop_chat(chat).await;
                 execution.shutdown().await;
                 stop_terminal(&terminal).await;
                 return Err(error.into());
             }
         };
-        let chat = ChatRuntimes::start(composed, data_directory, chat_host, ticket_authority);
         Ok(Self {
             execution,
             hooks,
@@ -99,12 +119,16 @@ impl RecoveryRuntimes {
     }
 
     pub(super) async fn shutdown(self) {
-        if let Some(chat) = self.chat {
-            chat.shutdown().await;
-        }
+        stop_chat(self.chat).await;
         self.execution.shutdown().await;
         self.hooks.shutdown().await;
         stop_terminal(&self.terminal).await;
+    }
+}
+
+async fn stop_chat(chat: Option<ChatRuntimes>) {
+    if let Some(chat) = chat {
+        chat.shutdown().await;
     }
 }
 
@@ -162,9 +186,31 @@ mod tests {
                 .code_str(),
             "execution_reconciliation_unavailable"
         );
-        let recovery = RecoveryRuntimes::start(&adopted.runtime, directory.path(), false, None)
-            .await
-            .unwrap();
+        // The chat step runs while graph mutations are still closed: the
+        // execution reconciler has not started, so its startup pass will see
+        // whatever chat host this step installs.
+        let at_chat_step = Arc::new(std::sync::Mutex::new(None));
+        let recovery = RecoveryRuntimes::start_with(&adopted.runtime, directory.path(), || {
+            let (service, request, seen) = (&service, request.clone(), at_chat_step.clone());
+            let runtime = &adopted.runtime;
+            let data_directory = directory.path();
+            async move {
+                let code = service
+                    .create(request)
+                    .await
+                    .unwrap_err()
+                    .code_str()
+                    .to_owned();
+                *seen.lock().unwrap() = Some(code);
+                ChatRuntimes::start(runtime, data_directory, false, None)
+            }
+        })
+        .await
+        .unwrap();
+        assert_eq!(
+            at_chat_step.lock().unwrap().as_deref(),
+            Some("execution_reconciliation_unavailable")
+        );
         assert!(
             !recovery.runs_chat(),
             "no chat runtimes unless requested, whatever the environment holds"

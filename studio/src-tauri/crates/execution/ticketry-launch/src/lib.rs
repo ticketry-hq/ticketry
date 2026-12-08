@@ -24,6 +24,7 @@
 //! planning types here without reaching into implementation modules.
 
 mod authority;
+mod chat_checkout;
 mod chat_ticket;
 mod paths;
 mod planning;
@@ -34,10 +35,11 @@ mod terminal_session;
 mod trace_reasons;
 
 pub use authority::{
-    admit_chat_ticket, compose_task_prompt, InteractiveLaunchAuthority, LaunchAuthorityError,
-    LaunchAuthorityErrorCode, LaunchAuthorityService, ResolvedLaunchMaterial, TaskPromptSource,
-    resolve_ticket_host,
+    admit_chat_ticket, compose_task_prompt, resolve_ticket_host, InteractiveLaunchAuthority,
+    LaunchAuthorityError, LaunchAuthorityErrorCode, LaunchAuthorityService, ResolvedLaunchMaterial,
+    TaskPromptSource,
 };
+pub use chat_checkout::{chat_ticket_checkout, ChatCheckout};
 pub use chat_ticket::ChatTicket;
 pub use paths::{
     LaunchPathsError, LaunchPathsErrorCode, LaunchPathsRequest, LaunchPathsService,

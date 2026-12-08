@@ -81,9 +81,9 @@ async fn a_pending_key_answers_in_flight_at_once_and_sends_nothing() {
         Ok(Delivery::InFlight)
     );
     // The thread is busy again and the host is down: neither is waited on.
-    fixture
-        .chat
-        .edit_thread(&thread, |thread| thread["runs"][0]["status"] = "running".into());
+    fixture.chat.edit_thread(&thread, |thread| {
+        thread["runs"][0]["status"] = "running".into()
+    });
     fixture.host_went_down();
     let asked = Instant::now();
     assert_eq!(
@@ -186,10 +186,41 @@ async fn a_busy_thread_is_waited_on_up_to_the_bound() {
         .unwrap();
     let endpoint = fixture.host.ready_endpoint().unwrap();
     let busy = wait_for_idle(&endpoint, &thread, Duration::from_millis(300)).await;
-    assert!(matches!(busy, Err(RunHostError::Pending { .. })), "{busy:?}");
+    assert!(
+        matches!(busy, Err(RunHostError::Pending { .. })),
+        "{busy:?}"
+    );
     fixture.chat.complete_turn(&thread);
     assert_eq!(
         wait_for_idle(&endpoint, &thread, Duration::from_millis(300)).await,
         Ok(())
     );
+}
+
+/// Once the keyed row is journaled and sent, a failed settle is not "nothing
+/// was journaled": the delivery answers InFlight and the row stays pending
+/// for recovery, so the caller never spends the decision as a failure.
+#[tokio::test]
+async fn a_settle_that_fails_after_the_send_answers_in_flight() {
+    use sea_orm::ConnectionTrait;
+    let fixture = ChatFixture::start().await;
+    let (run, _) = idle_run(&fixture).await;
+    fixture
+        .database
+        .execute_unprepared(
+            "CREATE TRIGGER refuse_settle BEFORE UPDATE ON t3_thread_commands \
+             WHEN NEW.state = 'accepted' BEGIN SELECT RAISE(ABORT, 'disk full'); END",
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        fixture.host.deliver(&run, "go on", "root-1").await,
+        Ok(Delivery::InFlight)
+    );
+    assert_eq!(dispatches(&fixture), 1);
+    let row = CommandJournal::dispatch_for_key(&fixture.database, &run, "root-1")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(row.state, "pending");
 }

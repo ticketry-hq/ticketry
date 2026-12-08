@@ -6,8 +6,15 @@
 //! ended and confirmed; the decision is spent, the lease renewed and the
 //! first prompt sent. Every outcome marks the decision delivered exactly
 //! once (D-29): a refusal, an incumbent that would not end, or a start.
-//! A handoff edge with a live chat incumbent never reaches here: launch
-//! delivery continues that run as a follow-up (S4).
+//! One refusal is waited out instead: an automated decision (auto-start or
+//! retry) meeting a host that is installed but still starting stays pending
+//! for the next reconciliation pass, for at most [`STARTUP_GRACE`] after the
+//! host was installed (D-34). A handoff edge with a live chat incumbent never
+//! reaches here: launch delivery continues that run as a follow-up (S4).
+//! Launch delivery is the only caller; a Graph Run child prepares its chat
+//! launch itself.
+
+use std::time::Duration;
 
 use sea_orm::DatabaseConnection;
 
@@ -20,7 +27,7 @@ use ticketry_terminal::{TerminalCleanupService, TerminalLaunchService};
 use ticketry_work_management::{mark_delivered, CallerScope, LaunchPolicyDecision};
 
 use super::launch_delivery::record_delivery_mode;
-use super::launch_delivery_failure::{log_failure, DeliveryFailure};
+use super::launch_delivery_failure::DeliveryFailure;
 use super::launched_run::LaunchedRun;
 use super::replacement::{failure_message, settle_replacement_failure};
 use super::run_ending::end_live_runs;
@@ -34,19 +41,9 @@ pub(crate) struct ChatLaunch<'a> {
     pub claim: Option<&'a dyn LaunchPreparationParticipant>,
 }
 
-/// [`deliver`] for callers outside launch delivery (a Graph Run child):
-/// the failure is logged and its code returned.
-pub(crate) async fn execute(
-    service: &TerminalLaunchService,
-    database: &DatabaseConnection,
-    cleanup: &TerminalCleanupService,
-    decision: &LaunchPolicyDecision,
-    launch: ChatLaunch<'_>,
-) -> Result<LaunchedRun, String> {
-    deliver(service, database, cleanup, decision, launch)
-        .await
-        .map_err(|error| log_failure(decision, error))
-}
+/// How long after the chat host is installed an automated delivery waits
+/// for it to start taking ticket launches before a refusal is spent.
+const STARTUP_GRACE: Duration = Duration::from_secs(120);
 
 pub(super) async fn deliver(
     service: &TerminalLaunchService,
@@ -63,20 +60,17 @@ pub(super) async fn deliver(
     let retryable_scope = decision.caller_scope != CallerScope::Retry;
     let prepared = match service.prepare_chat_ticket(request, decision, claim).await {
         Ok(prepared) => prepared,
+        Err(error) if waits_for_startup(service, decision, &error) => {
+            // Nothing written, nothing spent: the next pass delivers it.
+            return Err(error.into());
+        }
         Err(error) if is_refusal(&error) => {
             // Nothing was written and no incumbent was touched: the decision
             // is spent and the attempt says why, so no replay retries it.
             mark_delivered(database, &decision.decision_id)
                 .await
                 .map_err(|error| error.code().to_owned())?;
-            // Material the chat host cannot run never becomes runnable by
-            // retrying; a host that is down, or a worktree not there yet, can.
-            let retryable = retryable_scope
-                && matches!(
-                    error.code,
-                    TerminalLaunchErrorCode::ChatHostUnavailable
-                        | TerminalLaunchErrorCode::UnusableFolder
-                );
+            let retryable = retryable_scope && refusal_is_retryable(&error);
             settle_refusal(database, automation_attempt_id, &error, retryable).await?;
             return Err(error.into());
         }
@@ -127,8 +121,8 @@ pub(super) async fn deliver(
 }
 
 /// Refusals that come before anything is written: the host cannot take a
-/// ticket now, the material is one the chat host cannot run, or the task
-/// has no worktree for a thread.
+/// ticket now, the material is one the chat host cannot run, or the task's
+/// folder is missing or not a Git checkout on a branch (D-33).
 fn is_refusal(error: &TerminalLaunchError) -> bool {
     matches!(
         error.code,
@@ -136,7 +130,31 @@ fn is_refusal(error: &TerminalLaunchError) -> bool {
             | TerminalLaunchErrorCode::ChatProviderUnsupported
             | TerminalLaunchErrorCode::ChatProfileUnsupported
             | TerminalLaunchErrorCode::UnusableFolder
+            | TerminalLaunchErrorCode::ChatFolderNotACheckout
     )
+}
+
+/// Only a host that is down can take the same launch later. Material the
+/// chat host cannot run, and a folder with no usable checkout, never become
+/// runnable by retrying the same launch: the person must change something
+/// first, so no Retry is offered.
+fn refusal_is_retryable(error: &TerminalLaunchError) -> bool {
+    error.code == TerminalLaunchErrorCode::ChatHostUnavailable
+}
+
+/// An automated decision refused only because the installed host is still
+/// starting: left pending rather than spent, within the startup grace.
+fn waits_for_startup(
+    service: &TerminalLaunchService,
+    decision: &LaunchPolicyDecision,
+    error: &TerminalLaunchError,
+) -> bool {
+    error.code == TerminalLaunchErrorCode::ChatHostUnavailable
+        && matches!(
+            decision.caller_scope,
+            CallerScope::AutoStart | CallerScope::Retry
+        )
+        && service.chat_host().is_starting(STARTUP_GRACE)
 }
 
 async fn settle_refusal(
@@ -179,11 +197,29 @@ mod tests {
             (TerminalLaunchErrorCode::EffectBusy, false),
             (TerminalLaunchErrorCode::Storage, false),
             (TerminalLaunchErrorCode::UnusableFolder, true),
+            (TerminalLaunchErrorCode::ChatFolderNotACheckout, true),
             (TerminalLaunchErrorCode::Conflict, false),
         ] {
             assert_eq!(
                 is_refusal(&TerminalLaunchError::new(code, "x")),
                 refusal,
+                "{code:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn only_a_host_that_is_down_is_a_retryable_refusal() {
+        for (code, retryable) in [
+            (TerminalLaunchErrorCode::ChatHostUnavailable, true),
+            (TerminalLaunchErrorCode::ChatProviderUnsupported, false),
+            (TerminalLaunchErrorCode::ChatProfileUnsupported, false),
+            (TerminalLaunchErrorCode::UnusableFolder, false),
+            (TerminalLaunchErrorCode::ChatFolderNotACheckout, false),
+        ] {
+            assert_eq!(
+                refusal_is_retryable(&TerminalLaunchError::new(code, "x")),
+                retryable,
                 "{code:?}"
             );
         }

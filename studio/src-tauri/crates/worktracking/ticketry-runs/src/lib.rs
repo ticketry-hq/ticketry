@@ -29,8 +29,8 @@ pub use hook_spool::{
 };
 pub use persistence::timestamp::{format as format_timestamp, normalize as normalize_timestamp};
 pub use persistence::{
-    adopt, end_chat_run, ensure_adopted, install_chat_journal_schema, open_status_stream,
-    outbox_adopted, owned_run_tables, preflight, publish_readiness,
+    adopt, end_chat_run, ensure_adopted, install_chat_journal_schema, keyed_dispatch_state,
+    open_status_stream, outbox_adopted, owned_run_tables, preflight, publish_readiness,
     published_readiness_is_complete, readiness_open, readiness_unavailable, record_chat_cleanup_in,
     record_first_mcp_handshake, record_run_ended, record_sweep_ended, register_status_graphql,
     run_holding_in, terminating_signal, unavailable_error, work_item_id_forms, AdoptionEvidence,
@@ -42,12 +42,11 @@ pub use persistence::{
     LaunchOutcome, LaunchPreparationParticipant, LaunchReconciliationService,
     LaunchRuntimeEvidence, LaunchRuntimeProbe, LaunchSettlementParticipant, LifecycleAcceptance,
     LifecycleFact, LifecycleService, NewStatusEvent, OutboxService, ParticipantPair,
-    PrepareLaunchRequest,
-    PreparedLaunch, QueryProjectionService, ReconciledEffect, ReconciliationDecision,
-    ReconciliationReport, RecordedLaunch, RunHostKind, RunSnapshot, RunStatusCaughtUp,
-    RunStatusEvent, RunStatusFailed, RunStatusFrame, RunStatusResetRequired, RunStatusSnapshot,
-    RunsPersistenceError, RunsPersistenceErrorCode, RunsReadinessGate, RunsServices,
-    RuntimeIdentity, RuntimeObservation, Slice3Readiness, SourceClassification,
+    PrepareLaunchRequest, PreparedLaunch, QueryProjectionService, ReconciledEffect,
+    ReconciliationDecision, ReconciliationReport, RecordedLaunch, RunHostKind, RunSnapshot,
+    RunStatusCaughtUp, RunStatusEvent, RunStatusFailed, RunStatusFrame, RunStatusResetRequired,
+    RunStatusSnapshot, RunsPersistenceError, RunsPersistenceErrorCode, RunsReadinessGate,
+    RunsServices, RuntimeIdentity, RuntimeObservation, Slice3Readiness, SourceClassification,
     StatusCompactionService, StatusEventPayload, StatusEventRecord, StatusEventRepository,
     StatusStreamRequest, StatusStreamService, TerminalAcceptance, TerminalFact, TerminalOutcome,
     TransitionOccurrence, ADOPTED_TABLES, ATTEMPT_COLUMNS, AUTHORED_TABLES, COMPACTION_BATCH,

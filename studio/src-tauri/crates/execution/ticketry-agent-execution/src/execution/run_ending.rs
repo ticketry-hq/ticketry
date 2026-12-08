@@ -63,6 +63,17 @@ pub(crate) async fn end_live_runs(
     except_run: Option<&str>,
 ) -> Result<(), RunEndingError> {
     let replacement_id = format!("replacement:{work_item_id}");
+    // A live chat run with no host to stop it refuses the whole replacement,
+    // and that is known from Ticketry's own rows: decide it before any
+    // terminal incumbent is killed, so the refusal leaves every agent live.
+    let chat_runs = chat_incumbents(database, chat, work_item_id, except_run).await?;
+    if chat.host().is_none() {
+        if let Some(run) = chat_runs.first() {
+            return Err(RunEndingError::NoChatHost {
+                run: run.id.clone(),
+            });
+        }
+    }
     // A failed verified kill marks the row cleanup-pending. Replacement retry
     // must see that row again so it can finish the same cleanup effect.
     let sessions = handoff::task_sessions(database, work_item_id, true)
@@ -84,7 +95,7 @@ pub(crate) async fn end_live_runs(
                 message: error.code_str().to_owned(),
             })?;
     }
-    for run in chat_incumbents(database, chat, work_item_id, except_run).await? {
+    for run in chat_runs {
         end_chat(database, chat, &run).await?;
     }
     Ok(())
@@ -175,7 +186,9 @@ mod tests {
         assert_eq!(chat.code(), "previous_run_unconfirmed");
         assert_eq!(terminal.code(), "previous_agent_not_ended");
         assert_eq!(terminal.detail(), "run-2: terminal_cleanup_failed");
-        let no_host = RunEndingError::NoChatHost { run: "run-3".into() };
+        let no_host = RunEndingError::NoChatHost {
+            run: "run-3".into(),
+        };
         assert_eq!(no_host.code(), "chat_host_unavailable");
     }
 }

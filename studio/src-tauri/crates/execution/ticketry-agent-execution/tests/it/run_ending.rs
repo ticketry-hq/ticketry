@@ -15,7 +15,7 @@ use ticketry_terminal::{TerminalCleanupService, TerminalLaunchService};
 use ticketry_work_management::{record, CallerScope, LaunchPolicyDecision};
 
 use super::chat_host_fake::{down_slot, ready_slot};
-use super::launch_delivery::execution_legacy_fixture::CLAIMED_CHILD;
+use super::launch_delivery::execution_legacy_fixture::{CLAIMED_CHILD, MODULE, PROJECT};
 use super::launch_delivery::{count, decision, SettlingCleanupRuntime};
 use super::launch_delivery_routing::{delivery_store, StartingRuntime};
 
@@ -177,6 +177,53 @@ async fn without_a_chat_host_a_live_chat_run_refuses_alike_until_a_person_ends_i
     assert!(absent.started());
 }
 
+/// D-34: with no chat host, the live chat run's refusal is decided before
+/// any terminal incumbent is touched, so a refused replacement leaves the
+/// item's terminal agent running.
+#[tokio::test]
+async fn without_a_chat_host_a_refused_replacement_leaves_the_terminal_agent_running() {
+    let absent = Delivery::start(None).await;
+    absent.chat_run("chat-beside", 9010, false).await;
+    let terminal = uuid::Uuid::new_v4().to_string();
+    let name = ticketry_terminal::PersistedSessionName::for_agent_run(&terminal)
+        .unwrap()
+        .into_string();
+    absent
+        .database
+        .execute_unprepared(&format!(
+            "INSERT INTO agent_runs (id, issue_id, agent, status, started_at, scope, cwd) \
+             VALUES ('{terminal}', '{CLAIMED_CHILD}', 'claude', 'running', \
+             '2026-12-08 09:00:00', 'task', '/tmp'); \
+             INSERT INTO agent_terminal_sessions (agent_run_id, tmux_session_name, task_id, \
+             module_id, project_id, created_at, scope, agent) VALUES ('{terminal}', '{name}', \
+             '{CLAIMED_CHILD}', '{MODULE}', '{PROJECT}', '2026-12-08 09:00:00', 'task', 'claude');"
+        ))
+        .await
+        .unwrap();
+
+    assert_eq!(
+        absent.deliver("decision-beside").await.unwrap_err(),
+        "chat_host_unavailable"
+    );
+
+    assert!(
+        !absent.ended_at_recorded(&terminal).await,
+        "terminal agent left running"
+    );
+    assert_eq!(
+        count(
+            &absent.database,
+            &format!(
+                "SELECT COUNT(*) AS count FROM agent_terminal_sessions \
+                 WHERE agent_run_id = '{terminal}' AND runtime_cleanup_pending = 0"
+            ),
+        )
+        .await,
+        1
+    );
+    assert!(!absent.started());
+}
+
 /// Recovery leaves the destination's prepared launch to the delivery that is
 /// still ending the incumbent, and a failed replacement settles it failed:
 /// no recovery pass ever starts a second agent on the item.
@@ -233,6 +280,69 @@ async fn terminal_recovery_never_starts_a_launch_whose_incumbent_is_not_ended() 
     );
 
     // The end was never confirmed: still nothing to recover.
+    let report = delivery.launch.reconcile().await.unwrap();
+    assert_eq!(report.applied, 0, "{report:?}");
+    assert!(!delivery.started());
+}
+
+/// A replacement that settles its destination failed can be interrupted
+/// after taking the effect's lease (D-34). The lease that expires with no
+/// outcome must not hand terminal recovery a launch to start: recovery
+/// leaves the effect to the policy delivery, which settles it failed.
+#[tokio::test]
+async fn terminal_recovery_never_starts_a_destination_a_failed_replacement_left_leased() {
+    let (slot, host) = ready_slot();
+    host.hold("chat-stuck");
+    let (entered, release) = host.gate_next_end();
+    let delivery = Delivery::start(Some(slot)).await;
+    delivery.chat_run("chat-stuck", 9009, false).await;
+    let decision = LaunchPolicyDecision {
+        decision_id: "decision-stuck".to_owned(),
+        idempotency_key: "key-decision-stuck".to_owned(),
+        caller_scope: CallerScope::Interactive,
+        ..decision()
+    };
+    record(&delivery.database, &decision).await.unwrap();
+
+    let (delivered, ()) = tokio::join!(
+        execute(
+            &delivery.database,
+            &delivery.launch,
+            &delivery.cleanup,
+            &decision
+        ),
+        async {
+            tokio::time::timeout(std::time::Duration::from_secs(30), entered.notified())
+                .await
+                .expect("the delivery reached the incumbent's end");
+            // An earlier settle took the lease and stopped before recording
+            // an outcome; its lease has since expired.
+            delivery
+                .database
+                .execute_unprepared(
+                    "UPDATE runs_launch_effects SET state = 'leased', \
+                     lease_owner = 'replacement-failed:' || agent_run_id, \
+                     lease_expires_at = '2000-01-01 00:00:00' WHERE state = 'prepared'",
+                )
+                .await
+                .unwrap();
+            let report = delivery.launch.reconcile().await.unwrap();
+            assert_eq!(report.applied, 0, "{report:?}");
+            assert!(!delivery.started());
+            release.notify_one();
+        }
+    );
+    assert_eq!(delivered.unwrap_err(), "previous_run_unconfirmed");
+    assert_eq!(
+        count(
+            &delivery.database,
+            "SELECT COUNT(*) AS count FROM runs_launch_effects \
+             WHERE state = 'failed' AND last_error_code = 'previous_run_unconfirmed'",
+        )
+        .await,
+        1,
+        "the expired lease is settled, not left for recovery"
+    );
     let report = delivery.launch.reconcile().await.unwrap();
     assert_eq!(report.applied, 0, "{report:?}");
     assert!(!delivery.started());

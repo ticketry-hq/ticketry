@@ -2,14 +2,17 @@
 //!
 //! A Run Now whose run would go to the chat host must be one the host can
 //! take now; otherwise it is refused while the Story still sits in Ideas, so
-//! the person can pick another host without anything having moved. A host
-//! lost after this check is the committed late failure, with the chat code.
+//! the person can pick another host without anything having moved. The
+//! ticket's folder is checked too: a chat thread opens on the branch checked
+//! out there, so a folder that is not a Git checkout on a branch is refused
+//! `chat_folder_not_a_checkout` (D-33). A host lost after this check is the
+//! committed late failure, with the chat code.
 
 use sea_orm::DatabaseConnection;
 
 use ticketry_launch::{
-    admit_chat_ticket, resolve_ticket_host, ChatHostSlot, LaunchAuthorityError,
-    LaunchAuthorityErrorCode,
+    admit_chat_ticket, chat_ticket_checkout, resolve_ticket_host, ChatHostSlot,
+    LaunchAuthorityError, LaunchAuthorityErrorCode, TerminalLaunchErrorCode,
 };
 use ticketry_runs::RunHostKind;
 use ticketry_work_management::LaunchPolicyDecision;
@@ -21,7 +24,7 @@ const CHAT_REMEDY: &str = "Run it in a terminal, or start the chat host and try 
 
 /// Refuses, before anything commits, a Run Now whose resolved host is Chat
 /// and that the chat host cannot take: not installed or not accepting, a
-/// provider it cannot run, or a profile.
+/// provider it cannot run, a profile, or a folder with no branch checked out.
 pub(super) async fn chat_preflight(
     database: &DatabaseConnection,
     chat_host: &ChatHostSlot,
@@ -59,6 +62,25 @@ pub(super) async fn chat_preflight(
         LaunchAuthorityErrorCode::ChatProfileUnsupported => {
             unsupported(target, "chat_profile_unsupported", &error)
         }
+        _ => storage_refusal(target, error.to_string()),
+    })?;
+    chat_ticket_checkout(
+        database,
+        &decision.project_id,
+        &decision.module_link.module_id,
+        &decision.task_id,
+    )
+    .await
+    .map(drop)
+    .map_err(|error| match error.code {
+        TerminalLaunchErrorCode::ChatFolderNotACheckout
+        | TerminalLaunchErrorCode::UnusableFolder => refusal(
+            target.to_owned(),
+            error.code_str(),
+            error.to_string(),
+            Some("Run it in a terminal, or check out a branch in the module folder."),
+            None,
+        ),
         _ => storage_refusal(target, error.to_string()),
     })
 }

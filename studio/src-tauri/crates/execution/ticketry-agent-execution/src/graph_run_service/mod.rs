@@ -1,5 +1,6 @@
 //! Serialized create, manual press, and reset for one dependency-graph campaign.
 
+mod campaign_host;
 mod child_launch;
 mod claim;
 mod edition_mode;

@@ -14,7 +14,7 @@ use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 
 use ticketry_entities::launch_effect;
 use ticketry_launch::ChatHostSlot;
-use ticketry_runs::{AttemptOutcome, LaunchOutcome, RunsPersistenceErrorCode, RunsServices};
+use ticketry_runs::{AttemptOutcome, RunsPersistenceErrorCode, RunsServices};
 use ticketry_terminal::TerminalCleanupService;
 use ticketry_work_management::{mark_delivered, CallerScope, LaunchPolicyDecision};
 
@@ -58,12 +58,11 @@ pub(super) async fn end_live_agents(
     Ok(())
 }
 
-/// Lease time for settling a destination nobody may start.
-const SETTLE_LEASE_SECONDS: i64 = 60;
-
-/// Settles the destination's still-prepared Launch Effect failed with the
-/// replacement's code, cleanup confirmed: nothing was started. An effect
-/// another executor holds, or one already settled, is left to its owner.
+/// Settles the destination's unstarted Launch Effect failed with the
+/// replacement's code, cleanup confirmed: nothing was started. One write
+/// settles it, so a crash never leaves it leased without an outcome. An
+/// effect another executor holds live, or one already settled otherwise, is
+/// left to its owner.
 async fn settle_destination(
     database: &DatabaseConnection,
     destination_run_id: &str,
@@ -81,26 +80,19 @@ async fn settle_destination(
     for effect in effects {
         match runs
             .effects()
-            .claim(&effect.effect_id, &owner, SETTLE_LEASE_SECONDS)
+            .fail_unstarted(
+                &effect.effect_id,
+                &owner,
+                error.code(),
+                failure_message(error),
+                retryable,
+            )
             .await
         {
             Ok(_) => {}
             Err(error) if error.code() == RunsPersistenceErrorCode::LaunchConflict => continue,
             Err(error) => return Err(error.to_string()),
         }
-        runs.effects()
-            .record_outcome(
-                &effect.effect_id,
-                &owner,
-                LaunchOutcome::Failed {
-                    code: error.code().to_owned(),
-                    message: failure_message(error).to_owned(),
-                    retryable,
-                    cleanup_confirmed: true,
-                },
-            )
-            .await
-            .map_err(|error| error.to_string())?;
     }
     Ok(())
 }

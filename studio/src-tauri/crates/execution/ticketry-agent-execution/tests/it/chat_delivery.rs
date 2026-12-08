@@ -52,7 +52,13 @@ impl ChatDelivery {
                 DbBackend::Sqlite,
                 "UPDATE worktrees SET path = ?, repo_root = ? WHERE id = 'worktree-893'",
                 [
-                    worktree.path().canonicalize().unwrap().display().to_string().into(),
+                    worktree
+                        .path()
+                        .canonicalize()
+                        .unwrap()
+                        .display()
+                        .to_string()
+                        .into(),
                     directory.path().display().to_string().into(),
                 ],
             ))
@@ -71,6 +77,20 @@ impl ChatDelivery {
             launch,
             cleanup,
         }
+    }
+
+    /// The folder the task's module is linked to: its checkout when the
+    /// task has no worktree row.
+    pub(super) fn module_folder(&self) -> &std::path::Path {
+        self._directory.path()
+    }
+
+    /// Drops the task's worktree row, so its runs resolve the module folder.
+    pub(super) async fn without_worktree(&self) {
+        self.database
+            .execute_unprepared("DELETE FROM worktrees WHERE id = 'worktree-893'")
+            .await
+            .unwrap();
     }
 
     pub(super) async fn default_host(&self, host: &str) {
@@ -106,11 +126,14 @@ impl ChatDelivery {
         record(&self.database, &decision).await.unwrap()
     }
 
-    pub(super) async fn deliver(&self, decision: &LaunchPolicyDecision) -> Result<LaunchedRun, String> {
+    pub(super) async fn deliver(
+        &self,
+        decision: &LaunchPolicyDecision,
+    ) -> Result<LaunchedRun, String> {
         execute(&self.database, &self.launch, &self.cleanup, decision).await
     }
 
-    async fn delivered(&self, decision: &LaunchPolicyDecision) -> bool {
+    pub(super) async fn delivered(&self, decision: &LaunchPolicyDecision) -> bool {
         count(
             &self.database,
             &format!(
@@ -149,10 +172,18 @@ async fn a_chat_run_starts_once_in_the_task_worktree() {
     assert_eq!(starts.len(), 1);
     let ticket = starts[0].ticket.clone().expect("a ticket start");
     // The host titles the thread '<KEY> · <state>' from these.
-    assert_eq!((ticket.key.as_str(), ticket.state_name.as_str()), ("T893-893", "Todo"));
+    assert_eq!(
+        (ticket.key.as_str(), ticket.state_name.as_str()),
+        ("T893-893", "Todo")
+    );
     assert_eq!(
         starts[0].worktree_path,
-        chat.worktree.path().canonicalize().unwrap().display().to_string()
+        chat.worktree
+            .path()
+            .canonicalize()
+            .unwrap()
+            .display()
+            .to_string()
     );
     assert!(chat.delivered(&decision).await);
 }

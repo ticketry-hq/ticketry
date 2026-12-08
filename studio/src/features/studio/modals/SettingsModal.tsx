@@ -3,7 +3,6 @@ import {
   lazy,
   Suspense,
   useEffect,
-  useId,
   useRef,
   useState,
   type ReactNode,
@@ -29,11 +28,10 @@ import {
 import { KeybindingSettings } from "./KeybindingSettings";
 import { InstantSettingsPanel } from "../../settings";
 import { GlobalMcpSettingsPanel } from "../../global-mcp";
-import {
-  AppUpdateAvailabilityIndicator,
-  AppUpdatesSection,
-  useAppUpdateAvailable,
-} from "../../app-updates";
+import { AppUpdatesSection, useAppUpdateAvailable } from "../../app-updates";
+import { chatAvailable } from "../../agent-chat";
+import { PhonePairingPanel } from "../../phone-pairing";
+import { RailGroup, RailItem } from "./SettingsRail";
 
 const ModelConfigurationPanel = lazy(async () => ({
   default: (await import("../../workflows"))
@@ -48,6 +46,7 @@ type SettingsSection =
   | "instant"
   | "keyboard-shortcuts"
   | "global-mcp"
+  | "phone"
   | "app-updates";
 
 type SettingsStatus = {
@@ -128,6 +127,13 @@ export function SettingsModal() {
                 label="Global MCP"
                 onClick={() => setActiveSection("global-mcp")}
               />
+              {chatAvailable() ? (
+                <RailItem
+                  active={activeSection === "phone"}
+                  label="Phone"
+                  onClick={() => setActiveSection("phone")}
+                />
+              ) : null}
               <RailItem
                 active={activeSection === "app-updates"}
                 label="App updates"
@@ -196,6 +202,12 @@ export function SettingsModal() {
           {activeSection === "global-mcp" ? (
             <div className="row-start-2 min-h-0 min-w-0 overflow-x-hidden overflow-y-auto px-5 py-4">
               <GlobalMcpSettingsPanel />
+            </div>
+          ) : null}
+
+          {activeSection === "phone" ? (
+            <div className="row-start-2 min-h-0 min-w-0 overflow-x-hidden overflow-y-auto px-5 py-4">
+              <PhonePairingPanel />
             </div>
           ) : null}
 
@@ -328,73 +340,6 @@ function AppliedChangesLedger({
   );
 }
 
-function RailGroup({
-  children,
-  first = false,
-  label,
-}: {
-  children: ReactNode;
-  first?: boolean;
-  label: string;
-}) {
-  const headingId = useId();
-
-  return (
-    <div
-      role="group"
-      aria-labelledby={headingId}
-      className="contents max-md:flex max-md:gap-0.5"
-    >
-      <h2
-        id={headingId}
-        className={`mx-2 mb-1 border-b border-pane-border pb-1.5 text-sm font-semibold tracking-wide text-text-primary max-md:hidden ${
-          first ? "pt-1" : "pt-3"
-        }`}
-      >
-        {label}
-      </h2>
-      {children}
-    </div>
-  );
-}
-
-function RailItem({
-  active,
-  label,
-  onClick,
-  updateAvailable = false,
-}: {
-  active: boolean;
-  label: string;
-  onClick: () => void;
-  updateAvailable?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={active}
-      aria-label={label}
-      aria-describedby={
-        updateAvailable ? "app-updates-tab-update-available" : undefined
-      }
-      onClick={onClick}
-      className={
-        active
-          ? "border-l-2 border-focus-accent bg-pane-title px-2 py-1.5 text-left text-sm font-medium text-text-primary"
-          : "border-l-2 border-transparent px-2 py-1.5 text-left text-sm text-text-secondary hover:text-text-primary"
-      }
-    >
-      <span className="flex items-center gap-2">
-        {label}
-        {updateAvailable ? (
-          <AppUpdateAvailabilityIndicator descriptionId="app-updates-tab-update-available" />
-        ) : null}
-      </span>
-    </button>
-  );
-}
-
 function SettingsFrame({
   children,
   onClose,
@@ -447,7 +392,9 @@ function SettingsFrame({
         aria-label="Studio settings"
         tabIndex={-1}
         onKeyDownCapture={(event) => {
-          if (event.key === "Escape") {
+          // A confirm strip (data-escape-local) answers its own Escape.
+          const target = event.target as Element | null;
+          if (event.key === "Escape" && !target?.closest?.("[data-escape-local]")) {
             event.preventDefault();
             event.stopPropagation();
             onClose();

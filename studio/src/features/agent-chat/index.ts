@@ -14,11 +14,19 @@ export { useChatTabs } from "./useChatTabs";
 export { NO_CHAT_TABS, type ChatTab, type ChatTabs } from "./chatTabModel";
 export { chatAvailable, devThreadsMapEnabled } from "./chatTabGate";
 export {
+  checkChatHostAgain,
   currentChatHostStatus,
   retryChatHost,
   startChatHostStatus,
+  useChatHostCheckTimedOut,
   useChatHostStatus,
 } from "./chatHostStatus";
+export {
+  chatTabStateView,
+  hostedChatTabState,
+  type ChatTabStateView,
+} from "./chatTabStates";
+export { usePageVisible } from "./usePageVisible";
 export { closeChatTab } from "./closeChatTab";
 export { EndChatControl } from "./EndChatControl";
 export { useEndChatFailed } from "./endChatFailures";

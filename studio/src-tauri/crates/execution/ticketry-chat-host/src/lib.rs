@@ -54,6 +54,13 @@ mod model_selection;
 mod orchestration_commands;
 mod outside_activity;
 mod pairing;
+mod phone_access;
+mod phone_address_check;
+mod phone_app_pin;
+mod phone_devices;
+mod phone_pairing;
+mod phone_qr;
+mod phone_route;
 mod pin;
 mod route_verdict;
 mod rpc_connection;
@@ -72,6 +79,7 @@ mod settings_patch;
 mod shell_snapshot;
 mod sidecar_process;
 mod supervisor;
+mod t3_connect_status;
 mod t3_project;
 mod t3_watch_store;
 mod thread_projection;
@@ -82,6 +90,8 @@ mod ws_ticket;
 
 #[cfg(test)]
 mod test_chat_fake;
+#[cfg(test)]
+mod test_phone_fake;
 #[cfg(test)]
 mod test_store;
 #[cfg(test)]
@@ -98,9 +108,16 @@ pub use launch_recovery::ChatLaunchRecovery;
 pub use launch_service::AfterReplyCheckpoint;
 pub use launch_service::ChatRunHost;
 pub use pairing::{mint_pairing_token, PairingError, PairingToken};
+pub use phone_access::{PhoneAccess, PhoneAccessError};
+pub use phone_address_check::PhoneAddressCheck;
+pub use phone_app_pin::{PhoneAppPin, PHONE_APP_PIN};
+pub use phone_devices::PhoneDevice;
+pub use phone_pairing::PhonePairing;
+pub use phone_route::PhoneRoute;
 pub use pin::{T3Pin, T3_PIN};
 pub use route_verdict::{route_verdict, RouteReport, RouteVerdict};
 pub use run_grant::TicketRunAuthority;
 pub use supervisor::ChatHostSupervisor;
+pub use t3_connect_status::T3ConnectStatus;
 pub use thread_snapshot::{fetch_thread_standing, ThreadStanding};
 pub use watcher::ChatWatcherRuntime;

@@ -204,6 +204,11 @@ impl ChatHostConfig {
     pub(crate) fn runtime_record_path(&self) -> PathBuf {
         self.t3_home().join("userdata").join("server-runtime.json")
     }
+
+    /// The route a phone takes to this host, beside the T3 home.
+    pub(crate) fn phone_route_path(&self) -> PathBuf {
+        self.chat_host_dir.join("phone-route.json")
+    }
 }
 
 #[cfg(test)]
@@ -275,6 +280,10 @@ mod tests {
         );
         assert!(config.stderr_log().starts_with(data));
         assert!(config.runtime_record_path().starts_with(config.t3_home()));
+        assert_eq!(
+            config.phone_route_path(),
+            Path::new("/data/profile/chat-host/phone-route.json")
+        );
     }
 
     #[test]

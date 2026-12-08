@@ -95,6 +95,7 @@ CODING-2685; this campaign adds structural checks only.
 ### Settings and configuration
 
 - [Settings](settings.md): settings sections, model configuration, instant launch defaults and change ledger.
+- [Phone pairing](phone-pairing.md): pair the T3 phone app with the desktop chat host, check the route, list and revoke phones.
 - [Workflows and issue types](workflows-and-issue-types.md): type and state catalogs, transitions, agent permissions and launch policy.
 - [Stage pipelines](stage-pipelines.md): core pipeline snapshots and the system-owned Merge step.
 

@@ -10,6 +10,7 @@ use tauri::{Manager, Runtime, State, Webview};
 use ticketry_chat_host::PublicChatEndpoint;
 
 use super::control;
+use super::phone_connect_cache::PhoneConnectCache;
 use super::state::AgentChatState;
 use crate::desktop::chat_host_runtime::{restart_chat_host, NO_CHAT_HOST};
 use crate::desktop::main_webview::require_main_webview;
@@ -93,6 +94,10 @@ pub(crate) async fn agent_chat_close<R: Runtime>(
 #[tauri::command]
 pub(crate) async fn agent_chat_host_restart<R: Runtime>(webview: Webview<R>) -> Result<(), String> {
     require_main_webview(&webview, REFUSAL)?;
+    // The T3 Connect status read before a restart says nothing after it.
+    if let Some(cache) = webview.app_handle().try_state::<PhoneConnectCache>() {
+        cache.invalidate();
+    }
     let state = webview
         .app_handle()
         .try_state::<DesktopServiceState>()

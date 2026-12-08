@@ -100,15 +100,26 @@ impl fmt::Display for AuthError {
 
 impl std::error::Error for AuthError {}
 
-/// Runs one CLI call and returns its stdout. Stderr is discarded.
-async fn run_cli(config: &ChatHostConfig, args: &[&str]) -> Result<Vec<u8>, AuthError> {
+/// Runs one CLI call within 15 seconds and returns its stdout. Stderr is
+/// discarded. Used by the bearer sessions here and by every phone pairing and
+/// device call.
+pub(crate) async fn run_cli(config: &ChatHostConfig, args: &[&str]) -> Result<Vec<u8>, AuthError> {
+    run_cli_within(config, args, CLI_TIMEOUT).await
+}
+
+/// `run_cli` with its own time limit, for the one call that needs longer.
+pub(crate) async fn run_cli_within(
+    config: &ChatHostConfig,
+    args: &[&str],
+    timeout: Duration,
+) -> Result<Vec<u8>, AuthError> {
     let child = t3_command(config, args)
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .kill_on_drop(true)
         .spawn()
         .map_err(|_| AuthError::CouldNotStart)?;
-    let output = tokio::time::timeout(CLI_TIMEOUT, child.wait_with_output())
+    let output = tokio::time::timeout(timeout, child.wait_with_output())
         .await
         .map_err(|_| AuthError::TimedOut)?
         .map_err(|_| AuthError::CouldNotStart)?;

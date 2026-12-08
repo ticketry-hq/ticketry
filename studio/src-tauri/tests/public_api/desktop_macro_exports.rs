@@ -60,6 +60,16 @@ use ticketry_desktop::{
     __tauri_command_name_agent_chat_select, __tauri_command_name_agent_chat_set_overlay,
 };
 
+// Settings > Phone commands: real with `agent-chat-dev` on macOS, the
+// unavailable stub otherwise.
+use ticketry_desktop::{
+    __cmd__phone_access_read, __cmd__phone_access_save_route, __cmd__phone_device_revoke,
+    __cmd__phone_pairing_check, __cmd__phone_pairing_create, __cmd__phone_pairing_withdraw,
+    __tauri_command_name_phone_access_read, __tauri_command_name_phone_access_save_route,
+    __tauri_command_name_phone_device_revoke, __tauri_command_name_phone_pairing_check,
+    __tauri_command_name_phone_pairing_create, __tauri_command_name_phone_pairing_withdraw,
+};
+
 #[cfg(feature = "desktop-acceptance")]
 use ticketry_desktop::{
     __cmd__native_terminal_retention_benchmark,

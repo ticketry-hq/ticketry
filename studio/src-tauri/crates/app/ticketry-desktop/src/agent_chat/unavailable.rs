@@ -104,3 +104,92 @@ pub(crate) async fn agent_chat_close<R: Runtime>(
 pub(crate) async fn agent_chat_host_restart<R: Runtime>(webview: Webview<R>) -> Result<(), String> {
     unavailable(&webview)
 }
+
+/// Accepts the route argument without reading it.
+#[derive(Deserialize)]
+pub(crate) struct IgnoredRoute {}
+
+#[tauri::command]
+pub(crate) async fn phone_access_read<R: Runtime>(webview: Webview<R>) -> Result<(), String> {
+    unavailable(&webview)
+}
+
+#[tauri::command]
+#[allow(unused_variables)]
+pub(crate) async fn phone_access_save_route<R: Runtime>(
+    webview: Webview<R>,
+    route: IgnoredRoute,
+) -> Result<(), String> {
+    unavailable(&webview)
+}
+
+#[tauri::command]
+pub(crate) async fn phone_pairing_create<R: Runtime>(webview: Webview<R>) -> Result<(), String> {
+    unavailable(&webview)
+}
+
+#[tauri::command]
+#[allow(unused_variables)]
+pub(crate) async fn phone_pairing_check<R: Runtime>(
+    webview: Webview<R>,
+    id: String,
+) -> Result<(), String> {
+    unavailable(&webview)
+}
+
+#[tauri::command]
+#[allow(unused_variables)]
+pub(crate) async fn phone_pairing_withdraw<R: Runtime>(
+    webview: Webview<R>,
+    id: String,
+) -> Result<(), String> {
+    unavailable(&webview)
+}
+
+#[tauri::command]
+#[allow(unused_variables)]
+pub(crate) async fn phone_device_revoke<R: Runtime>(
+    webview: Webview<R>,
+    session_id: String,
+) -> Result<(), String> {
+    unavailable(&webview)
+}
+
+#[cfg(test)]
+mod unavailable_phone_tests {
+    use serde_json::{json, Value};
+
+    use super::*;
+    use crate::desktop::child_webview_harness::{app_with_chat_child, invoke};
+
+    #[test]
+    fn unavailable_phone_commands_answer_not_built_to_the_main_page_only() {
+        let app = app_with_chat_child(
+            |builder| builder,
+            tauri::generate_handler![
+                phone_access_read,
+                phone_access_save_route,
+                phone_pairing_create,
+                phone_pairing_check,
+                phone_pairing_withdraw,
+                phone_device_revoke,
+            ],
+        );
+        for (command, arguments) in [
+            ("phone_access_read", Value::Null),
+            (
+                "phone_access_save_route",
+                json!({"route": {"kind": "address", "origin": "https://h.example"}}),
+            ),
+            ("phone_pairing_create", Value::Null),
+            ("phone_pairing_check", json!({"id": "p"})),
+            ("phone_pairing_withdraw", json!({"id": "p"})),
+            ("phone_device_revoke", json!({"sessionId": "s"})),
+        ] {
+            let error = invoke(&app.main, command, arguments.clone()).expect_err(command);
+            assert!(error.contains(UNAVAILABLE), "{command}: {error}");
+            let refusal = invoke(&app.chat, command, arguments).expect_err(command);
+            assert!(refusal.contains(REFUSAL), "{command}: {refusal}");
+        }
+    }
+}

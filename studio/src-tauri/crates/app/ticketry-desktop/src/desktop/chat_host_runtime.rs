@@ -20,12 +20,79 @@ use tokio::sync::watch;
 
 use super::service_state::{DesktopServiceState, USER_NOTICE_EVENT};
 use super::user_notices::{UserNotice, UserNoticeSeverity};
-use crate::agent_chat::AgentChatState;
+use crate::agent_chat::{data_store_supported, AgentChatState};
 
 pub(crate) const CHAT_HOST_STATUS_EVENT: &str = "chat-host-status";
 
+/// Why startup left this launch without a supervised chat host. The Phone
+/// section reads it, since no status event follows in these cases.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ChatHostAbsence {
+    NeedsMacOS14,
+    NotConfigured,
+    ConfigInvalid,
+    DataDirNotOwned,
+    Stopping,
+}
+
+impl ChatHostAbsence {
+    pub(crate) fn code(self) -> &'static str {
+        match self {
+            Self::NeedsMacOS14 => "needsMacOS14",
+            Self::NotConfigured => "notConfigured",
+            Self::ConfigInvalid => "configInvalid",
+            Self::DataDirNotOwned => "dataDirNotOwned",
+            Self::Stopping => "stopping",
+        }
+    }
+}
+
+/// The start-up step that returned no host.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum StartStep {
+    NoExecutable,
+    ConfigError,
+    NoChatView,
+    NotOwner,
+    Stopping,
+}
+
+/// Before macOS 14 no chat view can exist, whatever else failed.
+fn absence_reason(step: StartStep, data_store_supported: bool) -> ChatHostAbsence {
+    if !data_store_supported {
+        return ChatHostAbsence::NeedsMacOS14;
+    }
+    match step {
+        StartStep::NoExecutable => ChatHostAbsence::NotConfigured,
+        StartStep::ConfigError => ChatHostAbsence::ConfigInvalid,
+        StartStep::NoChatView => ChatHostAbsence::NeedsMacOS14,
+        StartStep::NotOwner => ChatHostAbsence::DataDirNotOwned,
+        StartStep::Stopping => ChatHostAbsence::Stopping,
+    }
+}
+
+fn record_absence(application: &tauri::AppHandle, step: StartStep) {
+    let reason = absence_reason(step, data_store_supported());
+    *application
+        .state::<DesktopServiceState>()
+        .chat_host_absence
+        .lock()
+        .expect("chat host absence lock poisoned") = Some(reason);
+}
+
+/// The recorded reason there is no chat host, or `notStarted` before startup
+/// has decided.
+pub(crate) fn chat_host_absence(state: &DesktopServiceState) -> &'static str {
+    state
+        .chat_host_absence
+        .lock()
+        .expect("chat host absence lock poisoned")
+        .map_or("notStarted", ChatHostAbsence::code)
+}
+
 /// Starts the supervisor when `TICKETRY_T3_EXECUTABLE` configures one and this
-/// process owns `data_directory`. Returns `None` (chat host off) otherwise.
+/// process owns `data_directory`. Returns `None` (chat host off) otherwise,
+/// recording why.
 pub(crate) fn start_chat_host(
     application: &tauri::AppHandle,
     ownership: &DataDirectoryGuard,
@@ -33,23 +100,30 @@ pub(crate) fn start_chat_host(
 ) -> Option<Arc<ChatHostSupervisor>> {
     let config = match ChatHostConfig::from_environment(data_directory) {
         Ok(Some(config)) => config,
-        Ok(None) => return None,
+        Ok(None) => {
+            record_absence(application, StartStep::NoExecutable);
+            return None;
+        }
         Err(error) => {
             eprintln!("[chat-host] not started: {error}");
+            record_absence(application, StartStep::ConfigError);
             return None;
         }
     };
     let config = super::chat_launch_runtime::with_run_store(application, config);
     // No chat view could use it (for example before macOS 14): no sidecar.
     if !application.state::<AgentChatState>().uses_supervised_host() {
+        record_absence(application, StartStep::NoChatView);
         return None;
     }
     if let Err(error) = owns_directory(ownership, data_directory) {
         eprintln!("[chat-host] not started: {error}");
+        record_absence(application, StartStep::NotOwner);
         return None;
     }
     let state = application.state::<DesktopServiceState>();
     if state.stopping.load(Ordering::Acquire) {
+        record_absence(application, StartStep::Stopping);
         return None;
     }
     let mut slot = state.chat_host.lock().expect("chat host lock poisoned");
@@ -59,6 +133,10 @@ pub(crate) fn start_chat_host(
     let supervisor = tauri::async_runtime::block_on(async { ChatHostSupervisor::start(config) });
     *slot = Some(supervisor.clone());
     drop(slot);
+    *state
+        .chat_host_absence
+        .lock()
+        .expect("chat host absence lock poisoned") = None;
     application
         .state::<AgentChatState>()
         .attach_supervisor(supervisor.clone());
@@ -239,6 +317,48 @@ mod tests {
         let seen = seen.lock().unwrap();
         assert_eq!(seen.first(), Some(&ChatHostStatus::Starting));
         assert_eq!(seen.last(), Some(&gave_up));
+    }
+
+    #[test]
+    fn chat_host_runtime_records_one_absence_per_step() {
+        for (step, reason) in [
+            (StartStep::NoExecutable, ChatHostAbsence::NotConfigured),
+            (StartStep::ConfigError, ChatHostAbsence::ConfigInvalid),
+            (StartStep::NoChatView, ChatHostAbsence::NeedsMacOS14),
+            (StartStep::NotOwner, ChatHostAbsence::DataDirNotOwned),
+            (StartStep::Stopping, ChatHostAbsence::Stopping),
+        ] {
+            assert_eq!(absence_reason(step, true), reason, "{step:?}");
+            assert_eq!(
+                absence_reason(step, false),
+                ChatHostAbsence::NeedsMacOS14,
+                "{step:?}"
+            );
+        }
+        let codes: Vec<&str> = [
+            ChatHostAbsence::NeedsMacOS14,
+            ChatHostAbsence::NotConfigured,
+            ChatHostAbsence::ConfigInvalid,
+            ChatHostAbsence::DataDirNotOwned,
+            ChatHostAbsence::Stopping,
+        ]
+        .into_iter()
+        .map(ChatHostAbsence::code)
+        .collect();
+        assert_eq!(
+            codes,
+            [
+                "needsMacOS14",
+                "notConfigured",
+                "configInvalid",
+                "dataDirNotOwned",
+                "stopping"
+            ]
+        );
+        let state = DesktopServiceState::new();
+        assert_eq!(chat_host_absence(&state), "notStarted");
+        *state.chat_host_absence.lock().unwrap() = Some(ChatHostAbsence::DataDirNotOwned);
+        assert_eq!(chat_host_absence(&state), "dataDirNotOwned");
     }
 
     #[test]

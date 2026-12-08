@@ -83,12 +83,21 @@ ticketry-chat-host|ChatWatcherRuntime|struct|
 ticketry-chat-host|DEV_ENDPOINT_VARIABLE|const|
 ticketry-chat-host|DevEndpoint|struct|
 ticketry-chat-host|DevEndpointError|enum|
+ticketry-chat-host|PHONE_APP_PIN|const|
 ticketry-chat-host|PairingError|enum|
 ticketry-chat-host|PairingToken|struct|
+ticketry-chat-host|PhoneAccess|struct|
+ticketry-chat-host|PhoneAccessError|enum|
+ticketry-chat-host|PhoneAddressCheck|enum|
+ticketry-chat-host|PhoneAppPin|struct|
+ticketry-chat-host|PhoneDevice|struct|
+ticketry-chat-host|PhonePairing|struct|
+ticketry-chat-host|PhoneRoute|enum|
 ticketry-chat-host|PublicChatEndpoint|struct|
 ticketry-chat-host|RouteReport|struct|
 ticketry-chat-host|RouteVerdict|enum|
 ticketry-chat-host|SupervisedEndpoint|struct|
+ticketry-chat-host|T3ConnectStatus|struct|
 ticketry-chat-host|T3Pin|struct|
 ticketry-chat-host|T3_DEFAULT_PORT|const|
 ticketry-chat-host|T3_EXECUTABLE_VARIABLE|const|
@@ -172,6 +181,18 @@ ticketry-desktop|__cmd__native_terminal_set_webview_interaction|macro|cfg (not (
 ticketry-desktop|__cmd__native_terminal_show|macro|cfg (all (target_os = "macos" , feature = "native-libghostty"))
 ticketry-desktop|__cmd__native_terminal_show|macro|cfg (not (all (target_os = "macos" , feature = "native-libghostty")))
 ticketry-desktop|__cmd__native_terminal_trace|macro|
+ticketry-desktop|__cmd__phone_access_read|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
+ticketry-desktop|__cmd__phone_access_read|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
+ticketry-desktop|__cmd__phone_access_save_route|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
+ticketry-desktop|__cmd__phone_access_save_route|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
+ticketry-desktop|__cmd__phone_device_revoke|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
+ticketry-desktop|__cmd__phone_device_revoke|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
+ticketry-desktop|__cmd__phone_pairing_check|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
+ticketry-desktop|__cmd__phone_pairing_check|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
+ticketry-desktop|__cmd__phone_pairing_create|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
+ticketry-desktop|__cmd__phone_pairing_create|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
+ticketry-desktop|__cmd__phone_pairing_withdraw|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
+ticketry-desktop|__cmd__phone_pairing_withdraw|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
 ticketry-desktop|__cmd__viewer_attach|macro|
 ticketry-desktop|__cmd__viewer_detach|macro|
 ticketry-desktop|__cmd__viewer_input|macro|
@@ -234,6 +255,18 @@ ticketry-desktop|__tauri_command_name_native_terminal_set_webview_interaction|ma
 ticketry-desktop|__tauri_command_name_native_terminal_show|macro|cfg (all (target_os = "macos" , feature = "native-libghostty"))
 ticketry-desktop|__tauri_command_name_native_terminal_show|macro|cfg (not (all (target_os = "macos" , feature = "native-libghostty")))
 ticketry-desktop|__tauri_command_name_native_terminal_trace|macro|
+ticketry-desktop|__tauri_command_name_phone_access_read|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
+ticketry-desktop|__tauri_command_name_phone_access_read|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
+ticketry-desktop|__tauri_command_name_phone_access_save_route|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
+ticketry-desktop|__tauri_command_name_phone_access_save_route|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
+ticketry-desktop|__tauri_command_name_phone_device_revoke|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
+ticketry-desktop|__tauri_command_name_phone_device_revoke|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
+ticketry-desktop|__tauri_command_name_phone_pairing_check|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
+ticketry-desktop|__tauri_command_name_phone_pairing_check|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
+ticketry-desktop|__tauri_command_name_phone_pairing_create|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
+ticketry-desktop|__tauri_command_name_phone_pairing_create|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
+ticketry-desktop|__tauri_command_name_phone_pairing_withdraw|macro|cfg (all (target_os = "macos" , feature = "agent-chat-dev"))
+ticketry-desktop|__tauri_command_name_phone_pairing_withdraw|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat-dev")))
 ticketry-desktop|__tauri_command_name_viewer_attach|macro|
 ticketry-desktop|__tauri_command_name_viewer_detach|macro|
 ticketry-desktop|__tauri_command_name_viewer_input|macro|

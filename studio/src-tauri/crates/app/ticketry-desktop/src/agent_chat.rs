@@ -33,6 +33,14 @@ mod control;
 #[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
 mod key_monitor;
 #[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
+mod phone_commands;
+#[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
+mod phone_connect_cache;
+#[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
+mod phone_pairing_slot;
+#[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
+mod phone_payloads;
+#[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
 mod route_guard;
 #[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
 mod state;
@@ -53,6 +61,14 @@ pub(crate) use channel_payloads::deliver_to_owner as deliver_channel_payload;
 pub(crate) use commands::*;
 #[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
 pub(crate) use control::reset_for_page_load as reset_agent_chat_for_page_load;
+#[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
+pub(crate) use key_monitor::data_store_supported;
+#[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
+pub(crate) use phone_commands::*;
+#[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
+pub(crate) use phone_connect_cache::PhoneConnectCache;
+#[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
+pub(crate) use phone_pairing_slot::PhonePairingSlot;
 #[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
 pub(crate) use state::AgentChatState;
 

@@ -11,6 +11,7 @@
 use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, Rect, Runtime, Webview};
 
 use super::key_monitor;
+use super::phone_pairing_slot::PhonePairingSlot;
 use super::route_guard::{emit_state, wake_guard};
 use super::state::AgentChatState;
 use super::view_builder::build_chat_view;
@@ -208,6 +209,75 @@ pub(crate) fn reset_for_page_load<R: Runtime>(app: &AppHandle<R>) {
     }
     // A running guard finds no selection and parks.
     state.wake.notify_one();
+    withdraw_phone_code_for_page_load(app);
+}
+
+/// A reload ends the page showing a phone code: the outstanding link is
+/// withdrawn without waiting on the CLI, and a link still being minted
+/// finishes stale.
+fn withdraw_phone_code_for_page_load<R: Runtime>(app: &AppHandle<R>) {
+    let Some(id) = app
+        .try_state::<PhonePairingSlot>()
+        .and_then(|slot| slot.reset_for_reload())
+    else {
+        return;
+    };
+    let supervisor = app
+        .try_state::<crate::desktop::service_state::DesktopServiceState>()
+        .and_then(|state| {
+            state
+                .chat_host
+                .lock()
+                .expect("chat host lock poisoned")
+                .clone()
+        });
+    if let Some(supervisor) = supervisor {
+        let access = supervisor.phone_access();
+        tauri::async_runtime::spawn(async move {
+            let _ = access.withdraw_pairing(&id).await;
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use chrono::Utc;
+    use tauri::Manager;
+
+    use super::*;
+    use crate::agent_chat::phone_pairing_slot::{OutstandingLink, SlotFinish};
+    use crate::desktop::child_webview_harness::app_with_chat_child;
+    use crate::desktop::service_state::DesktopServiceState;
+
+    #[test]
+    fn control_a_reload_withdraws_the_outstanding_phone_code() {
+        let app = app_with_chat_child(
+            |builder| {
+                builder
+                    .manage(AgentChatState::disabled())
+                    .manage(DesktopServiceState::new())
+                    .manage(PhonePairingSlot::default())
+            },
+            tauri::generate_handler![],
+        );
+        let handle = app.main.app_handle();
+        let slot = handle.state::<PhonePairingSlot>();
+        let (_, generation) = slot.begin_create();
+        let now = Utc::now();
+        let link = OutstandingLink {
+            id: "pair-1".to_owned(),
+            minted_at: now,
+            expires_at: now,
+        };
+        assert_eq!(slot.finish_create(link, generation), SlotFinish::Stored);
+        let before = slot.generation();
+        // No supervisor: nothing is spawned and nothing panics.
+        reset_for_page_load(handle);
+        assert_eq!(slot.generation(), before + 1);
+        assert!(slot.outstanding("pair-1").is_none());
+        reset_for_page_load(handle);
+        assert_eq!(slot.generation(), before + 2);
+    }
 }
 
 fn close_view<R: Runtime>(app: &AppHandle<R>, state: &AgentChatState, label: &str) {

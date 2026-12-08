@@ -21,6 +21,11 @@ const PAIRING_TIMEOUT: Duration = Duration::from_secs(10);
 pub struct PairingToken(String);
 
 impl PairingToken {
+    /// Wraps a credential already parsed from the CLI's output.
+    pub(crate) fn from_credential(credential: String) -> Self {
+        Self(credential)
+    }
+
     /// The credential, percent-encoded for a URL fragment. The only way out.
     pub fn expose_for_url_fragment(&self) -> String {
         let mut encoded = String::with_capacity(self.0.len());

@@ -3,6 +3,7 @@ import type { UserNotice } from "./userNotice";
 import type { TypedDocumentNode } from "../graphql-foundation/typedDocument";
 import type { CreateGraphQlTransportProxy } from "./graphQlTransport";
 import type { LaunchkeyRuntime } from "./launchkey";
+import type { PhoneAccessRuntime } from "./phoneAccess";
 import type { Edition } from "../shared/config/edition";
 
 export type StudioPlatform = "browser" | "desktop";
@@ -254,6 +255,11 @@ export interface AgentChatRuntime {
   restartHost(): Promise<boolean>;
   /** Present only where the platform can host a chat view (desktop). */
   readonly views?: AgentChatViewsRuntime;
+  /**
+   * Settings > Phone: present only on desktop builds that can supervise a
+   * chat host. Browser development has none and shows the desktop-only state.
+   */
+  readonly phone?: PhoneAccessRuntime;
 }
 
 /** Platform-neutral boundary consumed by the shared Studio application. */

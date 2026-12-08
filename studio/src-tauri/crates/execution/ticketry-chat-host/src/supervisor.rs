@@ -28,6 +28,7 @@ use crate::host_bring_up::{bring_up, BringUpError, RunningHost};
 use crate::host_config::{ChatHostConfig, SupervisorTiming};
 use crate::host_health::{watch_health, Control, HealthEnd, HostSignals};
 use crate::host_status::{ChatHostStatus, ChatHostStatusReason};
+use crate::phone_access::PhoneAccess;
 use crate::runtime_record::read_runtime_record;
 use crate::sidecar_process::{stop_owned, stop_recorded};
 
@@ -85,6 +86,12 @@ impl ChatHostSupervisor {
     /// Every status change. Later slices run their recovery on each Ready.
     pub fn subscribe_status(&self) -> watch::Receiver<ChatHostStatus> {
         self.signals.subscribe()
+    }
+
+    /// Phone pairing against this host's own T3 home. It does not check
+    /// readiness: callers read `status()` first.
+    pub fn phone_access(&self) -> PhoneAccess {
+        PhoneAccess::for_config(self.config().clone())
     }
 
     /// The Ready sidecar's endpoint; `None` while it is not Ready.

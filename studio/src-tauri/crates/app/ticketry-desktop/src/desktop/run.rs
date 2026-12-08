@@ -70,6 +70,12 @@ macro_rules! native_invoke_handler {
             agent_chat::agent_chat_focus,
             agent_chat::agent_chat_close,
             agent_chat::agent_chat_host_restart,
+            agent_chat::phone_access_read,
+            agent_chat::phone_access_save_route,
+            agent_chat::phone_pairing_create,
+            agent_chat::phone_pairing_check,
+            agent_chat::phone_pairing_withdraw,
+            agent_chat::phone_device_revoke,
             $($acceptance_command),*
         ]
     };
@@ -178,6 +184,10 @@ pub fn run(context: tauri::Context, file_logging_requested: bool, app_version: &
     // Tauri creates the configured windows right after it and before `setup`,
     // so the gap to `tauri-setup-entered` is native window and WebView creation.
     let builder = builder.plugin(trace_plugin("plugins-initialized"));
+    #[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
+    let builder = builder
+        .manage(agent_chat::PhonePairingSlot::default())
+        .manage(agent_chat::PhoneConnectCache::default());
     let application = match builder
         .manage(ownership)
         .manage(crash_reports)

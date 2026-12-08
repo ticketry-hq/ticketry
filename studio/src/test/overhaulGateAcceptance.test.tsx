@@ -23,10 +23,17 @@ function markedFiles(): string[] {
 }
 
 // Keep the integrated allocation contiguous: missing or unexpected cases fail.
-const acceptanceIds = Array.from({ length: 925 }, (_, index) =>
+// Phone pairing (Phase 4) holds 936 to 938; 926 to 935 stay allocated to
+// Phases 3 and 5 until they land, so the matrix has a gap there.
+const acceptanceIds = [
+  ...Array.from({ length: 925 }, (_, index) =>
 
 
-  String(index + 1).padStart(2, "0"));
+    String(index + 1).padStart(2, "0")),
+  "936",
+  "937",
+  "938",
+];
 
 describe("overhaul acceptance gate", () => {
   it("keeps one executable acceptance case for each formerly manual behavior", () => {

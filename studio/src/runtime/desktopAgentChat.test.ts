@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { desktopAgentChat } from "./desktopAgentChat";
+import { CHAT_NOT_BUILT, desktopAgentChat } from "./desktopAgentChat";
 import type { DesktopInvoke } from "./desktopRuntime";
 
 function refusing(message: string): DesktopInvoke {
@@ -17,5 +17,30 @@ describe("desktop chat host Retry", () => {
   it("passes any other refusal on", async () => {
     await expect(desktopAgentChat(refusing("the chat host is busy")).restartHost())
       .rejects.toBe("the chat host is busy");
+  });
+});
+
+describe("desktop phone access", () => {
+  it("turns the stub build's sentence into chatNotBuilt and passes other codes through", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const stub = desktopAgentChat(refusing(`${CHAT_NOT_BUILT}`)).phone;
+    await expect(stub?.read()).rejects.toMatchObject({ code: "chatNotBuilt" });
+    const noHost = desktopAgentChat(refusing("noChatHost.needsMacOS14")).phone;
+    await expect(noHost?.read()).rejects.toMatchObject({ code: "noChatHost.needsMacOS14" });
+  });
+
+  it("sends each phone command with its arguments", async () => {
+    const invoke = vi.fn(async (command: string) => {
+      if (command === "phone_pairing_check") return { state: "open" };
+      if (command === "phone_device_revoke") return { outcome: "revoked", devices: null };
+      return null;
+    });
+    const phone = desktopAgentChat(invoke as unknown as DesktopInvoke).phone;
+    await phone?.checkPairing("p-1");
+    await phone?.withdrawPairing("p-1");
+    await phone?.revokeDevice("s-1");
+    expect(invoke).toHaveBeenCalledWith("phone_pairing_check", { id: "p-1" });
+    expect(invoke).toHaveBeenCalledWith("phone_pairing_withdraw", { id: "p-1" });
+    expect(invoke).toHaveBeenCalledWith("phone_device_revoke", { sessionId: "s-1" });
   });
 });

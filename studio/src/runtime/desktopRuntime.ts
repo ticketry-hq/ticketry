@@ -35,7 +35,13 @@ type DesktopCommand =
   | "agent_chat_set_overlay"
   | "agent_chat_focus"
   | "agent_chat_close"
-  | "agent_chat_host_restart";
+  | "agent_chat_host_restart"
+  | "phone_access_read"
+  | "phone_access_save_route"
+  | "phone_pairing_create"
+  | "phone_pairing_check"
+  | "phone_pairing_withdraw"
+  | "phone_device_revoke";
 
 export type DesktopInvoke = <T>(
   command: DesktopCommand,
@@ -47,7 +53,8 @@ export type DesktopRuntimeListen = (
     | "desktop-user-notice"
     | "desktop-update-progress"
     | "agent-chat-state"
-    | "chat-host-status",
+    | "chat-host-status"
+    | "phone-connect-status",
   handler: (event: { payload: unknown }) => void,
 ) => Promise<() => void>;
 

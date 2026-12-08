@@ -43,6 +43,21 @@ export type {
   LaunchkeyRuntime,
 } from "./launchkey";
 export { inertLaunchkeyRuntime } from "./launchkey";
+export type {
+  ConnectGuide,
+  PhoneAccessRuntime,
+  PhoneAddressCheck,
+  PhoneConnectStatusEvent,
+  PhoneDevice,
+  PhoneOverview,
+  PhonePairingCheck,
+  PhonePairingView,
+  PhoneRevokeResult,
+  PhoneRoute,
+  T3ConnectStatus,
+  TailscaleGuide,
+} from "./phoneAccess";
+export { PhoneAccessFailure } from "./phoneAccess";
 export { AppUpdateCheckError, AppUpdateOperationError } from "./contract";
 export {
   USER_NOTICE_SEVERITIES,

@@ -20,6 +20,9 @@ pub struct DesktopServiceState {
     /// The chat watcher (recovery included); agent-chat builds only.
     #[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
     pub chat_watcher: Mutex<Option<ticketry_chat_host::ChatWatcherRuntime>>,
+    /// Why there is no supervised chat host, once startup has decided.
+    #[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
+    pub(crate) chat_host_absence: Mutex<Option<crate::desktop::chat_host_runtime::ChatHostAbsence>>,
     pub mcp_runtime: Mutex<Option<ticketry_mcp::McpRuntime>>,
     pub terminal_runtime:
         Mutex<Option<std::sync::Arc<ticketry_terminal::TerminalLifecycleRuntime>>>,
@@ -43,6 +46,8 @@ impl DesktopServiceState {
             chat_host: Mutex::new(None),
             #[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
             chat_watcher: Mutex::new(None),
+            #[cfg(all(target_os = "macos", feature = "agent-chat-dev"))]
+            chat_host_absence: Mutex::new(None),
             mcp_runtime: Mutex::new(None),
             terminal_runtime: Mutex::new(None),
             hook_spool_runtime: Mutex::new(None),

@@ -13,11 +13,13 @@ import {
   CHAT_HOST_UNKNOWN,
   parseChatHostStatus,
 } from "./chatHostStatusPayload";
+import { desktopPhoneAccess } from "./desktopPhoneAccess";
 import type { DesktopInvoke, DesktopRuntimeListen } from "./desktopRuntime";
 
 /** Refusals that mean there is no host here to restart: Off, not a failure. */
 const NO_CHAT_HOST = "no supervised chat host is running";
-const CHAT_NOT_BUILT = "agent chat is not part of this build";
+/** The stub sentence of a desktop build without agent chat (unavailable.rs). */
+export const CHAT_NOT_BUILT = "agent chat is not part of this build";
 
 /**
  * The host reports its status when it starts and on each change; there is no
@@ -70,6 +72,7 @@ export function desktopAgentChat(
     subscribeHostStatus: (listener: (status: ChatHostStatus) => void) =>
       subscribeHostStatus(invoke, listen, listener),
     restartHost: () => restartHost(invoke),
+    phone: desktopPhoneAccess(invoke, listen),
     views: Object.freeze({
       select: (runId: string, selection: number) =>
         invoke<void>("agent_chat_select", { runId, selection }),

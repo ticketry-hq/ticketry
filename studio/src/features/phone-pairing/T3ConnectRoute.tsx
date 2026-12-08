@@ -26,9 +26,15 @@ interface T3ConnectRouteProps {
   readonly onCheckAgain: () => void;
 }
 
-function ConnectStatusLine({ overview, onCheckAgain }: Omit<T3ConnectRouteProps, "host" | "connectRevision">) {
+function ConnectStatusLine({ overview, host, onCheckAgain }: Omit<T3ConnectRouteProps, "connectRevision">) {
   const { connect, connectError, connectChecking } = overview;
-  if (connectChecking && !connect) return <PhoneBusyText busy>{COPY.checking}</PhoneBusyText>;
+  // The desktop checks T3 Connect only for a Ready host; otherwise the read
+  // carries no status, which is not a failure.
+  if (host.state !== "ready") return <PhoneStatusText tone="neutral">{COPY.notChecked}</PhoneStatusText>;
+  // Ready, but the overview on screen was read before it: the read on Ready is coming.
+  if (overview.host.state !== "ready" || (connectChecking && !connect)) {
+    return <PhoneBusyText busy>{COPY.checking}</PhoneBusyText>;
+  }
   const status = connectError || !connect ? (
     <PhoneStatusText
       tone="attention"
@@ -114,7 +120,7 @@ export function T3ConnectRoute({ overview, host, connectRevision, onCheckAgain }
 
   return (
     <div className="flex flex-col gap-3">
-      <ConnectStatusLine overview={overview} onCheckAgain={onCheckAgain} />
+      <ConnectStatusLine overview={overview} host={host} onCheckAgain={onCheckAgain} />
       {restart.kind === "done" ? (
         <div ref={doneLine} tabIndex={-1} className="flex flex-col gap-1 outline-none">
           <PhoneStatusText tone="success">{COPY.restarted}</PhoneStatusText>

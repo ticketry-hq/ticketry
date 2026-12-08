@@ -70,6 +70,23 @@ describe("Settings > Phone: Pair a phone", () => {
     await waitFor(() => expect(screen.getByText("This code was cancelled outside Ticketry.")).toBeTruthy(), { timeout: PAIRING_CHECK_INTERVAL_MS + 2000 });
   }, 10_000);
 
+  it("says it could not confirm when the final check fails, and reads the phones again", async () => {
+    const fake = await renderPhonePanel();
+    fake.phone.createPairing.mockResolvedValue({
+      id: "pair-1",
+      expiresAt: new Date(Date.now() + 1000).toISOString(),
+      qrImage: TEST_QR,
+    });
+    fake.phone.checkPairing.mockRejectedValue(new PhoneAccessFailure("timedOut"));
+    await showCode();
+    const readsBefore = fake.phone.read.mock.calls.length;
+    expect(await screen.findByText(/could not confirm whether a phone paired/, {}, { timeout: 4000 })).toBeTruthy();
+    expect(screen.queryByRole("img")).toBeNull();
+    expect(fake.phone.withdrawPairing).toHaveBeenCalledWith("pair-1");
+    await waitFor(() => expect(fake.phone.read.mock.calls.length).toBeGreaterThan(readsBefore));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Show a new code" }));
+  }, 10_000);
+
   it("shows a failed create with its sentence and Try again", async () => {
     const fake = await renderPhonePanel();
     fake.phone.createPairing.mockRejectedValueOnce(new PhoneAccessFailure("timedOut"));

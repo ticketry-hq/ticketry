@@ -14,6 +14,7 @@ const EXPIRES = new Date(START.getTime() + 300_000).toISOString();
 let fake: FakePhoneHost;
 const onPaired = vi.fn();
 const onExpired = vi.fn();
+const onUnconfirmed = vi.fn();
 const onAddressNotUsable = vi.fn();
 
 function setVisible(visible: boolean): void {
@@ -23,7 +24,9 @@ function setVisible(visible: boolean): void {
 
 function renderCode(routeRevision = 0) {
   return renderHook(
-    ({ revision }) => usePhonePairingCode({ runtime: fake.phone, routeRevision: revision, onPaired, onExpired, onAddressNotUsable }),
+    ({ revision }) => usePhonePairingCode({
+      runtime: fake.phone, routeRevision: revision, onPaired, onExpired, onUnconfirmed, onAddressNotUsable,
+    }),
     { initialProps: { revision: routeRevision } },
   );
 }
@@ -142,6 +145,42 @@ describe("usePhonePairingCode", () => {
     await tick(301_000);
     expect(hook.result.current.phase).toEqual({ kind: "expired" });
     expect(onExpired).toHaveBeenCalledWith([phoneDevice("old")]);
+  });
+
+  it("withdraws the link and reads the phones again when the final check fails", async () => {
+    fake.phone.checkPairing.mockImplementation(async () => {
+      if (Date.now() >= START.getTime() + 300_000) throw new PhoneAccessFailure("timedOut");
+      return { state: "open" };
+    });
+    const hook = renderCode();
+    await show(hook);
+    await tick(301_000);
+    expect(hook.result.current.phase).toEqual({ kind: "expired", unconfirmed: true });
+    expect(onUnconfirmed).toHaveBeenCalledTimes(1);
+    expect(onExpired).not.toHaveBeenCalled();
+    expect(fake.phone.withdrawPairing).toHaveBeenCalledWith("pair-1");
+  });
+
+  it("withdraws a link still open at its final check", async () => {
+    fake.phone.checkPairing.mockResolvedValue({ state: "open" });
+    const hook = renderCode();
+    await show(hook);
+    await tick(301_000);
+    expect(hook.result.current.phase).toEqual({ kind: "expired" });
+    expect(fake.phone.withdrawPairing).toHaveBeenCalledTimes(1);
+    expect(fake.phone.withdrawPairing).toHaveBeenCalledWith("pair-1");
+    expect(onUnconfirmed).not.toHaveBeenCalled();
+  });
+
+  it("reads a link gone at the final check as expired, not cancelled elsewhere", async () => {
+    fake.phone.checkPairing.mockImplementation(async () => (Date.now() >= START.getTime() + 300_000
+      ? { state: "withdrawn" }
+      : { state: "open" }));
+    const hook = renderCode();
+    await show(hook);
+    await tick(301_000);
+    expect(hook.result.current.phase).toEqual({ kind: "expired" });
+    expect(fake.phone.withdrawPairing).not.toHaveBeenCalled();
   });
 
   it("announces only at whole minutes", async () => {

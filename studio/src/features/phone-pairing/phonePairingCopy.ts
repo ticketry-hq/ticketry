@@ -48,6 +48,7 @@ export const PHONE_COPY = {
   },
   connect: {
     checking: "Checking T3 Connect…",
+    notChecked: "T3 Connect is checked when the chat host is running.",
     linked: "This chat host is linked to T3 Connect. If you linked it after the chat host started, restart the chat host.",
     notLinked: "This chat host is not linked to T3 Connect yet.",
     unreadable: "T3 Connect status could not be read.",
@@ -80,6 +81,7 @@ export const PHONE_COPY = {
     cannotConfirm: "Ticketry cannot confirm pairing right now. The code still works until it expires.",
     paired: "Phone paired.",
     expired: "This code expired. Show a new one when your phone is ready.",
+    expiredUnconfirmed: "This code expired, and Ticketry could not confirm whether a phone paired with it. Check Paired phones below, or show a new code.",
     showNew: "Show a new code",
     withdrawnElsewhere: "This code was cancelled outside Ticketry.",
     tryAgain: "Try again",

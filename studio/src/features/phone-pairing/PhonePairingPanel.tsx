@@ -155,6 +155,7 @@ function PhonePairingBody({ runtime }: { runtime: PhoneAccessRuntime }) {
             phoneApp={overview.phoneApp}
             onPaired={onPaired}
             onExpired={applyDevices}
+            onUnconfirmed={() => void loadPhoneAccess()}
             onAddressNotUsable={() => void loadPhoneAccess()}
           />
           <PairedPhoneList

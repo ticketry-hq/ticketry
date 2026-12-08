@@ -15,6 +15,8 @@ interface PhonePairingCodeProps {
   readonly phoneApp: { readonly protocol: number; readonly checkedForServer: string };
   readonly onPaired: (devices: readonly PhoneDevice[]) => void;
   readonly onExpired: (devices: readonly PhoneDevice[]) => void;
+  /** The final check failed: read the paired phones again. */
+  readonly onUnconfirmed: () => void;
   readonly onAddressNotUsable: () => void;
 }
 
@@ -30,6 +32,7 @@ export function PhonePairingCode({
   phoneApp,
   onPaired,
   onExpired,
+  onUnconfirmed,
   onAddressNotUsable,
 }: PhonePairingCodeProps) {
   const { phase, secondsLeft, announcement, create, cancel } = usePhonePairingCode({
@@ -37,6 +40,7 @@ export function PhonePairingCode({
     routeRevision,
     onPaired,
     onExpired,
+    onUnconfirmed,
     onAddressNotUsable,
   });
   const reasonId = useId();
@@ -96,7 +100,11 @@ export function PhonePairingCode({
             <PhoneStatusText tone="danger">{phoneFailureCopy(phase.code)}</PhoneStatusText>
           ) : null}
           {phase.kind === "expired" ? (
-            <PhoneStatusText tone="neutral">{COPY.expired}</PhoneStatusText>
+            phase.unconfirmed ? (
+              <PhoneStatusText tone="attention">{COPY.expiredUnconfirmed}</PhoneStatusText>
+            ) : (
+              <PhoneStatusText tone="neutral">{COPY.expired}</PhoneStatusText>
+            )
           ) : null}
           <div className="flex flex-wrap items-center gap-3">
             <button

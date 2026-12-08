@@ -32,9 +32,14 @@ changed, and why.
 | Pair | Withdrawn: route changed | Trigger widened | Also fires when the route revision changes after any save | as above |
 | Paired phones | Revoked / already removed with `devices: null` | Added | The row is removed and the status line is the same. The other rows stay. | `devices` is nullable in the staged reply |
 | Panel | Not started yet | Clarified | Checking. After 5 s the panel reads once more. A second `notStarted` shows the chat tab's host-off view. | D-73 |
+| Route | T3 Connect: not checked (new, review fix) | Added | Info icon, "T3 Connect is checked when the chat host is running." No Check again. On Ready, "Checking T3 Connect…" until the read on Ready answers. | The desktop checks T3 Connect only for a Ready host; the read otherwise carries no status, which is not a failure (addendum, finding 0) |
+| Route | T3 Connect: status unreadable | Trigger narrowed | Only for a real `connectError`, or a Ready host whose read has no status | as above |
+| Pair | Expired: could not confirm (new, review fix) | Added | QR removed; attention icon, "This code expired, and Ticketry could not confirm whether a phone paired with it. Check Paired phones below, or show a new code."; Show a new code focused; the link is withdrawn and the overview read again | The final check failed (addendum, finding 2) |
+| Pair | Expired | Trigger narrowed | Unchanged. A final check that answers `open` now also withdraws the link | The final check answers `expired`, or `open` or `withdrawn` at the millisecond boundary (as before the fix, a final `withdrawn` reads as Expired, not as cancelled elsewhere) |
 
 The final count is the LLD's 67 rows plus 2 new ones (T3 Connect checking, and
-address could not check). Hover, focus and active are grouped per surface, as the
+address could not check), plus 2 from the review fixes (T3 Connect not checked, and
+Expired: could not confirm): 71. Hover, focus and active are grouped per surface, as the
 LLD groups them.
 
 ## 3. Build (step 3)
@@ -157,3 +162,39 @@ VoiceOver, a real QR scan) is S5.
 - [x] **The pairing link never leaves the QR image.** It is not in the DOM, not in a
   log and not behind a copy-link button. `PhonePairingCode.test.tsx` checks the
   page HTML for this.
+
+## Addendum: review fixes after commit 871224b6
+
+The Phase 4 review confirmed three findings. Two of them change what a person sees.
+Each fix followed this skill's steps: critique, state table (the rows above), build,
+then checklist.
+
+| Finding | Principle | What a person saw | Fix |
+| --- | --- | --- | --- |
+| 0. T3 Connect route while the host is not Ready | Visibility of system status; error messages must be true | "T3 Connect status could not be read." with Check again while the host was Starting, Failed or Unreachable, or just after Restart chat host. Check again could never clear it, because the desktop checks only a Ready host. It read as a T3 failure when the host was simply down. | `ConnectStatusLine` takes the host state. When the host is not Ready it shows a neutral line, "T3 Connect is checked when the chat host is running.", worded like the address route's "Saved. Checking resumes…", with no action. When the host turns Ready before the read on Ready lands, the line says "Checking T3 Connect…". The unreadable row now means a real failure. |
+| 1. A refresh running across a restart (desktop only) | Visibility of system status | After Restart chat host, a status read from the stopping sidecar could be stored as fresh for 60 s. The read on Ready then got it with no "Checking…", and "still not linked" was decided from the wrong read. | `PhoneConnectCache::finish` never stores a result from before the last invalidation. It runs the refresh again only for a read made after the restart, which comes from a Ready host; otherwise it ends silently and the read on Ready starts the refresh. A read in the milliseconds between the restart command and the host leaving Ready still counts as after it, because the supervisor restarts asynchronously. Nothing on the page changes. |
+| 2. A failed or `open` final check at expiry | Error recovery; feedback that says what is known | "This code expired." whatever the final check found. A failed check could hide a phone that paired in the last seconds, and the device list was not read again. An `open` answer left the link unwithdrawn. | A failed final check withdraws the link, shows "This code expired, and Ticketry could not confirm whether a phone paired with it. Check Paired phones below, or show a new code." in the attention tone, focuses Show a new code, and reads the overview again so the device list is current. A final `open` withdraws the link and shows Expired. Retrying the final check was rejected: the QR is dead after expiry, so keeping it on screen under "cannot confirm" would mislead. |
+
+Checklist, for the changed rows only:
+
+- [x] **Error messages are true.** The unreadable line appears only for a real failure
+  or a Ready host with no status. The could-not-confirm line says what is unknown and
+  where to look.
+- [x] **Every error has a way forward.** Not checked: the host block above has the
+  host's own action. Could not confirm: Paired phones is read again, and Show a new
+  code is focused.
+- [x] **Never colour alone.** Not checked uses the info icon; could not confirm uses
+  the attention icon with text.
+- [x] **No action that cannot help.** Check again is hidden while the host is not
+  Ready, because the desktop would answer the same thing.
+- [x] **Focus.** Unchanged for not checked (no focus move, it is drawn on load).
+  Could not confirm focuses Show a new code, like Expired.
+- [x] **Credentials.** No new text carries a pairing id or link; the withdraw takes the
+  id from hook state only.
+
+Tests, each red before its fix:
+`PhoneRouteSection.test.tsx` (not checked, for starting, failed and unreachable),
+`usePhonePairingCode.test.ts` (failed final check; final `open` withdraws),
+`PhonePairingCode.test.tsx` (could-not-confirm line, re-read and focus), and
+`phone_connect_cache_tests.rs` (a refresh across a restart is dropped, or rerun only
+for a later read).

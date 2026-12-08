@@ -27,7 +27,12 @@ export type PairingPhase =
     readonly expiresAt: number;
     readonly cannotConfirm: boolean;
   }
-  | { readonly kind: "paired" | "expired" | "withdrawnElsewhere" }
+  | { readonly kind: "paired" | "withdrawnElsewhere" }
+  /**
+   * `unconfirmed`: the final check failed, so a phone that paired in the last
+   * seconds may be among the paired phones, which are read again.
+   */
+  | { readonly kind: "expired"; readonly unconfirmed?: true }
   | { readonly kind: "failed"; readonly code: string };
 
 interface PairingOptions {
@@ -36,6 +41,8 @@ interface PairingOptions {
   readonly routeRevision: number;
   readonly onPaired: (devices: readonly PhoneDevice[]) => void;
   readonly onExpired: (devices: readonly PhoneDevice[]) => void;
+  /** The final check failed: read the paired phones again. */
+  readonly onUnconfirmed: () => void;
   readonly onAddressNotUsable: () => void;
 }
 
@@ -52,6 +59,7 @@ export function usePhonePairingCode({
   routeRevision,
   onPaired,
   onExpired,
+  onUnconfirmed,
   onAddressNotUsable,
 }: PairingOptions) {
   const [phase, setPhase] = useState<PairingPhase>({ kind: "idle", exit: null });
@@ -60,8 +68,8 @@ export function usePhonePairingCode({
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
   const visible = usePageVisible();
-  const callbacks = useRef({ onPaired, onExpired, onAddressNotUsable });
-  callbacks.current = { onPaired, onExpired, onAddressNotUsable };
+  const callbacks = useRef({ onPaired, onExpired, onUnconfirmed, onAddressNotUsable });
+  callbacks.current = { onPaired, onExpired, onUnconfirmed, onAddressNotUsable };
   /** Each code (and each exit) gets a generation; stale answers are dropped. */
   const generation = useRef(0);
   const code = useRef<{ id: string; expiresAt: number } | null>(null);
@@ -91,13 +99,26 @@ export function usePhonePairingCode({
       leave({ kind: "paired" }, false);
       return;
     }
-    if (result?.state === "expired" || final) {
-      if (result?.state === "expired") callbacks.current.onExpired(result.devices);
+    if (result?.state === "expired") {
+      callbacks.current.onExpired(result.devices);
       leave({ kind: "expired" }, false);
       return;
     }
+    if (final && result === null) {
+      // The QR is gone either way; withdraw in case the link outlived the check.
+      leave({ kind: "expired", unconfirmed: true }, true);
+      callbacks.current.onUnconfirmed();
+      return;
+    }
+    if (final && result?.state === "open") {
+      // Still listed at its expiry (t3 filters by the millisecond): withdraw it.
+      leave({ kind: "expired" }, true);
+      return;
+    }
     if (result?.state === "withdrawn") {
-      leave({ kind: "withdrawnElsewhere" }, false);
+      // Gone before expiry by the desktop's clock, but at or after it by the
+      // page's: the final check reads it as Expired.
+      leave(final ? { kind: "expired" } : { kind: "withdrawnElsewhere" }, false);
       return;
     }
     const counts = counters.current;

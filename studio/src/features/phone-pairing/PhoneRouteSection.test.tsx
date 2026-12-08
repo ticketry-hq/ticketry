@@ -151,6 +151,23 @@ describe("Settings > Phone route", () => {
     expect(screen.getByRole("button", { name: "Check again" })).toBeTruthy();
   });
 
+  it.each(["starting", "failed", "unreachable"] as const)(
+    "says T3 Connect is checked once the host runs, not that it failed, while the host is %s",
+    async (state) => {
+      const fake = await renderPhonePanel({ route: { kind: "t3Connect" }, devices: null }, hostStatus(state));
+      expect(screen.getByText("T3 Connect is checked when the chat host is running.")).toBeTruthy();
+      expect(screen.queryByText("T3 Connect status could not be read.")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Check again" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Restart chat host" })).toBeTruthy();
+
+      // Ready: the panel reads again, and the line says it is checking until the read lands.
+      fake.phone.read.mockResolvedValue(phoneOverview({ route: { kind: "t3Connect" }, connectChecking: true }));
+      act(() => fake.report(hostStatus("ready")));
+      expect(await screen.findByText("Checking T3 Connect…")).toBeTruthy();
+      expect(screen.queryByText("T3 Connect is checked when the chat host is running.")).toBeNull();
+    },
+  );
+
   it("confirms a restart, focuses Keep, and reports no effect only from a later refresh", async () => {
     const notLinked = { authenticated: true, linked: false, revoked: false, reachable: true };
     const fake = await renderPhonePanel({ route: { kind: "t3Connect" }, connect: notLinked });

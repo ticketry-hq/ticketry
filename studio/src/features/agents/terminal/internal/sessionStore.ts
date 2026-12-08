@@ -13,6 +13,7 @@ import { useClientStore as useWorkspaceTabsStore } from "../../../../state/clien
 import { readVersionedItem } from "../../../../shared/storage/versioned";
 import { readAgentRun } from "../../status/apolloHolding";
 import { isWorkItemShellRun } from "../../status/runScopes";
+import { isChatHostedRun } from "../../status/holdingRunHost";
 import { assertTerminalHostedRun } from "./attachRunHost";
 import type { RunRecord } from "../../status";
 import { rekeyTerminalFocus } from "./terminalRegistry";
@@ -657,6 +658,8 @@ export const useTerminalStore = createApolloStore<TerminalStoreState>("terminal-
       // surface and must never be restored as a workspace tab (#665); only a
       // Work Item's own shell belongs beside that Work Item's agent terminals.
       if (!isTerminalProvider(run.agent) && !isWorkItemShellRun(run)) continue;
+      // A chat run lives on the chat host; it has no terminal to restore.
+      if (isChatHostedRun(run)) continue;
       if (attached.has(run.agent_run_id)) continue;
       if (dismissed.has(run.agent_run_id)) continue;
       if (hasUnboundSpawn && !sessionByRun[run.agent_run_id]) continue;

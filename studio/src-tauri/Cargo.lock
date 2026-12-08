@@ -7503,6 +7503,7 @@ dependencies = [
 name = "ticketry-mcp"
 version = "0.0.0"
 dependencies = [
+ "async-trait",
  "chrono",
  "rmcp",
  "schemars 1.2.1",

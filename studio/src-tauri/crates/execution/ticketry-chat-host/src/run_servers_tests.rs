@@ -92,7 +92,7 @@ async fn a_reconcile_tombstones_names_t3_holds_and_removes_stale_servers() {
         .await
         .unwrap();
     let names = NamesReconciled::default();
-    let reconciled = reconcile(&connection(&fixture).await, &fixture.database, &names)
+    let reconciled = reconcile(&connection(&fixture).await, &fixture.database, &names, &[])
         .await
         .unwrap();
     assert!(names.is_set());
@@ -139,7 +139,7 @@ async fn a_failed_removal_is_retried_and_never_holds_the_flag_back() {
         .store(true, Ordering::SeqCst);
     let names = NamesReconciled::default();
     let connection = connection(&fixture).await;
-    let first = reconcile(&connection, &fixture.database, &names)
+    let first = reconcile(&connection, &fixture.database, &names, &[])
         .await
         .unwrap();
     assert!(names.is_set());
@@ -149,7 +149,7 @@ async fn a_failed_removal_is_retried_and_never_holds_the_flag_back() {
         .ticket
         .refuse_remove
         .store(false, Ordering::SeqCst);
-    let second = reconcile(&connection, &fixture.database, &names)
+    let second = reconcile(&connection, &fixture.database, &names, &[])
         .await
         .unwrap();
     assert_eq!((second.tombstoned, second.removed), (0, 1));

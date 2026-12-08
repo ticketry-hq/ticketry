@@ -5,7 +5,8 @@
 //! Names come from `t3_run_servers`' AUTOINCREMENT sequence and are never
 //! handed out twice. Because T3's settings file can outlive Ticketry's
 //! database, nothing is allocated until a reconcile has read T3's settings
-//! and tombstoned every name found there ([`NamesReconciled`]). The grant is
+//! and tombstoned every name found there, and every name a thread in T3's
+//! store still switches on ([`NamesReconciled`]). The grant is
 //! sent once, as a sensitive environment entry, and never stored or logged.
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -213,14 +214,31 @@ fn found_names(settings: &Value) -> Vec<(String, i64)> {
         .collect()
 }
 
+/// The run-server names the threads' `toolOverrides` switch on, from T3's
+/// shell snapshot. Such a thread outlives its server's removal, so its name
+/// must never go to a new run, which would adopt the thread as its child.
+pub(crate) fn thread_names(threads: &[crate::shell_snapshot::ShellThread]) -> Vec<String> {
+    let mut names: Vec<String> = threads
+        .iter()
+        .flat_map(|thread| thread.enabled_servers.iter())
+        .filter(|name| sequence_of(name).is_some())
+        .cloned()
+        .collect();
+    names.sort();
+    names.dedup();
+    names
+}
+
 /// Reads T3's settings first and the table second; tombstones every name
-/// found that the table does not hold, sets `names`, then removes every
-/// found server the table does not know or whose run has ended. A failed
-/// removal is retried on the next pass and never holds the flag back.
+/// found that the table does not hold, and every one of `thread_names`, sets
+/// `names`, then removes every found server the table does not know or whose
+/// run has ended. A failed removal is retried on the next pass and never
+/// holds the flag back.
 pub(crate) async fn reconcile(
     connection: &RpcConnection,
     database: &sea_orm::DatabaseConnection,
     names: &NamesReconciled,
+    thread_names: &[String],
 ) -> Result<Reconciled, RunHostError> {
     let settings = connection
         .call(GET_SETTINGS, json!({}))
@@ -259,6 +277,21 @@ pub(crate) async fn reconcile(
                 stale.push(name.clone());
             }
         }
+    }
+    for name in thread_names {
+        let Some(seq) = sequence_of(name) else {
+            continue;
+        };
+        let inserted = transaction
+            .execute_raw(statement(
+                "INSERT OR IGNORE INTO t3_run_servers
+                 (seq, agent_run_id, server_name, registered_at, tombstone)
+                 VALUES (?, NULL, ?, ?, 1)",
+                vec![seq.into(), name.clone().into(), now().into()],
+            ))
+            .await
+            .map_err(storage)?;
+        reconciled.tombstoned += inserted.rows_affected() as usize;
     }
     transaction.commit().await.map_err(storage)?;
     names.set();

@@ -10,7 +10,7 @@ use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 use ticketry_agent_execution::{execute_launch_delivery as execute, LaunchedRun};
 use ticketry_launch::{ChatHostSlot, RunStanding};
 use ticketry_runs::RunHostKind;
-use ticketry_terminal::{TerminalCleanupService, TerminalLaunchService};
+use ticketry_terminal::{TerminalCleanupRuntime, TerminalCleanupService, TerminalLaunchService};
 use ticketry_work_management::{record, LaunchPolicyDecision};
 
 use super::chat_host_fake::{down_slot, ready_slot, FakeChatRunHost};
@@ -18,13 +18,15 @@ use super::launch_delivery::execution_legacy_fixture::CLAIMED_CHILD;
 use super::launch_delivery::{count, decision, SettlingCleanupRuntime};
 use super::launch_delivery_routing::{delivery_store, StartingRuntime};
 
-const INCUMBENT: &str = "chat-incumbent";
+pub(super) const INCUMBENT: &str = "chat-incumbent";
 
 pub(super) struct ChatDelivery {
     _directory: tempfile::TempDir,
     worktree: tempfile::TempDir,
     pub(super) database: DatabaseConnection,
     pub(super) host: Arc<FakeChatRunHost>,
+    /// The terminal runtime a Terminal destination starts in.
+    pub(super) runtime: Arc<StartingRuntime>,
     pub(super) launch: TerminalLaunchService,
     cleanup: TerminalCleanupService,
 }
@@ -32,7 +34,15 @@ pub(super) struct ChatDelivery {
 impl ChatDelivery {
     /// A delivery store whose task has a real worktree, with `slot` as the
     /// launch service's chat host.
-    pub(super) async fn with((slot, host): (ChatHostSlot, Arc<FakeChatRunHost>)) -> Self {
+    pub(super) async fn with(chat: (ChatHostSlot, Arc<FakeChatRunHost>)) -> Self {
+        Self::with_cleanup(chat, Arc::new(SettlingCleanupRuntime)).await
+    }
+
+    /// As [`Self::with`], with `cleanup` ending the item's terminal agents.
+    pub(super) async fn with_cleanup(
+        (slot, host): (ChatHostSlot, Arc<FakeChatRunHost>),
+        cleanup: Arc<dyn TerminalCleanupRuntime>,
+    ) -> Self {
         let directory = tempfile::tempdir().unwrap();
         let worktree = tempfile::tempdir().unwrap();
         let database = delivery_store(directory.path()).await;
@@ -64,16 +74,16 @@ impl ChatDelivery {
             ))
             .await
             .unwrap();
+        let runtime = Arc::new(StartingRuntime::default());
         let launch =
-            TerminalLaunchService::new(database.clone(), Arc::new(StartingRuntime::default()))
-                .with_chat_host(slot);
-        let cleanup =
-            TerminalCleanupService::new(database.clone(), Arc::new(SettlingCleanupRuntime));
+            TerminalLaunchService::new(database.clone(), runtime.clone()).with_chat_host(slot);
+        let cleanup = TerminalCleanupService::new(database.clone(), cleanup);
         Self {
             _directory: directory,
             worktree,
             database,
             host,
+            runtime,
             launch,
             cleanup,
         }
@@ -105,7 +115,7 @@ impl ChatDelivery {
     }
 
     /// A live chat run on the task, Live in the fake host.
-    async fn incumbent(&self) {
+    pub(super) async fn incumbent(&self) {
         self.database
             .execute_unprepared(&format!(
                 "INSERT INTO agent_runs (id,ticket_seq,status,started_at,cwd,scope,issue_id,\
@@ -117,7 +127,7 @@ impl ChatDelivery {
         self.host.set_standing(INCUMBENT, RunStanding::Live);
     }
 
-    async fn recorded(&self, host: Option<&str>, profile: Option<&str>) -> LaunchPolicyDecision {
+    pub(super) async fn recorded(&self, host: Option<&str>, profile: Option<&str>) -> LaunchPolicyDecision {
         let decision = LaunchPolicyDecision {
             host: host.map(str::to_owned),
             profile: profile.map(str::to_owned),
@@ -146,7 +156,7 @@ impl ChatDelivery {
             == 1
     }
 
-    async fn ended(&self, run: &str) -> bool {
+    pub(super) async fn ended(&self, run: &str) -> bool {
         count(
             &self.database,
             &format!(

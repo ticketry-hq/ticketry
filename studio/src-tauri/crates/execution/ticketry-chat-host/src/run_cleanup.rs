@@ -137,8 +137,10 @@ async fn stop_one_thread(
     thread_id: &str,
 ) -> Option<bool> {
     let bearer = endpoint.bearer_token();
+    // Runs left active from before the sidecar's restart are stopped already.
+    let started = endpoint.sidecar_started_at();
     let projection = match read_projection(endpoint.origin(), &bearer, thread_id).await {
-        ProjectionRead::Present(projection) => projection,
+        ProjectionRead::Present(projection) => projection.without_runs_before(started),
         ProjectionRead::Missing => return Some(true),
         ProjectionRead::Unreachable => return None,
     };
@@ -158,7 +160,13 @@ async fn stop_one_thread(
     match interrupted {
         Ok(Interrupted::Settled { .. }) => {
             match read_projection(endpoint.origin(), &bearer, thread_id).await {
-                ProjectionRead::Present(after) => Some(after.active_runs().next().is_none()),
+                ProjectionRead::Present(after) => Some(
+                    after
+                        .without_runs_before(started)
+                        .active_runs()
+                        .next()
+                        .is_none(),
+                ),
                 ProjectionRead::Missing => Some(true),
                 ProjectionRead::Unreachable => Some(false),
             }
@@ -270,3 +278,7 @@ async fn stop_until_idle(
 #[cfg(test)]
 #[path = "run_cleanup_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "run_cleanup_restart_tests.rs"]
+mod restart_tests;

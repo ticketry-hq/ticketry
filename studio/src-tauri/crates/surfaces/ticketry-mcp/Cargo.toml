@@ -32,5 +32,6 @@ tokio-util.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+async-trait.workspace = true
 tempfile.workspace = true
 ticketry-runs = { workspace = true, features = ["test-support"] }

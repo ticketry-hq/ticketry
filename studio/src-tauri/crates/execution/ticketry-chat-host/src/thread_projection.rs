@@ -35,11 +35,19 @@ pub(crate) struct ProjectedRun {
     pub(crate) status: String,
     #[serde(default)]
     pub(crate) requested_at: Option<String>,
+    #[serde(default)]
+    pub(crate) started_at: Option<String>,
 }
 
 impl ProjectedRun {
     pub(crate) fn is_active(&self) -> bool {
         !RunStatus::from(self.status.clone()).is_final()
+    }
+
+    /// Requested but never reported running: `queued` or `pending`, with no
+    /// start recorded.
+    fn never_started(&self) -> bool {
+        matches!(self.status.as_str(), "queued" | "pending") && self.started_at.is_none()
     }
 }
 
@@ -72,6 +80,30 @@ impl ThreadProjection {
 
     pub(crate) fn active_runs(&self) -> impl Iterator<Item = &ProjectedRun> {
         self.runs.iter().filter(|run| run.is_active())
+    }
+
+    /// Leaves out every run that was requested before the sidecar started
+    /// and never started. T3 keeps such a run `queued` across a restart (a
+    /// SIGKILL leaves it so for good), and no process of the running sidecar
+    /// drives it, so an interrupt never settles it. A run that was reported
+    /// running or streaming may still have an agent behind it, so it is kept,
+    /// interrupted and waited for. So is a run with no readable request time,
+    /// and every run when the sidecar's start is unknown.
+    pub(crate) fn without_runs_before(
+        mut self,
+        started: Option<chrono::DateTime<chrono::Utc>>,
+    ) -> Self {
+        let Some(started) = started else {
+            return self;
+        };
+        self.runs.retain(|run| {
+            let requested = run
+                .requested_at
+                .as_deref()
+                .and_then(crate::lifecycle_mapping::stored_time);
+            !(run.never_started() && requested.is_some_and(|requested| requested < started))
+        });
+        self
     }
 }
 
@@ -144,6 +176,7 @@ mod tests {
             id: "run-1".into(),
             status: status.into(),
             requested_at: None,
+            started_at: None,
         };
         for status in [
             "preparing",

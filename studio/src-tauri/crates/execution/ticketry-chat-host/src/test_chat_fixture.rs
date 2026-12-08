@@ -149,6 +149,15 @@ impl ChatFixture {
         }
     }
 
+    /// T3's runtime record says its sidecar started at `at`, as after a
+    /// restart.
+    pub(crate) fn sidecar_started(&self, at: &str) {
+        let path = self._t3.config(self.server.port()).runtime_record_path();
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let record = serde_json::json!({"version": 1, "pid": 1, "port": 1, "startedAt": at});
+        std::fs::write(path, record.to_string()).unwrap();
+    }
+
     pub(crate) fn folder(&self) -> String {
         self.folder.path().to_string_lossy().into_owned()
     }

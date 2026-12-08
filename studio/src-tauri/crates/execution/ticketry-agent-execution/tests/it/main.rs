@@ -4,6 +4,7 @@
 //! dependency graph, so this crate's integration tests share one.
 
 mod chat_delivery;
+mod chat_host_acceptance;
 mod chat_host_fake;
 mod chat_module_checkout;
 mod chat_startup_grace;

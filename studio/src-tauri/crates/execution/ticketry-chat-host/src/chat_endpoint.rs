@@ -105,6 +105,12 @@ impl SupervisedEndpoint {
         &self.session_id
     }
 
+    /// When the running sidecar started, from T3's runtime record; `None`
+    /// when the record cannot be read.
+    pub(crate) fn sidecar_started_at(&self) -> Option<chrono::DateTime<chrono::Utc>> {
+        crate::runtime_record::read_started_at(&self.config.runtime_record_path())
+    }
+
     /// The issued bearer, for this crate's own HTTP and WebSocket calls.
     pub(crate) fn bearer_token(&self) -> BearerToken {
         self.bearer.clone()

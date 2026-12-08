@@ -65,6 +65,18 @@ pub(crate) fn read_runtime_record(path: &Path) -> Option<RuntimeRecord> {
     serde_json::from_slice(&text).ok()
 }
 
+/// When the sidecar recorded at `path` started (`startedAt`), by T3's clock.
+pub(crate) fn read_started_at(path: &Path) -> Option<chrono::DateTime<chrono::Utc>> {
+    #[derive(Deserialize)]
+    struct Started {
+        #[serde(rename = "startedAt")]
+        started_at: String,
+    }
+    let text = std::fs::read(path).ok()?;
+    let started: Started = serde_json::from_slice(&text).ok()?;
+    crate::lifecycle_mapping::stored_time(&started.started_at)
+}
+
 pub(crate) fn read_environment_id(home: &Path) -> Option<String> {
     let text = std::fs::read_to_string(home.join("userdata").join("environment-id")).ok()?;
     let id = text.trim();

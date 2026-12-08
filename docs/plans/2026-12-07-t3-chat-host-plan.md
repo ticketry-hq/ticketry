@@ -899,8 +899,12 @@ advances exactly as it does on the terminal host.
   only at terminal-session rows, so without this change a chat run would keep
   going beside its replacement.
 - **Serial progression.** The claim and retry checks read liveness through
-  the seam, not through session rows. A sidecar outage means "unknown", which
-  blocks progression until reconciled.
+  the seam, not through session rows. A sidecar outage blocks progression
+  until reconciled. **Deviation (Phase 3 LLD D-28):** the order is fixed as
+  readiness first. While the host is down a launch is refused
+  `chat_host_unavailable` and nothing is written. Once the host is back but the
+  previous run's cleanup is pending, it is refused `previous_run_unconfirmed`.
+  After the cleanup confirms, the next run starts.
 - **Default.** The default host is a setting; the launch picker can override
   it per run.
 - **ADRs.** A new ADR records that a `t3_thread` run lets T3 drive Codex
@@ -912,12 +916,49 @@ Acceptance cases:
 
 - Replacement from terminal to chat, and from chat to terminal. The next
   agent starts only after Ticketry has confirmed the previous one's cleanup.
-- A serial retry after a sidecar outage.
+- A serial retry after a sidecar outage, in D-28's order: refused
+  `chat_host_unavailable` with nothing written while the host is down, then
+  `previous_run_unconfirmed` while the previous run's cleanup is pending,
+  then a start on Chat once it confirms.
 - One Story goes from Ideas through its stages to Review on the Chat host,
   including an agent-origin transition through MCP and a human-only gate.
 - An ended run's thread, resumed from the phone, cannot write to Ticketry.
 
 Size: large.
+
+**Status (2026-12-08): acceptance landed (S7).** The four cases are
+deterministic overhaul-926 to overhaul-930, with a fake chat host
+(`ticketry-agent-execution` `tests/it/chat_host_acceptance.rs` and
+`ticketry-mcp` `tests/chat_host_acceptance.rs`). The opt-in live file
+`src-tauri/tests/ticket_chat_acceptance_live.rs` runs the same cases plus
+Chat as the default on a ticket with no task worktree against the pinned
+`t3`, with a scripted terminal side. It ran signed out on Claude only, so steps
+that need an agent turn were not exercised. All six live cases pass after the
+S7 cleanup fix. The first live run found that a cleanup pending across a
+sidecar SIGKILL never confirmed after the restart ("the thread did not go
+idle"). There were two causes:
+- A Ticketry database newer than the T3 home handed out `ticketry-r1` again.
+  Old threads in T3's store still switch that name on, so they were read as the
+  run's children; one SIGKILLed earlier is stuck `queued`.
+- A turn left `queued` by a SIGKILL has no process left to settle it.
+
+Fix: reconcile tombstones every run-server name a thread in T3's shell snapshot
+switches on. Cleanup treats a turn as stopped only when it was requested
+before the sidecar's `startedAt` (T3's `server-runtime.json`) and never started
+(`queued` or `pending`, no `startedAt` of its own). A turn reported running or
+streaming before the restart is still interrupted and waited for, and the slow
+tick's retry remains its way out, so a second agent never starts beside a live
+one. Deviation from D-3:
+reconcile now reads the thread list before the settings, and while it cannot,
+no name is handed out and Chat launches are refused. A row past the live
+retries stays `interrupted` until the slow tick's recovery pass confirms it;
+the LLD defines no later state. Live, D-28's middle step (`previous_run_unconfirmed`)
+now appears only for a cleanup that cannot confirm, such as a busy turn, which
+needs a signed-in provider. A settled turn's cleanup confirms within the
+retry's own end, and the retry starts on Chat. Overhaul-928 keeps the middle
+step with its host fake, and `ticketry-chat-host` `run_cleanup_restart_tests.rs`
+covers the real host across a restart. Results are in
+`.scratch/t3-chat-host/phase-3/evidence/S7-acceptance.md`.
 
 ## 9. Chat tab — interaction notes
 

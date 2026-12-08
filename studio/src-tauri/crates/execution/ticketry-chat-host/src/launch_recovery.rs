@@ -30,7 +30,7 @@ use crate::launch_service::ChatRunHost;
 use crate::launch_settlement::{settle_failed, withdraw_ended};
 use crate::rpc_connection::RpcConnection;
 use crate::run_cleanup::stop_thread_work;
-use crate::run_servers::reconcile;
+use crate::run_servers::{reconcile, thread_names};
 use crate::run_threads::has_ended;
 use crate::thread_projection::{read_projection, ProjectionRead};
 
@@ -139,12 +139,25 @@ impl ChatLaunchRecovery {
     /// Run servers first, over a settings connection (D-3): while the names
     /// are unreconciled every pass retries.
     async fn reconcile_run_servers(&self, endpoint: &SupervisedEndpoint) {
+        // Names held by threads are read first; unread, no name is handed out.
+        let threads =
+            match crate::shell_snapshot::fetch_shell(endpoint.origin(), &endpoint.bearer_token())
+                .await
+            {
+                Ok(threads) => thread_names(&threads),
+                Err(_) => return log("run servers", "the thread list could not be read"),
+            };
         let settings = match self.host.access.settings_connection(endpoint).await {
             Ok(settings) => settings,
             Err(error) => return log("run servers", error),
         };
-        let reconciled =
-            reconcile(&settings.connection, &self.host.database, &self.host.names).await;
+        let reconciled = reconcile(
+            &settings.connection,
+            &self.host.database,
+            &self.host.names,
+            &threads,
+        )
+        .await;
         settings.close().await;
         if let Err(error) = reconciled {
             log("run servers", error);

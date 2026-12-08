@@ -4,7 +4,11 @@ import {
   type ChosenRunHost,
 } from "../../../../../features/agents/terminal";
 import { toastLaunchRefusal } from "../../../../../features/agents/launch-refusal";
-import { RunHostChip } from "../../../../../features/agents/run-host";
+import {
+  RunHostChip,
+  RunSplitButton,
+  useRunHostOverride,
+} from "../../../../../features/agents/run-host";
 import { TEMP_TASK_ID } from "../../../../../features/agents/types";
 import {
   refreshSubtreeRunCapabilities,
@@ -155,6 +159,7 @@ export function RunItemAction({
 }) {
   const [pending, setPending] = useState(false);
   const shortcut = useGlobalShortcutLabel("normal-run-command");
+  const override = useRunHostOverride();
   const chipId = useId();
   const inFlightRef = useRef(false);
   const runTabWatchRef = useRef<NewTaskRunTabWatch | null>(null);
@@ -164,7 +169,8 @@ export function RunItemAction({
     runTabWatchRef.current = null;
   }, [task.id]);
 
-  // `host` is a person's choice ("Run in terminal"); absent, Rust resolves.
+  // `host` is a person's choice ("Run in terminal" or the host menu);
+  // absent, Rust resolves.
   const runLeaf = useCallback(async (host?: ChosenRunHost): Promise<void> => {
     if (inFlightRef.current) return;
 
@@ -207,20 +213,18 @@ export function RunItemAction({
   }, [registerShortcut, runLeaf, task.id]);
 
   return (
-    <button
-      type="button"
-      aria-label="Run item"
-      aria-busy={pending}
-      aria-describedby={chipId}
-      title="Run item"
-      disabled={pending}
-      onClick={() => void runLeaf()}
-      className="inline-flex h-7 flex-none items-center gap-2 border border-focus-accent px-2.5 text-sm text-text-primary hover:bg-pane-title disabled:cursor-wait disabled:opacity-60"
+    <RunSplitButton
+      name="Run item"
+      pending={pending}
+      onRun={() => void runLeaf()}
+      onChoose={(host) => void runLeaf(host)}
+      override={override}
+      describedBy={chipId}
     >
       <IconPlay size={14} />
-      Run
+      {pending ? "Starting…" : "Run"}
       <RunHostChip id={chipId} />
-      {registerShortcut && shortcut ? <KeyBadge>{shortcut}</KeyBadge> : null}
-    </button>
+      {registerShortcut && shortcut && !pending ? <KeyBadge>{shortcut}</KeyBadge> : null}
+    </RunSplitButton>
   );
 }

@@ -2,7 +2,23 @@ import { useState, type MouseEvent } from "react";
 import { retryAutomationAttempt } from "../status/retryAutomationAttempt";
 import { useTaskAutomationAttempts } from "../status";
 import { chatRefusalFor } from "../launch-refusal";
+import { launchFailureMessage } from "../terminal";
+import type { AutomationAttemptRecord } from "../status";
 import { ChatRefusalChickletActions } from "./ChatRefusalChickletActions";
+
+/** A chat refusal whose own ways out leave Retry out never offers it. */
+function retryAllowed(attempt: AutomationAttemptRecord): boolean {
+  if (!attempt.retryable) return false;
+  const chat = chatRefusalFor(attempt.failure?.code, { detail: attempt.failure?.detail });
+  return chat === null || chat.actions.includes("retry");
+}
+
+/** A known code reads as its sentence; anything else keeps the attempt's error. */
+function failureText(attempt: AutomationAttemptRecord): string | null {
+  const code = attempt.failure?.code;
+  const reason = code ? launchFailureMessage(code) : null;
+  return reason && reason !== code ? reason : attempt.error;
+}
 
 interface Props {
   issueId: string;
@@ -29,13 +45,12 @@ export function AutomationFailureChicklet({
   const chat = chatFailed
     ? chatRefusalFor(chatFailed.failure?.code, { detail: chatFailed.failure?.detail })
     : null;
-  const retryable = failed.filter((attempt) =>
-    attempt.retryable && !(chat && attempt === chatFailed && !chat.actions.includes("retry")));
+  const retryable = failed.filter(retryAllowed);
   const pending = attempts.filter((attempt) => attempt.status === "pending");
   const retryPending = isRetrying || pending.length > 0;
   const title = failed
     .map((attempt) =>
-      attempt === chatFailed && chat ? chat.message : attempt.error)
+      attempt === chatFailed && chat ? chat.message : failureText(attempt))
     .filter(Boolean)
     .join("; ");
   const offerRetry = retryable.length > 0 || !chat;
@@ -83,7 +98,11 @@ export function AutomationFailureChicklet({
         </button>
       ) : null}
       {chat && chatFailed ? (
-        <ChatRefusalChickletActions refusal={chat} issueId={chatFailed.work_item_id} />
+        <ChatRefusalChickletActions
+          refusal={chat}
+          issueId={chatFailed.work_item_id}
+          attemptId={chatFailed.attempt_id}
+        />
       ) : null}
     </span>
   );

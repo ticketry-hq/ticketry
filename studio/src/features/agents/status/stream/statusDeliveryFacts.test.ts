@@ -55,4 +55,16 @@ describe("durable automation delivery facts", () => {
       attempt: { delivery_mode: "started_fresh" },
     });
   });
+
+  it("marks a dismissed lineage so the feed drops it, and nothing else", () => {
+    const frame = delivery("continued");
+    const dismissed = readStatusFact({
+      ...frame,
+      event_kind: "automation_attempt_dismissed",
+      payload: { ...frame.payload, status: "failed", delivery_mode: null },
+    });
+
+    expect(dismissed).toMatchObject({ family: "automation_attempt", dismissed: true });
+    expect(readStatusFact(frame)).toMatchObject({ dismissed: false });
+  });
 });

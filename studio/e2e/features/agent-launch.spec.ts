@@ -278,6 +278,24 @@ featureSuite("agent-launch", { isolation: "case" }, () => {
     expect((await (await keyboardResponse).json()).errors).toBeUndefined();
     await assertTaskLaunch(page, request, keyboardItem.id);
   });
+  // The per-run host menu is desktop-only (D-22): the browser never runs a
+  // chat host, so Run item and Run now there offer no caret.
+  test("keeps the browser Run item a Terminal launch with no host menu", { tag: "@case-launch-run-item-browser-terminal" }, async ({ page, request }) => {
+    await prepareLaunch(page, request, "browser Run item host");
+    const runItem = page.getByRole("button", { name: "Run item", exact: true });
+    await expect(runItem).toBeVisible();
+    await expect(runItem).toHaveAccessibleDescription("Terminal");
+    await expect(page.getByRole("button", { name: "Choose where to run" })).toHaveCount(0);
+    await expect(page.getByRole("menu")).toHaveCount(0);
+  });
+  test("keeps the browser Run now plain with no host menu", { tag: "@case-launch-run-now-browser-plain" }, async ({ page, request }) => {
+    await prepareLaunch(page, request, "browser Run now host");
+    const runNow = page.getByRole("button", { name: "Run now", exact: true });
+    await expect(runNow).toBeVisible();
+    await expect(runNow).toHaveText(/^Run now/);
+    await expect(runNow.locator("[data-run-host]")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Choose where to run" })).toHaveCount(0);
+  });
   test("chooses an activated provider from the task Agent Picker", { tag: "@case-launch-picker-success" }, async ({ page, request }) => {
     const item = await prepareLaunch(page, request, "picker");
     await page.getByRole("button", { name: "＋ Agent" }).click();

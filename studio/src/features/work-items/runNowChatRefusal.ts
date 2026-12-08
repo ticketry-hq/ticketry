@@ -11,6 +11,8 @@ import { RunNowRefusalError } from "./internal/runNowTransport";
 
 /** Run now again from Ideas, after a refusal that did not move the Story. */
 export interface RunNowAgain {
+  /** The host the person chose for this Run now, if any; Retry keeps it. */
+  readonly host?: ChosenRunHost;
   readonly retry: () => void;
   readonly runAgainInTerminal: () => void;
 }
@@ -71,7 +73,7 @@ export function toastRunNowLaunchRefusal(
   toast.warning(
     `Moved to ${moved.name}, but the agent did not start: ${refusal.message}`,
     chatRefusalToastActions(refusal, {
-      retry: () => void runMovedItem(item, moduleId),
+      retry: () => void runMovedItem(item, moduleId, again.host),
       runInTerminal: () => void runMovedItem(item, moduleId, "terminal"),
     }),
   );

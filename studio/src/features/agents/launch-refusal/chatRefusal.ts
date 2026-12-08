@@ -27,6 +27,8 @@ const CHAT_REFUSAL_ACTIONS: Record<string, readonly ChatRefusalAction[]> = {
   chat_host_unavailable: ["retry", "run_in_terminal"],
   chat_provider_unsupported: ["run_in_terminal"],
   chat_profile_unsupported: ["run_in_terminal"],
+  // Never Retry: the folder will not become a checkout by trying again.
+  chat_folder_not_a_checkout: ["run_in_terminal"],
   previous_run_unconfirmed: ["retry"],
 };
 

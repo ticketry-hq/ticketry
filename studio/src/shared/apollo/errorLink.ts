@@ -42,6 +42,7 @@ export type FoundationDomainErrorCode =
   | "automation_attempt_not_retryable"
   | "terminal_launch_invalid"
   | "module_folder_unusable"
+  | "chat_folder_not_a_checkout"
   | "terminal_launch_conflict"
   | "terminal_launch_busy"
   | "terminal_runtime_unavailable"
@@ -98,7 +99,8 @@ const knownDomainErrorCodes = new Set<FoundationDomainErrorCode>([
   "invalid_transport", "viewer_mechanics_not_prepared", "viewer_mechanics_failed",
   "agent_run_not_found", "viewer_lease_not_owned", "viewer_lease_storage_failed",
   "subtree_run_not_enabled", "chat_host_unavailable", "chat_provider_unsupported",
-  "chat_profile_unsupported", "previous_run_unconfirmed", "unknown",
+  "chat_profile_unsupported", "previous_run_unconfirmed", "chat_folder_not_a_checkout",
+  "unknown",
 ]);
 
 export function foundationDomainErrorCode(value: unknown): FoundationDomainErrorCode {

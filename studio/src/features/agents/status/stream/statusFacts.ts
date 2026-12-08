@@ -94,6 +94,8 @@ export interface WorkflowStateRow {
 export interface AutomationAttemptFact {
   readonly family: "automation_attempt";
   readonly attempt: AutomationAttemptRecord;
+  /** A person dismissed the lineage; the snapshot query hides it too. */
+  readonly dismissed: boolean;
 }
 
 /**
@@ -328,7 +330,13 @@ export function readStatusFact(frame: RunStatusEventFrame): StatusFact | null {
     default: {
       if (!ATTEMPT_KINDS.has(frame.event_kind)) return null;
       const attempt = readAttempt(payload);
-      return attempt ? { family: "automation_attempt", attempt } : null;
+      return attempt
+        ? {
+          family: "automation_attempt",
+          attempt,
+          dismissed: frame.event_kind === "automation_attempt_dismissed",
+        }
+        : null;
     }
   }
 }

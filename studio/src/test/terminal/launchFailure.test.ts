@@ -34,7 +34,11 @@ describe("launchFailureMessage", () => {
       "Choose a default model in Settings before starting a conversation.",
     ))).toBe("Choose a default model in Settings before starting a conversation.");
     expect(launchFailureMessage(new Error("module_folder_unusable")))
-      .toBe("module_folder_unusable");
+      .toBe(launchFailureMessage("module_folder_unusable"));
+    expect(launchFailureMessage("module_folder_unusable"))
+      .toBe("The module's folder is missing or cannot be used. Check its folder, then try again.");
+    expect(launchFailureMessage({ body: { code: "chat_folder_not_a_checkout" } }))
+      .toBe("Chat runs need a git checkout for this ticket.");
   });
 
   it("shows the backend launch message when the control plane supplies one", () => {

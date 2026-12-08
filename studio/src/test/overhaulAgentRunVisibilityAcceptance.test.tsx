@@ -177,7 +177,7 @@ describe("overhaul acceptance - acknowledged Agent Run visibility", () => {
     await vi.advanceTimersByTimeAsync(0);
 
     expect(http.runNowCount(TASK)).toBe(1);
-    expect(runNow).toBeDisabled();
+    expect(runNow).toHaveAttribute("aria-disabled", "true");
     expect(runNow).toHaveAttribute("aria-busy", "true");
     expect(readAgentStatusHolding().runs[RUN]).toBeUndefined();
     expect(screen.queryAllByRole("tab", { name: /terminal$/ })).toHaveLength(0);
@@ -223,7 +223,7 @@ describe("overhaul acceptance - acknowledged Agent Run visibility", () => {
     expect(Object.values(readAgentStatusHolding().runs)).toEqual([
       expect.objectContaining({ agent_run_id: RUN, state: "starting" }),
     ]);
-    expect(runNow).toBeDisabled();
+    expect(runNow).toHaveAttribute("aria-disabled", "true");
     expect(runNow).toHaveAttribute("aria-busy", "true");
     const pendingTabs = screen.getAllByRole("tab", { name: /terminal$/ });
     expect(pendingTabs).toHaveLength(1);

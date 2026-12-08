@@ -1,6 +1,6 @@
 import { skipToken, useQuery } from "@apollo/client/react";
 import { useSyncExternalStore } from "react";
-import { launchFailureMessage } from "../agents/terminal";
+import { launchFailureMessage, type ChosenRunHost } from "../agents/terminal";
 import { toastRunNowLaunchRefusal } from "./runNowChatRefusal";
 import { toast, useClientStore } from "../../state/clientStore";
 import type {
@@ -186,13 +186,13 @@ function refusalMessage(error: unknown): string {
 }
 
 /**
- * `host` is a person's choice ("Run in terminal" after a refusal); absent,
- * Rust resolves the stored default (D-9).
+ * `host` is a person's choice ("Run in terminal" after a refusal, or the host
+ * menu); absent, Rust resolves the stored default (D-9).
  */
 export function startRunNow(
   item: WorkItem,
   moduleId: string | null,
-  host?: "terminal",
+  host?: ChosenRunHost,
 ): boolean {
   if (pendingIds.has(item.id)) return false;
   const projectOpen = studioApolloClient().readQuery({
@@ -240,6 +240,7 @@ export function startRunNow(
     reconcileCommittedConversion(item, committed);
     const converted = conversionSummary(committed);
     if (toastRunNowLaunchRefusal(error, item, moduleId, {
+      host,
       retry: () => startRunNow(item, moduleId, host),
       runAgainInTerminal: () => startRunNow(item, moduleId, "terminal"),
     })) return;

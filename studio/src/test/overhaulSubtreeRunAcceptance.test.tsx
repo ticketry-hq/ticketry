@@ -70,9 +70,10 @@ describe("overhaul acceptance — subtree execution", () => {
     fireEvent.keyDown(window, { key: "Enter", metaKey: true });
     fireEvent.click(runItem);
     await waitFor(() => expect(leafLaunches).toBe(1));
-    expect(runItem).toBeDisabled();
+    // Held, not natively disabled: it keeps keyboard focus while pending (S6).
+    expect(runItem).toHaveAttribute("aria-disabled", "true");
     releaseLeaf();
-    await waitFor(() => expect(runItem).toBeEnabled());
+    await waitFor(() => expect(runItem).not.toHaveAttribute("aria-disabled"));
 
     useClientStore.getState().selectTask("branch-1");
     const runSubtree = await within(details).findByRole("button", {

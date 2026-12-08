@@ -28,6 +28,7 @@ import {
 import {
   readAgentStatusHolding,
   switchAgentStatusProject,
+  dropAutomationAttempt,
   upsertAutomationAttempt,
 } from "../apolloHolding";
 import {
@@ -208,7 +209,8 @@ export const statusStreamFeed = {
       }
       switch (fact.family) {
         case "automation_attempt":
-          upsertAutomationAttempt(fact.attempt);
+          if (fact.dismissed) dropAutomationAttempt(fact.attempt.root_attempt_id);
+          else upsertAutomationAttempt(fact.attempt);
           return;
         case "work_item":
           invalidator.record(fact);

@@ -122,7 +122,8 @@ describe("overhaul acceptance — Run Now", () => {
     fireEvent.click(runNow);
     fireEvent.click(runNow);
     await waitFor(() => expect(http.runNowCount("click-idea")).toBe(1));
-    expect(runNow).toBeDisabled();
+    // Held, not natively disabled: it keeps keyboard focus while pending (S6).
+    expect(runNow).toHaveAttribute("aria-disabled", "true");
     expect(runNow).toHaveAttribute("aria-busy", "true");
     expect(runNow).toHaveTextContent("Running now…");
     release();

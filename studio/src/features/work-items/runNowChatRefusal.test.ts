@@ -74,6 +74,22 @@ describe("Run now chat refusals", () => {
     expect(again.runAgainInTerminal).not.toHaveBeenCalled();
   });
 
+  it("moved but not started after a Chat choice: Retry keeps the chosen host", async () => {
+    launch.launchDefaultAgent.mockResolvedValue(undefined);
+    const again = { host: "t3_thread" as const, retry: vi.fn(), runAgainInTerminal: vi.fn() };
+    const error = refused({ committed_state: { id: "implement", name: "Implement" } });
+    expect(toastRunNowLaunchRefusal(error, ITEM, "module-1", again)).toBe(true);
+    const toast = onlyToast();
+    expect(toast.actions?.map((action) => action.label)).toEqual(["Retry", "Run in terminal"]);
+    toast.actions![0]!.run();
+    await vi.waitFor(() => expect(launch.launchDefaultAgent).toHaveBeenCalledWith(
+      ITEM.id,
+      { projectId: "project-1", moduleId: "module-1" },
+      "t3_thread",
+    ));
+    expect(again.retry).not.toHaveBeenCalled();
+  });
+
   it("leaves every other refusal to the Run now toast", () => {
     const again = { retry: vi.fn(), runAgainInTerminal: vi.fn() };
     expect(toastRunNowLaunchRefusal(refused({ code: "binding_not_configured" }), ITEM, null, again))

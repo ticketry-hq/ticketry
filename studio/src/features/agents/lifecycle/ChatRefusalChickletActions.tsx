@@ -6,6 +6,7 @@ import {
   type ChatRefusal,
 } from "../launch-refusal";
 import { launchDefaultAgent } from "../terminal";
+import { dismissAutomationAttempt } from "../status/dismissAutomationAttempt";
 import { toast } from "../../../state/clientStore";
 
 const BUTTON_CLASS =
@@ -19,15 +20,28 @@ function contained(handler: () => void) {
   };
 }
 
-async function runInTerminal(issueId: string): Promise<void> {
+/**
+ * Runs the item in a terminal and, once that launch is accepted, dismisses
+ * the failed attempt: the chicklet leaves, and its Retry can no longer start
+ * a chat run that would replace the terminal agent (S5 review p3s5 #2).
+ */
+async function runInTerminal(issueId: string, attemptId: string): Promise<void> {
   try {
     await launchDefaultAgent(issueId, undefined, "terminal");
-    toast.success("Agent run started.");
   } catch (error) {
     toastLaunchRefusal("Agent run could not be started", error, issueId, {
-      retry: () => void runInTerminal(issueId),
-      runInTerminal: () => void runInTerminal(issueId),
+      retry: () => void runInTerminal(issueId, attemptId),
+      runInTerminal: () => void runInTerminal(issueId, attemptId),
     });
+    return;
+  }
+  toast.success("Agent run started.");
+  try {
+    await dismissAutomationAttempt(attemptId);
+  } catch {
+    toast.error(
+      "Agent run started, but the failed launch could not be cleared; its Retry would replace this run.",
+    );
   }
 }
 
@@ -40,9 +54,12 @@ async function runInTerminal(issueId: string): Promise<void> {
 export function ChatRefusalChickletActions({
   refusal,
   issueId,
+  attemptId,
 }: {
   refusal: ChatRefusal;
   issueId: string;
+  /** The failed attempt 'Run in terminal' settles once its launch is accepted. */
+  attemptId: string;
 }) {
   const [phase, setPhase] = useState<"idle" | "confirming" | "busy">("idle");
   const confirmRef = useRef<HTMLButtonElement>(null);
@@ -104,7 +121,7 @@ export function ChatRefusalChickletActions({
       className={BUTTON_CLASS}
       disabled={phase === "busy"}
       aria-busy={phase === "busy"}
-      onClick={contained(() => void settle(runInTerminal(issueId)))}
+      onClick={contained(() => void settle(runInTerminal(issueId, attemptId)))}
     >
       {phase === "busy" ? "Starting…" : "Run in terminal"}
     </button>

@@ -28,6 +28,11 @@ const LAUNCH_FAILURE_REASONS: Record<string, string> = {
   chat_profile_unsupported: "This stage uses a Codex profile, which Chat cannot run.",
   previous_run_unconfirmed:
     "The previous agent's chat has not confirmed it stopped. Try again shortly.",
+  // A chat ticket run works in the ticket's own git checkout; a plain module
+  // folder cannot host it, so the way out is a terminal run (S5 review).
+  chat_folder_not_a_checkout: "Chat runs need a git checkout for this ticket.",
+  module_folder_unusable:
+    "The module's folder is missing or cannot be used. Check its folder, then try again.",
 };
 
 const ZERO_PROVIDER_GUIDANCE =
@@ -120,5 +125,6 @@ export function launchFailureMessage(error: unknown): string {
   }
   if (code) return launchFailureReason(code);
   if (typeof error === "string") return launchFailureReason(error);
-  return error instanceof Error ? error.message : "launch_failed";
+  // An Error whose message is a bare known code reads as its sentence too.
+  return error instanceof Error ? launchFailureReason(error.message) : "launch_failed";
 }

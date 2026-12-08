@@ -10,10 +10,11 @@ export interface DefaultAgentLaunchContext {
 }
 
 /**
- * The host a person chose for one run ("Run in terminal"). Absent, Rust
- * resolves the stored default (D-9); the page never sends the default itself.
+ * The host a person chose for one run: "Run in terminal" after a refusal, or
+ * the Run item / Run now host menu (S6). Absent, Rust resolves the stored
+ * default (D-9); the page never sends the default itself.
  */
-export type ChosenRunHost = "terminal";
+export type ChosenRunHost = "terminal" | "t3_thread";
 
 /**
  * Desktop launches keep Rust launch-policy resolution behind the Tauri command;

@@ -479,6 +479,18 @@ export function upsertAutomationAttempt(
   });
 }
 
+/** Drops a lineage a person dismissed: its root no longer shows anywhere. */
+export function dropAutomationAttempt(rootAttemptId: string): void {
+  const current = readCachedHolding();
+  if (!current) return;
+  writeHolding({
+    ...current,
+    automationAttempts: current.automationAttempts.filter(
+      (held) => held.rootAttemptId !== rootAttemptId,
+    ),
+  });
+}
+
 export function markStalledAgentRuns(now: number = Date.now()): void {
   for (const run of Object.values(readAgentStatusHolding().runs)) {
     if (isTerminalOutcome(run.state) || isAwaitingUser(run.state)) continue;

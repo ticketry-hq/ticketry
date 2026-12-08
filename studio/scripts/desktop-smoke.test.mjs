@@ -9,7 +9,7 @@ test("default Pocock smoke builds pass no edition feature and carry pocock to Vi
   for (const environment of [{}, { TICKETRY_EDITION: "pocock" }]) {
     const plan = planDesktopSmoke({ mode: "all", environment: { ...environment, PATH: "/usr/bin" }, tauriCli });
 
-    assert.deepEqual(plan.packagedArguments, [tauriCli, "build", "--no-bundle"]);
+    assert.deepEqual(plan.packagedArguments, [tauriCli, "build", "--no-bundle", "--features", "agent-chat"]);
     assert.deepEqual(plan.developmentArguments.slice(0, 3), [tauriCli, "dev", "--no-watch"]);
     assert.equal(plan.developmentArguments[3], "--config");
     assert.equal(JSON.stringify(plan).includes("edition-core"), false);
@@ -22,10 +22,24 @@ test("default Pocock smoke builds pass no edition feature and carry pocock to Vi
 test("core smoke builds pass edition-core to tauri dev and tauri build", () => {
   const plan = planDesktopSmoke({ mode: "all", environment: { TICKETRY_EDITION: "core" }, tauriCli });
 
-  assert.deepEqual(plan.packagedArguments, [tauriCli, "build", "--no-bundle", "--features", "edition-core"]);
+  assert.deepEqual(plan.packagedArguments, [tauriCli, "build", "--no-bundle", "--features", "agent-chat,edition-core"]);
   assert.deepEqual(plan.developmentArguments.slice(0, 5), [tauriCli, "dev", "--no-watch", "--features", "edition-core"]);
   assert.equal(plan.environment.TICKETRY_EDITION, "core");
   assert.equal(plan.editionBuild.description, "Edition: core (explicit)");
+});
+
+test("the packaged smoke includes agent chat as a release build does; development stays opt-in", () => {
+  for (const environment of [{}, { TICKETRY_AGENT_CHAT: "1" }]) {
+    const plan = planDesktopSmoke({ mode: "all", environment, tauriCli });
+    assert.equal(plan.packagedArguments.at(-1), "agent-chat");
+    assert.equal(plan.packagedEnvironment.VITE_TICKETRY_AGENT_CHAT, "1");
+    assert.equal(plan.packagedEnvironment.MUXED_DESKTOP_SMOKE_EXIT_AFTER_STARTUP, "1");
+  }
+  assert.equal(planDesktopSmoke({ mode: "all", environment: {}, tauriCli }).developmentArguments.join(" ").includes("agent-chat"), false);
+  const off = planDesktopSmoke({ mode: "all", environment: { TICKETRY_AGENT_CHAT: "0" }, tauriCli });
+  assert.deepEqual(off.packagedArguments, [tauriCli, "build", "--no-bundle"]);
+  assert.equal("VITE_TICKETRY_AGENT_CHAT" in off.packagedEnvironment, false);
+  assert.throws(() => planDesktopSmoke({ mode: "all", environment: { TICKETRY_AGENT_CHAT: "on" }, tauriCli }), /must be unset, 1 or 0/);
 });
 
 test("the smoke development frontend listens on the requested smoke port", () => {

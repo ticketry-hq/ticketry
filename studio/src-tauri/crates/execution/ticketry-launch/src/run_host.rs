@@ -131,14 +131,37 @@ impl ChatHostSlot {
         *self.installed_at.write().expect("chat host slot poisoned") = Some(Instant::now());
     }
 
-    /// True while the installed host is not taking ticket launches yet and
-    /// was installed less than `grace` ago: a host still starting up, whose
-    /// refusal an automated delivery waits out instead of spending.
+    /// Says a host is on its way before it exists: the desktop checks an
+    /// installed release before starting it, and automated deliveries in that
+    /// window wait as they would for a starting host. [`Self::install`]
+    /// replaces the mark; [`Self::withdraw_expected_host`] removes it.
+    pub fn expect_host(&self) {
+        if self.host().is_none() {
+            *self.installed_at.write().expect("chat host slot poisoned") = Some(Instant::now());
+        }
+    }
+
+    /// No host is coming after all (a damaged install, or a start that
+    /// returned none): an empty slot stops counting as starting.
+    pub fn withdraw_expected_host(&self) {
+        if self.host().is_none() {
+            *self.installed_at.write().expect("chat host slot poisoned") = None;
+        }
+    }
+
+    /// True while no host is installed but one is expected: the installed
+    /// release is still being checked. Ticket launches then follow the saved
+    /// default (and a Chat default waits) instead of running in a terminal.
+    pub fn host_expected(&self) -> bool {
+        self.host().is_none() && self.installed_at.read().expect("chat host slot poisoned").is_some()
+    }
+
+    /// True while the host is not taking ticket launches yet and was
+    /// installed, or expected, less than `grace` ago: a host still starting
+    /// up, whose refusal an automated delivery waits out instead of spending.
     pub fn is_starting(&self, grace: Duration) -> bool {
         let installed = *self.installed_at.read().expect("chat host slot poisoned");
-        self.host().is_some()
-            && !self.accepts_ticket_launches()
-            && installed.is_some_and(|at| at.elapsed() < grace)
+        !self.accepts_ticket_launches() && installed.is_some_and(|at| at.elapsed() < grace)
     }
 
     /// Moves the install time back by `by`, as if the host had been
@@ -294,6 +317,26 @@ mod tests {
             prompt: "reply with ok".into(),
             ticket: None,
         }
+    }
+
+    #[test]
+    fn an_expected_host_counts_as_starting_until_withdrawn_or_past_the_grace() {
+        let grace = Duration::from_secs(120);
+        let slot = ChatHostSlot::new();
+        assert!(!slot.is_starting(grace), "nothing installed or expected");
+        slot.expect_host();
+        assert!(slot.is_starting(grace), "expected while the install is checked");
+        slot.backdate_install(Duration::from_secs(121));
+        assert!(!slot.is_starting(grace), "the grace bounds the wait");
+        slot.expect_host();
+        slot.withdraw_expected_host();
+        assert!(!slot.is_starting(grace), "withdrawn");
+        let host = Arc::new(FakeHost::default());
+        slot.install(host.clone());
+        slot.withdraw_expected_host();
+        assert!(slot.is_starting(grace), "an installed host is not withdrawn");
+        host.ready.store(true, Ordering::SeqCst);
+        assert!(!slot.is_starting(grace), "Ready");
     }
 
     #[tokio::test]

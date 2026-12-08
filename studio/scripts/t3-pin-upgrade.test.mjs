@@ -2,13 +2,15 @@
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 import {
-  carriedOverPin, endpointFile, guardedWrapper, parseCodesign, parseSha256Sums, pinJson,
-  refuseProductPaths, releaseFor, rewritePhoneAppPin, skipReasons,
+  carriedOverPin, endpointFile, guardedWrapper, mobileFacts, parseCodesign, parseSha256Sums, pinJson,
+  proven, refuseProductPaths, releaseFor, restoringOnFailure, rewritePhoneAppPin, sidecarHome,
+  skipReasons, threadsFromEvidence,
 } from "./t3-pin-upgrade.mjs";
 
 const repository = fileURLToPath(new URL("../..", import.meta.url));
@@ -105,7 +107,7 @@ test("the skip detector flags SKIPPED, 0 passed, a missing variable and empty ev
   assert.deepEqual(skipReasons({ output: "done", passLine: /acceptance passed\./ }), ["a run with 0 passed"]);
 });
 
-test("the PHONE_APP_PIN rewrite changes only its three values", () => {
+test("the PHONE_APP_PIN rewrite changes only its values and its source's tag", () => {
   const rewritten = rewritePhoneAppPin(phonePinSource, { server: "0.1.15", protocol: 3, appVersion: "2.6.0" });
   const before = phonePinSource.split("\n");
   const after = rewritten.split("\n");
@@ -115,8 +117,68 @@ test("the PHONE_APP_PIN rewrite changes only its three values", () => {
     '    checked_for_server: "0.1.15",',
     "    protocol: 3,",
     '    app_version_in_source: "2.6.0",',
+    '    source: "t3code v0.1.15: apps/mobile/app.config.ts, \\',
   ]);
-  assert.throws(() => rewritePhoneAppPin("no pin here", { server: "1", protocol: 1, appVersion: "1" }), /expected one/);
+  assert.equal(rewritePhoneAppPin(rewritten, { server: "0.1.16", protocol: 3, appVersion: "2.6.0" }).includes("t3code v0.1.16:"), true);
+  assert.throws(() => rewritePhoneAppPin("no pin here", { server: "1.0.0", protocol: 1, appVersion: "1" }), /expected one/);
+  for (const bad of [{ appVersion: undefined }, { appVersion: "x y" }, { protocol: Number.NaN }, { server: "next" }]) {
+    assert.throws(() => rewritePhoneAppPin(phonePinSource, { server: "0.1.15", protocol: 3, appVersion: "2.6.0", ...bad }), /not a/);
+  }
+});
+
+test("the mobile facts come from the version field and the protocol constant, or throw", () => {
+  const appConfig = 'export default { name: "T3", runtimeVersion: "1.0.0", version: "2.6.0", ios: { buildNumber: "12" } };';
+  const contracts = "export const ORCHESTRATION_PROTOCOL_VERSION = 3;\nexport const ORCHESTRATION_PROTOCOL_VERSION_TEXT = \"3\";";
+  const imported = 'import { ORCHESTRATION_PROTOCOL_VERSION } from "@t3/contracts";\n// checked since 2025\n';
+  assert.deepEqual(mobileFacts({ appConfig, compatibility: imported, contracts }), { appVersion: "2.6.0", protocol: 3 });
+  const local = "const ORCHESTRATION_PROTOCOL_VERSION = 4;";
+  assert.deepEqual(mobileFacts({ appConfig, compatibility: local, contracts }).protocol, 4);
+  assert.throws(() => mobileFacts({ appConfig: "export default {}", compatibility: imported, contracts }), /no version/);
+  assert.throws(() => mobileFacts({ appConfig, compatibility: "// 404: Not Found", contracts }), /no longer checks/);
+  assert.throws(() => mobileFacts({ appConfig, compatibility: imported, contracts: "404: Not Found" }), /not a number/);
+});
+
+test("0B's evidence is read once its run has written it", () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "t3-pin-proven-"));
+  const evidenceFile = path.join(folder, "g1-evidence.ndjson");
+  const writes = () => {
+    fs.writeFileSync(evidenceFile, '{"check":"smoke"}\n');
+    return { code: 0, output: "test result: ok. 1 passed" };
+  };
+  assert.equal(proven("0B", "cargo", [], { check: { evidenceFile } }, writes), "0B: passed");
+  fs.rmSync(evidenceFile);
+  const writesNothing = () => ({ code: 0, output: "test result: ok. 1 passed" });
+  assert.throws(() => proven("0B", "cargo", [], { check: { evidenceFile } }, writesNothing), /missing or empty evidence/);
+  fs.rmSync(folder, { recursive: true });
+});
+
+test("a failed step puts both pins back; a passing run keeps them", async () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "t3-pin-restore-"));
+  const files = ["pin.json", "phone.rs"].map((name) => path.join(folder, name));
+  files.forEach((file) => fs.writeFileSync(file, "before"));
+  await assert.rejects(restoringOnFailure(files, async () => {
+    files.forEach((file) => fs.writeFileSync(file, "after"));
+    throw new Error("step 6 failed");
+  }), /step 6 failed/);
+  assert.deepEqual(files.map((file) => fs.readFileSync(file, "utf8")), ["before", "before"]);
+  assert.equal(await restoringOnFailure(files, async () => {
+    files.forEach((file) => fs.writeFileSync(file, "after"));
+    return "ok";
+  }), "ok");
+  assert.deepEqual(files.map((file) => fs.readFileSync(file, "utf8")), ["after", "after"]);
+  fs.rmSync(folder, { recursive: true });
+});
+
+test("0C uses the home 0A/0B's sidecar serves and 0B's two threads", () => {
+  assert.equal(sidecarHome("/tmp/s/data"), "/tmp/s/data/chat-host/t3-home");
+  const rows = [
+    { check: "F7-setup", detail: {} },
+    { check: "launch-pair", detail: { threads: ["old-a", "old-b"] } },
+    { check: "launch-pair", detail: { threads: ["thread-a", "thread-b"] } },
+  ].map((row) => JSON.stringify(row)).join("\n");
+  assert.deepEqual(threadsFromEvidence(`${rows}\n`), ["thread-a", "thread-b"]);
+  assert.throws(() => threadsFromEvidence('{"check":"smoke"}\n'), /--threads/);
+  assert.throws(() => threadsFromEvidence(""), /--threads/);
 });
 
 test("product data directories, T3 homes and other ports are refused", () => {

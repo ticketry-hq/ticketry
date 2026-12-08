@@ -3,6 +3,9 @@ import { cp, mkdir, readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 
 import { editionFeatureArguments, resolveEditionBuild } from "./edition-build-policy.mjs";
+import {
+  agentChatFeatureArguments, agentChatPageEnvironment, releaseAgentChatEnvironment,
+} from "./agent-chat-build-policy.mjs";
 
 export class PackagedUpdateBuildError extends Error {}
 
@@ -44,8 +47,10 @@ export function createPackagedUpdateBuildCommand({
   feedUrl,
   environment = {},
 }) {
-  // An invalid TICKETRY_EDITION fails here, before any build is spawned.
+  // An invalid TICKETRY_EDITION or TICKETRY_AGENT_CHAT fails here, before
+  // any build is spawned. Agent chat is built in as a release build does.
   const editionBuild = resolveEditionBuild(environment);
+  const releaseEnvironment = releaseAgentChatEnvironment(environment);
   const privateKey = requireText(
     updaterPrivateKey,
     "updater signing private key",
@@ -82,7 +87,7 @@ export function createPackagedUpdateBuildCommand({
       "build",
       "--target",
       "aarch64-apple-darwin",
-      ...editionFeatureArguments(editionBuild, ["desktop-acceptance"]),
+      ...editionFeatureArguments(editionBuild, ["desktop-acceptance", ...agentChatFeatureArguments(releaseEnvironment)]),
       "--config",
       JSON.stringify(config),
       "--",
@@ -90,7 +95,7 @@ export function createPackagedUpdateBuildCommand({
       "ticketry",
     ],
     environment: unsignedEnvironment(
-      editionBuild.environment,
+      { ...editionBuild.environment, ...agentChatPageEnvironment(releaseEnvironment) },
       privateKey,
       privateKeyPassword,
     ),

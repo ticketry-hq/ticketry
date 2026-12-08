@@ -6,8 +6,10 @@
 //! path components, are accepted; links, devices and every other type are
 //! refused, and `Archive::unpack` is never used, so no archive mode, mtime or
 //! extended attribute reaches the disk. Files are created with `create_new`
-//! and hashed while written. The finished listing must equal the pin before
-//! modes are finalised bottom-up to the read-only values the digest assumes.
+//! and hashed while written, within the pin's file and byte counts. Modes are
+//! then finalised bottom-up to read-only values, and the finished tree is
+//! listed with [`list_installed_tree`], the function the launch check uses,
+//! so one listing defines the digest at unpack, inspection and launch (D-33).
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, BufReader, Read, Write};
@@ -19,7 +21,7 @@ use sha2::{Digest, Sha256};
 use tar::EntryType;
 
 use crate::release_pin::ReleaseTree;
-use crate::tree_digest::{hash_file, hex, EntryKind, TreeEntry, TreeListing, MODE_MASK};
+use crate::tree_digest::{hash_file, hex, list_installed_tree, EntryKind, TreeEntry, TreeListing, MODE_MASK};
 
 const MAX_PATH_BYTES: usize = 1024;
 const COPY_CHUNK: usize = 1 << 16;
@@ -82,22 +84,37 @@ impl UnpackRefusal {
     }
 }
 
-/// Where unpacked bytes go: a staging folder, or nowhere (hash only).
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum UnpackTarget<'a> {
-    Staging(&'a Path),
-    /// Hash and compare with the pin, writing nothing (tests).
-    #[cfg(test)]
-    InspectOnly,
-    /// Hash only, with no pinned tree to compare: the pin-upgrade inspector.
-    Survey,
-}
-
-/// Unpacks `archive` into `target` and returns the listing it wrote, which
-/// equals the pinned tree. On any refusal the caller deletes the staging folder.
+/// Unpacks `archive` into `staging` and returns the finished tree's listing,
+/// which equals the pinned tree. On any refusal the caller deletes `staging`.
 pub(crate) fn unpack_verified_archive(
     archive: &VerifiedArchive,
-    target: UnpackTarget<'_>,
+    staging: &Path,
+    tree: &ReleaseTree,
+    progress: impl FnMut(UnpackProgress),
+) -> Result<TreeListing, UnpackRefusal> {
+    let listing = unpack_and_list(archive, staging, tree, progress)?;
+    listing.compare_with_pin(tree).map_err(|_| UnpackRefusal::TreeMismatch)?;
+    Ok(listing)
+}
+
+/// Writes the admitted entries into `staging`, finalises their modes and
+/// lists the result as the launch check will.
+fn unpack_and_list(
+    archive: &VerifiedArchive,
+    staging: &Path,
+    tree: &ReleaseTree,
+    progress: impl FnMut(UnpackProgress),
+) -> Result<TreeListing, UnpackRefusal> {
+    let written = write_entries(archive, staging, tree, progress)?;
+    finalise_modes(staging, &written).map_err(UnpackRefusal::Write)?;
+    list_installed_tree(staging).map_err(|_| UnpackRefusal::TreeMismatch)
+}
+
+/// The entry policy and the pin's counts, applied while each admitted entry
+/// is written. Returns what the headers said, for the file modes.
+fn write_entries(
+    archive: &VerifiedArchive,
+    staging: &Path,
     tree: &ReleaseTree,
     mut progress: impl FnMut(UnpackProgress),
 ) -> Result<TreeListing, UnpackRefusal> {
@@ -114,9 +131,7 @@ pub(crate) fn unpack_verified_archive(
         let mode = entry.header().mode().map_err(|_| UnpackRefusal::refused(&path, "bad mode"))?;
         let added = match entry.header().entry_type() {
             EntryType::Directory => {
-                if let UnpackTarget::Staging(staging) = target {
-                    make_folder(&staging.join(&path))?;
-                }
+                make_folder(&staging.join(&path))?;
                 listing.insert(TreeEntry { kind: EntryKind::Dir, mode, size: 0, sha256: [0; 32], path: path.clone() })
             }
             _ => {
@@ -127,7 +142,7 @@ pub(crate) fn unpack_verified_archive(
                 if listing.bytes().saturating_add(size) > tree.bytes || listing.files() >= tree.files {
                     return Err(UnpackRefusal::TreeMismatch);
                 }
-                let sha256 = copy_entry(&mut entry, target, &path, size)?;
+                let sha256 = copy_entry(&mut entry, staging, &path, size)?;
                 let added = listing.insert(TreeEntry { kind: EntryKind::File, mode, size, sha256, path: path.clone() });
                 progress(UnpackProgress { files: listing.files(), total_files: tree.files });
                 added
@@ -136,12 +151,6 @@ pub(crate) fn unpack_verified_archive(
         if !added {
             return Err(UnpackRefusal::refused(&path, "duplicate entry"));
         }
-    }
-    if target != UnpackTarget::Survey {
-        listing.compare_with_pin(tree).map_err(|_| UnpackRefusal::TreeMismatch)?;
-    }
-    if let UnpackTarget::Staging(staging) = target {
-        finalise_modes(staging, &listing).map_err(UnpackRefusal::Write)?;
     }
     Ok(listing)
 }
@@ -199,29 +208,23 @@ fn make_folder(path: &Path) -> Result<(), UnpackRefusal> {
 /// Copies one file entry while hashing it; the bytes must equal the header size.
 fn copy_entry(
     entry: &mut impl Read,
-    target: UnpackTarget<'_>,
+    staging: &Path,
     path: &str,
     size: u64,
 ) -> Result<[u8; 32], UnpackRefusal> {
-    let mut output = match target {
-        UnpackTarget::Staging(staging) => {
-            let destination = staging.join(path);
-            if let Some(parent) = destination.parent() {
-                make_folder(parent)?;
-            }
-            let file = OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .mode(0o600)
-                .open(&destination)
-                .map_err(|e| match e.kind() {
-                    io::ErrorKind::AlreadyExists => UnpackRefusal::refused(path, "duplicate entry"),
-                    _ => UnpackRefusal::Write(e),
-                })?;
-            Some(file)
-        }
-        _ => None,
-    };
+    let destination = staging.join(path);
+    if let Some(parent) = destination.parent() {
+        make_folder(parent)?;
+    }
+    let mut output = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&destination)
+        .map_err(|e| match e.kind() {
+            io::ErrorKind::AlreadyExists => UnpackRefusal::refused(path, "duplicate entry"),
+            _ => UnpackRefusal::Write(e),
+        })?;
     let mut hasher = Sha256::new();
     let mut written = 0u64;
     let mut buffer = vec![0; COPY_CHUNK];
@@ -237,9 +240,7 @@ fn copy_entry(
             return Err(UnpackRefusal::refused(path, "more bytes than the header size"));
         }
         hasher.update(&buffer[..read]);
-        if let Some(file) = output.as_mut() {
-            file.write_all(&buffer[..read]).map_err(UnpackRefusal::Write)?;
-        }
+        output.write_all(&buffer[..read]).map_err(UnpackRefusal::Write)?;
     }
     if written != size {
         return Err(UnpackRefusal::refused(path, "fewer bytes than the header size"));
@@ -247,24 +248,32 @@ fn copy_entry(
     Ok(hasher.finalize().into())
 }
 
-/// Sets every file to its header mode masked with 0o555 and every folder to
-/// 0555, deepest first, so nothing is locked before its children are done.
+/// Sets every file to its header mode masked with 0o555, then every folder
+/// on disk, whether it had an entry or was made for a file, to 0555, deepest
+/// first, so nothing is locked before its children are done.
 fn finalise_modes(staging: &Path, listing: &TreeListing) -> io::Result<()> {
-    let mut entries: Vec<&TreeEntry> = listing.entries().collect();
-    entries.sort_by_key(|e| (e.kind == EntryKind::Dir, std::cmp::Reverse(e.path.matches('/').count())));
-    for entry in entries {
-        let mode = match entry.kind {
-            EntryKind::File => entry.mode & MODE_MASK,
-            EntryKind::Dir => FOLDER_MODE,
-        };
-        fs::set_permissions(staging.join(&entry.path), fs::Permissions::from_mode(mode))?;
+    for entry in listing.entries().filter(|entry| entry.kind == EntryKind::File) {
+        fs::set_permissions(staging.join(&entry.path), fs::Permissions::from_mode(entry.mode & MODE_MASK))?;
+    }
+    lock_folders(staging)
+}
+
+/// Every folder below `dir` to [`FOLDER_MODE`], children before parents.
+fn lock_folders(dir: &Path) -> io::Result<()> {
+    for child in fs::read_dir(dir)? {
+        let child = child?;
+        if child.file_type()?.is_dir() {
+            lock_folders(&child.path())?;
+            fs::set_permissions(child.path(), fs::Permissions::from_mode(FOLDER_MODE))?;
+        }
     }
     Ok(())
 }
 
 /// An archive's pin facts, computed with the installer's own entry policy
-/// and digest: `(bytes, sha256, tree listing)`. Writes nothing. For the
-/// pin-upgrade inspector (D-49); any refused entry is an error.
+/// and digest: `(bytes, sha256, tree listing)`. The tree is unpacked into a
+/// folder beside the archive, listed as the launch check lists it, and
+/// deleted. For the pin-upgrade inspector (D-49); any refused entry is an error.
 pub fn inspect_release_archive(path: &Path, root: &str) -> Result<(u64, String, TreeListing), String> {
     let bytes = fs::metadata(path).map_err(|e| e.to_string())?.len();
     let sha256 = hex(&hash_file(path).map_err(|e| e.to_string())?);
@@ -278,8 +287,13 @@ pub fn inspect_release_archive(path: &Path, root: &str) -> Result<(u64, String, 
         executable: String::new(),
         executable_sha256: String::new(),
     };
-    let listing = unpack_verified_archive(&archive, UnpackTarget::Survey, &unbounded, |_| {})
-        .map_err(|refusal| format!("{refusal:?}"))?;
+    let name = path.file_name().ok_or("the archive path has no file name")?.to_string_lossy();
+    let staging = path.with_file_name(format!("{name}.inspect-{}", std::process::id()));
+    fs::DirBuilder::new().mode(0o700).create(&staging).map_err(|e| e.to_string())?;
+    let listed = unpack_and_list(&archive, &staging, &unbounded, |_| {});
+    let removed = remove_tree(&staging);
+    let listing = listed.map_err(|refusal| format!("{refusal:?}"))?;
+    removed.map_err(|e| e.to_string())?;
     Ok((bytes, sha256, listing))
 }
 

@@ -22,8 +22,8 @@ pub(crate) fn resolve_run_host(request: Option<RunHostKind>) -> RunHostKind {
 }
 
 /// The host a ticket stage run uses: `choice` (a person's per-run pick)
-/// first, then `setting`'s default when `slot` has a host installed, else a
-/// terminal. Chat that the installed host cannot take now (not Ready, names
+/// first, then `setting`'s default when `slot` has a host installed or
+/// expected (an installed release still being checked), else a terminal. Chat that the installed host cannot take now (not Ready, names
 /// not reconciled, no ticket authority) is refused `chat_host_unavailable`.
 pub fn resolve_ticket_host(
     choice: Option<RunHostKind>,
@@ -32,7 +32,7 @@ pub fn resolve_ticket_host(
 ) -> Result<RunHostKind, TerminalLaunchError> {
     let host = match choice {
         Some(host) => host,
-        None if slot.host().is_none() => return Ok(RunHostKind::Terminal),
+        None if slot.host().is_none() && !slot.host_expected() => return Ok(RunHostKind::Terminal),
         None => setting
             .default_host
             .parse::<RunHostKind>()

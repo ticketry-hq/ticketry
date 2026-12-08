@@ -42,7 +42,7 @@ test("default Pocock packaged update builds pass no edition feature", () => {
       environment: edition ? { ...base.environment, TICKETRY_EDITION: edition } : base.environment,
     });
 
-    assert.equal(build.args[build.args.indexOf("--features") + 1], "desktop-acceptance");
+    assert.equal(build.args[build.args.indexOf("--features") + 1], "desktop-acceptance,agent-chat");
     assert.equal(build.args.join(" ").includes("edition-core"), false);
     assert.equal(build.environment.TICKETRY_EDITION, "pocock");
   }
@@ -55,10 +55,25 @@ test("core packaged update builds merge edition-core and carry core to Vite", ()
     environment: { ...base.environment, TICKETRY_EDITION: "core" },
   });
 
-  assert.equal(build.args[build.args.indexOf("--features") + 1], "desktop-acceptance,edition-core");
+  assert.equal(build.args[build.args.indexOf("--features") + 1], "desktop-acceptance,agent-chat,edition-core");
   assert.equal(build.args.filter((argument) => argument === "--features").length, 1);
   assert.equal(build.environment.TICKETRY_EDITION, "core");
   assert.equal(build.editionDescription, "Edition: core (explicit)");
+});
+
+test("packaged update builds include agent chat as a release build does", () => {
+  const base = trustedBuild();
+  const build = (value) => createPackagedUpdateBuildCommand({
+    ...base,
+    environment: value === undefined ? base.environment : { ...base.environment, TICKETRY_AGENT_CHAT: value },
+  });
+  for (const value of [undefined, "1"]) {
+    assert.equal(build(value).args[build(value).args.indexOf("--features") + 1], "desktop-acceptance,agent-chat");
+    assert.equal(build(value).environment.VITE_TICKETRY_AGENT_CHAT, "1");
+  }
+  assert.equal(build("0").args[build("0").args.indexOf("--features") + 1], "desktop-acceptance");
+  assert.equal("VITE_TICKETRY_AGENT_CHAT" in build("0").environment, false);
+  assert.throws(() => build("yes"), /TICKETRY_AGENT_CHAT must be unset, 1 or 0/);
 });
 
 test("an invalid edition refuses the packaged update build command", () => {
@@ -86,7 +101,7 @@ test("arm64 acceptance builds use the shipping renderer feature selection", () =
     "--target",
     "aarch64-apple-darwin",
     "--features",
-    "desktop-acceptance",
+    "desktop-acceptance,agent-chat",
   ]);
   assert.deepEqual(build.args.slice(configIndex + 2), ["--", "--bin", "ticketry"]);
   assert.deepEqual(config, {
@@ -110,6 +125,7 @@ test("arm64 acceptance builds use the shipping renderer feature selection", () =
   assert.deepEqual(build.environment, {
     PATH: "/usr/bin:/bin",
     TICKETRY_EDITION: "pocock",
+    VITE_TICKETRY_AGENT_CHAT: "1",
     CI: "true",
     TAURI_SIGNING_PRIVATE_KEY: "/keys/trusted-updater.key",
     TAURI_SIGNING_PRIVATE_KEY_PASSWORD: "acceptance-only",

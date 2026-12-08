@@ -4,10 +4,10 @@
 //! `f <mode> <size> <sha256> <path>\n`, a folder `d <mode> 0 - <path>\n`. The
 //! mode is masked with 0o555 and printed as four octal digits; the path is
 //! relative and `/`-separated. Lines are sorted by path bytes and the digest is
-//! the lowercase hex sha256 of their concatenation. The unpacker builds a
-//! listing from header modes while writing; [`verify_installed_tree`] builds
-//! one by re-reading an installed folder. Both give the same digest because
-//! the installer sets every mode to exactly the masked value.
+//! the lowercase hex sha256 of their concatenation. One function,
+//! [`list_installed_tree`], lists a tree on disk for every use: the unpacker
+//! once it has finalised a staging folder, the pin inspector, and the launch
+//! check ([`verify_installed_tree`]), so all three always agree.
 
 use std::collections::BTreeMap;
 use std::fmt;

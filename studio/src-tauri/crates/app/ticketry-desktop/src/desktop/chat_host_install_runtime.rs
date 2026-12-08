@@ -154,6 +154,9 @@ pub(crate) mod tests {
         fn after_installed(&self) -> BoxFuture<'_, ()> {
             Box::pin(async {})
         }
+        fn after_failed(&self) -> BoxFuture<'_, ()> {
+            Box::pin(async {})
+        }
     }
 
     #[test]

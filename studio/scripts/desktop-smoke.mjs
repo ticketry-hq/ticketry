@@ -6,6 +6,9 @@ import path from "node:path";
 import { buildTauriDevArguments } from "./desktop-dev-launch-plan.mjs";
 import { resolveTauriCliPath } from "./desktop-dev.mjs";
 import { editionFeatureArguments, resolveEditionBuild } from "./edition-build-policy.mjs";
+import {
+  agentChatFeatureArguments, agentChatPageEnvironment, releaseAgentChatEnvironment,
+} from "./agent-chat-build-policy.mjs";
 
 const studioRoot = fileURLToPath(new URL("..", import.meta.url));
 const executable = path.join(
@@ -25,7 +28,9 @@ const smokeModes = ["all", "dev", "packaged"];
 /**
  * Plan one smoke run of the resolved edition: both Tauri commands carry the
  * edition's Cargo features and the shared environment carries TICKETRY_EDITION
- * to the Vite frontend. An invalid edition or mode throws before anything runs.
+ * to the Vite frontend. The packaged build includes agent chat as a release
+ * build does (TICKETRY_AGENT_CHAT unset or 1 on, 0 off); the development run
+ * stays opt-in. An invalid edition, mode or chat value throws before anything runs.
  */
 export function planDesktopSmoke({ mode = "all", environment = process.env, tauriCli }) {
   const editionBuild = resolveEditionBuild(environment);
@@ -39,15 +44,20 @@ export function planDesktopSmoke({ mode = "all", environment = process.env, taur
       devUrl: `http://127.0.0.1:${developmentPort}`,
     },
   });
+  const releaseEnvironment = releaseAgentChatEnvironment(environment);
+  const smokeEnvironment = {
+    ...editionBuild.environment,
+    MUXED_DESKTOP_SMOKE_EXIT_AFTER_STARTUP: "1",
+  };
   return {
     mode,
     editionBuild,
-    environment: {
-      ...editionBuild.environment,
-      MUXED_DESKTOP_SMOKE_EXIT_AFTER_STARTUP: "1",
-    },
+    environment: smokeEnvironment,
+    packagedEnvironment: { ...smokeEnvironment, ...agentChatPageEnvironment(releaseEnvironment) },
     developmentArguments: buildTauriDevArguments({ tauriCli, config: developmentConfig, editionBuild }),
-    packagedArguments: [tauriCli, "build", "--no-bundle"].concat(editionFeatureArguments(editionBuild)),
+    packagedArguments: [tauriCli, "build", "--no-bundle"].concat(
+      editionFeatureArguments(editionBuild, agentChatFeatureArguments(releaseEnvironment)),
+    ),
   };
 }
 
@@ -160,7 +170,7 @@ async function main() {
   }
 
   if (mode === "all" || mode === "packaged") {
-    await withSmokeDataDirectory(smokeEnvironment, async (packagedSmokeEnvironment) => {
+    await withSmokeDataDirectory(plan.packagedEnvironment, async (packagedSmokeEnvironment) => {
       await runCommandWithTimeout(
         "desktop production build",
         process.execPath,

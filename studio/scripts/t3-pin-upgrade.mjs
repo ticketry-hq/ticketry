@@ -3,13 +3,17 @@
 // Run by a person, never in CI, always on a scratch data directory and a
 // scratch port (47337–47339), never the user's.
 //
-//   bun run --cwd studio t3:pin-upgrade -- <version> --threads <id>,<id> \
-//     --commit <sha> --provenance <sha> [--port 47337]
+//   bun run --cwd studio t3:pin-upgrade -- <version> --commit <sha> \
+//     --provenance <sha> [--threads <id>,<id>] [--port 47337]
 //   bun run --cwd studio t3:pin-upgrade -- --inspect-only <version>
 //
 // --inspect-only runs steps 1–3, runs nothing from the archive, writes nothing
-// outside its scratch folder and prints the pin it would write. The pure parts
-// live in t3-pin-upgrade-facts.mjs; this file does the I/O.
+// outside its scratch folder and prints the pin it would write. A full run
+// writes the two pins before step 6 (the crates compile them in) and puts
+// both back if any later step fails. 0C and the pairing round trip use the
+// sidecar 0A/0B leave on the port and its home; the two threads come from
+// 0B's evidence unless --threads names them. The pure parts live in
+// t3-pin-upgrade-facts.mjs; this file does the I/O.
 
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -20,8 +24,9 @@ import readline from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 
 import {
-  carriedOverPin, endpointFile, guardedWrapper, parseCodesign, parseSha256Sums, pinJson,
-  refuseProductPaths, releaseFor, rewritePhoneAppPin, skipReasons,
+  carriedOverPin, endpointFile, guardedWrapper, mobileFacts, parseCodesign, parseSha256Sums, pinJson,
+  refuseProductPaths, releaseFor, restoringOnFailure, rewritePhoneAppPin, sidecarHome, skipReasons,
+  threadsFromEvidence,
 } from "./t3-pin-upgrade-facts.mjs";
 
 export * from "./t3-pin-upgrade-facts.mjs";
@@ -48,8 +53,8 @@ function parseArguments(argv) {
     else throw new Error(`unknown argument: ${argument}`);
   }
   if (!options.version) throw new Error("a version is required");
-  if (!options.inspectOnly && !(options.threads && options.commit && options.provenance)) {
-    throw new Error("a full run needs --threads, --commit and --provenance");
+  if (!options.inspectOnly && !(options.commit && options.provenance)) {
+    throw new Error("a full run needs --commit and --provenance");
   }
   return options;
 }
@@ -109,36 +114,70 @@ function checkSigning(root, teamId) {
   return { teamId };
 }
 
-/** Starts `serve` on the scratch home and resolves once the descriptor answers. */
+/** The descriptor of whatever serves `port`, or null. */
+async function descriptorOn(port) {
+  try {
+    const response = await fetch(`http://127.0.0.1:${port}/.well-known/t3/environment`);
+    return response.ok ? await response.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Starts `serve` on a free `port` with `home` and resolves once its descriptor answers. */
 async function startServe(wrapper, home, port) {
+  if (await descriptorOn(port)) throw new Error(`port ${port} is already served; stop that t3 first`);
   const child = spawn(wrapper, ["serve", "--port", String(port), "--host", "127.0.0.1", "--base-dir", home], {
     env: { ...process.env, T3CODE_HOME: home, T3CODE_TELEMETRY_ENABLED: "false" },
     stdio: ["ignore", "ignore", "inherit"],
   });
+  const exited = new Promise((resolve) => child.once("exit", resolve));
+  const stop = async () => {
+    if (child.exitCode === null && child.signalCode === null) child.kill("SIGTERM");
+    await exited;
+  };
   for (let attempt = 0; attempt < 120; attempt += 1) {
-    try {
-      const response = await fetch(`http://127.0.0.1:${port}/.well-known/t3/environment`);
-      if (response.ok) return { child, descriptor: await response.json() };
-    } catch {}
+    const descriptor = await descriptorOn(port);
+    if (descriptor) return { stop, descriptor };
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
-  child.kill("SIGTERM");
-  throw new Error("step 4: the new t3 never answered its descriptor");
+  await stop();
+  throw new Error("the new t3 never answered its descriptor");
 }
 
-function proven(label, command, args, options = {}) {
+/** The sidecar 0A/0B left on `port` serving `home`, or a new one when none answers. */
+async function sidecarFor(wrapper, home, port) {
+  const descriptor = await descriptorOn(port);
+  if (descriptor) return { stop: async () => {}, descriptor };
+  return startServe(wrapper, home, port);
+}
+
+/**
+ * Runs one step-6 check and fails on any skip. `check.evidenceFile` is read
+ * only after the run has ended, since the run is what writes it.
+ */
+export function proven(label, command, args, { check = {}, ...options } = {}, runner = run) {
   console.log(`step 6: ${label}`);
-  const result = run(command, args, { cwd: tauri, ...options });
+  const result = runner(command, args, { cwd: tauri, ...options });
   process.stdout.write(result.output);
-  const reasons = skipReasons({ output: result.output, ...options.check });
+  const { evidenceFile, ...facts } = check;
+  const evidence = evidenceFile === undefined ? undefined : fs.existsSync(evidenceFile) ? fs.readFileSync(evidenceFile, "utf8") : null;
+  const reasons = skipReasons({ output: result.output, ...facts, evidence });
   if (result.code !== 0 || reasons.length) throw new Error(`step 6 failed (${label}): exit ${result.code}; ${reasons.join(", ")}`);
   return `${label}: passed`;
 }
 
 async function confirmPhone(version, serverProtocol) {
-  const read = async (file) => (await fetch(`${MOBILE_SOURCE}/v${version}/${file}`)).text();
-  const appVersion = /version:\s*["']([^"']+)["']/.exec(await read("apps/mobile/app.config.ts"))?.[1];
-  const protocol = Number(/(\d+)/.exec(await read("packages/client-runtime/src/connection/compatibility.ts"))?.[1]);
+  const read = async (file) => {
+    const response = await fetch(`${MOBILE_SOURCE}/v${version}/${file}`);
+    if (!response.ok) throw new Error(`step 5: ${file} at v${version}: HTTP ${response.status}`);
+    return response.text();
+  };
+  const { appVersion, protocol } = mobileFacts({
+    appConfig: await read("apps/mobile/app.config.ts"),
+    compatibility: await read("packages/client-runtime/src/connection/compatibility.ts"),
+    contracts: await read("packages/contracts/src/environment.ts"),
+  });
   console.log(`step 5: mobile client ${appVersion} speaks protocol ${protocol}; the server speaks ${serverProtocol}`);
   if (protocol !== serverProtocol) throw new Error("step 5: the phone app's protocol differs from the server's");
   const prompt = readline.createInterface({ input: process.stdin, output: process.stdout });
@@ -150,25 +189,32 @@ async function confirmPhone(version, serverProtocol) {
 
 async function fullRun(options, scratch, committed, inspected) {
   const data = path.join(scratch, "data");
-  const home = path.join(scratch, "t3-home");
   refuseProductPaths({ dataDir: data, port: options.port, home: os.homedir() });
   fs.mkdirSync(data, { recursive: true, mode: 0o700 });
-  fs.mkdirSync(home, { recursive: true, mode: 0o700 });
+  const probeHome = path.join(scratch, "t3-home");
+  fs.mkdirSync(probeHome, { recursive: true, mode: 0o700 });
   const binary = path.join(inspected.root, "t3");
   const wrapper = path.join(scratch, "t3-guarded");
   fs.writeFileSync(wrapper, guardedWrapper(binary, scratch), { mode: 0o700 });
-  const first = await startServe(wrapper, home, options.port);
-  first.child.kill("SIGTERM");
+  const first = await startServe(wrapper, probeHome, options.port);
+  await first.stop();
   const { orchestrationProtocolVersion: protocol, databaseMigration: migration } = first.descriptor;
   console.log(`step 4: protocol ${protocol}, migration ${migration}`);
   const phone = await confirmPhone(options.version, protocol);
-  fs.writeFileSync(pinFile, pinJson({
-    version: options.version, commit: options.commit, provenanceCommit: options.provenance,
-    protocol, migration, inspected: inspected.inspected, teamId: inspected.teamId,
-  }));
-  fs.writeFileSync(phonePinFile, rewritePhoneAppPin(fs.readFileSync(phonePinFile, "utf8"), {
-    server: options.version, protocol: phone.protocol, appVersion: phone.appVersion,
-  }));
+  return restoringOnFailure([pinFile, phonePinFile], async () => {
+    fs.writeFileSync(pinFile, pinJson({
+      version: options.version, commit: options.commit, provenanceCommit: options.provenance,
+      protocol, migration, inspected: inspected.inspected, teamId: inspected.teamId,
+    }));
+    fs.writeFileSync(phonePinFile, rewritePhoneAppPin(fs.readFileSync(phonePinFile, "utf8"), {
+      server: options.version, protocol: phone.protocol, appVersion: phone.appVersion,
+    }));
+    return checkUpgrade(options, scratch, { data, wrapper, binary });
+  });
+}
+
+/** Step 6: 0A–0C and Phase 4's checks against the new executable. */
+async function checkUpgrade(options, scratch, { data, wrapper, binary }) {
   const live = {
     TICKETRY_T3_LIVE_EXECUTABLE: wrapper, TICKETRY_T3_LIVE_DATA_DIR: data,
     TICKETRY_T3_LIVE_PORT: String(options.port), TICKETRY_T3_LIVE_BINARY: binary,
@@ -183,16 +229,21 @@ async function fullRun(options, scratch, committed, inspected) {
   ];
   const g1Variables = { ...process.env, ...g1 };
   results.push(proven("0B G1 gate", "cargo", ["test", "-p", "ticketry", "--test", "chat_host_g1_live", "--", "--ignored", "--nocapture", "--test-threads=1"], {
-    ...environment(g1), check: { variables: g1Variables, required: g1Required, evidence: fs.existsSync(evidence) ? fs.readFileSync(evidence, "utf8") : null },
+    ...environment(g1), check: { variables: g1Variables, required: g1Required, evidenceFile: evidence },
   }));
-  const serve = await startServe(wrapper, home, options.port);
+  const threads = options.threads ?? threadsFromEvidence(fs.readFileSync(evidence, "utf8"));
+  // 0A and 0B leave their sidecar on the port; 0C and the pairing round
+  // trip use it and the home it serves, never a second server.
+  const home = sidecarHome(data);
+  const t3 = { env: { ...process.env, T3CODE_HOME: home } };
+  const serve = await sidecarFor(wrapper, home, options.port);
   try {
-    const issued = JSON.parse(run(wrapper, ["auth", "session", "issue", "--json", "--ttl", "1h", "--label", "ticketry-pin-upgrade", "--scope", "orchestration:read", "--scope", "orchestration:operate", "--base-dir", home], { env: { ...process.env, T3CODE_HOME: home } }).stdout);
+    const issued = JSON.parse(run(wrapper, ["auth", "session", "issue", "--json", "--ttl", "1h", "--label", "ticketry-pin-upgrade", "--scope", "orchestration:read", "--scope", "orchestration:operate", "--base-dir", home], t3).stdout);
     const tokenFile = path.join(scratch, "bearer-token");
     fs.writeFileSync(tokenFile, issued.token, { mode: 0o600 });
     const endpoint = path.join(scratch, "dev-endpoint.json");
     fs.writeFileSync(endpoint, endpointFile({
-      origin: `http://127.0.0.1:${options.port}`, environmentId: serve.descriptor.environmentId, threads: options.threads,
+      origin: `http://127.0.0.1:${options.port}`, environmentId: serve.descriptor.environmentId, threads,
       bearerTokenFile: tokenFile, pairingCommand: [wrapper, "auth", "pairing", "create", "--json", "--base-dir", home],
     }), { mode: 0o600 });
     results.push(proven("0C chat tabs", "bun", ["run", "--cwd", studio, "test:e2e:desktop:agent-chat"], {
@@ -200,7 +251,7 @@ async function fullRun(options, scratch, committed, inspected) {
     }));
     results.push(pairingRoundTrip(wrapper, home));
   } finally {
-    serve.child.kill("SIGTERM");
+    await serve.stop();
   }
   results.push(proven("Phase 4 chat-host phone_", "cargo", ["test", "-p", "ticketry-chat-host", "phone_"]));
   results.push(proven("Phase 4 desktop phone_", "cargo", ["test", "-p", "ticketry-desktop", "--features", "agent-chat", "phone_"]));

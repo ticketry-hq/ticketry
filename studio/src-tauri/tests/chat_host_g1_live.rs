@@ -145,6 +145,12 @@ async fn g1_gate() {
     );
 
     let (a, b) = round_one::launch_pair(&mut harness).await;
+    // The pin-upgrade script's 0C opens these two threads (D-49).
+    evidence.record(
+        "launch-pair",
+        Verdict::Recorded,
+        json!({"threads": [a.thread, b.thread]}),
+    );
     round_one::record_tool_shape(&mut evidence, &a);
     round_one::g1_codex_worktree(&harness, &mut evidence, [&a, &b]).await;
     round_one::g1_isolation(&harness, &mut evidence, &a, &b).await;

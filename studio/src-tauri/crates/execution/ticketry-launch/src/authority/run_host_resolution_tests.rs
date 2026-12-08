@@ -62,6 +62,7 @@ impl RunHost for Host {
 #[derive(Clone, Copy, Debug)]
 enum Slot {
     Empty,
+    Expected,
     NotAccepting,
     Accepting,
 }
@@ -70,6 +71,7 @@ fn slot(kind: Slot) -> ChatHostSlot {
     let slot = ChatHostSlot::new();
     match kind {
         Slot::Empty => {}
+        Slot::Expected => slot.expect_host(),
         Slot::NotAccepting => slot.install(Arc::new(Host { accepts: false })),
         Slot::Accepting => slot.install(Arc::new(Host { accepts: true })),
     }
@@ -88,9 +90,9 @@ const UNAVAILABLE: &str = "chat_host_unavailable";
 #[test]
 fn ticket_host_follows_choice_then_default_then_terminal() {
     use RunHostKind::{T3Thread as Chat, Terminal};
-    use Slot::{Accepting, Empty, NotAccepting};
+    use Slot::{Accepting, Empty, Expected, NotAccepting};
     // (choice, default_host, slot, expected host or refusal code)
-    let table: [(Option<RunHostKind>, &str, Slot, Result<RunHostKind, &str>); 15] = [
+    let table: [(Option<RunHostKind>, &str, Slot, Result<RunHostKind, &str>); 18] = [
         // No choice, no host installed: Terminal whatever the default says.
         (None, "terminal", Empty, Ok(Terminal)),
         (None, "t3_thread", Empty, Ok(Terminal)),
@@ -100,6 +102,11 @@ fn ticket_host_follows_choice_then_default_then_terminal() {
         (None, "t3_thread", Accepting, Ok(Chat)),
         (None, "terminal", NotAccepting, Ok(Terminal)),
         (None, "t3_thread", NotAccepting, Err(UNAVAILABLE)),
+        // An installed release still being checked: the default applies and
+        // Chat waits for the host, never a terminal in its place.
+        (None, "t3_thread", Expected, Err(UNAVAILABLE)),
+        (None, "terminal", Expected, Ok(Terminal)),
+        (Some(Chat), "terminal", Expected, Err(UNAVAILABLE)),
         // An unreadable default reads Terminal.
         (None, "garbage", Accepting, Ok(Terminal)),
         (None, "garbage", NotAccepting, Ok(Terminal)),

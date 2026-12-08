@@ -35,7 +35,7 @@ pub const PHONE_APP_PIN: PhoneAppPin = PhoneAppPin {
 mod tests {
     use super::*;
     use crate::pin::{T3Pin, T3_PIN};
-    use crate::release_pin::T3ReleasePin;
+    use crate::release_pin::t3_release_pin;
 
     /// The phone check holds for a server pin only at its version and protocol.
     fn phone_check(phone: &PhoneAppPin, server: &T3Pin) -> Result<(), &'static str> {
@@ -48,13 +48,21 @@ mod tests {
         Ok(())
     }
 
-    /// A server pin parsed from the committed pin file with one field edited.
-    fn pin_file_with(field: &str, value: serde_json::Value) -> T3Pin {
-        let text = include_str!("../../../../../../config/t3-pin.json");
-        let mut json: serde_json::Value = serde_json::from_str(text).unwrap();
-        json[field] = value;
-        let release = T3ReleasePin::parse(&json.to_string()).unwrap();
-        T3Pin::of(Box::leak(Box::new(release)))
+    /// The pin with its version, then its protocol, moved alone. Derived
+    /// from `server`, so the next pin upgrade does not break the test.
+    fn moved_alone(server: &T3Pin) -> [T3Pin; 2] {
+        let version: &'static str = Box::leak(format!("{}-moved", server.version).into_boxed_str());
+        [
+            T3Pin { version, ..*server },
+            T3Pin { protocol: server.protocol + 1, ..*server },
+        ]
+    }
+
+    fn assert_moves_are_caught(phone: &PhoneAppPin, server: &T3Pin) {
+        assert_eq!(phone_check(phone, server), Ok(()));
+        for moved in moved_alone(server) {
+            assert!(phone_check(phone, &moved).is_err(), "{moved:?}");
+        }
     }
 
     #[test]
@@ -64,9 +72,13 @@ mod tests {
 
     #[test]
     fn phone_app_pin_check_fails_when_the_server_pin_moves_alone() {
-        let version = pin_file_with("version", serde_json::json!("0.1.15"));
-        assert!(phone_check(&PHONE_APP_PIN, &version).is_err());
-        let protocol = pin_file_with("protocol", serde_json::json!(3));
-        assert!(phone_check(&PHONE_APP_PIN, &protocol).is_err());
+        let committed = T3Pin::of(t3_release_pin());
+        assert_moves_are_caught(&PHONE_APP_PIN, &committed);
+        // The same holds once the pin-upgrade script has moved both pins.
+        // (Assignments, so the script's one-field rewrite finds only the pin.)
+        let (mut upgraded, mut phone) = (committed, PHONE_APP_PIN);
+        (upgraded.version, upgraded.protocol) = ("0.1.15", 3);
+        (phone.checked_for_server, phone.protocol) = ("0.1.15", 3);
+        assert_moves_are_caught(&phone, &upgraded);
     }
 }

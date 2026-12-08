@@ -125,7 +125,7 @@ fn unpack(items: &[Item], tree: &ReleaseTree) -> (tempfile::TempDir, Result<Tree
     let path = archive(folder.path(), items);
     let staging = folder.path().join("staging");
     fs::create_dir(&staging).unwrap();
-    let result = unpack_verified_archive(&verified(&path), UnpackTarget::Staging(&staging), tree, |_| {});
+    let result = unpack_verified_archive(&verified(&path), &staging, tree, |_| {});
     (folder, result)
 }
 
@@ -148,17 +148,48 @@ fn the_accepted_archive_unpacks_read_only_and_matches_its_pin() {
 }
 
 #[test]
-fn inspect_only_hashes_without_writing() {
+fn progress_counts_every_file() {
     let items = good_items();
     let tree = tree_of(&items);
     let folder = tempfile::tempdir().unwrap();
     let path = archive(folder.path(), &items);
+    let staging = folder.path().join("staging");
+    fs::create_dir(&staging).unwrap();
     let mut seen = Vec::new();
-    let listing =
-        unpack_verified_archive(&verified(&path), UnpackTarget::InspectOnly, &tree, |p| seen.push(p)).unwrap();
+    let listing = unpack_verified_archive(&verified(&path), &staging, &tree, |p| seen.push(p)).unwrap();
     assert_eq!(listing.digest(), tree.digest);
     assert_eq!(seen.last(), Some(&UnpackProgress { files: tree.files, total_files: tree.files }));
-    assert_eq!(fs::read_dir(folder.path()).unwrap().count(), 1);
+}
+
+/// A folder stored as 0700, and a file whose folder has no entry: the pin
+/// the inspector makes must be the tree the launch check later reads.
+#[test]
+fn the_inspected_pin_is_what_the_launch_check_reads() {
+    let mut private = folder("private");
+    private.mode = 0o700;
+    let mut items = good_items();
+    items.push(private);
+    items.push(file("private/key", 0o600, b"k"));
+    items.push(file("implicit/nested/data", 0o644, b"no folder entries"));
+    let folder = tempfile::tempdir().unwrap();
+    let path = archive(folder.path(), &items);
+    let (_, _, listing) = inspect_release_archive(&path, ROOT).unwrap();
+    assert_eq!(fs::read_dir(folder.path()).unwrap().count(), 1, "the inspection folder is gone");
+    let tree = ReleaseTree {
+        files: listing.files(),
+        directories: listing.directories(),
+        bytes: listing.bytes(),
+        digest: listing.digest(),
+        executable_sha256: listing.file_sha256("t3").unwrap(),
+        ..tree_of(&items)
+    };
+    let staging = folder.path().join("staging");
+    fs::create_dir(&staging).unwrap();
+    let unpacked = unpack_verified_archive(&verified(&path), &staging, &tree, |_| {}).unwrap();
+    assert_eq!(unpacked, list_installed_tree(&staging).unwrap());
+    assert_eq!(verify_installed_tree(&staging, &tree), Ok(()));
+    let mode = |p: &str| fs::metadata(staging.join(p)).unwrap().permissions().mode() & 0o777;
+    assert_eq!((mode("private"), mode("implicit"), mode("implicit/nested")), (0o555, 0o555, 0o555));
 }
 
 #[test]
@@ -245,7 +276,7 @@ fn a_file_longer_than_its_header_is_refused() {
     builder.into_inner().unwrap().finish().unwrap();
     let staging = folder.path().join("staging");
     fs::create_dir(&staging).unwrap();
-    let result = unpack_verified_archive(&verified(&path), UnpackTarget::Staging(&staging), &tree, |_| {});
+    let result = unpack_verified_archive(&verified(&path), &staging, &tree, |_| {});
     assert!(matches!(result, Err(UnpackRefusal::Refused { .. })), "{result:?}");
 }
 
@@ -257,7 +288,9 @@ fn the_pinned_archive_matches_the_pin_file() {
     let path = PathBuf::from(std::env::var_os("TICKETRY_T3_PINNED_ARCHIVE").expect("set TICKETRY_T3_PINNED_ARCHIVE"));
     let pin = crate::release_pin::t3_release_pin();
     let archive = VerifiedArchive::check(&path, pin.asset.bytes, &pin.asset.sha256).unwrap();
-    let listing = unpack_verified_archive(&archive, UnpackTarget::InspectOnly, &pin.tree, |_| {}).unwrap();
+    let staging = tempfile::tempdir().unwrap();
+    let listing = unpack_verified_archive(&archive, staging.path(), &pin.tree, |_| {}).unwrap();
+    remove_tree(staging.path()).unwrap();
     assert_eq!(listing.digest(), pin.tree.digest);
     assert_eq!((listing.files(), listing.directories(), listing.bytes()), (pin.tree.files, pin.tree.directories, pin.tree.bytes));
 }

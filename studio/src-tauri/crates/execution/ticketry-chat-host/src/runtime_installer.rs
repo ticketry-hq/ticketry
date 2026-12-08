@@ -24,7 +24,7 @@ use tokio::sync::watch;
 
 use crate::archive_download::{download_release_archive, DownloadConfig, DownloadEvent};
 use crate::archive_import::import_archive_file;
-use crate::archive_unpack::{remove_tree, unpack_verified_archive, UnpackProgress, UnpackRefusal, UnpackTarget, VerifiedArchive};
+use crate::archive_unpack::{remove_tree, unpack_verified_archive, UnpackProgress, UnpackRefusal, VerifiedArchive};
 use crate::download_partial::PartialPaths;
 use crate::install_failure::{blocking, Stop};
 use crate::install_layout::{available_bytes, collect_leftovers, replace_version, space_needed, RuntimeLayout};
@@ -47,6 +47,10 @@ pub trait InstallSupervision: Send + Sync {
     /// After the record is written and `installed` published: drop the hold
     /// and restart the supervisor, or start the host when none exists.
     fn after_installed(&self) -> BoxFuture<'_, ()>;
+    /// A file install held the supervisor for a replacement that then failed:
+    /// drop the hold that call took (not one kept from an earlier failed
+    /// reinstall) and restart the supervisor.
+    fn after_failed(&self) -> BoxFuture<'_, ()>;
 }
 
 /// Everything an installer is built from; tests supply their own.
@@ -158,13 +162,19 @@ impl ChatHostInstaller {
     }
 
     /// Installs from a chosen archive, which is copied and never changed.
+    /// Like [`Self::install`] it does nothing once installed or while the
+    /// launch check runs. Nothing is held, stopped or deleted until the file
+    /// is verified and unpacked, so a wrong file leaves a damaged install as
+    /// it was (D-42).
     pub fn install_from_file(self: &Arc<Self>, chosen: PathBuf) -> Result<(), InstallRefusal> {
         let mut running = self.running.lock().unwrap();
         if running.is_some() {
             return Err(InstallRefusal::Busy);
         }
-        let replace = matches!(self.status(), Status::Damaged | Status::Installed { .. });
-        self.start(&mut running, Source::File(chosen), replace)
+        match self.status() {
+            Status::Installed { .. } | Status::Checking => Ok(()),
+            _ => self.start(&mut running, Source::File(chosen), false),
+        }
     }
 
     /// Holds the host, deletes the version folder and its record, downloads.
@@ -249,7 +259,12 @@ impl ChatHostInstaller {
         if !held {
             self.supervision.before_replace().await;
         }
-        blocking(move || replace_version(&layout, pin, &staging, kind)).await?;
+        if let Err(stop) = blocking(move || replace_version(&layout, pin, &staging, kind)).await {
+            if !held {
+                self.supervision.after_failed().await;
+            }
+            return Err(stop);
+        }
         self.status.send_replace(Status::Installed { version: pin.version.clone() });
         self.supervision.after_installed().await;
         Ok(())
@@ -301,7 +316,7 @@ impl ChatHostInstaller {
         let unpacked = tokio::task::spawn_blocking(move || -> Result<(), Stop> {
             DirBuilder::new().mode(0o700).create(&staging)?;
             let report = |p: UnpackProgress| this.progress(Status::Unpacking { files: p.files, total_files: p.total_files });
-            unpack_verified_archive(&archive, UnpackTarget::Staging(&staging), &this.parts.pin.tree, report).map_err(|refusal| match refusal {
+            unpack_verified_archive(&archive, &staging, &this.parts.pin.tree, report).map_err(|refusal| match refusal {
                 UnpackRefusal::Refused { path, why } => {
                     eprintln!("[chat-host] archive entry refused ({why}): {path}");
                     Stop::Failed(Reason::ExtractRefused, None)
@@ -351,5 +366,11 @@ fn idle_status(parts: &InstallerParts, at_launch: bool) -> Status {
 }
 
 #[cfg(test)]
+#[path = "runtime_installer_rig.rs"]
+mod rig;
+#[cfg(test)]
 #[path = "runtime_installer_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "runtime_installer_file_tests.rs"]
+mod file_tests;

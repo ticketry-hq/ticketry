@@ -1,10 +1,10 @@
 //! Chat tabs: T3's thread page in a child web view of the main window.
 //!
 //! Phase 1 of the T3 chat host plan. The real implementation compiles only on
-//! macOS with the `agent-chat` feature, which `TICKETRY_AGENT_CHAT=1` turns
-//! on for development and acceptance builds. Every other build registers the
-//! same commands as an unavailable stub, so the invoke surface and the
-//! capability stay identical and no chat code ships by default.
+//! macOS with the `agent-chat` feature. Release builds include it unless built
+//! with `TICKETRY_AGENT_CHAT=0`; development and acceptance builds need
+//! `TICKETRY_AGENT_CHAT=1`. Every other build registers the same commands as
+//! an unavailable stub, so the invoke surface and the capability stay identical.
 
 #[cfg(all(
     target_os = "macos",

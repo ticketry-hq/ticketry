@@ -3,9 +3,11 @@
 //! once an install completes, without restarting Ticketry (D-37, D-41).
 //!
 //! Startup never waits here. An installed release is re-read against the pin
-//! on a spawned task first; only a pass starts the host.
+//! on a spawned task first; only a pass starts the host. Until then the chat
+//! slot says a host is expected, so startup reconciliation waits for it.
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use futures_util::future::BoxFuture;
@@ -52,31 +54,50 @@ pub(crate) fn begin_chat_host(application: &AppHandle, inputs: ChatHostStartInpu
             .is_some_and(|guard| owns_directory(guard, &inputs.data_directory).is_ok())
     };
     let installer = create_installer(application, &source, &inputs.data_directory, owned);
+    let Some((executable, installer)) = checked_install(source, installer, &inputs.chat_host_slot)
+    else {
+        start_chat_host_with_launches(application, &inputs);
+        return;
+    };
+    let application = application.clone();
+    tauri::async_runtime::spawn(async move {
+        let directory = inputs.data_directory.clone();
+        let check = tauri::async_runtime::spawn_blocking(move || {
+            verify_installation_at_launch(&directory)
+        })
+        .await
+        .unwrap_or_else(|_| LaunchCheck::Damaged("the launch check stopped".into()));
+        installer.set_launch_check(&check);
+        match check {
+            LaunchCheck::Installed(_) => {
+                if start_chat_host_with_launches(&application, &inputs).is_none() {
+                    inputs.chat_host_slot.withdraw_expected_host();
+                }
+            }
+            LaunchCheck::Damaged(why) => {
+                eprintln!("[chat-host] installed runtime is damaged: {why}");
+                inputs.chat_host_slot.withdraw_expected_host();
+                stop_recorded_chat_host(&inputs.data_directory, &executable).await;
+            }
+        }
+    });
+}
+
+/// The installed release to check before its host starts, or `None` for a
+/// source that starts at once. Startup reconciliation runs while the tree is
+/// hashed, so the slot is marked as expecting a host first: an automated
+/// chat decision then waits for it instead of being spent (b031e68f).
+fn checked_install<I>(
+    source: ChatHostExecutable,
+    installer: Option<I>,
+    slot: &ChatHostSlot,
+) -> Option<(PathBuf, I)> {
     match (source, installer) {
         (ChatHostExecutable::Installed { executable, .. }, Some(installer)) => {
-            let application = application.clone();
-            tauri::async_runtime::spawn(async move {
-                let directory = inputs.data_directory.clone();
-                let check = tauri::async_runtime::spawn_blocking(move || {
-                    verify_installation_at_launch(&directory)
-                })
-                .await
-                .unwrap_or_else(|_| LaunchCheck::Damaged("the launch check stopped".into()));
-                installer.set_launch_check(&check);
-                match check {
-                    LaunchCheck::Installed(_) => {
-                        start_chat_host_with_launches(&application, &inputs);
-                    }
-                    LaunchCheck::Damaged(why) => {
-                        eprintln!("[chat-host] installed runtime is damaged: {why}");
-                        stop_recorded_chat_host(&inputs.data_directory, &executable).await;
-                    }
-                }
-            });
+            slot.expect_host();
+            Some((executable, installer))
         }
-        _ => {
-            start_chat_host_with_launches(application, &inputs);
-        }
+        _ => None,
     }
 }
 
@@ -169,6 +190,12 @@ impl InstallSupervision for DesktopInstallSupervision {
             }
         })
     }
+
+    fn after_failed(&self) -> BoxFuture<'_, ()> {
+        Box::pin(async move {
+            self.hold.release_after_failure(self.running());
+        })
+    }
 }
 
 /// What `after_installed` did with the running supervisor.
@@ -181,24 +208,45 @@ enum AfterInstall {
 /// The one hold an install keeps on a running supervisor. Taking it again
 /// keeps the first, so a reinstall whose download failed still holds.
 #[derive(Default)]
-struct HeldSupervisor(Mutex<Option<SupervisorHold>>);
+struct HeldSupervisor {
+    hold: Mutex<Option<SupervisorHold>>,
+    /// Whether the latest `take` made the hold, rather than finding one.
+    taken_last: AtomicBool,
+}
 
 impl HeldSupervisor {
     fn take(&self, running: Option<&ChatHostSupervisor>) {
-        let mut hold = self.0.lock().expect("install hold lock poisoned");
+        let mut hold = self.hold.lock().expect("install hold lock poisoned");
+        let fresh = hold.is_none() && running.is_some();
         if hold.is_none() {
             *hold = running.map(ChatHostSupervisor::hold);
         }
+        self.taken_last.store(fresh, Ordering::SeqCst);
     }
 
     #[cfg(test)]
     fn is_held(&self) -> bool {
-        self.0.lock().expect("install hold lock poisoned").is_some()
+        self.hold.lock().expect("install hold lock poisoned").is_some()
+    }
+
+    /// A failed file install: drops the hold only when its own `take` made
+    /// it, then restarts `running`. A hold kept from a failed reinstall,
+    /// whose tree is already gone, stays until an install succeeds.
+    fn release_after_failure(&self, running: Option<Arc<ChatHostSupervisor>>) -> bool {
+        if !self.taken_last.swap(false, Ordering::SeqCst) {
+            return false;
+        }
+        drop(self.hold.lock().expect("install hold lock poisoned").take());
+        if let Some(supervisor) = running {
+            supervisor.restart();
+        }
+        true
     }
 
     /// Drops the hold, then restarts `running`, or says none runs.
     fn release_into(&self, running: Option<Arc<ChatHostSupervisor>>) -> AfterInstall {
-        drop(self.0.lock().expect("install hold lock poisoned").take());
+        self.taken_last.store(false, Ordering::SeqCst);
+        drop(self.hold.lock().expect("install hold lock poisoned").take());
         match running {
             Some(supervisor) => {
                 supervisor.restart();

@@ -20,7 +20,8 @@ use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
 
 use crate::attached_auth_http::{read_descriptor, read_session, DescriptorRead, SessionRead};
-use crate::attached_server_record::{read_record, AttachedConnection, AttachedServerRecord};
+use crate::attached_search::find_moved_server;
+use crate::attached_server_record::{read_record, write_record, AttachedConnection, AttachedServerRecord};
 use crate::chat_endpoint::{ChatEndpoint, SupervisedEndpoint};
 use crate::host_health::HostSignals;
 use crate::host_status::{ChatHostStatus, ChatHostStatusReason};
@@ -242,6 +243,9 @@ async fn poll_once(
     let descriptor = match read_descriptor(&origin).await {
         DescriptorRead::Answered(descriptor) => descriptor,
         DescriptorRead::NotAnswering | DescriptorRead::NotT3 => {
+            if adopt_moved_server(config, &record, last_auth).await {
+                return signals.not_ready(ChatHostStatus::Starting);
+            }
             return signals.not_ready(ChatHostStatus::Unreachable);
         }
     };
@@ -249,7 +253,9 @@ async fn poll_once(
         // Plan D20: nothing bearing a credential goes to this origin.
         *last_auth = None;
         signals.not_ready(ChatHostStatus::Unreachable);
-        // S9's search runs here; with no search range it finds nothing.
+        if adopt_moved_server(config, &record, last_auth).await {
+            return signals.not_ready(ChatHostStatus::Starting);
+        }
         return signals.not_ready(ChatHostStatus::Failed(ChatHostStatusReason::ServerChanged));
     }
     if descriptor.orchestration_protocol_version != T3_PIN.protocol {
@@ -295,6 +301,40 @@ async fn poll_once(
     publish(config, tag, signals, record);
 }
 
+/// Plan S9: looks for the record's server on the search range and, when it
+/// is found, saves its origin with the same sign-in (no new link). The next
+/// poll signs in there afresh and publishes it, so the desktop rebuilds its
+/// chat views on the new origin.
+async fn adopt_moved_server(
+    config: &AttachedHostConfig,
+    record: &AttachedServerRecord,
+    last_auth: &mut Option<AuthCheck>,
+) -> bool {
+    let Some(origin) = find_moved_server(
+        &record.connection.origin,
+        &record.connection.environment_id,
+        &config.search_range,
+    )
+    .await
+    else {
+        return false;
+    };
+    // A Disconnect or a new link while the search ran wins: never write
+    // back a record that is no longer the saved one.
+    let unchanged = matches!(read_record(&config.data_dir), Ok(Some(current))
+        if current.connection == record.connection && same(&current.bearer, &record.bearer));
+    if !unchanged {
+        return false;
+    }
+    let mut moved = record.clone();
+    moved.connection.origin = origin;
+    if write_record(&config.data_dir, &moved).is_err() {
+        return false;
+    }
+    *last_auth = None;
+    true
+}
+
 /// Publishes the record's endpoint, keeping the current one when nothing
 /// that a connection uses has changed. A new origin is first a poll of
 /// `Starting` with no endpoint, so the desktop sees the host leave Ready
@@ -326,3 +366,7 @@ mod tests;
 #[cfg(test)]
 #[path = "attached_launch_tests.rs"]
 mod launch_tests;
+
+#[cfg(test)]
+#[path = "attached_search_tests.rs"]
+mod search_tests;

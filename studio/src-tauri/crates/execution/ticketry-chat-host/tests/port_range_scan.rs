@@ -13,8 +13,8 @@ fn t3_code_ports() -> std::ops::RangeInclusive<u32> {
 }
 
 /// The only files that may name a port in the range outside comments
-/// (relative to `crates/`). The desktop's named constant joins in S9.
-const ALLOWED: &[&str] = &[];
+/// (relative to `crates/`): the desktop's named constant (plan S9).
+const ALLOWED: &[&str] = &["app/ticketry-desktop/src/desktop/t3_code_search_ports.rs"];
 
 fn rust_files(directory: &Path, found: &mut Vec<PathBuf>) {
     let Ok(entries) = std::fs::read_dir(directory) else {

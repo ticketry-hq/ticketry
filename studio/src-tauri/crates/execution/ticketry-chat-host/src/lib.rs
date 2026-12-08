@@ -43,6 +43,7 @@ mod archive_unpack;
 mod attached_auth_http;
 mod attached_disconnect;
 mod attached_host;
+mod attached_search;
 mod attached_server_record;
 mod attached_sign_in;
 mod blocking_work;

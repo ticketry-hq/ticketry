@@ -19,6 +19,7 @@ use ticketry_chat_host::{
 
 use super::chat_host_runtime::{publish_attached, relay};
 use super::chat_host_startup::ChatHostStartInputs;
+use super::t3_code_search_ports::T3_CODE_SEARCH_PORTS;
 use super::service_state::DesktopServiceState;
 use crate::agent_chat::AgentChatState;
 
@@ -40,10 +41,6 @@ pub(crate) struct LaunchChoice {
 }
 
 const EXECUTABLE_OVERRIDE: &str = "TICKETRY_T3_EXECUTABLE";
-
-/// Ports the search for a moved server may look on: none until S9 adds
-/// T3 Code's range here (plan D19).
-const NO_SEARCH: std::ops::RangeInclusive<u16> = 1..=0;
 
 impl LaunchChoice {
     /// Reads the saved mode for `data_directory`; called once per launch.
@@ -96,7 +93,7 @@ pub(crate) fn start_attached_chat_host(application: &AppHandle, inputs: &ChatHos
     let config = AttachedHostConfig::new(
         inputs.data_directory.clone(),
         super::chat_launch_runtime::run_store(application),
-        NO_SEARCH,
+        T3_CODE_SEARCH_PORTS,
     );
     let runtime = tauri::async_runtime::handle();
     let _context = runtime.inner().enter();

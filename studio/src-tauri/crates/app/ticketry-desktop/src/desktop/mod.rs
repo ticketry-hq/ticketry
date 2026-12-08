@@ -10,6 +10,8 @@ pub(crate) mod archive_file_selection;
 #[cfg(all(target_os = "macos", feature = "agent-chat"))]
 pub(crate) mod attached_chat_host;
 #[cfg(all(target_os = "macos", feature = "agent-chat"))]
+mod t3_code_search_ports;
+#[cfg(all(target_os = "macos", feature = "agent-chat"))]
 pub(crate) mod chat_host_install_runtime;
 #[cfg(all(target_os = "macos", feature = "agent-chat"))]
 pub(crate) mod chat_host_runtime;

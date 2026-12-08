@@ -42,8 +42,8 @@ name were exercised.
 | S5 | done: an attached launch reads the saved mode once, starts no installer or supervisor and polls the user's server (`AttachedHost`): Ready, Unreachable, `serverChanged` (D20, nothing signed in sent), `signInExpired`; launches, recovery, follow-ups and cleanup connect through it with the install's tagged names; overhaul-939 (tagged names, no `continueThreadsAfterServerUpdate`, across two starts) and D19 (no Rust source names a port in 3773–3783) pass. Rule 17: only the pre-existing comment | ad6a470f, c4591d58 |
 | S6 | done: `agent_chat_server_read`, `_connect`, `_set_mode`, `_disconnect` (desktop and the unavailable stubs, registered in every list); D17 blocking work (`blocking_work`), the in-memory switch-pending flag that refuses ticket launches and new Conversations only (overhaul-943, chat-host, launch and desktop tests), Connect's guard before the code is spent, Disconnect that removes only this install's run servers then deletes the record and clears the chat views' store; no answer carries the sentinel sign-in. Acceptance markers [overhaul-942] (Rust, S4's test) and [overhaul-943] (desktop) join the gate. Page types only (`chatServerPayload.ts`, `ChatServerRuntime`); the invoke client is S7's | f8da0ce5 |
 | S7 | done: Settings > Conversations **Chat server** choice, connect form, Disconnect confirm, host rows and refusals (`features/agent-chat/server-mode/`, invoke client `desktopChatServer.ts`); install state `attached` with `installBlocksChat` false and attached wording on the tab, composer, run-host menu, Default host and refusal toast; the attached protocol-mismatch notice in Rust; `ConfirmStrip` moved to `shared/ui`. Acceptance [overhaul-939], [overhaul-941], [overhaul-945] (vitest) and [overhaul-946] join the gate. Built by two Opus helpers on disjoint files (vitest only); typecheck, desktop tests and the gate run by me | 67364c90 |
-| S8 | done: in an attached launch the six phone commands answer `noChatHost.attached` before any host lookup (desktop test, red first, overhaul-944); Settings > Phone shows "Your phone pairs with T3 Code itself. In T3 Code, open Settings > Sharing & access." with no route, code, list or button, from the install state at once or from the refused read, and an attached lede. Acceptance [overhaul-944] (vitest) joins the gate | (this commit) |
-| S9 | not started | |
+| S8 | done: in an attached launch the six phone commands answer `noChatHost.attached` before any host lookup (desktop test, red first, overhaul-944); Settings > Phone shows "Your phone pairs with T3 Code itself. In T3 Code, open Settings > Sharing & access." with no route, code, list or button, from the install state at once or from the refused read, and an attached lede. Acceptance [overhaul-944] (vitest) joins the gate | f4a44ba2 |
+| S9 | done: `attached_search.rs` reads the descriptor, with no credential, on every port of the search range when the saved origin stops answering or names another environment, adopts the lowest whose environment is the record's, saves it with the same sign-in (never over a Disconnect or new link saved meanwhile) and lets the next poll sign in there; the desktop passes `T3_CODE_SEARCH_PORTS` from its own file, the scan's only allowed file. Red first: four search tests and overhaul-940 (launch refused while down, found on another port, next launch runs, no new link). Acceptance [overhaul-940] (Rust) joins the gate with both sentences | (this commit) |
 
 ## Where the code or the spike differed from the plan
 
@@ -120,6 +120,24 @@ name were exercised.
   this Mac's chat host, so the panel uses "Ticketry's chats run on your own T3
   Code, so the T3 app on your phone pairs with it there." `ConfirmStrip` had
   already moved in S7.
+- S9: the search runs on every poll while the saved server is unreachable
+  (every 2 s), reading all range ports at once so a silent port costs one
+  5 s timeout, not eleven. "First" in the plan is taken as the lowest port.
+  The guard that keeps a Disconnect from being written back was added with
+  its test, not red first.
+- S9: the open chat tab half of overhaul-940 is not re-tested end to end; the
+  search ends in the same new-origin path S5 tests
+  (`chat_views_are_rebuilt_when_the_ready_origin_moves`).
+- S9: the D19 constant lives in its own file,
+  `ticketry-desktop/src/desktop/t3_code_search_ports.rs`, so the scan allows
+  one small file rather than all of `attached_chat_host.rs`. Production code
+  now reads descriptors on T3 Code's ports when an attached server is lost;
+  no test or command ran it tonight (rule 2), and it is on the morning list.
+- S9: rustfmt was run only on the files S9 adds; `attached_host.rs` and
+  `attached_host_tests.rs` (S5) are not rustfmt-clean and were left so.
+- S9 rule 17 grep: two hits, the `host_config.rs` comment that was there
+  before tonight and the D19 constant in `t3_code_search_ports.rs`. No test
+  dials either.
 - S6: no revoke on Disconnect. The spike found the root sign-in cannot revoke
   itself (`403 current_session_revoke_not_allowed`) and chat-view session ids
   are never returned to Ticketry, so steps (2)'s revoke is skipped and the

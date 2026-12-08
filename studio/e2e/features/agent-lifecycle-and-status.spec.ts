@@ -7,6 +7,7 @@ import { configureCodexDefault, getWorkItem, getWorkflowCatalog, graphql, openWo
 import { cleanupWorkItemsFixture, fixture, names, openFeatureModule, seedProject, selectState } from "../work-items-migration-support";
 import { prepareAgentProvider, agentStatus, waitForAgent, waitForAgentExit, terminateAgent } from "../agent-lifecycle-support";
 import { observeConversationLaunch, releaseConversation } from "../conversation-support";
+import { hostedRow, mockChatHost, mockInstantRunTickets } from "../chat-host-support";
 import type { RetryAutomationAttemptMutation } from "../../src/features/agents/status/generated/attempts.documents";
 import { WorkItemEndedRunsDocument } from "../../src/features/agents/terminal/generated/workItemRunRestoration.documents";
 import { UpdateWorkTrackerWorkItemDetailsDocument } from "../../src/features/work-items/generated/workItems.documents";
@@ -42,6 +43,36 @@ featureSuite("agent-lifecycle-and-status", { isolation: "case" }, () => {
     await page.reload();
     await expect(row.getByTestId("agent-state-badge")).toHaveCount(0);
     expect((await agentStatus(request, fixture.project.id)).automation_attempts).toEqual([]);
+  });
+
+  test("shows how each hosted chat ended on its row and tab badge, never as stalled, across reload", { tag: "@case-lifecycle-chat-badges" }, async ({ page }) => {
+    const endedAt = new Date().toISOString();
+    const ends = [
+      { id: "chat-e2e-end-terminated", kind: "terminated", word: "Ended", badge: "Agent session has exited" },
+      { id: "chat-e2e-end-lost", kind: "lost", word: "Lost", badge: "The backend terminal session could not be found" },
+      { id: "chat-e2e-end-failed", kind: "failed", word: "Failed", badge: "Agent session reported an error" },
+    ];
+    await mockChatHost(page, "off");
+    await mockInstantRunTickets(page, ends.map(end => hostedRow(end.id, `Chat ${end.kind}`, { endedAt, endKind: end.kind })), { moduleId: fixture.module.id });
+    await openFeatureModule(page, names.module);
+    const expectEnds = async () => {
+      for (const end of ends) {
+        const row = page.locator(`[data-task-id="__instant_run__:${end.id}"]`);
+        await expect(row.locator("[data-conversation-ended]")).toHaveAttribute("data-conversation-ended", end.kind);
+        await expect(row.locator("[data-conversation-ended]")).toContainText(end.word);
+        await expect(row.locator(`[aria-label="${end.badge}"]`)).toHaveCount(1);
+      }
+    };
+    await expectEnds();
+    await page.locator('[data-task-id="__instant_run__:chat-e2e-end-failed"]').click();
+    const tab = page.getByRole("tablist", { name: "Workspace tabs" }).getByRole("tab", { name: /^Chat for Chat failed/ });
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+    await expect(tab).toContainText("Error");
+    await expect(page.getByText("Stalled", { exact: true })).toHaveCount(0);
+    await page.reload();
+    await expectEnds();
+    await expect(tab).toContainText("Error");
+    await expect(page.getByText("Stalled", { exact: true })).toHaveCount(0);
   });
 
   test("projects a real provider lifecycle into task and module badges across reload", { tag: "@case-lifecycle-provider-status" }, async ({ page, request }) => {

@@ -12,6 +12,7 @@ Editions: pocock, core
 - `startup-settings-access`: Open Settings from every gate screen even when the footer and shell shortcuts are unavailable.
 - `startup-workspace-restoration`: Restore a valid remembered linked module and its Story or scratch workspace without opening a folder prompt.
 - `startup-reload-evidence`: Refresh after observed service recovery and preserve the reason for the next document's log.
+- `startup-chat-host-supervision`: The chat host never gates startup; Studio becomes Ready whether the host is Off, Starting, Failed or Ready, and the host's status shows only where chats are chosen or opened.
 
 ## How to get to it
 
@@ -34,6 +35,7 @@ Service-health recovery requires a runtime that publishes recovering and ready h
 - Starting shows Preparing Ticketry data; recovering shows Reconnecting to the local server. Failed health replaces Studio with a diagnostic heading, message and any log pointer. Retry disables itself while busy, prevents concurrent attempts and shows a recovery error on failure. Restart-only runtimes explain the required restart. Ready and degraded health release the gate.
 - Ready after an observed recovering state requests one full reload with source service-health-recovered. An ordinary ready event without recovery does not reload. Reload evidence records time, URL and cause in session storage before refresh; the next document logs and clears that evidence. Storage or serialization failure must not prevent the refresh.
 - Open Settings remains available while the gate replaces the shell. Closing that dialog returns to the current gate; opening Settings itself does not recover the service. There is no cancel action that bypasses a startup gate.
+- The chat host is a separate status axis, not a service-health input. The desktop shell supervises it after startup and Studio becomes Ready without waiting for it; a host that fails to start, or has no executable configured, leaves Studio Ready and Terminal launches working. Its status appears only in chat surfaces: the composer's Chat choice (**Chat host is not running**), Settings > Conversations and a hosted chat's tab. Browser development runs no host for the page and always reports it Off.
 
 ## Verifying it
 
@@ -76,6 +78,8 @@ Existing automated coverage (listed cases are evidence in source, not a live wal
 
 Degraded passthrough, exact failure-heading classification and the two-second automatic retry policy are source-grounded in the gates; the listed tests do not independently prove every branch. Native recovery and real file-log delivery require desktop evidence; the component tests use runtime/reload substitutes.
 
+Chat host supervision: `@case-startup-chat-host-failed-ready` (the browser host reads Off) reaches the module workspace with no gate and no chat-host text, then finds the note only in Settings > Conversations and in the composer once Chat is chosen. Failed, Starting and unset-executable supervision are desktop-only; the supervisor is `studio/src-tauri/crates/app/ticketry-desktop/src/desktop/chat_host_runtime.rs`.
+
 ## End-to-end suite
 
 Suite: studio/e2e/features/startup-and-service-health.spec.ts
@@ -87,6 +91,7 @@ Suite: studio/e2e/features/startup-and-service-health.spec.ts
 | startup-settings-access | @case-startup-connecting-settings, @case-startup-error-settings | @case-startup-connecting-settings, @case-startup-error-settings | @case-startup-error-settings | n/a: Settings access has no empty collection | @case-startup-connecting-settings, @case-startup-error-settings | n/a: opening a gate dialog does not persist a preference |
 | startup-workspace-restoration | @case-startup-workspace-reload, @case-startup-scratch-reload | n/a: restoration has no cancel action | @case-startup-missing-module, @case-startup-hidden-module | @case-startup-missing-module, @case-startup-hidden-module | @case-startup-workspace-reload, @case-startup-scratch-reload, @case-startup-missing-module, @case-startup-hidden-module | @case-startup-workspace-reload, @case-startup-scratch-reload, @case-startup-missing-module, @case-startup-hidden-module |
 | startup-reload-evidence | desktop-only: emitted by supervised recovering-to-ready health | n/a: requested recovery reload has no cancel action | desktop-only: storage failures during supervised reload require native health events | n/a: reload evidence is an event not a collection | desktop-only: browser runtime never emits recovering health | desktop-only: recovery-cause round-trip requires supervised service recovery |
+| startup-chat-host-supervision | @case-startup-chat-host-failed-ready | n/a: startup does not wait for the chat host, so there is nothing to cancel | @case-startup-chat-host-failed-ready | desktop-only: an unset chat host executable is a desktop supervisor state; the browser always reports Off | @case-startup-chat-host-failed-ready | n/a: chat host status is live supervisor state and is not stored |
 
 Network aborts and error envelopes exercise unavailable/provisioning recovery;
 successful responses always come from the real Rust adapter. Scratch restoration starts from an existing client navigation preference: the

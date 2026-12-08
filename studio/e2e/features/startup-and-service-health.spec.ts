@@ -2,8 +2,34 @@ import { expect, test } from "@playwright/test";
 import { featureSuite } from "./featureSuite";
 import { ensureWorkflowFixture } from "../workflow-fixture";
 import { createWorkItem, getModules, getWorkItem, getWorkspace } from "../support";
+import { mockChatHost } from "../chat-host-support";
 
 featureSuite("startup-and-service-health", () => {
+  test("starts without a chat host and reports it only where chats are chosen", { tag: "@case-startup-chat-host-failed-ready" }, async ({ page }) => {
+    await mockChatHost(page, "off");
+    await page.goto("/");
+    // No chat host never gates startup: the workspace opens with no startup notice.
+    const module = page.getByRole("tab", { name: "Onboarding Tour Module", exact: true });
+    await module.click();
+    await expect(page.getByTestId("module-workspace-region")).toBeVisible();
+    await expect(page.getByText("One moment…", { exact: true })).toHaveCount(0);
+    await expect(page.getByText(/chat host/i)).toHaveCount(0);
+    // The chat surfaces say it: Settings > Conversations and the composer's Chat choice.
+    await page.getByRole("button", { name: "Open Settings", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Studio settings", exact: true });
+    await dialog.getByRole("tab", { name: "Conversations" }).click();
+    await expect(dialog.getByText(/^Chat host is not running\. When a chat cannot start/)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await page.getByRole("button", { name: "Start a conversation with a prompt", exact: true }).click();
+    await page.getByRole("radiogroup", { name: "Where the conversation runs" }).getByRole("radio", { name: "Chat", exact: true }).click();
+    await expect(page.getByText("Chat host is not running", { exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.reload();
+    await expect(page.getByTestId("module-workspace-region")).toBeVisible();
+    await expect(page.getByText(/chat host/i)).toHaveCount(0);
+  });
+
   test("recovers bootstrap after the local Rust adapter is initially unavailable", { tag: "@case-startup-bootstrap-retry" }, async ({ page }) => {
     await page.route("**/graphql", (route) => route.abort());
     await page.goto("/");

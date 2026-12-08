@@ -2,6 +2,7 @@ import { readFile, writeFile, realpath } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test, type Locator } from "@playwright/test";
 import { featureSuite } from "./featureSuite";
+import { chatHostCases } from "../chat-host-support";
 import { planningCommitmentAndReload } from "../agent-planning-success";
 import { planningFolderGateAndCancel, planningBlankPrompt, planningEmptyProviders } from "../agent-planning-gates";
 import { planningCreateRecovery, planningProviderReadRecovery } from "../agent-planning-recovery";
@@ -362,6 +363,15 @@ featureSuite("agent-launch", { isolation: "case" }, () => {
     const keyboardEnvelope = await (await keyboardResponse).json();
     expect(keyboardEnvelope.errors).toBeUndefined();
     await completeFixture(keyboardEnvelope.data.terminal_session.agent_run_id);
+  });
+  test("names a saved Chat default, refuses it without a chat host and starts a one-launch Terminal choice", { tag: "@case-agent-launch-chat-default" }, async ({ page, request }) => {
+    await completeFixture(await chatHostCases.agentLaunchChatDefault(page, request, { moduleId: fixture.module.id, open: () => openModule(page, names.module) }));
+  });
+  test("refuses an explicit Chat launch and starts the same prompt and agent in a terminal instead", { tag: "@case-agent-launch-chat-refused" }, async ({ page }) => {
+    await completeFixture(await chatHostCases.agentLaunchChatRefused(page, { moduleId: fixture.module.id, open: () => openModule(page, names.module) }));
+  });
+  test("opens the composer on Chat for a no-prompt launch when the default host is Chat", { tag: "@case-agent-launch-chat-no-prompt" }, async ({ page, request }) => {
+    await chatHostCases.agentLaunchChatNoPrompt(page, request, { moduleId: fixture.module.id, open: () => openModule(page, names.module) });
   });
   test("dismisses an empty task prompt and keeps a blank conversation uncommitted", { tag: "@case-launch-empty-input" }, async ({ page }) => {
     await openModule(page, names.module);

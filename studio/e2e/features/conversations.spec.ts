@@ -4,6 +4,7 @@ import { expect, test } from "@playwright/test";
 import { featureSuite } from "./featureSuite";
 import { graphql } from "../support";
 import { LoadInstantLaunchSettingDocument, UpdateInstantLaunchDefaultHostDocument } from "../../src/features/settings/generated/instantLaunch.documents";
+import { hostedRow, mockChatHost, mockInstantRunTickets } from "../chat-host-support";
 import { completedConversations, conversationRows, createConversationModule, fixtureConversation, observeConversationLaunch, releaseConversation, removeConversationModule } from "../conversation-support";
 
 featureSuite("conversations", { isolation: "case" }, () => {
@@ -44,6 +45,66 @@ featureSuite("conversations", { isolation: "case" }, () => {
     await expect(row.locator("[data-conversation-ended]")).toHaveAttribute("data-conversation-ended", "lost");
     await expect(page.getByRole("button", { name: "Collapse Conversations" })).toContainText("0");
     await expect(page.getByRole("button", { name: "1 ended today", exact: true })).toBeVisible();
+  });
+
+  test("lists an ended chat after a live one, marked ended, reopens it readable and keeps it after reload", { tag: "@case-conversations-ended-chat-row" }, async ({ page }) => {
+    const live = page.locator('[data-task-id="__instant_run__:chat-e2e-row-live"]');
+    const ended = page.locator('[data-task-id="__instant_run__:chat-e2e-row-ended"]');
+    // No ended chats: no ended marks and no ended-today count.
+    await expect(page.locator("[data-conversation-ended]")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /ended today$/ })).toHaveCount(0);
+    await mockChatHost(page, "off");
+    await mockInstantRunTickets(page, [
+      hostedRow("chat-e2e-row-live", "Live listed chat"),
+      hostedRow("chat-e2e-row-ended", "Ended listed chat", { endedAt: new Date().toISOString() }),
+    ], { moduleId: context.module.id });
+    await page.reload();
+    await expect(ended).toBeVisible();
+    const order = await page.locator('[role="treeitem"][data-task-id^="__instant_run__:chat-e2e-row-"]')
+      .evaluateAll((rows) => rows.map((row) => row.getAttribute("data-task-id")));
+    expect(order).toEqual(["__instant_run__:chat-e2e-row-live", "__instant_run__:chat-e2e-row-ended"]);
+    await expect(live.locator("[data-conversation-ended]")).toHaveCount(0);
+    await expect(ended.locator("[data-conversation-ended]")).toContainText("Ended");
+    await expect(page.getByRole("button", { name: "1 ended today", exact: true })).toBeVisible();
+
+    await ended.click();
+    const tab = page.getByRole("tablist", { name: "Workspace tabs" }).getByRole("tab", { name: "Chat for Ended listed chat" });
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+    await expect(tab).toHaveAttribute("title", /\(ended\)$/);
+    await expect(ended.getByRole("button", { name: /^End chat: / })).toHaveCount(0);
+    await page.reload();
+    await expect(ended).toHaveAttribute("aria-selected", "true");
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+    await expect(ended.locator("[data-conversation-ended]")).toContainText("Ended");
+  });
+
+  test("marks a chat active outside Ticketry and clears it once opened, retrying a refused clear", { tag: "@case-conversations-outside-activity" }, async ({ page }) => {
+    const live = page.locator('[data-task-id="__instant_run__:chat-e2e-mark-live"]');
+    const ended = page.locator('[data-task-id="__instant_run__:chat-e2e-mark-ended"]');
+    const markedAt = new Date().toISOString();
+    await mockChatHost(page, "off");
+    const hosted = await mockInstantRunTickets(page, [
+      hostedRow("chat-e2e-mark-live", "Unmarked live chat"),
+      hostedRow("chat-e2e-mark-ended", "Marked ended chat", { endedAt: markedAt, outsideActivityAt: markedAt }),
+    ], { moduleId: context.module.id });
+    hosted.refuseAcknowledgements = 1;
+    await page.reload();
+    const mark = ended.getByRole("img", { name: "Active outside Ticketry" });
+    await expect(mark).toBeVisible();
+    await expect(live.getByRole("img", { name: "Active outside Ticketry" })).toHaveCount(0);
+
+    // A refused acknowledgement keeps the mark; the next showing tries again.
+    await ended.click();
+    await expect.poll(() => hosted.acknowledged).toEqual(["chat-e2e-mark-ended"]);
+    await expect(mark).toBeVisible();
+    await live.click();
+    await expect(live).toHaveAttribute("aria-selected", "true");
+    await ended.click();
+    await expect.poll(() => hosted.acknowledged).toEqual(["chat-e2e-mark-ended", "chat-e2e-mark-ended"]);
+    await expect(mark).toHaveCount(0);
+    await page.reload();
+    await expect(ended.locator("[data-conversation-ended]")).toContainText("Ended");
+    await expect(mark).toHaveCount(0);
   });
 
   test("[web-scratch-01] starts a new conversation through the default launch policy", { tag: "@case-web-scratch-01" }, async ({ page, request }) => {

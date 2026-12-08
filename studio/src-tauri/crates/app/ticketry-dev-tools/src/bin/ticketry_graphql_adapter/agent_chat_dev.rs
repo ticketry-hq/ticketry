@@ -124,7 +124,12 @@ mod tests {
                 "threads": { "run-1": "thread-1" },
             })
         );
-        for secret in ["bearerTokenFile", "pairingCommand", "session.token", "mint.sh"] {
+        for secret in [
+            "bearerTokenFile",
+            "pairingCommand",
+            "session.token",
+            "mint.sh",
+        ] {
             assert!(!body.contains(secret), "{secret} leaked");
         }
     }

@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { featureSuite } from "./featureSuite";
 import { createConversationModule, fixtureConversation, observeConversationLaunch, releaseConversation, removeConversationModule } from "../conversation-support";
+import { chatHostCases, hostedRow } from "../chat-host-support";
 
 const ORIGIN = "http://127.0.0.1:3773";
 const ENVIRONMENT = "env-e2e";
@@ -19,20 +20,6 @@ const ENDED_CHAT = "chat-e2e-ended";
 
 // One time per run of the suite: a real mark keeps its time across reads.
 const MARKED_AT = new Date().toISOString();
-
-function hostedRow(agentRunId: string, title: string, ended: boolean) {
-  return {
-    agent_run_id: agentRunId,
-    title,
-    user_title: null,
-    started_at: "2026-12-08T09:00:00Z",
-    host: "t3_thread",
-    t3_thread_id: `thread-${agentRunId}`,
-    ended_at: ended ? MARKED_AT : null,
-    end_kind: ended ? "terminated" : null,
-    outside_activity_at: ended ? MARKED_AT : null,
-  };
-}
 
 // No T3 sidecar runs in the e2e stack, so the suite adds two chat-hosted rows
 // (one live, one ended with outside activity) to the module's real ticket
@@ -69,10 +56,8 @@ async function serveHostedChats(page: Page, moduleId: string) {
     }
     const response = await route.fetch();
     const envelope = await response.json();
-    const ended = hostedRow(ENDED_CHAT, "Ended hosted chat", true);
-    if (!outsideActivity) ended.outside_activity_at = null;
-    const live = hostedRow(LIVE_CHAT, "Live hosted chat", liveEnded);
-    live.outside_activity_at = null;
+    const ended = hostedRow(ENDED_CHAT, "Ended hosted chat", { endedAt: MARKED_AT, outsideActivityAt: outsideActivity ? MARKED_AT : null });
+    const live = hostedRow(LIVE_CHAT, "Live hosted chat", { endedAt: liveEnded ? MARKED_AT : null });
     envelope.data.tickets = liveEnded
       ? [...envelope.data.tickets, live, ended]
       : [live, ...envelope.data.tickets, ended];
@@ -85,6 +70,13 @@ async function serveHostedChats(page: Page, moduleId: string) {
 featureSuite("agent-chat", { isolation: "case" }, () => {
   let context: Awaited<ReturnType<typeof createConversationModule>>;
   let runId: string;
+
+  async function openModuleTab(page: Page) {
+    await page.goto("/");
+    const module = page.getByRole("tab", { name: context.module.name, exact: true });
+    await module.click();
+    await expect(module).toHaveAttribute("aria-selected", "true");
+  }
 
   async function openConversation(page: Page, search: string) {
     await page.goto(`/${search}`);
@@ -361,6 +353,15 @@ featureSuite("agent-chat", { isolation: "case" }, () => {
     await serveChatEndpoint(page, { status: 404 });
     tabs = await openConversation(page, "?agent-chat=1");
     await expect(tabs.getByRole("tab")).toHaveCount(1);
+  });
+
+  test("opens a hosted chat that needs the desktop app and starts a refused Chat launch in a terminal", { tag: "@case-agent-chat-hosted-run" }, async ({ page }) => {
+    const launched = await chatHostCases.agentChatHostedRun(page, { moduleId: context.module.id, open: () => openModuleTab(page) });
+    await releaseConversation(launched);
+  });
+
+  test("keeps the browser chat host Off, never checking or unreachable", { tag: "@case-agent-chat-host-unreachable" }, async ({ page }) => {
+    await chatHostCases.agentChatHostUnreachable(page, { moduleId: context.module.id, open: () => openModuleTab(page) });
   });
 
   test("keeps the terminal when the chat endpoint fails", { tag: "@case-agent-chat-endpoint-error" }, async ({ page }) => {

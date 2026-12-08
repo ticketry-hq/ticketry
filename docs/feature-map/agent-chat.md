@@ -14,6 +14,7 @@ Editions: pocock, core
 - agent-chat-end: end a live hosted chat from its selected Conversations row, after a confirm, with a visible failure and Retry.
 - agent-chat-close: close the chat tab (tab close button, Command-W from the page or from inside the chat) without touching the run or its terminal.
 - agent-chat-keyboard: Command-Left/Right and Command-W reach the workspace from inside a desktop chat view through the native chord bridge.
+- agent-chat-hosted-run: a run on the chat host opens as its own hosted chat tab; a Chat launch needs the chat host Ready, and while it is not (always, in browser development) the launch is refused with **Start in a terminal instead**.
 
 ## How to get to it
 
@@ -28,6 +29,7 @@ The development thread map (a chat tab beside a terminal run) opens only in a no
   - **Development file:** a running T3 chat host and an endpoint file describing it (format in `studio/src-tauri/crates/execution/ticketry-chat-host/src/dev_endpoint.rs`), named by `TICKETRY_AGENT_CHAT_DEV=<path to the endpoint JSON file>`. Desktop uses it only when no supervised sidecar is configured.
 - Desktop: a build made with `TICKETRY_AGENT_CHAT=1` (the `agent-chat-dev` Cargo feature), launched with `TICKETRY_T3_EXECUTABLE` or `TICKETRY_AGENT_CHAT_DEV` set, on macOS 14 or later. The desktop reads the file once at launch (`studio/src-tauri/crates/app/ticketry-desktop/src/agent_chat/state.rs`); when the variable is unset, the file is invalid, or macOS is older than 14 (chat views need their own data store), the endpoint is null and no chat tab is offered.
 - Browser development: the GraphQL adapter reads `TICKETRY_AGENT_CHAT_DEV` once at startup and serves its public view (origin, environment id, run-to-thread map; never the token) at `/agent-chat-dev`, answering 404 when unset.
+- Browser development never runs a chat host for the page: its status is always Off (`browserAgentChat` publishes `CHAT_HOST_OFF`, `studio/src/runtime/browserAgentChat.ts`, whatever the adapter runs). A hosted chat's tab body says **Hosted chats open in the desktop app.**, the composer and Settings > Conversations say **Chat host is not running**, and a Chat launch is refused before anything is written, offering **Start in a terminal instead**.
 - A run with a thread in that map. Runs without one get no chat tab.
 - Desktop for the native view, state events and chat-view chords; browser development shows only the link.
 
@@ -63,6 +65,9 @@ Suite: studio/e2e/features/agent-chat.spec.ts
 | agent-chat-close | @case-agent-chat-close | n/a: closing has no confirmation | n/a: closing a tab cannot fail in the page | @case-agent-chat-unavailable | @case-agent-chat-close | @case-agent-chat-close |
 | agent-chat-host-status | @case-agent-chat-hosted | n/a: the status has no cancel step | desktop-only: failed, unreachable, version mismatch and the 5 s unknown wait need the desktop runtime (unit tests in chatHostStatus.test.ts) | @case-agent-chat-hosted | @case-agent-chat-hosted | n/a: the status is page-local and never persisted |
 | agent-chat-keyboard | @case-agent-chat-browser-link | n/a: tab navigation has no cancel step | desktop-only: chords from inside a chat view need the native key monitor | n/a: navigation needs at least the terminal tab | @case-agent-chat-close | n/a: navigation keeps no state |
+| agent-chat-hosted-run | desktop-only: a Chat launch that succeeds and its hosted run opening in the native view need the supervised chat host (desktop harness) | n/a: opening a hosted chat has no cancel step; cancelling the composer belongs to agent-launch | @case-agent-chat-hosted-run @case-agent-chat-host-unreachable | @case-agent-chat-hosted-run | @case-agent-chat-hosted-run | @case-agent-chat-hosted-run |
+
+The hosted-run cases share fixtures and bodies with the other chat-host suites (`studio/e2e/chat-host-support.ts`: `hostedRow`, `mockChatHost`, `mockInstantRunTickets`, `chatHostCases`). `@case-agent-chat-hosted-run` opens a hosted chat in the browser (its body is `agent-chat-state` `data-state="browser-hosted"`), restores it after a reload, and has a Chat launch refused and started in a terminal instead. `@case-agent-chat-host-unreachable` waits past the 5 s check and finds no Checking, unknown, Unreachable or Retry state: the browser can only report Off, so the desktop host states (unreachable with Retry, failed, version mismatch, Starting) stay with `chatHostStatus.test.ts`, `ChatTabBody.test.tsx` and the desktop harness.
 
 The adapter reads `TICKETRY_AGENT_CHAT_DEV` once at startup, before the suite's runs exist, so the suite answers `/agent-chat-dev` itself (`page.route`) with the launched run's id; launch, tabs and the terminal are the real stack. No T3 sidecar runs in the e2e stack, so the hosted case adds a live and an ended chat-hosted row to the module's real `InstantRunTickets` answer and answers `AcknowledgeChatOutsideActivity` itself. The e2e stack serves a development build, so only `?agent-chat=1` is needed.
 

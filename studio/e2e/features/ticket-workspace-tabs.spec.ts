@@ -16,6 +16,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { featureSuite } from "./featureSuite";
+import { chatHostCases } from "../chat-host-support";
 import { expect, test } from "@playwright/test";
 import {
   createModule,
@@ -681,5 +682,13 @@ featureSuite("ticket-workspace-tabs", () => {
     await page.getByTestId("dormant-tabs-trigger").click();
     await page.getByRole("menuitem", { name: "Reopen DESIGN", exact: true }).click();
     await expect(tabs.getByRole("tab", { name: "DESIGN", exact: true })).toHaveAttribute("aria-selected", "true");
+  });
+
+  test("opens a hosted chat tab with no terminal session and remembers it as a chat", { tag: "@case-workspace-chat-tab-no-session" }, async ({ page }) => {
+    await chatHostCases.workspaceChatTabNoSession(page, { moduleId: moduleRow.id, open: () => openModule(page, moduleRow.name) });
+  });
+
+  test("restores a saved v2 chat target and drops one whose run is no longer listed", { tag: "@case-workspace-chat-tab-restore" }, async ({ page }) => {
+    await chatHostCases.workspaceChatTabRestore(page, { moduleId: moduleRow.id, open: () => openModule(page, moduleRow.name) });
   });
 });

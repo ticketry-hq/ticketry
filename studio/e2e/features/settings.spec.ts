@@ -19,6 +19,7 @@ import {
 } from "../work-items-migration-support";
 import { failGraphqlOperation, holdGraphqlOperation } from "../graphql-failure-injection";
 import { openSettings, readPersistedModelSettings } from "../settings-support";
+import { chatHostCases } from "../chat-host-support";
 
 const CHANGED_PROVIDER = "claude";
 const CHANGED_MODEL = "opus";
@@ -773,5 +774,13 @@ featureSuite("settings", { isolation: "case" }, () => {
     await dialog.getByRole("tab", { name: "Conversations" }).click();
     await expect(dialog.getByRole("textbox", { name: "Conversation starter prompt" }))
       .toHaveValue(headerPrompt);
+  });
+
+  test("reads an older setting as Terminal and saves a Default host choice alone across reloads", { tag: "@case-settings-default-host-save" }, async ({ page, request }) => {
+    await chatHostCases.settingsDefaultHostSave(page, request, { moduleId: "", open: () => openModule(page, names.module) });
+  });
+
+  test("offers Retry for an unread Default host and keeps the old host when a save fails", { tag: "@case-settings-default-host-error" }, async ({ page, request }) => {
+    await chatHostCases.settingsDefaultHostError(page, request, { moduleId: "", open: () => openModule(page, names.module) });
   });
 });

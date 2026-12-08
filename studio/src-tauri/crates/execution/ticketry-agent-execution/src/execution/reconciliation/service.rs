@@ -125,12 +125,16 @@ impl ExecutionReconciliationService {
             Ok(decisions) => {
                 report.automation_decisions = decisions.len();
                 for decision in decisions {
-                    if let Err(error) = crate::execution::launch_delivery::execute(
+                    // A delivery future holds the whole terminal launch,
+                    // hundreds of KB of poll frames in debug builds. Boxing it
+                    // keeps this pass, and the startup that awaits it, within
+                    // a 2 MiB thread stack.
+                    if let Err(error) = Box::pin(crate::execution::launch_delivery::execute(
                         &self.database,
                         &self.terminal_launch,
                         &self.terminal_cleanup,
                         &decision,
-                    )
+                    ))
                     .await
                     {
                         report

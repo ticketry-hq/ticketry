@@ -104,7 +104,9 @@ impl ExecutionReconciliationRuntime {
             }
             Ok::<(), String>(())
         };
-        timeout(config.operation_timeout, startup)
+        // Boxed so the startup pass does not inflate the future of every
+        // caller that composes this runtime on a 2 MiB thread stack.
+        timeout(config.operation_timeout, Box::pin(startup))
             .await
             .map_err(|_| {
                 ExecutionReconciliationError(

@@ -204,6 +204,63 @@ name were exercised.
   now returns `Result<RunThread, ThreadLookupError>`, so a database error is
   never read as "no thread".
 
+## Step D review
+
+A fresh read-only agent (rule 29, section 3 verbatim) reviewed
+`5dd5a5c4..HEAD` for defects only. Its five set checks:
+
+- **Ports 3773–3783 in a test, or a second place the range appears:** none.
+  The only code place is `t3_code_search_ports.rs`, enforced by
+  `tests/port_range_scan.rs`.
+- **Root sign-in or pairing code reaching a log, error, URL, page or
+  snapshot:** none.
+- **Reconcile or cleanup outside its own prefix:** none.
+- **Built-in supervisor started in an attached launch:** none.
+- **A credentialed request without the environment check:** see 2 below.
+
+Its seven findings and what was done:
+
+1. **Fixed.** A refused connection marked whatever sign-in was current, not
+   the one refused. After a new link, a late refusal of the old sign-in
+   could hold `signInExpired` until another link. A refusal on the saved
+   port by another server also followed the sign-in to the server S9 found
+   elsewhere. `report_auth_expired` now takes the refused bearer
+   (`HostAccess::open_connection` passes its own), and adopting a moved
+   server drops the mark. Red first:
+   - `a_refusal_of_an_earlier_sign_in_leaves_the_current_one_ready` (red:
+     the old signature);
+   - `an_expiry_reported_on_the_old_port_does_not_follow_the_server_to_its_new_one`
+     (also checked red in behaviour with the reset removed).
+2. **Not changed; recorded as a risk.** Launch, watch, cleanup, settings and
+   chat-view pairing connections use the endpoint the last poll published.
+   They do not re-read the descriptor in the same call (only Disconnect
+   does). If T3 Code restarts and another server takes its port, a
+   connection in the window can send the sign-in there. The window is up to
+   one 2 s poll plus its 5 s reads. This is the poll design of D-86. Closing
+   it means a descriptor read per connection, a design change left for the
+   follow-up with Q14 (Q8 accepted risk).
+3. **Partly fixed.** `set_mode` and Disconnect now raise the switch flag
+   before counting blocking work, and put it back when refused or done. So
+   no Chat launch is admitted between the count and the change; an
+   overhaul-943 test still checks a refused change leaves the flag as it was.
+   Connect's guard keeps a narrow window: a launch admitted during the
+   exchange still goes to the old server. Not changed.
+4. **No change.** With an environment setting deciding the launch mode, a
+   `set_mode` to the other mode would raise the flag while the page says
+   nothing is pending. The page locks the choice in that case
+   (`chatServerView.test.ts`, "locks the choice…"), so it cannot be reached
+   from Ticketry.
+5. **Fixed.** The S9 search's check-then-write could overwrite a Disconnect
+   or a new link landing between the two. `write_record_if_unchanged` now
+   compares and writes under a process lock that `write_record` and
+   `delete_record` share. Red first:
+   `a_conditional_write_never_replaces_a_changed_or_removed_record`.
+6. **Not changed.** If the token answer has no `expires_in`, the sign-in reads
+   as expired at once. The spike's G4 answers carried it.
+7. **Fixed.** One S9 test searched the span between two ephemeral
+   `FakeServer` ports, which could read unrelated local listeners. Its range
+   is now the moved server's port alone (the saved port is never searched).
+
 ## Commands (section 9)
 
 (filled in at step D)
@@ -220,6 +277,18 @@ name were exercised.
 - About 05:17 (S9), a second read-only `git stash list` slipped into a
   command that checked rustfmt (its output was discarded). Rule 24 again; it
   changed nothing.
+- Cut: the optional live test (first on the cut list after S9). Through the
+  public API a ticket launch sends `thread.create` and then `message.dispatch`
+  in one call, and nothing public stops it between the two. Rule 15 forbids
+  any `message.dispatch` to a stand-in, so the test would need a new
+  test-only seam in production launch code. That was not worth it with the
+  gates already passed and overhaul-939/942 covering the same steps against
+  `FakeServer`. No stand-in was started for it. Sign-in, the run-server entry
+  and `thread.create` against a real T3 are left to the morning check
+  (section 11, steps 2–3).
+- Cut: extra browser e2e. The browser build has no chat host and no
+  chat-server commands, so every new cell of `agent-chat.md` is
+  `desktop-only:` with its unit tests named. No `@case-` was added.
 - S1 full vitest: the 6 baseline failures plus `overhaulTaskStageSkillWarningAcceptance`
   `[overhaul-820]`, which passed 3 of 3 runs alone (a timing flake under the
   single-worker load; S1 touches only `features/agent-chat`).
@@ -237,7 +306,46 @@ seen in a running app; each is proven only by vitest or Rust tests:
 - Check again while T3 Code stays down (no visible acknowledgement expected).
 - After Connect from `signInExpired`, the old error line may stay for one
   health interval until the host-status event triggers the re-read.
+- The pending-switch refusal ("Restart Ticketry to finish switching chat
+  servers.") in the toast and in the composer.
+- Settings > Phone in an attached launch (the attached lede and sentence).
 
 ## Morning checklist
 
-(filled in at step D)
+Section 11, adjusted to what was built. Nothing tonight touched the real
+T3 Code or started the app, so all of this is unproven until then.
+
+1. Start the development app with Chat on. In **Settings > Conversations >
+   Chat server**, choose **My T3 Code**. Look the block over (layout, focus,
+   narrow width, VoiceOver). Nothing was seen on screen overnight.
+2. In T3 Code, make a link under **Settings > Sharing & access > Authorized
+   clients** and paste it into **Pairing link**. Expect "Connected to T3 Code
+   *version*. Restart Ticketry to start using it." Note the version and the
+   date the sign-in ends (30 days on).
+3. Before restarting, start a Chat (composer and a ticket's **Run in chat**).
+   Expect "Restart Ticketry to finish switching chat servers." with only
+   **Run in terminal**. There is no **Restart Ticketry** button (S7: the app
+   has no page-callable relaunch).
+4. Restart Ticketry. Run a ticket with **Run in chat**, once with Claude and
+   once with Codex, and have the agent call one Ticketry tool. Expect the chat
+   to open in Ticketry and the same thread to appear in T3 Code and on the
+   phone.
+5. Quit T3 Code. Expect "T3 Code is not running. Open T3 Code; Ticketry
+   reconnects by itself." on the chat tab, composer note, run-host menu and
+   refusal toast. Press **Check again** while it stays closed: no visible
+   acknowledgement is expected (not seen tonight). Open T3 Code again. Expect
+   Chat to come back without a new link.
+6. If T3 Code can be made to start on another port in 3773–3783 (S9), expect
+   Ticketry to find it within a few seconds, with no new link, and an open
+   chat tab to show the thread again. This search on T3 Code's real ports was
+   never run tonight; only the 47340–47349 test range was.
+7. In T3 Code's settings, look at the MCP servers list. Expect only disabled
+   `tk….r…` entries for live runs, and none after the runs end.
+8. **Settings > Phone**: expect "Your phone pairs with T3 Code itself. In T3
+   Code, open Settings > Sharing & access." and no pairing or device
+   controls.
+9. Switch back to **Built into Ticketry** with no chat live (with one live,
+   expect the refusal beside the choice), restart, and run a chat. Expect it
+   to work as before.
+10. Repeat steps 1, 2 and 4 on a profile where the built-in chat host was
+    never downloaded. Expect Chat to be offered and no **Download** button.

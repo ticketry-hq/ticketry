@@ -11,6 +11,7 @@ use crate::chat_endpoint::{ChatEndpoint, SupervisedEndpoint};
 use crate::host_status::ChatHostStatus;
 use crate::rpc_connection::{RpcConnection, RpcError};
 use crate::run_server_names::RunServerNames;
+use crate::secret::BearerToken;
 use crate::supervisor::ChatHostSupervisor;
 
 #[derive(Clone)]
@@ -48,9 +49,9 @@ impl HostAccess {
     /// current sign-in. The attached host then shows `signInExpired` until a
     /// new link replaces it; the supervisor re-issues its own sessions, so
     /// this changes nothing for the built-in server.
-    pub(crate) fn report_auth_expired(&self) {
+    pub(crate) fn report_auth_expired(&self, refused: &BearerToken) {
         if let Self::Attached(host) = self {
-            host.report_auth_expired();
+            host.report_auth_expired(refused);
         }
     }
 
@@ -60,9 +61,10 @@ impl HostAccess {
         &self,
         endpoint: &SupervisedEndpoint,
     ) -> Result<RpcConnection, RpcError> {
-        let opened = RpcConnection::open(endpoint.origin(), &endpoint.bearer_token()).await;
+        let bearer = endpoint.bearer_token();
+        let opened = RpcConnection::open(endpoint.origin(), &bearer).await;
         if matches!(opened, Err(RpcError::AuthExpired)) {
-            self.report_auth_expired();
+            self.report_auth_expired(&bearer);
         }
         opened
     }

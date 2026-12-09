@@ -182,15 +182,28 @@ impl ServerScene {
     /// refused while its work blocks; returning to it never is.
     pub(crate) async fn set_mode(&self, mode: ServerMode) -> ServerAnswer {
         let leaving = launch_mode_of(mode) != self.launch.mode;
+        // Raised before the work is counted, so no launch starts between
+        // the count and the save; put back if the change is refused.
+        let before = self.switch.is_set();
+        if leaving {
+            self.switch.set(true);
+        }
         if leaving && read_server_mode(&self.data_dir) != mode {
             let environment = self.launch_environment();
             match self.blocking_for(environment.as_deref()).await {
                 Some(blocking) if !blocking.blocks() => {}
-                Some(blocking) => return work_blocks(blocking),
-                None => return refusal("storage", "Ticketry could not read its chat runs."),
+                Some(blocking) => {
+                    self.switch.set(before);
+                    return work_blocks(blocking);
+                }
+                None => {
+                    self.switch.set(before);
+                    return refusal("storage", "Ticketry could not read its chat runs.");
+                }
             }
         }
         if write_server_mode(&self.data_dir, mode).is_err() {
+            self.switch.set(before);
             return refusal("storage", "Ticketry could not save the chat server choice.");
         }
         self.switch.set(leaving);
@@ -244,6 +257,16 @@ impl ServerScene {
 
     /// Disconnects the saved server, refused while its work blocks.
     pub(crate) async fn disconnect(&self) -> ServerAnswer {
+        // As in `set_mode`: no launch starts between the count and the
+        // removal; the flag is put back afterwards either way.
+        let before = self.switch.is_set();
+        self.switch.set(true);
+        let answer = self.disconnect_counted().await;
+        self.switch.set(before);
+        answer
+    }
+
+    async fn disconnect_counted(&self) -> ServerAnswer {
         let saved = saved_connection(&self.data_dir).map(|c| c.environment_id);
         if saved.is_some() {
             match self.blocking_for(saved.as_deref()).await {

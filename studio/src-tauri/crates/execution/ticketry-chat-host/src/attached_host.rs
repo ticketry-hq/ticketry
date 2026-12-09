@@ -21,7 +21,9 @@ use tokio::task::JoinHandle;
 
 use crate::attached_auth_http::{read_descriptor, read_session, DescriptorRead, SessionRead};
 use crate::attached_search::find_moved_server;
-use crate::attached_server_record::{read_record, write_record, AttachedConnection, AttachedServerRecord};
+use crate::attached_server_record::{
+    read_record, write_record_if_unchanged, AttachedConnection, AttachedServerRecord,
+};
 use crate::chat_endpoint::{ChatEndpoint, SupervisedEndpoint};
 use crate::host_health::HostSignals;
 use crate::host_status::{ChatHostStatus, ChatHostStatusReason};
@@ -164,12 +166,12 @@ impl AttachedHost {
         let _ = self.control.send(AttachedControl::CheckNow);
     }
 
-    /// A launch, watch, cleanup or settings connection was refused with the
-    /// current sign-in: `Failed(SignInExpired)` until a new link replaces it.
-    pub(crate) fn report_auth_expired(&self) {
-        if let Some(endpoint) = self.signals.endpoint() {
-            *self.expired.lock().unwrap() = Some(endpoint.bearer_token());
-        }
+    /// A launch, watch, cleanup or settings connection was refused with
+    /// `refused`: while that is the saved sign-in, `Failed(SignInExpired)`
+    /// until a new link replaces it. A refusal of an earlier sign-in, one a
+    /// new link already replaced, changes nothing.
+    pub(crate) fn report_auth_expired(&self, refused: &BearerToken) {
+        *self.expired.lock().unwrap() = Some(refused.clone());
         self.check_now();
     }
 
@@ -243,7 +245,7 @@ async fn poll_once(
     let descriptor = match read_descriptor(&origin).await {
         DescriptorRead::Answered(descriptor) => descriptor,
         DescriptorRead::NotAnswering | DescriptorRead::NotT3 => {
-            if adopt_moved_server(config, &record, last_auth).await {
+            if adopt_moved_server(config, &record, last_auth, expired).await {
                 return signals.not_ready(ChatHostStatus::Starting);
             }
             return signals.not_ready(ChatHostStatus::Unreachable);
@@ -253,7 +255,7 @@ async fn poll_once(
         // Plan D20: nothing bearing a credential goes to this origin.
         *last_auth = None;
         signals.not_ready(ChatHostStatus::Unreachable);
-        if adopt_moved_server(config, &record, last_auth).await {
+        if adopt_moved_server(config, &record, last_auth, expired).await {
             return signals.not_ready(ChatHostStatus::Starting);
         }
         return signals.not_ready(ChatHostStatus::Failed(ChatHostStatusReason::ServerChanged));
@@ -304,11 +306,14 @@ async fn poll_once(
 /// Plan S9: looks for the record's server on the search range and, when it
 /// is found, saves its origin with the same sign-in (no new link). The next
 /// poll signs in there afresh and publishes it, so the desktop rebuilds its
-/// chat views on the new origin.
+/// chat views on the new origin. An expiry reported meanwhile came from
+/// whatever answered on the old port, so it is dropped: the found server's
+/// own sign-in check decides.
 async fn adopt_moved_server(
     config: &AttachedHostConfig,
     record: &AttachedServerRecord,
     last_auth: &mut Option<AuthCheck>,
+    expired: &Mutex<Option<BearerToken>>,
 ) -> bool {
     let Some(origin) = find_moved_server(
         &record.connection.origin,
@@ -319,19 +324,15 @@ async fn adopt_moved_server(
     else {
         return false;
     };
-    // A Disconnect or a new link while the search ran wins: never write
-    // back a record that is no longer the saved one.
-    let unchanged = matches!(read_record(&config.data_dir), Ok(Some(current))
-        if current.connection == record.connection && same(&current.bearer, &record.bearer));
-    if !unchanged {
-        return false;
-    }
+    // A Disconnect or a new link while the search ran wins: the write
+    // happens only over the record this poll read, under the record lock.
     let mut moved = record.clone();
     moved.connection.origin = origin;
-    if write_record(&config.data_dir, &moved).is_err() {
+    if !matches!(write_record_if_unchanged(&config.data_dir, record, &moved), Ok(true)) {
         return false;
     }
     *last_auth = None;
+    *expired.lock().unwrap() = None;
     true
 }
 

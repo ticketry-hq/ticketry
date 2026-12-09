@@ -150,7 +150,7 @@ async fn attached_host_holds_a_reported_expiry_until_a_new_sign_in() {
     save(data.path(), &server.origin(), "env-fake", ROOT_BEARER);
     let host = AttachedHost::start(quick(data.path()));
     settles_on(&host, ChatHostStatus::Ready).await;
-    host.report_auth_expired();
+    host.report_auth_expired(&BearerToken::new(ROOT_BEARER.to_owned()));
     settles_on(
         &host,
         ChatHostStatus::Failed(ChatHostStatusReason::SignInExpired),
@@ -165,6 +165,24 @@ async fn attached_host_holds_a_reported_expiry_until_a_new_sign_in() {
         ChatHostStatus::Failed(ChatHostStatusReason::SignInExpired)
     );
     assert!(host.endpoint().is_none());
+    host.shutdown().await;
+}
+
+/// Review finding: a connection opened with an earlier sign-in and refused
+/// after a new link replaced it marks only that earlier sign-in, never the
+/// current one.
+#[tokio::test]
+async fn a_refusal_of_an_earlier_sign_in_leaves_the_current_one_ready() {
+    let data = tempfile::tempdir().unwrap();
+    let server = FakeServer::start().await;
+    save(data.path(), &server.origin(), "env-fake", ROOT_BEARER);
+    let host = AttachedHost::start(quick(data.path()));
+    settles_on(&host, ChatHostStatus::Ready).await;
+    host.report_auth_expired(&BearerToken::new("tok-earlier-sign-in".to_owned()));
+    host.check_now();
+    tokio::time::sleep(Duration::from_millis(150)).await;
+    assert_eq!(host.status(), ChatHostStatus::Ready);
+    assert!(host.endpoint().is_some());
     host.shutdown().await;
 }
 

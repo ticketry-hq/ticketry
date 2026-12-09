@@ -94,8 +94,39 @@ pub(crate) fn read_record(data_dir: &Path) -> Result<Option<AttachedServerRecord
     }))
 }
 
+/// Serializes this process's writes and removals of the record, so a
+/// conditional write cannot interleave with a Disconnect or a new link.
+static RECORD_WRITES: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn record_writes() -> std::sync::MutexGuard<'static, ()> {
+    RECORD_WRITES.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 /// Saves `record`, replacing any earlier one.
 pub(crate) fn write_record(data_dir: &Path, record: &AttachedServerRecord) -> io::Result<()> {
+    let _writes = record_writes();
+    store_record(data_dir, record)
+}
+
+/// Saves `new` only while the saved record is still `read` (same
+/// connection and sign-in); false, writing nothing, when it was replaced or
+/// removed meanwhile.
+pub(crate) fn write_record_if_unchanged(
+    data_dir: &Path,
+    read: &AttachedServerRecord,
+    new: &AttachedServerRecord,
+) -> io::Result<bool> {
+    let _writes = record_writes();
+    let unchanged = matches!(read_record(data_dir), Ok(Some(current))
+        if current.connection == read.connection
+            && current.bearer.expose_for_header() == read.bearer.expose_for_header());
+    if unchanged {
+        store_record(data_dir, new)?;
+    }
+    Ok(unchanged)
+}
+
+fn store_record(data_dir: &Path, record: &AttachedServerRecord) -> io::Result<()> {
     let connection = &record.connection;
     let stored = StoredRecord {
         origin: connection.origin.clone(),
@@ -119,6 +150,7 @@ pub fn saved_connection(data_dir: &Path) -> Option<AttachedConnection> {
 
 /// Forgets the attached server.
 pub(crate) fn delete_record(data_dir: &Path) -> io::Result<()> {
+    let _writes = record_writes();
     remove_if_present(&record_path(data_dir))
 }
 
@@ -129,6 +161,31 @@ mod tests {
     use super::*;
 
     const SENTINEL: &str = "SENTINEL-root-bearer-7f3a";
+
+    /// Review finding: the S9 search writes its new origin only over the
+    /// record it read, so a Disconnect or a new link in between wins.
+    #[test]
+    fn a_conditional_write_never_replaces_a_changed_or_removed_record() {
+        let dir = tempfile::tempdir().unwrap();
+        let read = record();
+        let mut moved = read.clone();
+        moved.connection.origin = "http://127.0.0.1:47341".to_owned();
+        write_record(dir.path(), &read).unwrap();
+        assert!(write_record_if_unchanged(dir.path(), &read, &moved).unwrap());
+        assert_eq!(read_record(dir.path()).unwrap().unwrap().connection.origin, moved.connection.origin);
+
+        // Removed meanwhile (Disconnect): nothing comes back.
+        delete_record(dir.path()).unwrap();
+        assert!(!write_record_if_unchanged(dir.path(), &moved, &read).unwrap());
+        assert!(read_record(dir.path()).unwrap().is_none());
+
+        // Replaced meanwhile (a new link): the new one stays.
+        let mut relinked = read.clone();
+        relinked.bearer = BearerToken::new("SENTINEL-new-link".to_owned());
+        write_record(dir.path(), &relinked).unwrap();
+        assert!(!write_record_if_unchanged(dir.path(), &read, &moved).unwrap());
+        assert_eq!(read_record(dir.path()).unwrap().unwrap().bearer.expose_for_header(), "SENTINEL-new-link");
+    }
 
     fn record() -> AttachedServerRecord {
         let at = DateTime::parse_from_rfc3339("2026-12-09T02:00:00Z")

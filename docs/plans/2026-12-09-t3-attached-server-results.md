@@ -263,8 +263,9 @@ Its seven findings and what was done:
 
 ## Commands (section 9)
 
-Run at step D from `9e46d263`, in order (logs stayed in the scratch root;
-times IST). The step 0 baseline is
+Run at step D from `9e46d263`, in order (times IST). The raw logs were in
+the scratch root and were deleted with it at step D 5. The failure lists are
+kept in `.scratch/t3-chat-host/phase-6/evidence/`. The step 0 baseline is
 `.scratch/t3-chat-host/phase-6/evidence/baseline-failures.txt`.
 
 1. `bun run typecheck`: **pass** (05:28).
@@ -282,18 +283,30 @@ times IST). The step 0 baseline is
 4. `bun run --cwd studio test:overhaul`: **failed twice under load, not in
    chat code.** The baseline was 1202 + 51 passed.
    - At 05:57, with load averages 38–48 from other work on this Mac, it gave
-     60 + 4 failures in 39 files.
+     60 + 4 failures in 39 files. They are listed in
+     `evidence/stepd-overhaul-run1-failures.txt`.
    - At 06:29 it gave 14 failures in 7 files (load rose to 45 again during
-     the run). These were onboarding completion, Changes workspace, terminal
-     panel furniture and native dormancy acceptance.
+     the run). They are listed in `evidence/stepd-overhaul-run2-failures.txt`:
+     - `overhaulOnboardingCompletionAcceptance` (8: overhaul-370, 371 ×2,
+       386, 387 ×2, 388 ×2);
+     - `overhaulChangesWorkspaceNavigationAcceptance` (overhaul-332);
+     - `overhaulModuleVersionControlAcceptance` (overhaul-188/272/273/336);
+     - `overhaulSprintModuleNativeDormancyAcceptance` (overhaul-494);
+     - `overhaulTaskWorkspaceSurfaceFocusAcceptance` (overhaul-722);
+     - `overhaulTaskWorktreeChangesAcceptance` (overhaul-184);
+     - `overhaulTerminalPanelFurnitureAcceptance` (overhaul-121).
 
-   The errors were 5 s timeouts and missing elements, each alongside jsdom's
-   "HTMLCanvasElement.prototype.getContext not implemented" message. No
-   failing file is a chat, server-mode or phone suite.
+   The quoted errors were "Test timed out in 5000ms", missing elements
+   (`Unable to find role="dialog" and name "Studio settings"`) and length
+   assertions on native-view calls. jsdom's
+   "HTMLCanvasElement.prototype.getContext not implemented" message also
+   appears in the passing baseline log (18 times), so it is noise. No failing
+   file is a chat, server-mode or phone suite.
 
    Then, at the same commit:
    - the 36 failing files of the main batch, re-run with two workers: **36
-     files, 145 tests passed**;
+     files, 145 tests passed**. This covers every file that failed in either
+     run;
    - the Pocock config re-run: **17 files, 51 tests passed**.
 
    Recorded as load timing (rule 28: no third whole run). The morning check

@@ -1,0 +1,65 @@
+# test:overhaul at step D, run 1 (05:57, load 38-48): 64 failures
+src/test/overhaulChangesWorkspaceNavigationAcceptance.test.tsx > overhaul acceptance - independent Changes workspace navigation > [overhaul-332] owns keyboard review and restores the exact planning origin
+src/test/overhaulCoreEditionAcceptance.test.tsx > [overhaul-534] core edition restores retained planning while Plan exclusively owns navigation
+src/test/overhaulCoreOnboardingAcceptance.test.tsx > core first-run onboarding without a Story type > [CODING-2861] offers Finish tour right after the first module and never renders Story steps
+src/test/overhaulCoreOnboardingAcceptance.test.tsx > core first-run onboarding without a Story type > [CODING-2861] persists acknowledgement on Finish tour and does not show the tour after remount
+src/test/overhaulDocumentPersistenceAcceptance.test.tsx > overhaul acceptance — documents and persisted layout > [overhaul-12] restores layout preferences and the remembered task after reload
+src/test/overhaulModalOcclusionConvergenceAcceptance.test.tsx > overhaul acceptance — modal occlusion convergence > [overhaul-118] keeps every presented native viewer on screen under an open modal, hands input to the WebView, and hides only a viewer its own surface deactivates
+src/test/overhaulModuleCreationFilterResolutionAcceptance.test.tsx > [overhaul-812] explicit sprint intent changes cancel late setup and retry reuses the created module
+src/test/overhaulModuleManagerEligibilityAcceptance.test.tsx > [overhaul-618] disables definitive navigation during incomplete eligibility and retries the generated membership read before restoring and opening
+src/test/overhaulModuleManagerOpenSurfacesAcceptance.test.tsx > [CODING-2884] row Open leaves Plan and selects the chosen module without Plan restoring its origin
+src/test/overhaulModuleManagerReorderAcceptance.test.tsx > [overhaul-650] reorders Open rows through canonical project presentation order and shares pending state with tabs
+src/test/overhaulModuleManagerStoriesAcceptance.test.tsx > [overhaul-642] adopts new expanded Story membership from the real status subscription with complete pagination
+src/test/overhaulModuleManagerWritesAcceptance.test.tsx > [overhaul-619] rolls back a failed presentation write, retries explicitly and ignores late completion after a project switch
+src/test/overhaulModuleTabReorderAcceptance.test.tsx > module tab strip reorder acceptance > [overhaul-52] keeps tab navigation and the trailing module picker intact across a reorder
+src/test/overhaulModuleTreeSubscriptionAcceptance.test.tsx > [overhaul-290] derives one shared module tree and delivers one-task edits through normalized fragments
+src/test/overhaulModuleVersionControlAcceptance.test.tsx > overhaul acceptance - module Changes and current worktrees > [overhaul-188] [overhaul-272] [overhaul-273] [overhaul-336] uses one full-window, resizable Changes workspace for module and task checkouts
+src/test/overhaulOnboardingCompletionAcceptance.test.tsx > completed onboarding workspace acceptance > [overhaul-370] keeps the created module and selected Story through selected Codex onboarding completion and reload
+src/test/overhaulOnboardingCompletionAcceptance.test.tsx > completed onboarding workspace acceptance > [overhaul-370] keeps the created module and selected Story through zero providers onboarding completion and reload
+src/test/overhaulOnboardingCompletionAcceptance.test.tsx > completed onboarding workspace acceptance > [overhaul-371] keeps the selected Story usable while selected Codex acknowledgement fails once and then succeeds
+src/test/overhaulOnboardingCompletionAcceptance.test.tsx > completed onboarding workspace acceptance > [overhaul-371] keeps the selected Story usable while zero providers acknowledgement fails once and then succeeds
+src/test/overhaulOnboardingCompletionAcceptance.test.tsx > completed onboarding workspace acceptance > [overhaul-372] teaches Ticketry and Story capture without creating the example for selected Codex
+src/test/overhaulOnboardingCompletionAcceptance.test.tsx > completed onboarding workspace acceptance > [overhaul-372] teaches Ticketry and Story capture without creating the example for zero providers
+src/test/overhaulOnboardingCompletionAcceptance.test.tsx > completed onboarding workspace acceptance > [overhaul-386] connects a captured Story to its Details planning step without launching
+src/test/overhaulOnboardingCompletionAcceptance.test.tsx > completed onboarding workspace acceptance > [overhaul-387] offers selected Codex without a stage binding a useful handoff and optional shared guide without acknowledging or launching
+src/test/overhaulOnboardingCompletionAcceptance.test.tsx > completed onboarding workspace acceptance > [overhaul-387] offers zero providers a useful handoff and optional shared guide without acknowledging or launching
+src/test/overhaulOnboardingCompletionAcceptance.test.tsx > completed onboarding workspace acceptance > [overhaul-388] reopens the same Story guide from Details after selected Codex completion and completed-state bootstrap
+src/test/overhaulOnboardingCompletionAcceptance.test.tsx > completed onboarding workspace acceptance > [overhaul-388] reopens the same Story guide from Details after zero providers completion and completed-state bootstrap
+src/test/overhaulOnboardingCompletionAcceptance.test.tsx > completed onboarding workspace acceptance > [overhaul-389] lets Finish tour succeed after optional workflow help fails to load
+src/test/overhaulOnboardingCompletionAcceptance.test.tsx > completed onboarding workspace acceptance > [overhaul-390] explains a configured current-stage Run item without promising launch readiness
+src/test/overhaulPlanEpicPickerKeyboardAcceptance.test.tsx > [overhaul-581] Escape closes the epic picker before leaving the mounted Plan workspace
+src/test/overhaulPlanMoveLifecycleAcceptance.test.tsx > [overhaul-757] failed items keep independent Retry controls and an older success cannot replace the newest Undo
+src/test/overhaulPlanProposalReviewAcceptance.test.tsx > Recovered proposal review > [overhaul-550] retries the captured edited proposal title and retries a failed Undo without creating another story
+src/test/overhaulPlanPublicUuidAcceptance.test.tsx > [overhaul-526] preserves public UUIDs and open epic visits through collection refresh and proposal accept, Undo, reaccept
+src/test/overhaulPlanRestoredProposalBulkAcceptance.test.tsx > [overhaul-813] Add all retains an Undone edited proposal when a graph refetch starts mid-batch
+src/test/overhaulPlanSprintViewAcceptance.test.tsx > Plan sprint header > [overhaul-457] waits for waiting suggestions before offering an epic to finish
+src/test/overhaulPlanSprintViewAcceptance.test.tsx > Plan sprint header > [overhaul-463] observes completion in Plan, retries failed result reads and reviews a moduleless suggestion
+src/test/overhaulPocockEditionAcceptance.test.tsx > [overhaul-531] stale Plan state in Pocock cannot own the manager, footer, workspace or visible keyboard traversal
+src/test/overhaulPocockModulesAcceptance.test.tsx > [overhaul-573] Pocock keeps saved module order, hidden tabs, drag and number navigation under retained sprint intent
+src/test/overhaulPocockModulesAcceptance.test.tsx > [overhaul-575] Pocock recovers hidden tabs through explicit manager Restore and Open, then ordinary picker actions
+src/test/overhaulPocockRunRevealAcceptance.test.tsx > [overhaul-847] Pocock completes a run reveal when hidden sprint intent changes during the run module's cold read
+src/test/overhaulRunNowAcceptance.test.tsx > overhaul acceptance — Run Now > [overhaul-134] runs eligible Ideas from Details or r with one guarded request and follows workflow refreshes
+src/test/overhaulSprintCaptureRecoveryAcceptance.test.tsx > [overhaul-510] captures an unassigned Story outside results and offers All without changing Story search or selection
+src/test/overhaulSprintModuleCloseAcceptance.test.tsx > [overhaul-600] closes selected sprint tabs without changing module records or order and retains visibility on reload
+src/test/overhaulSprintModuleCloseAcceptance.test.tsx > [overhaul-601] rolls a failed sprint close back to the selected tab while preserving its filter
+src/test/overhaulSprintModuleCreationAcceptance.test.tsx > [overhaul-514] broadens to All only after canonical module creation and folder setup before selecting the new module
+src/test/overhaulSprintModuleCreationAcceptance.test.tsx > [overhaul-515] cancellation during folder saving preserves sprint intent and prevents late module selection
+src/test/overhaulSprintModuleCreationAcceptance.test.tsx > [overhaul-516] folder failure preserves filter intent and retries the canonical module without creating a duplicate
+src/test/overhaulSprintModuleCreationAcceptance.test.tsx > [overhaul-519] a late canonical creation cannot reuse the old project's module id when submitting in the new project
+src/test/overhaulSprintModuleGuardAcceptance.test.tsx > [overhaul-496] prompts once for an unlinked fallback, leaves sprint tabs reachable on cancellation, and rejects stale folder resumption
+src/test/overhaulSprintModuleGuardAcceptance.test.tsx > [overhaul-497] defers sprint fallback during Plan and Changes, then restores the first matching module's remembered Story on return
+src/test/overhaulSprintModuleNativeDormancyAcceptance.test.tsx > [overhaul-494] preserves native Story and shell viewers plus the document frame across zero-module recovery
+src/test/overhaulSprintRunRevealAcceptance.test.tsx > [overhaul-513] explicitly reveals an excluded run through real shell selection while preserving agent typing focus and session
+src/test/overhaulSprintRunRevealAcceptance.test.tsx > [overhaul-517] an old automatic fallback folder completion cannot undo explicit run reveal
+src/test/overhaulStackedPullRequestAcceptance.test.tsx > overhaul acceptance - stacked task pull requests > '[overhaul-192] preserves clean state …'
+src/test/overhaulStackedPullRequestAcceptance.test.tsx > overhaul acceptance - stacked task pull requests > '[overhaul-405] retries PR creation af…'
+src/test/overhaulStorySprintMembershipAcceptance.test.tsx > [overhaul-520] canonical and optimistic existing-root membership repaint branches, project counts and unopened tabs without crossing projects
+src/test/overhaulStorySprintProjectIntentAcceptance.test.tsx > [overhaul-521] authoritative no-active lookup uses All while project visits retain independent sprint intent
+src/test/overhaulStorySprintStructuralAcceptance.test.tsx > [overhaul-504] converges external archive, unarchive, delete and root/child transitions across unopened modules
+src/test/overhaulTaskWorkspaceSurfaceFocusAcceptance.test.tsx > overhaul acceptance — rendered workspace surface focus authority > [overhaul-722] carries first engagement into the Markdown editor after its document bytes hydrate
+src/test/overhaulTaskWorktreeChangesAcceptance.test.tsx > overhaul acceptance - task worktree Changes > [overhaul-184] keeps cumulative committed work in a labeled, accessible Changes tab
+src/test/overhaulTaskWorktreeChangesAcceptance.test.tsx > overhaul acceptance - task worktree Changes > [overhaul-197] presents every mapped pull-request state with only its safe actions
+src/test/overhaulTaskWorktreeChangesAcceptance.test.tsx > overhaul acceptance - task worktree Changes > [overhaul-271] scrolls a long task Changes page through one workspace owner
+src/test/overhaulTerminalPanelFurnitureAcceptance.test.tsx > terminal panel furniture acceptance > [overhaul-121] maximizes to the current bound, restores the exact ordinary height, and keeps that size mode across hiding and restarts
+src/test/overhaulWorktreeMergeRecoveryAcceptance.test.tsx > overhaul acceptance - divergent local merge recovery > [overhaul-317] keeps a destination conflict recoverable after source work continues and the view reopens
+src/test/overhaulWorktreeMergeRecoveryAcceptance.test.tsx > overhaul acceptance - divergent local merge recovery > [overhaul-321] retires finished and aborted recovery so the worktree can merge again

@@ -1,0 +1,15 @@
+# test:overhaul at step D, run 2 (06:29, load rose to 45): 14 failures
+src/test/overhaulChangesWorkspaceNavigationAcceptance.test.tsx > overhaul acceptance - independent Changes workspace navigation > [overhaul-332] owns keyboard review and restores the exact planning origin
+src/test/overhaulModuleVersionControlAcceptance.test.tsx > overhaul acceptance - module Changes and current worktrees > [overhaul-188] [overhaul-272] [overhaul-273] [overhaul-336] uses one full-window, resizable Changes workspace for module and task checkouts
+src/test/overhaulOnboardingCompletionAcceptance.test.tsx > completed onboarding workspace acceptance > [overhaul-370] keeps the created module and selected Story through zero providers onboarding completion and reload
+src/test/overhaulOnboardingCompletionAcceptance.test.tsx > completed onboarding workspace acceptance > [overhaul-371] keeps the selected Story usable while selected Codex acknowledgement fails once and then succeeds
+src/test/overhaulOnboardingCompletionAcceptance.test.tsx > completed onboarding workspace acceptance > [overhaul-371] keeps the selected Story usable while zero providers acknowledgement fails once and then succeeds
+src/test/overhaulOnboardingCompletionAcceptance.test.tsx > completed onboarding workspace acceptance > [overhaul-386] connects a captured Story to its Details planning step without launching
+src/test/overhaulOnboardingCompletionAcceptance.test.tsx > completed onboarding workspace acceptance > [overhaul-387] offers selected Codex without a stage binding a useful handoff and optional shared guide without acknowledging or launching
+src/test/overhaulOnboardingCompletionAcceptance.test.tsx > completed onboarding workspace acceptance > [overhaul-387] offers zero providers a useful handoff and optional shared guide without acknowledging or launching
+src/test/overhaulOnboardingCompletionAcceptance.test.tsx > completed onboarding workspace acceptance > [overhaul-388] reopens the same Story guide from Details after selected Codex completion and completed-state bootstrap
+src/test/overhaulOnboardingCompletionAcceptance.test.tsx > completed onboarding workspace acceptance > [overhaul-388] reopens the same Story guide from Details after zero providers completion and completed-state bootstrap
+src/test/overhaulSprintModuleNativeDormancyAcceptance.test.tsx > [overhaul-494] preserves native Story and shell viewers plus the document frame across zero-module recovery
+src/test/overhaulTaskWorkspaceSurfaceFocusAcceptance.test.tsx > overhaul acceptance — rendered workspace surface focus authority > [overhaul-722] carries first engagement into the Markdown editor after its document bytes hydrate
+src/test/overhaulTaskWorktreeChangesAcceptance.test.tsx > overhaul acceptance - task worktree Changes > [overhaul-184] keeps cumulative committed work in a labeled, accessible Changes tab
+src/test/overhaulTerminalPanelFurnitureAcceptance.test.tsx > terminal panel furniture acceptance > [overhaul-121] maximizes to the current bound, restores the exact ordinary height, and keeps that size mode across hiding and restarts

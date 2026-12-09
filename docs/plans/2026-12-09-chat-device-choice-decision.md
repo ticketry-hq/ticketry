@@ -143,16 +143,22 @@ rely on that.
   projects when the route is outside it. `hideTaggedThreads` is a tag
   blocklist. Hiding rows by thread id in the init script would be a brittle
   per-version patch. **Do not filter.**
-- **Built-in server:** every thread there is a Ticketry run or Conversation, so
-  the list is already Ticketry's.
+- **Built-in server:** almost every thread there is a Ticketry run or
+  Conversation. Child threads of a run can appear too (`child_threads.rs`).
+  This was not checked on a live server. The list is mostly Ticketry's already.
 - **Attached server:** the list is the person's whole T3 Code list. That is the
   Phase 6 goal ("one thread list").
 - **A click on another thread** is still caught by the route lock, so the tab
-  stays bound to its run. The lock records the attempted path. The route guard
-  then **selects that run's chat tab** when the thread belongs to a Ticketry
-  run of the same environment. Otherwise it snaps back with no state change.
-  Repeated clicks must not count as "wandered", so drifts made from sidebar
-  clicks are not counted as page bounces.
+  stays bound to its run. The rest of this point is *proposed for CDN-3616*;
+  unlike answer 4, it is not proven:
+  - The lock publishes the path it was asked to go to. Today it does not
+    record it.
+  - The route guard **selects that run's chat tab** when the thread belongs to
+    a Ticketry run of the same environment. Otherwise the view snaps back with
+    no state change.
+  - The lock sees only `pushState`, `replaceState` and `popstate`, so it cannot
+    tell a sidebar click from other drift. CDN-3616 designs how drift counting
+    stops repeated clicks from reading as "wandered" or "bounced".
 - **New threads** are started through Ticketry (decision A). T3's sidebar
   **New thread** buttons and project "+" are hidden, along with the
   command-palette "new thread in" entry if it is reachable.

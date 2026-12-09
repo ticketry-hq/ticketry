@@ -103,6 +103,7 @@ function hostedTicket(runId: string, title: string, endedAt: string | null) {
     ended_at: endedAt,
     end_kind: endedAt ? "terminated" : null,
     outside_activity_at: null,
+    closed_at: null,
   };
 }
 
@@ -119,6 +120,7 @@ const TICKETS = [
     ended_at: null,
     end_kind: null,
     outside_activity_at: null,
+    closed_at: null,
   },
   hostedTicket(ENDED_CHAT, "Summarize the review", "2026-12-08T09:30:00Z"),
 ];

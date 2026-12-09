@@ -778,6 +778,7 @@ ticketry-runs|TerminalOutcome
 ticketry-runs|TransitionOccurrence
 ticketry-runs|VERSION
 ticketry-runs|adopt
+ticketry-runs|close_chat_run
 ticketry-runs|end_chat_run
 ticketry-runs|ensure_adopted
 ticketry-runs|ensure_hook_spool_directory

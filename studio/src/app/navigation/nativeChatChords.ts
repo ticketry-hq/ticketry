@@ -3,7 +3,9 @@
  * keyboard, so the desktop host reports Studio's chords on the shared
  * `native-terminal-chord` event with the chat view's label (prefix
  * `agent-chat-`) as the handle. Each chord reaches the action its page
- * binding owns; tab and close chords act only on the chat that is selected.
+ * binding owns; tab, close and zoom chords act only on the chat that is
+ * selected. Zoom keeps the keyboard in the chat: Studio's page zooms and the
+ * chat page follows it, as T3 Code's own Command-plus does.
  */
 import { useModalStore } from "../modal/modalStore";
 import { toggleTerminalPanel } from "../../features/terminal-panel";
@@ -16,6 +18,7 @@ import {
   routeModulePositionNavigation,
 } from "./sharedNavigation";
 import { disengageEditViewBody } from "./three-zone/threeZoneNavigation";
+import { isAppZoomChord, runAppZoomChord } from "./appZoomChord";
 
 export const AGENT_CHAT_HANDLE_PREFIX = "agent-chat-";
 
@@ -33,6 +36,10 @@ export function runChatChord(payload: { runId?: string; chord?: string } | undef
   if (useModuleManagerStore.getState().active) return;
   const chord = payload?.chord;
   const runId = payload?.runId;
+  if (isAppZoomChord(chord)) {
+    if (ownsKeyboard(runId)) runAppZoomChord(chord);
+    return;
+  }
   switch (chord) {
     case "close-tab":
       if (ownsKeyboard(runId)) closeActiveWorkspaceChat(runId);

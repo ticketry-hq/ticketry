@@ -131,6 +131,20 @@ export function useWorkItem(id: string | null) {
   };
 }
 
+/**
+ * Subscribe to one work item's name alone. Reads only `name` from the cached
+ * row, so a row the cache holds in part gives null rather than failing.
+ */
+export function useWorkItemName(id: string | null): string | null {
+  const fragment = useFragment({
+    client: studioApolloClient(),
+    fragment: GeneratedWorkTrackerWorkItemFieldsFragmentDoc,
+    from: id ? issueReference(id) : null,
+  });
+  const name = id ? (fragment.data as { name?: unknown } | undefined)?.name : undefined;
+  return typeof name === "string" ? name : null;
+}
+
 export function getWorkItemSnapshot(id: string | null): WorkItem | undefined {
   if (!id) return undefined;
   const row = studioApolloClient().readFragment({

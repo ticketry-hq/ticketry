@@ -24,10 +24,15 @@ const MARKED_AT = new Date().toISOString();
 
 // No T3 sidecar runs in the e2e stack, so the suite adds two chat-hosted rows
 // (one live, one ended with outside activity) to the module's real ticket
-// list, and answers the acknowledge patch itself, counting the calls.
+// list, and answers the acknowledge, end and close patches itself, counting
+// the calls. The first close is refused; a closed chat stays in the answer,
+// flagged closed, as the server lists it.
 async function serveHostedChats(page: Page, moduleId: string) {
   const acknowledged: string[] = [];
   const ends: string[] = [];
+  const closes: string[] = [];
+  const closed = new Set<string>();
+  let refuseClose = true;
   let outsideActivity = true;
   // The first End is refused, as a database error would be; the next ends the live chat.
   let refuseEnd = true;
@@ -45,6 +50,19 @@ async function serveHostedChats(page: Page, moduleId: string) {
       await route.fulfill({ contentType: "application/json", body: JSON.stringify({ data: { update_agent_run: { __typename: "AgentRuns", id: body.variables.id, status: "terminated", endedAt: MARKED_AT } } }) });
       return;
     }
+    if (body?.operationName === "CloseChatConversation") {
+      const id: string = body.variables.id;
+      closes.push(id);
+      if (refuseClose) {
+        refuseClose = false;
+        await route.fulfill({ contentType: "application/json", body: JSON.stringify({ errors: [{ message: "Fixture close refused" }] }) });
+        return;
+      }
+      closed.add(id);
+      if (id === LIVE_CHAT) liveEnded = true;
+      await route.fulfill({ contentType: "application/json", body: JSON.stringify({ data: { update_agent_run: { __typename: "AgentRuns", id, status: "terminated", endedAt: MARKED_AT, closedAt: MARKED_AT } } }) });
+      return;
+    }
     if (body?.operationName === "AcknowledgeChatOutsideActivity") {
       acknowledged.push(body.variables.id);
       outsideActivity = false;
@@ -57,15 +75,16 @@ async function serveHostedChats(page: Page, moduleId: string) {
     }
     const response = await route.fetch();
     const envelope = await response.json();
-    const ended = hostedRow(ENDED_CHAT, "Ended hosted chat", { endedAt: MARKED_AT, outsideActivityAt: outsideActivity ? MARKED_AT : null });
-    const live = hostedRow(LIVE_CHAT, "Live hosted chat", { endedAt: liveEnded ? MARKED_AT : null });
+    const closedAt = (id: string) => (closed.has(id) ? MARKED_AT : null);
+    const ended = hostedRow(ENDED_CHAT, "Ended hosted chat", { endedAt: MARKED_AT, outsideActivityAt: outsideActivity ? MARKED_AT : null, closedAt: closedAt(ENDED_CHAT) });
+    const live = hostedRow(LIVE_CHAT, "Live hosted chat", { endedAt: liveEnded ? MARKED_AT : null, closedAt: closedAt(LIVE_CHAT) });
     envelope.data.tickets = liveEnded
       ? [...envelope.data.tickets, live, ended]
       : [live, ...envelope.data.tickets, ended];
     await route.fulfill({ response, json: envelope });
   };
   await page.route("**/graphql", handler);
-  return { acknowledged, ends };
+  return { acknowledged, ends, closes };
 }
 
 featureSuite("agent-chat", { isolation: "case" }, () => {
@@ -148,13 +167,13 @@ featureSuite("agent-chat", { isolation: "case" }, () => {
     const endedRow = page.locator(`[data-task-id="__instant_run__:${ENDED_CHAT}"]`);
     const terminalRow = page.locator(`[data-task-id="__instant_run__:${runId}"]`);
 
-    // The hosted chat is its Conversation's only tab: no terminal, no close.
+    // The hosted chat is its Conversation's only tab: no terminal; it closes.
     await liveRow.click();
     await expect(liveRow).toHaveAttribute("aria-selected", "true");
     const liveChat = tabs.getByRole("tab", { name: "Chat for Live hosted chat" });
     await expect(tabs.getByRole("tab")).toHaveCount(1);
     await expect(liveChat).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("button", { name: /^Close chat for / })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Close chat for Live hosted chat" })).toBeVisible();
     await expect(page.getByRole("status").filter({ hasText: "Hosted chats open in the desktop app." })).toBeVisible();
 
     // Switch terminal ⇄ chat through the rows.
@@ -317,7 +336,7 @@ featureSuite("agent-chat", { isolation: "case" }, () => {
       .toEqual({ kind: "details" });
   });
 
-  test("closes only the chat tab and returns to the running terminal", { tag: "@case-agent-chat-close" }, async ({ page }) => {
+  test("closes a development chat tab only, and closes a hosted chat for good", { tag: "@case-agent-chat-close" }, async ({ page }) => {
     await serveChatEndpoint(page, { status: 200, threads: { [runId]: "thread-e2e" } });
     const tabs = await openConversation(page, "?agent-chat=1");
     const chat = tabs.getByRole("tab", { name: /^Chat for / });
@@ -338,6 +357,45 @@ featureSuite("agent-chat", { isolation: "case" }, () => {
     await expect(chat).toHaveCount(0);
     await expect(tabs.getByRole("tab")).toHaveAttribute("aria-selected", "true");
     expect(await fixtureConversation(runId)).toMatchObject({ runId });
+
+    // A hosted chat closes for good. A refused close says so and keeps the
+    // tab and the row; closing again ends and closes it, its row leaves and
+    // Conversations lands on Details (New conversation), which is saved.
+    const hosted = await serveHostedChats(page, context.module.id);
+    await page.goto("/");
+    await page.getByRole("tab", { name: context.module.name, exact: true }).click();
+    const liveRow = page.locator(`[data-task-id="__instant_run__:${LIVE_CHAT}"]`);
+    const endedRow = page.locator(`[data-task-id="__instant_run__:${ENDED_CHAT}"]`);
+    await liveRow.click();
+    const liveChat = tabs.getByRole("tab", { name: "Chat for Live hosted chat" });
+    await expect(liveChat).toHaveAttribute("aria-selected", "true");
+    await page.getByRole("button", { name: "Close chat for Live hosted chat" }).click();
+    // The selection moved off when the close was sent; the row stays to reselect.
+    await expect(page.getByText(/^Chat could not be closed: /)).toBeVisible();
+    await expect(liveRow).toBeVisible();
+    await expect(liveRow.getByRole("alert")).toHaveCount(0);
+    await liveRow.click();
+    await expect(liveChat).toHaveAttribute("aria-selected", "true");
+    await page.getByRole("button", { name: "Close chat for Live hosted chat" }).click();
+    await expect(liveRow).toHaveCount(0);
+    await expect(liveChat).toHaveCount(0);
+    await expect(page.getByRole("treeitem", { name: /^New conversation/ })).toHaveAttribute("aria-selected", "true");
+    const bucket = `__scratch__:${context.module.id}`;
+    await expect.poll(() => page.evaluate((key) =>
+      JSON.parse(localStorage.getItem("studio.activeWorkspaceByBucket:v2") ?? "{}")[key], bucket))
+      .toEqual({ kind: "details" });
+
+    // Command-W closes the selected ended chat the same way.
+    await endedRow.click();
+    await expect(tabs.getByRole("tab", { name: "Chat for Ended hosted chat" })).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("Meta+w");
+    await expect(endedRow).toHaveCount(0);
+    expect(hosted.closes).toEqual([LIVE_CHAT, LIVE_CHAT, ENDED_CHAT]);
+
+    // A reload lists neither closed chat.
+    await page.reload();
+    await expect(page.locator(`[data-task-id="__instant_run__:${LIVE_CHAT}"]`)).toHaveCount(0);
+    await expect(page.locator(`[data-task-id="__instant_run__:${ENDED_CHAT}"]`)).toHaveCount(0);
   });
 
   test("offers no chat tab without the gate, a thread or an endpoint", { tag: "@case-agent-chat-unavailable" }, async ({ page }) => {

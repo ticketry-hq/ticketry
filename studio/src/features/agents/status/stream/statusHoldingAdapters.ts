@@ -83,5 +83,6 @@ export function toRunRecord(payload: RunHoldingPayload): RunRecord {
     last_output_at: payload.last_output_at,
     host: payload.host ?? TERMINAL_RUN_HOST,
     outside_activity_at: payload.outside_activity_at ?? null,
+    closed_at: payload.closed_at ?? null,
   };
 }

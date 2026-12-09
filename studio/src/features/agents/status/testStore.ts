@@ -132,6 +132,7 @@ export const useAgentStatusStore: AgentStatusFacade = Object.assign(
             last_output_at: run.last_output_at ?? null,
             host: run.host,
             outside_activity_at: run.outside_activity_at ?? null,
+            closed_at: run.closed_at ?? null,
           },
         ]),
       );

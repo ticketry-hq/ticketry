@@ -52,6 +52,9 @@ pub struct AgentRunHolding {
     /// When the chat host last saw activity Ticketry did not start. The
     /// thread identity itself is not part of the holding.
     pub outside_activity_at: Option<String>,
+    /// When a person closed this chat-hosted run. A closed run gets no
+    /// ticket Chat tab; outside activity clears it.
+    pub closed_at: Option<String>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

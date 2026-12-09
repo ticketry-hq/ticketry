@@ -16,6 +16,7 @@ function ticket(agentRunId: string, overrides: Partial<InstantRunTicket> = {}): 
     endedAt: null,
     endKind: null,
     outsideActivityAt: null,
+    closedAt: null,
     ...overrides,
   };
 }

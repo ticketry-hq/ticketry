@@ -88,12 +88,14 @@ type AgentRunHolding {
 	stage_skill_availability: String
 	host: String!
 	outside_activity_at: String
+	closed_at: String
 }
 
 input AgentRunUpdateInput {
 	conversationTitle: String
 	end: Boolean
 	acknowledgeOutsideActivity: Boolean
+	close: Boolean
 }
 
 type AgentRunViewerLeases {
@@ -166,6 +168,7 @@ type AgentRuns {
 	conversationTitle: String
 	stageSkillAvailability: String
 	host: String!
+	closedAt: String
 	issue: WorktrackerIssue
 	terminalSession(filters: AgentTerminalSessionsFilterInput, orderBy: AgentTerminalSessionsOrderInput, pagination: PaginationInput): AgentTerminalSessionsConnection!
 }
@@ -205,6 +208,7 @@ input AgentRunsFilterInput {
 	conversationTitle: StringFilterInput
 	stageSkillAvailability: StringFilterInput
 	host: StringFilterInput
+	closedAt: StringFilterInput
 	and: [AgentRunsFilterInput!]
 	or: [AgentRunsFilterInput!]
 	not: AgentRunsFilterInput
@@ -238,6 +242,7 @@ input AgentRunsOrderInput {
 	conversationTitle: OrderByEnum
 	stageSkillAvailability: OrderByEnum
 	host: OrderByEnum
+	closedAt: OrderByEnum
 }
 
 type AgentTerminalSessions {
@@ -528,6 +533,7 @@ type InstantRunTicket {
 	ended_at: String
 	end_kind: String
 	outside_activity_at: String
+	closed_at: String
 }
 
 input IntegerFilterInput {

@@ -843,6 +843,7 @@ ticketry-runs|TerminalOutcome|enum|
 ticketry-runs|TransitionOccurrence|struct|
 ticketry-runs|VERSION|const|
 ticketry-runs|adopt|fn|
+ticketry-runs|close_chat_run|fn|
 ticketry-runs|end_chat_run|fn|
 ticketry-runs|ensure_adopted|fn|
 ticketry-runs|ensure_hook_spool_directory|fn|

@@ -10,12 +10,17 @@
 //! found the end at a fence) settles that launch `run_ended_before_launch`
 //! without touching the run's outcome.
 
-use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, TransactionTrait};
+use sea_orm::{
+    ConnectionTrait, DatabaseConnection, DatabaseTransaction, DbBackend, Statement,
+    TransactionTrait,
+};
+
+use serde_json::json;
 
 use super::launch_end_settlement::{settle_for_ended_run_in, EndedLaunch};
 use super::{
-    record_chat_cleanup_in, timestamp, EndOfLifeOrigin, RunsPersistenceError,
-    RunsPersistenceErrorCode, RunsServices, TerminalFact, TerminalOutcome,
+    record_chat_cleanup_in, run_holding_in, work_item_scope, timestamp, EndOfLifeOrigin, NewStatusEvent,
+    RunsPersistenceError, RunsPersistenceErrorCode, RunsServices, TerminalFact, TerminalOutcome,
 };
 
 /// What [`end_chat_run`] did.
@@ -66,10 +71,127 @@ pub async fn end_chat_run(
             launch,
         });
     }
+    let (applied, launch) =
+        end_live_in(&transaction, &runs, agent_run_id, origin, lease_owner).await?;
+    transaction.commit().await?;
+    if applied {
+        runs.lifecycle().events().wake_committed();
+    }
+    Ok(ChatRunEnd {
+        already_ended: false,
+        launch,
+    })
+}
+
+/// Closes a chat run: ends it as [`end_chat_run`] does with a person stop
+/// when it is still live, then sets `closed_at`, all in one transaction. A
+/// closed run leaves the Conversations list and the ticket's Chat tab until
+/// outside activity in T3 Code clears the mark. The caller refuses terminal
+/// runs; this only writes. A run already closed when the transaction reads
+/// it (a concurrent close won the race) is left as it is.
+///
+/// The same transaction appends an `agent_run.terminal_activity` frame
+/// carrying the run's holding read after the mark, so every watcher learns
+/// `closed_at`, and it follows (and so overrides) the end's own frame.
+pub async fn close_chat_run(
+    database: &DatabaseConnection,
+    agent_run_id: &str,
+) -> Result<(), RunsPersistenceError> {
+    let runs = RunsServices::new(database.clone());
+    let transaction = database.begin().await?;
+    let row = transaction
+        .query_one_raw(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "SELECT ended_at IS NOT NULL AS ended, closed_at IS NOT NULL AS closed, issue_id
+             FROM agent_runs WHERE id = ?",
+            [agent_run_id.into()],
+        ))
+        .await?
+        .ok_or_else(|| {
+            RunsPersistenceError::new(RunsPersistenceErrorCode::NotFound, "Unknown Agent Run.")
+        })?;
+    if row.try_get::<bool>("", "closed")? {
+        transaction.commit().await?;
+        return Ok(());
+    }
+    let ended = row.try_get::<bool>("", "ended")?;
+    let issue_id = row.try_get::<String>("", "issue_id")?;
+    if !ended {
+        end_live_in(
+            &transaction,
+            &runs,
+            agent_run_id,
+            EndOfLifeOrigin::PersonStopAction,
+            None,
+        )
+        .await?;
+    }
+    let closed_at = timestamp::database_now();
+    transaction
+        .execute_raw(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "UPDATE agent_runs SET closed_at = ? WHERE id = ?",
+            [closed_at.clone().into(), agent_run_id.into()],
+        ))
+        .await?;
+    append_closed_frame(&transaction, &runs, agent_run_id, &issue_id, &closed_at).await?;
+    transaction.commit().await?;
+    runs.lifecycle().events().wake_committed();
+    Ok(())
+}
+
+/// Appends the close's `agent_run.terminal_activity` frame with the run's
+/// holding as it stands after the mark. A run whose work item is gone has no
+/// project to stream to and appends nothing.
+async fn append_closed_frame(
+    transaction: &DatabaseTransaction,
+    runs: &RunsServices,
+    agent_run_id: &str,
+    issue_id: &str,
+    closed_at: &str,
+) -> Result<(), RunsPersistenceError> {
+    let Some(project_id) = work_item_scope::project_id(transaction, issue_id).await? else {
+        return Ok(());
+    };
+    let holding = run_holding_in(transaction, agent_run_id, closed_at).await?;
+    let payload = json!({"type": "closed", "at": closed_at, "run": holding});
+    let event_id = uuid::Uuid::new_v4().simple().to_string();
+    runs.lifecycle()
+        .events()
+        .append(
+            transaction,
+            NewStatusEvent {
+                event_id: &event_id,
+                project_id: &project_id,
+                event_kind: "agent_run.terminal_activity",
+                payload_version: 1,
+                subject_kind: "agent_run",
+                subject_id: agent_run_id,
+                agent_run_id: Some(agent_run_id),
+                automation_attempt_id: None,
+                work_item_id: Some(issue_id),
+                payload: &payload,
+            },
+        )
+        .await?;
+    Ok(())
+}
+
+/// Ends a live chat run inside `transaction`: the terminal fact, pending
+/// launch steps refused, the chat cleanup row and the launch settlement.
+/// Returns whether the terminal fact applied (so the caller wakes the event
+/// stream after its commit) and how the launch settled.
+async fn end_live_in(
+    transaction: &DatabaseTransaction,
+    runs: &RunsServices,
+    agent_run_id: &str,
+    origin: EndOfLifeOrigin,
+    lease_owner: Option<&str>,
+) -> Result<(bool, EndedLaunch), RunsPersistenceError> {
     let acceptance = runs
         .lifecycle()
         .apply_terminal_fact_in_attributed(
-            &transaction,
+            transaction,
             TerminalFact {
                 agent_run_id: agent_run_id.to_owned(),
                 outcome: TerminalOutcome::Terminated,
@@ -89,20 +211,13 @@ pub async fn end_chat_run(
             [timestamp::database_now().into(), agent_run_id.into()],
         ))
         .await?;
-    record_chat_cleanup_in(&transaction, agent_run_id).await?;
+    record_chat_cleanup_in(transaction, agent_run_id).await?;
     let launch = settle_for_ended_run_in(
-        &transaction,
+        transaction,
         runs.lifecycle().events(),
         agent_run_id,
         lease_owner,
     )
     .await?;
-    transaction.commit().await?;
-    if acceptance.applied {
-        runs.lifecycle().events().wake_committed();
-    }
-    Ok(ChatRunEnd {
-        already_ended: false,
-        launch,
-    })
+    Ok((acceptance.applied, launch))
 }

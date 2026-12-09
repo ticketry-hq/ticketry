@@ -19,7 +19,7 @@ import {
 } from "../../../state/clientStore";
 import type { PendingTerminalTarget } from "./useRememberPendingTerminalTarget";
 import { closeTerminalTab } from "./closeTerminalTab";
-import { selectChatTab } from "./selectChatTab";
+import { selectChatTab } from "../../workspace-state/selectChatTab";
 import { rememberStudioWorkspaceTarget } from "../../workspace-state/studioWorkspaceTarget";
 import type { TaskWorkspaceTabIdentity } from "./useTaskWorkspaceTabNavigation";
 import type { WorkspaceLauncherContext } from "../types";

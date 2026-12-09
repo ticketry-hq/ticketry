@@ -1,6 +1,6 @@
-import { useClientStore } from "../../../state/clientStore";
-import { rememberStudioWorkspaceTarget } from "../../workspace-state/studioWorkspaceTarget";
-import type { ForegroundOwner } from "../../agents/terminal";
+import { useClientStore } from "../../state/clientStore";
+import { rememberStudioWorkspaceTarget } from "./studioWorkspaceTarget";
+import type { ForegroundOwner } from "../agents/terminal";
 
 /**
  * Selects a run's chat tab. When the run also has a terminal tab here (a

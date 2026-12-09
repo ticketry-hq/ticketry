@@ -12,7 +12,7 @@ import {
   readStudioWorkspaceTarget,
   rememberStudioWorkspaceTarget,
 } from "../../workspace-state/studioWorkspaceTarget";
-import { selectChatTab } from "./selectChatTab";
+import { selectChatTab } from "../../workspace-state/selectChatTab";
 import { useChatTargetRestoration } from "./useChatTargetRestoration";
 import { useStudioWorkspaceRestoration } from "./useStudioWorkspaceRestoration";
 
@@ -35,6 +35,7 @@ function hostedTicket(runId: string): InstantRunTicket {
   return {
     agentRunId: runId, title: "Chat", startedAt: "2026-12-08T00:00:00Z", host: "t3_thread",
     t3ThreadId: "thread", endedAt: null, endKind: null, outsideActivityAt: null,
+    closedAt: null,
   };
 }
 

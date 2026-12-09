@@ -93,6 +93,7 @@ describe("overhaul acceptance — instant conversation rename", () => {
               ended_at: null,
               end_kind: null,
               outside_activity_at: null,
+              closed_at: null,
             },
             {
               __typename: "InstantRunTicket",
@@ -105,6 +106,7 @@ describe("overhaul acceptance — instant conversation rename", () => {
               ended_at: null,
               end_kind: null,
               outside_activity_at: null,
+              closed_at: null,
             },
           ],
         };

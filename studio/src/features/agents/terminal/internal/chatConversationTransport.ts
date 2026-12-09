@@ -6,7 +6,9 @@ import { refreshTerminalHoldings } from "../refresh";
 import { writeEndedRunToTickets } from "../endedRunTickets";
 import { CreateAgentRunDocument } from "../generated/agentRunCreate.documents";
 import { AcknowledgeChatOutsideActivityDocument } from "../generated/acknowledgeOutsideActivity.documents";
+import { CloseChatConversationDocument } from "../generated/closeChatConversation.documents";
 import { EndChatConversationDocument } from "../generated/endChatConversation.documents";
+import { writeAgentRunHostFacts } from "../../status/apolloHolding";
 
 /**
  * Chat conversations are Agent Runs on the chat host. They are created by
@@ -92,6 +94,21 @@ export async function endChatConversation(runId: string): Promise<void> {
     (await execute(EndChatConversationDocument, { id: runId })).update_agent_run
   );
   writeEndedRunToTickets(ended);
+  await refreshAfterWrite();
+}
+
+/**
+ * Closes a chat run: ends it when it is still live and puts it away, so it
+ * leaves the Conversations rows and the ticket's Chat tab. Throws only when
+ * the close itself is refused; the returned run removes the row and the tab
+ * at once, whatever the refresh after it does.
+ */
+export async function closeChatConversation(runId: string): Promise<void> {
+  const closed = await writeRun(async (execute) =>
+    (await execute(CloseChatConversationDocument, { id: runId })).update_agent_run
+  );
+  writeEndedRunToTickets(closed);
+  writeAgentRunHostFacts(runId, { closed_at: closed.closedAt ?? null });
   await refreshAfterWrite();
 }
 

@@ -8,6 +8,7 @@
 // tell the two apart.
 
 #import <AppKit/AppKit.h>
+#import <WebKit/WebKit.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -106,6 +107,42 @@ static void test_placement(bool main_flipped, bool host_flipped,
   (void)window;
 }
 
+// The chat page follows the main page's zoom, as the terminal's font does:
+// Command-plus in Studio or in the chat makes the chat's text bigger too.
+static void test_page_zoom(void) {
+  NSView *main = nil;
+  NSWindow *window = nil;
+  NSView *stand_in = make_window(false, false, &main, &window);
+  WKWebView *chat = [[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 1, 1)];
+  [stand_in.superview addSubview:chat];
+  require(muxed_chat_view_set_frame((__bridge void *)chat, (__bridge void *)main,
+                                    0, 0, 400, 300, kWidth, kHeight - kInset),
+          "an unzoomed web view frame was refused");
+  require(fabs(chat.pageZoom - 1.0) < 0.001, "an unzoomed page was zoomed");
+
+  // 120%, with the CSS viewport rounded to whole pixels as the page reports it.
+  require(muxed_chat_view_set_frame((__bridge void *)chat, (__bridge void *)main,
+                                    0, 0, 400, 300, round(kWidth / 1.2),
+                                    round((kHeight - kInset) / 1.2)),
+          "a zoomed web view frame was refused");
+  require(fabs(chat.pageZoom - 1.2) < 0.001, "the chat did not follow a 120% zoom");
+
+  require(muxed_chat_view_set_frame((__bridge void *)chat, (__bridge void *)main,
+                                    0, 0, 400, 300, kWidth / 0.8,
+                                    (kHeight - kInset) / 0.8),
+          "a zoomed-out web view frame was refused");
+  require(fabs(chat.pageZoom - 0.8) < 0.001, "the chat did not follow an 80% zoom");
+
+  // Without the main page the superview only stands in for placement; its
+  // scale is not the page zoom, so the chat keeps the zoom it has.
+  require(muxed_chat_view_set_frame((__bridge void *)chat, NULL, 0, 0, 400, 300,
+                                    kWidth / 2, kHeight / 2),
+          "a frame without the main page was refused");
+  require(fabs(chat.pageZoom - 0.8) < 0.001,
+          "a frame without the main page changed the zoom");
+  (void)window;
+}
+
 static void test_refusals(void) {
   NSView *main = nil;
   NSWindow *window = nil;
@@ -128,6 +165,7 @@ int main(void) {
     test_placement(true, false, "flipped page, unflipped superview");
     test_placement(false, true, "unflipped page, flipped superview");
     test_placement(true, true, "flipped page, flipped superview");
+    test_page_zoom();
     test_refusals();
   }
   printf("agent chat view frame tests passed\n");

@@ -12,5 +12,6 @@ query InstantRunTickets($projectId: String!, $moduleId: String!) {
     ended_at
     end_kind
     outside_activity_at
+    closed_at
   }
 }

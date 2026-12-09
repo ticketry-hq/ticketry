@@ -55,9 +55,13 @@ featureSuite("conversations", { isolation: "case" }, () => {
     await expect(page.locator("[data-conversation-ended]")).toHaveCount(0);
     await expect(page.getByRole("button", { name: /ended today$/ })).toHaveCount(0);
     await mockChatHost(page, "off");
+    const endedAt = new Date().toISOString();
+    // A closed chat stays in the answer, flagged: it is not a row, but it
+    // still ended today.
     await mockInstantRunTickets(page, [
       hostedRow("chat-e2e-row-live", "Live listed chat"),
-      hostedRow("chat-e2e-row-ended", "Ended listed chat", { endedAt: new Date().toISOString() }),
+      hostedRow("chat-e2e-row-ended", "Ended listed chat", { endedAt }),
+      hostedRow("chat-e2e-row-closed", "Closed listed chat", { endedAt, closedAt: endedAt }),
     ], { moduleId: context.module.id });
     await page.reload();
     await expect(ended).toBeVisible();
@@ -66,7 +70,7 @@ featureSuite("conversations", { isolation: "case" }, () => {
     expect(order).toEqual(["__instant_run__:chat-e2e-row-live", "__instant_run__:chat-e2e-row-ended"]);
     await expect(live.locator("[data-conversation-ended]")).toHaveCount(0);
     await expect(ended.locator("[data-conversation-ended]")).toContainText("Ended");
-    await expect(page.getByRole("button", { name: "1 ended today", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "2 ended today", exact: true })).toBeVisible();
 
     await ended.click();
     const tab = page.getByRole("tablist", { name: "Workspace tabs" }).getByRole("tab", { name: "Chat for Ended listed chat" });

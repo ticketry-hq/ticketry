@@ -171,6 +171,7 @@ mod tests {
             "t3_environment_id",
             "t3_thread_id",
             "t3_outside_activity_at",
+            "closed_at",
         ] {
             assert!(AGENT_RUN_COLUMNS.contains(&column), "missing {column}");
         }

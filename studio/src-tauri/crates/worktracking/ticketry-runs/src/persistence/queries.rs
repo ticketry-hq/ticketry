@@ -33,6 +33,7 @@ struct HoldingRow {
     stage_skill_availability: Option<String>,
     host: String,
     outside_activity_at: Option<String>,
+    closed_at: Option<String>,
     output_sequence: i64,
     last_output_at: Option<String>,
 }
@@ -226,6 +227,7 @@ fn project(
             stage_skill_availability: row.stage_skill_availability,
             host: row.host,
             outside_activity_at: row.outside_activity_at,
+            closed_at: row.closed_at,
             output_sequence: row.output_sequence,
             // Published normalized: the stored baseline may be a zone-less SQLite
             // `datetime`, and clients re-derive the stall deadline from it.
@@ -269,6 +271,7 @@ fn holding_row(
         stage_skill_availability: run.stage_skill_availability,
         host: run.host,
         outside_activity_at: run.t3_outside_activity_at,
+        closed_at: run.closed_at,
         output_sequence: terminal.map(|row| row.output_sequence).unwrap_or(0),
         last_output_at: terminal.and_then(|row| row.last_output_at.clone()),
     }
@@ -311,6 +314,7 @@ mod tests {
             stage_skill_availability: None,
             host: host.as_str().to_owned(),
             outside_activity_at: None,
+            closed_at: None,
             output_sequence: 1,
             last_output_at: Some("2026-01-01T00:00:00Z".to_owned()),
         }

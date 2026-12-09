@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { ChatTabGlyph } from "./ChatStateIcon";
 import { ChatRunBadge } from "./chatRunBadge";
 import type { ChatTab } from "./chatTabModel";
+import { useChatClosing } from "./closingChats";
 
 /** What the workspace strip needs to draw one chat tab. */
 export interface ChatWorkspaceTabPresentation {
@@ -11,15 +12,19 @@ export interface ChatWorkspaceTabPresentation {
   readonly closeLabel: string;
   readonly icon: ReactNode;
   readonly badge: ReactNode;
+  /** A hosted chat's close has been sent and not yet answered. */
+  readonly closing: boolean;
 }
 
 /**
  * A development chat is named after the terminal it sits beside; a hosted
- * chat is its own Conversation and is named after its title.
+ * chat is its own Conversation and is named after its title, and a ticket's
+ * Chat tab after its ticket.
  */
 export function chatWorkspaceTabPresentation(
   chat: ChatTab,
   terminalLabel: string | null,
+  closing = false,
 ): ChatWorkspaceTabPresentation {
   const subject = chat.hosted ? chat.label : terminalLabel ?? chat.label;
   const accessibleName = `Chat for ${subject}`;
@@ -30,6 +35,7 @@ export function chatWorkspaceTabPresentation(
     closeLabel: `Close chat for ${subject}`,
     icon: <ChatTabGlyph />,
     badge: <ChatRunBadge chat={chat} />,
+    closing,
   };
 }
 
@@ -46,5 +52,6 @@ export function ChatWorkspaceTab({
   terminalLabel: string | null;
   renderTab: (presentation: ChatWorkspaceTabPresentation) => ReactNode;
 }) {
-  return <>{renderTab(chatWorkspaceTabPresentation(chat, terminalLabel))}</>;
+  const closing = useChatClosing(chat.runId);
+  return <>{renderTab(chatWorkspaceTabPresentation(chat, terminalLabel, closing))}</>;
 }

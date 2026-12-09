@@ -24,7 +24,8 @@ import {
 import { getEffectiveModuleTabsSnapshot } from "../../features/module-tabs";
 import { useStudioStore } from "../../features/projects";
 import { useClientStore } from "../../state/clientStore";
-import { closeActiveWorkspaceChat } from "./chatNavigation";
+import { activeWorkspaceChat, closeActiveWorkspaceChat } from "./chatNavigation";
+import { rendersTab } from "../../features/workspace-tabs/renderedTabOrder";
 import { useChangesWorkspace } from "../../features/agents/worktrees";
 import { selectPlanWorkspaceActive, usePlanWorkspace } from "../../features/sprints";
 import { openConversationComposer } from "../../features/conversations";
@@ -205,11 +206,12 @@ function closeActiveWorkspaceTab(ctx: NavigationContext): void {
     }
     return;
   }
-  if (active === "chat") {
-    if (closeActiveWorkspaceChat()) ctx.event.preventDefault();
+  if (active === "chat" && closeActiveWorkspaceChat()) {
+    ctx.event.preventDefault();
     return;
   }
-  if (active !== "terminal") return;
+  // A stored chat whose tab left the strip shows the terminal in its place.
+  if (active !== "terminal" && active !== "chat") return;
 
   if (closeActiveWorkspaceTerminal()) ctx.event.preventDefault();
 }
@@ -225,9 +227,17 @@ export function closeActiveWorkspaceTerminal(expectedRunId?: string): boolean {
     taskId === TEMP_TASK_ID ? null : taskId,
     ui.selectedModuleId,
   );
-  if (ui.workspaces[bucket]?.active !== "terminal") return false;
+  const stored = ui.workspaces[bucket]?.active;
+  if (stored !== "terminal" && stored !== "chat") return false;
   const sessionId = useWorkspaceTabsStore.getState().activeByTask[bucket];
   if (!sessionId) return false;
+  // A selected chat whose tab is gone falls back to its terminal on screen.
+  if (
+    stored === "chat" &&
+    (activeWorkspaceChat() || rendersTab(bucket, { kind: "terminal", id: sessionId }) !== true)
+  ) {
+    return false;
+  }
   if (
     expectedRunId &&
     useTerminalStore.getState().sessions[sessionId]?.agentRunId !== expectedRunId

@@ -7,7 +7,9 @@
 //! gives the keyboard back to the main page, as the Ghostty view does, and
 //! reports the chord here; this module sends it on the existing
 //! `native-terminal-chord` event with the chat view's label as the handle.
-//! Every other key goes to the page unchanged.
+//! Zoom chords keep the keyboard in the chat: Studio zooms its page and the
+//! chat page follows it (`view_placement.rs`). Every other key goes to the
+//! page unchanged.
 
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicBool, Ordering};

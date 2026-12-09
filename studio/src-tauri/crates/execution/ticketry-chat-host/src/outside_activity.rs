@@ -1,5 +1,9 @@
 //! Activity on an ended chat: a turn the person started in T3 (phone or web)
-//! after Ticketry ended the run sets `t3_outside_activity_at`.
+//! after Ticketry ended the run sets `t3_outside_activity_at`. When that turn
+//! was requested after the chat was closed, the same write clears
+//! `closed_at`, so the chat comes back to the Conversations list as an
+//! ordinary ended chat, closable again (CDN-3622). A turn from before the
+//! close, seen only by a later poll, marks the chat but leaves it closed.
 //!
 //! The watch cursor is the watermark. Each poll moves it past every turn it
 //! has seen, so a mark the person acknowledged is never set again by the same
@@ -76,8 +80,11 @@ pub(crate) async fn record(
     transaction
         .execute_raw(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            "UPDATE agent_runs SET t3_outside_activity_at = ? WHERE id = ?",
-            [at.into(), run.id.clone().into()],
+            "UPDATE agent_runs SET t3_outside_activity_at = ?,
+                 closed_at = CASE WHEN julianday(?) > julianday(closed_at) THEN NULL
+                                  ELSE closed_at END
+             WHERE id = ?",
+            [at.into(), at.into(), run.id.clone().into()],
         ))
         .await?;
     let holding = run_holding_in(&transaction, &run.id, at).await?;

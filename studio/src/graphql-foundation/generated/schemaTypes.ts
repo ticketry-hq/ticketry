@@ -88,6 +88,7 @@ export type AgentRunHolding = {
   agent?: Maybe<Scalars['String']['output']>;
   agent_run_id: Scalars['String']['output'];
   attention_reason?: Maybe<Scalars['String']['output']>;
+  closed_at?: Maybe<Scalars['String']['output']>;
   effective_state: Scalars['String']['output'];
   host: Scalars['String']['output'];
   last_output_at?: Maybe<Scalars['String']['output']>;
@@ -108,6 +109,7 @@ export type AgentRunHolding = {
 
 export type AgentRunUpdateInput = {
   acknowledgeOutsideActivity?: InputMaybe<Scalars['Boolean']['input']>;
+  close?: InputMaybe<Scalars['Boolean']['input']>;
   conversationTitle?: InputMaybe<Scalars['String']['input']>;
   end?: InputMaybe<Scalars['Boolean']['input']>;
 };
@@ -165,6 +167,7 @@ export type AgentRunViewerLeasesOrderInput = {
 export type AgentRuns = {
   __typename?: 'AgentRuns';
   agent?: Maybe<Scalars['String']['output']>;
+  closedAt?: Maybe<Scalars['String']['output']>;
   conversationTitle?: Maybe<Scalars['String']['output']>;
   endedAt?: Maybe<Scalars['String']['output']>;
   error?: Maybe<Scalars['String']['output']>;
@@ -214,6 +217,7 @@ export type AgentRunsEdge = {
 export type AgentRunsFilterInput = {
   agent?: InputMaybe<StringFilterInput>;
   and?: InputMaybe<Array<AgentRunsFilterInput>>;
+  closedAt?: InputMaybe<StringFilterInput>;
   conversationTitle?: InputMaybe<StringFilterInput>;
   endedAt?: InputMaybe<StringFilterInput>;
   error?: InputMaybe<StringFilterInput>;
@@ -246,6 +250,7 @@ export type AgentRunsHavingInput = {
 
 export type AgentRunsOrderInput = {
   agent?: InputMaybe<OrderByEnum>;
+  closedAt?: InputMaybe<OrderByEnum>;
   conversationTitle?: InputMaybe<OrderByEnum>;
   endedAt?: InputMaybe<OrderByEnum>;
   error?: InputMaybe<OrderByEnum>;
@@ -567,6 +572,7 @@ export type IdentityFilterInput = {
 export type InstantRunTicket = {
   __typename?: 'InstantRunTicket';
   agent_run_id: Scalars['String']['output'];
+  closed_at?: Maybe<Scalars['String']['output']>;
   end_kind?: Maybe<Scalars['String']['output']>;
   ended_at?: Maybe<Scalars['String']['output']>;
   host: Scalars['String']['output'];

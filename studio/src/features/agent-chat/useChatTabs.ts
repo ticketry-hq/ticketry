@@ -13,6 +13,7 @@ export function useChatTabs({
   moduleId,
   conversationRunId,
   taskId = null,
+  ticketTitle = null,
 }: {
   terminalTabs: readonly SessionTab[];
   projectId: string | null;
@@ -20,6 +21,8 @@ export function useChatTabs({
   conversationRunId: string | null;
   /** The ticket a ticket workspace presents; its chat-hosted runs get Chat tabs. */
   taskId?: string | null;
+  /** That ticket's title, for its Chat tab's name and close label. */
+  ticketTitle?: string | null;
 }): ChatTabs {
   const available = chatAvailable();
   const devMap = devThreadsMapEnabled();
@@ -43,7 +46,11 @@ export function useChatTabs({
       conversationRunId,
       tickets,
       taskChatRuns,
+      ticketTitle,
     }),
-    [available, conversationRunId, devMap, dismissed, endpoint, taskChatRuns, terminalTabs, tickets],
+    [
+      available, conversationRunId, devMap, dismissed, endpoint, taskChatRuns, terminalTabs,
+      ticketTitle, tickets,
+    ],
   );
 }

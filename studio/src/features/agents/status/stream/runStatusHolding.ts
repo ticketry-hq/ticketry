@@ -3,6 +3,7 @@ import {
   applyAgentRunActivity,
   applyAgentRunState,
   upsertAgentRun,
+  writeAgentRunHostFacts,
 } from "../apolloHolding";
 import { isChatHostedRun } from "../holdingRunHost";
 import { readStatusFact, type StatusFact } from "./statusFacts";
@@ -21,9 +22,14 @@ export function applyRunStatusFact(fact: StatusFact | null): RunStatusApplyResul
     // A chat run's activity is the watcher's "active outside Ticketry" mark,
     // usually on an ended run the holding does not keep. The Conversations
     // list is the authority for ended chats, so it is read again instead of
-    // resyncing over a run the holding never had.
+    // resyncing over a run the holding never had. A ticket chat the holding
+    // does keep takes the mark and its reopening (closed_at cleared) as is.
     if (isChatHostedRun(fact.run)) {
       applyAgentRunActivity(fact.run);
+      writeAgentRunHostFacts(fact.run.agent_run_id, {
+        outside_activity_at: fact.run.outside_activity_at ?? null,
+        closed_at: fact.run.closed_at ?? null,
+      });
       void refreshTerminalHoldings();
       return "applied";
     }

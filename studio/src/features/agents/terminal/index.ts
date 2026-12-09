@@ -108,6 +108,7 @@ export { launchInstantConversation } from "./instantConversationLaunch";
 export {
   instantRunTicketFor,
   useInstantRunTickets,
+  useInstantRunTicketsIncludingClosed,
   useInstantRunTicketsRead,
   type InstantRunTicket,
 } from "./instantRunTickets";
@@ -120,6 +121,7 @@ export {
 } from "./chatConversationLaunch";
 export {
   acknowledgeChatOutsideActivity,
+  closeChatConversation,
   endChatConversation,
 } from "./internal/chatConversationTransport";
 export { useInstantRunTicketTitle } from "./instantRunTicketTitle";

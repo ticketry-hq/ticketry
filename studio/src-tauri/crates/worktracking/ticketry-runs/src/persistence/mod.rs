@@ -66,7 +66,7 @@ pub use adoption::{
     SourceClassification,
 };
 pub use chat_journal_schema::{install_chat_journal_schema, record_chat_cleanup_in};
-pub use chat_run_end::{end_chat_run, ChatRunEnd};
+pub use chat_run_end::{close_chat_run, end_chat_run, ChatRunEnd};
 pub use delivery_mode::DeliveryMode;
 pub use end_of_life::{record_run_ended, record_sweep_ended, terminating_signal, EndOfLifeOrigin};
 pub use error::{RunsPersistenceError, RunsPersistenceErrorCode};

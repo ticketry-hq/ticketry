@@ -12,6 +12,7 @@ clang \
   -Wextra \
   -Werror \
   -framework AppKit \
+  -framework WebKit \
   "$STUDIO_DIR/src-tauri/native/tests/agent_chat_view_frame_tests.m" \
   -o "$TEST_DIR/agent_chat_view_frame_tests"
 

@@ -52,6 +52,7 @@ pub const AGENT_RUN_COLUMNS: &[&str] = &[
     "mcp_handshake_at",
     "mcp_handshake_cwd",
     "t3_first_turn_pending_at",
+    "closed_at",
 ];
 
 /// Additive `agent_runs` columns. The definitions are the exact text both
@@ -76,6 +77,10 @@ pub(crate) const AGENT_RUN_RECONCILED_COLUMNS: &[(&str, &str)] = &[
     // Ticketry; while set the chat host re-checks on each poll
     // (`ticketry-chat-host` `first_turn_check.rs`). Internal: raw SQL only.
     ("t3_first_turn_pending_at", "varchar NULL"),
+    // Set when a person closed a chat-hosted run: it leaves the
+    // Conversations list and the ticket's Chat tab. Only `t3_thread` runs
+    // carry it; outside activity in T3 Code clears it (CDN-3622).
+    ("closed_at", "varchar NULL"),
 ];
 
 /// How a copy or digest of `agent_runs` reads a column an older store may
@@ -475,7 +480,8 @@ CREATE TABLE agent_runs__rust (
     t3_outside_activity_at varchar NULL,
     mcp_handshake_at varchar NULL,
     mcp_handshake_cwd text NULL,
-    t3_first_turn_pending_at varchar NULL
+    t3_first_turn_pending_at varchar NULL,
+    closed_at varchar NULL
 );
 "#;
 
@@ -514,6 +520,29 @@ mod tests {
                 .unwrap(),
             None
         );
+    }
+
+    #[tokio::test]
+    async fn an_upgraded_store_gains_the_closed_marker_empty() {
+        let database = Database::connect("sqlite::memory:").await.unwrap();
+        database
+            .execute_unprepared(
+                "CREATE TABLE agent_runs (id TEXT PRIMARY KEY, status TEXT);
+                 INSERT INTO agent_runs VALUES ('run-1', 'terminated');",
+            )
+            .await
+            .unwrap();
+        reconcile_agent_run_columns(&database).await.unwrap();
+        reconcile_agent_run_columns(&database).await.unwrap();
+        let row = database
+            .query_one_raw(Statement::from_string(
+                DbBackend::Sqlite,
+                "SELECT closed_at FROM agent_runs".to_owned(),
+            ))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(row.try_get::<Option<String>>("", "closed_at").unwrap(), None);
     }
 
     #[tokio::test]

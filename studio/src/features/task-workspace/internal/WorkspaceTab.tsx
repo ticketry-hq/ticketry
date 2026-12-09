@@ -26,6 +26,7 @@ export function WorkspaceTab({
   onClick,
   onClose,
   closeLabel,
+  closing = false,
   dropIntent,
   registerRef,
   dragSourceProps,
@@ -46,6 +47,12 @@ export function WorkspaceTab({
   onClick: (event: MouseEvent<HTMLElement>) => void;
   onClose?: (event: MouseEvent<HTMLElement>) => void;
   closeLabel?: string;
+  /**
+   * The tab's close has been sent and not yet answered: the tab is dimmed
+   * and busy, shows no pointer or hover emphasis, and neither it nor its
+   * close button acts until the answer.
+   */
+  closing?: boolean;
   dropIntent: DropIntent | null;
   registerRef: (node: HTMLDivElement | null) => void;
   dragSourceProps: DragSourceProps;
@@ -57,7 +64,7 @@ export function WorkspaceTab({
     (active
       ? "border-focus-accent bg-pane-title text-text-primary"
       : `border-pane-border bg-pane-bg text-text-muted ${
-          allowHoverEmphasis ? "hover:bg-pane-title" : ""
+          allowHoverEmphasis && !closing ? "hover:bg-pane-title" : ""
         }`);
   const { ref: registerDropTarget, ...dropHandlers } = dropTargetProps;
   return (
@@ -69,14 +76,18 @@ export function WorkspaceTab({
       role="tab"
       aria-selected={active}
       aria-label={name}
+      aria-busy={closing || undefined}
       title={title}
       data-highlighted={highlighted || undefined}
-      onClick={onClick}
+      data-closing={closing || undefined}
+      onClick={(event) => {
+        if (!closing) onClick(event);
+      }}
       {...dragSourceProps}
       {...dropHandlers}
-      className={`relative flex shrink-0 cursor-pointer items-center gap-2 border px-2 py-0.5 text-xs ${chrome} ${
+      className={`relative flex shrink-0 ${closing ? "cursor-default" : "cursor-pointer"} items-center gap-2 border px-2 py-0.5 text-xs ${chrome} ${
         highlighted ? "ring-1 ring-focus-accent ring-inset" : ""
-      }`}
+      } ${closing ? "opacity-50" : ""}`}
     >
       {dropIntent !== null ? (
         <span
@@ -96,10 +107,12 @@ export function WorkspaceTab({
           type="button"
           onClick={(event) => {
             event.stopPropagation();
-            onClose(event);
+            if (!closing) onClose(event);
           }}
-          className="opacity-70 hover:opacity-100"
+          className={closing ? "cursor-default opacity-70" : "opacity-70 hover:opacity-100"}
           aria-label={closeLabel ?? `Close ${name}`}
+          aria-disabled={closing || undefined}
+          aria-busy={closing || undefined}
         >
           ×
         </button>

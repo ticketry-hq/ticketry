@@ -365,3 +365,6 @@ mod cadence;
 
 #[path = "watcher_first_turn_tests.rs"]
 mod first_turn;
+
+#[path = "watcher_reopen_tests.rs"]
+mod reopen;

@@ -275,6 +275,7 @@ describe("overhaul acceptance — terminals", () => {
           last_output_at: updatedAt,
           host: "terminal",
           outside_activity_at: null,
+          closed_at: null,
         }],
         automation_attempts: [],
       });

@@ -98,6 +98,30 @@ describe("chords from a chat view", () => {
     ]);
   });
 
+  it("zooms Studio on Command-plus, Command-minus and Command-0 from the selected chat", () => {
+    const keys: string[] = [];
+    const record = (event: KeyboardEvent) => {
+      if (event.metaKey) keys.push(event.key);
+    };
+    window.addEventListener("keydown", record);
+    try {
+      act(() => host.report("agent-chat-run-1", "run-1", "zoom-in"));
+      act(() => host.report("agent-chat-run-1", "run-1", "zoom-out"));
+      act(() => host.report("agent-chat-run-1", "run-1", "zoom-reset"));
+      // Another run's chat, a chat that is not shown, or an open modal: no zoom.
+      act(() => host.report("agent-chat-run-2", "run-2", "zoom-in"));
+      showChat("terminal");
+      act(() => host.report("agent-chat-run-1", "run-1", "zoom-in"));
+      showChat();
+      useModalStore.setState({ modalStack: [{ type: "settings" } as never] });
+      act(() => host.report("agent-chat-run-1", "run-1", "zoom-in"));
+    } finally {
+      window.removeEventListener("keydown", record);
+    }
+    expect(keys).toEqual(["+", "-", "0"]);
+    expect(useClientStore.getState().workspaces["story-1"]?.active).toBe("chat");
+  });
+
   it("ignores chat chords while a modal is open", () => {
     useModalStore.setState({ modalStack: [{ type: "settings" } as never] });
     act(() => host.report("agent-chat-run-1", "run-1", "close-tab"));

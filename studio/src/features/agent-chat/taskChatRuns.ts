@@ -17,8 +17,9 @@ export interface TaskChatRun {
 /**
  * A ticket's task-scoped chat-hosted runs that get a Chat tab (D-22, AC-12): each live
  * one, or, when none is live, the latest, so its transcript stays readable
- * after it ends. A replaced run gives way to its replacement. Task ids match
- * in either form.
+ * after it ends. A replaced run gives way to its replacement. A closed run
+ * never gets a tab and is never the ended fallback, so when every ended run
+ * is closed there is no Chat tab. Task ids match in either form.
  */
 export function selectTaskChatRuns(
   holding: AgentStatusData,
@@ -31,7 +32,8 @@ export function selectTaskChatRuns(
       run.scope === "task" &&
       run.host === CHAT_RUN_HOST &&
       run.task_id !== null &&
-      compactWorktrackerId(run.task_id) === task)
+      compactWorktrackerId(run.task_id) === task &&
+      !run.closed_at)
     .sort((a, b) => (a.started_at ?? a.updated_at).localeCompare(b.started_at ?? b.updated_at))
     .map((run): TaskChatRun => {
       const state = selectRunState(holding, run.agent_run_id);

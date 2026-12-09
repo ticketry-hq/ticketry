@@ -5,14 +5,18 @@ export const TERMINAL_RUN_HOST = "terminal";
 /** A run on the T3 chat host. */
 export const CHAT_RUN_HOST = "t3_thread";
 
+type RunHostFacts = Pick<RunRecord, "host" | "outside_activity_at" | "closed_at">;
+
 /** The host facts as the Apollo run row stores them. */
-export function cachedRunHost(run: Pick<RunRecord, "host" | "outside_activity_at">): {
+export function cachedRunHost(run: RunHostFacts): {
   host: string;
   outsideActivityAt: string | null;
+  closedAt: string | null;
 } {
   return {
     host: run.host ?? TERMINAL_RUN_HOST,
     outsideActivityAt: run.outside_activity_at ?? null,
+    closedAt: run.closed_at ?? null,
   };
 }
 
@@ -20,10 +24,12 @@ export function cachedRunHost(run: Pick<RunRecord, "host" | "outside_activity_at
 export function recordRunHost(run: {
   host?: string | null;
   outsideActivityAt?: string | null;
-}): Pick<RunRecord, "host" | "outside_activity_at"> {
+  closedAt?: string | null;
+}): RunHostFacts {
   return {
     host: run.host ?? TERMINAL_RUN_HOST,
     outside_activity_at: run.outsideActivityAt ?? null,
+    closed_at: run.closedAt ?? null,
   };
 }
 

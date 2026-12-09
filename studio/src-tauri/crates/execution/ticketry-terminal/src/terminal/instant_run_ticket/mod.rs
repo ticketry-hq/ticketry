@@ -4,12 +4,15 @@
 //! agent instructions. This capability publishes only a title derived from
 //! the user's request plus the existing Agent Run identity and start time,
 //! and the chat facts the page needs for a run on the chat host: its host,
-//! thread, how and when it ended, and activity outside Ticketry. Ended chat
-//! runs are listed too, so a chat stays reachable after its run ends.
+//! thread, how and when it ended, activity outside Ticketry and whether a
+//! person closed it. Ended chat runs are listed too, so a chat stays
+//! reachable after its run ends; closed ones are listed flagged, only to be
+//! counted.
 
 #[cfg(test)]
 #[path = "../../../../../../tests/common/chat_run_fixture.rs"]
 mod chat_test_store;
+mod close;
 mod end;
 mod graphql;
 mod operation_registry;
@@ -41,6 +44,10 @@ pub struct InstantRunTicket {
     pub end_kind: Option<String>,
     /// A turn started on the chat host after the run ended.
     pub outside_activity_at: Option<String>,
+    /// A person closed this chat. Closed rows are listed only so the page
+    /// can count them in "N ended today"; rows, tabs and restoration ignore
+    /// them.
+    pub closed_at: Option<String>,
 }
 
 pub fn register_graphql(builder: seaography::Builder) -> seaography::Builder {

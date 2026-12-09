@@ -2,8 +2,11 @@
 //
 // One local keyDown monitor. It acts only when the key window's first responder
 // is inside a registered chat WKWebView that is visible; then a Studio chord
-// (the Ghostty classifier, minus zoom, plus the chat-only Cmd-Left/Cmd-Right tab
-// keys) is reported and swallowed, after the main page is made first responder.
+// (the Ghostty classifier plus the chat-only Cmd-Left/Cmd-Right tab keys) is
+// reported and swallowed, after the main page is made first responder. Zoom
+// (Cmd-plus, Cmd-minus, Cmd-0) is the exception, as in the Ghostty view: the
+// keyboard stays in the chat while Studio zooms, and the chat page follows the
+// page zoom (agent_chat_view_frame.m). A bare WKWebView ignores those keys.
 // Every other key is returned unchanged, so typing, copy and paste, and T3's
 // own keys keep working. The Ghostty classifier itself is not changed: a
 // terminal keeps Cmd-Left/Cmd-Right as today.
@@ -46,15 +49,12 @@ static uint8_t muxed_chat_chord(NSEvent *event) {
     if (event.keyCode == kMuxedRightArrowKeyCode) return MUXED_CHAT_CHORD_TAB_NEXT;
     if (event.keyCode == kMuxedLeftArrowKeyCode) return MUXED_CHAT_CHORD_TAB_PREVIOUS;
   }
-  uint8_t code = muxed_ghostty_event_studio_chord(event);
-  switch (code) {
-    case MUXED_CHAT_CHORD_ZOOM_IN:
-    case MUXED_CHAT_CHORD_ZOOM_OUT:
-    case MUXED_CHAT_CHORD_ZOOM_RESET:
-      return 0;  // zoom stays with the page
-    default:
-      return code;
-  }
+  return muxed_ghostty_event_studio_chord(event);
+}
+
+// Zoom keeps the keyboard where it is, so typing goes on after Cmd-plus.
+static bool muxed_chat_chord_keeps_keyboard(uint8_t code) {
+  return code >= MUXED_CHAT_CHORD_ZOOM_IN && code <= MUXED_CHAT_CHORD_ZOOM_RESET;
 }
 
 static NSView *muxed_chat_view_with_keyboard(NSWindow *window) {
@@ -82,7 +82,8 @@ void muxed_chat_key_monitor_install(muxed_chat_chord_callback callback, void *co
                                      uint8_t code = muxed_chat_chord(event);
                                      if (!code) return event;
                                      NSView *main = gMainView;
-                                     if (main) [main.window makeFirstResponder:main];
+                                     if (main && !muxed_chat_chord_keeps_keyboard(code))
+                                       [main.window makeFirstResponder:main];
                                      gCallback(gContext, code, (__bridge void *)chat);
                                      return nil;
                                    }];

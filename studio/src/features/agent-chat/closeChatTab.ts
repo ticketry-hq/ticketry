@@ -4,15 +4,15 @@ import { useClientStore } from "../../state/clientStore";
 import { dismissChatTab } from "./chatTabDismissals";
 
 /**
- * Closes one run's development chat tab: the strip's close button and
- * Command-W (from the page or from inside the chat view) all come here. The
- * tab goes away for this page and the native view is closed. When it was the
- * selected tab, the run's terminal tab becomes the selected tab with the
- * keyboard in it; closing a chat tab that is not selected leaves the
- * selection where it is.
+ * `closeChat`'s development-chat branch, and only reachable through it: the
+ * strip's close button, Command-W, `q` and the chat-view chord all call
+ * `closeChat`, which hands a run with a terminal here. The tab goes away for
+ * this page and the native view is closed. When it was the selected tab, the
+ * run's terminal tab becomes the selected tab with the keyboard in it;
+ * closing a chat tab that is not selected leaves the selection where it is.
  *
- * A hosted chat has no terminal tab: it is its Conversation's only tab, so it
- * has no close control and this returns false without changing anything.
+ * A hosted chat has no terminal tab, so this returns false without changing
+ * anything and `closeChat` closes it on the server instead.
  */
 export function closeChatTab(bucket: string, runId: string): boolean {
   const sessionId = useTerminalStore.getState().sessionByRun[runId];

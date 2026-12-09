@@ -116,6 +116,7 @@ describe("overhaul acceptance — Conversations", () => {
               ended_at: null,
               end_kind: null,
               outside_activity_at: null,
+              closed_at: null,
             },
             {
               __typename: "InstantRunTicket",
@@ -128,6 +129,7 @@ describe("overhaul acceptance — Conversations", () => {
               ended_at: null,
               end_kind: null,
               outside_activity_at: null,
+              closed_at: null,
             },
           ],
         } as never;
@@ -505,6 +507,7 @@ describe("overhaul acceptance — Conversations", () => {
               ended_at: null,
               end_kind: null,
               outside_activity_at: null,
+              closed_at: null,
             },
             {
               __typename: "InstantRunTicket",
@@ -517,6 +520,7 @@ describe("overhaul acceptance — Conversations", () => {
               ended_at: null,
               end_kind: null,
               outside_activity_at: null,
+              closed_at: null,
             },
           ],
         } as never;
@@ -673,6 +677,7 @@ describe("overhaul acceptance — Conversations", () => {
       ended_at: string | null;
       end_kind: string | null;
       outside_activity_at: string | null;
+      closed_at: string | null;
     }> = [];
     const operations: Array<{ operationName: string; variables: unknown }> = [];
     const terminalExecutor = terminalSessionReadExecutor(emptyTerminalReads);
@@ -694,6 +699,7 @@ describe("overhaul acceptance — Conversations", () => {
           ended_at: null,
           end_kind: null,
           outside_activity_at: null,
+          closed_at: null,
         });
         return {
           terminal_session: {
@@ -865,6 +871,7 @@ describe("overhaul acceptance — Conversations", () => {
             ended_at: null,
             end_kind: null,
             outside_activity_at: null,
+            closed_at: null,
           }],
         } as never;
       }
@@ -1019,6 +1026,7 @@ describe("overhaul acceptance — Conversations", () => {
               ended_at: null,
               end_kind: null,
               outside_activity_at: null,
+              closed_at: null,
             },
             {
               __typename: "InstantRunTicket",
@@ -1031,6 +1039,7 @@ describe("overhaul acceptance — Conversations", () => {
               ended_at: null,
               end_kind: null,
               outside_activity_at: null,
+              closed_at: null,
             },
           ],
         } as never;
@@ -1160,6 +1169,7 @@ describe("overhaul acceptance — Conversations", () => {
             ended_at: null,
             end_kind: null,
             outside_activity_at: null,
+            closed_at: null,
           }],
         } as never;
       }
@@ -1321,6 +1331,7 @@ describe("overhaul acceptance — Conversations", () => {
         ended_at: null,
         end_kind: null,
         outside_activity_at: null,
+        closed_at: null,
       }],
     }));
 
@@ -1349,6 +1360,7 @@ describe("overhaul acceptance — Conversations", () => {
             ended_at: null,
             end_kind: null,
             outside_activity_at: null,
+            closed_at: null,
           }],
         } as never;
       }
@@ -1445,6 +1457,7 @@ describe("overhaul acceptance — Conversations", () => {
               ended_at: null,
               end_kind: null,
               outside_activity_at: null,
+              closed_at: null,
             }],
           } as never;
         }

@@ -35,8 +35,12 @@ import { useWorkspaceFocusAuthority } from "./useWorkspaceFocusAuthority";
 import { useWorkspacePresentationReturnFocus } from "./useWorkspacePresentationReturnFocus";
 import { useWorkspaceTabPresentation } from "./useWorkspaceTabPresentation";
 import { useChatTabs } from "../../agent-chat";
+import { useWorkItemName } from "../../work-items";
 import { useWorkspaceTabOrdering } from "../../workspace-tabs/useWorkspaceTabOrdering";
 import { useWorkspaceTabOrder } from "../../workspace-tabs/queries";
+import { useRenderedTabOrder } from "../../workspace-tabs/renderedTabOrder";
+import { useSurfaceFocusHandoff } from "../../workspace-tabs/surfaceFocusHandoff";
+import { useKeyboardArrivalSkip } from "./keyboardReachableTabs";
 import { useTaskWorktreeChangesTabLifecycle } from "./useTaskWorktreeChangesTabLifecycle";
 
 import type { TaskWorkspaceProps } from "../types";
@@ -136,6 +140,8 @@ export function useTaskWorkspace({
     requestedSurfaceRef.current = tab;
     setSurfaceFocusSignal((signal) => signal + 1);
   }, [captureFocusIntent]);
+  // A chat closed in an action hands focus to the tab that took over here.
+  useSurfaceFocusHandoff(bucket, requestSurfaceFocus);
   const requestTerminalFocus = useCallback((tab: TaskWorkspaceTabIdentity): void => {
     if (tab.kind !== "terminal" || !captureFocusIntent(tab)(paneRef.current)) return;
     terminalFocusAuthorityRef.current = captureFocusIntent(tab);
@@ -261,12 +267,14 @@ export function useTaskWorkspace({
     requestTerminalFocus,
     focusAuthorized,
   });
+  const ticketTitle = useWorkItemName(workspaceTabWorkItemId);
   const chatTabs = useChatTabs({
     terminalTabs: tabs,
     projectId,
     moduleId,
     conversationRunId,
     taskId: workspaceTabWorkItemId,
+    ticketTitle,
   });
   const chatRunIds = useMemo(() => new Set(chatTabs.keys()), [chatTabs]);
   const {
@@ -293,6 +301,8 @@ export function useTaskWorkspace({
     terminalOnly: Boolean(conversationRunId),
     chatRunIds,
   });
+  // Keyboard and chat-view closes choose the next tab from this order.
+  useRenderedTabOrder(bucket, navigableTabs);
   const workspaceTabReorder = useWorkspaceTabOrdering({
     workItemId: workspaceTabWorkItemId,
     savedOrder: savedTabOrder,
@@ -393,6 +403,7 @@ export function useTaskWorkspace({
     bodyRef.current?.focus({ preventScroll: true });
   }
 
+  const skipsKeyboardArrival = useKeyboardArrivalSkip();
   useTaskWorkspaceTabNavigation({
     tabs: bucket && focusAuthorized ? navigableTabs : [],
     activeTab,
@@ -404,6 +415,7 @@ export function useTaskWorkspace({
     launcherTriggerRef,
     onBeforeFirst: onBeforeFirstTab,
     modal,
+    skips: skipsKeyboardArrival,
   });
 
   return {

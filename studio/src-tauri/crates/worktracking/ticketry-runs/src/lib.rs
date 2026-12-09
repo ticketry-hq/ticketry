@@ -29,7 +29,7 @@ pub use hook_spool::{
 };
 pub use persistence::timestamp::{format as format_timestamp, normalize as normalize_timestamp};
 pub use persistence::{
-    adopt, end_chat_run, ensure_adopted, install_chat_journal_schema, keyed_dispatch_state,
+    adopt, close_chat_run, end_chat_run, ensure_adopted, install_chat_journal_schema, keyed_dispatch_state,
     open_status_stream, outbox_adopted, owned_run_tables, preflight, publish_readiness,
     published_readiness_is_complete, readiness_open, readiness_unavailable, record_chat_cleanup_in,
     record_first_mcp_handshake, record_run_ended, record_sweep_ended, register_status_graphql,

@@ -5,12 +5,13 @@
 // terminated, so the module WorkItem restoration read — which keeps only runs
 // with a live tmux session to reattach — drops it. It stays resumable through
 // the provider, and the public resumable-session read is the authority for
-// that. An ended chat has no terminal at all; its ticket row carries its end.
+// that. An ended chat has no terminal at all; its ticket row carries its end,
+// and a closed chat's row is still read here so closing never lowers the count.
 // All three reads are Apollo holdings; this only counts their union by run id.
 import { useMemo } from "react";
 
 import {
-  useInstantRunTickets,
+  useInstantRunTicketsIncludingClosed,
   useModuleScratchEndedRuns,
   useResumableTerminalSessions,
   type InstantRunTicket,
@@ -55,7 +56,7 @@ export function useEndedConversationsToday(
 ): number {
   const reattachable = useModuleScratchEndedRuns(moduleId);
   const resumable = useResumableTerminalSessions(null, projectId, moduleId);
-  const tickets = useInstantRunTickets(projectId, moduleId);
+  const tickets = useInstantRunTicketsIncludingClosed(projectId, moduleId);
   return useMemo(() => countEndedConversationsSince(
     [
       ...reattachable.map((run) => ({ ...run, endedAt: run.updated_at })),

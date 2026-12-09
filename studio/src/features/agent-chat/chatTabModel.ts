@@ -36,6 +36,8 @@ export interface ChatTabSources {
   readonly tickets: readonly InstantRunTicket[];
   /** The ticket's own chat-hosted runs (a ticket workspace), from `selectTaskChatRuns`. */
   readonly taskChatRuns?: readonly TaskChatRun[];
+  /** That ticket's title: a ticket Chat tab is named "Chat for <ticket title>". */
+  readonly ticketTitle?: string | null;
 }
 
 /**
@@ -72,7 +74,7 @@ export function chatTabsFor(sources: ChatTabSources): ChatTabs {
       runId: run.runId,
       hosted: true,
       terminalSessionId: null,
-      label: "Chat",
+      label: sources.ticketTitle || "Chat",
       ended: run.ended,
       endKind: run.endKind,
       outsideActivityAt: run.outsideActivityAt,

@@ -34,6 +34,7 @@ export {
   readWorkItem,
   readProjectWorkItems,
   useWorkItem,
+  useWorkItemName,
   useWorkItemAttachments,
   useModuleOpen,
   useModuleItems,

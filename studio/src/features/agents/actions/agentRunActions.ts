@@ -2,7 +2,7 @@ import { useStudioStore, setModuleTabHidden } from "../../projects";
 import { getEffectiveModuleTabsSnapshot, getModulePresentationsSnapshot, hiddenModuleIds } from "../../module-tabs";
 import { prepareExplicitStoryReveal, getStorySprintFilterGeneration } from "../../work-items";
 import { isChatHostedRun, readAgentRun } from "../status";
-import { endChatConversation, scratchBucketId } from "../terminal";
+import { closeChatConversation, endChatConversation, scratchBucketId } from "../terminal";
 import {
   bucketFor,
   foregroundKey,
@@ -121,6 +121,20 @@ export async function endAgentRun(
 ): Promise<boolean> {
   if (!isChatHostedRun({ host })) return false;
   await endChatConversation(runId);
+  return true;
+}
+
+/**
+ * Closes a chat run: `update_agent_run{close}` ends it when live and puts it
+ * away. A terminal run closes through its terminal session, so this declines
+ * it. Throws when the close is refused.
+ */
+export async function closeAgentRun(
+  runId: string,
+  host: string | undefined = readAgentRun(runId)?.host,
+): Promise<boolean> {
+  if (!isChatHostedRun({ host })) return false;
+  await closeChatConversation(runId);
   return true;
 }
 

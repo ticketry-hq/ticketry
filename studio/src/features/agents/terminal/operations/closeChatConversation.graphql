@@ -1,0 +1,8 @@
+mutation CloseChatConversation($id: String!) {
+  update_agent_run(id: $id, input: { close: true }) {
+    id
+    status
+    endedAt
+    closedAt
+  }
+}

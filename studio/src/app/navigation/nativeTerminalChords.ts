@@ -29,6 +29,7 @@ import { openModuleManager, useModuleManagerStore } from "../../features/module-
 import { studioKeymapRegistry } from "./keymapRegistry";
 import { useTerminalStore } from "../../features/agents/terminal/appNavigation";
 import { isAgentChatHandle, runChatChord } from "./nativeChatChords";
+import { isAppZoomChord, runAppZoomChord } from "./appZoomChord";
 
 /** Emitted by the native host for one recognised chord. */
 export const NATIVE_TERMINAL_CHORD_EVENT = "native-terminal-chord";
@@ -102,7 +103,7 @@ function runChord(payload: NativeTerminalChordEvent["payload"]): void {
     }
     return;
   }
-  if (chord === "zoom-in" || chord === "zoom-out" || chord === "zoom-reset") {
+  if (isAppZoomChord(chord)) {
     if (
       payload?.handle && payload.runId &&
       isNativeTerminalKeyboardOwner({
@@ -110,10 +111,7 @@ function runChord(payload: NativeTerminalChordEvent["payload"]): void {
         runId: payload.runId,
       })
     ) {
-      window.dispatchEvent(new KeyboardEvent("keydown", {
-        key: chord === "zoom-in" ? "+" : chord === "zoom-out" ? "-" : "0",
-        metaKey: true,
-      }));
+      runAppZoomChord(chord);
     }
     return;
   }

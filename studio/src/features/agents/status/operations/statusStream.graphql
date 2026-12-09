@@ -21,6 +21,7 @@ fragment RunHoldingFields on AgentRunHolding {
   last_output_at
   host
   outside_activity_at
+  closed_at
 }
 
 fragment AttemptProjectionFields on AutomationAttemptProjection {

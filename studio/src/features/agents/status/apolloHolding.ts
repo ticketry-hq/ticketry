@@ -45,6 +45,7 @@ const ActiveProjectRunStatusDocument = gql`
         lastOutputAt @client
         host
         outsideActivityAt @client
+        closedAt @client
       }
       automationAttempts {
         __typename
@@ -88,6 +89,7 @@ const AgentRunStatusFragment = gql`
     lastOutputAt @client
     host
     outsideActivityAt @client
+    closedAt @client
   }
 `;
 
@@ -114,6 +116,7 @@ interface CachedRun {
   lastOutputAt: string | null;
   host: string;
   outsideActivityAt: string | null;
+  closedAt: string | null;
 }
 
 interface CachedAttempt {
@@ -426,6 +429,21 @@ export function applyAgentRunActivity(incoming: RunRecord): boolean {
     output_sequence: incoming.output_sequence,
     last_output_at: incoming.last_output_at,
   });
+  return true;
+}
+
+/**
+ * Writes a chat run's host facts (outside activity, closed) onto the held
+ * run, whatever its state: a close the page just committed, or the watcher's
+ * mark, which also undoes a close. Ended chat runs keep both facts current.
+ */
+export function writeAgentRunHostFacts(
+  runId: string,
+  facts: Partial<Pick<RunRecord, "outside_activity_at" | "closed_at">>,
+): boolean {
+  const current = readAgentStatusHolding().runs[compactWorktrackerId(runId)];
+  if (!current) return false;
+  writeRun({ ...current, ...facts });
   return true;
 }
 

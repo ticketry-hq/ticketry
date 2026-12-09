@@ -10,7 +10,7 @@ async fn database(url: &str) -> DatabaseConnection {
           error TEXT, cwd TEXT, provider_session_id TEXT, lifecycle_state TEXT,
           lifecycle_updated_at TEXT, design_dir TEXT, resumed_from TEXT, scope TEXT NOT NULL,
           launch_state TEXT, launch_model TEXT, initial_prompt TEXT, launch_reasoning TEXT,
-          launch_unattended BOOL NOT NULL DEFAULT 0, attention_reason TEXT, conversation_title TEXT, stage_skill_availability TEXT, host TEXT NOT NULL DEFAULT 'terminal', t3_environment_id TEXT, t3_thread_id TEXT, t3_watch_ordinal INTEGER, t3_watch_sequence INTEGER, t3_outside_activity_at TEXT);
+          launch_unattended BOOL NOT NULL DEFAULT 0, attention_reason TEXT, conversation_title TEXT, stage_skill_availability TEXT, host TEXT NOT NULL DEFAULT 'terminal', t3_environment_id TEXT, t3_thread_id TEXT, t3_watch_ordinal INTEGER, t3_watch_sequence INTEGER, t3_outside_activity_at TEXT, closed_at TEXT);
          CREATE TABLE terminal_launch_material (
           effect_id TEXT PRIMARY KEY, agent_run_id TEXT NOT NULL UNIQUE, schema_version INTEGER NOT NULL,
           request_id TEXT NOT NULL UNIQUE, issue_id TEXT NOT NULL, project_id TEXT NOT NULL,
@@ -90,7 +90,8 @@ async fn title_update_contract_is_identity_bound_and_title_only() {
         [
             "conversationTitle: String",
             "end: Boolean",
-            "acknowledgeOutsideActivity: Boolean"
+            "acknowledgeOutsideActivity: Boolean",
+            "close: Boolean"
         ]
     );
     for protected in [
@@ -194,6 +195,11 @@ async fn exactly_one_patch_is_accepted_and_null_or_false_is_invalid() {
         "{end: null}",
         "{acknowledgeOutsideActivity: false}",
         "{acknowledgeOutsideActivity: null}",
+        "{close: true, end: true}",
+        "{close: true, conversationTitle: \"A\"}",
+        "{close: true, acknowledgeOutsideActivity: true}",
+        "{close: false}",
+        "{close: null}",
     ] {
         assert_eq!(
             code_of(&endpoint, input, "instant").await,
@@ -204,10 +210,14 @@ async fn exactly_one_patch_is_accepted_and_null_or_false_is_invalid() {
 }
 
 #[tokio::test]
-async fn end_and_acknowledge_refuse_a_terminal_run() {
+async fn end_close_and_acknowledge_refuse_a_terminal_run() {
     let (endpoint, _) = schema(database("sqlite::memory:").await).await;
     assert_eq!(
         code_of(&endpoint, "{end: true}", "instant").await,
+        "agent_run_end_unsupported"
+    );
+    assert_eq!(
+        code_of(&endpoint, "{close: true}", "instant").await,
         "agent_run_end_unsupported"
     );
     assert_eq!(

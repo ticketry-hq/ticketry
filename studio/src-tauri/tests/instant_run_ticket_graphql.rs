@@ -25,7 +25,7 @@ async fn database() -> DatabaseConnection {
                ended_at TEXT, exit_code INTEGER, error TEXT, cwd TEXT, provider_session_id TEXT,\n\
                lifecycle_state TEXT, lifecycle_updated_at TEXT, design_dir TEXT, resumed_from TEXT,\n\
                scope TEXT NOT NULL, launch_state TEXT, launch_model TEXT, initial_prompt TEXT,\n\
-               launch_reasoning TEXT, launch_unattended BOOL NOT NULL DEFAULT 0, attention_reason TEXT, conversation_title TEXT, stage_skill_availability TEXT, host TEXT NOT NULL DEFAULT 'terminal', t3_environment_id TEXT, t3_thread_id TEXT, t3_watch_ordinal INTEGER, t3_watch_sequence INTEGER, t3_outside_activity_at TEXT\n\
+               launch_reasoning TEXT, launch_unattended BOOL NOT NULL DEFAULT 0, attention_reason TEXT, conversation_title TEXT, stage_skill_availability TEXT, host TEXT NOT NULL DEFAULT 'terminal', t3_environment_id TEXT, t3_thread_id TEXT, t3_watch_ordinal INTEGER, t3_watch_sequence INTEGER, t3_outside_activity_at TEXT, closed_at TEXT\n\
              );\n\
              CREATE TABLE terminal_launch_material (\n\
                effect_id TEXT PRIMARY KEY, agent_run_id TEXT NOT NULL UNIQUE, schema_version INTEGER NOT NULL,\n\
@@ -456,7 +456,7 @@ async fn launch_material_stays_out_of_the_public_contract() {
 
 async fn tickets(endpoint: &GraphQlEndpoint, module: &str) -> serde_json::Value {
     let request = serde_json::json!({
-        "query": "query Tickets($project: String!, $module: String!) { tickets: instant_run_tickets(project_id: $project, module_id: $module) { agent_run_id host t3_thread_id ended_at end_kind outside_activity_at } }",
+        "query": "query Tickets($project: String!, $module: String!) { tickets: instant_run_tickets(project_id: $project, module_id: $module) { agent_run_id host t3_thread_id ended_at end_kind outside_activity_at closed_at } }",
         "variables": { "project": PROJECT_ID, "module": module }
     });
     let response: serde_json::Value =
@@ -562,17 +562,60 @@ async fn ended_chats_carry_their_end_kind_and_ended_terminals_stay_out() {
         serde_json::json!([
             {
                 "agent_run_id": "chat-live", "host": "t3_thread", "t3_thread_id": "thread-chat-live",
-                "ended_at": null, "end_kind": null, "outside_activity_at": null
+                "ended_at": null, "end_kind": null, "outside_activity_at": null,
+                "closed_at": null
             },
             {
                 "agent_run_id": "chat-ended", "host": "t3_thread", "t3_thread_id": "thread-chat-ended",
                 "ended_at": "2026-09-01T09:30:00Z", "end_kind": "terminated",
-                "outside_activity_at": "2026-09-01T09:45:00Z"
+                "outside_activity_at": "2026-09-01T09:45:00Z", "closed_at": null
             },
             {
                 "agent_run_id": "chat-deleted", "host": "t3_thread", "t3_thread_id": "thread-chat-deleted",
-                "ended_at": "2026-09-01T09:20:00Z", "end_kind": "lost", "outside_activity_at": null
+                "ended_at": "2026-09-01T09:20:00Z", "end_kind": "lost", "outside_activity_at": null,
+                "closed_at": null
             }
         ])
     );
+}
+
+#[tokio::test]
+async fn closed_chats_come_only_in_their_own_flagged_part_with_their_own_bound() {
+    let database = database().await;
+    let module = "ffffffffffffffffffffffffffffffff";
+    insert_instant_run(&database, module, "chat-live", "t3_thread", "running", None, "2026-09-01T10:00:00Z").await;
+    for index in 0..25 {
+        let created = format!("2026-09-01T07:00:{index:02}Z");
+        let ended = format!("2026-09-01T08:00:{index:02}Z");
+        insert_instant_run(&database, module, &format!("open-{index:03}"), "t3_thread", "terminated", Some(&ended), &created).await;
+    }
+    for index in 0..25 {
+        // Closed chats ended later than every open one: they still must not
+        // push an open ended chat out of its bound.
+        let created = format!("2026-09-01T08:30:{index:02}Z");
+        let ended = format!("2026-09-01T09:00:{index:02}Z");
+        insert_instant_run(&database, module, &format!("closed-{index:03}"), "t3_thread", "terminated", Some(&ended), &created).await;
+    }
+    database
+        .execute_unprepared("UPDATE agent_runs SET closed_at = '2026-09-01T09:30:00Z' WHERE id LIKE 'closed-%'")
+        .await
+        .unwrap();
+    let endpoint = schema_with(database).await;
+
+    let rows = tickets(&endpoint, module).await;
+    let rows = rows.as_array().unwrap();
+    let ids: Vec<_> = rows
+        .iter()
+        .map(|row| row["agent_run_id"].as_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(rows.len(), 41);
+    assert_eq!(ids[0], "chat-live");
+    let open: Vec<_> = (5..25).rev().map(|index| format!("open-{index:03}")).collect();
+    assert_eq!(ids[1..21], open[..]);
+    assert!(rows[..21].iter().all(|row| row["closed_at"].is_null()));
+    let closed: Vec<_> = (5..25).rev().map(|index| format!("closed-{index:03}")).collect();
+    assert_eq!(ids[21..], closed[..]);
+    assert!(rows[21..]
+        .iter()
+        .all(|row| row["closed_at"] == "2026-09-01T09:30:00Z"));
 }

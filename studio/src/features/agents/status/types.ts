@@ -65,6 +65,8 @@ export interface RunRecord {
   host?: string;
   /** A turn started on the chat host after the run ended. */
   outside_activity_at?: string | null;
+  /** A person closed this chat; outside activity clears it. */
+  closed_at?: string | null;
 }
 export interface AgentStatusScope { project_id: string; task_id: string | null }
 export interface AutomationAttemptRecord {

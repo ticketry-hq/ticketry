@@ -14,6 +14,22 @@ function sameTab(
   return left.id === right.id;
 }
 
+/**
+ * The index one step from `from` in `delta`'s direction, past any skipped
+ * tab, or `from` itself when no tab is left that way.
+ */
+function stepPastSkipped(
+  tabs: readonly TaskWorkspaceTabIdentity[],
+  from: number,
+  delta: 1 | -1,
+  skips: (tab: TaskWorkspaceTabIdentity) => boolean,
+): number {
+  for (let index = from + delta; index >= 0 && index < tabs.length; index += delta) {
+    if (!skips(tabs[index])) return index;
+  }
+  return from;
+}
+
 function isXtermInput(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && target.closest(".xterm") !== null;
 }
@@ -109,6 +125,7 @@ export function useTaskWorkspaceTabNavigation({
   launcherTriggerRef,
   onBeforeFirst,
   modal = false,
+  skips = () => false,
 }: {
   tabs: readonly TaskWorkspaceTabIdentity[];
   activeTab: TaskWorkspaceTabIdentity;
@@ -122,6 +139,8 @@ export function useTaskWorkspaceTabNavigation({
   onBeforeFirst?: () => void;
   /** Mounted overlay workspaces take modal ownership ahead of background hosts. */
   modal?: boolean;
+  /** Tabs the arrows step past and Enter does not dive into (a closing chat). */
+  skips?: (tab: TaskWorkspaceTabIdentity) => boolean;
 }): void {
   const entryRef = useRef<MountedWorkspaceEntry | null>(null);
   entryRef.current ??= {
@@ -160,6 +179,7 @@ export function useTaskWorkspaceTabNavigation({
           launcherTriggerRef.current?.click();
           return "acted";
         }
+        if (skips(highlightedTab)) return "acted";
         diveTab(highlightedTab, true);
         return "acted";
       }
@@ -174,7 +194,7 @@ export function useTaskWorkspaceTabNavigation({
         launcher &&
         document.activeElement === launcher
       ) {
-        highlightTab(tabs[tabs.length - 1]);
+        highlightTab(tabs[stepPastSkipped(tabs, tabs.length, -1, skips)] ?? tabs[tabs.length - 1]);
         launcher.closest<HTMLElement>('[role="tablist"]')?.focus({
           preventScroll: true,
         });
@@ -185,18 +205,11 @@ export function useTaskWorkspaceTabNavigation({
         tabs.findIndex((tab) => sameTab(tab, highlightedTab)),
       );
       const delta = actionId === "highlight-next" ? 1 : -1;
-      if (
-        delta > 0 &&
-        currentIndex === tabs.length - 1 &&
-        launcher
-      ) {
+      const nextIndex = stepPastSkipped(tabs, currentIndex, delta, skips);
+      if (nextIndex === currentIndex && delta > 0 && launcher) {
         launcher.focus({ preventScroll: true });
         return "acted";
       }
-      const nextIndex = Math.min(
-        tabs.length - 1,
-        Math.max(0, currentIndex + delta),
-      );
       if (nextIndex === currentIndex) return "clamped";
       highlightTab(tabs[nextIndex]);
       return "acted";
@@ -212,14 +225,11 @@ export function useTaskWorkspaceTabNavigation({
         tabs.findIndex((tab) => sameTab(tab, activeTab)),
       );
       const delta = actionId === "workspace-tab-next" ? 1 : -1;
-      if (delta < 0 && currentIndex === 0 && onBeforeFirst) {
+      const nextIndex = stepPastSkipped(tabs, currentIndex, delta, skips);
+      if (delta < 0 && nextIndex === currentIndex && onBeforeFirst) {
         onBeforeFirst();
         return;
       }
-      const nextIndex = Math.min(
-        tabs.length - 1,
-        Math.max(0, currentIndex + delta),
-      );
       if (nextIndex !== currentIndex) selectTab(tabs[nextIndex]);
     };
   });

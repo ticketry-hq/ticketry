@@ -9,11 +9,11 @@
 - Create-batch safety: private for the same reason, compounded across runs.
 - Update safety: generated update remains private; only the restricted title input is public.
 - Delete safety: private; deletion bypasses durable terminal cleanup and run history ownership.
-- Smallest custom seam: `update_agent_run(id: String!, input: AgentRunUpdateInput!): AgentRuns!`, whose input carries three exclusive patches, `conversationTitle: String`, `end: Boolean` and `acknowledgeOutsideActivity: Boolean`. Exactly one must be sent; each preserves `omitted | null | value`, and null is `invalid_input` for all three.
+- Smallest custom seam: `update_agent_run(id: String!, input: AgentRunUpdateInput!): AgentRuns!`, whose input carries four exclusive patches, `conversationTitle: String`, `end: Boolean`, `acknowledgeOutsideActivity: Boolean` and `close: Boolean`. Exactly one must be sent; each preserves `omitted | null | value`, and null is `invalid_input` for all four.
 - SeaORM transaction/domain module used: terminal instant-run ticket title update uses a SeaORM transaction, eligibility join, and an ActiveModel with only the changed title set.
 - Protected fields excluded: identity, issue ownership, provider/session identity, scope, status, lifecycle, timestamps, prompts, launch configuration and filesystem fields.
 - Identity/scope binding: required exact run ID; live instant AgentRun and private instant launch material must agree on issue identity, with nonempty persisted project and module identities and no document scope. No provider or runtime availability dependency.
-- Drift/regression test: `instant_conversation_title_graphql` checks the three-field input allowlist, exclusivity, protected writes, blank rejection, unrelated scopes, durable reopen and unchanged lifecycle/session identity. Runs schema tests prove additive nullable migration preserves existing rows.
+- Drift/regression test: `instant_conversation_title_graphql` checks the four-field input allowlist, exclusivity, protected writes, blank rejection, unrelated scopes, durable reopen and unchanged lifecycle/session identity. Runs schema tests prove additive nullable migration preserves existing rows.
 - Registry entry, if this is genuinely non-CRUD: none; this is restricted AgentRun model CRUD, recorded in the terminal aggregate custom mutation audit.
 
 ### Patch: `end` (chat runs only)
@@ -34,3 +34,14 @@
 - SeaORM transaction/domain module used: `outside_activity.rs`, one ActiveModel update setting only `t3_outside_activity_at` to NULL; an unmarked run is returned unchanged. The watcher's cursor (`t3_watch_ordinal`, `t3_watch_sequence`) is untouched, so the same T3 turn never marks the chat again.
 - No status event: the caller refreshes its ticket list.
 - Test: `instant_run_ticket::outside_activity` and `instant_conversation_title_graphql`.
+
+### Patch: `close` (chat runs only)
+
+- Exact missing behavior: a person closes a chat for good from its tab. A live chat must end as End ends it, and the chat must leave the Conversations rows and the ticket's Chat tab, yet still count as ended today and come back if T3 sees a new turn on it.
+- Why generated update is insufficient: closing a live chat is End's terminal fact and cleanup journal plus a `closed_at` mark, in one transaction, so a refused or failed close leaves neither half. `closed_at` is exposed read-only (AgentRuns has no generated insert or update input), and a generated field write could not end the run.
+- Shape: `close: true` only; `false` or `null` is `invalid_input`; exclusive with the other three fields. Allowed only when `host = 't3_thread'`; a terminal run is refused with `agent_run_end_unsupported`, as End is, naming `terminal_session_update`.
+- SeaORM transaction/domain module used: `close.rs` calls `ticketry_runs::close_chat_run`, which in one transaction applies the same terminal fact and cleanup as End (`end_live_in`, shared with `end_chat_run`) when the run is live, then sets `closed_at` and appends an `agent_run.terminal_activity` frame (`type: "closed"`) carrying the run's holding read after the mark, so every watcher learns `closed_at` and the frame follows the end's own; it commits, then wakes the status stream. A closed run is returned unchanged; an ended one is only marked.
+- Reopening: the watcher's outside-activity write clears `closed_at` with the mark it sets when the turn was requested after the close (`ticketry-chat-host` `outside_activity.rs`), so a closed chat with a new T3 turn is listed again; a turn from before the close, seen by a later poll, marks the chat and leaves it closed.
+- Reads: `instant_run_tickets` lists closed chats in their own part after the ended ones, most recently ended first and bounded at 20 like that part, all parts read in one transaction, with `closed_at` set; the page hides them as rows but counts them as ended today.
+- Protected fields excluded: the caller cannot choose the outcome, time, origin, exit code or close time.
+- Test: `instant_run_ticket::close` (`close_tests.rs`: live chat ends and closes, ended chat is only marked, both closes stream their mark after the end, a second close is unchanged, a reopened chat closes again, terminal refused, unknown run not found), `instant_conversation_title_graphql` (exclusivity, terminal refusal), `instant_run_ticket_graphql` (closed part and its bound) and the chat host's `watcher_reopen_tests.rs`.

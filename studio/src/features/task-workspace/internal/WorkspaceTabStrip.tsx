@@ -5,7 +5,7 @@ import {
   presentTerminalRuns,
   type SessionTab,
 } from "../../agents/terminal";
-import { ChatWorkspaceTab, closeChatTab, type ChatTabs } from "../../agent-chat";
+import { ChatWorkspaceTab, closeChat, type ChatTabs } from "../../agent-chat";
 import type { EditViewZone } from "../../../state/clientStore";
 import { WorkspaceTab } from "./WorkspaceTab";
 import type { TaskWorkspaceTabIdentity } from "./useTaskWorkspaceTabNavigation";
@@ -261,9 +261,10 @@ export function WorkspaceTabStrip({
                   highlighted={showTabHighlight && isHighlighted(highlightedTab, identity)}
                   allowHoverEmphasis={allowTabHoverEmphasis}
                   onClick={() => onSelectTab(identity)}
-                  // A hosted chat is the Conversation itself: it ends, it is never closed.
-                  onClose={chat.hosted ? undefined : () => closeChatTab(bucket, identity.id)}
-                  closeLabel={chat.hosted ? undefined : presented.closeLabel}
+                  // A development chat hides; a hosted chat closes (ending it when live).
+                  onClose={() => void closeChat(bucket, identity.id)}
+                  closeLabel={presented.closeLabel}
+                  closing={presented.closing}
                   dropIntent={terminal
                     ? chatTabDropMarker(
                       reorderDrag.dropIntentFor({ kind: "terminal", id: terminal.tab.id }),

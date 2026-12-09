@@ -22,13 +22,19 @@ export interface HostedRow {
   ended_at: string | null;
   end_kind: string | null;
   outside_activity_at: string | null;
+  closed_at: string | null;
 }
 
 /** A live hosted row unless `endedAt` is given; `endKind` defaults to terminated once ended. */
 export function hostedRow(
   agentRunId: string,
   title: string,
-  options: { endedAt?: string | null; endKind?: string | null; outsideActivityAt?: string | null } = {},
+  options: {
+    endedAt?: string | null;
+    endKind?: string | null;
+    outsideActivityAt?: string | null;
+    closedAt?: string | null;
+  } = {},
 ): HostedRow {
   const endedAt = options.endedAt ?? null;
   return {
@@ -41,6 +47,7 @@ export function hostedRow(
     ended_at: endedAt,
     end_kind: endedAt ? options.endKind ?? "terminated" : null,
     outside_activity_at: options.outsideActivityAt ?? null,
+    closed_at: options.closedAt ?? null,
   };
 }
 
@@ -244,10 +251,8 @@ export const chatHostCases = {
     // The one terminal host stays mounted for the workspace, hidden behind the chat.
     await expect(page.getByTestId("terminal-host-wrapper")).toBeHidden();
     await expect(page.locator(`[data-terminal-run-id="${LIVE}"]`)).toHaveCount(0);
-    await expect(page.getByRole("button", { name: /^Close chat for / })).toHaveCount(0);
-    // A hosted chat does not close: Command-W changes nothing.
-    await page.keyboard.press("Meta+w");
-    await expect(tabs.getByRole("tab", { name: "Chat for Live tab chat" })).toHaveAttribute("aria-selected", "true");
+    // A hosted chat tab offers Close; closing it is @case-agent-chat-close.
+    await expect(tabs.getByRole("button", { name: "Close chat for Live tab chat" })).toBeVisible();
     expect(await savedTarget(page, context.moduleId)).toEqual({ kind: "chat", agentRunId: LIVE });
     // The keyboard reaches the ended chat's tab from the row list; Enter opens it.
     for (let step = 0; step < 8 && await row(page, ENDED).getAttribute("aria-selected") !== "true"; step += 1) {

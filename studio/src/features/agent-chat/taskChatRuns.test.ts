@@ -76,4 +76,24 @@ describe("a ticket's chat runs", () => {
       runId: "run-2", ended: true, endKind: "lost", outsideActivityAt: null,
     }]);
   });
+
+  it("gives a closed run no tab and never falls back to it", () => {
+    const fallback = selectTaskChatRuns(holding(
+      run("run-1", { state: "exited" }),
+      run("run-2", { state: "lost", closed_at: "2026-12-08T11:00:00Z" }),
+    ), TASK);
+    expect(fallback.map((entry) => entry.runId)).toEqual(["run-1"]);
+    const allClosed = selectTaskChatRuns(holding(
+      run("run-1", { state: "exited", closed_at: "2026-12-08T11:00:00Z" }),
+      run("run-2", { state: "lost", closed_at: "2026-12-08T11:01:00Z" }),
+    ), TASK);
+    expect(allClosed).toEqual([]);
+    expect(chatTabsFor({ ...none, taskChatRuns: allClosed }).size).toBe(0);
+  });
+
+  it("names a ticket's Chat tab after its ticket", () => {
+    const runs = selectTaskChatRuns(holding(run("run-1")), TASK);
+    const tabs = chatTabsFor({ ...none, taskChatRuns: runs, ticketTitle: "Fix resize" });
+    expect(tabs.get("run-1")?.label).toBe("Fix resize");
+  });
 });

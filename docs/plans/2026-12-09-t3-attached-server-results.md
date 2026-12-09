@@ -41,9 +41,9 @@ name were exercised.
 | S4 | done: run-server names come from one scheme (`ticketry-r<n>` built-in, `tk<tag>r<n>` attached) taken from the `HostAccess` variant; overhaul-942 (two tags on one server leave each other alone) and the D13 length test pass. Rule 17: only the pre-existing comment | e0782924 |
 | S5 | done: an attached launch reads the saved mode once, starts no installer or supervisor and polls the user's server (`AttachedHost`): Ready, Unreachable, `serverChanged` (D20, nothing signed in sent), `signInExpired`; launches, recovery, follow-ups and cleanup connect through it with the install's tagged names; overhaul-939 (tagged names, no `continueThreadsAfterServerUpdate`, across two starts) and D19 (no Rust source names a port in 3773–3783) pass. Rule 17: only the pre-existing comment | ad6a470f, c4591d58 |
 | S6 | done: `agent_chat_server_read`, `_connect`, `_set_mode`, `_disconnect` (desktop and the unavailable stubs, registered in every list); D17 blocking work (`blocking_work`), the in-memory switch-pending flag that refuses ticket launches and new Conversations only (overhaul-943, chat-host, launch and desktop tests), Connect's guard before the code is spent, Disconnect that removes only this install's run servers then deletes the record and clears the chat views' store; no answer carries the sentinel sign-in. Acceptance markers [overhaul-942] (Rust, S4's test) and [overhaul-943] (desktop) join the gate. Page types only (`chatServerPayload.ts`, `ChatServerRuntime`); the invoke client is S7's | f8da0ce5 |
-| S7 | done: Settings > Conversations **Chat server** choice, connect form, Disconnect confirm, host rows and refusals (`features/agent-chat/server-mode/`, invoke client `desktopChatServer.ts`); install state `attached` with `installBlocksChat` false and attached wording on the tab, composer, run-host menu, Default host and refusal toast; the attached protocol-mismatch notice in Rust; `ConfirmStrip` moved to `shared/ui`. Acceptance [overhaul-939], [overhaul-941], [overhaul-945] (vitest) and [overhaul-946] join the gate. Built by two Opus helpers on disjoint files (vitest only); typecheck, desktop tests and the gate run by me | 67364c90 |
+| S7 | done: Settings > Conversations **Chat server** choice, connect form, Disconnect confirm, host rows and refusals (`features/agent-chat/server-mode/`, invoke client `desktopChatServer.ts`); install state `attached` with `installBlocksChat` false and attached wording on the tab, composer, run-host menu, Default host and refusal toast; the attached protocol-mismatch notice in Rust; `ConfirmStrip` moved to `shared/ui`. Acceptance [overhaul-939], [overhaul-941], [overhaul-945] (vitest) and [overhaul-946] join the gate. Built by two Opus helpers on disjoint files (vitest only); typecheck, desktop tests and the gate run by me | 67364c90, cd909a2b (pending-switch refusal wording) |
 | S8 | done: in an attached launch the six phone commands answer `noChatHost.attached` before any host lookup (desktop test, red first, overhaul-944); Settings > Phone shows "Your phone pairs with T3 Code itself. In T3 Code, open Settings > Sharing & access." with no route, code, list or button, from the install state at once or from the refused read, and an attached lede. Acceptance [overhaul-944] (vitest) joins the gate | f4a44ba2 |
-| S9 | done: `attached_search.rs` reads the descriptor, with no credential, on every port of the search range when the saved origin stops answering or names another environment, adopts the lowest whose environment is the record's, saves it with the same sign-in (never over a Disconnect or new link saved meanwhile) and lets the next poll sign in there; the desktop passes `T3_CODE_SEARCH_PORTS` from its own file, the scan's only allowed file. Red first: four search tests and overhaul-940 (launch refused while down, found on another port, next launch runs, no new link). Acceptance [overhaul-940] (Rust) joins the gate with both sentences | d8889928 |
+| S9 | done: `attached_search.rs` reads the descriptor, with no credential, on every port of the search range when the saved origin stops answering or names another environment, adopts the lowest whose environment is the record's, saves it with the same sign-in (never over a Disconnect or new link saved meanwhile) and lets the next poll sign in there; the desktop passes `T3_CODE_SEARCH_PORTS` from its own file, the scan's only allowed file. Red first: four search tests and overhaul-940 (launch refused while down, found on another port, next launch runs, no new link). Acceptance [overhaul-940] (Rust) joins the gate with both sentences | d8889928, 9e46d263 (step D review fixes) |
 
 ## Where the code or the spike differed from the plan
 
@@ -263,7 +263,90 @@ Its seven findings and what was done:
 
 ## Commands (section 9)
 
-(filled in at step D)
+Run at step D from `9e46d263`, in order (logs stayed in the scratch root;
+times IST). The step 0 baseline is
+`.scratch/t3-chat-host/phase-6/evidence/baseline-failures.txt`.
+
+1. `bun run typecheck`: **pass** (05:28).
+2. `bun run --cwd studio test` (single worker): 6 failed, 2735 passed (2741), in
+   4 files. These are **exactly the baseline six**:
+   - `authoredOrderByContract`;
+   - `editionSeamContract`;
+   - `WorktreeBlock` (2: "discards only after explicit confirmation", "shows
+     + Worktree when none exists");
+   - `statusStreamFeed` (2: "refetches canonical holdings…", "re-reads every
+     visible holding…").
+
+   None is new and none is in chat code.
+3. `bun run --cwd studio build`: **pass** (no baseline).
+4. `bun run --cwd studio test:overhaul`: **failed twice under load, not in
+   chat code.** The baseline was 1202 + 51 passed.
+   - At 05:57, with load averages 38–48 from other work on this Mac, it gave
+     60 + 4 failures in 39 files.
+   - At 06:29 it gave 14 failures in 7 files (load rose to 45 again during
+     the run). These were onboarding completion, Changes workspace, terminal
+     panel furniture and native dormancy acceptance.
+
+   The errors were 5 s timeouts and missing elements, each alongside jsdom's
+   "HTMLCanvasElement.prototype.getContext not implemented" message. No
+   failing file is a chat, server-mode or phone suite.
+
+   Then, at the same commit:
+   - the 36 failing files of the main batch, re-run with two workers: **36
+     files, 145 tests passed**;
+   - the Pocock config re-run: **17 files, 51 tests passed**.
+
+   Recorded as load timing (rule 28: no third whole run). The morning check
+   should run `test:overhaul` once on a quiet machine.
+5. From `studio/src-tauri`, all **pass**:
+   - `cargo test -p ticketry-chat-host`: 438 passed, 2 ignored, plus the
+     port-range scan (2);
+   - `cargo test -p ticketry-desktop --features agent-chat` (no filter): 234
+     passed;
+   - `cargo test -p ticketry-launch`: 61 + 48 + 6 + 2 + 1 + 1 passed;
+   - `cargo test -p ticketry --test public_api_boundary_contract`: 1 passed;
+   - `cargo check --locked`, `cargo check --locked -p ticketry-dev-tools` and
+     `cargo check --locked -p ticketry --tests`: pass.
+
+   Warnings: the only one in a file changed tonight is the existing
+   `USER_NOTICE_EVENT is never used` in `service_state.rs`, also in the
+   baseline.
+6. Feature e2e (pocock edition, temporary data folders, no chat host), all
+   **verified**, 0 failed:
+   - `agent-chat`: 12/12 cases, 24 Playwright tests (run
+     `2026-12-09T01-15-20-866Z-811b063e`). The first run (`…01-07-18…`) also
+     passed 24/24, but the report marked it invalidated for source drift:
+     I edited this results file while it ran. Re-run with nothing changing.
+   - `settings`: 19/19, 38 tests (`…01-10-05…`).
+   - `phone-pairing`: 2/2, 3 tests (`…01-12-58…`).
+   - `ticket-chat-runs`: 4/4, 8 tests (`…01-13-26…`).
+   - `test:e2e:features --check`: "Feature-suite contract: no violations".
+
+   The run folders are under `.ticketry-dev/e2e-results/` (ignored by git).
+   No baseline.
+7. `bun run reuse:check`: **pass**, 0 blocking, 1355 advisory (no baseline).
+
+## Servers and scratch root (step D)
+
+`servers.txt` lists three stand-ins, all started through the wrapper:
+- pid 21386 on 47340;
+- pid 45572 on 47340;
+- pid 48830 on 47341.
+
+At 06:52 none of these pids was alive (each was stopped by rule 11 or its
+timer during the spike), so no signal was needed at step D.
+
+`lsof -nP -iTCP:47340-47349 -sTCP:LISTEN` printed nothing (exit 1):
+
+```
+$ lsof -nP -iTCP:47340-47349 -sTCP:LISTEN
+$
+```
+
+The scratch root's real path (first line of this file) is not empty, not
+`/`, and not inside the repository or the home folder: it is under
+`/private/tmp/claude-501/…/scratchpad/`, mode 0700. It is deleted after this
+commit (step D 5).
 
 ## Refused, skipped, left behind
 
@@ -349,3 +432,9 @@ T3 Code or started the app, so all of this is unproven until then.
    to work as before.
 10. Repeat steps 1, 2 and 4 on a profile where the built-in chat host was
     never downloaded. Expect Chat to be offered and no **Download** button.
+11. On a quiet machine, run `bun run --cwd studio test:overhaul` once. It
+    failed under load at step D in suites outside chat code, then passed
+    file by file (see Commands, 4).
+12. Review finding 2 (see Step D review) is open: a connection made in the
+    seconds after T3 Code restarts uses the last poll's port. Decide whether
+    each credentialed connection should read the descriptor first.

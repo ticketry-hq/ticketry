@@ -16,15 +16,17 @@ use std::pin::Pin;
 
 use chrono::Utc;
 use sea_orm::{
-    sea_query::Expr, ColumnTrait, DatabaseTransaction, EntityTrait, QueryFilter, TransactionTrait,
+    sea_query::Expr, ActiveModelTrait, ColumnTrait, DatabaseTransaction, EntityTrait, QueryFilter,
+    TransactionTrait,
 };
 use serde_json::Value;
 
 use super::entities::operation as operation_entity;
 use super::records::operation;
 use super::{
-    claim::validate_owner, intent, sanitize, timestamp, WorkspaceOperationError,
-    WorkspaceOperationErrorCode, WorkspaceOperationJournal, WorkspaceOperationRecord,
+    claim::validate_owner, intent, prepare::pending_model, sanitize, timestamp,
+    WorkspaceOperationError, WorkspaceOperationErrorCode, WorkspaceOperationIntent,
+    WorkspaceOperationJournal, WorkspaceOperationRecord,
 };
 
 const MAX_CODE: usize = 64;
@@ -69,6 +71,47 @@ pub type Settlement<'t> =
     Pin<Box<dyn Future<Output = Result<(), WorkspaceOperationError>> + Send + 't>>;
 
 impl WorkspaceOperationJournal {
+    /// Commit a receipt and its database-only effect without leaving recoverable
+    /// work behind. The callback must only touch the settlement transaction.
+    pub(crate) async fn apply_local(
+        &self,
+        intent: WorkspaceOperationIntent,
+        result: Value,
+        evidence: Value,
+        settlement: impl for<'t> FnOnce(&'t DatabaseTransaction) -> Settlement<'t> + Send,
+    ) -> Result<bool, WorkspaceOperationError> {
+        let intent = intent.normalized()?;
+        let outcome = validated(WorkspaceOperationOutcome::Applied { result, evidence })?;
+        let _write_guard = self.lock_write().await;
+        let transaction = ticketry_work_management::begin_write(self.database()).await?;
+        if let Some(existing) = operation_entity::Entity::find_by_id(&intent.operation_id)
+            .one(&transaction)
+            .await?
+        {
+            verify_local_replay(&operation(existing), &intent.fingerprint)?;
+            transaction.commit().await?;
+            return Ok(false);
+        }
+        pending_model(&intent).insert(&transaction).await?;
+        settlement(&transaction).await?;
+        let now = timestamp::database_format(Utc::now());
+        apply(&transaction, &intent.operation_id, &outcome, &now).await?;
+        transaction.commit().await?;
+        Ok(true)
+    }
+
+    pub(crate) async fn replay_local(
+        &self,
+        intent: &WorkspaceOperationIntent,
+    ) -> Result<bool, WorkspaceOperationError> {
+        let intent = intent.normalized()?;
+        if let Some(existing) = self.find(&intent.operation_id).await? {
+            verify_local_replay(&existing, &intent.fingerprint)?;
+            return Ok(true);
+        }
+        Ok(false)
+    }
+
     /// Settle an operation on its own.
     pub async fn settle(
         &self,
@@ -171,6 +214,25 @@ impl WorkspaceOperationJournal {
             settled: true,
         })
     }
+}
+
+fn verify_local_replay(
+    existing: &WorkspaceOperationRecord,
+    fingerprint: &str,
+) -> Result<(), WorkspaceOperationError> {
+    if existing.intent_fingerprint != fingerprint {
+        return Err(WorkspaceOperationError::new(
+            WorkspaceOperationErrorCode::FingerprintConflict,
+            "The Workspace Operation identity is already durable under different intent.",
+        ));
+    }
+    if existing.state != "applied" || existing.result().is_none() {
+        return Err(WorkspaceOperationError::new(
+            WorkspaceOperationErrorCode::AlreadySettled,
+            "The Workspace Operation does not hold an applied result.",
+        ));
+    }
+    Ok(())
 }
 
 async fn apply(

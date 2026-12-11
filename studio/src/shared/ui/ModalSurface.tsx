@@ -8,13 +8,14 @@ export interface ModalSurfaceProps {
   ariaLabel?: string;
   width?: string;
   onClose: () => void;
+  closeDisabled?: boolean;
   initialFocusRef?: RefObject<HTMLElement>;
   children: ReactNode;
   onKeyDownCapture?: (event: KeyboardEvent<HTMLDivElement>) => void;
 }
 
 export function ModalSurface({ title, ariaLabel, width = "w-[70ch]", onClose,
-  initialFocusRef, children, onKeyDownCapture }: ModalSurfaceProps) {
+  closeDisabled, initialFocusRef, children, onKeyDownCapture }: ModalSurfaceProps) {
   const cardRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -55,7 +56,7 @@ export function ModalSurface({ title, ariaLabel, width = "w-[70ch]", onClose,
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
-      onClose();
+      if (!closeDisabled) onClose();
     }
   }
 
@@ -64,7 +65,7 @@ export function ModalSurface({ title, ariaLabel, width = "w-[70ch]", onClose,
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60"
       data-native-terminal-overlay
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) {
+        if (!closeDisabled && e.target === e.currentTarget) {
           onClose();
         }
       }}
@@ -88,9 +89,10 @@ export function ModalSurface({ title, ariaLabel, width = "w-[70ch]", onClose,
           ) : <span />}
           <button
             type="button"
+            disabled={closeDisabled}
             onClick={() => onClose()}
             aria-label="Close dialog"
-            className="px-2 py-1 text-lg leading-none text-text-muted hover:bg-pane-title hover:text-text-primary"
+            className="px-2 py-1 text-lg leading-none text-text-muted enabled:hover:bg-pane-title enabled:hover:text-text-primary disabled:opacity-40"
           >
             ×
           </button>

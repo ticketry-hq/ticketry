@@ -158,6 +158,18 @@ impl AttachedHost {
         self.signals.endpoint()
     }
 
+    /// The Ready endpoint still has the same saved sign-in and origin.
+    pub(crate) fn endpoint_is_attached(&self, endpoint: &Arc<SupervisedEndpoint>) -> bool {
+        let Ok(Some(record)) = attached_record(&self.data_dir, self.environment_id.as_deref())
+        else {
+            return false;
+        };
+        record.connection.origin == endpoint.origin()
+            && record.connection.environment_id == endpoint.environment_id()
+            && same(&record.bearer, &endpoint.bearer_token())
+            && self.endpoint().is_some_and(|current| Arc::ptr_eq(&current, endpoint))
+    }
+
     pub(crate) fn ready_epoch(&self) -> u64 {
         self.signals.ready_epoch()
     }

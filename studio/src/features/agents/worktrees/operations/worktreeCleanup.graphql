@@ -10,6 +10,7 @@ mutation WorktreeCleanup($taskId: String!, $operationId: String!, $confirmed: Bo
       task_id
       top_level_task_id
       is_shared
+      adopted_from_t3
       branch
       base_branch
       base_commit

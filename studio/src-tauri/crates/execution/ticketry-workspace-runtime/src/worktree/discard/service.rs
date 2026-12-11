@@ -92,6 +92,7 @@ impl WorktreeDiscardService {
         else {
             return self.nothing_indexed(task_id, operation_id).await;
         };
+        self.executor.check_t3_protection(&row).await?;
         let plan = DiscardPlan::for_row(&row);
 
         self.execute(task_id, operation_id, identity::intent(operation_id, &plan))
@@ -128,6 +129,7 @@ impl WorktreeDiscardService {
             .one(self.executor.work_items())
             .await?
             .ok_or_else(WorktreeDiscardError::cleanup_ineligible)?;
+        self.executor.check_t3_protection(&row).await?;
         let plan = DiscardPlan::for_row(&row);
         let expectation = self.executor.prepare_cleanup(&plan).await?;
         let intent = identity::cleanup_intent(operation_id, &plan, &expectation);

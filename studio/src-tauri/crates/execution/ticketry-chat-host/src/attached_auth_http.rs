@@ -66,15 +66,18 @@ pub(crate) async fn read_descriptor_on_origin(origin: &str) -> DescriptorRead {
 }
 
 pub(crate) async fn read_loopback_descriptor(port: u16) -> DescriptorRead {
-    let Ok(client) = reqwest::Client::builder()
-        .timeout(AUTH_TIMEOUT)
-        .redirect(reqwest::redirect::Policy::none())
-        .no_proxy()
-        .build()
-    else {
+    let Ok(client) = loopback_client(AUTH_TIMEOUT) else {
         return DescriptorRead::NotAnswering;
     };
     descriptor_at(client, &format!("http://127.0.0.1:{port}")).await
+}
+
+pub(crate) fn loopback_client(timeout: Duration) -> Result<reqwest::Client, reqwest::Error> {
+    reqwest::Client::builder()
+        .timeout(timeout)
+        .redirect(reqwest::redirect::Policy::none())
+        .no_proxy()
+        .build()
 }
 
 async fn descriptor_at(client: reqwest::Client, origin: &str) -> DescriptorRead {
@@ -124,7 +127,7 @@ impl fmt::Display for AuthCallError {
     }
 }
 
-async fn read_json<T: for<'de> Deserialize<'de>>(
+pub(crate) async fn read_json<T: for<'de> Deserialize<'de>>(
     sent: Result<reqwest::Response, reqwest::Error>,
 ) -> Result<T, AuthCallError> {
     let response = sent.map_err(|_| AuthCallError::Transport)?;

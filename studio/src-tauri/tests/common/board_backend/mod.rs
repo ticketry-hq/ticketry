@@ -183,6 +183,15 @@ impl BoardBackend {
         self.running().runtime.commands()
     }
 
+    /// The workspace commands used by the production desktop and Board runtime.
+    #[allow(dead_code)]
+    pub fn worktree_operations(&self) -> &ticketry_workspace_runtime::WorktreeOperations {
+        self.running()
+            .runtime
+            .worktree_operations()
+            .expect("compose Worktree operations for the board backend")
+    }
+
     #[allow(dead_code)]
     pub fn board_workflow_slot(&self) -> ticketry_work_management::BoardWorkflowSlot {
         self.running().runtime.board_workflow_slot()

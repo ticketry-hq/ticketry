@@ -5,6 +5,7 @@ import type {
   PromptInputPayload,
 } from "../../features/agents/terminal";
 import type { ParentUpdatePayload } from "../../features/studio/modals/ParentUpdate";
+import type { T3WorktreeLinkPayload } from "../../features/agents/worktrees/t3-adoption/T3WorktreeLinkDialog";
 import { studioRuntime } from "../../runtime";
 import {
   createLazyModalComponents,
@@ -18,6 +19,7 @@ const MODAL_LABELS: Record<ModalDescriptor["type"], string> = {
   "agent-picker": "Agent picker",
   "prompt-input": "Prompt",
   "module-folder": "Module folder",
+  "t3-worktree-link": "T3 Code worktree",
   settings: "Settings",
   "keyboard-shortcuts": "Keyboard shortcuts",
   "status-update": "Status update",
@@ -70,6 +72,15 @@ function renderModal(
     case "module-folder":
       return (
         <modals.ModuleFolder payload={top.payload as unknown as ModuleFolderPayload} />
+      );
+    case "t3-worktree-link":
+      return (
+        <modals.T3WorktreeLink
+          payload={top.payload as unknown as T3WorktreeLinkPayload}
+          onClose={() => useModalStore.setState(({ modalStack }) => ({
+            modalStack: modalStack.filter((modal) => modal !== top),
+          }))}
+        />
       );
     case "settings":
       return <modals.SettingsModal />;

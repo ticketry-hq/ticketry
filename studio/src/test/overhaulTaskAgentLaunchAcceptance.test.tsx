@@ -207,6 +207,7 @@ describe("overhaul acceptance — task agent launch", () => {
       behind: null,
       conflict: null,
       checkout_present: null,
+      adopted_from_t3: false,
       ephemeral: false,
       reason: null,
     };
@@ -223,6 +224,7 @@ describe("overhaul acceptance — task agent launch", () => {
       behind: 0,
       conflict: false,
       checkout_present: true,
+      adopted_from_t3: false,
     };
     let worktreeCreated = false;
     const trust = vi.fn(async (provider: string, approval: string | null) => ({

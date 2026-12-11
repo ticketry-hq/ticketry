@@ -3983,6 +3983,7 @@ export type WorktreeMergeResult = {
 
 export type WorktreeStatusView = {
   __typename?: 'WorktreeStatusView';
+  adopted_from_t3: Scalars['Boolean']['output'];
   ahead?: Maybe<Scalars['Int']['output']>;
   base_branch?: Maybe<Scalars['String']['output']>;
   base_commit?: Maybe<Scalars['String']['output']>;

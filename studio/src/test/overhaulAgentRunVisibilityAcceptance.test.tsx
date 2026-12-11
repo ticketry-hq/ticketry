@@ -128,6 +128,7 @@ describe("overhaul acceptance - acknowledged Agent Run visibility", () => {
             behind: null,
             conflict: null,
             checkout_present: false,
+            adopted_from_t3: false,
             ephemeral: false,
             reason: null,
           },

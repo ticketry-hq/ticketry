@@ -44,6 +44,7 @@ const UNMODELED_CAUGHT_UP_READS: Record<string, (variables: Record<string, unkno
       behind: null,
       conflict: null,
       checkout_present: null,
+      adopted_from_t3: false,
       ephemeral: false,
       reason: null,
     },

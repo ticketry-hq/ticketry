@@ -34,6 +34,7 @@ const absent = {
   behind: null,
   conflict: null,
   checkout_present: null,
+  adopted_from_t3: false,
   ephemeral: false,
   reason: null,
 };
@@ -52,6 +53,7 @@ const live = {
   behind: 0,
   conflict: false,
   checkout_present: true,
+  adopted_from_t3: false,
 };
 
 /// What Rust answers a discard with: whether it removed the checkout, and the

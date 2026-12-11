@@ -52,6 +52,13 @@ pub struct WorktreeDiscardError {
 }
 
 impl WorktreeDiscardError {
+    pub(crate) fn adopted_checkout() -> Self {
+        Self::new(
+            WorktreeDiscardErrorCode::OperationInvalid,
+            "Unlink this adopted checkout to preserve its files and branch.",
+        )
+    }
+
     pub fn new(code: WorktreeDiscardErrorCode, message: impl Into<String>) -> Self {
         Self {
             code,

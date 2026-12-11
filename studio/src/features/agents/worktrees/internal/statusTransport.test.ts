@@ -22,10 +22,17 @@ const live: WorktreeStatusPayload = {
   conflict: false,
   checkout_present: true,
   ephemeral: false,
+  adopted_from_t3: false,
   reason: null,
 };
 
 describe("worktree status adaptation", () => {
+  it("preserves an adopted checkout's provenance and local path", () => {
+    const adopted = adaptWorktreeStatus({ ...live, adopted_from_t3: true });
+    expect(adopted.adopted_from_t3).toBe(true);
+    expect(adopted.path).toBe(live.path);
+  });
+
   it("keeps absence absent rather than filling in git facts", () => {
     const status = adaptWorktreeStatus({
       ...live,

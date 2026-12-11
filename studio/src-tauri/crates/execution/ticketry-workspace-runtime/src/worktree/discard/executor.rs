@@ -98,6 +98,16 @@ impl DiscardExecutor {
         cleanup::verify(&self.work_items, &self.git, plan).await
     }
 
+    pub(super) async fn check_t3_protection(
+        &self,
+        row: &worktree::Model,
+    ) -> Result<(), WorktreeDiscardError> {
+        if crate::worktree::provenance::adopted_from_t3(&self.work_items, row).await? {
+            return Err(WorktreeDiscardError::adopted_checkout());
+        }
+        Ok(())
+    }
+
     /// Re-read the row a journalled intent describes and prove it is still the
     /// same subject.
     pub async fn resubject(&self, intent: &DiscardIntent) -> Result<Subject, WorktreeDiscardError> {
@@ -107,6 +117,7 @@ impl DiscardExecutor {
         else {
             return Ok(Subject::Absent);
         };
+        self.check_t3_protection(&row).await?;
         if crate::worktree::edition_policy::protected(row.ephemeral) {
             return Err(WorktreeDiscardError::new(
                 super::error::WorktreeDiscardErrorCode::OperationInvalid,

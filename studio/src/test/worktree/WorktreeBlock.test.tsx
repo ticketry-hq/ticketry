@@ -9,6 +9,7 @@ import {
 } from "../../features/agents/worktrees/generated/worktreeStatus.documents";
 import { requestWorktreeCreate } from "../../features/agents/worktrees/internal/createTransport";
 import { requestWorktreeDiscard } from "../../features/agents/worktrees/internal/discardTransport";
+import type { WorktreeStatusPayload } from "../../features/agents/worktrees/internal/statusTransport";
 
 vi.mock("../../features/agents/worktrees/internal/createTransport", () => ({
   newOperationId: vi.fn(() => "operation-1"),
@@ -20,7 +21,7 @@ vi.mock("../../features/agents/worktrees/internal/discardTransport", () => ({
 
 // Typed from the generated query payload so a field the status contract adds
 // is a compile error here, not a silently partial cache write at runtime.
-const base: Omit<WorktreeStatusQuery["worktree_status"], "kind"> = {
+const base: Omit<WorktreeStatusPayload, "kind"> = {
   task_id: "t1",
   top_level_task_id: "t1",
   is_shared: false,
@@ -35,6 +36,7 @@ const base: Omit<WorktreeStatusQuery["worktree_status"], "kind"> = {
   behind: null,
   conflict: null,
   checkout_present: null,
+  adopted_from_t3: false,
   ephemeral: false,
   reason: null,
 };
@@ -53,6 +55,7 @@ const active: WorktreeStatus = {
   behind: 0,
   conflict: false,
   checkout_present: true,
+  adopted_from_t3: false,
 };
 const conflict: WorktreeStatus = {
   ...active,

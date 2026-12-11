@@ -47,6 +47,7 @@ const base = {
   behind: null,
   conflict: null,
   checkout_present: null,
+  adopted_from_t3: false,
   ephemeral: false,
   reason: null,
 };
@@ -75,6 +76,7 @@ function statusFor(taskId: string, held: Held) {
     behind: 0,
     conflict: held === "conflict",
     checkout_present: true,
+    adopted_from_t3: false,
   };
 }
 

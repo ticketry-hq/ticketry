@@ -32,6 +32,8 @@ pub(crate) enum WorktreeChange {
     Reconciled,
     /// The checkout was thrown away without landing.
     Discarded,
+    /// Ticketry released its link to an externally managed checkout.
+    Unlinked,
 }
 
 impl WorktreeChange {
@@ -40,12 +42,13 @@ impl WorktreeChange {
             Self::Created => "created",
             Self::Reconciled => "reconciled",
             Self::Discarded => "discarded",
+            Self::Unlinked => "unlinked",
         }
     }
 
-    /// True when the checkout no longer exists after this change.
+    /// True when the checkout is no longer indexed after this change.
     pub fn removes(self) -> bool {
-        matches!(self, Self::Discarded)
+        matches!(self, Self::Discarded | Self::Unlinked)
     }
 
     pub fn event_kind(self) -> &'static str {
@@ -130,6 +133,8 @@ mod tests {
         }
         assert_eq!(WorktreeChange::Discarded.event_kind(), WORKTREE_DELETED);
         assert!(WorktreeChange::Discarded.removes());
+        assert_eq!(WorktreeChange::Unlinked.event_kind(), WORKTREE_DELETED);
+        assert!(WorktreeChange::Unlinked.removes());
     }
 
     #[test]
@@ -137,5 +142,6 @@ mod tests {
         assert_eq!(WorktreeChange::Created.as_str(), "created");
         assert_eq!(WorktreeChange::Reconciled.as_str(), "reconciled");
         assert_eq!(WorktreeChange::Discarded.as_str(), "discarded");
+        assert_eq!(WorktreeChange::Unlinked.as_str(), "unlinked");
     }
 }

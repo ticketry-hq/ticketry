@@ -5,6 +5,7 @@ import { studioApolloClient } from "../../../../shared/apollo/client";
 import { WorktreeChangesDocument } from "../generated/worktreeChanges.documents";
 import { WorktreeMergePreviewDocument } from "../generated/worktreeMergePreview.documents";
 import { WorktreeStatusDocument } from "../generated/worktreeStatus.documents";
+import type { WorktreeStatusPayload } from "../internal/statusTransport";
 import {
   commitTaskChanges,
   commitPushTaskChanges,
@@ -55,6 +56,13 @@ export function TaskWorktreeChanges({
     query: WorktreeChangesDocument,
     variables: { taskId },
   }) : query.data)?.worktree_changes;
+  const status = useQuery(WorktreeStatusDocument, {
+    client: studioApolloClient(),
+    variables: { taskId },
+    skip: !active,
+    fetchPolicy: "cache-only",
+  }).data?.worktree_status as WorktreeStatusPayload | undefined;
+  const adopted = status?.adopted_from_t3 === true;
   const [lastCommit, setLastCommit] = useState<{
     subject: string;
     messageSource: string;
@@ -175,8 +183,9 @@ export function TaskWorktreeChanges({
             )}
             worktree={(
               <WorktreeLifecycle
+                key={adopted ? "linked" : "managed"}
                 closureFailure={changes.closure_failure}
-                cleanup={changes.cleanup}
+                cleanup={adopted ? { eligible: false, reason: "Manage the T3 Code worktree link in ticket Details." } : changes.cleanup}
                 onCleanup={async (operationId) => {
                   const status = await cleanupTaskWorktree(taskId, operationId);
                   studioApolloClient().writeQuery({

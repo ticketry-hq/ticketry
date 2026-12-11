@@ -70,6 +70,12 @@ pub async fn insert_row(
     plan: &CreatePlan,
     settled: &SettledWorktree,
 ) -> Result<(), WorktreeCreateError> {
+    if crate::worktree::index::checkout_indexed(transaction, &plan.checkout).await? {
+        return Err(WorktreeCreateError::new(
+            WorktreeCreateErrorCode::ExternalConflict,
+            "This checkout is already linked to a Ticketry work item.",
+        ));
+    }
     let stamp = Utc::now().to_rfc3339_opts(SecondsFormat::Micros, false);
     worktree::ActiveModel {
         id: Set(settled.worktree_id.clone()),

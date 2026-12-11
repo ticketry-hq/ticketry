@@ -12,7 +12,7 @@
 //! identity that resolves to no active Work Item yields no scope, and the
 //! caller publishes nothing rather than a fact aimed at a guessed project.
 
-use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
+use sea_orm::{ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter};
 
 use crate::worktree::status::identity::{canonical_uuid, compact_uuid};
 use crate::worktree::status::owner;
@@ -36,7 +36,7 @@ pub(crate) struct WorktreeFactScope {
 /// owner itself or a descendant sharing it — in either spelling. `None` means
 /// the graph could not answer, which is a reason to publish nothing.
 pub(crate) async fn resolve(
-    work_items: &DatabaseConnection,
+    work_items: &impl ConnectionTrait,
     task_id: &str,
 ) -> Option<WorktreeFactScope> {
     let owner = owner::resolve(work_items, task_id).await.ok()?;
@@ -57,7 +57,7 @@ pub(crate) async fn resolve(
 
 #[cfg(test)]
 mod tests {
-    use sea_orm::{ConnectionTrait, Database, Schema};
+    use sea_orm::{Database, DatabaseConnection, Schema};
     use ticketry_entities::worktree;
 
     use super::*;

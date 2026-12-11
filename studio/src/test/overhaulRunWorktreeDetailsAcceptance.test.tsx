@@ -15,7 +15,7 @@ const status = {
   top_level_task_id: taskId, is_shared: false, branch: "run/CODING-850-child",
   base_branch: "parent-run", base_commit: "0123456789abcdef", path: "/runs/child",
   state: "active", clean: true, dirty: false, ahead: 2, behind: 1,
-  conflict: false, checkout_present: true, ephemeral: true, reason: null,
+  conflict: false, checkout_present: true, adopted_from_t3: false, ephemeral: true, reason: null,
 };
 async function mount(overrides = {}, heldReason: string | null = null, live: boolean | string = false, pipelineStatus = "held", stepKind = "merge", showSwitcher = false) {
   const requests: string[] = [];

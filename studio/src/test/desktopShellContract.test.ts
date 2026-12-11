@@ -82,6 +82,9 @@ describe("desktop shell security contract", () => {
         "allow-desktop-pick-folder",
         "allow-desktop-prepare-directory-trust",
         "allow-desktop-prepare-board-module-folder",
+        "allow-desktop-preview-t3-worktree-adoption",
+        "allow-desktop-adopt-t3-worktree",
+        "allow-desktop-unlink-t3-worktree",
         "allow-desktop-apply-global-mcp-setup",
         "allow-desktop-check-global-mcp-connections",
         "allow-desktop-validate-module-folder",
@@ -534,6 +537,26 @@ describe("desktop shell security contract", () => {
     expect(capability.webviews).toEqual(["main"]);
     expect(capability.windows).toBeUndefined();
     expect(capability.permissions).toContain("allow-desktop-prepare-directory-trust");
+  });
+
+  it("keeps T3 worktree adoption commands in the local main webview", async () => {
+    const run = await text("../../src-tauri/crates/app/ticketry-desktop/src/desktop/run.rs");
+    const build = await text("../../src-tauri/build.rs");
+    const capability = await json("../../src-tauri/capabilities/studio-main.json");
+    const commandNames = [
+      "desktop_preview_t3_worktree_adoption",
+      "desktop_adopt_t3_worktree",
+      "desktop_unlink_t3_worktree",
+    ];
+
+    expect(capability.local).toBe(true);
+    expect(capability.webviews).toEqual(["main"]);
+    expect(capability.windows).toBeUndefined();
+    for (const commandName of commandNames) {
+      expect(run).toContain(commandName);
+      expect(build).toContain(`"${commandName}"`);
+      expect(capability.permissions).toContain(`allow-${commandName.replace(/_/g, "-")}`);
+    }
   });
 
   it("keeps the service retry command free of webview-supplied values", async () => {

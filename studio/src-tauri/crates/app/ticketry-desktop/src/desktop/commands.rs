@@ -5,6 +5,7 @@
 pub(crate) mod directory_trust;
 pub(crate) mod global_mcp_setup;
 pub(crate) mod module_repository;
+pub(crate) mod t3_worktree_adoption;
 pub(crate) mod terminal_viewer;
 
 use std::path::PathBuf;

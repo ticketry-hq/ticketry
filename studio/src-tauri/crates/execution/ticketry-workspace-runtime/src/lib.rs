@@ -104,3 +104,4 @@ pub use worktree::status::{
     RunOptions, WorktreeStatusError, WorktreeStatusErrorCode, WorktreeStatusService,
     WorktreeStatusView,
 };
+pub use worktree::t3_adoption::T3WorktreePreview;

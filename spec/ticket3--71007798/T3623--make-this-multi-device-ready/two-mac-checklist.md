@@ -240,6 +240,14 @@ either Mac’s local setting.
 - [ ] Leave from one Mac and reopen its local board. Remove a different Mac and confirm it stops syncing.
 - [ ] Disconnect a peer, run with mismatched Ticketry versions, then remove a qualifying T3 Code link. Check each footer notice names the right Mac and clears on recovery. Confirm local Studio service health and ticket edits remain available.
 
+### Adopt a T3 Code worktree · CDN-3693
+
+Use a disposable ticket with a linked Git Module folder and no Ticketry worktree.
+
+- [ ] On Mac A, open a My T3 Code chat using a registered secondary worktree of that Module repository. Copy its thread link. In the ticket’s **Details**, choose **Adopt from T3 Code…**, paste the link, and select **Check chat**. Verify the chat title, checkout path and branch. Cancel once and confirm the ticket still offers **+ Worktree**.
+- [ ] Check the chat again and select **Adopt**. Confirm **Linked from T3 Code** and open **View changes on** to see that checkout. On Mac B, verify `boardWorktreePresence` records Mac A, the ticket, branch, exact HEAD and `t3` origin. The worktree path stays on Mac A.
+- [ ] From Mac A’s worktree details, confirm **Unlink worktree**. Verify the registration clears on Mac B, and the checkout, branch and untracked files remain on Mac A.
+
 ### Move and Launch folder setup
 
 - [ ] Select each live chat on the ticket. Verify Move here appears for a remote chat and Send to names eligible Macs for a local chat.

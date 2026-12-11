@@ -39,6 +39,8 @@ pub struct WorktreeStatusView {
     /// Whether the recorded checkout is still on disk and answering Git.
     pub checkout_present: Option<bool>,
     pub ephemeral: bool,
+    /// A confirmed local adoption receipt belongs to this indexed checkout.
+    pub adopted_from_t3: bool,
     pub reason: Option<String>,
 }
 
@@ -55,6 +57,7 @@ impl WorktreeStatusView {
         owner: &WorktreeOwner,
         row: &ticketry_entities::worktree::Model,
         facts: LiveFacts,
+        adopted_from_t3: bool,
     ) -> Self {
         Self {
             kind: KIND_WORKTREE.to_owned(),
@@ -82,6 +85,7 @@ impl WorktreeStatusView {
             conflict: Some(facts.conflict),
             checkout_present: Some(facts.checkout_present),
             ephemeral: row.ephemeral,
+            adopted_from_t3,
             reason: None,
         }
     }
@@ -104,6 +108,7 @@ impl WorktreeStatusView {
             conflict: None,
             checkout_present: None,
             ephemeral: false,
+            adopted_from_t3: false,
             reason,
         }
     }

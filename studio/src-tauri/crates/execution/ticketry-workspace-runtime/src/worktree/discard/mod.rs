@@ -35,15 +35,15 @@ mod git_effects;
 mod identity;
 mod live_agent;
 mod pipeline;
-mod plan;
+pub(crate) mod plan;
 mod probe;
 mod service;
-mod settlement;
+pub(crate) mod settlement;
 mod view;
 
 pub use error::{WorktreeDiscardError, WorktreeDiscardErrorCode};
 pub use service::WorktreeDiscardService;
 pub use view::WorktreeDiscardResult;
 mod integrated_cleanup;
-mod integrated_occupancy;
+pub(crate) mod integrated_occupancy;
 mod release;

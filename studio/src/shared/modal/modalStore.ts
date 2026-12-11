@@ -18,7 +18,8 @@ export type StandardModalType =
     | "story-workflow-guide"
     | "parent-update"
     | "add-project"
-    | "add-module";
+    | "add-module"
+    | "t3-worktree-link";
 
 export interface StandardModalDescriptor {
   type: StandardModalType;

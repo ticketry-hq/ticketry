@@ -32,16 +32,30 @@ in that verified checkout through the
 [normal T3 launch](../../../studio/src-tauri/crates/execution/ticketry-chat-host/src/orchestration_commands.rs).
 Starting the chat leaves Worktree origin unchanged.
 
-The projection can read `t3` from an applied creation receipt for the
-exact Worktree ID with `adopted: true` and `origin: "t3"`. No production
-Ticketry entry point writes that receipt. A T3 thread's checkout path
-identifies the checkout it uses. The standalone T3 handoff experiments
-demonstrated T3-created checkouts outside Ticketry's Worktree index. Those
-checkouts produce no board presence row. The [worktree index requirement](spec.md#runs-worktrees-and-live-chats)
-for verified T3 adoption remains a separate scope decision. If retained,
-it needs a supported entry point that binds authenticated T3 creation
-evidence to the exact Git registration and owning Ticketry ticket when
-settling the Worktree row and its receipt.
+## Explicit T3 Code adoption
+
+The person approved an adoption action for a selected T3 Code chat on
+2026-12-11. From a ticket's worktree controls, the person provides a local
+My T3 Code chat link or thread identity. Ticketry resolves the exact chat
+through its authenticated local T3 connection, verifies the linked Module
+repository and its registered Git checkout, and shows the chat and branch
+before the person confirms. Recheck the same checkout, branch and HEAD at
+confirmation so stale previews cannot link another checkout.
+
+The local Worktree row and operation receipt settle together. The receipt
+records `adopted: true` and `origin: "t3"` for the exact Worktree ID. That
+origin describes how Ticketry linked the checkout to the ticket. The path
+and authenticated chat reference stay on the owning Mac. Board presence
+publishes the ticket, branch, HEAD and origin through the existing projection.
+Unlink removes the Ticketry registration and preserves the checkout, files
+and branch. A Ticketry run using the worktree must end before unlinking.
+
+The authenticated [thread projection](../../../studio/src-tauri/crates/execution/ticketry-chat-host/src/thread_projection.rs)
+identifies the checkout. Reuse [WorktreeOperations](../../../studio/src-tauri/crates/execution/ticketry-workspace-runtime/src/worktree/operations.rs),
+existing repository locks, Git registration, durable operation receipts,
+worktree facts and live status. The existing status output exposes derived
+local adoption metadata. The new behavior is the confirmed native link and
+unlink of an already registered Git checkout.
 
 ## Board projection
 

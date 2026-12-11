@@ -3,6 +3,7 @@ export interface WorktreeStatus {
   task_id: string;
   top_level_task_id: string;
   is_shared: boolean;
+  adopted_from_t3?: boolean;
   branch?: string | null;
   base_branch?: string | null;
   base_commit?: string | null;

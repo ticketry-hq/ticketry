@@ -1,10 +1,10 @@
 //! Runs and retained terminals independently protect an integrated checkout.
 use super::{error::WorktreeDiscardError, plan::DiscardPlan};
-use sea_orm::{ColumnTrait, Condition, DatabaseConnection, EntityTrait, QueryFilter};
+use sea_orm::{ColumnTrait, Condition, ConnectionTrait, EntityTrait, QueryFilter};
 use ticketry_entities::{agent_run, session};
 
-pub(super) async fn occupied(
-    database: &DatabaseConnection,
+pub(crate) async fn occupied(
+    database: &impl ConnectionTrait,
     plan: &DiscardPlan,
 ) -> Result<bool, WorktreeDiscardError> {
     let runs = agent_run::Entity::find()
@@ -43,7 +43,7 @@ pub(super) async fn occupied(
 }
 
 async fn resolves(
-    database: &DatabaseConnection,
+    database: &impl ConnectionTrait,
     plan: &DiscardPlan,
     cwd: Option<&str>,
     task: &str,

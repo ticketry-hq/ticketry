@@ -92,28 +92,7 @@ impl WorkspaceOperationJournal {
             });
         }
 
-        let prepared = operation_entity::ActiveModel {
-            operation_id: Set(intent.operation_id.clone()),
-            kind: Set(intent.kind.code().to_owned()),
-            intent_version: Set(intent.intent_version),
-            resource_kind: Set(intent.kind.resource_kind().code().to_owned()),
-            resource_key: Set(intent.resource_key.clone()),
-            intent: Set(intent.canonical.clone()),
-            intent_fingerprint: Set(intent.fingerprint.clone()),
-            state: NotSet,
-            lease_owner: NotSet,
-            lease_expires_at: NotSet,
-            attempt_count: NotSet,
-            last_error_code: NotSet,
-            last_error_message: NotSet,
-            evidence: NotSet,
-            result_summary: NotSet,
-            created_at: NotSet,
-            updated_at: NotSet,
-            settled_at: NotSet,
-        }
-        .insert(&transaction)
-        .await;
+        let prepared = pending_model(intent).insert(&transaction).await;
         let prepared = match prepared {
             Ok(prepared) => prepared,
             // Either another writer won the same identity between the lookup
@@ -210,5 +189,30 @@ impl WorkspaceOperationJournal {
             .one(self.database())
             .await?
             .map(operation))
+    }
+}
+
+pub(super) fn pending_model(
+    intent: &super::intent::NormalizedIntent,
+) -> operation_entity::ActiveModel {
+    operation_entity::ActiveModel {
+        operation_id: Set(intent.operation_id.clone()),
+        kind: Set(intent.kind.code().to_owned()),
+        intent_version: Set(intent.intent_version),
+        resource_kind: Set(intent.kind.resource_kind().code().to_owned()),
+        resource_key: Set(intent.resource_key.clone()),
+        intent: Set(intent.canonical.clone()),
+        intent_fingerprint: Set(intent.fingerprint.clone()),
+        state: NotSet,
+        lease_owner: NotSet,
+        lease_expires_at: NotSet,
+        attempt_count: NotSet,
+        last_error_code: NotSet,
+        last_error_message: NotSet,
+        evidence: NotSet,
+        result_summary: NotSet,
+        created_at: NotSet,
+        updated_at: NotSet,
+        settled_at: NotSet,
     }
 }

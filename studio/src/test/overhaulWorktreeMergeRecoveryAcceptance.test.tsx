@@ -145,6 +145,7 @@ function mountMergeRecovery(
             behind: 1,
             conflict: false,
             checkout_present: true,
+            adopted_from_t3: false,
             ephemeral: false,
             reason: null,
           },

@@ -68,6 +68,14 @@ impl WorktreeCreateService {
         &self.status
     }
 
+    pub(crate) fn journal(&self) -> &WorkspaceOperationJournal {
+        self.executor.journal()
+    }
+
+    pub(crate) fn events(&self) -> Option<&StatusEventRepository> {
+        self.executor.events()
+    }
+
     /// The reconciler that drains abandoned creations at startup. It probes
     /// external state before it acts and executes through the very same
     /// executor a user-initiated creation uses.

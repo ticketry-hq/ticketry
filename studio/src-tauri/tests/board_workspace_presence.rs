@@ -1,4 +1,4 @@
-//! CDN-3693: two independent local Git observations cross the board link.
+//! CDN-3693: independent Git observations and explicit T3 adoption cross the board link.
 
 #[path = "common/board_backend/mod.rs"]
 mod board_backend;
@@ -9,6 +9,11 @@ use board_backend::{BoardBackend, BoardLink};
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use serde_json::{json, Value};
 use ticketry_entities::worktree;
+
+const OBSERVED: &str = r#"{
+    boardWorktreePresence { nodes { boardMacId worktreeId taskId moduleId available branch headCommit origin } }
+    boardModuleFolderPresence { nodes { boardMacId moduleId available repositoryAddress } }
+}"#;
 
 async fn field(board: &BoardBackend, query: &str, variables: Value, name: &str) -> Value {
     let response = board.graphql(query, variables).await;
@@ -33,6 +38,23 @@ fn git(directory: &Path, arguments: &[&str]) -> String {
         String::from_utf8_lossy(&output.stderr)
     );
     String::from_utf8(output.stdout).unwrap().trim().to_owned()
+}
+
+async fn create_task(
+    board: &BoardBackend,
+    project: &Value,
+    module: &Value,
+    task_kind: &Value,
+    name: &str,
+) -> Value {
+    field(
+        board,
+        "mutation($project:String!,$module:String!,$type:String!,$name:String!){create_work_item(project_id:$project,parent_id:$module,issue_type_id:$type,name:$name){id}}",
+        json!({"project": project, "module": module, "type": task_kind, "name": name}),
+        "create_work_item",
+    )
+    .await["id"]
+        .clone()
 }
 
 async fn create_checkout(
@@ -98,6 +120,110 @@ async fn exchange(left: &BoardBackend, right: &BoardBackend, link: &mut BoardLin
     link.cut().await;
 }
 
+async fn task_presence(board: &BoardBackend, task_id: &str) -> Vec<Value> {
+    field(board, OBSERVED, json!({}), "boardWorktreePresence").await["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|row| row["taskId"] == task_id)
+        .cloned()
+        .collect()
+}
+
+async fn replicates_explicit_t3_adoption_and_unlink(
+    owner: &BoardBackend,
+    peer: &BoardBackend,
+    link: &mut BoardLink,
+    task_id: &str,
+    repository: &Path,
+) {
+    const BRANCH: &str = "t3/board-adoption-fixture";
+    let checkout = repository.with_file_name("t3-checkout");
+    let checkout_path = checkout.to_str().unwrap();
+    git(
+        repository,
+        &["worktree", "add", "-q", "-b", BRANCH, checkout_path],
+    );
+    let checkout = checkout.canonicalize().unwrap();
+    let checkout_path = checkout.to_str().unwrap();
+    git(&checkout, &["commit", "-qm", "T3 work", "--allow-empty"]);
+    let head = git(&checkout, &["rev-parse", "HEAD"]);
+    let registrations = git(repository, &["worktree", "list", "--porcelain"]);
+
+    let operations = owner.worktree_operations();
+    let preview = operations
+        .preview_t3_adoption(task_id, &checkout)
+        .await
+        .unwrap();
+    assert_eq!(preview.checkout_path, checkout_path);
+    assert_eq!(preview.branch, BRANCH);
+    assert_eq!(preview.head, head);
+    let local_before = operations.status_service().status(task_id).await.unwrap();
+    assert_eq!(local_before.kind, "none");
+    exchange(owner, peer, link).await;
+    let before = task_presence(peer, task_id).await;
+    assert!(before.is_empty(), "{before:?}");
+
+    let adoption_id = uuid::Uuid::new_v4().to_string();
+    let adopted = operations
+        .adopt_t3_worktree(task_id, &checkout, &preview, &adoption_id)
+        .await
+        .unwrap();
+    assert_eq!(adopted.kind, "worktree");
+    assert!(adopted.adopted_from_t3);
+    assert_eq!(adopted.branch.as_deref(), Some(BRANCH));
+    assert_eq!(adopted.path.as_deref(), Some(checkout_path));
+
+    exchange(owner, peer, link).await;
+    let present = task_presence(peer, task_id).await;
+    assert_eq!(present.len(), 1, "{present:?}");
+    let published = &present[0];
+    assert_eq!(published["boardMacId"], owner.mac_id());
+    assert_eq!(published["available"], true);
+    assert_eq!(published["origin"], "t3");
+    assert_eq!(published["branch"], BRANCH);
+    assert_eq!(published["headCommit"], head);
+    assert!(
+        !published.to_string().contains(checkout_path),
+        "{published}"
+    );
+    let worktree_id = published["worktreeId"].as_str().unwrap();
+    let peer_status = peer
+        .worktree_operations()
+        .status_service()
+        .status(task_id)
+        .await
+        .unwrap();
+    assert_eq!(peer_status.kind, "none");
+    assert!(peer_status.path.is_none());
+
+    let untracked_file = checkout.join("local-notes.txt");
+    std::fs::write(&untracked_file, "keep this work").unwrap();
+    let unlinked = operations
+        .unlink_t3_worktree(task_id, &uuid::Uuid::new_v4().to_string())
+        .await
+        .unwrap();
+    assert_eq!(unlinked.kind, "none");
+    assert!(unlinked.path.is_none());
+    exchange(owner, peer, link).await;
+    let absent = task_presence(peer, task_id).await;
+    assert_eq!(absent.len(), 1, "{absent:?}");
+    assert_eq!(absent[0]["boardMacId"], owner.mac_id());
+    assert_eq!(absent[0]["worktreeId"], worktree_id);
+    assert_eq!(absent[0]["available"], false);
+    assert_eq!(
+        std::fs::read_to_string(untracked_file).unwrap(),
+        "keep this work"
+    );
+    assert_eq!(git(&checkout, &["rev-parse", "HEAD"]), head);
+    let branch_ref = format!("refs/heads/{BRANCH}");
+    assert_eq!(git(repository, &["rev-parse", &branch_ref]), head);
+    assert_eq!(
+        git(repository, &["worktree", "list", "--porcelain"]),
+        registrations
+    );
+}
+
 #[tokio::test]
 async fn tracks_same_branch_on_each_mac_and_carries_head_and_removal_without_paths() {
     let fixture = tempfile::tempdir().unwrap();
@@ -127,12 +253,8 @@ async fn tracks_same_branch_on_each_mac_and_carries_head_and_removal_without_pat
         json!({"project":project,"type":module_kind}),
         "create_work_item",
     ).await["id"].clone();
-    let task = field(
-        &left,
-        "mutation($project:String!,$module:String!,$type:String!){create_work_item(project_id:$project,parent_id:$module,issue_type_id:$type,name:\"Same branch\"){id}}",
-        json!({"project":project,"module":module,"type":task_kind}),
-        "create_work_item",
-    ).await["id"].clone();
+    let task = create_task(&left, project, &module, &task_kind, "Same branch").await;
+    let t3_task = create_task(&left, project, &module, &task_kind, "T3 adoption").await;
 
     let right = BoardBackend::joined_from(&left, 2000).await;
     left.install_sync(&[&right]).await;
@@ -183,7 +305,6 @@ async fn tracks_same_branch_on_each_mac_and_carries_head_and_removal_without_pat
 
     let mut link = BoardLink::new();
     exchange(&left, &right, &mut link).await;
-    const OBSERVED: &str = "{boardWorktreePresence{nodes{boardMacId taskId available branch headCommit origin}} boardModuleFolderPresence{nodes{boardMacId moduleId available repositoryAddress}}}";
     for board in [&left, &right] {
         let rows = board.graphql(OBSERVED, json!({})).await;
         assert!(rows["errors"].is_null(), "{rows}");
@@ -254,6 +375,15 @@ async fn tracks_same_branch_on_each_mac_and_carries_head_and_removal_without_pat
         .any(|row| row["boardMacId"] == right.mac_id() && row["headCommit"] == head_b));
 
     let left_repository = fixture.path().join("left-repo");
+    replicates_explicit_t3_adoption_and_unlink(
+        &left,
+        &right,
+        &mut link,
+        t3_task.as_str().unwrap(),
+        &left_repository,
+    )
+    .await;
+
     git(&left_repository, &["remote", "remove", "origin"]);
     exchange(&left, &right, &mut link).await;
     let rows = right.graphql(OBSERVED, json!({})).await;
@@ -279,13 +409,16 @@ async fn tracks_same_branch_on_each_mac_and_carries_head_and_removal_without_pat
     .await;
     exchange(&left, &right, &mut link).await;
     let rows = right.graphql(OBSERVED, json!({})).await;
-    for relation in ["boardWorktreePresence", "boardModuleFolderPresence"] {
+    for (relation, identity, subject) in [
+        ("boardWorktreePresence", "taskId", &task),
+        ("boardModuleFolderPresence", "moduleId", &module),
+    ] {
         let facts = rows["data"][relation]["nodes"].as_array().unwrap();
-        assert!(facts
-            .iter()
-            .any(|row| row["boardMacId"] == left.mac_id() && row["available"] == false));
-        assert!(facts
-            .iter()
-            .any(|row| row["boardMacId"] == right.mac_id() && row["available"] == true));
+        assert!(facts.iter().any(|row| &row[identity] == subject
+            && row["boardMacId"] == left.mac_id()
+            && row["available"] == false));
+        assert!(facts.iter().any(|row| &row[identity] == subject
+            && row["boardMacId"] == right.mac_id()
+            && row["available"] == true));
     }
 }

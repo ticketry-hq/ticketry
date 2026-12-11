@@ -357,6 +357,7 @@ describe("overhaul acceptance - module Changes and current worktrees", () => {
               behind: 0,
               conflict: false,
               checkout_present: taskId !== PLANNING_TASK_ID,
+              adopted_from_t3: false,
               ephemeral: false,
               reason: null,
             },

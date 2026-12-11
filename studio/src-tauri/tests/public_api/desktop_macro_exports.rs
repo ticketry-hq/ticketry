@@ -2,6 +2,10 @@
 #![allow(unused_imports)]
 
 use ticketry_desktop::{
+    __cmd__desktop_adopt_t3_worktree, __cmd__desktop_preview_t3_worktree_adoption,
+    __cmd__desktop_unlink_t3_worktree, __tauri_command_name_desktop_adopt_t3_worktree,
+    __tauri_command_name_desktop_preview_t3_worktree_adoption,
+    __tauri_command_name_desktop_unlink_t3_worktree,
     __cmd__desktop_leave_board,
     __tauri_command_name_desktop_leave_board,
     __cmd__desktop_activate_board_sharing,

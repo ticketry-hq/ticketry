@@ -35,12 +35,12 @@ mod git_effects;
 // same subject rather than inventing a second spelling of it.
 pub(crate) mod identity;
 mod naming;
-mod plan;
+pub(crate) mod plan;
 mod probe;
 mod run_base;
 mod run_plan;
 mod service;
-mod settlement;
+pub(crate) mod settlement;
 
 #[cfg(test)]
 pub(crate) mod test_support;

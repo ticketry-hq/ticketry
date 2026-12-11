@@ -1,4 +1,5 @@
 import type { ChatMoveRuntime } from "./moveChat";
+import type { T3WorktreeAdoptionRuntime } from "./t3WorktreeAdoption";
 import type { PrepareBoardModuleFolder } from "./moduleRepository";
 import type { BoardSharingRuntime, BoardSharingStatus } from "./boardSharing";
 import type { PlannerEndpoint } from "./plannerEndpoint";
@@ -337,6 +338,7 @@ export interface StudioRuntime {
   readonly boardSharing?: BoardSharingRuntime;
   readonly readBoardSharingStatus?: () => Promise<BoardSharingStatus>;
   readonly chatMove?: ChatMoveRuntime;
+  readonly t3WorktreeAdoption?: T3WorktreeAdoptionRuntime;
   readonly crashReports?: CrashReportsRuntime;
   /** The configured GraphQL transport used by both imperative reads and Apollo. */
   readonly graphQlTransport: CreateGraphQlTransportProxy;

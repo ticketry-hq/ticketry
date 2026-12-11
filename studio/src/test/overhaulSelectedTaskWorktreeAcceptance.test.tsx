@@ -24,6 +24,7 @@ const noWorktree = {
   behind: null,
   conflict: null,
   checkout_present: null,
+  adopted_from_t3: false,
   ephemeral: false,
   reason: null,
 };
@@ -41,6 +42,7 @@ const activeWorktree = {
   behind: 0,
   conflict: false,
   checkout_present: true,
+  adopted_from_t3: false,
 };
 
 const sharedChildWorktree = {

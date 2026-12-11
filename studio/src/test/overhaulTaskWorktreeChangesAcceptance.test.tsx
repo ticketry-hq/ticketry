@@ -358,6 +358,7 @@ describe("overhaul acceptance - task worktree Changes", () => {
       kind: "none",
       state: "discarded",
       checkout_present: false,
+      adopted_from_t3: false,
     };
     await act(async () => {
       await studioApolloClient().refetchQueries({
@@ -403,6 +404,7 @@ describe("overhaul acceptance - task worktree Changes", () => {
         kind: initialKind as string,
         state: initialKind as string,
         checkout_present: false,
+        adopted_from_t3: false,
       };
       http.tree("module-1", {
         rootIds: [TASK_ID],

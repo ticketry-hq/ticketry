@@ -77,6 +77,10 @@ const acceptanceIds = [
   "985",
   "990",
   "991",
+  "992",
+  "993",
+  "994",
+  "995",
 ];
 
 describe("overhaul acceptance gate", () => {

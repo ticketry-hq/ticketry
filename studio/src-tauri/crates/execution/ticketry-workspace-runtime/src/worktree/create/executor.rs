@@ -194,6 +194,21 @@ impl CreateExecutor {
         {
             return Ok(Converged::Existing(row));
         }
+        if crate::worktree::index::checkout_indexed(self.work_items(), &plan.checkout)
+            .await
+            .map_err(|_| {
+                retryable(
+                    "worktree_index_unavailable",
+                    "The worktree index could not be read.",
+                )
+            })?
+        {
+            return Err(conflicted(
+                "worktree_checkout_indexed",
+                "Another Ticketry work item already owns this checkout.",
+                json!({ "branch": plan.branch, "checkoutName": plan.checkout_name }),
+            ));
+        }
         super::run_base::validate(intent.ephemeral, &intent.base_ref, &intent.base_commit)
             .map_err(|error| {
                 conflicted(

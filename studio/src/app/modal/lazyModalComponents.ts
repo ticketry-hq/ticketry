@@ -32,6 +32,13 @@ export function createLazyModalComponents(recovery: ChunkRecovery) {
         (module) => module.ModuleFolder,
       ),
     })),
+    T3WorktreeLink: lazy(async () => ({
+      default: await recovery.load(
+        "T3WorktreeLink",
+        () => import("../../features/agents/worktrees/t3-adoption/T3WorktreeLinkDialog"),
+        (module) => module.T3WorktreeLinkDialog,
+      ),
+    })),
     SettingsModal: lazy(async () => ({
       default: await recovery.load(
         "SettingsModal",

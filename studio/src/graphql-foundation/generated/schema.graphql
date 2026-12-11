@@ -2725,6 +2725,7 @@ type WorktreeStatusView {
 	conflict: Boolean
 	checkout_present: Boolean
 	ephemeral: Boolean!
+	adopted_from_t3: Boolean!
 	reason: String
 }
 

@@ -12,6 +12,7 @@ use std::time::Duration;
 use serde::Deserialize;
 use serde_json::Value;
 
+use crate::attached_auth_http::{loopback_client, read_json, AuthCallError};
 use crate::pin::{PROTOCOL_HEADER, T3_PIN};
 use crate::secret::BearerToken;
 use crate::thread_snapshot::RunStatus;
@@ -117,13 +118,11 @@ pub(crate) async fn read_projection(
     else {
         return ProjectionRead::Unreachable;
     };
-    let Ok(response) = client
-        .get(format!("{origin}/api/orchestration/threads/{thread_id}"))
-        .bearer_auth(bearer.expose_for_header())
-        .header(PROTOCOL_HEADER, T3_PIN.protocol_text())
-        .send()
-        .await
+    let Ok(url) = reqwest::Url::parse(&format!("{origin}/api/orchestration/threads/{thread_id}"))
     else {
+        return ProjectionRead::Unreachable;
+    };
+    let Ok(response) = projection_request(&client, url, bearer).send().await else {
         return ProjectionRead::Unreachable;
     };
     let status = response.status().as_u16();
@@ -136,6 +135,64 @@ pub(crate) async fn read_projection(
         404 if answer["reason"] == "thread_not_found" => ProjectionRead::Missing,
         _ => ProjectionRead::Unreachable,
     }
+}
+
+/// The only projection fields needed to associate an existing checkout.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ProjectedWorktreeChat {
+    pub(crate) id: String,
+    pub(crate) title: String,
+    pub(crate) worktree_path: Option<String>,
+}
+
+/// Called after the attached loopback descriptor has been verified.
+pub(crate) async fn read_local_worktree_projection(
+    port: u16,
+    bearer: &BearerToken,
+    thread_id: &str,
+) -> Result<ProjectedWorktreeChat, AuthCallError> {
+    #[derive(Deserialize)]
+    struct Answer {
+        projection: Projection,
+    }
+
+    #[derive(Deserialize)]
+    struct Projection {
+        thread: ProjectedWorktreeChat,
+    }
+
+    let client = loopback_client(PROJECTION_TIMEOUT).map_err(|_| AuthCallError::Transport)?;
+    let mut url = reqwest::Url::parse(&format!("http://127.0.0.1:{port}"))
+        .map_err(|_| AuthCallError::Transport)?;
+    url.path_segments_mut()
+        .map_err(|_| AuthCallError::Transport)?
+        .extend(["api", "orchestration", "threads", thread_id]);
+    let response = projection_request(&client, url, bearer)
+        .send()
+        .await
+        .map_err(|_| AuthCallError::Transport)?;
+    if response.status() == reqwest::StatusCode::NOT_FOUND {
+        return match response.json::<Value>().await {
+            Ok(body) if body["reason"] == "thread_not_found" => {
+                Err(AuthCallError::Refused { status: 404 })
+            }
+            _ => Err(AuthCallError::Unreadable),
+        };
+    }
+    let answer: Answer = read_json(Ok(response)).await?;
+    Ok(answer.projection.thread)
+}
+
+fn projection_request(
+    client: &reqwest::Client,
+    url: reqwest::Url,
+    bearer: &BearerToken,
+) -> reqwest::RequestBuilder {
+    client
+        .get(url)
+        .bearer_auth(bearer.expose_for_header())
+        .header(PROTOCOL_HEADER, T3_PIN.protocol_text())
 }
 
 #[cfg(test)]

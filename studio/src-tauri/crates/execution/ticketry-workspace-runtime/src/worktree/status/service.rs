@@ -120,7 +120,10 @@ impl WorktreeStatusService {
                 integration_evidence_unavailable = true;
             }
         }
-        let mut view = WorktreeStatusView::worktree(owner, &row, facts);
+        let adopted_from_t3 = crate::worktree::provenance::journal_installed(&self.work_items)
+            .await?
+            && crate::worktree::provenance::adopted_from_t3(&self.work_items, &row).await?;
+        let mut view = WorktreeStatusView::worktree(owner, &row, facts, adopted_from_t3);
         if work_after_integration {
             view.reason = Some("Work after integration".into());
         } else if integration_evidence_unavailable {

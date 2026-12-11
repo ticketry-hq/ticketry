@@ -78,6 +78,7 @@ mod linked_peer;
 mod linked_peer_admission;
 mod linked_peer_readiness;
 mod local_provider_readiness;
+mod local_worktree_chat;
 mod preview_dial;
 mod board_thread_handoff;
 mod model_selection;
@@ -148,6 +149,7 @@ pub use attached_disconnect::{
     Disconnected, disconnect_attached_environment, disconnect_attached_server,
 };
 pub use attached_host::{AttachedHost, AttachedHostConfig};
+pub use local_worktree_chat::{LocalWorktreeChat, resolve_local_worktree_chat};
 pub use attached_server_record::{AttachedConnection, saved_connection, saved_connections};
 pub use attached_sign_in::{ConnectRefusal, SignedIn, connect};
 pub use blocking_work::{BlockingWork, blocking_work};

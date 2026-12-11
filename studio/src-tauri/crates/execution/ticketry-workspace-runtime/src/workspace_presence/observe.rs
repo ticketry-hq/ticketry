@@ -3,6 +3,7 @@ use std::{collections::BTreeMap, path::Path, time::Duration};
 use sea_orm::{ColumnTrait, ConnectionTrait, DbErr, EntityTrait, QueryFilter, QuerySelect};
 use ticketry_entities::{issue, issue_type, module_link, operation, worktree};
 
+use crate::worktree::provenance::receipt_origin;
 use crate::worktree::status::{registry, GitPort, RunOptions};
 use crate::WorkspaceOperationKind;
 
@@ -62,16 +63,8 @@ pub(super) async fn origins(db: &impl ConnectionTrait) -> Result<BTreeMap<String
         .flatten()
         .filter_map(|receipt| {
             let result: serde_json::Value = serde_json::from_str(&receipt).ok()?;
-            let id = result.get("worktreeId")?.as_str()?.to_owned();
-            let origin = match (
-                result.get("origin").and_then(|origin| origin.as_str()),
-                result.get("adopted").and_then(|value| value.as_bool()),
-            ) {
-                (Some("t3"), Some(true)) => "t3",
-                (_, Some(false)) => "ticketry",
-                _ => return None,
-            };
-            Some((id, origin.to_owned()))
+            let (id, origin) = receipt_origin(&result)?;
+            Some((id.to_owned(), origin.to_owned()))
         })
         .collect())
 }

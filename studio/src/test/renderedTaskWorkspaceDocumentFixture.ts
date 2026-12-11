@@ -44,7 +44,7 @@ export function installDeferredWorkspaceDocuments() {
         __typename: "WorktreeStatusView", base_commit: null, kind: "none", task_id: "story-a",
         top_level_task_id: "story-a", is_shared: false, branch: null, base_branch: null,
         path: null, state: null, clean: null, dirty: null, ahead: null, behind: null,
-        conflict: null, checkout_present: false, ephemeral: false, reason: null,
+        conflict: null, checkout_present: false, adopted_from_t3: false, ephemeral: false, reason: null,
       } } as never;
     }
     return terminalReads(document, variables);

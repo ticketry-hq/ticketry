@@ -27,6 +27,7 @@ import {
   type WorktreeFixture,
 } from "../worktrees-and-changes-support";
 import { featureSuite } from "./featureSuite";
+import { verifyT3WorktreeAdoption } from "../t3-worktree-adoption-support";
 
 // A restarted worker reruns beforeAll, so module tabs carry a per-run token.
 const run = crypto.randomUUID().slice(0, 6);
@@ -100,6 +101,10 @@ featureSuite("worktrees-and-changes", () => {
     await removeRepository(nonRepoFolder);
     await removeRepository(changesFolder);
     await removeRepository(emptyFolder);
+  });
+
+  test("checks, adopts and unlinks a T3 Code worktree through the desktop fixture", { tag: "@case-worktree-t3-adoption" }, async ({ page }) => {
+    await verifyT3WorktreeAdoption(page);
   });
 
   test("recognises a child run worktree in Details and the Changes checkout switcher", { tag: ["@case-run-worktree-details-switcher", "@edition-core"] }, async ({ page, request }) => {

@@ -15,6 +15,7 @@ chrono.workspace = true
 flate2.workspace = true
 futures-util.workspace = true
 libc.workspace = true
+percent-encoding = "2"
 qrcodegen.workspace = true
 reqwest.workspace = true
 rustls.workspace = true

@@ -96,10 +96,11 @@ async fn send_to_over_fake_t3_preview_moves_only_the_selected_run() {
         "the unselected chat stays live and unchanged"
     );
 
-    tokio::join!(
+    futures_util::future::join(
         pair.desk.side.host.shutdown(),
-        pair.laptop.side.host.shutdown()
-    );
+        pair.laptop.side.host.shutdown(),
+    )
+    .await;
 }
 
 async fn serve_commands(receiver: BoardTransport, laptop: MacSide, peer: String) -> io::Result<()> {

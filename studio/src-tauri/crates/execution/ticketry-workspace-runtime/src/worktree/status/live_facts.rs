@@ -50,7 +50,18 @@ pub(super) async fn observe(
         return Ok(LiveFacts::absent(recorded_conflict));
     }
 
-    let porcelain = git.run(&["status", "--porcelain"], checkout).await?;
+    let porcelain = git
+        .run(
+            &[
+                "--no-optional-locks",
+                "-c",
+                "core.fsmonitor=false",
+                "status",
+                "--porcelain",
+            ],
+            checkout,
+        )
+        .await?;
     if !porcelain.succeeded {
         // The directory exists but Git does not recognise it as a checkout —
         // indistinguishable, for reporting purposes, from an absent one.

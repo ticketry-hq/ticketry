@@ -32,7 +32,7 @@ it.each(["active", "conflict", "integrated"])("[overhaul-904] Pocock hides retai
         path: input.taskId === "manual-1" ? "/checkouts/manual-1" : "/checkouts/run-child-1",
         state: input.taskId === "manual-1" ? "active" : state, ephemeral: input.taskId !== "manual-1",
         clean: false, dirty: true, ahead: 1, behind: 0, conflict: state == "conflict" && input.taskId !== "manual-1",
-        checkout_present: true, reason: "Work after integration",
+        checkout_present: true, adopted_from_t3: false, reason: "Work after integration",
       } } as never;
       if (operation === "WorktreeDiscard") {
         discardedTasks.push(String(input.taskId));
@@ -41,7 +41,7 @@ it.each(["active", "conflict", "integrated"])("[overhaul-904] Pocock hides retai
           top_level_task_id: String(input.taskId), is_shared: false, ephemeral: false,
           branch: null, base_branch: null, base_commit: null, path: null, state: null,
           clean: null, dirty: null, ahead: null, behind: null, conflict: null,
-          checkout_present: false, reason: null,
+          checkout_present: false, adopted_from_t3: false, reason: null,
         } } } as never;
       }
       if (operation === "CurrentWorktrees") {

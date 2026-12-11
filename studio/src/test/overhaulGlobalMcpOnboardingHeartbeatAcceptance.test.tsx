@@ -10,6 +10,15 @@ import {
   DurableOnboardingBoundary, installBoundary, mountApplication, resetClientRuntime,
 } from "./onboardingJourneyFixture";
 
+async function clickGetStarted() {
+  const button = await waitFor(() => {
+    const button = screen.getByRole("button", { name: "Get started" });
+    expect(button).toBeEnabled();
+    return button;
+  });
+  fireEvent.click(button);
+}
+
 beforeEach(async () => {
   Element.prototype.scrollIntoView = vi.fn();
   localStorage.clear();
@@ -28,7 +37,7 @@ it.each(["heartbeat", "registration"] as const)("[overhaul-868] reports mixed MC
   });
   mountApplication();
   render(<ToastHost />);
-  fireEvent.click(await screen.findByRole("button", { name: "Get started" }));
+  await clickGetStarted();
   await waitFor(() => expect(useOnboardingTourStore.getState().step).toBe("module-create"));
   finish({ providers: [
     { provider: "claude", outcome: "unchanged", reason: null, connection: { outcome: "connected", reason: null } },
@@ -53,7 +62,7 @@ it("[overhaul-869] reports an onboarding MCP check rejection without exposing pr
   });
   mountApplication();
   render(<ToastHost />);
-  fireEvent.click(await screen.findByRole("button", { name: "Get started" }));
+  await clickGetStarted();
   await waitFor(() => expect(useOnboardingTourStore.getState().step).toBe("module-create"));
   expect(await screen.findByTestId("toast-error")).toHaveTextContent("Global MCP setup could not be checked");
   expect(screen.getByTestId("toast-error")).toHaveTextContent("Settings → Global MCP");
@@ -77,7 +86,7 @@ it("[overhaul-860] accepted onboarding reaches the tour while configured MCP hea
   expect(await screen.findByRole("checkbox", {
     name: "Set up Ticketry MCP for Claude Code and Codex",
   })).toBeChecked();
-  fireEvent.click(screen.getByRole("button", { name: "Get started" }));
+  await clickGetStarted();
   await waitFor(() => expect(useOnboardingTourStore.getState().step).toBe("module-create"));
   expect(boundary.globalMcpSetupDecision).toBe("accepted");
   expect(started).toBe(true);

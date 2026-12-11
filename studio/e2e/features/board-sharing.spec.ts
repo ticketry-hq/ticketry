@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { mockBoardSharing } from "../board-sharing-support";
+import { emitBoardSharingState, mockBoardSharing } from "../board-sharing-support";
 import { wrapBrowserRuntime } from "../browser-runtime-support";
 import { openSettings } from "../settings-support";
 import { featureSuite } from "./featureSuite";
@@ -406,5 +406,40 @@ export function createBrowserRuntime(options) {
     await expect(leave.getByText(/keeps its copy/)).toBeVisible();
     await leave.getByRole("button", { name: "Turn sharing off" }).click();
     await expect(settings.getByText("Sharing is off for this Mac.")).toBeVisible();
+  });
+
+  test("names the join source, an expired join, kept history and a Mac stopped to protect deleted work", { tag: "@case-board-sharing-journal-notices" }, async ({ page }) => {
+    await mockBoardSharing(page, {
+      enabled: true,
+      localMacId: "home",
+      readiness: { kind: "available", macs: [{ linkId: "office-link", name: "Office Mac", boardMacId: "office", missing: [], board: "reachable" }] },
+      peers: { office: { kind: "unreachable" } },
+      journal: { join: { sourceMacId: "office", state: "finishing" }, historyKeptFor: [] },
+    });
+    const settings = await boardSettings(page);
+    const history = settings.getByRole("status", { name: "Board history" });
+    const finishing = "Finish joining through Office Mac. Keep Ticketry open on Office Mac until this Mac catches up.";
+    await expect(history).toHaveText(finishing);
+    await expect(page.getByRole("status", { name: "Board sync" })).toContainText(finishing);
+
+    await emitBoardSharingState(page, {
+      peers: { office: { kind: "protected" } },
+      journal: { historyKeptFor: [{ macId: "office", reason: "catching-up" }] },
+    });
+    await expect(history).toHaveText("History kept for Office Mac until it catches up.");
+    await expect(settings.getByRole("region", { name: "Office Mac" }).getByText(
+      "Sync with Office Mac stopped to protect deleted work. Remove Office Mac, then join the board again from Office Mac.",
+    )).toBeVisible();
+    await expect(settings.getByRole("button", { name: "Remove Office Mac" })).toBeVisible();
+
+    await emitBoardSharingState(page, {
+      enabled: false,
+      needsFreshEnrollment: true,
+      peers: {},
+      journal: { join: { sourceMacId: "office", state: "expired" }, historyKeptFor: [] },
+    });
+    await expect(history).toHaveText("This join expired. Join the board again.");
+    await expect(settings.getByText("Check a linked Mac to join its board again.")).toHaveCount(0);
+    await expect(settings.getByRole("button", { name: "Join board on Office Mac" })).toBeVisible();
   });
 });

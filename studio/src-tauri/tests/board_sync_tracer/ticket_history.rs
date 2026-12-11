@@ -1,6 +1,9 @@
 use super::{baseline, edit, pair, sync, BoardBackend, BoardLink, Value};
 use serde_json::json;
 
+#[path = "ticket_history/paging.rs"]
+mod paging;
+
 pub(super) async fn history(board: &BoardBackend, id: &str) -> Vec<Value> {
     let response = board
         .graphql(

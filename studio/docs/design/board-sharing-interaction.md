@@ -29,6 +29,10 @@ Settings already provides a narrow tab rail and a scrollable body. Board sharing
 | Peer unreachable | Name the Mac and ask the person to check Ticketry there. |
 | Peer version mismatch | Name the Mac that needs an update. |
 | Peer link unqualified | Name the Mac and ask the person to restore the qualifying link in T3 Code. |
+| Peer stopped to protect deleted work | Footer and that Mac's Settings entry: "Sync with <Mac> stopped to protect deleted work. Remove <Mac>, then join the board again from <Mac>." It stays until the Mac is removed; Remove stays beside it. |
+| Join finishing (CDN-3890) | Footer and Settings: "Finish joining through <source>. Keep Ticketry open on <source> until this Mac catches up." The footer reports only the source Mac until the join completes, so the other Macs do not read as unreachable. |
+| Join expired | Ticketry has already left the board. Settings says "This join expired. Join the board again." in place of "Check a linked Mac to join its board again."; Join board on each linked Mac stays offered. The footer is silent because sharing is off. |
+| History kept for a Mac | Settings only, while sharing is on, one line per reason: "History kept for <Macs> until they catch up." (unnamed: "a Mac that has not synced yet"); "History kept for <Mac> until it finishes joining." (unnamed: "a Mac that is joining"); "History kept for <Mac> (removed) until the other Macs catch up." (unnamed: "a removed Mac"). This is healthy waiting, so the footer stays silent. |
 | Remote chat opening | Keep the selected tab loading while the native view verifies and opens its linked T3 route. |
 | Remote chat incompatible or unavailable | Keep the native view hidden. Explain protocol incompatibility separately from a failed connection. Offer an external link only when it can be verified. |
 | Remote chat closed, evicted, or signed out | Close the native view and release its endpoint. A later selection checks the link again. |
@@ -94,3 +98,20 @@ Review (interaction checklist):
 | Original Mac unreachable or refusal | The result remains unconfirmed and the existing local board stays available. | Retry when the original Mac is reachable |
 | Acknowledgement saved | The status says unused ticket numbers were returned. Focus stays in the status when the Retry button goes away. | None |
 
+
+### Review: join and history notices (CDN-3890, 2026-12-11)
+
+Critique of what was there: a joining Mac showed every Mac but its source as
+unreachable, and told the person to check Ticketry on Macs that were simply
+waiting. A lapsed join left the generic "Check a linked Mac" line, and a sync
+stopped to protect deleted work would have read as an outage, which asks for
+the wrong fix.
+
+Checklist:
+
+- Flows: each notice names its way out: keep the source open, join again, or remove the Mac and join again from it. None is a dead end.
+- States: the table above covers the four new states. Each notice clears when the runtime reports the change, because the journal facts are part of the published peer snapshot.
+- Feedback: the notices arrive through the existing `desktop-board-membership-changed` refresh. No polling was added in the page.
+- Microcopy: whole sentences naming the Mac. No journal, tombstone or acknowledgement terms.
+- Accessibility: the footer stays a polite `role="status"` region. Settings lines sit in their own "Board history" status region, so they are announced without moving focus. Text carries the meaning; no colour is used.
+- Open: the protected state relies on the receiving Mac's refusal text beginning "Sync stopped to protect deleted work". The join refusals ("Finish joining through <name> first", "This join expired…", "This Mac joined through a removed Mac…") read as unreachable to the peer classifier; the page corrects the first two with the journal state. A join through a removed Mac has no notice of its own yet.

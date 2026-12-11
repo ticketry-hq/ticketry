@@ -5,7 +5,7 @@ import {
 import { useStudioStore } from "../projects";
 import { useClientStore } from "../workspace-state";
 import {
-  clearLocalChoice, confirmWrite, localChoiceIsNewer, noteSentPoint, observedReceipt,
+  clearLocalChoice, confirmWrite, noteSentPoint, observedReceipt, pendingChoiceFor,
   readLocalChoice, receipt, recordLocalChoice, settleLocalChoice,
 } from "./localChoice";
 import { adoptResumePoint, captureResumePoint, localResumePoint, parseResumePoint } from "./navigation";
@@ -27,9 +27,9 @@ export async function readAndAdoptResumePoint(
     const row = response.data?.resume_point_setting;
     if (!canAdopt()) return false;
     const selectedProjectId = useStudioStore.getState().selectedProjectId;
-    // A newer choice this Mac made outranks the stored point; on startup it
-    // is restored from this Mac's own navigation and saved afterwards.
-    const local = row ? localChoiceIsNewer(row) : readLocalChoice();
+    // Restore a pending choice when the shared point is absent or already
+    // known. Startup restores it from this Mac's own navigation first.
+    const local = row ? pendingChoiceFor(row) : readLocalChoice();
     if (local) {
       // Live navigation already shows the choice unless startup opened the
       // default project while the window was in the background.
@@ -121,9 +121,8 @@ export function watchResumePoint(): () => void {
       lastStored = JSON.stringify(captureResumePoint());
       return;
     }
-    // The choice is still unsaved, so the next save writes it whole. It is
-    // written now only when the stored point was read and found older: an
-    // unread point may be another Mac's newer write.
+    // Retry the pending save after a successful read confirms it still
+    // applies. An unread point may be another Mac's change.
     lastStored = "";
     if (decided) save();
   };

@@ -21,6 +21,13 @@ mod persistence;
 mod board_chat_move;
 mod board_launch_receipt;
 mod board_presence;
+mod board_received_state_move;
+pub use board_received_state_move::{
+    install as install_board_received_state_moves, prune as prune_board_received_state_moves,
+    received_into_groups as board_received_state_moves_into_groups,
+    record_in as record_board_received_state_move_in, BoardReceivedStateMove,
+    MIGRATION_ID as BOARD_RECEIVED_STATE_MOVES_MIGRATION_ID,
+};
 pub use board_chat_move::{
     board_chat_move_receipt, finish_source_board_chat_move,
     install as install_board_chat_move_receipts, prepare_board_chat_continuation,

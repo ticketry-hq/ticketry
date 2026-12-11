@@ -310,9 +310,10 @@ Decided by the person on 2026-12-10 (H6, H9 to H11, H13, H14). The rules cover a
 
 ### Public surface
 
-- The list of Board Macs and their status is read through the generated GraphQL for the Board Mac model. People are read and renamed through the generated GraphQL for the Person model.
-- Join, leave, remove and Move cannot be expressed as model CRUD because each spans two Macs. They are named domain operations, recorded in the operation registry with that reason, and the registry stays equal to the live mutation surface.
-- Credentials and pairing never pass through GraphQL; they stay behind desktop commands, as the chat server's do.
+- Studio reads the Board Mac roster and Person relationship through generated GraphQL. People have a generated read and an identity-scoped `update_person` rename. The desktop sharing status supplies live reachability and link readiness. [Studio roster query](../../../studio/src/features/board-sharing/operations/boardSharing.graphql)
+- Join (`desktop_board_join`, with `desktop_board_join_preview`) authenticates a linked Mac, enrolls the pair, and replaces the local board from a verified snapshot after backup. Move (`desktop_move_board_chat`, with `desktop_board_chat_move_targets`) coordinates checkout transfer, destination chat launch, and source settlement across enrolled Macs. Both are named desktop domain operations because these authenticated cross-Mac workflows require local authority beyond model CRUD. Credentials, pair keys, and pairing stay native. [Desktop invoke handler](../../../studio/src-tauri/crates/app/ticketry-desktop/src/desktop/run.rs)
+- Leave (`leave_shared_board`) keeps the local copy and revokes shared authority. Its desktop wrapper, `desktop_leave_board`, handles delivery and retry of unused numbers over the authenticated link. Remove (`remove_board_mac`) revokes the selected Mac and releases its peer obligations through GraphQL. Both GraphQL operations are recorded with their reasons in the [Work Management operation registry](../../../studio/src-tauri/crates/worktracking/ticketry-work-management/src/work_management/graphql/operation_registry.rs).
+- The [desktop shell contract](../../../studio/src/test/desktopShellContract.test.ts) checks the invoke handler, build manifest, and local webview permissions. The [shipping schema contract](../../../studio/src-tauri/tests/graphql_mutation_surface.rs) checks generated roster reads, exact Board membership mutations, and the absence of Join, Move, and pairing credentials. The [GraphQL surface suite](../../../studio/e2e/graphql-mutation-surface.spec.ts) pins the full mutation set.
 - No MCP tool is added. An agent keeps using the Ticketry of the Mac it runs on (decision 26).
 
 ### Preferences and where I was

@@ -12,6 +12,7 @@ use super::{
 mod native;
 
 #[derive(Deserialize, Serialize)]
+#[cfg_attr(test, derive(Debug))]
 #[serde(
     tag = "kind",
     rename_all = "snake_case",

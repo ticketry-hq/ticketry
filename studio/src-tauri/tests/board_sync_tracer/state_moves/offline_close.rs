@@ -3,6 +3,7 @@
 
 use super::*;
 use sea_orm::EntityTrait;
+use ticketry_agent_execution::ExecutionReconciliationService;
 use ticketry_entities::agent_run;
 use ticketry_runs::{LaunchIntent, PrepareLaunchRequest, RunHostKind, RunSnapshot, RunsServices};
 
@@ -95,6 +96,186 @@ async fn a_close_made_while_apart_ends_the_away_macs_runs_after_catch_up() {
     }
     assert_eq!(runtime.events().last(), Some(&format!("kill:{terminal}")));
     assert!(left_runtime.events().is_empty());
+}
+
+/// The away Mac never sees the ticket closed: by the time it catches up the
+/// ticket is open again and the destination is no longer a closed state.
+/// The received close still ends Workflow and Added runs. A run started
+/// after catch-up is untouched, including on repeated passes and re-syncs.
+#[tokio::test]
+async fn an_offline_close_then_reopen_still_ends_runs_after_reclassification() {
+    let board = MoveBoard::start().await;
+    let closed = state(&board.left, &board.project, "Board closed", "completed").await;
+    prepare_round_trip(&board, &closed).await;
+    let mut link = BoardLink::new();
+    sync(&board.left, &board.right, &mut link).await;
+
+    let runtime = Arc::new(terminal_runtime::ScriptedRuntime::default());
+    let terminal = start_terminal(&board, &runtime).await;
+    prepare_chat_run(&board).await;
+    let mut roles = vec![
+        workflow_chat(&board.right, &terminal).await,
+        workflow_chat(&board.right, CHAT_RUN).await,
+    ];
+    roles.sort();
+    assert_eq!(roles, [false, true], "one Workflow chat and one Added chat");
+    sync(&board.left, &board.right, &mut link).await;
+
+    // Apart: the author closes and reopens the ticket, then changes the state.
+    board.move_on(&board.left, &closed).await;
+    board.move_on(&board.left, &board.queue).await;
+    reclassify(&board.left, &closed, "started").await;
+    let right = reconciler(&board.right, &runtime);
+    reconcile(&right).await;
+    for run in [terminal.as_str(), CHAT_RUN] {
+        assert!(
+            !ended(&board.right, run).await,
+            "{run} ended before catch-up"
+        );
+    }
+
+    sync(&board.left, &board.right, &mut link).await;
+    assert_eq!(board.current_state(&board.right).await, board.queue);
+    assert_eq!(state_group(&board.right, &closed).await, "started");
+    // A person starts a run after catch-up, before the next pass.
+    let after = start_terminal(&board, &runtime).await;
+    reconcile(&right).await;
+    for run in [terminal.as_str(), CHAT_RUN] {
+        assert!(
+            ended(&board.right, run).await,
+            "{run} still live after catch-up"
+        );
+    }
+    assert!(
+        !ended(&board.right, &after).await,
+        "a start after catch-up ended"
+    );
+
+    // Idempotent: more passes and a re-sync end nothing more.
+    reconcile(&right).await;
+    sync(&board.left, &board.right, &mut link).await;
+    reconcile(&right).await;
+    assert!(
+        !ended(&board.right, &after).await,
+        "a later pass ended a new run"
+    );
+    assert_eq!(
+        runtime
+            .events()
+            .iter()
+            .filter(|event| event.starts_with("kill:"))
+            .collect::<Vec<_>>(),
+        [&format!("kill:{terminal}")]
+    );
+}
+
+#[tokio::test]
+async fn an_offline_open_move_does_not_end_runs_when_its_destination_becomes_closed() {
+    let board = MoveBoard::start().await;
+    let open = state(&board.left, &board.project, "Board open", "started").await;
+    prepare_round_trip(&board, &open).await;
+    let mut link = BoardLink::new();
+    sync(&board.left, &board.right, &mut link).await;
+
+    prepare_chat_run(&board).await;
+    sync(&board.left, &board.right, &mut link).await;
+
+    // The receiving Mac already considers the destination closed when the
+    // authored open move arrives. Receipt-time lookup would misread it.
+    board.move_on(&board.left, &open).await;
+    board.move_on(&board.left, &board.queue).await;
+    reclassify(&board.right, &open, "cancelled").await;
+    sync(&board.left, &board.right, &mut link).await;
+    assert_eq!(board.current_state(&board.right).await, board.queue);
+    assert_eq!(state_group(&board.right, &open).await, "cancelled");
+
+    let runtime = Arc::new(terminal_runtime::ScriptedRuntime::default());
+    reconcile(&reconciler(&board.right, &runtime)).await;
+    assert!(
+        !ended(&board.right, CHAT_RUN).await,
+        "an authored open move ended a run"
+    );
+}
+
+async fn prepare_round_trip(board: &MoveBoard, destination: &Value) {
+    for (from, to) in [(&board.queue, destination), (destination, &board.queue)] {
+        field(
+            &board.left,
+            "mutation($t:String!,$a:String!,$b:String!,$r:Int!){create_issue_type_transition(issue_type_id:$t,from_state_id:$a,to_state_id:$b,agent_allowed:false,handoff:false,workflow_revision:$r){id}}",
+            json!({"t":board.kind,"a":from,"b":to,"r":revision(&board.left, &board.kind).await}),
+            "create_issue_type_transition",
+        ).await;
+    }
+    field(
+        &board.left,
+        r#"mutation($t:String!,$s:String!,$r:Int!){upsert_issue_type_launch_binding(issue_type_id:$t,state_id:$s,workflow_revision:$r,prompt:"Work on this ticket.",auto_start:false){autoStart}}"#,
+        json!({"t":board.kind,"s":board.queue,"r":revision(&board.left, &board.kind).await}),
+        "upsert_issue_type_launch_binding",
+    ).await;
+}
+
+async fn reclassify(board: &BoardBackend, id: &Value, group: &str) {
+    let updated = field(
+        board,
+        "mutation($id:String!,$g:String!){update_state(id:$id,group:$g){group}}",
+        json!({"id":id,"g":group}),
+        "update_state",
+    )
+    .await;
+    assert_eq!(updated["group"], group);
+}
+
+async fn state_group(board: &BoardBackend, id: &Value) -> Value {
+    field(
+        board,
+        "query($id:String!){worktrackerState(filters:{id:{eq:$id}}){nodes{group}}}",
+        json!({"id":id}),
+        "worktrackerState",
+    )
+    .await["nodes"][0]["group"]
+        .clone()
+}
+
+async fn start_terminal(
+    board: &MoveBoard,
+    runtime: &Arc<terminal_runtime::ScriptedRuntime>,
+) -> String {
+    let launch = TerminalLaunchService::new(board.right.database().clone(), runtime.clone());
+    let cleanup = TerminalCleanupService::new(board.right.database().clone(), runtime.clone());
+    let run = ticketry_agent_execution::launch_run_item(
+        board.right.database(),
+        &launch,
+        &cleanup,
+        board.id.as_str().unwrap().into(),
+        Some(RunHostKind::Terminal),
+        None,
+    )
+    .await
+    .unwrap()
+    .agent_run_id;
+    runtime.set(
+        &run,
+        [ticketry_terminal::CleanupRuntimeObservation::Running],
+    );
+    run
+}
+
+async fn reconcile(service: &ExecutionReconciliationService) {
+    let report = Box::pin(service.reconcile_automation(16)).await;
+    assert!(
+        report.automation_failures.is_empty(),
+        "{:?}",
+        report.automation_failures
+    );
+}
+
+async fn workflow_chat(board: &BoardBackend, run: &str) -> bool {
+    agent_run::Entity::find_by_id(run)
+        .one(board.database())
+        .await
+        .unwrap()
+        .unwrap()
+        .workflow_chat
 }
 
 async fn prepare_chat_run(board: &MoveBoard) {

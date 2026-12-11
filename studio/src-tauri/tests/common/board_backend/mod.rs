@@ -66,6 +66,25 @@ impl BoardBackend {
                 .await
                 .expect("install capture with number authority");
         }
+        // A product join records every Board Mac. Record the declared
+        // topology the same way, so journal retention waits for a declared
+        // Mac that has not synced yet instead of releasing work it lacks.
+        let boards: Vec<&Self> = std::iter::once(self).chain(peers.iter().copied()).collect();
+        for board in &boards {
+            for other in boards.iter().filter(|other| other.mac_id() != board.mac_id()) {
+                use sea_orm::{ConnectionTrait, DbBackend, Statement};
+                board
+                    .database()
+                    .execute_raw(Statement::from_sql_and_values(
+                        DbBackend::Sqlite,
+                        "INSERT INTO board_sync_peers(peer_id, received_through) VALUES (?, 0)
+                         ON CONFLICT(peer_id) DO NOTHING",
+                        [other.mac_id().into()],
+                    ))
+                    .await
+                    .expect("record the declared board topology");
+            }
+        }
     }
 
     /// Set up a legacy database row that predates the GraphQL transport

@@ -27,11 +27,17 @@ mod board_move_destination;
 #[cfg(all(target_os = "macos", feature = "agent-chat"))]
 mod board_move_source;
 #[cfg(all(target_os = "macos", feature = "agent-chat"))]
+mod board_move_source_check;
+#[cfg(all(target_os = "macos", feature = "agent-chat"))]
 mod board_move_source_journal;
+#[cfg(all(target_os = "macos", feature = "agent-chat"))]
+mod board_move_source_receipt;
 #[cfg(all(target_os = "macos", feature = "agent-chat"))]
 mod board_sync_runtime;
 #[cfg(all(target_os = "macos", feature = "agent-chat"))]
 mod board_peer_health;
+#[cfg(all(target_os = "macos", feature = "agent-chat"))]
+mod board_journal_notices;
 #[cfg(all(target_os = "macos", feature = "agent-chat"))]
 mod board_peer_link_view;
 #[cfg(all(target_os = "macos", feature = "agent-chat"))]
@@ -75,6 +81,7 @@ pub(crate) mod handy;
 pub(crate) mod launch_runtime;
 pub(crate) mod lifecycle;
 pub(crate) mod main_webview;
+mod main_window;
 pub(crate) mod mcp_runtime;
 #[cfg(target_os = "macos")]
 pub(crate) mod microphone_permission;

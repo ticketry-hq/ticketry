@@ -13,10 +13,10 @@ use super::super::{BoardCommand, BoardCommandOutcome};
 use super::{
     active_participants, matches_transfer, same_id, ConfirmedBy, ConfirmedMoveCode, ReceiveMoveCode,
 };
-use crate::desktop::{board_move_source_journal::SourceMoveJournal, board_transport::dial_command};
+use super::super::move_links::{links, MoveRoute};
+use crate::desktop::board_move_source_journal::SourceMoveJournal;
 
 /// The source adapter for one already-authorized conversation Move.
-#[allow(dead_code)] // The production conversation proof gate keeps this adapter uncomposed.
 pub(in crate::desktop) struct BoardMoveCodePeer<'a> {
     pub(in crate::desktop) permit: &'a ConfirmedMoveCode,
     pub(in crate::desktop) database: &'a DatabaseConnection,
@@ -26,7 +26,6 @@ pub(in crate::desktop) struct BoardMoveCodePeer<'a> {
     pub(in crate::desktop) journal: Option<&'a SourceMoveJournal>,
 }
 
-#[allow(dead_code)]
 impl BoardMoveCodePeer<'_> {
     pub(in crate::desktop) async fn transfer(
         &self,
@@ -91,9 +90,8 @@ impl BoardMoveCodePeer<'_> {
             if run.host != RunHostKind::T3_THREAD || environment != self.environment {
                 return Err(MoveCodeError::SourceTurnUnverified);
             }
-            let idle = self
-                .host
-                .board_thread_is_idle(environment, thread)
+            let idle = links(self.host)
+                .thread_is_idle(environment, thread)
                 .await
                 .map_err(|_| MoveCodeError::SourceTurnUnverified)?;
             if !idle {
@@ -121,18 +119,13 @@ impl BoardMoveCodePeer<'_> {
         command: BoardCommand,
     ) -> Result<BoardCommandOutcome, MoveCodeError> {
         self.require_destination_environment()?;
-        dial_command(
-            self.host,
-            self.environment,
-            self.data_directory,
-            &self.permit.source_mac,
-            &self.permit.destination_mac,
-        )
-        .await
-        .map_err(|_| MoveCodeError::DestinationUnreachable)?
-        .request(&command)
-        .await
-        .map_err(|_| MoveCodeError::DestinationUnreachable)
+        let route = MoveRoute {
+            local_environment: self.environment,
+            data_directory: self.data_directory,
+            local_mac: &self.permit.source_mac,
+            peer_mac: &self.permit.destination_mac,
+        };
+        links(self.host).request(route, &command).await
     }
 }
 

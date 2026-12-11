@@ -1,4 +1,4 @@
-//! Protocol 13 retains the earliest offer fence until enrollment or lapse.
+//! Retain the earliest offer fence until enrollment or lapse.
 
 use sea_orm::DbErr;
 use ticketry_board_sync::{

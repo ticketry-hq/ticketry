@@ -22,6 +22,8 @@ use tokio::io::{AsyncRead, AsyncWrite};
 
 #[path = "board_move_code.rs"]
 pub(super) mod move_code;
+#[path = "board_move_links.rs"]
+pub(super) mod move_links;
 
 #[derive(Deserialize, Serialize)]
 #[serde(tag = "operation", content = "request", rename_all = "snake_case")]
@@ -160,6 +162,17 @@ pub(super) async fn serve<S: AsyncRead + AsyncWrite + Unpin>(
     connection: BoardCommandConnection<S>,
     runtime: BoardCommandRuntime<'_>,
 ) -> io::Result<()> {
+    connection
+        .serve(async |peer: &str, command: BoardCommand| answer(runtime, peer, command).await)
+        .await
+}
+
+/// Answer one command that `peer` sent over its authenticated Board link.
+pub(super) async fn answer(
+    runtime: BoardCommandRuntime<'_>,
+    peer: &str,
+    command: BoardCommand,
+) -> io::Result<BoardCommandOutcome> {
     let BoardCommandRuntime {
         database,
         data_directory,
@@ -170,26 +183,27 @@ pub(super) async fn serve<S: AsyncRead + AsyncWrite + Unpin>(
         worktrees,
         ..
     } = runtime;
-    connection
-        .serve(async |peer: &str, command: BoardCommand| {
-            if !super::board_transport::is_sharing(database, local_mac).await?
-                || (!matches!(&command, BoardCommand::ReturnNumbers(_))
-                    && !super::board_transport::active_mac(database, peer).await?)
-            {
-                return Ok(BoardCommandOutcome::Refused(
-                    "board_command_membership_revoked".into(),
-                ));
-            }
-            // ReturnNumbers has its own authenticated request receipt. Its
-            // exact retry is valid after the receiver records the peer's
-            // departure and loses the first reply.
-            let permits = move_code::MoveCodePermitStore::new(data_directory);
-            let source_environment = if command.needs_move_environment() {
-                EstablishedPair::peer_environment(data_directory, local_mac, peer)?
-            } else {
-                None
-            };
-            let receiver = worktrees.zip(source_environment.as_deref()).map(
+    if !super::board_transport::is_sharing(database, local_mac).await?
+        || (!matches!(&command, BoardCommand::ReturnNumbers(_))
+            && !super::board_transport::active_mac(database, peer).await?)
+    {
+        return Ok(BoardCommandOutcome::Refused(
+            "board_command_membership_revoked".into(),
+        ));
+    }
+    // ReturnNumbers has its own authenticated request receipt. Its
+    // exact retry is valid after the receiver records the peer's
+    // departure and loses the first reply.
+    let permits = move_code::MoveCodePermitStore::new(data_directory);
+    let source_environment = if command.needs_move_environment() {
+        EstablishedPair::peer_environment(data_directory, local_mac, peer)?
+    } else {
+        None
+    };
+    let receiver =
+        worktrees
+            .zip(source_environment.as_deref())
+            .map(
                 |(worktrees, source_environment)| move_code::MoveCodeReceiver {
                     permits: &permits,
                     worktrees,
@@ -197,121 +211,107 @@ pub(super) async fn serve<S: AsyncRead + AsyncWrite + Unpin>(
                     destination_environment: environment,
                 },
             );
-            Ok(match command {
-                BoardCommand::ReadLinkView => {
-                    match super::board_peer_link_view::answer(host, data_directory, local_mac, peer)
+    Ok(match command {
+        BoardCommand::ReadLinkView => {
+            match super::board_peer_link_view::answer(host, data_directory, local_mac, peer).await {
+                Ok(view) => BoardCommandOutcome::LinkView(view),
+                Err(_) => BoardCommandOutcome::Refused("link_view_unavailable".into()),
+            }
+        }
+        BoardCommand::RefreshIntroductions(request) => BoardCommandOutcome::Introductions(
+            super::board_introduction_refresh::offer(
+                database,
+                data_directory,
+                local_mac,
+                environment,
+                peer,
+                request,
+            )
+            .await?,
+        ),
+        BoardCommand::Workflow(request) => {
+            match receive_board_workflow_request(
+                database,
+                terminal_launch.chat_host(),
+                peer,
+                request,
+            )
+            .await
+            {
+                Ok(receipt) => BoardCommandOutcome::Workflow(receipt),
+                Err(code) => BoardCommandOutcome::Refused(code.into()),
+            }
+        }
+        BoardCommand::Launch(request) => BoardCommandOutcome::Launch(
+            launch(database, terminal_launch, host, environment, peer, request).await,
+        ),
+        BoardCommand::ReturnNumbers(receipt) => {
+            if ticketry_work_management::accept_board_leave(database, peer, &receipt)
+                .await
+                .is_ok()
+            {
+                BoardCommandOutcome::ReturnedNumbers
+            } else {
+                BoardCommandOutcome::Refused("board_number_return_refused".into())
+            }
+        }
+        BoardCommand::ObserveMoveCode(scope) => {
+            move_code::observe(database, peer, scope, receiver).await
+        }
+        BoardCommand::ReceiveMoveCode(request) => {
+            move_code::receive(database, peer, request, receiver).await
+        }
+        BoardCommand::PrepareMoveDestination(permit) => {
+            let result = match source_environment.as_deref() {
+                Some(source) => {
+                    super::board_move_destination::prepare(runtime, peer, source, &permit).await
+                }
+                None => Err(ticketry_workspace_runtime::MoveCodeError::InvalidRequest),
+            };
+            BoardCommandOutcome::MoveDestinationPrepared(result)
+        }
+        BoardCommand::CheckMoveSource(permit) => {
+            let result = if permit.confirmed_by == move_code::ConfirmedBy::Destination
+                && source_environment.as_deref() == Some(permit.destination_environment.as_str())
+            {
+                super::board_move_source::check_source(runtime, peer, &permit).await
+            } else {
+                Err(ticketry_workspace_runtime::MoveCodeError::InvalidRequest)
+            };
+            BoardCommandOutcome::MoveSourceChecked(result)
+        }
+        BoardCommand::FinishMoveDestination(request) => {
+            let result = match source_environment.as_deref() {
+                Some(source) => {
+                    super::board_move_destination::finish(runtime, peer, source, request).await
+                }
+                None => Err("The Move source environment does not match the Board link.".into()),
+            };
+            BoardCommandOutcome::MoveDestinationFinished(result)
+        }
+        BoardCommand::ReadMoveDestinationReceipt(request) => {
+            let result = match source_environment.as_deref() {
+                Some(source) => {
+                    super::board_move_destination::read_receipt(runtime, peer, source, request)
                         .await
-                    {
-                        Ok(view) => BoardCommandOutcome::LinkView(view),
-                        Err(_) => BoardCommandOutcome::Refused("link_view_unavailable".into()),
-                    }
                 }
-                BoardCommand::RefreshIntroductions(request) => BoardCommandOutcome::Introductions(
-                    super::board_introduction_refresh::offer(
-                        database,
-                        data_directory,
-                        local_mac,
-                        environment,
-                        peer,
-                        request,
-                    )
-                    .await?,
-                ),
-                BoardCommand::Workflow(request) => {
-                    match receive_board_workflow_request(
-                        database,
-                        terminal_launch.chat_host(),
-                        peer,
-                        request,
-                    )
-                    .await
-                    {
-                        Ok(receipt) => BoardCommandOutcome::Workflow(receipt),
-                        Err(code) => BoardCommandOutcome::Refused(code.into()),
-                    }
-                }
-                BoardCommand::Launch(request) => BoardCommandOutcome::Launch(
-                    launch(database, terminal_launch, host, environment, peer, request).await,
-                ),
-                BoardCommand::ReturnNumbers(receipt) => {
-                    if ticketry_work_management::accept_board_leave(database, peer, &receipt)
-                        .await
-                        .is_ok()
-                    {
-                        BoardCommandOutcome::ReturnedNumbers
-                    } else {
-                        BoardCommandOutcome::Refused("board_number_return_refused".into())
-                    }
-                }
-                BoardCommand::ObserveMoveCode(scope) => {
-                    move_code::observe(database, peer, scope, receiver).await
-                }
-                BoardCommand::ReceiveMoveCode(request) => {
-                    move_code::receive(database, peer, request, receiver).await
-                }
-                BoardCommand::PrepareMoveDestination(permit) => {
-                    let result = match source_environment.as_deref() {
-                        Some(source) => {
-                            super::board_move_destination::prepare(runtime, peer, source, &permit)
-                                .await
-                        }
-                        None => Err(ticketry_workspace_runtime::MoveCodeError::InvalidRequest),
-                    };
-                    BoardCommandOutcome::MoveDestinationPrepared(result)
-                }
-                BoardCommand::CheckMoveSource(permit) => {
-                    let result = if permit.confirmed_by == move_code::ConfirmedBy::Destination
-                        && source_environment.as_deref()
-                            == Some(permit.destination_environment.as_str())
-                    {
-                        super::board_move_source::check_source(runtime, peer, &permit).await
-                    } else {
-                        Err(ticketry_workspace_runtime::MoveCodeError::InvalidRequest)
-                    };
-                    BoardCommandOutcome::MoveSourceChecked(result)
-                }
-                BoardCommand::FinishMoveDestination(request) => {
-                    let result = match source_environment.as_deref() {
-                        Some(source) => {
-                            super::board_move_destination::finish(runtime, peer, source, request)
-                                .await
-                        }
-                        None => {
-                            Err("The Move source environment does not match the Board link.".into())
-                        }
-                    };
-                    BoardCommandOutcome::MoveDestinationFinished(result)
-                }
-                BoardCommand::ReadMoveDestinationReceipt(request) => {
-                    let result = match source_environment.as_deref() {
-                        Some(source) => {
-                            super::board_move_destination::read_receipt(
-                                runtime, peer, source, request,
-                            )
-                            .await
-                        }
-                        None => {
-                            Err("The Move source environment does not match the Board link.".into())
-                        }
-                    };
-                    BoardCommandOutcome::MoveDestinationReceipt(result)
-                }
-                BoardCommand::ExecuteBoardMove(permit) => {
-                    let result = if permit.confirmed_by == move_code::ConfirmedBy::Destination
-                        && source_environment.as_deref()
-                            == Some(permit.destination_environment.as_str())
-                    {
-                        super::board_move_source::execute(runtime, peer, permit).await
-                    } else {
-                        super::board_move_command::MoveResult::refused(
-                            "The Board link changed before Move.",
-                        )
-                    };
-                    BoardCommandOutcome::BoardMove(result)
-                }
-            })
-        })
-        .await
+                None => Err("The Move source environment does not match the Board link.".into()),
+            };
+            BoardCommandOutcome::MoveDestinationReceipt(result)
+        }
+        BoardCommand::ExecuteBoardMove(permit) => {
+            let result = if permit.confirmed_by == move_code::ConfirmedBy::Destination
+                && source_environment.as_deref() == Some(permit.destination_environment.as_str())
+            {
+                super::board_move_source::execute(runtime, peer, permit).await
+            } else {
+                super::board_move_command::MoveResult::refused(
+                    "The Board link changed before Move.",
+                )
+            };
+            BoardCommandOutcome::BoardMove(result)
+        }
+    })
 }
 
 async fn launch(

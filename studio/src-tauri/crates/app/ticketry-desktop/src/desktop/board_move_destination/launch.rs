@@ -9,6 +9,7 @@ use ticketry_work_management::{CallerScope, LaunchPolicyRequest, LaunchPolicyRes
 use ticketry_workspace_runtime::{MoveCodeTransfer, WorktreeOperations};
 
 use super::{display, BoardCommandRuntime, ConfirmedBy, FinishMove};
+use crate::desktop::board_commands::move_links::links;
 
 pub(super) async fn start(
     runtime: BoardCommandRuntime<'_>,
@@ -41,11 +42,9 @@ pub(super) async fn start(
         .await
         .map_err(|_| unavailable)?;
     if decision.profile.is_some()
-        || !runtime
-            .host
-            .local_provider_signed_in(&decision.provider)
+        || !links(runtime.host)
+            .provider_signed_in(&decision.provider)
             .await
-            .unwrap_or(false)
     {
         return Err("The destination’s ticket-chat provider needs a local sign-in.".into());
     }
@@ -59,9 +58,8 @@ pub(super) async fn start(
         .verify_source(runtime.database)
         .await
         .map_err(|_| unavailable)?;
-    let link = runtime
-        .host
-        .linked_board_chat_url(&permit.source_environment, &movement.source.thread_id)
+    let link = links(runtime.host)
+        .original_chat_url(&permit.source_environment, &movement.source.thread_id)
         .await
         .map_err(|_| "The destination could not resolve a link to the original chat.")?;
     if link.len() > 2048 || link.chars().any(char::is_control) {

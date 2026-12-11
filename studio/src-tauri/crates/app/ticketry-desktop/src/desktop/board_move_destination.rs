@@ -266,3 +266,7 @@ fn invalid(_error: impl std::fmt::Display) -> MoveCodeError {
 fn display(error: MoveCodeError) -> String {
     error.to_string()
 }
+
+#[cfg(test)]
+#[path = "board_move_routing/mod.rs"]
+mod routing_tests;

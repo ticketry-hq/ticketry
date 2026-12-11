@@ -2,7 +2,10 @@
 
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, DbErr, Statement, TransactionTrait};
 
-use crate::{join_enrollment, journal_retention::ACTIVE_MEMBERS};
+use crate::{
+    join_enrollment,
+    journal_retention::{ACTIVE_MEMBERS, DEPARTING},
+};
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct BoardJournalStatus {
@@ -74,6 +77,24 @@ pub async fn board_journal_status(db: &DatabaseConnection) -> Result<BoardJourna
             } else {
                 JournalWaitReason::NotAcknowledged
             },
+        });
+    }
+    // A removed Mac keeps its frozen bound until the removal has reached
+    // every active member and this Mac has drained them past it.
+    for row in tx
+        .query_all_raw(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            format!(
+                "WITH active(mac_id) AS ({ACTIVE_MEMBERS}), departing(mac_id, bound) AS ({DEPARTING})
+                 SELECT mac_id FROM departing ORDER BY mac_id"
+            ),
+            [local.as_str().into()],
+        ))
+        .await?
+    {
+        waiting_on.push(JournalWait {
+            mac_id: row.try_get("", "mac_id")?,
+            reason: JournalWaitReason::Departing,
         });
     }
     for row in tx

@@ -10,7 +10,10 @@ use ticketry_chat_host::{LinkedPeer, LinkedPeerError};
 use ticketry_entities::BoardMacEntity;
 use ticketry_runs::BoardPeerLaunchStatus;
 
-use super::{board_introductions, board_readiness::BoardPeerStatus};
+use super::{
+    board_introductions, board_journal_notices::BoardJournalNotices,
+    board_readiness::BoardPeerStatus,
+};
 
 #[derive(Clone, Default, PartialEq, Eq)]
 pub(super) struct BoardPeerHealth {
@@ -18,6 +21,9 @@ pub(super) struct BoardPeerHealth {
     pub(super) statuses: HashMap<String, BoardPeerStatus>,
     pub(super) environments: HashMap<String, String>,
     pub(super) linked_peers: Option<Vec<LinkedPeer>>,
+    /// Compared with the rest so a finished join or released history
+    /// refreshes Settings and the footer like a peer change does.
+    pub(super) journal: BoardJournalNotices,
 }
 
 pub(super) struct RosterPeer {
@@ -64,7 +70,13 @@ pub(super) enum PeerFailure {
     Unreachable,
     Unqualified,
     Version(String),
+    /// The peer sent a change that contradicts deleted work this Mac already
+    /// reclaimed, so board-sync stopped the link rather than skip it.
+    Protected,
 }
+
+/// The fail-stop refusal board-sync's journal retention authors.
+pub(super) const PROTECTED_DELETED_WORK: &str = "Sync stopped to protect deleted work";
 
 impl PeerFailure {
     pub(super) fn from_dial(error: &io::Error) -> Self {
@@ -82,6 +94,9 @@ impl PeerFailure {
         // Match only the two compatibility results authored by board-sync's
         // authenticated Hello check. Other database and I/O errors are outages.
         if let DbErr::Custom(message) = error {
+            if message.starts_with(PROTECTED_DELETED_WORK) {
+                return Self::Protected;
+            }
             for prefix in [
                 "sync paused: update Ticketry on ",
                 "sync paused: Ticketry migrations differ on ",
@@ -129,6 +144,9 @@ pub(super) fn project(
             .and_then(|launch| launch.accepts_remote_launches);
         let status = if unqualified(peer, snapshot.linked_peers.as_deref()) {
             BoardPeerStatus::Unqualified
+        } else if failures.get(&peer.id) == Some(&PeerFailure::Protected) {
+            // Its next round would be refused again; only removal clears it.
+            BoardPeerStatus::Protected
         } else if active(&peer.id) && peer.launch.is_some_and(|launch| launch.reachable) {
             BoardPeerStatus::InStep {
                 accepts_remote_launches,
@@ -139,6 +157,7 @@ pub(super) fn project(
                     update_mac_name: name.clone(),
                 },
                 Some(PeerFailure::Unqualified) => BoardPeerStatus::Unqualified,
+                Some(PeerFailure::Protected) => BoardPeerStatus::Protected,
                 _ => BoardPeerStatus::Unreachable {
                     accepts_remote_launches,
                 },

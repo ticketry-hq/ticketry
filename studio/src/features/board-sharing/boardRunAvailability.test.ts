@@ -38,6 +38,12 @@ describe("Board run availability", () => {
       .toEqual(attention("Restore the full-access link to Mac mini in T3 Code."));
   });
 
+  it("refuses a Mac whose sync stopped to protect deleted work", () => {
+    expect(check({ peer: { kind: "protected" } })).toEqual(attention(
+      "Sync with Mac mini stopped to protect deleted work. Remove Mac mini, then join the board again from Mac mini.",
+    ));
+  });
+
   it("gives the first T3 link fix this Mac reports", () => {
     expect(check({ linkMissing: ["outbound-full-access", "preview-tunnel"] }))
       .toEqual(attention("Give this Mac a full-access link to Mac mini in T3 Code."));

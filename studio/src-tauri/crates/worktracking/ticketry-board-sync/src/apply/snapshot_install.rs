@@ -196,6 +196,7 @@ async fn clear_old_board(tx: &DatabaseTransaction) -> Result<(), DbErr> {
         "board_sync_join_fences",
         "board_sync_join_enrollment",
         "board_sync_reclaimed_cut",
+        "board_sync_retention_scan",
         "board_sync_replay_receipts",
         "board_sync_order_group",
     ];

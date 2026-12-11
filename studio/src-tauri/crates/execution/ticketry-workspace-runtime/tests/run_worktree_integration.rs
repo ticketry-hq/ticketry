@@ -388,3 +388,5 @@ async fn dirty_base_blocks_before_agent_turn_and_recovers_when_clean() {
 mod base;
 #[path = "run_worktree_integration/recovery.rs"]
 mod recovery;
+#[path = "run_worktree_integration/pocock_refusal.rs"]
+mod pocock_refusal;

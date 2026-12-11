@@ -2,6 +2,10 @@
 
 Run the live checks by hand on your two Macs. Keep the probe evidence for each direction and link type. The scripts never read T3 Code's data directory or manage its processes, links or settings.
 
+For the final feature build, use the [repeatable acceptance runbook](../../../scripts/t3-multi-device-proof/README.md) to transfer one identified bundle, prepare disposable profiles on both Macs, and record the smoke results. Use the existing authorized T3 Code links. Keep board replacement, destructive recovery and signed login under the operators' control. Run reply-loss, clone continuation, remote Workflow, version recovery and signed login/update after the baseline smoke.
+
+On December 11 the existing T3 Code link delivered and ran the read-only fixture preflight on the Mini. The script found macOS 27.0 on arm64, Bun 1.4.2 and the package inspection tools. This records script execution on the remote Mac. Product smoke results still need a prepared Ticketry bundle.
+
 ## Proof 1 · CDN-3666
 
 The [probe](../../../scripts/t3-multi-device-proof/probe.mjs) follows the existing chat host's
@@ -130,12 +134,46 @@ background** on. Native Close Window attempts left its window visible and its
 process and Board listener running. The Dock was inaccessible to automation.
 Windowless sync, Dock reopen, Quit, login and update handback remain open.
 
-Likely cause, found in the code on December 10: Ticketry removes **Close
-Window** from its menu (`window_menu.rs`, CODING-1547), so `Cmd+W` closes the
-active tab and a menu-driven close does nothing to the window. Only the
-window's red close button sends the close request that hides the window
-(`run.rs`, `lifecycle.rs`). Use the red close button for step 2 and record
-which control was used.
+Cause, found in the code on December 11: once a chat view is attached, the
+main window holds two webviews, and Tauri's `get_webview_window("main")`
+then finds nothing. Hiding on close, the Dock reopen and the remembered
+visibility for updates all looked the window up that way, so they silently did
+nothing while a chat was open. They now find it with `get_window`
+(`main_window.rs`). Ticketry also had no menu-driven close: stock **Close
+Window** is removed so `Cmd+W` closes the active tab (CODING-1547). **Window →
+Close Window** (Shift+Cmd+W) now sends the same close request as the red close
+button. For step 2, close once with the red button and once with Shift+Cmd+W,
+each with a chat tab open, and record both.
+
+## Join and history notices · CDN-3890
+
+Use two packaged Ticketry apps (Mac A sharing, Mac B joining) and a disposable
+board. Record both versions. Photograph Settings → Board sharing and the
+footer at each step.
+
+1. **Finishing a join.** Join Mac B through Mac A. Before the first sync
+   finishes, Mac B's footer and Settings read **Finish joining through Mac A.
+   Keep Ticketry open on Mac A until this Mac catches up.** No other Mac is
+   reported as unreachable. Mac A's Settings reads **History kept for Mac B
+   until it finishes joining.** Both lines clear by themselves once the join
+   completes.
+2. **Expired join.** Start a join on Mac B, then keep Mac A unreachable until
+   the join offer lapses. Bring Mac A back. Mac B leaves the board by itself,
+   its Settings reads **This join expired. Join the board again.**, and Join
+   board is offered again. Its footer is silent.
+3. **History kept.** Quit Ticketry on Mac B and change a ticket on Mac A. Mac
+   A's Settings reads **History kept for Mac B until it catches up.** The
+   footer shows only that Mac B is unreachable. Start Mac B, and the history
+   line clears after it syncs. Remove Mac B while it is quit: Mac A's Settings
+   reads **History kept for Mac B (removed) until the other Macs catch up.**
+   (or **a removed Mac** once its name is gone) while another Board Mac still
+   lacks its changes. Record which form appeared.
+4. **Sync stopped to protect deleted work.** This needs a test build or a
+   restored backup that replays a change Mac A already released. Mac A's
+   footer and Mac B's Settings entry read **Sync with Mac B stopped to protect
+   deleted work. Remove Mac B, then join the board again from Mac B.** It does
+   not flicker off while Ticketry retries. Remove Mac B and confirm it clears.
+   Record if no safe way to provoke it was available.
 
 ## Incompatible remote T3 Code
 

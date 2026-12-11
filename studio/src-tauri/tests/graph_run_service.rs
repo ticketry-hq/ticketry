@@ -14,6 +14,8 @@ mod run_worktrees;
 
 #[path = "graph_run_service/shell_deadline.rs"]
 mod shell_deadline;
+#[path = "graph_run_service/taken_child.rs"]
+mod taken_child;
 
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
@@ -1100,60 +1102,6 @@ async fn parallel_press_excludes_advance_from_a_separately_composed_launch_servi
             "exactly one run for {child}"
         );
     }
-}
-
-/// Interactive launches take no Graph Run lock. A child that one of them
-/// takes mid-press is skipped; the press still launches every other child.
-#[tokio::test]
-async fn parallel_press_skips_a_child_another_launch_took_mid_press() {
-    if !has(EditionCapability::ParallelSubtreeRuns) {
-        return; // Pocock refuses parallel presses; see the Pocock mode test.
-    }
-    let harness = TerminalLifecycleHarness::start().await;
-    let database = harness.database().await;
-    seed(&database, harness.data_directory()).await;
-    let runtime = Arc::new(SlowRuntime::default());
-    let terminal = launch_service(database.clone(), runtime.clone());
-    let press_service = service_with_terminal(&database, terminal.clone());
-
-    let press = press_service.create_or_press(GraphRunRequest {
-        root_id: TASK_ID.to_owned(),
-        access: GraphAccess::project(PROJECT_ID),
-        mode: Some(ExecutionMode::Parallel),
-        provider_override: None,
-    });
-    let interactive = async {
-        runtime.first_start.notified().await;
-        terminal.create(task_shell_request(READY)).await
-    };
-    let (pressed, shell) = tokio::join!(press, interactive);
-
-    let shell = shell.expect("the interactive shell launches");
-    let pressed = pressed.expect("the press skips the child another launch took");
-    let mut launched = task_ids(&pressed);
-    launched.sort_unstable();
-    assert_eq!(launched, [CHILD_A, CHILD_B, BLOCKED]);
-    assert_eq!(
-        scalar(
-            &database,
-            &format!("SELECT COUNT(*) FROM worktrees WHERE task_id='{READY}' AND ephemeral=1")
-        )
-        .await,
-        0,
-        "the child taken by an interactive launch must not receive a campaign checkout"
-    );
-    // The only run on the taken child is the interactive shell's own.
-    assert_eq!(
-        scalar(
-            &database,
-            &format!(
-                "SELECT COUNT(*) FROM agent_runs WHERE issue_id='{READY}' AND id<>'{}'",
-                shell.agent_run_id
-            ),
-        )
-        .await,
-        0
-    );
 }
 
 fn task_shell_request(task_id: &str) -> ticketry_launch::CreateTerminalSession {

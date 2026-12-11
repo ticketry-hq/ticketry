@@ -1,10 +1,10 @@
 //! Triggers the startup chain attaches before Runs adoption rebuilds `agent_runs`.
 //!
 //! A fresh installation records the merged Django Runs leaf, so Runs adoption
-//! copies `agent_runs` into a new table after the first chain pass. Migration
-//! 0074 attaches its cleanup trigger to `agent_runs` only while the old
-//! foreign key exists, so the second pass cannot restore a trigger the
-//! rebuild lost.
+//! copies `agent_runs` into a new table after the first chain pass, and must
+//! keep the cleanup trigger migration 0074 attached to it. Every 0074 pass also
+//! restores the trigger when it is missing, which repairs stores an earlier
+//! build rebuilt without it.
 
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 

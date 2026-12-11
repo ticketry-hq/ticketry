@@ -1,5 +1,6 @@
 import type { BoardLinkRequirement, BoardPeerStatus } from "../../runtime/boardSharing";
 import { boardLinkRequirementText } from "./boardLinkRequirementText";
+import { protectedText } from "./boardSyncNoticeText";
 
 /** What this Mac knows about whether another Board Mac holds the ticket's Module folder. */
 export type BoardRunFolder = "present" | "absent" | "loading" | "failed" | "no-module";
@@ -45,6 +46,8 @@ export function boardRunAvailability(facts: BoardRunFacts): BoardRunAvailability
       return blocked("attention", `Board sync is paused. Update Ticketry on ${peer.updateMacName}.`);
     case "unqualified":
       return blocked("attention", `Restore the full-access link to ${name} in T3 Code.`);
+    case "protected":
+      return blocked("attention", protectedText(name));
     case "in-step":
       break;
   }

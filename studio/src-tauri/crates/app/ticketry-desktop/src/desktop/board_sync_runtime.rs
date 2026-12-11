@@ -8,7 +8,7 @@ use std::{
 };
 
 use sea_orm::DatabaseConnection;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter, Manager, Runtime};
 use ticketry_board_sync::BoardBlobStore;
 use ticketry_documents::DocumentsService;
 use ticketry_runs::{RunsServices, StatusEventRepository};
@@ -23,6 +23,8 @@ use super::{
 };
 
 mod connections;
+#[cfg(test)]
+mod listener_lifecycle_tests;
 mod one_link_per_peer;
 
 const CHECK_INTERVAL: Duration = Duration::from_secs(5);
@@ -33,8 +35,8 @@ pub(crate) struct BoardSyncRuntime {
     health: Arc<Mutex<BoardPeerHealth>>,
 }
 
-pub(super) fn start(
-    app: &AppHandle,
+pub(super) fn start<R: Runtime>(
+    app: &AppHandle<R>,
     data_directory: PathBuf,
     database: DatabaseConnection,
     documents: DocumentsService,
@@ -94,7 +96,11 @@ struct BoardSyncBackend {
     events: StatusEventRepository,
 }
 
-async fn run(app: AppHandle, backend: Arc<BoardSyncBackend>, mut stopped: watch::Receiver<bool>) {
+async fn run<R: Runtime>(
+    app: AppHandle<R>,
+    backend: Arc<BoardSyncBackend>,
+    mut stopped: watch::Receiver<bool>,
+) {
     let mut current_mac = None;
     while !*stopped.borrow() {
         let local_actor = ticketry_settings::local_board_actor(&backend.database).await;
@@ -116,15 +122,19 @@ async fn run(app: AppHandle, backend: Arc<BoardSyncBackend>, mut stopped: watch:
                         }
                         current_mac = Some(local.mac_id.clone());
                     }
-                    backend.publish(
-                        &app,
-                        project(&local.mac_id, &peers, None, |_| false, &HashMap::new()),
-                    );
+                    backend
+                        .publish_with_journal(
+                            &app,
+                            project(&local.mac_id, &peers, None, |_| false, &HashMap::new()),
+                        )
+                        .await;
                 }
                 if let Ok((host, environment)) = selected_local_host(&app) {
                     if let Ok(transport) =
                         BoardTransport::bind(host.clone(), environment.clone()).await
                     {
+                        #[cfg(test)]
+                        listener_lifecycle_tests::record_bind(&app, &transport);
                         connections::serve(
                             &app,
                             backend.clone(),
@@ -172,13 +182,20 @@ pub(super) fn peer_health(state: &DesktopServiceState) -> BoardPeerHealth {
 }
 
 impl BoardSyncBackend {
-    fn publish(&self, app: &AppHandle, snapshot: BoardPeerHealth) {
+    fn publish<R: Runtime>(&self, app: &AppHandle<R>, snapshot: BoardPeerHealth) {
         let mut current = self.health.lock().expect("Board health lock poisoned");
         if *current != snapshot {
             *current = snapshot;
             drop(current);
             let _ = app.emit(BOARD_MEMBERSHIP_CHANGED, ());
         }
+    }
+
+    /// Publish peer health together with the journal's join and history
+    /// notices, so either kind of change refreshes the status readers.
+    async fn publish_with_journal<R: Runtime>(&self, app: &AppHandle<R>, mut snapshot: BoardPeerHealth) {
+        snapshot.journal = super::board_journal_notices::read(&self.database).await;
+        self.publish(app, snapshot);
     }
 
     async fn mark_unreachable(&self, peer: &str) {

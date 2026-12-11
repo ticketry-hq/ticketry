@@ -1,12 +1,20 @@
 use serde_json::{json, Value};
+use ticketry_settings::BoardPersonChoice;
+use ticketry_work_management::activate_board_sharing;
 
 use super::{
-    baseline, pair,
+    baseline,
+    join::join,
+    join_fence::rounds,
+    pair,
     relationships::{state, task, task_type},
     sync,
     whole_board::field,
     BoardBackend, BoardLink,
 };
+
+#[path = "reorder/issue_types.rs"]
+mod issue_types;
 
 #[tokio::test]
 async fn later_whole_reorder_overrides_unchanged_positions_too() {
@@ -33,6 +41,50 @@ async fn later_whole_reorder_overrides_unchanged_positions_too() {
     sync(&left, &right, &mut BoardLink::new()).await;
     assert_eq!(states(&left, &project).await, later);
     assert_eq!(states(&right, &project).await, later);
+}
+
+#[tokio::test]
+async fn an_order_group_split_across_batches_is_applied_completely() {
+    let (source, _, project) = baseline().await;
+    // A sync round can carry at most 128 changes.
+    for index in 0..129 {
+        state(&source, &project, &format!("Split order state {index}")).await;
+    }
+    let person = activate_board_sharing(
+        source.database(),
+        "Reordering Mac",
+        BoardPersonChoice::new_person("Alex"),
+    )
+    .await
+    .unwrap();
+    let peer = BoardBackend::start(1_000).await;
+    join(&source, &peer, &person.person_id).await;
+    rounds(&source, &peer, 3).await;
+
+    let original = state_positions(&peer, &project).await;
+    assert!(original.len() > 128);
+    let mut reordered: Vec<_> = original.iter().map(|row| row["id"].clone()).collect();
+    reordered.rotate_left(1);
+    reorder_states(&source, &project, &reordered).await;
+    let expected = state_positions(&source, &project).await;
+    assert_eq!(expected.len(), reordered.len());
+    for (position, (row, id)) in expected.iter().zip(&reordered).enumerate() {
+        assert_eq!(&row["id"], id);
+        assert_eq!(row["sortOrder"], position, "position of {id}");
+    }
+
+    rounds(&source, &peer, 1).await;
+    let partial = state_positions(&peer, &project).await;
+    assert_ne!(
+        partial, original,
+        "the first batch must apply some positions"
+    );
+    assert_ne!(
+        partial, expected,
+        "the first batch must leave positions pending"
+    );
+    rounds(&source, &peer, 1).await;
+    assert_eq!(state_positions(&peer, &project).await, expected);
 }
 
 #[tokio::test]
@@ -80,9 +132,17 @@ async fn reorder_states(board: &BoardBackend, project: &str, ids: &[Value]) {
 }
 
 async fn states(board: &BoardBackend, project: &str) -> Vec<Value> {
+    state_positions(board, project)
+        .await
+        .into_iter()
+        .map(|row| row["id"].clone())
+        .collect()
+}
+
+async fn state_positions(board: &BoardBackend, project: &str) -> Vec<Value> {
     let rows = field(
         board,
-        "query($p:String!){worktrackerState(filters:{projectId:{eq:$p}}){nodes{id sortOrder}}}",
+        "query($p:String!){worktrackerState(filters:{projectId:{eq:$p}},pagination:{offset:{offset:0,limit:200}}){nodes{id sortOrder}}}",
         json!({"p":project}),
         "worktrackerState",
     )
@@ -94,7 +154,7 @@ async fn states(board: &BoardBackend, project: &str) -> Vec<Value> {
             .cmp(&right["sortOrder"].as_i64())
             .then_with(|| left["id"].as_str().cmp(&right["id"].as_str()))
     });
-    ordered.into_iter().map(|row| row["id"].clone()).collect()
+    ordered
 }
 
 async fn reorder_ticket(

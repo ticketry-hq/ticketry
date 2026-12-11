@@ -304,7 +304,15 @@ async fn fresh_production_entry_reaches_the_final_leaf() {
     );
     support::sprint_acceptance::assert_sprint_schema_and_ledger(database).await;
     runs_rebuild_triggers::assert_sprint_suggestion_cleanup_survives_runs_adoption(database).await;
-    assert!(ticketry_installation::ORDERED_MIGRATION_IDS.contains(&"0065_sprint_rank"));
+    support::sprint_acceptance::assert_chain_order(
+        &ticketry_installation::ORDERED_MIGRATION_IDS,
+        &[
+            ticketry_work_management::SPRINT_MIGRATION_MIGRATION_ID,
+            ticketry_work_management::SPRINT_RANK_MIGRATION_MIGRATION_ID,
+            ticketry_agent_execution::RECOVERY_MIGRATION_ID,
+            ticketry_work_management::SPRINT_SUGGESTION_PROVENANCE_MIGRATION_ID,
+        ],
+    );
     for migration in provider_catalog_migrations::provider_catalog_migrations().unwrap() {
         let ledger = database
             .query_one_raw(Statement::from_string(

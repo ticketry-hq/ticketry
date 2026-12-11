@@ -204,7 +204,7 @@ async fn a_drained_peer_can_still_have_an_unseen_join_that_needs_the_tombstone()
     );
 }
 
-async fn tags(board: &BoardBackend, id: &str) -> Vec<String> {
+pub(super) async fn tags(board: &BoardBackend, id: &str) -> Vec<String> {
     let rows = field(
         board,
         "{worktrackerIssueLabels{nodes{issueId label{name}}}}",
@@ -229,7 +229,7 @@ async fn tags(board: &BoardBackend, id: &str) -> Vec<String> {
     names
 }
 
-async fn add_tag(board: &BoardBackend, id: &str, tag: &str) {
+pub(super) async fn add_tag(board: &BoardBackend, id: &str, tag: &str) {
     field(
         board,
         "mutation($id:String!,$tag:String!){update_work_item(id:$id,tag_names:[$tag]){id}}",

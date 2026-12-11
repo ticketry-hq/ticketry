@@ -63,3 +63,23 @@ it("re-reads the status for each live subscriber when asked to refresh", async (
   await Promise.resolve();
   expect(invoke).toHaveBeenCalledTimes(2);
 });
+
+it("keeps the journal's join and history facts and a protected peer", async () => {
+  const journal = { join: { sourceMacId: "office", state: "finishing" }, historyKeptFor: [{ macId: "laptop", reason: "removed" }] };
+  const native = { ...nativeStatus(true), peers: { laptop: { kind: "protected" } }, journal };
+  const { readBoardSharingStatus } = desktopBoardSharing(vi.fn().mockResolvedValue(native));
+  const status = await readBoardSharingStatus();
+  expect(status.journal).toEqual(journal);
+  expect(status.peers).toEqual({ laptop: { kind: "protected" } });
+});
+
+it.each([
+  { historyKeptFor: "laptop" },
+  { historyKeptFor: ["laptop"] },
+  { historyKeptFor: [{ macId: "laptop", reason: "gone" }] },
+  { historyKeptFor: [], join: { sourceMacId: "office", state: "done" } },
+  { historyKeptFor: [], join: { state: "expired" } },
+])("rejects unreadable journal facts %j", async (journal) => {
+  const { readBoardSharingStatus } = desktopBoardSharing(vi.fn().mockResolvedValue({ ...nativeStatus(true), journal }));
+  await expect(readBoardSharingStatus()).rejects.toThrow("unreadable Board sharing status");
+});

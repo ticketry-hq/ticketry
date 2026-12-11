@@ -11,6 +11,9 @@ use tauri_graphql::{TransportApi, TransportApiImpl};
 use ticketry_documents::{refresh_scratch, DocumentsService, TaskRegistryScope, SCRATCH_TASK_ID};
 use ticketry_graphql_schema::initialize_with_worktracker_commands_and_install;
 
+#[path = "common/recorded_schema.rs"]
+mod recorded_schema;
+
 const PROJECT: &str = "11111111111111111111111111111111";
 const PUBLIC_PROJECT: &str = "11111111-1111-1111-1111-111111111111";
 const MODULE: &str = "44444444444444444444444444444444";
@@ -110,6 +113,9 @@ async fn fixture() -> Fixture {
         ))
         .await
         .expect("create the Documents fixture schema");
+    // Final-schema migration 0076 extends the attachment table every
+    // installation is provisioned with.
+    recorded_schema::install_recorded_table(&database, "worktracker_attachment").await;
     let fixture = Fixture {
         directory,
         database,

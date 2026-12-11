@@ -72,4 +72,63 @@ mod tests {
         assert_eq!(remote_identity("local:42"), None);
         assert_eq!(remote_identity("board::local"), None);
     }
+
+    async fn board() -> sea_orm::DatabaseConnection {
+        let db = sea_orm::Database::connect("sqlite::memory:").await.unwrap();
+        super::super::install(&db).await.unwrap();
+        db.execute_unprepared(
+            "CREATE TABLE board_macs (id TEXT PRIMARY KEY);
+             CREATE TABLE board_mac_departures (id TEXT PRIMARY KEY, target_mac_id TEXT NOT NULL);
+             CREATE TABLE agent_runs (id TEXT PRIMARY KEY);
+             INSERT INTO board_macs VALUES ('mini'), ('gone');
+             INSERT INTO board_run_presence (board_mac_id, run_id, issue_id, host, workflow_chat,
+                 started_at, updated_at, state, t3_environment_id, t3_thread_id, closed_at)
+             VALUES
+                 ('mini', 'chat', 't', 't3_thread', 1, 'now', 'now', 'working', 'env-mini', 'thread-1', NULL),
+                 ('mini', 'closed', 't', 't3_thread', 0, 'now', 'now', 'ended', 'env-mini', 'thread-2', 'now'),
+                 ('mini', 'shell', 't', 'terminal', 0, 'now', 'now', 'working', NULL, NULL, NULL),
+                 ('gone', 'chat', 't', 't3_thread', 0, 'now', 'now', 'working', 'env-gone', 'thread-3', NULL),
+                 ('stranger', 'chat', 't', 't3_thread', 0, 'now', 'now', 'working', 'env-x', 'thread-4', NULL);",
+        )
+        .await
+        .unwrap();
+        db
+    }
+
+    /// CDN-3689: only a live chat recorded by a current, other Board Mac routes.
+    #[tokio::test]
+    async fn routes_only_a_live_chat_owned_by_a_current_other_board_mac() {
+        let db = board().await;
+        assert_eq!(
+            board_chat_route(&db, "book", "board:mini:chat").await.unwrap(),
+            Some(BoardChatRoute {
+                owner_mac_id: "mini".into(),
+                environment_id: "env-mini".into(),
+                thread_id: "thread-1".into(),
+            })
+        );
+        for (local, run) in [
+            // This Mac's own runs are never remote routes.
+            ("mini", "board:mini:chat"),
+            // Not a board identity.
+            ("book", "chat"),
+            // A closed run, a terminal run, and an unknown Board Mac.
+            ("book", "board:mini:closed"),
+            ("book", "board:mini:shell"),
+            ("book", "board:stranger:chat"),
+        ] {
+            assert_eq!(board_chat_route(&db, local, run).await.unwrap(), None, "{run}");
+        }
+        // A departed owner no longer routes.
+        assert!(board_chat_route(&db, "book", "board:gone:chat").await.unwrap().is_some());
+        db.execute_unprepared("INSERT INTO board_mac_departures VALUES ('d1', 'gone')")
+            .await
+            .unwrap();
+        assert_eq!(board_chat_route(&db, "book", "board:gone:chat").await.unwrap(), None);
+        // A local run with the same identity shadows the remote route.
+        db.execute_unprepared("INSERT INTO agent_runs VALUES ('board:mini:chat')")
+            .await
+            .unwrap();
+        assert_eq!(board_chat_route(&db, "book", "board:mini:chat").await.unwrap(), None);
+    }
 }

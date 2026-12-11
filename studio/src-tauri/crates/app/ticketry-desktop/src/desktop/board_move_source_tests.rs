@@ -1,4 +1,5 @@
-use super::super::board_commands::move_code::MoveCodeScope;
+use super::super::board_commands::move_code::{ConfirmedBy, MoveCodeScope};
+use super::super::board_move_destination::FinishMove;
 use super::*;
 use ticketry_runs::BoardChatMoveEndpoint;
 

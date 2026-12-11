@@ -1,0 +1,140 @@
+//! Lost replies, repeated clicks and consent never start a second chat.
+
+use std::sync::Arc;
+
+use futures_util::future::join;
+use tokio::sync::Notify;
+
+use super::fake_t3::Hold;
+use super::fixture::MovePair;
+use super::send_to_tests::{assert_fresh_chat, edit_source, permit, routed, send_to};
+use crate::desktop::{board_commands::move_code::ConfirmedBy, board_move_command::MoveResult};
+
+fn hold(pair: &MovePair, operation: &'static str) -> (Arc<Notify>, Arc<Notify>) {
+    let (entered, release) = (Arc::new(Notify::new()), Arc::new(Notify::new()));
+    *pair.links.hold.lock().unwrap() = Some(Hold {
+        operation,
+        entered: entered.clone(),
+        release: release.clone(),
+    });
+    (entered, release)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn send_to_is_refused_without_consent_and_starts_nothing() {
+    let pair = MovePair::start(false).await;
+    pair.laptop.accept_launches(false).await;
+    edit_source(&pair);
+    let result = routed(&pair, send_to(&pair, permit(&pair, ConfirmedBy::Source))).await;
+    let MoveResult::Refused { code_copied, .. } = result else {
+        panic!("Send to without consent must be refused, got {result:?}");
+    };
+    assert!(!code_copied);
+    assert_eq!(pair.laptop.starts(), 0);
+    assert_eq!(pair.links.sent("receive_move_code"), 0, "no code is sent");
+    assert!(pair
+        .run(&pair.desk, &pair.source_run)
+        .await
+        .unwrap()
+        .ended_at
+        .is_none());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn consent_withdrawn_before_finish_never_starts_even_on_replay() {
+    let pair = MovePair::start(false).await;
+    pair.laptop.accept_launches(true).await;
+    edit_source(&pair);
+    let permit = permit(&pair, ConfirmedBy::Source);
+    let (entered, release) = hold(&pair, "finish_move_destination");
+    let first = routed(&pair, async {
+        let (result, ()) = join(send_to(&pair, permit.clone()), async {
+            entered.notified().await;
+            pair.laptop.accept_launches(false).await;
+            release.notify_one();
+        })
+        .await;
+        result
+    })
+    .await;
+    let MoveResult::Refused {
+        reason,
+        retry_same_operation,
+        ..
+    } = &first
+    else {
+        panic!("withdrawn consent must refuse the launch, got {first:?}");
+    };
+    assert!(reason.contains("no longer accepts launches"), "{reason}");
+    assert!(!retry_same_operation);
+    assert_eq!(pair.laptop.starts(), 0);
+
+    *pair.links.hold.lock().unwrap() = None;
+    pair.laptop.accept_launches(true).await;
+    let replay = routed(&pair, send_to(&pair, permit)).await;
+    assert!(!matches!(replay, MoveResult::Moved { .. }), "{replay:?}");
+    assert_eq!(
+        pair.laptop.starts(),
+        0,
+        "the same operation never launches later"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_lost_finish_reply_settles_from_the_receipt_without_a_second_chat() {
+    let pair = MovePair::start(false).await;
+    pair.laptop.accept_launches(true).await;
+    edit_source(&pair);
+    let permit = permit(&pair, ConfirmedBy::Source);
+    *pair.links.lose_reply.lock().unwrap() = Some("finish_move_destination");
+    let first = routed(&pair, send_to(&pair, permit.clone())).await;
+    assert!(matches!(first, MoveResult::Pending), "{first:?}");
+    assert_eq!(pair.laptop.starts(), 1, "the destination launched once");
+    assert!(pair
+        .run(&pair.desk, &pair.source_run)
+        .await
+        .unwrap()
+        .ended_at
+        .is_none());
+
+    let retry = routed(&pair, send_to(&pair, permit)).await;
+    assert_fresh_chat(&pair, &retry).await;
+    assert_eq!(pair.links.sent("finish_move_destination"), 1);
+    assert_eq!(pair.links.sent("read_move_destination_receipt"), 1);
+    assert!(pair
+        .run(&pair.desk, &pair.source_run)
+        .await
+        .unwrap()
+        .ended_at
+        .is_some());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_repeated_click_while_moving_waits_and_starts_one_chat() {
+    let pair = MovePair::start(false).await;
+    pair.laptop.accept_launches(true).await;
+    edit_source(&pair);
+    let permit = permit(&pair, ConfirmedBy::Source);
+    let (entered, release) = hold(&pair, "receive_move_code");
+    let (first, second) = routed(&pair, async {
+        join(send_to(&pair, permit.clone()), async {
+            entered.notified().await;
+            let second = send_to(&pair, permit.clone()).await;
+            release.notify_one();
+            second
+        })
+        .await
+    })
+    .await;
+    assert!(matches!(second, MoveResult::Pending), "{second:?}");
+    assert_fresh_chat(&pair, &first).await;
+    assert_eq!(pair.links.sent("finish_move_destination"), 1);
+
+    let again = routed(&pair, send_to(&pair, permit)).await;
+    assert!(matches!(again, MoveResult::Moved { .. }), "{again:?}");
+    assert_eq!(
+        pair.laptop.starts(),
+        1,
+        "a later click reads the same receipt"
+    );
+}

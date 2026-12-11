@@ -13,18 +13,18 @@ use super::{parse, required};
 
 pub(crate) type AffectedFields = BTreeMap<String, BTreeSet<String>>;
 
-struct Write {
-    id: String,
-    mac: String,
-    stamp: [i64; 2],
+pub(crate) struct Write {
+    pub(crate) id: String,
+    pub(crate) mac: String,
+    pub(crate) stamp: [i64; 2],
     seen: BTreeMap<String, [i64; 2]>,
-    fields: BTreeSet<String>,
+    pub(crate) fields: BTreeSet<String>,
     row: Value,
     author: Option<Author>,
 }
 
 impl Write {
-    fn knows(&self, mac: &str, stamp: [i64; 2]) -> bool {
+    pub(crate) fn knows(&self, mac: &str, stamp: [i64; 2]) -> bool {
         (self.mac == mac && stamp < self.stamp)
             || self.seen.get(mac).is_some_and(|seen| *seen >= stamp)
     }
@@ -113,7 +113,7 @@ pub(super) async fn project(
     issue: &str,
     fields: &BTreeSet<String>,
 ) -> Result<Vec<TicketHistoryEntry>, DbErr> {
-    let writes = load_writes(permit, "worktracker_issue", issue).await?;
+    let writes = load_writes(permit.transaction(), "worktracker_issue", issue).await?;
     let mut entries = Vec::new();
     for field in fields {
         for episode in episodes(&writes, field) {
@@ -129,7 +129,7 @@ pub(super) async fn project_file(
     file: &str,
     display_field: &str,
 ) -> Result<Vec<TicketHistoryEntry>, DbErr> {
-    let mut writes = load_writes(permit, crate::design_file_identity::TABLE, file).await?;
+    let mut writes = load_writes(permit.transaction(), crate::design_file_identity::TABLE, file).await?;
     for write in &mut writes {
         write.row["project_id"] = json!(ticket.project_id);
     }
@@ -144,13 +144,13 @@ pub(super) async fn project_file(
     Ok(entries)
 }
 
-async fn load_writes(
-    permit: &ApplyPermit<'_>,
+/// Every held write to one row, in stamp order.
+pub(crate) async fn load_writes(
+    db: &impl ConnectionTrait,
     table: &str,
     row_id: &str,
 ) -> Result<Vec<Write>, DbErr> {
-    let rows = permit
-        .transaction()
+    let rows = db
         .query_all_raw(Statement::from_sql_and_values(
             DbBackend::Sqlite,
             "SELECT change_id, mac_id, physical_ms, logical, seen_json, fields, row_json, author_json

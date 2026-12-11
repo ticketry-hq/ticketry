@@ -13,14 +13,18 @@ const RUN: &str = "70000000-0000-0000-0000-000000000000";
 #[tokio::test]
 async fn start_sprint_accepts_null_or_omitted_carryover_but_rejects_a_destination() {
     let frontend_operations = include_str!("../../src/features/sprints/operations/sprints.graphql");
+    // Send exactly the one authored operation: it ends at the first closing
+    // brace in column zero, whatever operation the document declares next.
     let update_sprint = frontend_operations
         .split("mutation UpdateSprint(")
         .nth(1)
         .expect("frontend UpdateSprint operation")
-        .split("query SprintSuggestions")
+        .split("\n}\n")
         .next()
         .unwrap();
-    let update_sprint = format!("mutation UpdateSprint({update_sprint}");
+    let update_sprint = format!("mutation UpdateSprint({update_sprint}\n}}\n");
+    assert!(update_sprint.contains("update_sprint("));
+    assert_eq!(update_sprint.matches("mutation ").count(), 1);
     for (label, query, variables) in [
         (
             "omitted variable",

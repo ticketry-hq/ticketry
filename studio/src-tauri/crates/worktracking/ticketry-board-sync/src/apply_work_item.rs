@@ -113,6 +113,27 @@ async fn publish_fact(
     Ok(())
 }
 
+/// Remember when this Mac received another Mac's state move, winning or not,
+/// so the closed-ticket pass can end the runs this Mac owned at that moment
+/// even after a later reopen (CDN-3688, H11).
+pub(crate) async fn record_received_state_move(
+    permit: &ApplyPermit<'_>,
+    change: &crate::change::Change,
+) -> Result<(), DbErr> {
+    let Some(state_id) = change.destination_state_id() else {
+        return Ok(());
+    };
+    ticketry_runs::record_board_received_state_move_in(
+        permit.transaction(),
+        &change.change_id,
+        &change.row_id,
+        state_id,
+        change.row[crate::change::DESTINATION_STATE_GROUP].as_str(),
+        &change.mac_id,
+    )
+    .await
+}
+
 /// Apply an already-authored deletion, without rerunning local workflow
 /// authorization or producing agent launch effects.
 pub(crate) async fn delete(

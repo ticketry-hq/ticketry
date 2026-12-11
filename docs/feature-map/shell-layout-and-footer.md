@@ -32,7 +32,7 @@ Select a project and a module to inspect the normal two-pane workspace. A select
 
 ## Expected behavior
 
-- Board peer reachability, version and unqualified-link information appear only as footer notices. Each names the affected Mac and a recovery action, then clears when the runtime reports recovery. These notices never change Studio’s service readiness. See the [interaction state tables](../../studio/docs/design/board-sharing-interaction.md).
+- Board peer reachability, version, unqualified-link and protected-deleted-work information appear only as footer notices. While a join is unfinished the footer says **Finish joining through <source>** and reports only that Mac. Each names the affected Mac and a recovery action, then clears when the runtime reports recovery. These notices never change Studio’s service readiness. See the [interaction state tables](../../studio/docs/design/board-sharing-interaction.md).
 - The desktop Board status refresh drives the same footer from the app-wide Apollo connection. A stale launch-consent receipt does not hide an unreachable peer at startup. Departure clears any previous notice for that Mac.
 
 - The shell has a fixed footer beneath its flexible work area. Stories and the ticket workspace each have a 15% minimum; their saved split is normalized to two columns, including migration of retired sidebar slots. Resizing writes the panel layout; Plan takeover does not save a replacement split. With no modules or all tabs hidden, the workspace shows the corresponding recovery view instead of an actionable pane split.

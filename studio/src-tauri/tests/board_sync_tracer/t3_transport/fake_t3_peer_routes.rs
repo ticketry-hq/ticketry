@@ -127,5 +127,5 @@ async fn relay(socket: WebSocket, target: TcpStream) {
         }
         let _ = sink.close().await;
     };
-    tokio::join!(inbound, outbound);
+    futures_util::future::join(inbound, outbound).await;
 }

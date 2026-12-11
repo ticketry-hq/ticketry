@@ -3,7 +3,7 @@
 use sea_orm::DbErr;
 
 use crate::{
-    change::Change,
+    change::{Change, DESTINATION_STATE_GROUP, STATE_GROUPS},
     classification::{Table, LINK_PRESENT, TABLES},
 };
 
@@ -17,6 +17,7 @@ pub(crate) fn validate(change: &Change) -> Result<&'static Table, DbErr> {
     let row = change.row.as_object().ok_or_else(invalid)?;
     let mut fields = std::collections::BTreeSet::new();
     let ticket_tombstone = table.name == "worktracker_issue" && !change.present;
+    let destination_group = row.get(DESTINATION_STATE_GROUP);
     let valid = !table.identity.is_empty()
         && uuid::Uuid::parse_str(&change.change_id).is_ok()
         && !change.mac_id.is_empty()
@@ -36,10 +37,21 @@ pub(crate) fn validate(change: &Change) -> Result<&'static Table, DbErr> {
                 && (0..i64::MAX).contains(logical)
                 && (*physical, *logical) < (change.physical_ms, change.logical)
         })
-        && row.len() == table.fields.len() + usize::from(ticket_tombstone)
+        && row.len()
+            == table.fields.len()
+                + usize::from(ticket_tombstone)
+                + usize::from(destination_group.is_some())
         && (!ticket_tombstone || ticket_contents::valid(change))
+        && destination_group.is_none_or(|value| {
+            change.destination_state_id().is_some()
+                && value
+                    .as_str()
+                    .is_some_and(|group| STATE_GROUPS.contains(&group))
+        })
         && row.iter().all(|(field, value)| {
-            (ticket_tombstone && ticket_contents::is_key(field)) || table.valid_value(field, value)
+            field == DESTINATION_STATE_GROUP
+                || (ticket_tombstone && ticket_contents::is_key(field))
+                || table.valid_value(field, value)
         })
         && if table.is_link() {
             change.fields == [LINK_PRESENT]
@@ -75,7 +87,7 @@ pub(crate) fn validate(change: &Change) -> Result<&'static Table, DbErr> {
 
 #[cfg(test)]
 mod tests {
-    use super::{validate, Change};
+    use super::{validate, Change, DESTINATION_STATE_GROUP};
     use serde_json::json;
 
     #[test]
@@ -107,6 +119,45 @@ mod tests {
         assert!(validate(&change).is_err());
         change.row["rank"] = json!("V");
         change.table_name = "module_links".into();
+        assert!(validate(&change).is_err());
+    }
+
+    #[test]
+    fn destination_group_is_optional_and_valid_only_on_present_ticket_state_changes() {
+        let id = uuid::Uuid::new_v4().simple().to_string();
+        let state = uuid::Uuid::new_v4().simple().to_string();
+        let mut change = Change {
+            sequence: 1,
+            change_id: uuid::Uuid::new_v4().simple().to_string(),
+            mac_id: "fixture".into(),
+            author: None,
+            physical_ms: 100,
+            logical: 0,
+            table_name: "worktracker_issue".into(),
+            row_id: id.clone(),
+            present: true,
+            seen: Default::default(),
+            fields: vec!["state_id".into()],
+            row: json!({
+                "id": id, "name": "Ticket", "type": "task", "sequence_id": "DEV-1",
+                "description": "", "created_at": "", "updated_at": "", "project_id": id,
+                "state_id": state, "is_archived": 0, "rank": "V", "issue_type_id": id,
+                "parent_id": null, "module_id": null, "sprint_id": null,
+            }),
+        };
+        assert!(validate(&change).is_ok(), "older journal without metadata");
+        for invalid in [json!(null), json!(true), json!("done")] {
+            change.row[DESTINATION_STATE_GROUP] = invalid;
+            assert!(validate(&change).is_err());
+        }
+        change.row[DESTINATION_STATE_GROUP] = json!("completed");
+        assert!(validate(&change).is_ok());
+        change.row["state_id"] = json!(null);
+        assert!(validate(&change).is_err());
+        change.row["state_id"] = json!(state);
+        change.fields = vec!["name".into()];
+        assert!(validate(&change).is_err());
+        change.fields = vec!["state_id".into(), DESTINATION_STATE_GROUP.into()];
         assert!(validate(&change).is_err());
     }
 }

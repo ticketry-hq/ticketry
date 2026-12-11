@@ -40,19 +40,29 @@ async fn find_number(board: &BoardBackend, number: &Value) -> Value {
     response["data"]["worktrackerIssue"]["nodes"].clone()
 }
 
-#[tokio::test]
-async fn partitions_create_immediately_then_converge_and_return_to_ordinary_numbers() {
-    let left = BoardBackend::start(2_000).await;
-    let catalogue = left
+async fn project_counter(board: &BoardBackend, project: &str) -> Value {
+    let response = board
+        .graphql(
+            "query($p:String!){worktrackerProject(filters:{id:{eq:$p}}){nodes{seqCounter}}}",
+            json!({"p":project}),
+        )
+        .await;
+    assert!(response["errors"].is_null(), "{response}");
+    response["data"]["worktrackerProject"]["nodes"][0]["seqCounter"].clone()
+}
+
+async fn project_and_module_type(board: &BoardBackend) -> (String, String) {
+    let catalogue = board
         .graphql(
             "{worktrackerProject{nodes{id}} worktrackerIssuetype{nodes{id level}}}",
             json!({}),
         )
         .await;
+    assert!(catalogue["errors"].is_null(), "{catalogue}");
     let project = catalogue["data"]["worktrackerProject"]["nodes"][0]["id"]
         .as_str()
-        .unwrap();
-    let database_project = project.replace('-', "");
+        .unwrap()
+        .to_owned();
     let kind = catalogue["data"]["worktrackerIssuetype"]["nodes"]
         .as_array()
         .unwrap()
@@ -60,7 +70,17 @@ async fn partitions_create_immediately_then_converge_and_return_to_ordinary_numb
         .find(|kind| kind["level"] == "module")
         .unwrap()["id"]
         .as_str()
-        .unwrap();
+        .unwrap()
+        .to_owned();
+    (project, kind)
+}
+
+#[tokio::test]
+async fn partitions_create_immediately_then_converge_and_return_to_ordinary_numbers() {
+    let left = BoardBackend::start(2_000).await;
+    let (project, kind) = project_and_module_type(&left).await;
+    let (project, kind) = (project.as_str(), kind.as_str());
+    let database_project = project.replace('-', "");
     let original = create(&left, project, kind, "Before sharing").await;
     assert_eq!(original["sequenceId"], "1");
 
@@ -119,6 +139,7 @@ async fn partitions_create_immediately_then_converge_and_return_to_ordinary_numb
     }
     let overflow = create(&right, project, kind, "Right overflow").await;
     assert_eq!(overflow["sequenceId"], "100001");
+    assert_eq!(project_counter(&right, project).await, 201);
 
     // Seed the next issuance over the integer wire range without creating
     // billions of rows. The actual allocation, persistence and read are public.
@@ -131,6 +152,7 @@ async fn partitions_create_immediately_then_converge_and_return_to_ordinary_numb
         .unwrap();
     let giant = create(&right, project, kind, "Beyond i64").await;
     assert_eq!(giant["sequenceId"], "9223372036854775808000001");
+    assert_eq!(project_counter(&right, project).await, 201);
     assert_eq!(
         find_number(&right, &giant["sequenceId"]).await,
         json!([giant])
@@ -197,10 +219,15 @@ async fn partitions_create_immediately_then_converge_and_return_to_ordinary_numb
     link.cut().await;
 
     for board in [&left, &right] {
-        assert_eq!(
-            find_number(board, &giant["sequenceId"]).await,
-            json!([giant])
-        );
+        // Received ordinary numbers update the project high-water mark.
+        // Received overflow numbers leave that mark alone.
+        assert_eq!(project_counter(board, project).await, 402);
+        for ticket in [&original, &left_first, &overflow, &giant, &ordinary] {
+            assert_eq!(
+                find_number(board, &ticket["sequenceId"]).await,
+                json!([ticket])
+            );
+        }
         let ordered = board.graphql(
             "{worktrackerIssue(orderBy:{sequenceId:DESC},pagination:{offset:{limit:3,offset:0}}){nodes{sequenceId}}}",
             json!({}),
@@ -214,6 +241,9 @@ async fn partitions_create_immediately_then_converge_and_return_to_ordinary_numb
             ])
         );
     }
+    // Receiving a much higher number cannot skip the donor's next owned key.
+    let next_left = create(&left, project, kind, "Left after catch-up").await;
+    assert_eq!(next_left["sequenceId"], "203");
 
     // Simulate a damaged previously activated board. Creation must fail
     // rather than using seq_counter once capture is present.
@@ -233,28 +263,52 @@ async fn partitions_create_immediately_then_converge_and_return_to_ordinary_numb
 }
 
 #[tokio::test]
+async fn separated_donors_split_their_bands_without_reissuing_numbers() {
+    let left = BoardBackend::start(2_000).await;
+    let (project, kind) = project_and_module_type(&left).await;
+    // Start at the ordinary ceiling so the public creates exercise only the
+    // overflow bands, including numbers already issued before a split.
+    left.database()
+        .execute_unprepared("UPDATE worktracker_project SET seq_counter = 99999")
+        .await
+        .unwrap();
+    let right = BoardBackend::joined_from(&left, 1_000).await;
+    let left_guest = BoardBackend::joined_from(&left, 3_000).await;
+    let right_guest = BoardBackend::joined_from(&left, 4_000).await;
+    left.install_sync(&[&right]).await;
+
+    let mut issued = HashSet::new();
+    for (donor, guest) in [(&left, &left_guest), (&right, &right_guest)] {
+        let earlier = create(donor, &project, &kind, "Issued before the split").await;
+        assert!(issued.insert(earlier["sequenceId"].clone()));
+        donor.install_sync(&[guest]).await;
+    }
+    for board in [&left, &right, &left_guest, &right_guest] {
+        for attempt in 0..4 {
+            let item = create(
+                board,
+                &project,
+                &kind,
+                &format!("Issued after split {attempt}"),
+            )
+            .await;
+            let number = &item["sequenceId"];
+            assert!(number.as_str().unwrap().parse::<u64>().unwrap() >= 100_000);
+            assert!(issued.insert(number.clone()), "{number} was already issued");
+            assert_eq!(find_number(board, number).await, json!([item]));
+        }
+        assert_eq!(project_counter(board, &project).await, 99999);
+    }
+}
+
+#[tokio::test]
 async fn a_reachable_peer_refills_the_reserve_when_half_is_used() {
     use ticketry_settings::{assign_board_person, BoardPersonChoice};
     use ticketry_work_management::synchronize_board_with_number_refills;
 
     let left = BoardBackend::start(2_000).await;
-    let catalogue = left
-        .graphql(
-            "{worktrackerProject{nodes{id}} worktrackerIssuetype{nodes{id level}}}",
-            json!({}),
-        )
-        .await;
-    let project = catalogue["data"]["worktrackerProject"]["nodes"][0]["id"]
-        .as_str()
-        .unwrap();
-    let kind = catalogue["data"]["worktrackerIssuetype"]["nodes"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|kind| kind["level"] == "module")
-        .unwrap()["id"]
-        .as_str()
-        .unwrap();
+    let (project, kind) = project_and_module_type(&left).await;
+    let (project, kind) = (project.as_str(), kind.as_str());
     let right = BoardBackend::joined_from(&left, 1_000).await;
     left.install_sync(&[&right]).await;
     for (board, name, person) in [(&left, "Office Mac", "Mina"), (&right, "Travel Mac", "Jo")] {

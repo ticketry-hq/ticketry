@@ -268,10 +268,22 @@ include `State catalog`, `State name`, `State group`, `State color for <name>`,
   `core_fresh_install_and_created_projects_hold_only_the_module_type` read the
   catalog back through public GraphQL. Run
   `cargo test --manifest-path studio/src-tauri/Cargo.toml --features edition-core --test work_management_schema_contract --test reviewed_default_colors`.
-- Edition startup adoption: `final_schema_migration_chain` asserts the same
-  ledger creation order and the recorded schema
-  (`studio/src-tauri/tests/final_schema_migration_chain/final_schema.txt`) in
-  both editions, with adopted data under Pocock and untouched data under core.
+- Edition startup adoption: `final_schema_migration_chain` runs the startup
+  chain on a recorded Django fixture and on the fresh production entry in both
+  editions. Its shared `assert_final` checks the migrated tables, columns, rows
+  and provider catalog, with adopted data under Pocock and untouched data under
+  core. The fresh-entry case checks the Sprint history position, the Sprint
+  schema and ledger, each catalog and stage-pipeline ledger, the relative order
+  of named steps, migration 0074's `agent_runs` suggestion-cleanup trigger
+  surviving Runs adoption, and an empty `foreign_key_check`. It pins no chain
+  leaf and compares no recorded schema file; `ticketry-installation`'s
+  `sprint_migration_chain` and `sprint_rank_migration_chain` likewise assert
+  only the relative order of their steps. Every 0074 pass restores that
+  trigger when it is missing: `sprint_suggestion_cleanup_restoration` drops it
+  on a migrated store, reruns installation, and sees deleting a local run
+  remove only that run's suggestion. Run
+  `cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-installation`,
+  then again with `--features ticketry-edition/edition-core`.
   Pocock `adopts_only_exact_former_reviewed_defaults_across_projects_and_reopens_stably`,
   `production_startup_adopts_old_colors_before_generated_state_reads` and
   `pocock_entry_skill_adoption_fills_only_unset_reviewed_stage_skills` return
@@ -281,8 +293,6 @@ include `State catalog`, `State name`, `State group`, `State color for <name>`,
   under Pocock. Run `cargo test --manifest-path studio/src-tauri/Cargo.toml
   --test final_schema_migration_chain --test workflow_color_adoption --test
   work_management_adoption`, then again with `--features edition-core`.
-  Regenerate the recorded schema with `TICKETRY_BLESS_FINAL_SCHEMA=1` only when
-  a chain step deliberately changes it.
 - `studio/src/test/overhaulCoreEmptyWorkflowAcceptance.test.tsx` covers the core
   `No workflow yet` Stories state and idea capture staying disabled for states
   plus task types without `Story` until `Story` is added (CODING-2932); run `bun run --cwd studio test -- src/test/overhaulCoreEmptyWorkflowAcceptance.test.tsx`.

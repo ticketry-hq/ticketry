@@ -29,7 +29,13 @@ async fn populated_sprints_backfill_history_then_active_then_planned_per_project
          UPDATE worktracker_issue SET sprint_id='planned-a' WHERE id='00000000000000000000000000001006';",
     ).await.unwrap();
     install_final_schema_migrations(&database).await.unwrap();
-    assert_eq!(ORDERED_MIGRATION_IDS.last(), Some(&"0065_sprint_rank"));
+    support::sprint_acceptance::assert_chain_order(
+        &ORDERED_MIGRATION_IDS,
+        &[
+            ticketry_work_management::SPRINT_MIGRATION_MIGRATION_ID,
+            ticketry_work_management::SPRINT_RANK_MIGRATION_MIGRATION_ID,
+        ],
+    );
     let ranks = database.query_all_raw(Statement::from_string(
         DbBackend::Sqlite,
         "SELECT id,rank FROM worktracker_sprint WHERE project_id='00000000000000000000000000001001' ORDER BY rank ASC,id ASC".to_owned(),

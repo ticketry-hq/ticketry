@@ -27,6 +27,27 @@ pub fn assert_sprint_history(ids: &[&str]) {
     );
 }
 
+/// Each expected step appears once and in this relative order. Later steps may
+/// be appended, so callers never pin the chain's leaf.
+pub fn assert_chain_order(ids: &[&str], expected: &[&str]) {
+    let positions: Vec<_> = expected
+        .iter()
+        .map(|step| {
+            let found: Vec<_> = ids
+                .iter()
+                .enumerate()
+                .filter_map(|(index, id)| (id == step).then_some(index))
+                .collect();
+            assert_eq!(found.len(), 1, "{step} must appear once in the chain");
+            found[0]
+        })
+        .collect();
+    assert!(
+        positions.windows(2).all(|pair| pair[0] < pair[1]),
+        "{expected:?} must keep this order in {ids:?}"
+    );
+}
+
 pub async fn assert_sprint_schema_and_ledger(database: &DatabaseConnection) {
     for table in [
         "worktracker_sprint",

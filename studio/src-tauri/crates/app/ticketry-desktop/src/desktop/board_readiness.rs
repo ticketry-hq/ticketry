@@ -26,6 +26,8 @@ pub(crate) struct BoardSharingStatus {
     leave_number_return: Option<&'static str>,
     readiness: BoardReadiness,
     peers: HashMap<String, BoardPeerStatus>,
+    #[cfg(all(target_os = "macos", feature = "agent-chat"))]
+    journal: super::board_journal_notices::BoardJournalNotices,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -47,6 +49,8 @@ pub(super) enum BoardPeerStatus {
         update_mac_name: String,
     },
     Unqualified,
+    /// Sync with this Mac stopped to protect deleted work.
+    Protected,
 }
 
 #[derive(Serialize)]
@@ -134,7 +138,11 @@ pub(crate) async fn desktop_board_sharing_status<R: Runtime>(
         let _ = include_readiness;
         (BoardReadiness::Unsupported, HashMap::new())
     };
+    #[cfg(all(target_os = "macos", feature = "agent-chat"))]
+    let journal = super::board_journal_notices::read(database).await;
     Ok(BoardSharingStatus {
+        #[cfg(all(target_os = "macos", feature = "agent-chat"))]
+        journal,
         enabled: local_mac_id.is_some(),
         local_mac_id,
         needs_fresh_enrollment,

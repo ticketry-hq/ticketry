@@ -1,7 +1,7 @@
 // This Mac's navigation choice that the shared Resume point may not hold yet.
 // A reload, quit or failed write can drop the debounced save, so the choice is
-// recorded the moment it is made and survives the page. A stored point only
-// replaces it when another Mac wrote that point after the choice.
+// recorded the moment it is made and survives the page. The last observed
+// receipt lets the next page tell whether the shared point has changed.
 const LOCAL_CHOICE_KEY = "studio.resumePoint.localChoice:v1";
 const OBSERVED_KEY = "studio.resumePoint.observed:v1";
 const MAX_SENT = 8;
@@ -13,7 +13,7 @@ export interface StoredResumePointRow {
 }
 
 interface LocalChoice {
-  /** When this Mac last changed its navigation (this Mac's clock). */
+  /** Local sequence used to match save acknowledgements to navigation changes. */
   at: number;
   /** The stored point this Mac knew when the unsaved choice began. */
   base: string | null;
@@ -123,14 +123,12 @@ export function clearLocalChoice(choiceAt: number | null): void {
   if (choice && choiceAt !== null && choice.at <= choiceAt) write(LOCAL_CHOICE_KEY, null);
 }
 
-/**
- * The unsaved local choice is newer than the stored point when the row is one
- * this Mac already knew or wrote, or when another Mac wrote it before the choice.
- */
-export function localChoiceIsNewer(row: StoredResumePointRow): LocalChoice | null {
+/** Keep the pending choice over a shared point this Mac already saw or sent. */
+export function pendingChoiceFor(row: StoredResumePointRow): LocalChoice | null {
   const choice = readLocalChoice();
   if (!choice) return null;
+  // An unfamiliar row is the board's current choice. Its timestamp and the
+  // local sequence come from independent clocks and cannot order the choices.
   if (receipt(row) === choice.base || choice.sent.includes(digest(row.value))) return choice;
-  const storedAt = Date.parse(row.updated_at);
-  return Number.isNaN(storedAt) || choice.at > storedAt ? choice : null;
+  return null;
 }

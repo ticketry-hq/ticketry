@@ -891,6 +891,7 @@ ticketry-runs|BOARD_CHAT_MOVE_RECEIPTS_MIGRATION_ID|const|
 ticketry-runs|BOARD_CHAT_MOVE_REFUSAL_MIGRATION_ID|const|
 ticketry-runs|BOARD_LAUNCH_RECEIPTS_MIGRATION_ID|const|
 ticketry-runs|BOARD_PEER_LAUNCH_CONSENT_MIGRATION_ID|const|
+ticketry-runs|BOARD_RECEIVED_STATE_MOVES_MIGRATION_ID|const|
 ticketry-runs|BOARD_RUN_PRESENCE_MIGRATION_ID|const|
 ticketry-runs|BoardChatMove|struct|
 ticketry-runs|BoardChatMoveEndpoint|struct|
@@ -898,6 +899,7 @@ ticketry-runs|BoardChatRoute|struct|
 ticketry-runs|BoardLaunchReceipt|struct|
 ticketry-runs|BoardLaunchStartRefusal|enum|
 ticketry-runs|BoardPeerLaunchStatus|struct|
+ticketry-runs|BoardReceivedStateMove|struct|
 ticketry-runs|BoardRunLocation|struct|
 ticketry-runs|BoardWorkflowRun|struct|
 ticketry-runs|COMPACTION_BATCH|const|
@@ -1005,6 +1007,7 @@ ticketry-runs|board_launch_receipt|fn|
 ticketry-runs|board_launch_receipts_installed|fn|
 ticketry-runs|board_launch_start_refusal|fn|
 ticketry-runs|board_peer_launch_status|fn|
+ticketry-runs|board_received_state_moves_into_groups|fn|
 ticketry-runs|board_workflow_runs|fn|
 ticketry-runs|chat_cleanup_state|fn|
 ticketry-runs|close_chat_run|fn|
@@ -1018,6 +1021,7 @@ ticketry-runs|hook_spool_directory|fn|
 ticketry-runs|install_board_chat_move_receipts|fn|
 ticketry-runs|install_board_launch_receipts|fn|
 ticketry-runs|install_board_peer_launch_consent|fn|
+ticketry-runs|install_board_received_state_moves|fn|
 ticketry-runs|install_board_run_presence|fn|
 ticketry-runs|install_chat_journal_schema|fn|
 ticketry-runs|keyed_dispatch_state|fn|
@@ -1029,6 +1033,7 @@ ticketry-runs|outbox_adopted|fn|
 ticketry-runs|owned_run_tables|fn|
 ticketry-runs|preflight|fn|
 ticketry-runs|prepare_board_chat_continuation|fn|
+ticketry-runs|prune_board_received_state_moves|fn|
 ticketry-runs|publish_board_chat_continuation|fn|
 ticketry-runs|publish_board_run_in|fn|
 ticketry-runs|publish_readiness|fn|
@@ -1036,6 +1041,7 @@ ticketry-runs|published_readiness_is_complete|fn|
 ticketry-runs|readiness_open|fn|
 ticketry-runs|readiness_unavailable|fn|
 ticketry-runs|record_board_launch_receipt|fn|
+ticketry-runs|record_board_received_state_move_in|fn|
 ticketry-runs|record_chat_cleanup_in|fn|
 ticketry-runs|record_first_mcp_handshake|fn|
 ticketry-runs|record_run_ended|fn|

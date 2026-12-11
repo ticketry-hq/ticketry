@@ -3,7 +3,7 @@
 use std::{collections::HashMap, sync::Arc, time::Duration};
 
 use sea_orm::DbErr;
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, Runtime};
 use ticketry_board_link::{AcceptedBoardLink, AuthenticatedBoardLink};
 use tokio::{
     sync::watch,
@@ -48,8 +48,8 @@ impl Candidate {
     }
 }
 
-pub(super) async fn serve(
-    app: &AppHandle,
+pub(super) async fn serve<R: Runtime>(
+    app: &AppHandle<R>,
     backend: Arc<BoardSyncBackend>,
     transport: Arc<BoardTransport>,
     local: &str,
@@ -107,11 +107,15 @@ pub(super) async fn serve(
                 let now = Instant::now();
                 retry_after.retain(|_, until| *until > now);
                 for peer in peers.iter().filter(|peer| active.contains_key(&peer.id)) {
-                    if peer.launch.is_some_and(|launch| launch.reachable) {
+                    // A sync stopped to protect deleted work fails again after
+                    // the link is up, so it stays until the Mac is removed.
+                    if peer.launch.is_some_and(|launch| launch.reachable)
+                        && failures.get(&peer.id) != Some(&PeerFailure::Protected)
+                    {
                         failures.remove(&peer.id);
                     }
                 }
-                backend.publish(&app, project(local, &peers, linked.clone(), |id| active.contains_key(id), &failures));
+                backend.publish_with_journal(app, project(local, &peers, linked.clone(), |id| active.contains_key(id), &failures)).await;
                 if introductions.is_empty() && now >= next_introduction_check {
                     let mut sponsors: Vec<_> = peers.iter()
                         .filter(|peer| active.contains_key(&peer.id) && !excluded(&peer.id))
@@ -250,7 +254,7 @@ pub(super) async fn serve(
                 if let Some(peer) = peer {
                     active.remove(&peer);
                     backend.mark_unreachable(&peer).await;
-                    let wait = if matches!(&failure, PeerFailure::Version(_)) {
+                    let wait = if matches!(&failure, PeerFailure::Version(_) | PeerFailure::Protected) {
                         RETRY_AFTER_VERSION_MISMATCH
                     } else {
                         CHECK_INTERVAL

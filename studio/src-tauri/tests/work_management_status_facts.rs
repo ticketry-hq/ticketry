@@ -13,10 +13,14 @@ use ticketry_work_management::{
     ReparentWorkItem, TransitionOrigin, TransitionWorkItem, UpdateState, UpdateWorkItem,
 };
 use ticketry_work_management::{
-    install_module_presentation_schema, install_workspace_tab_order_schema,
+    install_attachment_digest, install_module_presentation_schema,
+    install_workspace_tab_order_schema,
 };
 
 use ticketry_work_management::open_for_commands;
+
+#[path = "common/recorded_schema.rs"]
+mod recorded_schema;
 
 const PROJECT: &str = "10000000000000000000000000000000";
 const TASK_TYPE: &str = "30000000000000000000000000000001";
@@ -160,8 +164,15 @@ async fn fixture() -> (tempfile::TempDir, DatabaseConnection, WorkFactRecorder) 
         ))
         .await
         .expect("create the WorkTracker fixture");
+    // Deleting a work item removes its attachments, so the fixture carries the
+    // attachment table every installation is provisioned with, at its
+    // final-schema shape.
+    recorded_schema::install_recorded_table(&writer, "worktracker_attachment").await;
     drop(writer);
     let database = open_for_commands(&path).await.expect("open the database");
+    install_attachment_digest(&database)
+        .await
+        .expect("install attachment digests");
     install_workspace_tab_order_schema(&database)
         .await
         .expect("install workspace-tab ordering");

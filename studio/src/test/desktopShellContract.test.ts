@@ -152,6 +152,34 @@ describe("desktop shell security contract", () => {
     expect(capability).not.toHaveProperty("remote");
     expect(JSON.stringify(capability)).not.toContain("shell");
     expect(JSON.stringify(capability)).not.toContain("dialog:");
+
+    const [build, run] = await Promise.all([
+      text("../../src-tauri/build.rs"),
+      text("../../src-tauri/crates/app/ticketry-desktop/src/desktop/run.rs"),
+    ]);
+    const manifest = build.match(
+      /AppManifest::new\(\)\.commands\(&\[([\s\S]*?)\]\)/,
+    )?.[1];
+    const handler = run.match(/tauri::generate_handler!\[([\s\S]*?)\]/)?.[1];
+    expect(manifest, "desktop app command manifest").toBeDefined();
+    expect(handler, "desktop native invoke handler").toBeDefined();
+    expect(run).toContain("let native_handler = native_invoke_handler();");
+    expect(run).toMatch(
+      /\.invoke_handler\(ticketry_graphql_schema::combine_with_native_handler\(\s*edition_peripherals::with_voice_transcription_command\(native_handler\)/,
+    );
+
+    const boardCommands = (capability.permissions as string[])
+      .filter((permission) => /^allow-desktop-.*board/.test(permission))
+      .map((permission) => permission.slice("allow-".length).replace(/-/g, "_"))
+      .sort();
+    const manifestCommands = Array.from(
+      manifest!.matchAll(/"(desktop_\w*board\w*)"/g), ([, name]) => name,
+    );
+    const handlerCommands = Array.from(
+      handler!.matchAll(/::(desktop_\w*board\w*)\s*,/g), ([, name]) => name,
+    );
+    expect(manifestCommands.sort(), "Board manifest commands").toEqual(boardCommands);
+    expect(handlerCommands.sort(), "Board invoke commands").toEqual(boardCommands);
   });
 
   it("pins and registers the Launchkey adaptor with its default permission", async () => {

@@ -81,7 +81,7 @@ Why (a) and (b) are enough:
 
 | Table | Change |
 |---|---|
-| `board_sync_peer_acks` | Add `pending_settled`, `pending_drain` and `retained_bound`, each `INTEGER NOT NULL DEFAULT 0`. A default of 0 means nothing is reclaimed until a protocol-13 acknowledgement is promoted, which is conservative. |
+| `board_sync_peer_acks` | Add `pending_settled`, `pending_drain` and `retained_bound`, each `INTEGER NOT NULL DEFAULT 0`. A default of 0 means nothing is reclaimed until a settled acknowledgement is promoted, which is conservative. |
 | `board_sync_join_pins` | Add `offer_generation TEXT NOT NULL DEFAULT ''`, `offered_ms INTEGER NOT NULL DEFAULT 0` and `lapsed INTEGER NOT NULL DEFAULT 0`. The upgrade backfills `offered_ms` from `clock::WALL_MILLIS` and the generation with a fresh UUID. |
 | `board_sync_changes` | Drop index `board_sync_reclamation_successor` (`C/journal_retention.rs:45-48`). Add index `board_sync_changes_departure_target ON board_sync_changes(json_extract(row_json,'$.target_mac_id')) WHERE table_name='board_mac_departures'`. |
 | `board_sync_replay_receipts` | Read-only from phase 3 on. No new rows are written. It stays bounded (at most 32,768 rows) and keeps travelling in snapshots. |
@@ -96,9 +96,11 @@ Why (a) and (b) are enough:
 | `board_sync_retention_scan(singleton PK CHECK(singleton=1), after_sequence)` | Scan position. Without it, held rows would starve the scan window. |
 | `board_sync_settled_history(entry_id PK)` | Phase 6 only. Travels in the snapshot. |
 
-### Wire format: `PROTOCOL` 12 → 13 (`C/session.rs:16`)
+### Wire format: enrollment preview 13, complete reclamation 14 (`C/session.rs`)
 
-Phases 1 to 5 land on one branch before any release, so the protocol is bumped once. Mixed Macs pause under the existing "sync paused: update Ticketry on …" rule (`C/session.rs:122-165`).
+The phase-1 enrollment build used protocol 13. The completed reclamation build uses protocol 14 so intermediate builds cannot exchange changes or snapshots with it. Mixed Macs pause under the existing “sync paused: update Ticketry on …” rule.
+
+With matching migration ledgers, a phase-1 build would otherwise accept a compacted phase-5 snapshot and later apply a relayed tombstone whose change ID has neither a journal entry nor a receipt. That replay could delete a ticket the Board had kept. The Hello and snapshot version checks now reject this combination before applying data.
 
 | Message | New field | Rule |
 |---|---|---|
@@ -107,7 +109,7 @@ Phases 1 to 5 land on one branch before any release, so the protocol is bumped o
 | `JoinSnapshot` (`C/snapshot.rs:17-30`) | `offer_generation: String` | Must be a UUID |
 | `JoinSnapshot` | `reclaimed_cut: BTreeMap<String, [i64;2]>` | Each entry must be strictly below the snapshot frontier for its origin |
 
-Phase 6 adds `JoinSnapshot.settled_history: Vec<String>` (sorted, unique, 32-hex ids). If phase 6 ships separately it bumps `PROTOCOL` to 14.
+Phase 6 adds `JoinSnapshot.settled_history: Vec<String>` (sorted, unique, 32-hex ids). If phase 6 ships separately, it advances the protocol again.
 
 **Upgrade of a populated journal.** No rewrite is needed. Retained bounds start at 0, the backlog drains at up to 256 deletes per sync round once bounds rise, and legacy receipts keep working. The file does not shrink, because nothing in the crates sets `auto_vacuum`, but growth stops.
 
@@ -350,7 +352,7 @@ Tests read this instead of SQL, which meets spec :393.
 23. `C/journal_retention/history_inputs.rs` (new).
 24. `C/journal_retention/field_stamps.rs` (new).
 
-### Phase 6: conflict-episode freezing (PROTOCOL 14 if released separately)
+### Phase 6: conflict-episode freezing (next protocol if released separately)
 
 25. `C/history/settled_entries.rs` (new).
 26. `C/history.rs`: `replace_projection` skips settled ids.
@@ -426,7 +428,7 @@ Each fails on today's code, and each also fails if the mechanism named in the la
 | `join_fence::a_released_join_fence_reaches_the_deleting_mac_on_an_idle_link` | As above, but D writes nothing after J enrolls. | D's `held_tombstones` reaches 0 with only empty batches. Fails if `remember` ignores a rise in the settled value alone, or if promotion runs only on non-empty batches. |
 | `tombstone_retention::a_reader_of_a_reclaimed_tail_still_drains_its_peer` | P's tail is reclaimed, then a fresh joiner reads P from cursor 0 and P stays idle. | The joiner's `waiting_on` loses `Draining{P}`, and it reclaims. Fails without the empty-batch cursor rule. |
 | `tombstone_retention::a_relayed_copy_of_a_reclaimed_delete_cannot_remove_a_kept_ticket` | D deletes while E edits concurrently, so the ticket is kept. Both are reclaimed on D. A lagging member L still holds T in its log, because L waits on a Mac that never acknowledges it directly. Late K joins through D (two rounds), then syncs L from cursor 0. | The ticket is readable on K and K's history equals D's. Fails without frontier deduplication, because `ticket_delete::apply` deletes the kept ticket. |
-| `tombstone_retention::an_order_group_split_across_batches_is_applied_completely` | Reorder more than 128 rows in one order group, then sync. | All positions are equal on both Macs. Fails if deduplication uses `<=`. |
+| `reorder::an_order_group_split_across_batches_is_applied_completely` | Reorder more than 128 rows in one order group, then sync. | All positions are equal on both Macs. Fails if deduplication uses `<=`. |
 | `tombstone_retention::an_idle_pair_writes_nothing_to_the_journal` | 20 empty rounds. | `held_changes` is unchanged on both Macs. |
 | `tombstone_retention::restart_mid_backlog_keeps_progress` | 600 deletes, one round, restart, then drain. | No ticket comes back, and `held_tombstones` reaches 0. |
 | `departure_barrier::a_removed_macs_late_relay_still_meets_the_tombstone` | D, Q and R are members. D deletes; D↔Q until Q's bound covers T. R, offline with pre-delete state, adds a label and syncs only with Q, after Q has 130 local edits queued. D removes R. Run one D↔Q round, which stops before R's edit, then more rounds. | Sync succeeds, and D's tags equal `["existing","late"]` with a `delete` "kept" history line equal to Q's. Without the barrier D reclaims T in the first round, and the next round hits the fail-stop. |

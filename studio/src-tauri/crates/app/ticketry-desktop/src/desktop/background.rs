@@ -11,7 +11,7 @@ use tauri::{Emitter, Manager};
 
 use super::{
     background_login, data_directory::DesktopDataDirectoryOwnership,
-    launch_runtime::DesktopLaunchRuntime, lifecycle::MAIN_WINDOW_LABEL,
+    launch_runtime::DesktopLaunchRuntime,
     service_state::DesktopServiceState,
 };
 
@@ -143,10 +143,7 @@ pub(crate) fn remember_update_visibility(application: &tauri::AppHandle) {
     {
         return;
     }
-    let hidden = application
-        .get_webview_window(MAIN_WINDOW_LABEL)
-        .and_then(|window| window.is_visible().ok())
-        .is_some_and(|visible| !visible);
+    let hidden = super::main_window::is_hidden(application);
     let path = ownership.data_directory.join(WINDOW_RESTART_MARKER);
     if let Err(error) = ticketry_settings::write_json_atomically(&path, &hidden) {
         eprintln!("Ticketry could not preserve window visibility for the update: {error}");

@@ -30,6 +30,7 @@ board_module_folder_presence|board_mac_id module_id|board_mac_id:t module_id:t a
 board_worktree_presence|board_mac_id worktree_id|board_mac_id:t worktree_id:t task_id:t module_id:t? available:b branch:t? head_commit:t? origin:t?||
 board_chat_move_receipts||||operation_id issue_id source_mac_id source_run_id source_environment_id source_thread_id destination_mac_id destination_run_id destination_environment_id destination_thread_id workflow_chat phase launch_request_id requester_person_id requires_remote_launch_consent failure_before_launch
 board_launch_receipts||||launch_key source_mac_id person_id person_name issue_id requested_host run_id effect_id
+board_received_state_moves||||change_id issue_id state_id author_mac_id received_at destination_group
 board_run_presence|board_mac_id run_id|board_mac_id:t run_id:t issue_id:t host:t agent:t? launch_model:t? launch_state:t? workflow_chat:b started_at:t updated_at:t ended_at:t? closed_at:t? state:t person_id:t? person_name:t? mac_name:t? t3_environment_id:t? t3_thread_id:t?||
 board_run_reachability||||board_mac_id reachable accepts_remote_launches
 board_workflow_end_receipts||||issue_id state_revision destination_id workflow_revision owner_id run_id
@@ -45,6 +46,7 @@ board_sync_join_pins||||peer_id snapshot_after offer_generation offered_ms lapse
 board_sync_join_fences||||joiner_id peer_id received_through
 board_sync_join_enrollment||||singleton source_mac offer_generation enrollment_sequence completed lapsed
 board_sync_reclaimed_cut||||mac_id physical_ms logical
+board_sync_retention_scan||||singleton after_sequence
 board_sync_replay_receipts||||change_id content_hash
 board_sync_order_group||||table_name remaining
 board_sync_relation_identity_schema||||singleton

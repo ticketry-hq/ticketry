@@ -56,8 +56,9 @@ async fn the_current_generation_runs_every_rule_its_schema_can_answer() {
 
     // The only rules a current Django installation cannot answer are the ones
     // about tables Rust itself introduces during adoption — the status-event
-    // ledger, the launch and cleanup effect journals, and the reconciliation
-    // journal, plus columns added by Rust adoption migrations. Those rules
+    // ledger, the launch and cleanup effect journals, the reconciliation
+    // journal and the Board Move receipts, plus columns added by Rust adoption
+    // migrations (the run-host columns and `agent_runs.closed_at`). Those rules
     // exist for reopening an installation Rust already owns, which is the
     // other input this preflight has to cover.
     let rust_owned = [
@@ -67,6 +68,7 @@ async fn the_current_generation_runs_every_rule_its_schema_can_answer() {
         "terminal_cleanup_effects",
         "workspace_operations",
         "module_links",
+        "board_chat_move_receipts",
     ];
     for skipped in &report.skipped {
         assert!(
@@ -80,6 +82,7 @@ async fn the_current_generation_runs_every_rule_its_schema_can_answer() {
                         | "agent_runs.host"
                         | "agent_runs.t3_environment_id"
                         | "agent_runs.t3_thread_id"
+                        | "agent_runs.closed_at"
                 ),
             "{} was skipped on the current generation because {} is absent",
             skipped.code,

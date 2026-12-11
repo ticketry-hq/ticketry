@@ -60,6 +60,19 @@ async fn numbers(database: &DatabaseConnection) -> Vec<(String, String, String)>
         .collect()
 }
 
+async fn schema(database: &DatabaseConnection) -> String {
+    database
+        .query_all_raw(Statement::from_string(
+            DbBackend::Sqlite,
+            "SELECT sql FROM sqlite_schema WHERE sql IS NOT NULL ORDER BY type, name".to_owned(),
+        ))
+        .await
+        .expect("read the migrated SQLite schema")
+        .into_iter()
+        .map(|row| format!("{};\n", row.try_get::<String>("", "sql").unwrap()))
+        .collect()
+}
+
 fn encoded(decimal: &str) -> String {
     match Value::from(TicketNumber::from_str(decimal).expect("decimal")) {
         Value::String(Some(text)) => text.to_string(),
@@ -100,14 +113,62 @@ async fn running_the_migration_twice_changes_nothing() {
     insert(&database, "b", "p2", encoded("9").into()).await;
 
     install(&database).await.expect("first install");
+    let giant = "9223372036854775808000001";
+    insert(&database, "c", "p1", encoded(giant).into()).await;
+    database
+        .execute_unprepared(
+            "INSERT INTO board_number_ranges VALUES ('p1', 1, 200, 'desk', 8);
+             INSERT INTO board_number_overflow_cursors VALUES ('p1', '9223372036854775808000002');",
+        )
+        .await
+        .expect("persist number ownership progress between installs");
     let first = numbers(&database).await;
+    let first_schema = schema(&database).await;
     install(&database).await.expect("second install");
 
     assert_eq!(
         first,
-        vec![row("a", &encoded("7")), row("b", &encoded("9"))]
+        vec![
+            row("a", &encoded("7")),
+            row("b", &encoded("9")),
+            row("c", &encoded(giant)),
+        ]
     );
     assert_eq!(numbers(&database).await, first);
+    assert_eq!(schema(&database).await, first_schema);
+    assert_eq!(first_schema, include_str!("ticket_number_schema.sql"));
+
+    let counters = database
+        .query_one_raw(Statement::from_string(
+            DbBackend::Sqlite,
+            "SELECT r.next_number AS ordinary, c.next_number AS overflow
+             FROM board_number_ranges r JOIN board_number_overflow_cursors c USING (project_id)
+             WHERE r.project_id = 'p1' AND r.first_number = 1 AND r.owner_mac = 'desk'"
+                .to_owned(),
+        ))
+        .await
+        .unwrap()
+        .expect("both issuance cursors survive the rerun");
+    assert_eq!(counters.try_get::<i32>("", "ordinary").unwrap(), 8);
+    assert_eq!(
+        counters.try_get::<String>("", "overflow").unwrap(),
+        "9223372036854775808000002"
+    );
+
+    for (write, error) in [
+        (
+            "UPDATE worktracker_issue SET sequence_id = '0000000001:8' WHERE id = 'a'",
+            "an issued ticket number is immutable",
+        ),
+        (
+            "INSERT INTO worktracker_issue VALUES ('duplicate','p1','0000000001:7')",
+            "UNIQUE constraint failed",
+        ),
+    ] {
+        let rejected = database.execute_unprepared(write).await.unwrap_err();
+        assert!(rejected.to_string().contains(error), "{rejected}");
+    }
+    insert(&database, "d", "p2", encoded("7").into()).await;
 }
 
 #[tokio::test]

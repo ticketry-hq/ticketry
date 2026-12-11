@@ -280,6 +280,7 @@ async fn applied_git_and_journal_survive_metadata_failure_until_repair() {
 
 #[tokio::test]
 async fn already_landed_adoption_recovers_the_original_tip_after_a_new_child_commit() {
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) { return; }
     let fixture = Fixture::new().await;
     let verified = fixture.service.verify("run", &fixture.base).await.unwrap();
     git(&fixture.repo, &["merge", "--ff-only", "child"]);
@@ -312,6 +313,7 @@ async fn already_landed_adoption_recovers_the_original_tip_after_a_new_child_com
 
 #[tokio::test]
 async fn integrated_without_a_journal_retains_uncertain_new_child_work() {
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) { return; }
     let fixture = Fixture::new().await;
     git(&fixture.repo, &["merge", "--ff-only", "child"]);
     fixture

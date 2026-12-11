@@ -221,6 +221,7 @@ async fn goal_schema_exposes_only_restricted_inputs_without_position() {
         [
             "create_sprint_goal",
             "delete_sprint_goal",
+            "reorder_sprint_goals",
             "update_sprint_goal"
         ]
     );
@@ -228,6 +229,9 @@ async fn goal_schema_exposes_only_restricted_inputs_without_position() {
         ("create_sprint_goal", vec!["sprint_id", "text"]),
         ("update_sprint_goal", vec!["id", "text"]),
         ("delete_sprint_goal", vec!["id"]),
+        // The registered whole-list reorder exception names the Sprint and
+        // the complete goal order only; it never takes a position or text.
+        ("reorder_sprint_goals", vec!["sprint_id", "ordered_ids"]),
     ] {
         let field = fields.iter().find(|field| field["name"] == name).unwrap();
         assert_eq!(

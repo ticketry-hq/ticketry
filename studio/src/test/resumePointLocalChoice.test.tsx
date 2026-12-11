@@ -137,11 +137,11 @@ it("keeps this Mac's newer tab when its own older write lands after the reload",
   expect(readStudioWorkspaceTarget(IDS[0])).toEqual(DESIGN);
 });
 
-it("adopts another Mac's point written after this Mac's choice", async () => {
+it.each([60_000, -120_000])("adopts another Mac's later point with a clock offset of %i ms", async (offset) => {
   const stop = await startSession();
   chooseTab(DESIGN);
   stop();
-  stored = row(point(IDS[1], { kind: "details" }), Date.now() + 60_000);
+  stored = row(point(IDS[1], { kind: "details" }), Date.now() + offset);
 
   expect(await reloadAndStart()).toBe(true);
   await waitFor(() => expect(useClientStore.getState().selectedTaskId).toBe(IDS[1]));

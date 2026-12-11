@@ -211,3 +211,36 @@ async fn ended_runs_alone_select_nothing() {
     .await;
     assert!(selected(&db).await.is_empty());
 }
+
+async fn received(db: &DatabaseConnection, change: &str, issue: &str, state: &str, at: &str) {
+    db.execute_unprepared(&format!(
+        "INSERT INTO board_received_state_moves (change_id,issue_id,state_id,author_mac_id,received_at)
+         VALUES ('{change}','{issue}','{state}','other-mac','{at}')"
+    ))
+    .await
+    .unwrap();
+}
+
+/// CDN-3688: a close then reopen made on another Mac while this one was away
+/// leaves no local occurrence and an open ticket. The close counts from the
+/// moment this Mac received it.
+#[tokio::test]
+async fn a_received_close_selects_runs_started_before_its_receipt_after_a_reopen() {
+    let db = board().await;
+    ticketry_runs::install_board_received_state_moves(&db)
+        .await
+        .unwrap();
+    received(&db, "close", REOPENED_TICKET, DONE, "2026-12-10T09:00:00Z").await;
+    received(&db, "reopen", REOPENED_TICKET, OPEN, "2026-12-10T09:00:00Z").await;
+    // A move into an open state ends nothing on another ticket.
+    received(&db, "moved", OPEN_TICKET, OPEN, "2026-12-10T09:00:00Z").await;
+    run(&db, "before", REOPENED_TICKET, "2026-12-10T08:00:00Z").await;
+    run(&db, "same-instant", REOPENED_TICKET, "2026-12-10T09:00:00Z").await;
+    run(&db, "after", REOPENED_TICKET, "2026-12-10T09:00:00.001Z").await;
+    run(&db, "open", OPEN_TICKET, "2026-12-10T08:00:00Z").await;
+    assert_eq!(selected(&db).await, ["before", "same-instant"]);
+
+    // A later received close takes over from an earlier local one.
+    occurrence(&db, "local", REOPENED_TICKET, "completed", "2026-12-10 07:00:00").await;
+    assert_eq!(selected(&db).await, ["before", "same-instant"]);
+}

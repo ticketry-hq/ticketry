@@ -266,6 +266,9 @@ mod departure_barrier;
 #[path = "board_sync_tracer/tombstone_retention.rs"]
 mod tombstone_retention;
 
+#[path = "board_sync_tracer/ticket_write_retention.rs"]
+mod ticket_write_retention;
+
 #[path = "board_sync_tracer/activation.rs"]
 mod activation;
 

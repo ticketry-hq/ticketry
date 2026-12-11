@@ -3,6 +3,11 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+// Journal metadata, never a writable row field or a snapshot column.
+pub(crate) const DESTINATION_STATE_GROUP: &str = "_destination_state_group";
+pub(crate) const STATE_GROUPS: [&str; 5] =
+    ["backlog", "unstarted", "started", "completed", "cancelled"];
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct Author {
     pub person_id: String,
@@ -38,6 +43,16 @@ pub(crate) struct Change {
 }
 
 impl Change {
+    pub(crate) fn destination_state_id(&self) -> Option<&str> {
+        if self.table_name != "worktracker_issue"
+            || !self.present
+            || !self.fields.iter().any(|field| field == "state_id")
+        {
+            return None;
+        }
+        self.row["state_id"].as_str()
+    }
+
     pub(crate) fn observes(&self, other: &Self) -> bool {
         self.seen
             .get(&other.mac_id)

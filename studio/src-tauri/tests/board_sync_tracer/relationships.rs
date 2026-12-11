@@ -60,6 +60,17 @@ async fn blocker_edges_merge_by_pair_and_publish_on_both_boards() {
 
     set_tag(&left, &first, "synchronized").await;
     sync(&left, &right, &mut link).await;
+    let received = field(
+        &right,
+        "{worktrackerIssueLabels{nodes{issueId label{name}}}}",
+        json!({}),
+        "worktrackerIssueLabels",
+    )
+    .await;
+    assert_eq!(received["nodes"].as_array().unwrap().len(), 1);
+    assert!(same_uuid(&received["nodes"][0]["issueId"], &first));
+    assert_eq!(received["nodes"][0]["label"]["name"], "synchronized");
+
     set_tag(&left, &first, "independent").await;
     set_tag(&right, &first, "independent").await;
     sync(&left, &right, &mut link).await;
@@ -290,39 +301,58 @@ async fn reasoning_pairs_capture_catalog_writes_outside_graphql() {
         .unwrap()
         .simple()
         .to_string();
-    let level = uuid::Uuid::new_v4().simple().to_string();
+    let received_level = uuid::Uuid::new_v4().simple().to_string();
+    let concurrent_level = uuid::Uuid::new_v4().simple().to_string();
     // The provider inventory has no public mutation for registering options.
-    // Seed the option as the inventory would before cloning the baseline.
+    // Seed the options as the inventory would before cloning the baseline.
     left.database()
         .execute_raw(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            "INSERT INTO worktracker_reasoninglevel(id,name) VALUES (?, 'board-test-reasoning')",
-            [level.clone().into()],
+            "INSERT INTO worktracker_reasoninglevel(id,name)
+             VALUES (?, 'board-test-received'), (?, 'board-test-concurrent')",
+            [
+                received_level.as_str().into(),
+                concurrent_level.as_str().into(),
+            ],
         ))
         .await
         .unwrap();
     let right = pair(&left).await;
 
-    for board in [&left, &right] {
-        // Exercise a captured low-level catalog write, the same table written
-        // by the catalog installer, and observe it only through public GraphQL.
+    assert_eq!(reasoning_links(&right, &received_level).await, json!([]));
+    for (board, level) in [
+        (&left, &received_level),
+        (&left, &concurrent_level),
+        (&right, &concurrent_level),
+    ] {
+        // The catalog installer writes this table outside the GraphQL seam.
         board.database().execute_raw(Statement::from_sql_and_values(
             DbBackend::Sqlite,
             "INSERT INTO worktracker_agentmodelreasoninglevel(agent_model_id,reasoning_level_id) VALUES (?,?)",
-            [model.clone().into(), level.clone().into()],
+            [model.as_str().into(), level.as_str().into()],
         )).await.unwrap();
     }
     sync(&left, &right, &mut BoardLink::new()).await;
     for board in [&left, &right] {
-        let rows = field(
-            board,
-            "query($level:String!){ worktrackerAgentmodelreasoninglevel(filters:{reasoningLevelId:{eq:$level}}){nodes{id agentModelId}} }",
-            json!({"level":level}),
-            "worktrackerAgentmodelreasoninglevel",
-        ).await;
-        assert_eq!(rows["nodes"].as_array().unwrap().len(), 1);
-        assert!(same_uuid(&rows["nodes"][0]["agentModelId"], &json!(model)));
+        for level in [&received_level, &concurrent_level] {
+            let rows = reasoning_links(board, level).await;
+            assert_eq!(rows.as_array().unwrap().len(), 1);
+            assert!(same_uuid(&rows[0]["agentModelId"], &json!(model)));
+        }
     }
+    assert_ne!(
+        reasoning_links(&left, &received_level).await[0]["id"],
+        reasoning_links(&right, &received_level).await[0]["id"],
+    );
+}
+
+async fn reasoning_links(board: &BoardBackend, level: &str) -> Value {
+    field(
+        board,
+        "query($level:String!){ worktrackerAgentmodelreasoninglevel(filters:{reasoningLevelId:{eq:$level}}){nodes{id agentModelId}} }",
+        json!({"level":level}),
+        "worktrackerAgentmodelreasoninglevel",
+    ).await["nodes"].clone()
 }
 
 #[tokio::test]

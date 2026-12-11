@@ -2,6 +2,10 @@
 //! live (D-34). Pipelines run on the terminal host, so the chat run is ended
 //! and replaced by the first step's terminal agent; the kickoff's handoff
 //! never sends the chat run a follow-up.
+//!
+//! A user's own start in that checkout runs in every edition: it lands beside
+//! the workflow chat, leaves it alone and starts no pipeline. Pocock has no run
+//! worktrees, so there the chat lives in the work item's ordinary checkout.
 
 use std::sync::Arc;
 
@@ -28,9 +32,7 @@ async fn a_pipeline_kickoff_replaces_a_live_chat_run_in_its_checkout() {
 
 #[tokio::test]
 async fn user_starts_beside_a_workflow_chat_without_taking_its_pipeline() {
-    if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
-        return;
-    }
+    // Every edition: the user start never acts on the workflow chat.
     pipeline_checkout_with_live_chat(true).await;
 }
 
@@ -49,6 +51,15 @@ async fn pipeline_checkout_with_live_chat(user_start: bool) {
         .await
         .unwrap();
     let checkout = child(&db, &repo, root.path(), CLAIMED_CHILD).await;
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) {
+        // Pocock launches never use a run worktree; the work item's ordinary
+        // checkout is where both its chat and the user's start run.
+        db.execute_unprepared(&format!(
+            "UPDATE worktrees SET ephemeral = 0 WHERE task_id = '{CLAIMED_CHILD}'"
+        ))
+        .await
+        .unwrap();
+    }
     db.execute_unprepared(&format!(
         "INSERT INTO agent_runs (id,ticket_seq,status,started_at,cwd,scope,issue_id,agent,host,workflow_chat) \
          VALUES ('{CHAT_RUN}',9201,'running','2026-12-08T09:00:00Z','{}','task',\
@@ -80,6 +91,11 @@ async fn pipeline_checkout_with_live_chat(user_start: bool) {
             .await
             .unwrap()
             .unwrap();
+        assert_eq!(
+            record.cwd.as_deref(),
+            Some(checkout.to_str().unwrap()),
+            "the user start runs beside the chat, in its checkout"
+        );
         assert!(!record.workflow_chat);
         assert!(host.ended().is_empty());
         assert!(host.deliveries.lock().unwrap().is_empty());

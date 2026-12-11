@@ -15,7 +15,8 @@ use crate::{
     },
 };
 
-pub(crate) const PROTOCOL: u32 = 13;
+// Protocol 13 enrollment builds lack the replay guard for reclaimed changes.
+pub(crate) const PROTOCOL: u32 = 14;
 
 #[derive(Serialize, Deserialize)]
 struct Hello {

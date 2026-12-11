@@ -60,15 +60,91 @@ async fn ticket_history_has_a_generated_query_and_no_public_write() {
 }
 
 #[tokio::test]
-async fn board_people_and_macs_expose_only_the_name_bound_person_write() {
+async fn board_reads_are_generated_and_membership_writes_are_named() {
     let sdl = generated_schema_sdl().await.expect("build shipping schema");
-    for query in ["boardPeople", "boardMacs"] {
-        assert!(sdl.contains(&format!("{query}(filters:")));
-        for suffix in ["CreateOne", "CreateBatch", "CreateMany", "Update", "Delete"] {
-            assert!(!sdl.contains(&format!("{query}{suffix}(")));
-        }
+    let queries: Vec<_> = object_fields(&sdl, "Query").collect();
+    assert!(queries.contains(&concat!(
+        "boardMacs(filters: BoardMacsFilterInput, having: BoardMacsHavingInput, ",
+        "orderBy: BoardMacsOrderInput, pagination: PaginationInput): BoardMacsConnection!"
+    )));
+    assert!(
+        queries
+            .iter()
+            .any(|field| field.starts_with("boardPeople(filters:"))
+    );
+    assert!(
+        object_fields(&sdl, "BoardMacsConnection").any(|field| field == "nodes: [BoardMacs!]!")
+    );
+    let mut mac_fields: Vec<_> = object_fields(&sdl, "BoardMacs").collect();
+    mac_fields.sort_unstable();
+    assert_eq!(
+        mac_fields,
+        [
+            "id: String!",
+            "name: String!",
+            "person: BoardPeople",
+            "personId: String!"
+        ]
+    );
+
+    let mut board_writes: Vec<_> = object_fields(&sdl, "Mutation")
+        .filter(|field| {
+            let name = field.split(['(', ':']).next().unwrap();
+            name.to_ascii_lowercase().contains("board") && name != "acknowledge_onboarding"
+        })
+        .collect();
+    board_writes.sort_unstable();
+    assert_eq!(
+        board_writes,
+        [
+            "leave_shared_board: Boolean!",
+            "remove_board_mac(mac_id: String!): Boolean!"
+        ]
+    );
+
+    for model in ["BoardMacs", "BoardPeople"] {
+        assert!(!sdl.contains(&format!("input {model}InsertInput")));
+        assert!(!sdl.contains(&format!("input {model}UpdateInput")));
     }
-    assert!(sdl.contains("update_person(id: String!, name: String!): BoardPeople!"));
+    assert!(
+        object_fields(&sdl, "Mutation")
+            .any(|field| field == "update_person(id: String!, name: String!): BoardPeople!")
+    );
+}
+
+#[tokio::test]
+async fn board_join_move_and_pairing_are_private_to_the_desktop_boundary() {
+    let sdl = generated_schema_sdl().await.expect("build shipping schema");
+    let normalized_sdl = sdl.to_ascii_lowercase().replace('_', "");
+    for private in [
+        "boardjoin",
+        "joinboard",
+        "joinsharedboard",
+        "boardchatmove",
+        "moveboardchat",
+        "moveconversation",
+        "pairing",
+        "pairkey",
+        "credential",
+        "bearer",
+        "secret",
+        "accesstoken",
+        "sessiontoken",
+        "previewticket",
+        "rpcticket",
+    ] {
+        assert!(
+            !normalized_sdl.contains(private),
+            "desktop-only Board operation or credential is public in GraphQL: {private}"
+        );
+    }
+}
+
+fn object_fields<'a>(sdl: &'a str, object: &str) -> impl Iterator<Item = &'a str> {
+    let (_, body) = sdl
+        .split_once(&format!("type {object} {{\n"))
+        .unwrap_or_else(|| panic!("missing GraphQL object {object}"));
+    body.lines().take_while(|line| *line != "}").map(str::trim)
 }
 
 #[tokio::test]

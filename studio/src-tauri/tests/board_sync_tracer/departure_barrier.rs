@@ -1,15 +1,24 @@
-//! Admission keeps an unenrolled Mac from using a removed source.
+//! Admission keeps an unenrolled Mac from using a removed source, and the
+//! departure barrier keeps a removed Mac's relayed edits meeting the journal.
 
+use ticketry_board_sync::JournalWaitReason;
 use ticketry_settings::BoardPersonChoice;
 use ticketry_work_management::{
     activate_board_sharing, prepare_board_join_offer, remove_board_mac,
 };
 
 use super::{
-    baseline, edit,
+    baseline,
+    board_people::set_prompt,
+    edit,
     join::{attempt_join, join},
     join_fence::{exchange, rounds, status},
-    read, BoardBackend,
+    read,
+    relationships::{task, task_type},
+    sync,
+    ticket_delete::{add_tag, delete, read as find, tags},
+    ticket_history::history,
+    BoardBackend, BoardLink,
 };
 
 #[tokio::test]
@@ -138,4 +147,116 @@ async fn a_mac_that_joined_through_an_unfinished_joiner_learns_when_that_join_la
         .to_string()
         .contains("This join expired. Join the board again."));
     assert!(status(&chained).await.join.unwrap().lapsed);
+}
+
+// D deletes while R is offline. R labels the ticket and reaches only Q,
+// behind 130 of Q's own edits, and then D removes R. The first D-Q round
+// stops before R's label. Q has acknowledged the delete, so without the
+// barrier D's floor would rise to Q's bound and release what R's label still
+// has to meet. The barrier holds R's frozen bound until Q has the removal and
+// D has drained Q past it.
+#[tokio::test]
+async fn a_removed_macs_late_relay_still_meets_the_tombstone() {
+    let (deleting, module, project) = baseline().await;
+    let kind = task_type(&deleting, &project).await;
+    let ticket = task(&deleting, &module, &project, &kind["id"], "Tagged task").await;
+    let ticket = ticket.as_str().unwrap().to_owned();
+    add_tag(&deleting, &ticket, "existing").await;
+    let person = activate_board_sharing(
+        deleting.database(),
+        "Deleting Mac",
+        BoardPersonChoice::new_person("Alex"),
+    )
+    .await
+    .unwrap()
+    .person_id;
+    let relay = BoardBackend::start(1_000).await;
+    join(&deleting, &relay, &person).await;
+    rounds(&deleting, &relay, 2).await;
+    let removed = BoardBackend::start(1_500).await;
+    join(&deleting, &removed, &person).await;
+    rounds(&deleting, &removed, 2).await;
+    rounds(&deleting, &relay, 2).await;
+
+    delete(&deleting, &ticket).await;
+    set_prompt(&deleting, "Superseded while a Mac is away").await;
+    set_prompt(&deleting, "Current prompt").await;
+    rounds(&deleting, &relay, 4).await;
+    assert!(find(&relay, &ticket).await.is_none());
+    let waiting = status(&deleting).await.waiting_on;
+    assert!(
+        !waiting.iter().any(|wait| wait.mac_id == relay.mac_id()),
+        "the relay's bound covers the delete: {waiting:?}"
+    );
+
+    for edit_number in 1..=130 {
+        edit(&relay, &module, Some(&format!("Relay edit {edit_number:03}")), None).await;
+    }
+    add_tag(&removed, &ticket, "late").await;
+    let mut late_link = BoardLink::new();
+    for _ in 0..8 {
+        sync(&relay, &removed, &mut late_link).await;
+        if tags(&relay, &ticket).await == ["existing", "late"] {
+            break;
+        }
+    }
+    assert_eq!(tags(&relay, &ticket).await, ["existing", "late"]);
+    assert!(remove_board_mac(deleting.database(), removed.mac_id())
+        .await
+        .unwrap());
+
+    let held = status(&deleting).await.held_changes;
+    rounds(&deleting, &relay, 1).await;
+    assert!(
+        find(&deleting, &ticket).await.is_none(),
+        "the first round stops before the removed Mac's label"
+    );
+    let name = read(&deleting, &module).await["name"].as_str().unwrap().to_owned();
+    let applied: i64 = name.strip_prefix("Relay edit ").unwrap().parse().unwrap();
+    assert!(applied < 130, "{name}");
+    let first = status(&deleting).await;
+    assert!(
+        first.waiting_on.iter().any(|wait| {
+            wait.mac_id == removed.mac_id() && wait.reason == JournalWaitReason::Departing
+        }),
+        "{first:?}"
+    );
+    assert!(
+        first.held_changes >= held + applied,
+        "nothing held before the round is released: {} < {held} + {applied}",
+        first.held_changes
+    );
+    assert!(
+        holds_prompt(&deleting, "Superseded while a Mac is away").await,
+        "the removed Mac's frozen bound holds the superseded prompt"
+    );
+
+    rounds(&deleting, &relay, 4).await;
+    assert_eq!(tags(&deleting, &ticket).await, ["existing", "late"]);
+    let lines = history(&deleting, &ticket).await;
+    assert_eq!(lines, history(&relay, &ticket).await);
+    assert!(lines.iter().any(|line| line["field"] == "delete"));
+    let settled = status(&deleting).await;
+    assert!(
+        !settled
+            .waiting_on
+            .iter()
+            .any(|wait| wait.reason == JournalWaitReason::Departing),
+        "the barrier passes once the relay has drained past the removal: {settled:?}"
+    );
+}
+
+/// Whether the journal still holds the Person preference write that set this prompt.
+async fn holds_prompt(board: &BoardBackend, prompt: &str) -> bool {
+    use sea_orm::{ConnectionTrait, DbBackend, Statement};
+    board
+        .database()
+        .query_one_raw(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "SELECT 1 FROM board_sync_changes WHERE row_json LIKE ?",
+            [format!("%{prompt}%").into()],
+        ))
+        .await
+        .unwrap()
+        .is_some()
 }

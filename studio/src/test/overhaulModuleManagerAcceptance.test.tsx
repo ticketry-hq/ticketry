@@ -4,6 +4,11 @@ import { documentOperationName } from "../graphql-foundation/typedDocument";
 import { useClientStore } from "../state/clientStore";
 import { storySprintModuleBoundary } from "./storySprintModuleBoundary";
 
+// Opening a module can also persist navigation through Board sharing.
+function isNonNavigationWrite({ operation }: { operation: string }) {
+  return /^(Update|Reorder)/.test(operation) && operation !== "UpdateResumePoint";
+}
+
 it("[overhaul-611] opens the grouped manager from the footer and preserves inspection, tabs and search focus", async () => {
   const boundary = storySprintModuleBoundary();
   boundary.mount({ shell: true, selectedTaskId: null });
@@ -21,7 +26,7 @@ it("[overhaul-611] opens the grouped manager from the footer and preserves inspe
   expect(screen.getByRole("tab", { name: "Roadmap" })).toBeVisible();
   fireEvent.click(within(manager).getByRole("button", { name: "Inspect bugs" }));
   expect(screen.queryByRole("tab", { name: "bugs" })).toBeNull();
-  expect(boundary.calls.filter((call) => /^(Update|Reorder)/.test(call.operation))).toEqual([]);
+  expect(boundary.calls.filter(isNonNavigationWrite)).toEqual([]);
   expect(screen.getByRole("button", { name: "Sprint: Sprint 24, Active", hidden: true })).toBeInTheDocument();
   fireEvent.keyDown(document.activeElement!, { key: "Escape" });
   await waitFor(() => expect(screen.queryByRole("region", { name: "Module Manager" })).toBeNull());
@@ -50,7 +55,7 @@ it("[overhaul-615] restores explicitly without selecting, closes presentation on
   fireEvent.click(within(manager).getByRole("button", { name: "Open 0.2.0" }));
   await waitFor(() => expect(screen.queryByRole("region", { name: "Module Manager" })).toBeNull());
   expect(screen.getByRole("tab", { name: "0.2.0" })).toHaveAttribute("aria-selected", "true");
-  expect(boundary.calls.filter((call) => /^(Update|Reorder)/.test(call.operation))).toEqual([
+  expect(boundary.calls.filter(isNonNavigationWrite)).toEqual([
     { operation: "UpdateWorkTrackerModulePresentation", variables: { moduleId: "module-2", tabHidden: false } },
     { operation: "UpdateWorkTrackerModulePresentation", variables: { moduleId: "module-2", tabHidden: true } },
   ]);

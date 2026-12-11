@@ -1,6 +1,7 @@
 use sea_orm::{ConnectionTrait, DbErr};
 
 use crate::{
+    change::{DESTINATION_STATE_GROUP, STATE_GROUPS},
     classification::{Table, LINK_PRESENT, TABLES},
     clock::WALL_MILLIS,
 };
@@ -196,12 +197,30 @@ async fn capture(
         .map(|field| format!("'{field}', {record}.\"{field}\""))
         .collect::<Vec<_>>()
         .join(", ");
-    let present = if present { 1 } else { 0 };
     let (timing, retained) = if name == "worktracker_issue" && operation == "DELETE" {
         ("BEFORE", crate::apply::ticket_contents::capture_sql(record))
     } else {
         ("AFTER", String::new())
     };
+    let row = format!("json_object({row}{retained})");
+    let row = if name == "worktracker_issue" && present {
+        // Read the destination in the same transaction as the authored move.
+        // A null lookup omits the metadata, including on old nonstandard states.
+        let state_changed = if operation == "INSERT" {
+            "1"
+        } else {
+            "OLD.state_id IS NOT NEW.state_id"
+        };
+        let groups = STATE_GROUPS.map(|group| format!("'{group}'")).join(", ");
+        format!(
+            "json_patch({row}, json_object('{DESTINATION_STATE_GROUP}',
+                (SELECT \"group\" FROM worktracker_state
+                 WHERE id = {record}.state_id AND ({state_changed}) AND \"group\" IN ({groups}))))"
+        )
+    } else {
+        row
+    };
+    let present = i32::from(present);
     let row_filter = table.capture_row_filter(record);
     let group = if operation == "UPDATE" && crate::order::position_column(name).is_some() {
         order_group(name)
@@ -240,7 +259,7 @@ async fn capture(
                 WHERE singleton = 1 AND NOT ({group});
             INSERT INTO board_sync_changes(change_id, mac_id, physical_ms, logical, table_name, row_id, fields, row_json, seen_json, present, author_json)
             SELECT lower(hex(randomblob(16))), mac_id, physical_ms, logical, '{name}', {identity},
-                {fields}, json_object({row}{retained}),
+                {fields}, {row},
                 (SELECT json_group_object(mac_id, json_array(physical_ms, logical)) FROM board_sync_frontier), {present}, {author}
             FROM board_sync_clock WHERE singleton = 1;
             INSERT INTO board_sync_field_stamps(table_name, row_id, field, physical_ms, logical, mac_id)

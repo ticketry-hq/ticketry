@@ -1,8 +1,11 @@
 import { expectBoardPeerNotices, mockBoardSharing } from "../board-sharing-support";
 import { expect, test } from "@playwright/test";
+import { resolve } from "node:path";
+import { LoadResumePointDocument } from "../../src/features/settings/generated/resumePoint.documents";
+import { ArchiveWorkTrackerWorkItemDocument } from "../../src/features/work-items/generated/workItems.documents";
 import { featureSuite } from "./featureSuite";
 import { ensureWorkflowFixture } from "../workflow-fixture";
-import { createWorkItem, getModules, getWorkItem, getWorkspace } from "../support";
+import { createModule, createWorkItem, getModules, getWorkflowCatalog, getWorkItem, getWorkspace, graphql, openModule, selectModuleForProfile } from "../support";
 import { mockChatHost } from "../chat-host-support";
 import { chatHostInstallCases } from "../chat-host-install-support";
 
@@ -178,13 +181,31 @@ featureSuite("startup-and-service-health", () => {
     await expect(module).toHaveAttribute("aria-selected", "true");
   });
 
-  test("leaves a removed remembered module unselected without prompting for a folder", { tag: "@case-startup-missing-module" }, async ({ page }) => {
+  test("leaves a removed remembered module unselected without prompting for a folder", { tag: "@case-startup-missing-module" }, async ({ page, request }) => {
+    const project = await getWorkspace(request);
+    const catalog = await getWorkflowCatalog(request, project.id);
+    const moduleType = catalog.issue_types.nodes.find((type) => type.level === "module" && type.name === "Module");
+    expect(moduleType, "the onboarded Module type").toBeTruthy();
+    const remembered = await createModule(request, project.id, {
+      name: "Startup Archived Module", issue_type_id: moduleType!.id,
+    });
+    await selectModuleForProfile(request, project.id, remembered.id, resolve(".."));
+    await openModule(page, remembered.name);
+
+    const loadResumePoint = async () => (await graphql(request, LoadResumePointDocument, {})).resume_point_setting;
+    await expect.poll(loadResumePoint).toMatchObject({ value: { projectId: project.id, moduleId: remembered.id } });
+    // Archive with Studio closed so the old navigation still points to this module.
+    await page.goto("about:blank");
+    const archived = await graphql(request, ArchiveWorkTrackerWorkItemDocument, { id: remembered.id, isArchived: true });
+    expect(archived.update_work_item.is_archived).toBe(true);
+    expect((await getModules(request, project.id)).map(({ id }) => id)).not.toContain(remembered.id);
+    expect(await loadResumePoint()).toMatchObject({ value: { moduleId: remembered.id } });
+
     await page.goto("/");
-    await expect(page.getByRole("tablist", { name: "Project module tabs" })).toBeVisible();
-    // Navigation preference only; this does not manufacture successful server state.
-    await page.evaluate(() => localStorage.setItem("studio.recentModule:v1", "00000000-0000-4000-8000-000000000000"));
-    await page.reload();
-    await expect(page.getByRole("tab", { name: "Onboarding Tour Module", exact: true })).toHaveAttribute("aria-selected", "false");
+    const tabs = page.getByRole("tablist", { name: "Project module tabs" });
+    await expect(tabs.getByRole("tab", { name: "Onboarding Tour Module", exact: true })).toHaveAttribute("aria-selected", "false");
+    await expect(tabs.getByRole("tab", { name: remembered.name, exact: true })).toHaveCount(0);
+    await expect(tabs.getByRole("tab", { selected: true })).toHaveCount(0);
     // SprintModuleRecovery names its region by the compiled edition; read that
     // edition from the adapter and require the frontend marker to agree.
     const runtimeConfiguration = await page.request.get("/runtime-configuration");

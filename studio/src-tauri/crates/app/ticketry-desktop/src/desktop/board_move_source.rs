@@ -6,13 +6,18 @@ use uuid::Uuid;
 
 use super::{
     board_commands::{
-        move_code::{BoardMoveCodePeer, ConfirmedBy, ConfirmedMoveCode},
+        move_code::{BoardMoveCodePeer, ConfirmedMoveCode},
+        move_links::links,
         BoardCommand, BoardCommandOutcome, BoardCommandRuntime,
     },
     board_move_command::MoveResult,
-    board_move_destination::{FinishMove, FinishMoveFailure},
+    board_move_destination::FinishMoveFailure,
+    board_move_source_check::{authorized_request, confirming_mac},
     board_move_source_journal::{SourceChat, SourceMoveJournal, SourceMovePlan},
+    board_move_source_receipt::{accepts_receipt, finish_request, matches_scope, moved},
 };
+
+pub(super) use super::board_move_source_check::check_source;
 
 pub(super) async fn execute(
     runtime: BoardCommandRuntime<'_>,
@@ -81,57 +86,6 @@ pub(super) async fn execute(
         let _ = journal.clear();
     }
     result
-}
-
-pub(super) async fn check_source(
-    runtime: BoardCommandRuntime<'_>,
-    requester_mac: &str,
-    permit: &ConfirmedMoveCode,
-) -> Result<(), MoveCodeError> {
-    if !authorized_request(runtime, requester_mac, permit) {
-        return Err(MoveCodeError::InvalidRequest);
-    }
-    let peer = BoardMoveCodePeer {
-        permit,
-        database: runtime.database,
-        data_directory: runtime.data_directory,
-        host: runtime.host,
-        environment: runtime.environment,
-        journal: None,
-    };
-    peer.authorize(&permit.scope.task_id).await?;
-    let worktrees = runtime
-        .worktrees
-        .ok_or(MoveCodeError::CheckoutUnavailable)?;
-    let checkout = worktrees
-        .observe_move_worktree_code(&permit.scope.task_id)
-        .await?;
-    if !checkout.worktree_present || checkout.head.is_none() || checkout.branch.is_none() {
-        return Err(MoveCodeError::CheckoutUnavailable);
-    }
-    if checkout.repository.is_none() {
-        return Err(MoveCodeError::MissingRemote);
-    }
-    // Presence of a remote is not enough: a push failure would otherwise
-    // surface only after the person confirms the Move.
-    worktrees.check_move_push(&permit.scope.task_id).await
-}
-
-fn authorized_request(
-    runtime: BoardCommandRuntime<'_>,
-    requester_mac: &str,
-    permit: &ConfirmedMoveCode,
-) -> bool {
-    requester_mac == confirming_mac(permit)
-        && runtime.local_mac == permit.source_mac
-        && runtime.environment == permit.source_environment
-}
-
-fn confirming_mac(permit: &ConfirmedMoveCode) -> &str {
-    match permit.confirmed_by {
-        ConfirmedBy::Source => &permit.source_mac,
-        ConfirmedBy::Destination => &permit.destination_mac,
-    }
 }
 
 async fn advance(
@@ -295,9 +249,8 @@ async fn settle_source(
     // Only a still-live source needs a current idle observation. The
     // transaction also handles an independent End or Close during the request.
     let source_idle = matches!(
-        runtime
-            .host
-            .board_thread_is_idle(runtime.environment, &receipt.source.thread_id)
+        links(runtime.host)
+            .thread_is_idle(runtime.environment, &receipt.source.thread_id)
             .await,
         Ok(true)
     );
@@ -325,47 +278,6 @@ async fn settle_source(
             moved(receipt, false)
         }
         Err(_) => MoveResult::Pending,
-    }
-}
-
-fn moved(receipt: &BoardChatMove, source_retired: bool) -> MoveResult {
-    MoveResult::Moved {
-        destination_run_id: receipt.destination.run_id.clone(),
-        destination_mac_id: receipt.destination.mac_id.clone(),
-        source_retired,
-    }
-}
-
-fn matches_scope(permit: &ConfirmedMoveCode, receipt: &BoardChatMove) -> bool {
-    Uuid::parse_str(&permit.scope.operation_id).ok() == Some(receipt.operation_id)
-        && same_id(&receipt.issue_id, &permit.scope.task_id)
-        && receipt.source.mac_id == permit.source_mac
-        && same_id(&receipt.source.run_id, &permit.scope.source_run_id)
-        && receipt.source.environment_id == permit.source_environment
-        && receipt.destination.mac_id == permit.destination_mac
-        && receipt.destination.environment_id == permit.destination_environment
-}
-
-fn accepts_receipt(plan: &SourceMovePlan, receipt: &BoardChatMove) -> bool {
-    let Some(source) = &plan.source else {
-        return false;
-    };
-    let expected = finish_request(&plan.permit, source);
-    matches_scope(&plan.permit, receipt)
-        && expected.destination_run_id().as_deref() == Ok(receipt.destination.run_id.as_str())
-        && receipt.source.thread_id == source.thread_id
-        && receipt.workflow_chat == source.workflow_chat
-        && receipt.destination.thread_id != receipt.source.thread_id
-        && !receipt.destination.thread_id.trim().is_empty()
-        && receipt.destination.thread_id.len() <= 128
-        && !receipt.destination.thread_id.chars().any(char::is_control)
-}
-
-fn finish_request(permit: &ConfirmedMoveCode, source: &SourceChat) -> FinishMove {
-    FinishMove {
-        permit: permit.clone(),
-        source_thread_id: source.thread_id.clone(),
-        workflow_chat: source.workflow_chat,
     }
 }
 
@@ -407,10 +319,6 @@ async fn code_error(
         code_copied,
         retry_same_operation: true,
     }
-}
-
-fn same_id(left: &str, right: &str) -> bool {
-    Uuid::parse_str(left).is_ok_and(|left| Uuid::parse_str(right).ok() == Some(left))
 }
 
 #[cfg(test)]

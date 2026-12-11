@@ -248,6 +248,13 @@ pub fn run(
             document_protocol::serve_document_request,
         )
         .menu(crate::desktop::window_menu::build)
+        .on_menu_event(|application, event| {
+            if event.id() == super::main_window::CLOSE_MAIN_WINDOW_MENU_ID {
+                if let Err(error) = super::main_window::request_close(application) {
+                    eprintln!("Ticketry could not close its window: {error}");
+                }
+            }
+        })
         .setup(move |application| initialize_services(application, &setup_graphql_api))
         .on_page_load(|webview, payload| {
             if webview.label() == MAIN_WEBVIEW_LABEL
@@ -316,10 +323,8 @@ pub fn run(
                 has_visible_windows: false,
                 ..
             } => {
-                if let Some(window) = application.get_webview_window(MAIN_WINDOW_LABEL) {
-                    if let Err(error) = window.show().and_then(|()| window.set_focus()) {
-                        eprintln!("Ticketry could not reopen its window: {error}");
-                    }
+                if let Err(error) = super::main_window::show(application) {
+                    eprintln!("Ticketry could not reopen its window: {error}");
                 }
                 None
             }
@@ -333,10 +338,8 @@ pub fn run(
         match lifecycle_event.map(lifecycle_action) {
             Some(DesktopLifecycleAction::Exit(code)) => application.exit(code),
             Some(DesktopLifecycleAction::HideMainWindow) => {
-                if let Some(window) = application.get_webview_window(MAIN_WINDOW_LABEL) {
-                    if let Err(error) = window.hide() {
-                        eprintln!("Ticketry could not hide its window: {error}");
-                    }
+                if let Err(error) = super::main_window::hide(application) {
+                    eprintln!("Ticketry could not hide its window: {error}");
                 }
             }
             Some(DesktopLifecycleAction::Continue | DesktopLifecycleAction::Finished) | None => {}

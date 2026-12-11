@@ -1,5 +1,8 @@
 //! End local runs on closed tickets or runs that were live when a durable
 //! close occurrence committed, even if the ticket reopened between passes.
+//! A close made on another Mac counts from the moment this Mac received it,
+//! so a close then reopen made while this Mac was away still ends the runs it
+//! owned then, Workflow and Added alike, and never a run started afterwards.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -9,7 +12,8 @@ use sea_orm::{
 };
 use ticketry_entities::{agent_run, issue, launch_effect, session, state, transition_occurrence};
 use ticketry_runs::{
-    end_chat_run, normalize_timestamp, work_item_id_forms, EndOfLifeOrigin, RunHostKind,
+    board_received_state_moves_into_groups, end_chat_run, normalize_timestamp,
+    prune_board_received_state_moves, work_item_id_forms, EndOfLifeOrigin, RunHostKind,
     RunsPersistenceErrorCode, RunsServices,
 };
 use ticketry_terminal::{CleanupCause, TerminalCleanupService};
@@ -41,6 +45,10 @@ pub(super) async fn end_runs(
                 run.issue_id, run.id
             ));
         }
+    }
+    // A received close is kept until no run it could end is live.
+    if let Err(error) = prune_board_received_state_moves(database, &CLOSED_STATE_GROUPS).await {
+        failures.push(format!("received closes: {error}"));
     }
     failures
 }
@@ -83,7 +91,7 @@ async fn closing_runs(
             Expr::col(transition_occurrence::Column::CommittedAt).max(),
             "closed_at",
         )
-        .filter(transition_occurrence::Column::IssueId.is_in(identities))
+        .filter(transition_occurrence::Column::IssueId.is_in(identities.iter().cloned()))
         .filter(transition_occurrence::Column::ToGroup.is_in(CLOSED_STATE_GROUPS))
         .group_by(transition_occurrence::Column::IssueId)
         .into_tuple::<(String, chrono::NaiveDateTime)>()
@@ -92,25 +100,39 @@ async fn closing_runs(
         .into_iter()
         .map(|(id, at)| (work_item_id_forms(&id)[1].clone(), at))
         .collect::<BTreeMap<_, _>>();
+    let mut latest_close = latest_close;
+    let identities = identities.into_iter().collect::<Vec<_>>();
+    for received in
+        board_received_state_moves_into_groups(database, &identities, &CLOSED_STATE_GROUPS).await?
+    {
+        let at = utc(&received.received_at)?;
+        latest_close
+            .entry(work_item_id_forms(&received.issue_id)[1].clone())
+            .and_modify(|latest| *latest = std::cmp::Ord::max(*latest, at))
+            .or_insert(at);
+    }
     let mut closing = Vec::new();
     for run in runs {
         let id = &work_item_id_forms(&run.issue_id)[1];
         if closed_issues.contains(id) {
             closing.push(run);
         } else if let Some(closed_at) = latest_close.get(id) {
-            // Rust compares full-precision instants after the existing Runs
-            // codec normalizes legacy naive timestamps and RFC3339 offsets.
-            let normalized = normalize_timestamp(&run.started_at)
-                .map_err(|error| DbErr::Custom(error.to_string()))?;
-            let started_at = chrono::DateTime::parse_from_rfc3339(&normalized)
-                .map_err(|error| DbErr::Custom(error.to_string()))?
-                .naive_utc();
-            if *closed_at >= started_at {
+            if *closed_at >= utc(&run.started_at)? {
                 closing.push(run);
             }
         }
     }
     Ok(closing)
+}
+
+/// Rust compares full-precision instants after the existing Runs codec
+/// normalizes legacy naive timestamps and RFC3339 offsets.
+fn utc(timestamp: &str) -> Result<chrono::NaiveDateTime, DbErr> {
+    let normalized =
+        normalize_timestamp(timestamp).map_err(|error| DbErr::Custom(error.to_string()))?;
+    Ok(chrono::DateTime::parse_from_rfc3339(&normalized)
+        .map_err(|error| DbErr::Custom(error.to_string()))?
+        .naive_utc())
 }
 
 async fn end_terminal(

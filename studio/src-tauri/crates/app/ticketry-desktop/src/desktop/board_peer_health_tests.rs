@@ -120,3 +120,26 @@ fn transport_and_compatibility_failures_have_distinct_recovery_facts() {
         PeerFailure::Unreachable,
     );
 }
+
+#[test]
+fn a_refusal_that_protects_deleted_work_stays_until_the_mac_is_removed() {
+    let failure = PeerFailure::from_sync(DbErr::Custom(
+        "Sync stopped to protect deleted work: a change from Office Mac contradicts work this Mac already released.".into(),
+    ));
+    assert_eq!(failure, PeerFailure::Protected);
+    let mut peers = [peer()];
+    peers[0].launch.as_mut().unwrap().reachable = false;
+    let failures = HashMap::from([("office".into(), failure)]);
+    let stopped = project("home", &peers, None, |_| true, &failures);
+    assert_eq!(stopped.statuses["office"], BoardPeerStatus::Protected);
+    // A retry reconnects before apply refuses again: the notice must not flicker.
+    peers[0].launch.as_mut().unwrap().reachable = true;
+    let retrying = project("home", &peers, None, |_| true, &failures);
+    assert_eq!(retrying.statuses["office"], BoardPeerStatus::Protected);
+    let removed = project("home", &[], None, |_| true, &failures);
+    assert!(removed.statuses.is_empty());
+    assert_eq!(
+        serde_json::to_value(&stopped.statuses["office"]).unwrap(),
+        serde_json::json!({ "kind": "protected" })
+    );
+}

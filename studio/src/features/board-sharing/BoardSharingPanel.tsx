@@ -3,7 +3,9 @@ import { studioRuntime } from "../../runtime";
 import type { BoardLeaveResult, BoardLinkedMac, BoardPersonChoice } from "../../runtime/boardSharing";
 import { SettingsStatusLine, SettingsSubsection, settingsButtonClass } from "../../shared/ui/SettingsPrimitives";
 import { boardLinkRequirementText } from "./boardLinkRequirementText";
+import { BoardJournalStatus } from "./BoardJournalStatus";
 import { BoardSharingConfirmation, type BoardSharingAction } from "./BoardSharingConfirmation";
+import { protectedText } from "./boardSyncNoticeText";
 import { useBoardSharingReadiness, useBoardSharingStatus } from "./boardSharingState";
 import { RemoteLaunchConsentSwitch } from "./RemoteLaunchConsentSwitch";
 import { removeBoardMac } from "./removeBoardMac";
@@ -169,6 +171,7 @@ export function BoardSharingPanel({ chooseModuleFolders }: { chooseModuleFolders
   return (
     <SettingsSubsection title="Board sharing" headingRole="section" className="space-y-3">
       {!check.failed && <p ref={membershipStatus} role="status" tabIndex={-1}>{state.enabled ? sharingOn : "Sharing is off for this Mac."}</p>}
+      {!check.failed && <BoardJournalStatus state={state} macs={query.data?.boardMacs.nodes ?? []} />}
       {numberReturn && (
         <p ref={numberReturnStatus} role="status" tabIndex={-1}>
           This Mac kept its copy of the board. {retryingNumberReturn ? "Retrying the number return…" : numberReturnText[numberReturn]}
@@ -223,7 +226,8 @@ export function BoardSharingPanel({ chooseModuleFolders }: { chooseModuleFolders
           {!runtime && check.readsLocally && <p>Only local T3 Code links are checked here. Board sharing controls are unavailable.</p>}
           {runtime?.activate && !state.enabled && readiness.activationReady === false && !readiness.localMissing?.length
             && <p>Ticketry needs to verify the local T3 Code settings and pairing permissions before sharing.</p>}
-          {state.needsFreshEnrollment && <p>Check a linked Mac to join its board again.</p>}
+          {state.needsFreshEnrollment && state.journal?.join?.state !== "expired"
+            && <p>Check a linked Mac to join its board again.</p>}
           {readiness.localMissing && readiness.localMissing.length > 0
             && <ul>{readiness.localMissing.map((item) => <li key={item}>{requirementText(item)}</li>)}</ul>}
           {readiness.macs.length === 0 && <p>Link another Mac through Linked environments in T3 Code.</p>}
@@ -235,6 +239,7 @@ export function BoardSharingPanel({ chooseModuleFolders }: { chooseModuleFolders
                 {member && state.enabled && (
                   <>
                     <p>On this board{member.person ? ` · ${member.person.name}` : ""}</p>
+                    {state.peers[member.id]?.kind === "protected" && <p>{protectedText(member.name)}</p>}
                     {runtime && state.localMacId && member.id !== state.localMacId && removeControl(member)}
                   </>
                 )}
@@ -264,6 +269,7 @@ export function BoardSharingPanel({ chooseModuleFolders }: { chooseModuleFolders
           <section key={mac.id} className="space-y-2 border-t border-pane-border py-3">
             <h3 className="font-medium">{mac.name}</h3>
             <p>On this board{mac.person ? ` · ${mac.person.name}` : ""}</p>
+            {state.peers[mac.id]?.kind === "protected" && <p>{protectedText(mac.name)}</p>}
             {runtime && removeControl(mac)}
           </section>
         ))}

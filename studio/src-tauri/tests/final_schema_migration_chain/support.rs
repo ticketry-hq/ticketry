@@ -249,7 +249,7 @@ pub async fn assert_final(database: &DatabaseConnection) {
         .query_one_raw(Statement::from_string(
             DbBackend::Sqlite,
             format!(
-                "SELECT name,description,rank,state_revision,parent_id,module_id,workspace_tab_order
+                "SELECT name,description,sequence_id,rank,state_revision,parent_id,module_id,workspace_tab_order
                  FROM worktracker_issue WHERE id='{TASK}'"
             ),
         ))
@@ -261,6 +261,11 @@ pub async fn assert_final(database: &DatabaseConnection) {
         "Preserved task"
     );
     assert_eq!(task.try_get::<String>("", "description").unwrap(), "kept");
+    assert_eq!(
+        task.try_get::<String>("", "sequence_id").unwrap(),
+        "0000000001:3",
+        "migration 0072 preserves the issued number across startup and reopen"
+    );
     assert_eq!(task.try_get::<String>("", "rank").unwrap(), "C");
     assert_eq!(task.try_get::<i64>("", "state_revision").unwrap(), 7);
     assert_eq!(

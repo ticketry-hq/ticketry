@@ -58,6 +58,7 @@ window.setBoardSyncPeerStatus = (peer) => sendBoardState({
   peers: peer ? { office: peer } : {},
   departedMacIds: peer ? [] : ["office"],
 });
+window.setBoardSyncState = (patch) => sendBoardState({ ...boardState, ...patch });
 export function createBrowserRuntime(options) {
   return {
     ...originalBrowserRuntime(options),
@@ -101,10 +102,20 @@ export async function expectBoardPeerNotices(page: Page) {
   await expect(notice).toHaveText(/Update Ticketry on Home Mac/);
   await emitBoardPeerStatus(page, { kind: "unqualified" });
   await expect(notice).toHaveText(/Restore the full-access link to Office Mac/);
+  await emitBoardPeerStatus(page, { kind: "protected" });
+  await expect(notice).toHaveText(/Sync with Office Mac stopped to protect deleted work\. Remove Office Mac/);
   await emitBoardPeerStatus(page, { kind: "in-step" });
   await expect(notice).toHaveText("");
   await emitBoardPeerStatus(page, { kind: "unreachable" });
   await expect(notice).toHaveText(/Office Mac is unreachable/);
   await emitBoardPeerStatus(page);
   await expect(notice).toHaveText("");
+}
+
+/** Replace part of the published sharing status, such as the journal facts. */
+export async function emitBoardSharingState(page: Page, patch: Partial<BoardSharingStatus>) {
+  await page.evaluate((next) => {
+    const runtime = window as Window & { setBoardSyncState(patch: Partial<BoardSharingStatus>): void };
+    runtime.setBoardSyncState(next);
+  }, patch);
 }

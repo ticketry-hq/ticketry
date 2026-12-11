@@ -23,6 +23,9 @@ use ticketry_workspace_runtime::{
     WorkspaceOperationJournal, WorkspaceOperationKind, STAGING_PREFIX,
 };
 
+#[path = "common/recorded_schema.rs"]
+mod recorded_schema;
+
 const PROJECT: &str = "11111111111111111111111111111111";
 const MODULE: &str = "44444444444444444444444444444444";
 const PUBLIC_MODULE: &str = "44444444-4444-4444-4444-444444444444";
@@ -156,6 +159,9 @@ async fn fixture() -> Fixture {
         ))
         .await
         .expect("create the save fixture schema");
+    // Final-schema migration 0076 extends the attachment table every
+    // installation is provisioned with.
+    recorded_schema::install_recorded_table(&database, "worktracker_attachment").await;
     install_workspace_operations(&database)
         .await
         .expect("install the Workspace Operation journal");

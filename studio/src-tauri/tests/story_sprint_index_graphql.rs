@@ -65,7 +65,8 @@ async fn generated_project_root_read_is_complete_and_excludes_non_roots() {
             module_id: Set(module.map(|id| format!("{id:032x}"))),
             state_id: Set(None),
             sprint_id: Set((n == 6 || n == 8).then(|| "20000000000000000000000000000000".into())),
-            state_revision: Set(0),
+            // Distinct per row, so a served value proves it was read.
+            state_revision: Set(100 + i64::from(n)),
             name: Set(format!("Record {n}")),
             sequence_id: Set(n.into()),
             is_archived: Set(archived),
@@ -91,8 +92,14 @@ async fn generated_project_root_read_is_complete_and_excludes_non_roots() {
         None,
     )
     .unwrap();
-    let operation =
+    // Apollo removes the client-only `@nonreactive` cache directive before the
+    // document reaches the server (taurpcLink.test.ts proves the wire query
+    // omits it), so send the authored document exactly as the client does.
+    let authored =
         include_str!("../../src/features/work-items/operations/storySprintIndex.graphql");
+    assert!(authored.contains("stateRevision @nonreactive"));
+    let operation = authored.replace(" @nonreactive", "");
+    let operation = operation.as_str();
     let modules_response = schema
         .execute(
             async_graphql::Request::new(operation)
@@ -144,6 +151,9 @@ async fn generated_project_root_read_is_complete_and_excludes_non_roots() {
         "20000000-0000-0000-0000-000000000000"
     );
     assert!(data["roots"]["nodes"][1]["sprint_id"].is_null());
+    // The field the client reads without re-rendering is still served.
+    assert_eq!(data["roots"]["nodes"][0]["state_revision"], 106);
+    assert_eq!(data["roots"]["nodes"][1]["state_revision"], 107);
     assert_eq!(data["roots"]["pageInfo"]["hasNextPage"], false);
     assert_eq!(data["roots"]["paginationInfo"]["total"], 2);
 }

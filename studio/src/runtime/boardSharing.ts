@@ -14,7 +14,18 @@ export type BoardPeerStatus =
   | { kind: "in-step"; acceptsRemoteLaunches?: boolean }
   | { kind: "unreachable"; acceptsRemoteLaunches?: boolean }
   | { kind: "version"; updateMacName: string }
-  | { kind: "unqualified" };
+  | { kind: "unqualified" }
+  /** Sync with this Mac stopped because it sent a change to deleted work this Mac already reclaimed. */
+  | { kind: "protected" };
+
+/** The board journal's join and history facts for this Mac. */
+export interface BoardJournalNotices {
+  /** This Mac's own join while it is unfinished or after it expired. */
+  readonly join?: { readonly sourceMacId: string; readonly state: "finishing" | "expired" };
+  /** Board Macs whose history this Mac keeps until they catch up, join or leave. */
+  /** Macs this Mac keeps board history for, and why. */
+  readonly historyKeptFor: readonly { macId: string; reason: "catching-up" | "joining" | "removed" }[];
+}
 
 export interface BoardLinkedMac {
   readonly linkId: string;
@@ -40,6 +51,7 @@ export interface BoardSharingStatus {
   readonly leaveNumberReturn?: "returned" | "unconfirmed";
   readonly readiness: BoardLinkReadiness;
   readonly peers: Readonly<Record<string, BoardPeerStatus>>;
+  readonly journal?: BoardJournalNotices;
 }
 
 export interface BoardJoinPreview {

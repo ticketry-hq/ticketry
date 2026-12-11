@@ -31,10 +31,10 @@ Service-health recovery requires a runtime that publishes recovering and ready h
 
 ## Expected behavior
 
-- Board peer reachability, version and unqualified-link information appear only as footer notices. Each names the affected Mac and a recovery action, then clears when the runtime reports recovery. These notices never change Studio’s service readiness. See the [interaction state tables](../../studio/docs/design/board-sharing-interaction.md).
+- Board peer reachability, version, unqualified-link and protected-deleted-work information appear only as footer notices. While this Mac finishes a join, the footer names the source Mac (**Finish joining through X**) and reports only that Mac. Each names the affected Mac and a recovery action, then clears when the runtime reports recovery. These notices never change Studio’s service readiness. See the [interaction state tables](../../studio/docs/design/board-sharing-interaction.md).
 - The desktop Board service reports members as unreachable until they synchronize in this process. Its independent T3 link check and native status refresh do not gate Studio startup.
 
-When **Keep Ticketry running in the background** is on, closing the main window hides it while the same process owns the data directory and runs its services. The Dock icon restores the window. Quit runs the existing teardown. An installed Mac starts hidden at login and keeps that visibility when an installed update restarts it. Development launches and data-directory overrides skip login registration.
+When **Keep Ticketry running in the background** is on, closing the main window (red close button or **Window → Close Window**, Shift+Cmd+W) hides it, even while a chat view is attached, while the same process owns the data directory and runs its services. The Dock icon restores the window. Quit runs the existing teardown. An installed Mac starts hidden at login and keeps that visibility when an installed update restarts it. Development launches and data-directory overrides skip login registration.
 
 - Bootstrap initially shows Connecting to local work tracker… and One moment…. It reads projects and module links before anything can prompt, then selects the installation project. A transport failure becomes The local server is not running.; unresolved provisioning stays on a retry screen. Unavailable and provisioning states retry automatically after two seconds and also offer Retry; an in-flight bootstrap is shared across Strict Mode effect replay.
 - A valid remembered linked module is restored. A hidden remembered module falls back to the first visible linked module; no eligible fallback leaves no module selected. A removed or unlinked remembered module is not opened and does not trigger a folder prompt; the empty workspace shows the module recovery region (**Sprint module recovery** in core, **Module selection** in Pocock). Restored document intent waits for document discovery rather than stealing focus during hydration.
@@ -105,8 +105,13 @@ Suite: studio/e2e/features/startup-and-service-health.spec.ts
 Network aborts and error envelopes exercise unavailable/provisioning recovery;
 successful responses always come from the real Rust adapter. Scratch restoration starts from an existing client navigation preference: the
 current New conversation row launches a run, so it is not a scratch-selection
-control. A removed remembered module correctly leaves no module selected; the
-first-visible fallback applies to a remembered module that exists but is hidden.
+control. For the removed-module case, the browser selects a linked module and
+waits for its Resume point to persist. With Studio closed, the test archives
+that module through the same WorkItem update as Module Manager. It verifies
+that the active catalog excludes the module and the saved Resume point still
+names it before starting Studio again. A removed remembered module leaves no
+module selected. The first-visible fallback applies to a remembered module
+that exists but is hidden.
 With no module selected, the workspace shows the project-level recovery region
 from `studio/src/features/work-items/filter/SprintModuleRecovery.tsx`, named
 **Sprint module recovery** in the core edition and **Module selection** in the

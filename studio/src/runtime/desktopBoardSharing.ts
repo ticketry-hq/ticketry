@@ -1,4 +1,5 @@
 import {
+  type BoardJournalNotices,
   type BoardLinkReadiness,
   type BoardLinkRequirement,
   type BoardLeaveResult,
@@ -58,11 +59,24 @@ function isPeerStatuses(value: unknown): value is Record<string, BoardPeerStatus
         case "version":
           return typeof peer.updateMacName === "string" && peer.updateMacName.length > 0;
         case "unqualified":
+        case "protected":
           return true;
         default:
           return false;
       }
     }));
+}
+
+function isJournal(value: unknown): value is BoardJournalNotices {
+  if (!value || typeof value !== "object" || !("historyKeptFor" in value)) return false;
+  const { historyKeptFor } = value;
+  if (!Array.isArray(historyKeptFor) || !historyKeptFor.every((kept) => kept && typeof kept === "object"
+    && typeof kept.macId === "string" && kept.macId.length > 0
+    && ["catching-up", "joining", "removed"].includes(kept.reason))) return false;
+  if (!("join" in value) || value.join === undefined) return true;
+  const join = value.join;
+  return Boolean(join && typeof join === "object" && "sourceMacId" in join && typeof join.sourceMacId === "string"
+    && join.sourceMacId.length > 0 && "state" in join && (join.state === "finishing" || join.state === "expired"));
 }
 
 export function desktopBoardSharing(invoke: DesktopInvoke, listen?: DesktopRuntimeListen) {
@@ -79,6 +93,7 @@ export function desktopBoardSharing(invoke: DesktopInvoke, listen?: DesktopRunti
       || (value.localMacId !== undefined && typeof value.localMacId !== "string")
       || (value.needsFreshEnrollment !== undefined && typeof value.needsFreshEnrollment !== "boolean")
       || (value.leaveNumberReturn !== undefined && value.leaveNumberReturn !== "returned" && value.leaveNumberReturn !== "unconfirmed")
+      || (value.journal !== undefined && !isJournal(value.journal))
       || value.enabled !== Boolean(value.localMacId)
       || !Array.isArray(value.departedMacIds)
       || !value.departedMacIds.every((id) => typeof id === "string")) {
@@ -92,6 +107,7 @@ export function desktopBoardSharing(invoke: DesktopInvoke, listen?: DesktopRunti
       leaveNumberReturn: value.leaveNumberReturn,
       readiness: value.readiness,
       peers: value.peers,
+      ...(value.journal ? { journal: value.journal } : {}),
     };
   };
 

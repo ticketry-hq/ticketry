@@ -111,6 +111,7 @@ pub(crate) async fn batch(
             }
         }
         if change.table_name == "worktracker_issue" {
+            crate::apply_work_item::record_received_state_move(&permit, change).await?;
             affected.entry(change.row_id.clone()).or_default().extend(
                 change
                     .fields
@@ -173,18 +174,7 @@ async fn apply(
     crate::workspace_presence::validate(change)?;
     crate::run_presence::validate(change)?;
     let transaction = permit.transaction();
-    if crate::journal_retention::replayed(transaction, change).await? {
-        return Ok(false);
-    }
-    if transaction
-        .query_one_raw(Statement::from_sql_and_values(
-            DbBackend::Sqlite,
-            "SELECT 1 FROM board_sync_changes WHERE change_id = ?",
-            [change.change_id.clone().into()],
-        ))
-        .await?
-        .is_some()
-    {
+    if !crate::journal_retention::admit_change(transaction, change).await? {
         return Ok(false);
     }
     // Local association and workspace facts are authored by their Mac. A

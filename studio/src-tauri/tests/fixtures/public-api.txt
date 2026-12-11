@@ -822,6 +822,7 @@ ticketry-runs|BOARD_CHAT_MOVE_RECEIPTS_MIGRATION_ID
 ticketry-runs|BOARD_CHAT_MOVE_REFUSAL_MIGRATION_ID
 ticketry-runs|BOARD_LAUNCH_RECEIPTS_MIGRATION_ID
 ticketry-runs|BOARD_PEER_LAUNCH_CONSENT_MIGRATION_ID
+ticketry-runs|BOARD_RECEIVED_STATE_MOVES_MIGRATION_ID
 ticketry-runs|BOARD_RUN_PRESENCE_MIGRATION_ID
 ticketry-runs|BoardChatMove
 ticketry-runs|BoardChatMoveEndpoint
@@ -829,6 +830,7 @@ ticketry-runs|BoardChatRoute
 ticketry-runs|BoardLaunchReceipt
 ticketry-runs|BoardLaunchStartRefusal
 ticketry-runs|BoardPeerLaunchStatus
+ticketry-runs|BoardReceivedStateMove
 ticketry-runs|BoardRunLocation
 ticketry-runs|BoardWorkflowRun
 ticketry-runs|COMPACTION_BATCH
@@ -936,6 +938,7 @@ ticketry-runs|board_launch_receipt
 ticketry-runs|board_launch_receipts_installed
 ticketry-runs|board_launch_start_refusal
 ticketry-runs|board_peer_launch_status
+ticketry-runs|board_received_state_moves_into_groups
 ticketry-runs|board_workflow_runs
 ticketry-runs|chat_cleanup_state
 ticketry-runs|close_chat_run
@@ -949,6 +952,7 @@ ticketry-runs|hook_spool_directory
 ticketry-runs|install_board_chat_move_receipts
 ticketry-runs|install_board_launch_receipts
 ticketry-runs|install_board_peer_launch_consent
+ticketry-runs|install_board_received_state_moves
 ticketry-runs|install_board_run_presence
 ticketry-runs|install_chat_journal_schema
 ticketry-runs|keyed_dispatch_state
@@ -960,6 +964,7 @@ ticketry-runs|outbox_adopted
 ticketry-runs|owned_run_tables
 ticketry-runs|preflight
 ticketry-runs|prepare_board_chat_continuation
+ticketry-runs|prune_board_received_state_moves
 ticketry-runs|publish_board_chat_continuation
 ticketry-runs|publish_board_run_in
 ticketry-runs|publish_readiness
@@ -967,6 +972,7 @@ ticketry-runs|published_readiness_is_complete
 ticketry-runs|readiness_open
 ticketry-runs|readiness_unavailable
 ticketry-runs|record_board_launch_receipt
+ticketry-runs|record_board_received_state_move_in
 ticketry-runs|record_chat_cleanup_in
 ticketry-runs|record_first_mcp_handshake
 ticketry-runs|record_run_ended

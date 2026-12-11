@@ -45,8 +45,17 @@ pub async fn install(database: &DatabaseConnection) -> Result<(), DbErr> {
                  CREATE INDEX worktracker_sprint_suggestion_status_idx
                     ON worktracker_sprint_suggestion(sprint_id, status);
                  CREATE INDEX worktracker_sprint_suggestion_source_run_idx
-                    ON worktracker_sprint_suggestion(run_id);
-                 CREATE TRIGGER worktracker_sprint_suggestion_cleanup_local_source
+                    ON worktracker_sprint_suggestion(run_id);",
+            )
+            .await?;
+    }
+    // Every pass restores the cleanup trigger, not only the one that removes
+    // the foreign key: a later rebuild of `agent_runs` can drop it, and an
+    // already-migrated store would otherwise keep orphaned suggestions.
+    if both_tables_exist(&transaction).await? {
+        transaction
+            .execute_unprepared(
+                "CREATE TRIGGER IF NOT EXISTS worktracker_sprint_suggestion_cleanup_local_source
                     AFTER DELETE ON agent_runs FOR EACH ROW
                     BEGIN DELETE FROM worktracker_sprint_suggestion WHERE run_id = OLD.id; END;",
             )
@@ -67,4 +76,18 @@ pub async fn install(database: &DatabaseConnection) -> Result<(), DbErr> {
         ))
         .await?;
     transaction.commit().await
+}
+
+async fn both_tables_exist(connection: &impl ConnectionTrait) -> Result<bool, DbErr> {
+    let present = connection
+        .query_one_raw(Statement::from_string(
+            DbBackend::Sqlite,
+            "SELECT COUNT(*) AS present FROM sqlite_schema WHERE type = 'table'
+             AND name IN ('agent_runs', 'worktracker_sprint_suggestion')",
+        ))
+        .await?
+        .map(|row| row.try_get::<i64>("", "present"))
+        .transpose()?
+        .unwrap_or(0);
+    Ok(present == 2)
 }

@@ -459,3 +459,98 @@ it("[overhaul-959] keeps launch consent local and includes its optional choice w
   fireEvent.click(within(join).getByRole("button", { name: "Join board" }));
   await waitFor(() => expect(runtime.join).toHaveBeenCalledWith("link-office", { kind: "existing", id: "alice" }, false));
 });
+
+it("[overhaul-990] names the join source in the footer while a join finishes, then a Mac that stopped to protect deleted work", async () => {
+  const http = fixture();
+  http.tree("module-1", { rootIds: [], children: {}, order: [] });
+  let refresh = () => {};
+  let status: BoardSharingStatus = {
+    enabled: true,
+    localMacId: "home",
+    departedMacIds: [],
+    readiness: { kind: "available", activationReady: false, localMissing: [], macs: [] },
+    peers: { office: { kind: "unreachable" }, studio: { kind: "unreachable" } },
+    journal: { join: { sourceMacId: "office", state: "finishing" }, historyKeptFor: [] },
+  };
+  const listen: DesktopRuntimeListen = async (event, notify) => {
+    if (event === "desktop-board-membership-changed") refresh = () => notify({ payload: null });
+    return () => {};
+  };
+  const invoke = vi.fn(async () => status);
+  const { boardSharing } = desktopBoardSharing(invoke as unknown as DesktopInvoke, listen);
+  mountStudio({
+    http,
+    boardSharing,
+    children: <><BoardSharingConnection /><BoardSharingNotices /></>,
+    graphQlExecute: async (document, variables) => {
+      if (documentOperationName(document) === "LoadBoardSharingMacs") {
+        return { boardMacs: {
+          __typename: "BoardMacsConnection",
+          nodes: [
+            { __typename: "BoardMacs", id: "office", name: "Office Mac", person: null },
+            { __typename: "BoardMacs", id: "studio", name: "Studio Mac", person: null },
+          ],
+        } } as never;
+      }
+      return http.executeGraphQl(document, variables);
+    },
+  });
+  const footer = () => screen.getByRole("status", { name: "Board sync" });
+  const update = (next: Partial<BoardSharingStatus>) => {
+    status = { ...status, ...next };
+    act(refresh);
+  };
+
+  // Joining syncs only through Office Mac, so Studio Mac is waiting, not unreachable.
+  expect(await screen.findByText(/Finish joining through Office Mac\. Keep Ticketry open on Office Mac/)).toBeVisible();
+  expect(footer()).toHaveTextContent("Office Mac is unreachable");
+  expect(footer()).not.toHaveTextContent("Studio Mac");
+  update({
+    journal: { historyKeptFor: [{ macId: "studio", reason: "catching-up" }] },
+    peers: { office: { kind: "in-step" }, studio: { kind: "protected" } },
+  });
+  expect(await screen.findByText(
+    "Sync with Studio Mac stopped to protect deleted work. Remove Studio Mac, then join the board again from Studio Mac.",
+  )).toBeVisible();
+  // History kept for a Mac is healthy waiting: the footer stays silent about it.
+  expect(footer()).not.toHaveTextContent(/History kept/);
+  update({ peers: { office: { kind: "in-step" } }, departedMacIds: ["studio"], journal: { historyKeptFor: [] } });
+  await waitFor(() => expect(footer()).toBeEmptyDOMElement());
+});
+
+it("[overhaul-991] shows an expired join, kept history, and a protected Mac in Settings", async () => {
+  const { emit } = mountBoard();
+  emit({
+    ...available,
+    needsFreshEnrollment: true,
+    journal: { join: { sourceMacId: "office", state: "expired" }, historyKeptFor: [] },
+  });
+  const history = await screen.findByRole("status", { name: "Board history" });
+  expect(history).toHaveTextContent("This join expired. Join the board again.");
+  expect(screen.queryByText("Check a linked Mac to join its board again.")).toBeNull();
+  expect(screen.getByRole("button", { name: "Join board on Office Mac" })).toBeVisible();
+
+  emit({
+    ...available,
+    enabled: true,
+    peers: { office: { kind: "protected" } },
+    journal: { historyKeptFor: [
+      { macId: "office", reason: "catching-up" },
+      { macId: "mac-not-synced", reason: "catching-up" },
+      { macId: "mac-new", reason: "joining" },
+      { macId: "mac-removed", reason: "removed" },
+    ] },
+  });
+  expect(await screen.findByText(
+    "History kept for Office Mac and a Mac that has not synced yet until they catch up.",
+  )).toBeVisible();
+  expect(screen.getByText("History kept for a Mac that is joining until it finishes joining.")).toBeVisible();
+  expect(screen.getByText("History kept for a removed Mac until the other Macs catch up.")).toBeVisible();
+  expect(screen.queryByText(/This join expired/)).toBeNull();
+  const office = screen.getByRole("region", { name: "Office Mac" });
+  expect(within(office).getByText(/Sync with Office Mac stopped to protect deleted work/)).toBeVisible();
+  expect(within(office).getByRole("button", { name: "Remove Office Mac" })).toBeVisible();
+
+  emit({ ...available, enabled: true, journal: { historyKeptFor: [] } });
+  await waitFor(() => expect(screen.queryByRole("status", { name: "Board history" })).toBeNull());
+});

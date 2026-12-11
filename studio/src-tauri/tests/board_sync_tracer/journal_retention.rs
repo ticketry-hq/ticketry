@@ -1,22 +1,45 @@
 use sea_orm::{ConnectionTrait, DbBackend, Statement};
 use ticketry_settings::{assign_board_person, BoardPersonChoice};
 use ticketry_work_management::{
-    grant_join_numbers, join_shared_board, prepare_board_join_offer, JoinBoardRequest,
+    activate_board_sharing, grant_join_numbers, join_shared_board, prepare_board_join_offer,
+    JoinBoardRequest,
 };
 
 use super::{
     baseline,
     board_people::{prompt, set_prompt},
-    edit, sync, BoardBackend, BoardLink,
+    edit,
+    join::join,
+    join_fence::rounds,
+    sync, BoardBackend, BoardLink,
 };
 
 #[tokio::test]
 async fn a_failed_join_offer_rolls_back_the_number_grant_and_snapshot_pin() {
     let (source, module, _) = baseline().await;
+    let person = activate_board_sharing(
+        source.database(),
+        "Source Mac",
+        BoardPersonChoice::new_person("Alice"),
+    )
+    .await
+    .unwrap();
+    let peer = BoardBackend::start(900).await;
+    join(&source, &peer, &person.person_id).await;
+    rounds(&source, &peer, 2).await;
+    let cursor = source
+        .database()
+        .query_one_raw(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "SELECT received_through FROM board_sync_peers
+             WHERE peer_id = ? AND received_through > 0",
+            [peer.mac_id().into()],
+        ))
+        .await
+        .unwrap();
+    assert!(cursor.is_some(), "the offer has a peer cursor to fence");
+
     let joining = BoardBackend::start(1_000).await;
-    let peer = BoardBackend::joined_from(&source, 900).await;
-    source.install_sync(&[&peer]).await;
-    sync(&source, &peer, &mut BoardLink::new()).await;
     edit(&source, &module, Some("Change to export"), None).await;
     let corrupted = source
         .database()
@@ -33,20 +56,18 @@ async fn a_failed_join_offer_rolls_back_the_number_grant_and_snapshot_pin() {
         .database()
         .query_one_raw(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            "SELECT 1 FROM board_sync_join_pins WHERE peer_id = ?
-             UNION ALL SELECT 1 FROM board_sync_join_fences WHERE joiner_id = ?
-             UNION ALL SELECT 1 FROM board_number_bands WHERE owner_mac = ?
-             UNION ALL SELECT 1 FROM board_number_grants WHERE grant_id = ?",
-            [
-                joining.mac_id().into(),
-                joining.mac_id().into(),
-                joining.mac_id().into(),
-                joining.mac_id().into(),
-            ],
+            "SELECT 'snapshot pin' AS artifact FROM board_sync_join_pins WHERE peer_id = ?1
+             UNION ALL SELECT 'join fence' FROM board_sync_join_fences WHERE joiner_id = ?1
+             UNION ALL SELECT 'number band' FROM board_number_bands WHERE owner_mac = ?1
+             UNION ALL SELECT 'number grant' FROM board_number_grants WHERE grant_id = ?1",
+            [joining.mac_id().into()],
         ))
         .await
         .unwrap();
-    assert!(residue.is_none());
+    if let Some(row) = residue {
+        let artifact: String = row.try_get("", "artifact").unwrap();
+        panic!("failed join offer left a {artifact}");
+    }
 }
 
 #[tokio::test]
@@ -114,14 +135,14 @@ async fn reclaims_superseded_payloads_only_after_each_peer_and_pending_join_catc
         sync(&source, &first, &mut BoardLink::new()).await;
     }
     for change in &old_changes {
-        assert!(!has_replay_receipt(&source, change).await);
+        assert!(!released(&source, change).await);
     }
     for _ in 0..3 {
         sync(&source, &lagging, &mut BoardLink::new()).await;
     }
     for change in &old_changes {
         assert!(
-            !has_replay_receipt(&source, change).await,
+            !released(&source, change).await,
             "pending join still holds its fence"
         );
     }
@@ -156,7 +177,7 @@ async fn reclaims_superseded_payloads_only_after_each_peer_and_pending_join_catc
     );
     assert!(folder_available(&pending, &source, &module).await);
     for change in &old_changes {
-        assert!(has_replay_receipt(&source, change).await);
+        assert!(released(&source, change).await);
     }
     let history_input = source
         .database()
@@ -167,7 +188,10 @@ async fn reclaims_superseded_payloads_only_after_each_peer_and_pending_join_catc
         ))
         .await
         .unwrap();
-    assert!(history_input.is_some());
+    assert!(
+        history_input.is_none(),
+        "a sequential title edit is a singleton episode and is released"
+    );
 
     let late = BoardBackend::start(1_300).await;
     super::join::join(&source, &late, &alice.person_id).await;
@@ -176,7 +200,7 @@ async fn reclaims_superseded_payloads_only_after_each_peer_and_pending_join_catc
         "Preference to retain"
     );
     for change in &old_changes {
-        assert!(has_replay_receipt(&late, change).await);
+        assert!(released(&late, change).await);
     }
 
     for _ in 0..2 {
@@ -204,17 +228,19 @@ async fn reclaims_superseded_payloads_only_after_each_peer_and_pending_join_catc
     }
 }
 
-async fn has_replay_receipt(board: &BoardBackend, id: &str) -> bool {
+/// Reclamation writes no receipt: a released change is simply gone from
+/// the journal, and its author's frontier recognizes any later copy.
+async fn released(board: &BoardBackend, id: &str) -> bool {
     board
         .database()
         .query_one_raw(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            "SELECT 1 FROM board_sync_replay_receipts WHERE change_id = ?",
+            "SELECT 1 FROM board_sync_changes WHERE change_id = ?",
             [id.into()],
         ))
         .await
         .unwrap()
-        .is_some()
+        .is_none()
 }
 
 async fn set_folder_available(board: &BoardBackend, module: &str, available: bool) {

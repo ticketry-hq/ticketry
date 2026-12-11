@@ -49,6 +49,7 @@ pub(super) enum NonCatalogMigration {
     BoardChatMoveReceipts,
     BoardChatMoveAuthority,
     BoardChatMoveRefusal,
+    BoardReceivedStateMoves,
 }
 
 pub(super) const NON_CATALOG_STEPS: &[NonCatalogStep] = &[
@@ -280,6 +281,12 @@ pub(super) const NON_CATALOG_STEPS: &[NonCatalogStep] = &[
         migration_id: Some(ticketry_documents::BOARD_DESIGN_FILE_DECLINED_DIGEST_MIGRATION_ID),
         runner: NonCatalogMigration::BoardDesignFileDeclinedDigest,
     },
+    NonCatalogStep {
+        step: 91,
+        label: "0091",
+        migration_id: Some(ticketry_runs::BOARD_RECEIVED_STATE_MOVES_MIGRATION_ID),
+        runner: NonCatalogMigration::BoardReceivedStateMoves,
+    },
 ];
 
 impl NonCatalogMigration {
@@ -385,6 +392,9 @@ impl NonCatalogMigration {
                 ticketry_runs::install_board_chat_move_receipts(database).await
             }
             Self::ChatJournals => ticketry_runs::install_chat_journal_schema(database).await,
+            Self::BoardReceivedStateMoves => {
+                ticketry_runs::install_board_received_state_moves(database).await
+            }
         }
     }
 }

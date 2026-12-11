@@ -14,7 +14,7 @@ use uuid::Uuid;
 use crate::{apply::ApplyPermit, change::Change};
 
 pub(crate) const TABLE_NAME: &str = "worktracker_ticket_history";
-pub(crate) use settlements::AffectedFields;
+pub(crate) use settlements::{load_writes, AffectedFields, Write};
 
 /// Keep metadata replication separate from user-facing settlements.
 pub(crate) fn records_field(field: &str) -> bool {

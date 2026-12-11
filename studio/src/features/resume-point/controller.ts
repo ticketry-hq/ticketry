@@ -4,9 +4,10 @@ import {
 } from "../settings/generated/resumePoint.documents";
 import { useStudioStore } from "../projects";
 import { useClientStore } from "../workspace-state";
+import { subscribeStudioWorkspaceTargets } from "../workspace-state/studioWorkspaceTarget";
 import {
   clearLocalChoice, confirmWrite, noteSentPoint, observedReceipt, pendingChoiceFor,
-  readLocalChoice, receipt, recordLocalChoice, settleLocalChoice,
+  readLocalChoice, receipt, recordLocalChoice, serializeResumePointValue, settleLocalChoice,
 } from "./localChoice";
 import { adoptResumePoint, captureResumePoint, localResumePoint, parseResumePoint } from "./navigation";
 import { browserWindowActive, watchWindowActivation } from "./windowActivation";
@@ -55,8 +56,9 @@ export function watchResumePoint(): () => void {
   let generation = 0;
   let disposed = false;
   let adoption: number | null = null;
-  // An unsaved choice from an earlier page is written on the first activation.
-  let lastStored = readLocalChoice() ? "" : JSON.stringify(captureResumePoint());
+  let lastNavigation = serializeResumePointValue(captureResumePoint());
+  // An unsaved choice from an earlier page is still eligible for a save on activation.
+  let lastStored = readLocalChoice() ? "" : lastNavigation;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let writes: Promise<void> = Promise.resolve();
 
@@ -64,7 +66,7 @@ export function watchResumePoint(): () => void {
     clearTimeout(timer);
     timer = undefined;
     const point = captureResumePoint();
-    const serialized = JSON.stringify(point);
+    const serialized = serializeResumePointValue(point);
     const choiceAt = readLocalChoice()?.at ?? null;
     if (!point) return;
     if (lastStored === serialized) {
@@ -90,21 +92,23 @@ export function watchResumePoint(): () => void {
 
   const changed = () => {
     if (adoption !== null || !activation.active()) return;
-    const projectId = useStudioStore.getState().selectedProjectId;
-    if (projectId) recordLocalChoice(projectId, useClientStore.getState().selectedModuleId);
+    const point = captureResumePoint();
+    const serialized = serializeResumePointValue(point);
+    if (serialized === lastNavigation) return;
+    lastNavigation = serialized;
+    if (point) recordLocalChoice(point.projectId, point.moduleId);
     generation += 1;
     clearTimeout(timer);
     timer = setTimeout(save, SAVE_DELAY_MS);
   };
   const stopWorkspace = useClientStore.subscribe((state, prior) => {
     if (state.selectedTaskId !== prior.selectedTaskId ||
-        state.selectedModuleId !== prior.selectedModuleId ||
-        state.workspaces !== prior.workspaces ||
-        state.activeByTask !== prior.activeByTask) changed();
+        state.selectedModuleId !== prior.selectedModuleId) changed();
   });
   const stopProject = useStudioStore.subscribe((state, prior) => {
     if (state.selectedProjectId !== prior.selectedProjectId) changed();
   });
+  const stopTargets = subscribeStudioWorkspaceTargets(changed);
 
   const activate = async () => {
     if (!activation.active()) return;
@@ -117,8 +121,9 @@ export function watchResumePoint(): () => void {
     const decided = await readAndAdoptResumePoint(current, () => { adoption = request; });
     if (adoption === request) adoption = null;
     if (request !== generation) return;
+    lastNavigation = serializeResumePointValue(captureResumePoint());
     if (!readLocalChoice()) {
-      lastStored = JSON.stringify(captureResumePoint());
+      lastStored = lastNavigation;
       return;
     }
     // Retry the pending save after a successful read confirms it still
@@ -135,6 +140,8 @@ export function watchResumePoint(): () => void {
   const onPageHide = () => { if (timer !== undefined) save(); };
   const interruptAdoption = () => {
     if (adoption === null) return;
+    // Adoption may already have restored remembered targets before user input arrives.
+    lastNavigation = serializeResumePointValue(captureResumePoint());
     generation += 1;
     adoption = null;
   };
@@ -147,6 +154,7 @@ export function watchResumePoint(): () => void {
     clearTimeout(timer);
     stopWorkspace();
     stopProject();
+    stopTargets();
     window.removeEventListener("pointerdown", interruptAdoption, true);
     window.removeEventListener("keydown", interruptAdoption, true);
     window.removeEventListener("pagehide", onPageHide);

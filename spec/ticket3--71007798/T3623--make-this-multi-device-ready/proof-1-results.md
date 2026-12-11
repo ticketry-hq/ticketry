@@ -101,6 +101,16 @@ Build the `board_sync_tracer` test with `cargo test --manifest-path studio/src-t
 
 On December 11, the protocol-14 tracer from `bb424041` passed `confirms_join_and_replicates_both_ways_over_t3_preview` against two checksum-verified standalone 0.1.15 servers. Both ran on disposable loopback ports. The installed transport rows above retain their own results.
 
+### Physical scratch recovery, December 11
+
+The two physical Macs ran stock 0.1.15 servers with independent scratch homes and reciprocal Full-access links. The accepted peer origins were numeric loopback forwards over the private link. Both directions passed a 30-second hold with three 64-byte echoes and listener-side verification against the receiving Mac's T3 Code. In both directions, a restricted source session still obtained an authenticated destination session. The destination session lacked `terminal:operate`, and Preview refused the upgrade.
+
+During an active MacBook-to-Mini hold, quitting the Mini's disposable T3 Code closed the stream with code 1006. The Mini's native Ticketry process continued serving its local Board for 81 seconds before the same T3 identity restarted. Each Mac edited a different ticket while disconnected. Both edits arrived on the other Mac after reconnect, the saved enrollment stayed in place, and the MacBook cleared the Mini's unreachable and Last known notices. These observations apply to the private scratch route. The earlier T3 Connect idle result remains the evidence for that service.
+
+On the private route, one quiet 180-second interval ended with a second verified 64-byte echo. A separate direct MacBook-to-Mini tunnel stayed open when the MacBook's scratch T3 Code quit. The tunnel continued exchanging verified 64-byte echoes and closed normally at the end of its 60-second hold. The MacBook's native Ticketry process retained the same Board profile. The source and destination quit cases therefore have separate observations.
+
+The Story accepts the installed Full-access baseline and these physical scratch cases for the supported path. The separate live probes against personal installed T3 Code or distinct T3 Connect accounts retain their recorded results and Not run rows.
+
 ### Remote chat sign-in
 
 An isolated run on pinned T3 Code 0.1.14 used `peerLinks.pairClient` and redeemed a native bearer with exactly `orchestration:read`, `orchestration:operate`, and `access:write`. The destination issued a one-time chat token. Its browser-session endpoint redeemed that token, and its session endpoint reported only the two orchestration scopes on the browser cookie. The result verifies the credential flow. The installed walkthrough below covers rendering, thread visibility, and typing.

@@ -6,6 +6,8 @@ pub enum LaunchAuthorityErrorCode {
     /// Launch policy refused this Work Item. The rejection code from the
     /// policy ledger is carried in the message.
     PolicyRejected,
+    /// The ticket's current state is closed.
+    TicketClosed,
     /// The submitted identities do not name resolvable launch material.
     Unresolvable,
     /// The module has no usable local folder to launch in.
@@ -58,6 +60,9 @@ impl From<ticketry_work_management::LaunchPolicyError> for LaunchAuthorityError 
         use ticketry_work_management::LaunchPolicyError as Policy;
         match error {
             Policy::Database(error) => Self::from(error),
+            rejected if rejected.code() == "ticket_closed" => {
+                Self::new(LaunchAuthorityErrorCode::TicketClosed, rejected.to_string())
+            }
             rejected => Self::new(
                 LaunchAuthorityErrorCode::PolicyRejected,
                 format!("{}: {rejected}", rejected.code()),

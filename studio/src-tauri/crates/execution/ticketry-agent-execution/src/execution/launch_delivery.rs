@@ -57,6 +57,7 @@ pub async fn execute(
             .start_for_launch(
                 decision,
                 paths.working_directory.ok_or("checkout_unavailable")?,
+                launch_attempt_id(decision),
             )
             .await?
         {

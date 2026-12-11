@@ -214,6 +214,21 @@ featureSuite("ticket-chat-runs", { isolation: "case" }, () => {
     await assertTaskLaunch(page, request, item.id);
   });
 
+  test("explains a closed ticket launch refusal without offering a host change or retry", { tag: "@case-ticket-chat-run-closed-refusal" }, async ({ page, request }) => {
+    await prepareLaunch(page, request, "closed ticket refusal");
+    const sent = await refuseOnce(page, "CreateTerminalSession", [launchRefused("ticket_closed")]);
+    await page.getByRole("button", { name: "Run item", exact: true }).click();
+
+    const alert = page.getByRole("alert").filter({ hasText: "This ticket is closed." });
+    await expect(alert).toContainText("Move it to an open state to start an agent.");
+    await expect(alert.getByRole("button", { name: "Retry" })).toHaveCount(0);
+    await expect(alert.getByRole("button", { name: "Run in terminal" })).toHaveCount(0);
+    await expect(page.getByRole("tablist", { name: "Workspace tabs" }).getByRole("tab", { name: /codex.*terminal/ })).toHaveCount(0);
+    await alert.getByRole("button", { name: "Dismiss" }).click();
+    await expect(alert).toHaveCount(0);
+    expect(sent).toHaveLength(1);
+  });
+
   test("keeps the Story in Ideas when Chat refuses Run now, and runs it on the terminal", { tag: "@case-ticket-chat-run-now-refusal" }, async ({ page, request }) => {
     const item = await prepareLaunch(page, request, "chat run now");
     const sent = await refuseOnce(page, "RunWorkTrackerWorkItemNow", [

@@ -6,6 +6,7 @@
 /** Codes worth a sentence. Anything else keeps its raw code. */
 const LAUNCH_FAILURE_REASONS: Record<string, string> = {
   no_profile_selected: "Select a Studio launch profile before trying again.",
+  ticket_closed: "This ticket is closed. Move it to an open state to start an agent.",
   // Terminal bytes come from the Rust tmux adapter over Tauri; browser-only
   // development has no channel to carry them.
   terminal_requires_desktop:

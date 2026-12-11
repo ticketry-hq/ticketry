@@ -13,6 +13,11 @@ import { useBoardMacs } from "./useBoardMacs";
 export interface BoardRunDestination {
   readonly macId: string;
   readonly name: string;
+  readonly identitySuffix?: string;
+}
+
+export function boardRunDestinationLabel({ name, identitySuffix }: BoardRunDestination): string {
+  return identitySuffix ? `${name} · ${identitySuffix}` : name;
 }
 
 /** One "Run on <Mac>" row: every other Board Mac, chosen only when eligible. */
@@ -34,8 +39,20 @@ export function otherBoardMacs(
   const macs = new Map<string, string>();
   for (const mac of roster) macs.set(mac.id, mac.name);
   for (const mac of linked) if (mac.boardMacId && !macs.has(mac.boardMacId)) macs.set(mac.boardMacId, mac.name);
-  return [...macs].flatMap(([macId, name]) =>
-    macId === state.localMacId || departed.has(macId) ? [] : [{ macId, name }]);
+  const active = [...macs].filter(([macId]) => macId !== state.localMacId && !departed.has(macId));
+  const idsByName = new Map<string, string[]>();
+  for (const [macId, name] of active) {
+    const ids = idsByName.get(name);
+    if (ids) ids.push(macId);
+    else idsByName.set(name, [macId]);
+  }
+  return active.map(([macId, name]) => {
+    const sameName = idsByName.get(name) ?? [];
+    if (sameName.length < 2) return { macId, name };
+    const suffix = macId.slice(-8);
+    const collision = sameName.some((id) => id !== macId && id.slice(-8) === suffix);
+    return { macId, name, identitySuffix: collision ? macId : suffix };
+  });
 }
 
 export function useBoardRunDestinations(moduleId: string | null): {
@@ -70,7 +87,7 @@ export function useBoardRunDestinations(moduleId: string | null): {
     return {
       ...mac,
       availability: boardRunAvailability({
-        name: mac.name,
+        name: boardRunDestinationLabel(mac),
         peer: state.peers[mac.macId],
         linkMissing: linked.find((link) => link.boardMacId === mac.macId)?.missing ?? [],
         boardLinkRunning: state.readiness.kind === "available",

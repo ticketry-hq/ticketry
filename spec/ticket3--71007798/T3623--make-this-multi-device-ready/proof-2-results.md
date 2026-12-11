@@ -2,7 +2,7 @@
 
 **Decision, 2026-12-10.** The person chose the linked fresh-chat fallback. Ticketry starts a new chat in the verified destination worktree, attaches its ticket tools before the first turn, and links to the readable original. The installed Ticketry walkthrough verified the fallback in both directions, including Move here after reconnection. See the [recorded walkthrough](two-mac-checklist.md#installed-walkthrough-2026-12-10).
 
-**Standalone T3 Code thread handoff on the installed pair: Not run.** Use the [two-Mac checklist](two-mac-checklist.md#proof-2--cdn-3692). Record app versions and dates, destination and source identities, and evidence from the two scratch cases here.
+**Acceptance decision, 2026-12-11.** The standalone T3 Code thread handoff against the person's installed pair is retired from CDN-3623. The checked 0.1.15 release established why Ticketry uses the linked fresh-chat fallback, and that product path has run on both Macs. The installed standalone experiment remains recorded as **Not run**. The procedure is retained as [optional research](two-mac-checklist.md#proof-2--cdn-3692).
 
 Local Git preflight passed with a synthetic one-file repository on 2026-12-10. The fixture at `/private/tmp/ticketry-proof-2.vmNgwC` uses a local bare origin. Both `proof-2-existing` worktrees were clean and at their upstream commit `318fabaac22ad63cba7ab65fbba3e7f694a43da9`, with zero commits ahead and an empty diff. The source `proof-2-new` worktree had the same clean baseline, and the destination had fetched the branch without checking it out. The fixture's seed bundle contains the three branch refs for setup. The T3 Code handoff bundle and installed move behavior still need a live observation.
 

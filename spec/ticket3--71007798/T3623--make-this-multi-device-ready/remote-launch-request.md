@@ -1,7 +1,8 @@
 # Destination launch requests
 
-A person chooses a Board Mac from the existing run device menu. The current
-Mac remains the default. The menu lists every other active Board Mac, so its
+A person chooses a Board Mac from the current-stage **Run item** menu
+(**Add chat** when that is the button label). The current Mac remains the
+default. The menu lists every other active Board Mac, so its
 caret is present whenever this Mac shares a Board with another Mac. An
 eligible peer is reachable, advertises launch consent, and has the ticket's
 Module folder; it can be chosen. Any other Mac is listed disabled with one
@@ -9,10 +10,18 @@ reason that names the fix and the Mac where it is made. The menu can become
 stale. The receiving Mac checks those facts it owns again before recording a
 request.
 
+Story 66 and H5 govern which Macs can be selected. An unavailable Mac stays
+visible with its reason and cannot be selected. The receiver applies H5 to
+starts, including stale requests. Run now performs the local Ideas-to-Implement
+conversion. Run subtree and Serial schedule a local execution campaign. Run
+item and Run now use the shared local [Module folder chooser](../../../studio/docs/design/required-module-folder-interaction.md)
+by button and shortcut when a Board repository is available.
+
 | State | Visible response | Next action |
 | --- | --- | --- |
 | Local device default | Existing Run item or Add chat | Press Run to start on this Mac |
 | Verified and eligible peer | Named Mac in the existing device menu | Choose it to start there |
+| Two active peers share a display name | Each row shows the name and last eight characters of its Board Mac ID, following the [chat-device chooser](../../../studio/src/features/agent-chat/server-mode/chatDevicePresentation.ts). Use full IDs for matching suffixes | Choose the row for the intended Mac |
 | Peer cannot take the run (see the per-Mac table) | “Run on <Mac>” listed disabled, with one reason line | Make the named fix on the named Mac, or choose another device |
 | Request pending | The main part reads “Starting on <Mac>…”, both parts are held and the menu closes; one request is in flight | Wait for the result |
 | Answer lost | The origin can retry the same request identity | A previously accepted request returns the same run |
@@ -156,30 +165,36 @@ reopened.
 | Microcopy | “Run on <Mac>” is a verb phrase. Each reason says what is wrong and names the fix and the Mac where it is made, reusing the Board sync footer and Settings wording. Pass. |
 | Accessibility | The caret opens with Alt+Down, Down or Up; arrows, Home, End, Enter, Space, Escape and Tab work across local, enabled and disabled rows; Enter or Space on a disabled row does nothing. Each row has an accessible name, and each disabled row an accessible description. Pass. |
 
+### Same-name Macs
+
+The original rows used a distinct Board Mac ID for dispatch but displayed
+the same name, making the choices indistinguishable by sight and by screen
+reader. The visible and accessible labels now share the same ID suffix.
+Unique names display on their own. Checking and unavailable rows retain their
+reason. Hover, focus and pressed feedback use the existing menu styles and
+stable Board Mac keys. The selected identity appears in pending, confirmation,
+refusal and Retry feedback. No other active Mac means the existing local-only
+control applies. Skeletons and motion are unnecessary because the named row
+can display its checking status immediately. Selection, cancellation and a
+disabled row's recovery still use the existing keyboard and pointer paths.
+
 Tests: `boardRunAvailability.test.ts` covers each reason and the roster
-source. `RunHostMenu.test.tsx` covers a disabled Board row: its separator,
+source, including duplicate-name suffix collisions. `RunHostMenu.test.tsx`
+covers a disabled Board row's separator,
 description, tone, keyboard reach and that it is never chosen.
 `RunSplitButton.test.tsx` covers the caret with only blocked Board Macs.
 `overhaulBoardRemoteLaunchAcceptance.test.tsx` covers keyboard choice,
 identity reuse across a lost answer and Retry, refusals naming the Mac, a
 Mac listed disabled for consent, folder or reachability, the folder read
 again when the menu opens, and the pending label. The browser case
-`@case-agent-launch-remote-mac` covers the disabled consent row and the
-unreachable row with the caret kept.
+`@case-agent-launch-remote-mac` covers same-name choices, the local default,
+disabled consent and unreachable rows, the exact request ID on retry and a
+refusal naming the selected Mac.
 
 ### Open for a person
 
-- This revision replaces the omission that spec.md story 66 and decision H5
-  (“the others leave it out of their launch menus”) and the Peer unavailable
-  and Peer opted out rows of remote-launch-consent-interaction.md describe.
-  Those lines need a person’s approval to be rewritten.
-- Run now, Run subtree and Serial runs still offer no Board Mac. Run now on a
-  Story in Ideas with no launch binding therefore has no remote path. Adding
-  it needs a remote Run now request (launchOnMac has no transition today).
 - Not built: a row that remembers the last refusal from a Mac until its
   status changes, and a timer that turns a long “Checking <Mac>…” into
   “Couldn’t check”.
-- Two Board Macs with the same name produce two identical menu items. The
-  roster allows it today.
 - The installed-pair checks in the two-Mac checklist (lost answer, consent
   turned off, lost folder or sign-in) still need the real Macs.

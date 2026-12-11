@@ -3,7 +3,7 @@ use super::{
     records,
     service::{lock, StagePipelineService},
 };
-use sea_orm::{ActiveModelTrait, ActiveValue::Set, ColumnTrait, EntityTrait, QueryFilter};
+use sea_orm::{ActiveModelTrait, ActiveValue::Set};
 use ticketry_entities::stage_pipeline_run as run;
 use ticketry_work_management::StagePipelineStepKind;
 
@@ -79,23 +79,5 @@ impl StagePipelineService {
         drop(_issue_guard);
         drop(_admission_guard);
         self.advance(&resumed.id).await
-    }
-
-    /// A new Run item supersedes a held pipeline while keeping its evidence and
-    /// worktree. A running pipeline still owns the stage and refuses replacement.
-    pub(crate) async fn held_for_restart(
-        &self,
-        task_id: &str,
-    ) -> Result<Option<run::Model>, String> {
-        let previous = run::Entity::find()
-            .filter(run::Column::IssueId.eq(task_id))
-            .filter(run::Column::Status.is_in(["running", "held"]))
-            .one(&self.database)
-            .await
-            .map_err(|e| e.to_string())?;
-        if previous.as_ref().is_some_and(|r| r.status != "held") {
-            return Err("pipeline_already_active".into());
-        }
-        Ok(previous)
     }
 }

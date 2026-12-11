@@ -131,6 +131,15 @@ async fn selects_live_task_runs_on_tickets_in_either_closed_group() {
         None,
     )
     .await;
+    run_with(
+        &db,
+        "task-shell",
+        DONE_TICKET,
+        "2026-12-10T08:00:00Z",
+        "shell",
+        None,
+    )
+    .await;
 
     assert_eq!(selected(&db).await, ["cancelled", "done"]);
 }

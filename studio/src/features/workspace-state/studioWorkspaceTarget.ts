@@ -11,6 +11,13 @@ const LEGACY_STUDIO_WORKSPACES_KEYS = [
 // One entry per work-item bucket ever opened would grow forever; keep the
 // most recently touched entries only.
 const MAX_WORKSPACE_ENTRIES = 100;
+const targetListeners = new Set<() => void>();
+
+/** Observe remembered tab choices after their durable identities have been written. */
+export function subscribeStudioWorkspaceTargets(listener: () => void): () => void {
+  targetListeners.add(listener);
+  return () => { targetListeners.delete(listener); };
+}
 
 export type StudioWorkspaceTarget =
   | { kind: "details" }
@@ -121,7 +128,10 @@ export function rememberStudioWorkspaceTarget(
         Object.fromEntries(entries.slice(-MAX_WORKSPACE_ENTRIES)),
       ),
     );
-  } catch {}
+  } catch {
+    return;
+  }
+  for (const listener of targetListeners) listener();
 }
 
 export function readStudioWorkspaceTargets(): Record<string, StudioWorkspaceTarget> {

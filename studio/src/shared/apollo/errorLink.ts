@@ -41,6 +41,7 @@ export type FoundationDomainErrorCode =
   | "automation_attempt_not_failed"
   | "automation_attempt_not_retryable"
   | "terminal_launch_invalid"
+  | "ticket_closed"
   | "module_folder_unusable"
   | "chat_folder_not_a_checkout"
   | "terminal_launch_conflict"
@@ -93,7 +94,7 @@ const knownDomainErrorCodes = new Set<FoundationDomainErrorCode>([
   "prompt_required_for_skills",
   "binding_not_configured", "agent_not_configured", "unattended_launch_unsupported",
   "automation_attempt_not_found", "automation_attempt_not_failed",
-  "automation_attempt_not_retryable", "terminal_launch_invalid", "module_folder_unusable",
+  "automation_attempt_not_retryable", "terminal_launch_invalid", "ticket_closed", "module_folder_unusable",
   "terminal_launch_conflict", "terminal_launch_busy", "terminal_runtime_unavailable",
   "terminal_runtime_identity_conflict", "terminal_runtime_exited", "terminal_cleanup_invalid",
   "terminal_session_not_found", "terminal_cleanup_conflict", "terminal_cleanup_busy",

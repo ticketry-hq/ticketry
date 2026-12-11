@@ -90,6 +90,7 @@ pub(super) fn authority_error(error: LaunchAuthorityError) -> TerminalLaunchErro
         LaunchAuthorityErrorCode::PolicyRejected | LaunchAuthorityErrorCode::Unresolvable => {
             TerminalLaunchErrorCode::InvalidRequest
         }
+        LaunchAuthorityErrorCode::TicketClosed => TerminalLaunchErrorCode::TicketClosed,
         LaunchAuthorityErrorCode::UnusableFolder => TerminalLaunchErrorCode::UnusableFolder,
         LaunchAuthorityErrorCode::ChatProviderUnsupported => {
             TerminalLaunchErrorCode::ChatProviderUnsupported
@@ -100,4 +101,21 @@ pub(super) fn authority_error(error: LaunchAuthorityError) -> TerminalLaunchErro
         LaunchAuthorityErrorCode::Storage => TerminalLaunchErrorCode::Storage,
     };
     TerminalLaunchError::new(code, error.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn closed_ticket_keeps_its_policy_code_and_message_at_terminal_launch() {
+        let message = "This ticket is closed. Move it to an open state to start an agent.";
+        let error = authority_error(LaunchAuthorityError::new(
+            LaunchAuthorityErrorCode::TicketClosed,
+            message,
+        ));
+
+        assert_eq!(error.code_str(), "ticket_closed");
+        assert_eq!(error.to_string(), message);
+    }
 }

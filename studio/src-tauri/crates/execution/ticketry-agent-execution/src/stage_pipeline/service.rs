@@ -10,7 +10,7 @@ use std::{
     collections::HashMap,
     sync::{Arc, LazyLock, Mutex},
 };
-use ticketry_entities::{stage_pipeline_run as run, worktree};
+use ticketry_entities::{launch_effect, stage_pipeline_run as run, worktree};
 use ticketry_terminal::{TerminalCleanupService, TerminalLaunchService};
 use ticketry_work_management::{
     LaunchPolicyDecision, StagePipelineDefinition, StagePipelineStepKind,
@@ -30,9 +30,9 @@ pub struct StagePipelineService {
 }
 
 #[derive(Clone, Copy, PartialEq)]
-enum PipelineStart {
-    Restart,
-    WorkflowLaunch,
+enum PipelineStart<'a> {
+    Direct,
+    PolicyLaunch { request_id: &'a str },
     Adopt,
 }
 
@@ -80,7 +80,7 @@ impl StagePipelineService {
             decision,
             checkout_path,
             existing_agent_run_id,
-            PipelineStart::Restart,
+            PipelineStart::Direct,
         )
         .await?
         .ok_or_else(|| "pipeline launch was not admitted".to_owned())
@@ -93,9 +93,15 @@ impl StagePipelineService {
         &self,
         decision: &LaunchPolicyDecision,
         checkout_path: String,
+        request_id: &str,
     ) -> Result<Option<run::Model>, String> {
-        self.create(decision, checkout_path, None, PipelineStart::WorkflowLaunch)
-            .await
+        self.create(
+            decision,
+            checkout_path,
+            None,
+            PipelineStart::PolicyLaunch { request_id },
+        )
+        .await
     }
 
     /// Campaign launch already delivered `first_prompt`; adopt that Agent step
@@ -121,7 +127,7 @@ impl StagePipelineService {
         decision: &LaunchPolicyDecision,
         checkout_path: String,
         agent_run_id: Option<String>,
-        start: PipelineStart,
+        start: PipelineStart<'_>,
     ) -> Result<Option<run::Model>, String> {
         if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
             return Err("edition_feature_unavailable".into());
@@ -135,29 +141,55 @@ impl StagePipelineService {
         {
             return Ok(Some(existing));
         }
+        let task_id = records::compact(&decision.task_id);
+        let person_request = match start {
+            PipelineStart::PolicyLaunch { request_id }
+                if decision.caller_scope.requester() == ticketry_runs::RunRequester::Person =>
+            {
+                Some(request_id)
+            }
+            _ => None,
+        };
+        let pipeline_owns_workflow = run::Entity::find()
+            .filter(run::Column::IssueId.eq(&task_id))
+            .filter(run::Column::Status.is_in(["running", "held"]))
+            .one(&self.database)
+            .await
+            .map_err(|e| e.to_string())?
+            .is_some();
+        if pipeline_owns_workflow {
+            return if person_request.is_some() {
+                Ok(None)
+            } else {
+                Err("pipeline_already_active".into())
+            };
+        }
+        if let Some(request_id) = person_request {
+            // A prepared independent launch keeps its original route even
+            // after the Workflow owner finishes.
+            if launch_effect::Entity::find()
+                .filter(launch_effect::Column::RequestId.eq(request_id))
+                .one(&self.database)
+                .await
+                .map_err(|e| e.to_string())?
+                .is_some()
+                || ticketry_runs::has_live_workflow_run(&self.database, &task_id)
+                    .await
+                    .map_err(|e| e.to_string())?
+                || ticketry_runs::remote_workflow_mac(&self.database, &task_id)
+                    .await
+                    .map_err(|e| e.to_string())?
+                    .is_some()
+            {
+                return Ok(None);
+            }
+        }
         let pipeline = decision.pipeline.as_ref().ok_or("launch has no pipeline")?;
         if pipeline.steps.is_empty() {
             return Err("pipeline has no steps".into());
         }
         if !std::path::Path::new(&checkout_path).is_dir() {
             return Err("checkout_unavailable".into());
-        }
-        let task_id = records::compact(&decision.task_id);
-        let person_start = decision.caller_scope.requester() == ticketry_runs::RunRequester::Person;
-        let allow_standalone = start == PipelineStart::WorkflowLaunch && person_start;
-        let held = match self.held_for_restart(&task_id).await {
-            Err(code) if allow_standalone && code == "pipeline_already_active" => return Ok(None),
-            result => result?,
-        };
-        if allow_standalone
-            && ticketry_runs::has_live_workflow_run(&self.database, &task_id)
-                .await
-                .map_err(|error| error.to_string())?
-        {
-            return Ok(None);
-        }
-        if held.is_some() && !person_start {
-            return Err("pipeline_already_active".into());
         }
         let owned = worktree::Entity::find()
             .filter(worktree::Column::TaskId.eq(&task_id))
@@ -169,13 +201,6 @@ impl StagePipelineService {
         if let Some(owned) = &owned {
             if owned.path != checkout_path {
                 return Err("pipeline checkout does not match owned run worktree".into());
-            }
-        }
-        if let Some(previous) = &held {
-            if previous.checkout_path != checkout_path
-                && !self.success_transition_pending(previous).await?
-            {
-                return Err("pipeline checkout does not match retained run worktree".into());
             }
         }
         let pending = run::ActiveModel {
@@ -196,16 +221,10 @@ impl StagePipelineService {
             created_at: Set(records::now()),
             updated_at: Set(records::now()),
         };
-        let row = if let Some(previous) = held {
-            let _admission_guard =
-                ticketry_work_management::lock_pipeline_work_item(&previous.issue_id).await;
-            super::resume_storage::replace(&self.database, previous, pending, None).await?
-        } else {
-            pending
-                .insert(&self.database)
-                .await
-                .map_err(|e| e.to_string())?
-        };
+        let row = pending
+            .insert(&self.database)
+            .await
+            .map_err(|e| e.to_string())?;
         if start == PipelineStart::Adopt && pipeline.steps[0].kind == StagePipelineStepKind::Agent {
             let mut first = records::pending(&row, &pipeline.steps[0].id, "agent", 1)
                 .insert(&self.database)

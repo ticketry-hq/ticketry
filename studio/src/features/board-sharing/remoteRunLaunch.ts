@@ -2,9 +2,10 @@ import { studioRuntime } from "../../runtime";
 import { compactWorktrackerId } from "../../shared/api/generatedWorktracker";
 import { createApolloStore } from "../../shared/apollo/localState";
 import { toast, useClientStore } from "../../state/clientStore";
+import { launchFailureMessage } from "../agents/terminal";
 import { isChatHostedRun, isLiveAgentRunState, readAgentStatusHolding, subscribeAgentStatusHolding } from "../agents/status";
 import { selectChatTab } from "../workspace-state/selectChatTab";
-import type { BoardRunDestination } from "./boardRunDestinations";
+import { boardRunDestinationLabel, type BoardRunDestination } from "./boardRunDestinations";
 import { localBoardMac } from "./boardSharingState";
 
 const OBSERVATION_WAIT_MS = 30_000;
@@ -33,6 +34,7 @@ function persistRequest(key: string, request: string, settled = false) {
 
 function refusal(mac: string, code: string): string | null {
   switch (code) {
+    case "ticket_closed": return launchFailureMessage(code);
     case "remote_launch_not_accepted": return `${mac} doesn’t accept launches from other machines.`;
     case "module_folder_unusable": return `Choose a Module folder on ${mac} before running there.`;
     case "provider_sign_in_unavailable": return `Sign in to the agent provider on ${mac} before running there.`;
@@ -104,7 +106,8 @@ export async function launchOnBoardMac(
     if (originMac) persistRequest(key, requestId, true);
     operations.setState(({ [key]: _settled, ...remaining }) => remaining, true);
   };
-  const uncertain = `Couldn’t confirm the launch on ${destination.name}.`;
+  const label = boardRunDestinationLabel(destination);
+  const uncertain = `Couldn’t confirm the launch on ${label}.`;
   let result;
   try {
     result = await runtime.launchOnMac({ issueId, boardMacId: destination.macId, requestId });
@@ -112,10 +115,11 @@ export async function launchOnBoardMac(
     return keep(uncertain);
   }
   if (result.kind === "refused") {
+    const macName = destination.identitySuffix ? label : result.macName;
     if (result.code === "terminal_launch_busy") {
-      return keep(`A launch is already starting on ${result.macName}.`, true);
+      return keep(`A launch is already starting on ${macName}.`, true);
     }
-    const message = refusal(result.macName, result.code);
+    const message = refusal(macName, result.code);
     if (!message) return keep(uncertain);
     // A subsequent failed dial cannot settle an earlier request that may
     // already have committed on the peer.
@@ -128,7 +132,7 @@ export async function launchOnBoardMac(
   }
   finish();
   toast.success(previous
-    ? `Launch confirmed on ${destination.name}.`
-    : `Agent run started on ${destination.name}.`);
+    ? `Launch confirmed on ${label}.`
+    : `Agent run started on ${label}.`);
   return result.host === "t3_thread" ? openObservedChat(issueId, destination.macId, result.runId) : null;
 }

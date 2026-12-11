@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { IconChevronDown } from "../../../shared/ui/icons";
 import { nameChatDevices, type ChatDeviceChoices } from "../../agent-chat/server-mode/useChatDeviceChoices";
-import type { BoardRunChoice, BoardRunDestination } from "../../board-sharing/boardRunDestinations";
+import { boardRunDestinationLabel, type BoardRunChoice, type BoardRunDestination } from "../../board-sharing/boardRunDestinations";
 import type { ChosenRunHost } from "../terminal";
 
 export const CHOOSE_WHERE_TO_RUN = "Choose where to run";
@@ -100,10 +100,10 @@ export function RunHostMenu({
   const locals = choices(defaultHost, chatNote, addingChat, chatDevices);
   const options = [
     ...(offerChat ? locals : locals.filter((option) => option.host === "terminal")),
-    ...boardDestinations.map(({ availability, macId, name }): MenuItem => ({
-      key: `board:${macId}`,
-      text: `Run on ${name}`,
-      destination: { macId, name },
+    ...boardDestinations.map(({ availability, ...destination }): MenuItem => ({
+      key: `board:${destination.macId}`,
+      text: `Run on ${boardRunDestinationLabel(destination)}`,
+      destination,
       unavailable: availability.kind === "blocked" ? availability.reason : null,
       waiting: availability.kind === "blocked" && availability.tone === "checking",
       isDefault: false,

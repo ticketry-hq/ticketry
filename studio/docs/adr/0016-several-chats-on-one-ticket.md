@@ -39,7 +39,8 @@ replacement. Recovery respects the settlement and never starts a launch
 whose replacement decision is still undelivered.
 
 Moving into a completed or cancelled state commits independently of host
-availability and ends every live task run. The ordinary host cleanup
+availability and ends every live task-scope run, including Workflow and Added
+runs. Task shells keep running. The ordinary host cleanup
 mechanisms finish the stops, including chat cleanup deferred until its host
 returns. End and `terminate_current_run` remain bound to one run.
 Starting new work on a ticket already in a closed state is refused with

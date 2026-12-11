@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BoardSharingStatus } from "../../runtime/boardSharing";
 import { boardRunAvailability, type BoardRunFacts } from "./boardRunAvailability";
-import { otherBoardMacs } from "./boardRunDestinations";
+import { boardRunDestinationLabel, otherBoardMacs } from "./boardRunDestinations";
 
 const ready: BoardRunFacts = {
   name: "Mac mini",
@@ -90,5 +90,23 @@ describe("Other Board Macs", () => {
   it("lists roster Macs while this Mac's T3 link readiness is unavailable", () => {
     expect(otherBoardMacs({ ...state, readiness: { kind: "unavailable" } }, [{ id: "mini", name: "Mac mini" }]))
       .toEqual([{ macId: "mini", name: "Mac mini" }]);
+  });
+
+  it("uses short identities for duplicate labels and full IDs if their suffixes match", () => {
+    const macs = otherBoardMacs({ ...state, readiness: { kind: "unavailable" } }, [
+      { id: "home", name: "Unique Mac" },
+      { id: "gone", name: "Unique Mac" },
+      { id: "unique", name: "Unique Mac" },
+      { id: "10000000-0000-0000-0000-000011111111", name: "Office Mac" },
+      { id: "20000000-0000-0000-0000-000022222222", name: "Office Mac" },
+      { id: "30000000-0000-0000-0000-000022222222", name: "Office Mac" },
+    ]);
+
+    expect(macs.map(boardRunDestinationLabel)).toEqual([
+      "Unique Mac",
+      "Office Mac · 11111111",
+      "Office Mac · 20000000-0000-0000-0000-000022222222",
+      "Office Mac · 30000000-0000-0000-0000-000022222222",
+    ]);
   });
 });

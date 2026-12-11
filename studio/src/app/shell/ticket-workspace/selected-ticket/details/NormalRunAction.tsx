@@ -1,4 +1,4 @@
-import { useBoardRunDestinations, type BoardRunDestination } from "../../../../../features/board-sharing/boardRunDestinations";
+import { boardRunDestinationLabel, useBoardRunDestinations, type BoardRunDestination } from "../../../../../features/board-sharing/boardRunDestinations";
 import { launchOnBoardMac } from "../../../../../features/board-sharing/remoteRunLaunch";
 import { useLaunchModuleFolder } from "../../../../../features/board-sharing/useLaunchModuleFolder";
 import { useHasLiveTaskChat } from "../../../../../features/agent-chat";
@@ -227,7 +227,7 @@ export function RunItemAction({
     if (inFlightRef.current) return;
     inFlightRef.current = true;
     setPending(true);
-    setPendingMac(destination.name);
+    setPendingMac(boardRunDestinationLabel(destination));
     runTabWatchRef.current?.cancel();
     try {
       const watch = await launchOnBoardMac(task.id, destination, (id) => void runOn(destination, id), retryId);

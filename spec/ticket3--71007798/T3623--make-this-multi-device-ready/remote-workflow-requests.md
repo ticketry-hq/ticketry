@@ -52,3 +52,15 @@ confirmed chat action can survive an independently refused state move, so the
 UI needs to show both outcomes. A completed handoff records the Automation
 Attempt as continued and makes its delivery ineligible for local retries.
 Existing closed-state owner cleanup stays available while another Mac is away.
+
+When a remote owner is unreachable or refuses a Core pipeline's final move,
+the pipeline holds with that Mac named and keeps its passed steps. An explicit
+Retry through `retry_stage_pipeline_step` retries the final move on the same
+pipeline run. The ordinary advance pass leaves a held pipeline alone. Retry
+reuses the pinned Workflow request under its existing guards. The Board
+command bounds writing the request to five seconds and waiting for the reply
+to 90 seconds after the write. A missing reply leaves the action unconfirmed.
+
+Core exposes this explicit pipeline retry through MCP. Studio shows the held
+reason in pipeline progress. The existing MCP action is the retry entry point
+for this story.

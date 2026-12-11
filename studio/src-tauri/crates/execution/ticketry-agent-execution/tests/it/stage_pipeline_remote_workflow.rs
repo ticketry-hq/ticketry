@@ -60,7 +60,7 @@ async fn success_reaches_remote_workflow_chat(action: BoardWorkflowAction) {
     );
     assert_eq!(state_of_task(&f).await, IMPLEMENT);
 
-    // With the shared sender the owning Mac is asked, then the move commits.
+    // A failed peer request holds the final move and preserves its identity.
     let requests = Arc::new(Mutex::new(Vec::<(String, BoardWorkflowRequest)>::new()));
     let seen = requests.clone();
     slot.install(move |mac, request| {
@@ -68,15 +68,34 @@ async fn success_reaches_remote_workflow_chat(action: BoardWorkflowAction) {
             BoardWorkflowAction::End => BoardWorkflowOutcome::Ended,
             BoardWorkflowAction::Continue => BoardWorkflowOutcome::Continued,
         };
-        seen.lock().unwrap().push((mac, request));
-        async move { Ok(outcome) }
+        let mut seen = seen.lock().unwrap();
+        let first = seen.is_empty();
+        seen.push((mac, request));
+        async move {
+            if first {
+                return Err(match action {
+                    BoardWorkflowAction::End => "workflow_peer_unavailable",
+                    BoardWorkflowAction::Continue => "workflow_peer_refused",
+                });
+            }
+            Ok(outcome)
+        }
     });
-    let recovered = production(&slot).retry(&id).await.unwrap();
+    let service = production(&slot);
+    let waiting = service.retry(&id).await.unwrap();
+    assert_eq!(waiting.status, "held");
+    assert!(waiting.held_reason.unwrap().contains("Travel Mac"));
+    assert_eq!(state_of_task(&f).await, IMPLEMENT);
+    assert_eq!(service.advance(&id).await.unwrap().status, "held");
+    assert_eq!(requests.lock().unwrap().len(), 1);
+
+    let recovered = service.retry(&id).await.unwrap();
     assert_eq!(recovered.id, id);
     assert_eq!(recovered.status, "succeeded", "{:?}", recovered.held_reason);
     assert_eq!(state_of_task(&f).await, REVIEW);
     let requests = requests.lock().unwrap();
-    assert_eq!(requests.len(), 1, "one request to the one owning Mac");
+    assert_eq!(requests.len(), 2, "one request per explicit attempt");
+    assert_eq!(requests[0], requests[1], "Retry replays the exact pinned request");
     let (mac, request) = &requests[0];
     assert_eq!(mac, OWNER_MAC);
     assert_eq!(request.run_id, WORKFLOW_RUN);

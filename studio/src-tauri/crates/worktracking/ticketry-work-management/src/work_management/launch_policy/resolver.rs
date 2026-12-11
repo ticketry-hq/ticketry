@@ -134,7 +134,7 @@ impl LaunchPolicyResolver {
         if crate::work_management::closed_state_groups::is_closed_state_group(&state.group) {
             return Err(rejected(
                 "ticket_closed",
-                "A closed ticket cannot start an agent.",
+                "This ticket is closed. Move it to an open state to start an agent.",
             ));
         }
         let binding = policy

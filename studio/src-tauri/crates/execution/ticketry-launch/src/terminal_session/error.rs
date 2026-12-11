@@ -5,6 +5,7 @@ use crate::run_host::RunHostError;
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TerminalLaunchErrorCode {
     InvalidRequest,
+    TicketClosed,
     UnusableFolder,
     Conflict,
     EffectBusy,
@@ -63,6 +64,7 @@ impl TerminalLaunchError {
     pub fn code_str(&self) -> &'static str {
         match self.code {
             TerminalLaunchErrorCode::InvalidRequest => "terminal_launch_invalid",
+            TerminalLaunchErrorCode::TicketClosed => "ticket_closed",
             TerminalLaunchErrorCode::UnusableFolder => "module_folder_unusable",
             TerminalLaunchErrorCode::Conflict => "terminal_launch_conflict",
             TerminalLaunchErrorCode::EffectBusy => "terminal_launch_busy",

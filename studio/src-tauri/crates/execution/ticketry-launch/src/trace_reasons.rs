@@ -25,6 +25,7 @@ pub fn planning_reason(code: LaunchPlanningErrorCode) -> &'static str {
 pub fn authority_reason(code: LaunchAuthorityErrorCode) -> &'static str {
     match code {
         LaunchAuthorityErrorCode::PolicyRejected => "policy_rejected",
+        LaunchAuthorityErrorCode::TicketClosed => "ticket_closed",
         LaunchAuthorityErrorCode::Unresolvable => "unresolvable_launch_material",
         LaunchAuthorityErrorCode::UnusableFolder => "unusable_module_folder",
         LaunchAuthorityErrorCode::ChatProviderUnsupported => "chat_provider_unsupported",
@@ -53,6 +54,7 @@ mod tests {
     fn authority_reasons_cover_every_authority_refusal() {
         for code in [
             LaunchAuthorityErrorCode::PolicyRejected,
+            LaunchAuthorityErrorCode::TicketClosed,
             LaunchAuthorityErrorCode::Unresolvable,
             LaunchAuthorityErrorCode::UnusableFolder,
             LaunchAuthorityErrorCode::ChatProviderUnsupported,

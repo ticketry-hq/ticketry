@@ -9,6 +9,7 @@ Editions: core
 
 - pipeline-merge-progress (core): Child Details shows the Merge phase, queue position and holder, failure output, and integrated range.
 - pipeline-merge-note (core): State launch configuration explains that parallel subtree runs append a read-only Merge step.
+- pipeline-held-run-item (core): A person's Run item adds a separate run beside a running or held pipeline and preserves its Workflow ownership.
 
 ## How to get to it
 
@@ -42,15 +43,23 @@ it preserves the original snapshot and passed Merge evidence without delivering
 another agent prompt or repeating Git integration. An unresolved synthesized
 success target can be repaired by configuring a pipeline success state or a
 unique agent-allowed outgoing edge. An already captured target remains pinned,
-and current workflow permissions still govern the move. A fresh Run item may
-supersede this completed hold in the shared checkout; a failed Merge still
-requires its retained checkout. Recovery also recognizes older success holds
+and current workflow permissions still govern the move. A person's Run item
+starts the stage pipeline when the ticket's workflow is free. While a pipeline
+is running or held, Run item starts an Added run in the ticket's resolved
+checkout. The pipeline retains its own snapshot, attempts and checkout
+record. An explicit Retry of a failed Merge still requires its retained
+checkout. Recovery also recognizes older success holds
 that pointed at a passed, integrated Merge attempt. A prior exhausted Merge
 Retry can leave earlier passed attempts on its cancelled predecessor; the
 completed cursor and matching terminal attempt still permit the final move
 without replaying those steps. The real-Git public-service regression
 `post_integration_success_retry` covers final Retry after cleanup and service
-recomposition, and fresh Run item admission in the shared checkout after cleanup.
+recomposition, and independent Run item delivery in the shared checkout after cleanup.
+
+Core exposes explicit Retry through the project-scoped MCP tool
+`retry_stage_pipeline_step`, which takes the pipeline run ID. Studio reads
+pipeline progress through generated queries. Its desktop and browser runtime
+contracts have no pipeline Retry action.
 
 When the success edge hands off to Review, delivery resolves the checkout again
 after integration. A live Implement session continues only when its recorded
@@ -119,8 +128,11 @@ This runtime regression does not establish native rendering or browser delivery.
 `ticketry-agent-execution/tests/it/post_integration_success_recovery.rs` exercises
 real workflow transitions and Git integration through the public pipeline and
 cleanup services. It covers success-edge repair after checkout removal and
-retention of completed evidence. `stage_pipeline_restart.rs` covers a fresh
-authored pipeline in the shared checkout after an integrated success hold.
+retention of completed evidence. `stage_pipeline_held_merge.rs` uses production
+Run item delivery with a disposable provider boundary and real Git worktree.
+It covers first Workflow kickoff, Added runs beside running and held ownership,
+and explicit Merge Retry. `stage_pipeline_restart.rs` verifies direct pipeline
+creation preserves a completed hold and its integration evidence.
 Run `RUST_MIN_STACK=16777216 CARGO_INCREMENTAL=0 cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-agent-execution --features ticketry-edition/edition-core --test it`.
 These runtime cases do not establish native provider execution.
 
@@ -159,6 +171,11 @@ controlled generated pipeline reads and SSE status frames, then checks the
 integrated range after reload. It verifies rendering and status convergence;
 it does not launch a real Git Merge.
 
+`@case-pipeline-held-run-item` calls the browser development adapter's Run item
+route against an authored binding and a disposable terminal provider. It checks
+that a second start after a refused final move creates a separate run and keeps
+the same held pipeline row.
+
 The core `@case-run-worktree-details-switcher` in [Worktrees and changes](worktrees-and-changes.md) completes real agent and Merge steps through a disposable provider’s authenticated MCP bridge and checks the already-open checkout switcher updates to **Integrated · cleanup pending** while a live provider retains the checkout. Its public status and list reads verify the retained lifecycle state.
 
 The desktop subtree harness adds core `parallel` and
@@ -180,6 +197,7 @@ Suite: studio/e2e/features/stage-pipelines.spec.ts
 | --- | --- | --- | --- | --- | --- | --- |
 | pipeline-merge-progress | @case-pipeline-merge-progress | n/a: read-only pipeline progress | @case-pipeline-merge-progress | n/a: no row exists without a Merge attempt | @case-pipeline-merge-progress | @case-pipeline-merge-progress |
 | pipeline-merge-note | @case-pipeline-merge-note | @case-pipeline-merge-note | n/a: static read-only note | n/a: note requires workflow membership | @case-pipeline-merge-note | @case-pipeline-merge-note |
+| pipeline-held-run-item | @case-pipeline-held-run-item | n/a: Run item has no confirmation step | @case-pipeline-held-run-item | @case-pipeline-held-run-item | @case-pipeline-held-run-item | @case-pipeline-held-run-item |
 
 ## Relevant code
 

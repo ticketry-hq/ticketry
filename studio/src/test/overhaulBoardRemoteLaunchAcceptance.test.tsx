@@ -253,19 +253,28 @@ it("reads the Module folders again when the menu opens, so a folder chosen later
   expect(screen.getByRole("menuitem", { name: "Run in terminal (default)" })).toHaveFocus();
 });
 
-it("names the chosen Mac while its Run on request is pending", async () => {
+it("[overhaul-972] keeps same-name Macs distinct through selection, pending and confirmation", async () => {
+  const firstMac = "10000000-0000-0000-0000-000011111111";
+  const secondMac = "20000000-0000-0000-0000-000022222222";
   let answer: (value: LaunchOnBoardMacAnswer) => void = () => {};
+  const launchOnMac = vi.fn(() => new Promise<LaunchOnBoardMacAnswer>((resolve) => { answer = resolve; }));
   const runtime: BoardSharingRuntime = {
     subscribe(listener) {
       listener({
         enabled: true,
         localMacId: "home",
-        readiness: { kind: "available", macs: [{ linkId: "office-link", boardMacId: "office", name: "Office Mac", missing: [], board: "reachable" }] },
-        peers: { office: { kind: "in-step", acceptsRemoteLaunches: true } },
+        readiness: { kind: "available", macs: [
+          { linkId: "first-link", boardMacId: firstMac, name: "Office Mac", missing: [], board: "reachable" },
+          { linkId: "second-link", boardMacId: secondMac, name: "Office Mac", missing: [], board: "reachable" },
+        ] },
+        peers: {
+          [firstMac]: { kind: "in-step", acceptsRemoteLaunches: true },
+          [secondMac]: { kind: "in-step", acceptsRemoteLaunches: true },
+        },
       });
       return () => {};
     },
-    launchOnMac: vi.fn(() => new Promise<LaunchOnBoardMacAnswer>((resolve) => { answer = resolve; })),
+    launchOnMac,
     activate: async () => {},
     previewJoin: async () => ({ people: [] }),
     join: async () => ({ backupPath: "unused" }),
@@ -286,7 +295,9 @@ it("names the chosen Mac while its Run on request is pending", async () => {
       if (documentOperationName(document) === "LoadBoardModuleRepositories") {
         return { boardModuleFolderPresence: {
           __typename: "BoardModuleFolderPresenceConnection",
-          nodes: [{ __typename: "BoardModuleFolderPresence", boardMacId: "office", repositoryAddress: null }],
+          nodes: [firstMac, secondMac].map((boardMacId) => ({
+            __typename: "BoardModuleFolderPresence", boardMacId, repositoryAddress: null,
+          })),
         } } as never;
       }
       return http.executeGraphQl(document, variables);
@@ -294,14 +305,22 @@ it("names the chosen Mac while its Run on request is pending", async () => {
   });
   const caret = await screen.findByRole("button", { name: "Choose where to run" });
   fireEvent.keyDown(caret, { key: "ArrowDown" });
-  fireEvent.click(await screen.findByRole("menuitem", { name: "Run on Office Mac" }));
-  const main = await screen.findByRole("button", { name: "Starting on Office Mac…" });
+  await waitFor(() => expect(screen.getByRole("menuitem", { name: "Run on Office Mac · 11111111" }))
+    .not.toHaveAttribute("aria-disabled"));
+  const second = screen.getByRole("menuitem", { name: "Run on Office Mac · 22222222" });
+  expect(second).not.toHaveAttribute("aria-disabled");
+  fireEvent.keyDown(screen.getByRole("menu"), { key: "End" });
+  expect(second).toHaveFocus();
+  fireEvent.keyDown(second, { key: "Enter" });
+  expect(launchOnMac).toHaveBeenCalledOnce();
+  expect(launchOnMac).toHaveBeenCalledWith(expect.objectContaining({ boardMacId: secondMac }));
+  const main = await screen.findByRole("button", { name: "Starting on Office Mac · 22222222…" });
   expect(main).toHaveAttribute("aria-busy", "true");
   expect(caret).toHaveAttribute("aria-disabled", "true");
   expect(caret).toHaveFocus();
   await act(async () => answer({ kind: "launched", runId: "pending-run", host: "terminal" }));
   expect(await screen.findByRole("button", { name: "Run item" })).toHaveAttribute("aria-busy", "false");
-  expect(useClientStore.getState().toasts.at(-1)?.message).toBe("Agent run started on Office Mac.");
+  expect(useClientStore.getState().toasts.at(-1)?.message).toBe("Agent run started on Office Mac · 22222222.");
 });
 
 it("lists a roster Mac with this Mac's reason while its own Board link is not running", async () => {

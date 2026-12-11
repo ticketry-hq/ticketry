@@ -187,6 +187,8 @@ featureSuite("ticket-workspace-tabs", () => {
     let revision = 1;
     let reads = 0;
     let localTicket: string | undefined;
+    let releaseActivationRead!: () => void;
+    const heldActivationRead = new Promise<void>((resolve) => { releaseActivationRead = resolve; });
     await page.route("**/graphql", async (route) => {
       const body = route.request().postDataJSON();
       if (body?.operationName === "UpdateResumePoint") {
@@ -200,6 +202,7 @@ featureSuite("ticket-workspace-tabs", () => {
       }
       if (body?.operationName !== "LoadResumePoint") { await route.continue(); return; }
       reads += 1;
+      if (revision === 2) await heldActivationRead;
       await route.fulfill({ json: { data: { resume_point_setting: {
         __typename: "KeybindingSetting", scope: "person:browser", key: "resume_point",
         updated_at: `2026-12-10T12:00:0${revision}Z`,
@@ -226,10 +229,18 @@ featureSuite("ticket-workspace-tabs", () => {
     await expect(design).toHaveAttribute("aria-selected", "true");
     expect(reads).toBe(readsBeforeBackground);
 
-    await page.evaluate(() => {
-      window.dispatchEvent(new Event("ticketry-resume-test-foreground"));
-      window.dispatchEvent(new Event("focus"));
-    });
+    const activationRead = page.waitForRequest((request) => request.url().endsWith("/graphql") &&
+      request.postDataJSON()?.operationName === "LoadResumePoint");
+    try {
+      await page.evaluate(() => {
+        window.dispatchEvent(new Event("ticketry-resume-test-foreground"));
+        window.dispatchEvent(new Event("focus"));
+      });
+      await activationRead;
+      await design.click();
+    } finally {
+      releaseActivationRead();
+    }
     await expect(issueName).toContainText(isolationWorkItem.name);
     await page.getByRole("treeitem", { name: new RegExp(workItem.name) }).click();
     await expect.poll(() => localTicket).toBe(workItem.id);

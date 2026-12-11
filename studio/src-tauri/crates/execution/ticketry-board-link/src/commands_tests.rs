@@ -110,6 +110,36 @@ async fn a_sync_proof_cannot_authenticate_a_command_connection() {
     assert!(matches!(accepted, Err(error) if error.kind() == ErrorKind::PermissionDenied));
 }
 
+#[tokio::test(start_paused = true)]
+async fn a_peer_that_accepts_a_command_but_never_replies_times_out() {
+    let directory = tempfile::tempdir().unwrap();
+    let dialer = pairs(directory.path());
+    let (outbound, inbound) = duplex(64);
+    let (outbound, inbound) = futures_util::future::join(
+        dialer.admit_dialer_for(outbound, "dialer-t3", PairOperation::Commands),
+        accept(inbound, directory.path()),
+    )
+    .await;
+    let outgoing = BoardCommandConnection(outbound.unwrap());
+    let AcceptedBoardLink::Commands(incoming) = inbound.unwrap() else {
+        panic!("expected admitted command connection");
+    };
+    let (_, mut stream) = incoming.0.into_parts();
+    let message = Request { work_item_id: "work-item".into() };
+    let started = tokio::time::Instant::now();
+    let (reply, received) = futures_util::future::join(
+        outgoing.request::<_, Outcome>(&message),
+        read_frame::<Request>(&mut stream, REQUEST),
+    )
+    .await;
+    assert_eq!(received.unwrap(), message);
+    assert_eq!(reply.unwrap_err().kind(), ErrorKind::TimedOut);
+    assert!(
+        (RESPONSE_TIMEOUT..=RESPONSE_TIMEOUT + Duration::from_millis(1))
+            .contains(&started.elapsed())
+    );
+}
+
 #[tokio::test]
 async fn frames_refuse_invalid_envelopes_before_decoding_a_request() {
     for header in [

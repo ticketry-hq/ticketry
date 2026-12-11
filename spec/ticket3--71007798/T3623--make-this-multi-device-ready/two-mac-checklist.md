@@ -100,6 +100,8 @@ Use two disposable Ticketry boards and the qualifying My T3 Code links from Proo
 
 ## Proof 2 · CDN-3692
 
+The procedure below is retained for optional T3 Code research. For this Story, the [Proof 2 decision](proof-2-results.md) selects the linked fresh-chat fallback and the Ticketry Move cases cover that path.
+
 Use the installed T3 Code apps and an existing link between the two Macs. Record both app versions and the link's access level. Use disposable threads and a private scratch repository.
 
 1. Put a small repository on a private remote accessible to both Macs. Push a disposable branch and fetch that exact branch on both. Set up T3 Code projects on both Macs for this repo. In a worktree on the source, open a fresh T3 Code conversation and add a unique harmless marker. Record the source conversation and the branch, HEAD and clean status. Before the first move, create the worktree for that same branch and HEAD on the destination.
@@ -344,3 +346,37 @@ physical pair.
 The Mini then submitted one message from that exact MacBook-owned chat tab. The
 same tab displayed the message and its `CDN3623-REMOTE-TYPE` reply. The MacBook
 thread independently recorded the matching completed turn at 13:47:30 UTC.
+
+## Physical recovery with disposable profiles, December 11
+
+Both Macs ran the native Pocock development build from `8c18832f`, with stock scratch T3 Code 0.1.15, the same previously enrolled Board, and a synthetic provider. The native MacBook binary was rebuilt from that exact clean source before recovery. The Mini reused its verified native binary.
+
+| Case | Observed result |
+| --- | --- |
+| Restart and catch up | Both apps restored the existing Board. The Mini's T3 Code was stopped for 81 seconds while Ticketry stayed running. Each Mac edited a different existing ticket. Both edits arrived after the same T3 identity returned. The MacBook's footer and run badge showed the Mini unreachable and Last known during the outage, then cleared. |
+| Close with the chat owner away | While the Mini's T3 Code was stopped again, the MacBook moved the disposable Story to Cancelled. The Mini applied the move on reconnect and ended the exact existing local chat. The deterministic replay tests cover close followed by reopen and reclassification before the owner catches up. |
+| Remote launch with no receiving window | The Mini used Run item to start one Added chat on the hidden MacBook. The incumbent Workflow chat stayed live. The Mini showed both exact tabs and the initiating Person. The MacBook's process and empty window inventory matched before and after the launch. |
+| Consent change | The Mini turned launch consent off in native Settings. The reachable MacBook read the change in 3.99 seconds and disabled the Mini in Run item. The Mini received no launch. The previous consent value was restored after the check. The native command tests inject a stale request after withdrawal and verify the named refusal. |
+| Clone and continue a launch | The MacBook published a separate Module and its private Git origin. The Mini chose Run in chat for its new ticket, cloned into an empty local folder, and approved trust for that synthetic checkout. The original action continued once, producing one Workflow run and one completed synthetic turn. Its working directory matched the new Module clone at the exact published Git tip. Both existing Smoke Module links stayed in place. |
+| Quit while hidden | After the source T3 restart, the Mini read the MacBook as reachable and in step. The MacBook hid its window and quit at 17:26:50 UTC. Its Board listener and database owner exited while its T3 Code stayed up. At 17:26:54 UTC the Mini showed the named MacBook unreachable notice. |
+
+## Core pipeline and run acceptance for CDN-3703 and CDN-3699
+
+The Core browser case `pipeline-held-run-item` covers the independent
+start. Core runtime tests cover the held pipeline, task-shell preservation,
+remote replacement and handoff, and explicit retry on the original pipeline
+run. The two-Mac recovery above covers an actual disconnected owner's close
+and an Added launch alongside a live Workflow chat. The following installed
+variants remain available for a later walkthrough.
+
+- While a Core pipeline is held between steps, start an independent agent on the
+  ticket and confirm that it is Added and the same pipeline owns future Workflow
+  work.
+- Close a ticket with Workflow and Added runs and an open task shell. Confirm
+  each Mac ends its task runs, including on catch-up, and the shell stays live.
+  Attempt a new agent start and check that its refusal explains how to reopen.
+- In Core, exercise the pipeline's final state move with a remote Workflow chat
+  on both a replacement and a handoff edge. Cut the owning Mac's link and
+  confirm the final move stays held and names the Mac. After restoring the
+  link, explicitly retry the held pipeline and confirm one exact End or handoff
+  and a successful move without replaying the passed steps.

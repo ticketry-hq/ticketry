@@ -160,6 +160,13 @@ async fn launch_default_coding_agent(
                     field: None,
                 })?
         }
+        Err(error) if error.code() == "ticket_closed" => {
+            return Ok(json!({
+                "target_id": task.id,
+                "error": error.code(),
+                "detail": error.to_string(),
+            }));
+        }
         Err(error) => {
             return Ok(json!({
                 "target_id": task.id,

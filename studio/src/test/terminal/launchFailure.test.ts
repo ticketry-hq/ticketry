@@ -104,6 +104,18 @@ describe("launchFailureMessage", () => {
     expect(launchFailureMessage(refused)).toBe("forced launch recovery failure");
   });
 
+  it("preserves the closed-ticket refusal through the GraphQL mutation adapter", () => {
+    expect.assertions(2);
+    const code = foundationDomainErrorCode("ticket_closed");
+    expect(code).toBe("ticket_closed");
+    try {
+      graphQlMutationError(new FoundationGraphQlError(code, "Closed"));
+    } catch (error) {
+      expect(launchFailureMessage(error))
+        .toBe("This ticket is closed. Move it to an open state to start an agent.");
+    }
+  });
+
   it("reads a host's start failure in words that name neither host (S6 review #7)", () => {
     const reason = launchFailureMessage("terminal_runtime_start_failed");
     expect(reason).not.toContain("terminal_runtime_start_failed");

@@ -40,7 +40,10 @@ pub(super) async fn start(
             &permit.scope.requester_person_id,
         )
         .await
-        .map_err(|_| unavailable)?;
+        .map_err(|error| match error.code() {
+            "ticket_closed" => error.to_string(),
+            _ => unavailable.to_owned(),
+        })?;
     if decision.profile.is_some()
         || !links(runtime.host)
             .provider_signed_in(&decision.provider)

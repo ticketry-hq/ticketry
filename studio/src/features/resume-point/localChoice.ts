@@ -24,10 +24,10 @@ interface LocalChoice {
 }
 
 export function receipt(row: StoredResumePointRow): string {
-  return JSON.stringify([row.scope, row.updated_at, canonical(row.value)]);
+  return JSON.stringify([row.scope, row.updated_at, serializeResumePointValue(row.value)]);
 }
 
-function canonical(value: unknown): string {
+export function serializeResumePointValue(value: unknown): string {
   return JSON.stringify(value, (_key, item: unknown) => item && typeof item === "object" && !Array.isArray(item)
     ? Object.fromEntries(Object.entries(item as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
     : item);
@@ -35,7 +35,7 @@ function canonical(value: unknown): string {
 
 /** Small stable digest so the record stays tiny however large a point is. */
 function digest(value: unknown): string {
-  const text = canonical(value);
+  const text = serializeResumePointValue(value);
   let h1 = 0xdeadbeef;
   let h2 = 0x41c6ce57;
   for (let index = 0; index < text.length; index += 1) {

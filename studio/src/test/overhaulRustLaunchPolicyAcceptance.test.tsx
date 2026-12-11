@@ -206,6 +206,23 @@ describe("Rust launch-policy acceptance", () => {
       .not.toBe("terminal");
   });
 
+  it("[overhaul-996] explains why a closed ticket cannot start an agent", async () => {
+    tauri.invoke.mockRejectedValueOnce("ticket_closed");
+    render(<RunItemAction task={task()} moduleId="module-1" />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Run item" }));
+
+    await waitFor(() => {
+      expect(useClientStore.getState().toasts.at(-1)).toMatchObject({
+        kind: "error",
+        message: "Agent run could not be started: This ticket is closed. Move it to an open state to start an agent.",
+      });
+    });
+    expect(useClientStore.getState().toasts.at(-1)?.actions ?? []).toEqual([]);
+    expect(tauri.invoke).toHaveBeenCalledTimes(1);
+    expect(useTerminalStore.getState().sessions).toEqual({});
+  });
+
   it("launches a browser run over the GraphQL terminal seam without overriding launch authority", async () => {
     tauri.desktopRuntime = false;
     let createVariables: Record<string, unknown> | null = null;

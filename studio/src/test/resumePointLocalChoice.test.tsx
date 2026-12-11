@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { seedModuleLinks } from "../features/module-links";
 import { loadProjects, useStudioStore } from "../features/projects";
 import { readAndAdoptResumePoint, watchResumePoint } from "../features/resume-point/controller";
+import { readLocalChoice } from "../features/resume-point/localChoice";
 import {
   readStudioWorkspaceTarget, rememberStudioWorkspaceTarget,
 } from "../features/workspace-state/studioWorkspaceTarget";
@@ -94,6 +95,36 @@ function chooseTab(target: typeof DESIGN | typeof NOTES) {
     rememberStudioWorkspaceTarget(IDS[0], target);
   });
 }
+
+it("leaves the pending choice and its save deadline alone when the Resume point stays the same", async () => {
+  const details = { kind: "details" } as const;
+  const withSecondTab = (tab: unknown) => ({
+    ...point(IDS[0], tab),
+    activeTabByTicket: { [IDS[0]]: tab, [IDS[1]]: details },
+  });
+  stored = { ...stored, value: withSecondTab(details) };
+  const stop = await startSession();
+  vi.useFakeTimers();
+  try {
+    const before = updates.length;
+    chooseTab(DESIGN);
+    const choice = readLocalChoice();
+    expect(choice).not.toBeNull();
+    await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+    await act(async () => {
+      useClientStore.getState().invalidateWorkspaceIntent(IDS[0]);
+      // Touching the same tab changes storage recency, leaving the map's values equal.
+      rememberStudioWorkspaceTarget(IDS[1], details);
+    });
+    expect(readLocalChoice()).toEqual(choice);
+    await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+    expect(updates.slice(before)).toEqual([withSecondTab(DESIGN)]);
+    expect(readLocalChoice()).toBeNull();
+  } finally {
+    stop();
+    vi.useRealTimers();
+  }
+});
 
 /** The page goes away before its debounced save runs; memory starts empty. */
 async function reloadAndStart() {
@@ -189,6 +220,14 @@ it("does not write an unsaved choice when the stored point cannot be read", asyn
   const next = watchResumePoint();
   try {
     await settle(400);
+    expect(updates.length).toBe(before);
+    const pending = readLocalChoice();
+    expect(pending).not.toBeNull();
+    await act(async () => {
+      useClientStore.getState().invalidateWorkspaceIntent(IDS[0]);
+    });
+    expect(readLocalChoice()).toEqual(pending);
+    await settle(300);
     expect(updates.length).toBe(before);
     failLoads = false;
     // Once the point can be read, another Mac's later write is adopted.

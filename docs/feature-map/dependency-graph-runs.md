@@ -180,8 +180,8 @@ sweep requeues it once the base is clean. Startup probes durable integration:
 applied effects finish as `integrated` once; unapplied effects return to
 `waiting_for_turn` at their original queue position without consuming budget.
 Retrying a held Merge pipeline retains the run worktree and gives it a fresh
-budget. Run item on a held child supersedes the held pipeline in that same
-checkout and appends Merge again.
+budget. Run item on a held child starts an Added run in that worktree while the
+pipeline keeps its hold and Merge evidence. See [Stage pipelines](stage-pipelines.md).
 
 A child paused on a dirty base retains its original FIFO request order in the
 Merge queue. `studio/src/test/overhaulModuleMergeQueueAcceptance.test.tsx`

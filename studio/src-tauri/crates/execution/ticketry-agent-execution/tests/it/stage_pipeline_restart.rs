@@ -1,4 +1,4 @@
-//! Fresh Run item admission after successful integration retains prior evidence.
+//! Direct pipeline creation cannot supersede a completed pipeline's final-move hold.
 use super::stage_pipeline_fixture::{git, Agent, Fixture};
 use async_trait::async_trait;
 use std::sync::Arc;
@@ -24,17 +24,17 @@ impl StagePipelineAgent for RefusedSuccess {
 }
 
 #[tokio::test]
-async fn run_item_restarts_success_hold_in_shared_checkout_with_integrated_evidence_retained() {
+async fn direct_start_preserves_success_hold_and_integrated_evidence() {
     // Stage pipelines are a core-edition capability.
     if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
         return;
     }
     for cleanup in [false, true] {
-        restart_in_shared_checkout(cleanup).await;
+        preserve_hold_in_shared_checkout(cleanup).await;
     }
 }
 
-async fn restart_in_shared_checkout(cleanup: bool) {
+async fn preserve_hold_in_shared_checkout(cleanup: bool) {
     let f = Fixture::new().await;
     let child = f.child("restartsuccess", "module").await;
     let boundary = Arc::new(RefusedSuccess::default());
@@ -95,33 +95,21 @@ async fn restart_in_shared_checkout(cleanup: bool) {
     let mut decision = f.decision("restartsuccess", "module");
     decision.decision_id = "fresh-authored-pipeline".into();
     decision.pipeline.as_mut().unwrap().steps.truncate(1);
-    let restarted = service
+    let refused = service
         .start(&decision, f.repo.to_str().unwrap().into(), None)
         .await
-        .unwrap();
-    assert_eq!(restarted.checkout_path, f.repo.to_str().unwrap());
-    assert_eq!(restarted.worktree_id, None);
-    assert_eq!(restarted.current_step_index, 0);
-    let evidence = service.get(&initial.id).await.unwrap();
-    assert_eq!(evidence.status, "cancelled");
-    assert_eq!(evidence.pipeline_snapshot, initial.pipeline_snapshot);
-    assert_eq!(evidence.checkout_path, initial.checkout_path);
-    let after = attempts(&f).await;
+        .unwrap_err();
+    assert_eq!(refused, "pipeline_already_active");
+    assert_eq!(service.get(&initial.id).await.unwrap(), held);
+    assert_eq!(attempts(&f).await, before);
     let before = before.as_array().unwrap();
-    let after = after.as_array().unwrap();
-    for row in before {
-        assert!(
-            after.contains(row),
-            "restart must preserve every completed attempt: {row}"
-        );
-    }
     assert!(before
         .iter()
         .any(|row| row["mergePhase"] == "integrated" && row["status"] == "passed"));
     assert_eq!(
         boundary.0.deliveries.lock().unwrap().len(),
-        3,
-        "fresh Run item delivers only its authored Agent step"
+        2,
+        "the existing pipeline delivered only its Agent and Merge steps"
     );
 }
 

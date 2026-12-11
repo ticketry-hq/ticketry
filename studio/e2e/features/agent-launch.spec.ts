@@ -1,4 +1,4 @@
-import { emitBoardPeerStatus, mockBoardSharing } from "../board-sharing-support";
+import { emitBoardSharingState, mockBoardSharing } from "../board-sharing-support";
 import type { LaunchOnBoardMacRequest } from "../../src/runtime/boardSharing";
 import { mockBoardFolderRuntime, sourceMacName, sourceRepository } from "../board-folder-support";
 import { readFile, writeFile, realpath } from "node:fs/promises";
@@ -27,17 +27,19 @@ featureSuite("agent-launch", { isolation: "case" }, () => {
     await writeFile(join(process.env.TICKETRY_E2E_PROVIDER_DIR!, "agent-control.json"), JSON.stringify({ mode: "success" }));
   });
   test.afterAll(async () => { await cleanupWorkItemsFixture(); });
-  test("names a reachable Mac that accepts this remote launch and why another can't", { tag: "@case-agent-launch-remote-mac" }, async ({ page, request }) => {
+  test("distinguishes same-name Macs and names why a remote launch is unavailable", { tag: "@case-agent-launch-remote-mac" }, async ({ page, request }) => {
+    const officeId = "10000000-0000-0000-0000-000011111111";
+    const travelId = "20000000-0000-0000-0000-000022222222";
     const requests: LaunchOnBoardMacRequest[] = [];
     await mockBoardSharing(page, {
       enabled: true, localMacId: "home",
       readiness: { kind: "available", macs: [
-        { linkId: "office-link", boardMacId: "office", name: "Office Mac", missing: [], board: "reachable" },
-        { linkId: "travel-link", boardMacId: "travel", name: "Travel Mac", missing: [], board: "reachable" },
+        { linkId: "travel-link", boardMacId: travelId, name: "Office Mac", missing: [], board: "reachable" },
+        { linkId: "office-link", boardMacId: officeId, name: "Office Mac", missing: [], board: "reachable" },
       ] },
       peers: {
-        office: { kind: "in-step", acceptsRemoteLaunches: true },
-        travel: { kind: "in-step", acceptsRemoteLaunches: false },
+        [officeId]: { kind: "in-step", acceptsRemoteLaunches: true },
+        [travelId]: { kind: "in-step", acceptsRemoteLaunches: false },
       },
     }, (input) => {
       requests.push(input);
@@ -50,8 +52,8 @@ featureSuite("agent-launch", { isolation: "case" }, () => {
         return route.fulfill({ json: { data: { boardMacs: {
           __typename: "BoardMacsConnection",
           nodes: [
-            { __typename: "BoardMacs", id: "office", name: "Office Mac", person: null },
-            { __typename: "BoardMacs", id: "travel", name: "Travel Mac", person: null },
+            { __typename: "BoardMacs", id: travelId, name: "Office Mac", person: null },
+            { __typename: "BoardMacs", id: officeId, name: "Office Mac", person: null },
           ],
         } } } });
       }
@@ -59,39 +61,44 @@ featureSuite("agent-launch", { isolation: "case" }, () => {
       return route.fulfill({ json: { data: { boardModuleFolderPresence: {
         __typename: "BoardModuleFolderPresenceConnection",
         nodes: [
-          { __typename: "BoardModuleFolderPresence", boardMacId: "office", repositoryAddress: null },
-          { __typename: "BoardModuleFolderPresence", boardMacId: "travel", repositoryAddress: null },
+          { __typename: "BoardModuleFolderPresence", boardMacId: officeId, repositoryAddress: null },
+          { __typename: "BoardModuleFolderPresence", boardMacId: travelId, repositoryAddress: null },
         ],
       } } } });
     });
 
     const item = await prepareLaunch(page, request, "remote Mac launch");
     const caret = page.getByRole("button", { name: "Choose where to run" });
+    await expect(caret).toHaveCount(1);
     await caret.press("ArrowDown");
+    await expect(page.getByRole("menu", { name: "Run item: where to run" })).toBeVisible();
     await expect(page.getByRole("menuitem", { name: "Run in terminal (default)" })).toBeVisible();
-    const travel = page.getByRole("menuitem", { name: "Run on Travel Mac" });
+    const travel = page.getByRole("menuitem", { name: "Run on Office Mac · 22222222" });
+    const office = page.getByRole("menuitem", { name: "Run on Office Mac · 11111111" });
     await expect(travel).toHaveAttribute("aria-disabled", "true");
     await expect(travel).toHaveAccessibleDescription(
-      "Travel Mac doesn’t accept launches. Turn on Accept launches from other machines in Settings on Travel Mac.",
+      "Office Mac · 22222222 doesn’t accept launches. Turn on Accept launches from other machines in Settings on Office Mac · 22222222.",
     );
     await travel.press("Enter");
     expect(requests).toHaveLength(0);
-    await page.getByRole("menuitem", { name: "Run on Office Mac" }).press("Enter");
+    await office.press("Enter");
     await expect.poll(() => requests.length).toBe(1);
     expect(requests[0]).toEqual({
-      boardMacId: "office", issueId: item.id, requestId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+      boardMacId: officeId, issueId: item.id, requestId: expect.stringMatching(/^[0-9a-f-]{36}$/),
     });
-    await expect(page.getByText("Couldn’t confirm the launch on Office Mac.")).toBeVisible();
+    await expect(page.getByText("Couldn’t confirm the launch on Office Mac · 11111111.")).toBeVisible();
     await caret.press("ArrowDown");
-    await page.getByRole("menuitem", { name: "Run on Office Mac" }).press("Enter");
+    await office.press("Enter");
     await expect.poll(() => requests.length).toBe(2);
     expect(requests[1]).toEqual(requests[0]);
-    await expect(page.getByText("Sign in to the agent provider on Office Mac before running there.")).toBeVisible();
-    await emitBoardPeerStatus(page, { kind: "unreachable", acceptsRemoteLaunches: true });
+    await expect(page.getByText("Sign in to the agent provider on Office Mac · 11111111 before running there.")).toBeVisible();
+    await emitBoardSharingState(page, { peers: {
+      [officeId]: { kind: "unreachable", acceptsRemoteLaunches: true },
+      [travelId]: { kind: "in-step", acceptsRemoteLaunches: false },
+    } });
     await caret.press("ArrowDown");
-    const office = page.getByRole("menuitem", { name: "Run on Office Mac" });
     await expect(office).toHaveAttribute("aria-disabled", "true");
-    await expect(office).toHaveAccessibleDescription("Office Mac is unreachable. Check that Ticketry is running there.");
+    await expect(office).toHaveAccessibleDescription("Office Mac · 11111111 is unreachable. Check that Ticketry is running there.");
   });
 
   test("commits an N-key planning run and retains its durable identity after reload", { tag: "@case-launch-planning-commitment" }, async ({ page, request }) => {
@@ -316,16 +323,28 @@ featureSuite("agent-launch", { isolation: "case" }, () => {
   });
 
 
-  test("links a prepared board checkout before starting Run item", { tag: "@case-launch-board-module-folder" }, async ({ page, request }) => {
+  test("offers local folder setup for Run now and links a checkout before Run item", { tag: "@case-launch-board-module-folder" }, async ({ page, request }) => {
     const runtime = await mockBoardFolderRuntime(page);
     await clearModuleLinkEventually(request, fixture.module.id);
     const item = await prepareLaunch(page, request, "after setting up a board folder");
+    const dialog = page.getByRole("dialog", { name: "Choose a folder to launch here" });
+    const cancel = dialog.getByRole("button", { name: "Cancel" });
+    await page.getByRole("button", { name: "Run now", exact: true }).click();
+    await expect(dialog).toBeVisible();
+    await cancel.click();
+    await expect(dialog).toHaveCount(0);
+    await page.keyboard.press("Meta+Escape");
+    await page.getByRole("button", { name: "Open Settings" }).focus();
+    await page.keyboard.press("r");
+    await expect(dialog).toBeVisible();
+    await cancel.click();
+    await expect(page.getByTestId("status-row")).toContainText("Ideas");
+
     const run = page.getByRole("button", { name: "Run item", exact: true });
     await run.click();
-    const dialog = page.getByRole("dialog", { name: "Choose a folder to launch here" });
     await expect(dialog.getByText(sourceRepository.repositoryAddress)).toBeVisible();
     await expect(dialog.getByText(`${sourceMacName} uses this repository.`)).toBeVisible();
-    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await cancel.click();
     expect(runtime.preparations).toEqual([]);
 
     await run.click();

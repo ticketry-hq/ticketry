@@ -13,8 +13,7 @@ use std::{
 
 use async_trait::async_trait;
 use sea_orm::{
-    ColumnTrait, DatabaseConnection, DatabaseTransaction, EntityTrait, QueryFilter,
-    sea_query::Expr,
+    sea_query::Expr, ColumnTrait, DatabaseConnection, DatabaseTransaction, EntityTrait, QueryFilter,
 };
 use serde_json::json;
 use ticketry_chat_host::AttachedHost;
@@ -81,10 +80,7 @@ pub(super) struct FakeT3 {
 
 impl FakeT3 {
     pub(super) fn add(&self, side: MacSide) {
-        self.sides
-            .lock()
-            .unwrap()
-            .insert(side.mac_id.clone(), side);
+        self.sides.lock().unwrap().insert(side.mac_id.clone(), side);
     }
 
     pub(super) fn sent(&self, operation: &str) -> usize {

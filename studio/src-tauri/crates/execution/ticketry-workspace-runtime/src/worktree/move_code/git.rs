@@ -148,9 +148,13 @@ pub(super) async fn remote(git: &GitPort, repo: &Path, push: bool) -> Result<Rem
     })
 }
 
+/// Disposable local bare remotes, for this crate's tests and for other
+/// crates' tests through the off-by-default `local-file-remotes` feature.
+const LOCAL_FILE_REMOTES: bool = cfg!(any(test, feature = "local-file-remotes"));
+
 pub(super) fn repository_identity(address: &str) -> Option<String> {
-    if cfg!(test) && Path::new(address).is_absolute() {
-        // This permits disposable local bare remotes in unit tests only.
+    if LOCAL_FILE_REMOTES && Path::new(address).is_absolute() {
+        // This permits disposable local bare remotes in tests only.
         return Some(
             Path::new(address)
                 .canonicalize()
@@ -207,7 +211,7 @@ pub(super) async fn transfer_with(
         "-c",
         "protocol.git.allow=always",
     ];
-    if cfg!(test) {
+    if LOCAL_FILE_REMOTES {
         arguments.extend(["-c", "protocol.file.allow=always"]);
     }
     arguments.extend_from_slice(command);

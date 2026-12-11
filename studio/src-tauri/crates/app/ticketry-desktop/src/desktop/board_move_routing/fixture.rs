@@ -149,13 +149,7 @@ impl MovePair {
 
         let links = Arc::new(FakeT3::default());
         let desk = mac(root.path(), desk_board, desk_actor, "desk").await;
-        let laptop = mac(
-            root.path(),
-            laptop_board,
-            laptop_actor,
-            "laptop",
-        )
-        .await;
+        let laptop = mac(root.path(), laptop_board, laptop_actor, "laptop").await;
         for (local, peer) in [(&desk, &laptop), (&laptop, &desk)] {
             EstablishedPair::new(
                 local.actor.mac_id.clone(),
@@ -210,6 +204,11 @@ impl MovePair {
             _serialized: serialized,
             _root: root,
         };
+        for mac in [&pair.desk, &pair.laptop] {
+            ticketry_workspace_runtime::refresh_workspace_presence(mac.board.database())
+                .await
+                .unwrap();
+        }
         pair.sync().await;
         pair
     }
@@ -257,12 +256,7 @@ impl MovePair {
     }
 }
 
-async fn mac(
-    root: &Path,
-    board: BoardBackend,
-    actor: BoardActor,
-    name: &str,
-) -> Mac {
+async fn mac(root: &Path, board: BoardBackend, actor: BoardActor, name: &str) -> Mac {
     assert_eq!(actor.mac_id, board.mac_id());
     let database = board.database().clone();
     let environment = format!("{name}-t3");
@@ -369,6 +363,31 @@ async fn ticket(board: &BoardBackend) -> (String, String) {
         .as_str()
         .unwrap()
         .to_owned();
+    // The ticket's type launches a chat in its current state, as a person's
+    // Workflow would; auto-start stays off so nothing else launches.
+    let state = field(
+        board,
+        "query($id:String!){worktrackerIssue(filters:{id:{eq:$id}}){nodes{state{id}}}}",
+        json!({"id": task}),
+        "worktrackerIssue",
+    )
+    .await["nodes"][0]["state"]["id"]
+        .clone();
+    let revision = field(
+        board,
+        "query($id:String!){worktrackerIssuetype(filters:{id:{eq:$id}}){nodes{workflowRevision}}}",
+        json!({"id": task_kind}),
+        "worktrackerIssuetype",
+    )
+    .await["nodes"][0]["workflowRevision"]
+        .clone();
+    field(
+        board,
+        r#"mutation($t:String!,$s:String!,$r:Int!){upsert_issue_type_launch_binding(issue_type_id:$t,state_id:$s,workflow_revision:$r,prompt:"Continue this ticket.",auto_start:false){autoStart}}"#,
+        json!({"t": task_kind, "s": state, "r": revision}),
+        "upsert_issue_type_launch_binding",
+    )
+    .await;
     (module, task)
 }
 

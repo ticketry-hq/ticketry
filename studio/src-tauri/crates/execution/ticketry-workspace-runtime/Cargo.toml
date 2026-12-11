@@ -27,6 +27,11 @@ tempfile.workspace = true
 tokio.workspace = true
 uuid.workspace = true
 
+[features]
+# Lets another crate's tests move code through a disposable local bare remote.
+# Only dev-dependency edges turn it on; product builds never do.
+local-file-remotes = []
+
 [dev-dependencies]
 tauri-graphql.workspace = true
 ticketry-graphql-schema.workspace = true

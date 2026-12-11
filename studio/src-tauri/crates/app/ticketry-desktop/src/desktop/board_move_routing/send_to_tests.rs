@@ -61,7 +61,12 @@ pub(super) async fn move_here(pair: &MovePair, permit: ConfirmedMoveCode) -> Mov
 
 pub(super) async fn routed<T>(pair: &MovePair, test: impl std::future::Future<Output = T>) -> T {
     let links: Arc<dyn MoveLinks> = pair.links.clone();
-    FAKE_LINKS.scope(links, test).await
+    tokio::time::timeout(
+        std::time::Duration::from_secs(90),
+        FAKE_LINKS.scope(links, test),
+    )
+    .await
+    .expect("the Move finishes or reports Pending without hanging")
 }
 
 /// The fresh chat runs on the laptop in a checkout of the exact branch, with

@@ -73,9 +73,18 @@ pub(super) async fn start(
     )
     .await
     .map_err(|_| unavailable)?;
-    if std::path::Path::new(&checkout.folder) != path || checkout.branch != code.branch {
+    // The verified Move checkout is canonical; the ticket checkout keeps the
+    // Module folder's own spelling, which may pass through a symbolic link.
+    if std::fs::canonicalize(&checkout.folder).ok().as_deref() != Some(path.as_path())
+        || checkout.branch != code.branch
+    {
         return Err(unavailable.into());
     }
+    // The launch records the ticket checkout's spelling as its folder.
+    let provenance = FreshBoardChatMove {
+        checkout: std::path::Path::new(&checkout.folder),
+        ..provenance
+    };
     let paths = LaunchPathsService::new(runtime.database.clone())
         .resolve(LaunchPathsRequest {
             version: 1,

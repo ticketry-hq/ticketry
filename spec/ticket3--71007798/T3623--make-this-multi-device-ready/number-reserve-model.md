@@ -49,6 +49,26 @@ and start that board's first overflow progression above them.
   board, and are deferred from generic LWW transport until join and refill can
   apply them as indivisible grants.
 
+## Departure (CDN-3678)
+
+Remove records the lost Mac's departure and leaves its allocation records
+under their existing owner. Its ordinary grants, any ordinary remainder it
+still owns, and its overflow band are retired for the shared board. A Mac can
+issue keys while disconnected, so the remover's copy cannot certify which
+numbers went unused. The surviving Macs allocate from their own ranges,
+remainders and overflow bands, even when only one Mac remains. This preserves
+existing keys and accepts gaps without blocking offline creation.
+
+On connected Leave the departing Mac uses its local issuance cursors to certify
+unused ordinary range suffixes and any unassigned ordinary remainder it owns.
+It persists the receipt, transfers that authority and records its departure in
+one transaction. First delivery requires the authenticated donor and the named
+recipient to be active in the recipient's membership view. The recipient
+applies the transfer and records the receipt atomically. An exact replay can
+recover a lost acknowledgement after departure. The donor's issued prefixes
+and overflow band stay out of the transfer. The departing copy becomes an
+independent board with its own ordinary high-water mark and overflow fallback.
+
 ## Reuse and validation
 
 The existing [work-item create transaction](../../../studio/src-tauri/crates/worktracking/ticketry-work-management/src/work_management/commands/work_items/create.rs)

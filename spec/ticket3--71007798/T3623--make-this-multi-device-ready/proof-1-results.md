@@ -91,11 +91,15 @@ Each direction used a fresh source session and a new peer pairing for every case
 
 Run `bun scripts/t3-multi-device-proof/scratch-link.mjs --live /private/tmp/<release>/t3` with the standalone release extracted under `/private/tmp`. The script checks the executable against the repository pin, excludes ports 3773–3783, keeps credentials in private subprocess pipes, and removes both scratch homes and their processes on exit. The restricted Preview refusal makes the check exit 1 after collecting both directions. This run used no installed T3 process, profile or T3 Connect account. The installed T3 Code 0.1.15 restricted case remains untested.
 
+**December 11 rerun on stock 0.1.15.** Both scratch directions reproduced the scope matrix above. The restricted source received `scope_not_granted` with no DPoP challenge when it requested `terminal:operate` for the destination. The default source passed listener-side verification and echoed 64 bytes in both directions. The scratch probe exited 1 for the two expected restricted refusals. This confirms why Board Sharing checks for `terminal:operate` alongside `access:write` before activation. [Verified upstream release](https://github.com/pingdotgg/t3code/releases/expanded_assets/v0.1.15)
+
 ### Native Board enrollment and replication
 
 Two disposable Ticketry backends passed the opt-in Board tracer with the verified standalone T3 Code 0.1.15 release. The native adapter verified both environment identities, opened the T3 Preview connection, checked reciprocal admission for join, installed the Board and number grant, and exchanged public GraphQL edits both ways. The same-Mac run used only temporary profiles and loopback sockets. The installed two-Mac enrollment checklist is pending.
 
 Build the `board_sync_tracer` test with `cargo test --manifest-path studio/src-tauri/Cargo.toml --no-default-features --test board_sync_tracer --no-run`. Run `bun scripts/t3-multi-device-proof/scratch-link.mjs --board /private/tmp/<release>/t3 /absolute/board_sync_tracer-<hash>` with the reported executable. This runs the single opt-in Board tracer and removes the scratch profiles and sessions on exit.
+
+On December 11, the protocol-14 tracer from `bb424041` passed `confirms_join_and_replicates_both_ways_over_t3_preview` against two checksum-verified standalone 0.1.15 servers. Both ran on disposable loopback ports. The installed transport rows above retain their own results.
 
 ### Remote chat sign-in
 

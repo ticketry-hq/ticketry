@@ -16,23 +16,32 @@ operations remain the local owners.
   rows identify which tickets own those registered checkouts. A folder
   check prevents a stale Git registration from claiming a deleted
   checkout. The registry can read branch and head together.
-- The [workspace operation receipt](../../../studio/src-tauri/crates/execution/ticketry-workspace-runtime/src/worktree/create/settlement.rs)
-  identifies a checkout that Ticketry actually made. An adopted matching Git
-  checkout alone provides no evidence of T3 Code origin. Old records without
-  an authored creation receipt keep unknown provenance. A later verified T3
-  adoption must record its origin explicitly.
+- The applied [workspace operation receipt](../../../studio/src-tauri/crates/execution/ticketry-workspace-runtime/src/worktree/create/settlement.rs)
+  supplies origin for its exact Worktree ID. A receipt with `adopted: false`
+  records `ticketry`. A generic matching Git adoption and a legacy row
+  without creation evidence report `unknown`.
 
-The [normal T3 launch](../../../studio/src-tauri/crates/execution/ticketry-chat-host/src/orchestration_commands.rs)
-passes T3 an existing Ticketry checkout. A T3 thread's worktree path shows
-which checkout it uses. Provenance remains unknown when Ticketry's
-[Git convergence](../../../studio/src-tauri/crates/execution/ticketry-workspace-runtime/src/worktree/create/executor.rs)
-finds and adopts a matching registered checkout without a creation receipt.
-If [Proof 2](proof-2-results.md) selects adoption, the destination
-adopter must confirm that its T3 operation created the checkout, verify that
-checkout against the repository's Git worktree registry, and settle the
-Worktree row and an applied creation receipt with its `worktreeId`,
-`adopted: true` and `origin: "t3"` in one transaction. Only the projected
-origin is shared. The adoption path and its T3 creation evidence are pending.
+The [approved fresh-chat Move](proof-2-results.md) uses Ticketry's
+[destination code transfer](../../../studio/src-tauri/crates/execution/ticketry-workspace-runtime/src/worktree/move_code/local.rs).
+It uses the tracked destination checkout and fast-forwards it when needed,
+or calls Ticketry's journalled Worktree creation from the pushed ticket
+branch. Reuse preserves recorded origin. A checkout Ticketry cuts is
+`ticketry`, and a matching checkout indexed through generic Git convergence
+remains `unknown` without creation evidence. The fresh ticket chat starts
+in that verified checkout through the
+[normal T3 launch](../../../studio/src-tauri/crates/execution/ticketry-chat-host/src/orchestration_commands.rs).
+Starting the chat leaves Worktree origin unchanged.
+
+The projection can read `t3` from an applied creation receipt for the
+exact Worktree ID with `adopted: true` and `origin: "t3"`. No production
+Ticketry entry point writes that receipt. A T3 thread's checkout path
+identifies the checkout it uses. The standalone T3 handoff experiments
+demonstrated T3-created checkouts outside Ticketry's Worktree index. Those
+checkouts produce no board presence row. The [worktree index requirement](spec.md#runs-worktrees-and-live-chats)
+for verified T3 adoption remains a separate scope decision. If retained,
+it needs a supported entry point that binds authenticated T3 creation
+evidence to the exact Git registration and owning Ticketry ticket when
+settling the Worktree row and its receipt.
 
 ## Board projection
 
@@ -61,22 +70,24 @@ The new read-only graph can serve a Move or launch chooser without exposing
 protected local fields. The fact tables have no public mutator. Ownership
 validation and observed Git facts are required to write them.
 
-A bounded refresh runs from the board-sharing owner. It observes local
-state before replication with existing GitPort argument vectors and can
-be reused by the board link's periodic refresh. Open a short immediate
-database transaction after Git checks. Confirm local link and worktree
-identities still match the observations and write only changed projections.
-File or Git changes after the observation appear on the next refresh.
+Every [active desktop Board link](../../../studio/src-tauri/crates/app/ticketry-desktop/src/desktop/board_sync_runtime/connections.rs)
+runs a [workspace sync round](../../../studio/src-tauri/crates/execution/ticketry-workspace-runtime/src/board_session.rs)
+on a five-second interval. Each round refreshes local presence before
+replication, including when there are no edits to send. Git probes run
+before the short write transaction. The refresh rechecks local ownership
+and observed row identities inside the transaction and writes only changed
+facts. Later changes appear on the next successful refresh. The board
+[replication allowlist](../../../studio/src-tauri/crates/worktracking/ticketry-board-sync/src/classification.txt)
+keeps checkout and folder paths and creation receipts local.
 
 ## Verification
 
-A disposable two-board fixture gives two Macs the same ticket and branch in
-different checkout folders. It checks both owners remain independent and
-that the received facts have branch, exact head and provenance fields but
-contain no local path or remote credential. It advances one local HEAD,
-removes the checkout, clears one module link and checks that only the
-owning observations change after reconnection. The fixture adopts a
-matching checkout through the normal command and verifies unknown origin.
-It also distinguishes unreadable Git config from a missing remote and
-verifies that the last observation survives an unreadable repository.
-The fixture uses local Git repositories.
+The [two-board fixture](../../../studio/src-tauri/tests/board_workspace_presence.rs)
+uses local Git repositories and the production workspace sync round. It
+checks that each Mac independently reports the same ticket and branch with
+its own exact HEAD. It verifies `ticketry` for a created checkout and
+`unknown` for one indexed through the normal Git adoption command. Its
+GraphQL result checks exclude local paths and remote credentials. The
+fixture also checks HEAD advancement, stale registration after checkout
+removal, module unlinking, remote removal and retention of the last
+observation while Git is unreadable.

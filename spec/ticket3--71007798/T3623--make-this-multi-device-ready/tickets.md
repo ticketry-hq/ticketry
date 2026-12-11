@@ -359,17 +359,19 @@ The person's way of making a shared board. Switching sharing on, on a Mac that j
 - 10
 - 40
 
-## 13. Leave a board, remove a lost Mac [seam]
+## 13. Leave a board, remove a lost Mac (CDN-3678) [seam]
 
 ### What to build
 
 Leaving is safe: a Mac that switches sharing off keeps its copy of the board. A Mac that will not return can be removed from another Mac, so the remaining Macs stop waiting for it.
 
+A lost Mac can have issued keys while disconnected that the remaining Macs have never seen. Retiring those allocations leaves gaps and preserves unique, immutable keys. A connected Leave can certify its unused ordinary numbers in an authenticated receipt.
+
 ### Acceptance criteria
 
-- [ ] A Mac that leaves keeps its full copy, hands its Number reserve back when connected, and stops syncing.
-- [ ] A Mac that has left, or a board that is back to one Mac, continues numbering from the highest ordinary number in its copy.
-- [ ] Removing a Mac from another Mac moves its ranges to the Mac that removed it.
+- [ ] A Mac that leaves keeps its full copy and stops syncing. On connected Leave, one authenticated peer receives only the certified unused ordinary suffixes and any unassigned ordinary remainder the departing Mac owns. A lost reply can be retried with the same receipt and recipient.
+- [ ] The detached copy uses its own ordinary high-water mark, with overflow available after ordinary exhaustion. The last active Mac on the shared board keeps creating while disconnected and after restart from its own ordinary authority or its own overflow band.
+- [ ] Removing a lost Mac retires its still-owned ordinary ranges, any ordinary remainder, and its overflow band. Previously issued keys stay unchanged, and all other ownership is preserved.
 - [ ] After a removal, no delete and no change waits for the removed Mac's acknowledgement.
 - [ ] Leave and remove are named domain operations recorded in the operation registry.
 

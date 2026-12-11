@@ -1,4 +1,4 @@
-//! Lost replies, repeated clicks and consent never start a second chat.
+//! Move hazards: busy chats, changing consent, repeated clicks and lost replies.
 
 use std::sync::Arc;
 
@@ -27,6 +27,77 @@ fn hold(pair: &MovePair, operation: &'static str) -> (Arc<Notify>, Arc<Notify>) 
         release: release.clone(),
     });
     (entered, release)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn send_to_refuses_while_a_sibling_chat_is_mid_turn() {
+    let pair = MovePair::start(false).await;
+    pair.laptop.accept_launches(true).await;
+    edit_source(&pair);
+    let sibling_thread = "sibling-thread";
+    let sibling_run = pair
+        .desk
+        .seed_chat(&pair.task, sibling_thread, &pair.source_checkout, false)
+        .await;
+    *pair.links.busy_thread.lock().unwrap() = Some(sibling_thread.to_owned());
+
+    let source_before = pair.run(&pair.desk, &pair.source_run).await.unwrap();
+    let sibling_before = pair.run(&pair.desk, &sibling_run).await.unwrap();
+    let checkout = &pair.source_checkout;
+    let status = ["--no-optional-locks", "status", "--porcelain", "--branch"];
+    let status_before = git(checkout, &status);
+    let head_before = git(checkout, &["rev-parse", "HEAD"]);
+    let refs = ["for-each-ref", "--format=%(refname) %(objectname)"];
+    let remote_before = git(&pair.origin(), &refs);
+
+    let permit = permit(&pair, ConfirmedBy::Source);
+    let result = routed(&pair, send_to(&pair, permit.clone())).await;
+    let MoveResult::Refused {
+        reason,
+        code_copied,
+        retry_same_operation,
+    } = result
+    else {
+        panic!("a busy sibling must refuse Send to, got {result:?}");
+    };
+    assert_eq!(reason, MoveCodeError::SourceTicketInTurn.to_string());
+    assert!(!code_copied);
+    assert!(retry_same_operation);
+    assert!(
+        pair.links.sent.lock().unwrap().is_empty(),
+        "refusal comes before destination preparation"
+    );
+    assert_eq!(pair.laptop.starts(), 0);
+    assert_eq!(
+        git(&pair.origin(), &refs),
+        remote_before,
+        "nothing is pushed"
+    );
+    assert_eq!(git(checkout, &["rev-parse", "HEAD"]), head_before);
+    assert_eq!(git(checkout, &status), status_before);
+    assert_eq!(
+        std::fs::read_to_string(checkout.join("moved.txt")).unwrap(),
+        "work in progress\n"
+    );
+    assert_eq!(
+        pair.run(&pair.desk, &pair.source_run).await.unwrap(),
+        source_before
+    );
+    assert_eq!(
+        pair.run(&pair.desk, &sibling_run).await.unwrap(),
+        sibling_before
+    );
+
+    *pair.links.busy_thread.lock().unwrap() = None;
+    let retry = routed(&pair, send_to(&pair, permit)).await;
+    assert_fresh_chat(&pair, &retry).await;
+    let source = pair.run(&pair.desk, &pair.source_run).await.unwrap();
+    assert_eq!(source.status, "moved");
+    assert!(source.ended_at.is_some());
+    assert_eq!(
+        pair.run(&pair.desk, &sibling_run).await.unwrap(),
+        sibling_before
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

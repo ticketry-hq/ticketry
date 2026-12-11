@@ -59,6 +59,34 @@ impl Mac {
         self.chat.starts.lock().unwrap().len()
     }
 
+    pub(super) async fn seed_chat(
+        &self,
+        task: &str,
+        thread: &str,
+        checkout: &Path,
+        workflow_chat: bool,
+    ) -> String {
+        let run_id = uuid::Uuid::new_v4().simple().to_string();
+        self.board
+            .database()
+            .execute_raw(Statement::from_sql_and_values(
+                DbBackend::Sqlite,
+                "INSERT INTO agent_runs (id, issue_id, status, started_at, scope, host, t3_environment_id, t3_thread_id, workflow_chat, cwd)
+                 VALUES (?, ?, 'running', CURRENT_TIMESTAMP, 'task', 't3_thread', ?, ?, ?, ?)",
+                [
+                    run_id.as_str().into(),
+                    task.replace('-', "").into(),
+                    self.side.environment.as_str().into(),
+                    thread.into(),
+                    workflow_chat.into(),
+                    checkout.to_str().unwrap().into(),
+                ],
+            ))
+            .await
+            .unwrap();
+        run_id
+    }
+
     pub(super) async fn accept_launches(&self, enabled: bool) {
         field(
             &self.board,
@@ -172,25 +200,10 @@ impl MovePair {
             .unwrap();
         let source_checkout = PathBuf::from(created.path.unwrap());
         let branch = created.branch.unwrap();
-        let source_run = uuid::Uuid::new_v4().simple().to_string();
         let source_thread = "original-thread".to_owned();
-        desk.board
-            .database()
-            .execute_raw(Statement::from_sql_and_values(
-                DbBackend::Sqlite,
-                "INSERT INTO agent_runs (id, issue_id, status, started_at, scope, host, t3_environment_id, t3_thread_id, workflow_chat, cwd)
-                 VALUES (?, ?, 'running', CURRENT_TIMESTAMP, 'task', 't3_thread', ?, ?, ?, ?)",
-                [
-                    source_run.as_str().into(),
-                    task.replace('-', "").into(),
-                    desk.side.environment.as_str().into(),
-                    source_thread.as_str().into(),
-                    workflow_chat.into(),
-                    source_checkout.to_str().unwrap().into(),
-                ],
-            ))
-            .await
-            .unwrap();
+        let source_run = desk
+            .seed_chat(&task, &source_thread, &source_checkout, workflow_chat)
+            .await;
         let pair = Self {
             desk,
             laptop,

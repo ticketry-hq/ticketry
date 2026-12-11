@@ -69,7 +69,7 @@ pub(super) struct Hold {
 #[derive(Default)]
 pub(super) struct FakeT3 {
     sides: Mutex<HashMap<String, MacSide>>,
-    pub(super) source_busy: AtomicBool,
+    pub(super) busy_thread: Mutex<Option<String>>,
     pub(super) destination_signed_out: AtomicBool,
     /// The next reply to this operation is lost after the receiver handled it.
     pub(super) lose_reply: Mutex<Option<&'static str>>,
@@ -99,8 +99,8 @@ pub(super) fn original_link(environment: &str, thread: &str) -> String {
 
 #[async_trait]
 impl MoveLinks for FakeT3 {
-    async fn thread_is_idle(&self, _environment: &str, _thread: &str) -> Result<bool, ()> {
-        Ok(!self.source_busy.load(Ordering::SeqCst))
+    async fn thread_is_idle(&self, _environment: &str, thread: &str) -> Result<bool, ()> {
+        Ok(self.busy_thread.lock().unwrap().as_deref() != Some(thread))
     }
 
     async fn original_chat_url(&self, environment: &str, thread: &str) -> Result<String, ()> {

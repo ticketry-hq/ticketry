@@ -5,6 +5,7 @@
 #[allow(dead_code, unused_imports)]
 #[path = "../../../../../../tests/common/board_backend/mod.rs"]
 mod board_backend;
+mod conflict_tests;
 mod fake_t3;
 mod fixture;
 mod hazard_tests;

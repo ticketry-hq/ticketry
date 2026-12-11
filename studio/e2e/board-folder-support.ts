@@ -16,12 +16,13 @@ export const movedWorkflowRun = "20000000000040008000000000000003";
 /** The refusal native folder setup returns when `git clone` fails (module_folder.rs). */
 export const cloneFailed = "Clone failed. Check that Git on this Mac can access the repository, then retry.";
 
-export async function mockBoardFolderRuntime(page: Page, { loseMoveReply = false, failFirstClone = false } = {}) {
+export async function mockBoardFolderRuntime(page: Page, { loseMoveReply = false, failFirstClone = false, refuseFirstSend = false } = {}) {
   const preparations: PrepareBoardModuleFolder[] = [];
   const moves: ChatMoveRequest[] = [];
   const prompts: string[] = [];
   // Kept here, not in the page, so a reload does not fail the clone again.
   let cloneFailures = failFirstClone ? 1 : 0;
+  let sendRefused = false;
   await page.exposeFunction("recordBoardFolderPreparation", (request: PrepareBoardModuleFolder) => {
     preparations.push(request);
     if (request.mode !== "clone" || cloneFailures === 0) return false;
@@ -30,7 +31,12 @@ export async function mockBoardFolderRuntime(page: Page, { loseMoveReply = false
   });
   await page.exposeFunction("recordBoardChatMove", (request: ChatMoveRequest) => {
     moves.push(request);
-    return loseMoveReply && request.destinationMacId === "laptop" && moves.length === 1;
+    if (loseMoveReply && request.destinationMacId === "laptop" && moves.length === 1) return "lost";
+    if (refuseFirstSend && request.destinationMacId === sourceRepository.sourceMacId && !sendRefused) {
+      sendRefused = true;
+      return "consent";
+    }
+    return null;
   });
   await page.exposeFunction("recordBoardChatResolution", (prompt: string) => prompts.push(prompt));
   await wrapBrowserRuntime(page, `
@@ -53,7 +59,11 @@ export function createBrowserRuntime(options) {
         return () => {};
       },
       async move(request) {
-        if (await window.recordBoardChatMove(request)) throw new Error("Move reply lost");
+        const outcome = await window.recordBoardChatMove(request);
+        if (outcome === "lost") throw new Error("Move reply lost");
+        if (outcome === "consent") {
+          return { kind: "refused", reason: "Mini no longer accepts launches from other Macs.", codeCopied: false, retrySameOperation: true };
+        }
         return request.destinationMacId === "laptop" ? { kind: "moved", destinationRunId: "${movedWorkflowRun}", destinationMacId: "laptop" } : {
           kind: "conflict", sourceMacName: "Laptop", destinationMacName: "Mini",
         };

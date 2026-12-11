@@ -67,6 +67,8 @@ pub trait MoveCodePeer: Send + Sync {
 pub enum MoveCodeError {
     InvalidRequest,
     DestinationUnreachable,
+    RemoteLaunchNotAccepted,
+    RemoteLaunchPreferenceUnavailable,
     MissingDestinationFolder,
     MissingRemote,
     RepositoryMismatch,
@@ -86,6 +88,10 @@ impl fmt::Display for MoveCodeError {
         let sentence = match self {
             Self::InvalidRequest => "The code Move request is invalid.",
             Self::DestinationUnreachable => "The other Mac is unreachable.",
+            Self::RemoteLaunchNotAccepted => "The destination Mac no longer accepts launches from other Macs.",
+            Self::RemoteLaunchPreferenceUnavailable => {
+                "Ticketry could not check whether the destination Mac accepts launches from other Macs."
+            }
             Self::MissingDestinationFolder => "The other Mac has no folder for this module.",
             Self::MissingRemote => "The module has no usable Git remote.",
             Self::RepositoryMismatch => "The two module folders use different Git repositories.",

@@ -1080,7 +1080,7 @@ Cases overhaul-870 through overhaul-874 cover the Conversations editor’s delay
 | 959 | Remote launch consent starts off, remains committed after a failed local save, and is offered in the sharing and join confirmations (`src/test/overhaulBoardSharingAcceptance.test.tsx`). |
 | 960 | Move checks or clones the board repository into a chosen local folder, links it and resumes the same action (`src/test/overhaulBoardFolderContinuationAcceptance.test.tsx`). |
 | 961 | Launch waits for the shared folder chooser to prepare and link a checkout on this Mac (`src/test/overhaulBoardFolderContinuationAcceptance.test.tsx`). |
-| 962 | Each chat’s Move controls show reasons for refusals and can start a local conflict-resolution chat that names both Macs (`src/test/overhaulBoardFolderContinuationAcceptance.test.tsx`). |
+| 962 | Each chat’s Move controls show reasons for refusals, name the Mac that withdrew Send to consent and retry the same operation. A local conflict-resolution chat names both Macs (`src/test/overhaulBoardFolderContinuationAcceptance.test.tsx`). |
 | 963 | Run item offers only a reachable Mac with both a Module folder and launch consent, defaults to this Mac, and reuses the same uncertain launch request from either the menu or Retry until its outcome is confirmed (`src/test/overhaulBoardRemoteLaunchAcceptance.test.tsx`). |
 | 964 | A refused removal of another Mac shows the server’s reason, keeps the confirmation open and succeeds on retry; a committed removal refreshes the sharing status and the chat Move targets (`src/test/overhaulBoardSharingAcceptance.test.tsx`). |
 | 965 | Ticket History names a settled design file and identifies an oversized file that stayed on its Mac (`src/test/overhaulWorkItemAcceptance.test.tsx`). |

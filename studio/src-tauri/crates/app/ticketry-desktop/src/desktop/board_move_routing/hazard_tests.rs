@@ -6,9 +6,18 @@ use futures_util::future::join;
 use tokio::sync::Notify;
 
 use super::fake_t3::Hold;
-use super::fixture::MovePair;
+use super::fixture::{git, MovePair};
 use super::send_to_tests::{assert_fresh_chat, edit_source, permit, routed, send_to};
-use crate::desktop::{board_commands::move_code::ConfirmedBy, board_move_command::MoveResult};
+use ticketry_workspace_runtime::MoveCodeError;
+
+use crate::desktop::{
+    board_commands::{
+        move_code::{ConfirmedBy, MoveCodePermitStore},
+        move_links::{MoveLinks, MoveRoute},
+        BoardCommand, BoardCommandOutcome,
+    },
+    board_move_command::MoveResult,
+};
 
 fn hold(pair: &MovePair, operation: &'static str) -> (Arc<Notify>, Arc<Notify>) {
     let (entered, release) = (Arc::new(Notify::new()), Arc::new(Notify::new()));
@@ -21,17 +30,70 @@ fn hold(pair: &MovePair, operation: &'static str) -> (Arc<Notify>, Arc<Notify>) 
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn send_to_is_refused_without_consent_and_starts_nothing() {
+async fn send_to_is_refused_when_consent_is_withdrawn_before_preparation() {
     let pair = MovePair::start(false).await;
-    pair.laptop.accept_launches(false).await;
+    pair.laptop.accept_launches(true).await;
     edit_source(&pair);
-    let result = routed(&pair, send_to(&pair, permit(&pair, ConfirmedBy::Source))).await;
-    let MoveResult::Refused { code_copied, .. } = result else {
+    let permit = permit(&pair, ConfirmedBy::Source);
+    let refs = ["for-each-ref", "--format=%(refname) %(objectname)"];
+    let remote_before = git(&pair.origin(), &refs);
+    let (entered, release) = hold(&pair, "prepare_move_destination");
+    let result = routed(&pair, async {
+        let (result, ()) = join(send_to(&pair, permit.clone()), async {
+            entered.notified().await;
+            pair.laptop.accept_launches(false).await;
+            release.notify_one();
+        })
+        .await;
+        result
+    })
+    .await;
+    let MoveResult::Refused {
+        reason,
+        code_copied,
+        retry_same_operation,
+    } = result
+    else {
         panic!("Send to without consent must be refused, got {result:?}");
     };
     assert!(!code_copied);
-    assert_eq!(pair.laptop.starts(), 0);
+    assert!(retry_same_operation);
+    assert_eq!(reason, "Laptop no longer accepts launches from other Macs.");
+    assert_eq!(pair.links.sent("prepare_move_destination"), 1);
+
+    *pair.links.hold.lock().unwrap() = None;
+    let route = MoveRoute {
+        local_environment: &permit.source_environment,
+        data_directory: &pair.desk.side.data_directory,
+        local_mac: &permit.source_mac,
+        peer_mac: &permit.destination_mac,
+    };
+    let reply = pair
+        .links
+        .request(route, &BoardCommand::PrepareMoveDestination(permit.clone()))
+        .await
+        .unwrap();
+    assert!(matches!(
+        reply,
+        BoardCommandOutcome::MoveDestinationPrepared(Err(MoveCodeError::RemoteLaunchNotAccepted))
+    ));
+    assert!(MoveCodePermitStore::new(&pair.laptop.side.data_directory)
+        .load(&permit.scope.operation_id)
+        .unwrap()
+        .is_none());
+    assert_eq!(
+        pair.links.sent("observe_move_code"),
+        0,
+        "no code is observed"
+    );
     assert_eq!(pair.links.sent("receive_move_code"), 0, "no code is sent");
+    assert_eq!(pair.links.sent("finish_move_destination"), 0);
+    assert_eq!(
+        git(&pair.origin(), &refs),
+        remote_before,
+        "nothing is pushed"
+    );
+    assert_eq!(pair.laptop.starts(), 0);
     assert!(pair
         .run(&pair.desk, &pair.source_run)
         .await
@@ -68,6 +130,8 @@ async fn consent_withdrawn_before_finish_never_starts_even_on_replay() {
     assert!(reason.contains("no longer accepts launches"), "{reason}");
     assert!(!retry_same_operation);
     assert_eq!(pair.laptop.starts(), 0);
+    let source = pair.run(&pair.desk, &pair.source_run).await.unwrap();
+    assert!(source.ended_at.is_none(), "the original chat keeps running");
 
     *pair.links.hold.lock().unwrap() = None;
     pair.laptop.accept_launches(true).await;

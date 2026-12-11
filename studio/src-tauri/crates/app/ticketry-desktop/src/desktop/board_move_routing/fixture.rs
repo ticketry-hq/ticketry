@@ -204,13 +204,23 @@ impl MovePair {
             _serialized: serialized,
             _root: root,
         };
-        for mac in [&pair.desk, &pair.laptop] {
+        pair.publish_workspaces().await;
+        pair
+    }
+
+    /// The shared bare remote both Macs push to and fetch from.
+    pub(super) fn origin(&self) -> PathBuf {
+        self._root.path().join("remote.git")
+    }
+
+    /// Publish both Macs' workspace facts, then sync them.
+    pub(super) async fn publish_workspaces(&self) {
+        for mac in [&self.desk, &self.laptop] {
             ticketry_workspace_runtime::refresh_workspace_presence(mac.board.database())
                 .await
                 .unwrap();
         }
-        pair.sync().await;
-        pair
+        self.sync().await;
     }
 
     /// One bounded Board sync exchange between the two Macs.

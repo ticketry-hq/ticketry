@@ -92,7 +92,7 @@ featureSuite("ticket-chat-runs", { isolation: "case" }, () => {
   });
 
   test("opens a fresh chat beside the remote original and offers conflict recovery", { tag: "@case-ticket-chat-move" }, async ({ page, request }) => {
-    const runtime = await mockBoardFolderRuntime(page, { loseMoveReply: true, failFirstClone: true });
+    const runtime = await mockBoardFolderRuntime(page, { loseMoveReply: true, failFirstClone: true, refuseFirstSend: true });
     const path = await mkdtemp(join(tmpdir(), "ticketry-move-checkout-"));
     try {
       const task = await createWorkItem(request, fixture.project.id, {
@@ -157,7 +157,13 @@ featureSuite("ticket-chat-runs", { isolation: "case" }, () => {
           await added.click();
           await page.getByRole("button", { name: "Send to Mini" }).click();
           await page.getByRole("dialog", { name: "Move chat to Mini?" }).getByRole("button", { name: "Move chat", exact: true }).click();
+          const refusal = page.getByRole("alert").filter({ hasText: "Mini no longer accepts launches from other Macs." });
+          await expect(refusal).toHaveText("Mini no longer accepts launches from other Macs. The chat is still running on its original Mac.");
+          const refusedSend = runtime.moves.at(-1);
+          expect(refusedSend).toMatchObject({ destinationMacId: "mini" });
+          await page.getByRole("button", { name: "Send to Mini" }).click();
           await expect(page.getByRole("alert").filter({ hasText: "Both Macs changed" })).toContainText("original Mac");
+          expect(runtime.moves.at(-1)).toEqual(refusedSend);
           await expect(added).toHaveAttribute("aria-selected", "true");
           await expect(fresh).toBeVisible();
           await page.getByRole("button", { name: "Start a local chat to resolve" }).click();

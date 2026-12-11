@@ -114,7 +114,9 @@ async fn send_to_starts_one_fresh_chat_on_the_exact_branch_and_retires_the_origi
     let pair = MovePair::start(true).await;
     pair.laptop.accept_launches(true).await;
     edit_source(&pair);
-    let result = routed(&pair, send_to(&pair, permit(&pair, ConfirmedBy::Source))).await;
+    let permit = permit(&pair, ConfirmedBy::Source);
+    let operation = permit.scope.operation_id.clone();
+    let result = routed(&pair, send_to(&pair, permit)).await;
     let fresh = assert_fresh_chat(&pair, &result).await;
     assert!(matches!(
         result,
@@ -130,6 +132,24 @@ async fn send_to_starts_one_fresh_chat_on_the_exact_branch_and_retires_the_origi
     );
     let source = pair.run(&pair.desk, &pair.source_run).await.unwrap();
     assert!(source.ended_at.is_some(), "the original chat stops running");
+    assert_eq!(source.status, "moved");
+    let MoveResult::Moved {
+        destination_run_id, ..
+    } = &result
+    else {
+        unreachable!()
+    };
+    let operation = uuid::Uuid::parse_str(&operation).unwrap();
+    let continued = ticketry_runs::board_chat_move_receipt(pair.laptop.board.database(), operation)
+        .await
+        .unwrap()
+        .expect("the destination records the Move");
+    assert_eq!(&continued.destination.run_id, destination_run_id);
+    assert_eq!(
+        continued.source.run_id, pair.source_run,
+        "it names the run it continues"
+    );
+    assert_eq!(continued.source.mac_id, pair.desk.actor.mac_id);
     assert_eq!(source.t3_thread_id.as_deref(), Some("original-thread"));
     let checkout =
         std::path::Path::new(&pair.laptop.chat.starts.lock().unwrap()[0].worktree_path).to_owned();

@@ -300,22 +300,32 @@ async fn code_error(
     error: MoveCodeError,
     code_copied: bool,
 ) -> MoveResult {
-    if matches!(error, MoveCodeError::DestinationConflict(_)) {
-        let name = async |id: &str, fallback: &str| {
-            ticketry_settings::board_actor_for_mac(runtime.database, id)
-                .await
-                .ok()
-                .flatten()
-                .map(|actor| actor.mac_name)
-                .unwrap_or_else(|| fallback.to_owned())
-        };
-        return MoveResult::Conflict {
-            source_mac_name: name(&permit.source_mac, "the source Mac").await,
-            destination_mac_name: name(&permit.destination_mac, "the destination Mac").await,
-        };
-    }
+    let name = async |id: &str| {
+        ticketry_settings::board_actor_for_mac(runtime.database, id)
+            .await
+            .ok()
+            .flatten()
+            .map(|actor| actor.mac_name)
+    };
+    let reason = match error {
+        MoveCodeError::DestinationConflict(_) => {
+            return MoveResult::Conflict {
+                source_mac_name: name(&permit.source_mac)
+                    .await
+                    .unwrap_or_else(|| "the source Mac".to_owned()),
+                destination_mac_name: name(&permit.destination_mac)
+                    .await
+                    .unwrap_or_else(|| "the destination Mac".to_owned()),
+            };
+        }
+        MoveCodeError::RemoteLaunchNotAccepted => name(&permit.destination_mac)
+            .await
+            .map(|name| format!("{name} no longer accepts launches from other Macs."))
+            .unwrap_or_else(|| error.to_string()),
+        _ => error.to_string(),
+    };
     MoveResult::Refused {
-        reason: error.to_string(),
+        reason,
         code_copied,
         retry_same_operation: true,
     }

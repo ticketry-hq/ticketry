@@ -125,7 +125,7 @@ In steps 1 to 3 the Macs sync only while Ticketry is open on both. Step 4 lets T
 60. As a person moving to a Mac that has the module folder but no worktree for the ticket, I want Move to create the worktree from the pushed branch, so that I do not prepare anything by hand.
 61. As a person moving to a Mac that lacks the module folder, I want to be asked to clone or choose a folder first, so that Move can then finish.
 62. As a person, I want Move refused with a plain reason when the module has no git remote, I cannot push, or the other Mac is unreachable, so that I know why it is unavailable.
-63. As a person, I want the moved chat to stay one conversation in one tab with its history, and the ticket's other chats to stay where they are, so that a Move does not look like a new chat.
+63. As a person, I want Move to start a fresh chat in the verified destination worktree with a link to the readable original. I want each chat in its own tab and the ticket's other chats to stay where they are.
 64. As a person, I want a failed Move to leave the chat running where it was, so that a failure costs me nothing.
 
 ### Launching on another Mac
@@ -209,7 +209,7 @@ New terms for the glossary. They are added to the Studio and Rust context files 
 
 ### First, two runtime proofs
 
-Both proofs below have since been run on the person's two Macs; [Proof 1 results](proof-1-results.md) passes for one person's Full-access links and lists the rows still open. Two proofs gate the work that rests on them. Run the [two-Mac checklist](two-mac-checklist.md) and record the observations in [Proof 1 results](proof-1-results.md) and [Proof 2 results](proof-2-results.md).
+[Proof 1](proof-1-results.md) passed the two-way transport check on the person's two Macs with Full-access links and records the open installed checks. [Proof 2](proof-2-results.md) used checked standalone T3 releases. It led to the approved fresh-chat Move, which has already run on the installed pair. The installed T3 conversation-transfer check remains in the [two-Mac checklist](two-mac-checklist.md).
 
 **Proof 1, before step 1's connection work.** On the T3 Code versions installed on both of the person's Macs, show that a program that is not T3 Code's own client can: ask its own T3 Code for a client pairing to a linked environment; redeem that at the other Mac's T3 Code; and open the preview tunnel to a loopback port there, in both directions, for a long-lived two-way connection. The proof records:
 
@@ -219,7 +219,7 @@ Both proofs below have since been run on the person's two Macs; [Proof 1 results
 - how the connection behaves when idle under T3 Connect;
 - whether a link between two different people's T3 Code behaves the same as a link between one person's Macs, in particular when the two use different T3 Connect accounts or none. In the source a link is made with a pairing code and no account; this was never run. H3 rests on it;
 - how a listener can check, with its own T3 Code, that a dialler holds a valid session there (the proof of origin under "The connection");
-- whether an embedded chat view on this Mac can sign in to the other Mac's T3 Code with such a credential and load a thread page from its address, which is not a loopback address. Step 2 rests on this, and it is inferred today.
+- whether an embedded chat view on this Mac can sign in to the other Mac's T3 Code with such a credential and load a thread page from its address, which is not a loopback address. The installed walkthrough recorded an embedded remote chat with a completed turn on its owning Mac.
 
 If Proof 1 fails, decision 18's alternative applies: a private-network connection (same network or Tailscale). The sync link is written against a plain two-way byte stream, so the alternative replaces only the part that dials. Everything else in this spec is unchanged. That alternative needs its own listener and pairing and therefore its own short specification before it is built.
 
@@ -483,7 +483,7 @@ The person confirmed these seams on 2026-12-09.
 
 **Risks.**
 
-- Everything about T3 Code is unproven until Proof 1 and Proof 2 run. Proof 2 can leave Move without a way to carry the conversation.
+- The installed checklist still covers loss and recovery of the T3 link, native background operation, and the remaining cases in the proof records. The selected Move starts a fresh linked chat because T3 Code imports schedule a turn before Ticketry can attach the verified checkout and tools.
 - The person's T3 Code updates by itself. A T3 Code update can break the sync link or the chat page on one Mac. The readiness check and the version message are the only defences.
 - The existing link is reported as access "auto"; a full-access link in each direction may be needed, which the person sets up in T3 Code.
 - Twenty-one places in the code assume one writer (ticket numbers, revisions, ranks, hard deletes, local auto-increment keys, the status log's cursor, automatic launch from transition records and others). Step 1 is the largest part of this story, as the person was told.

@@ -6,6 +6,7 @@ use ticketry_runs::{
     refuse_fresh_board_chat_move_before_launch, settle_fresh_board_chat_move, BoardChatMove,
     BoardChatMoveEndpoint, FreshBoardChatMoveState,
 };
+use ticketry_settings::RemoteLaunchRefusal;
 use ticketry_workspace_runtime::MoveCodeError;
 use uuid::Uuid;
 
@@ -43,7 +44,12 @@ pub(super) async fn prepare(
         }
         ticketry_settings::require_remote_launch_consent(runtime.database)
             .await
-            .map_err(|_| MoveCodeError::DestinationUnreachable)?;
+            .map_err(|refusal| match refusal {
+                RemoteLaunchRefusal::NotAccepted => MoveCodeError::RemoteLaunchNotAccepted,
+                RemoteLaunchRefusal::PreferenceUnavailable => {
+                    MoveCodeError::RemoteLaunchPreferenceUnavailable
+                }
+            })?;
         let requester = ticketry_settings::board_actor_for_mac(runtime.database, peer)
             .await
             .map_err(invalid)?

@@ -7,6 +7,10 @@ use ticketry_agent_execution::StagePipelineService;
 
 #[tokio::test]
 async fn success_hold_after_exhausted_merge_retry_recovers_without_checkout_or_replayed_steps() {
+    // Stage pipelines are a core-edition capability.
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+        return;
+    }
     let (f, id) = RecoveryFixture::after_merge_retry("").await;
     let held = f.service.get(&id).await.unwrap();
     let evidence = f.evidence().await;
@@ -34,6 +38,10 @@ async fn success_hold_after_exhausted_merge_retry_recovers_without_checkout_or_r
 
 #[tokio::test]
 async fn run_item_after_exhausted_merge_retry_starts_in_shared_checkout_after_cleanup() {
+    // Stage pipelines are a core-edition capability.
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+        return;
+    }
     let (f, id) = RecoveryFixture::after_merge_retry("").await;
     let evidence = f.evidence().await;
     let old_attempts = evidence["stagePipelineStepAttempts"]["nodes"]

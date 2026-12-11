@@ -29,10 +29,10 @@ import {
 
 export type ApiRow = { id: string; name: string; [key: string]: unknown };
 export type ProjectRow = ApiRow & { slug: string };
-export type ModuleRow = ApiRow & { sequence_id: number };
+export type ModuleRow = ApiRow & { sequence_id: string };
 export type WorkItemRow = ApiRow & {
   key: string;
-  sequence_id: number;
+  sequence_id: string;
   state_id: string | null;
 };
 

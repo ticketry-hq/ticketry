@@ -17,7 +17,11 @@ pub(super) async fn load_from(
         .order_by_asc(provider::Column::Slug)
         .all(database)
         .await?;
+    let activated = super::current_provider_activation(database).await?;
     for row in &mut provider_rows {
+        if let Some(activated) = &activated {
+            row.activated = activated.contains(&row.slug);
+        }
         if let Some(provider) = Provider::from_slug(&row.slug) {
             row.supports_unattended = provider_contract(provider).metadata().supports_unattended;
         }

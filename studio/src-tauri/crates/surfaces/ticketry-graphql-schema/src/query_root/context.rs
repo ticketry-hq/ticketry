@@ -191,7 +191,19 @@ pub(super) fn builder_context() -> BuilderContext {
             ticketry_entities::stage_pipeline_run::Column::WorktreeId,
         ],
     );
+    add_uuid_columns::<ticketry_entities::BoardModuleFolderPresenceEntity>(
+        &mut context,
+        [ticketry_entities::BoardModuleFolderPresenceColumn::ModuleId],
+    );
+    add_uuid_columns::<ticketry_entities::BoardWorktreePresenceEntity>(
+        &mut context,
+        [
+            ticketry_entities::BoardWorktreePresenceColumn::TaskId,
+            ticketry_entities::BoardWorktreePresenceColumn::ModuleId,
+        ],
+    );
     add_app_setting_value_column(&mut context);
+    add_ticket_number_column(&mut context);
     add_launch_binding_stage_skills_column(&mut context);
     // Derived, Git-owned, and server-owned Worktree columns are never part of
     // a generated input, whatever the entity's mutation registration is.
@@ -211,6 +223,28 @@ pub(super) fn builder_context() -> BuilderContext {
     );
 
     context
+}
+
+fn add_ticket_number_column(context: &mut BuilderContext) {
+    use sea_orm::sea_query::ValueType;
+    use ticketry_entities::{issue, TicketNumber};
+    let mut options = ColumnOptions::default();
+    options.input_conversion = Some(Arc::new(|value| {
+        if value.is_null() {
+            return Ok(sea_orm::Value::String(None));
+        }
+        let number = value.string()?.parse::<TicketNumber>()
+            .map_err(|_| seaography::async_graphql::Error::new("Expected a decimal ticket number"))?;
+        Ok(number.into())
+    }));
+    options.output_conversion = Some(Arc::new(|value| {
+        <TicketNumber as ValueType>::try_from(value.clone())
+            .map(|number| Some(FieldValue::value(number.to_string())))
+            .map_err(|_| seaography::async_graphql::Error::new("Invalid stored ticket number"))
+    }));
+    context.types.column_options.insert(
+        EntityColumnId::of::<issue::Entity>(&issue::Column::SequenceId), options,
+    );
 }
 
 fn add_launch_binding_stage_skills_column(context: &mut BuilderContext) {

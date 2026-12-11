@@ -45,6 +45,11 @@ pub fn launch_rust_runtime(
     // MCP's launch service shares the slot the chat host is installed into
     // below, so `terminate_current_run` reaches it.
     let terminal_launch = composed.terminal_launch_service();
+    let board_workflow = composed.board_workflow_slot();
+    #[cfg(all(target_os = "macos", feature = "agent-chat"))]
+    super::board_commands::install_workflow(
+        &board_workflow, application.clone(), database.clone(), composed.chat_host_slot(), data_directory.clone(),
+    );
     launch_runtime.configure_terminal_authority(ticketry_terminal::TerminalRuntimeAuthority {
         database: database.clone(),
         paths: ticketry_launch::LaunchPathsService::new(database.clone()),
@@ -67,6 +72,7 @@ pub fn launch_rust_runtime(
                 guard,
                 Some(terminal_launch.clone()),
                 Some(composed.instant_run_ticket_titles().clone()),
+                board_workflow.clone(),
             )),
             None => Err(ticketry_mcp::McpStartupError::Other {
                 diagnostic: "this process does not own the data directory".to_owned(),
@@ -149,6 +155,15 @@ pub fn launch_rust_runtime(
         application,
     ))?;
     startup_trace.record("workspace-handoff-opened");
+    #[cfg(all(target_os = "macos", feature = "agent-chat"))]
+    super::board_sync_runtime::start(
+        application,
+        data_directory.clone(),
+        database.clone(),
+        composed.documents().clone(),
+        terminal_launch.clone(),
+        composed.worktree_operations().cloned(),
+    );
     *state
         .configuration
         .lock()

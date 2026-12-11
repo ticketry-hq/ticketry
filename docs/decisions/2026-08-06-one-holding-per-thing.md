@@ -1,5 +1,7 @@
 # One holding per thing — decision record
 
+The [Resume point amendment](../../studio/docs/adr/0017-person-resume-point.md) allows navigation to adopt a Person’s own remembered choice at window startup or activation. Apollo continues to own the rendered navigation.
+
 **Date:** 2026-08-06
 **Origin:** CODING-145, grilled before entering Spec
 **Method used:** [`../decision-making-method.md`](../decision-making-method.md)

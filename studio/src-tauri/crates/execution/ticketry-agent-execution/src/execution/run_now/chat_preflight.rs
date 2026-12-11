@@ -35,7 +35,7 @@ pub(crate) async fn chat_preflight(
     let settings = ticketry_settings::load_instant_launch_settings(database)
         .await
         .map_err(|error| storage_refusal(target, error.to_string()))?;
-    let host = resolve_ticket_host(choice, &settings, chat_host).map_err(|error| {
+    let host = resolve_ticket_host(choice, &settings, chat_host, decision.chat_environment_id.as_deref()).map_err(|error| {
         refusal(
             target.to_owned(),
             error.code_str(),

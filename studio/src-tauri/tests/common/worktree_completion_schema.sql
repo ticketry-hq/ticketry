@@ -22,9 +22,10 @@ CREATE TABLE worktracker_issue (
     state_id char(32), state_revision bigint NOT NULL, name varchar(512) NOT NULL,
     sequence_id integer NOT NULL, is_archived bool NOT NULL, rank varchar(64) NOT NULL,
     description text NOT NULL, workspace_tab_order text NOT NULL DEFAULT '[]',
-    created_at datetime NOT NULL, updated_at datetime NOT NULL,
-    UNIQUE(project_id, sequence_id)
+    created_at datetime NOT NULL, updated_at datetime NOT NULL
 );
+CREATE UNIQUE INDEX worktracker_issue_project_id_sequence_id_55f38730_uniq
+    ON worktracker_issue(project_id, sequence_id);
 CREATE TABLE worktracker_issuetypetransition (
     id integer PRIMARY KEY AUTOINCREMENT, issue_type_id char(32) NOT NULL,
     from_state_id char(32) NOT NULL, to_state_id char(32) NOT NULL,

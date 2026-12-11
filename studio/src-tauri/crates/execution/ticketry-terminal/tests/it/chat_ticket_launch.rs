@@ -88,6 +88,7 @@ impl RunHost for FakeChatHost {
 
 fn decision(provider: &str, profile: Option<&str>) -> LaunchPolicyDecision {
     LaunchPolicyDecision {
+        chat_environment_id: None,
         version: 3,
         decision_id: "decision-chat-1".to_owned(),
         policy_identity: "binding:1".to_owned(),
@@ -118,6 +119,7 @@ fn decision(provider: &str, profile: Option<&str>) -> LaunchPolicyDecision {
 
 fn request(decision: &LaunchPolicyDecision) -> CreateTerminalSession {
     CreateTerminalSession {
+        chat_environment_id: None,
         client_request_id: decision.decision_id.clone(),
         project_id: decision.project_id.clone(),
         issue_id: decision.task_id.clone(),
@@ -348,6 +350,7 @@ mod chat_ticket_launch {
         fixture.host.accepting.store(true, Ordering::SeqCst);
         let decision = decision("claude", None);
         let decision = LaunchPolicyDecision {
+            chat_environment_id: None,
             model: None,
             ..decision
         };

@@ -76,11 +76,23 @@ impl ActiveModelBehavior for ActiveModel {
             )));
         }
 
+        if self.id.is_not_set() {
+            // The same new type made while apart must retain one identity.
+            // Already occupied identities can belong to rows renamed locally.
+            for generation in 0..=existing.len() {
+                let key = serde_json::json!(["issue-type", project_id, name, level, generation]);
+                let candidate =
+                    uuid::Uuid::new_v5(&uuid::Uuid::NAMESPACE_OID, key.to_string().as_bytes())
+                        .simple()
+                        .to_string();
+                if existing.iter().all(|row| row.id != candidate) {
+                    self.id = Set(candidate);
+                    break;
+                }
+            }
+        }
         self.project_id = Set(project_id);
         self.name = Set(name);
-        if self.id.is_not_set() {
-            self.id = Set(uuid::Uuid::new_v4().simple().to_string());
-        }
         if self.color.is_not_set() {
             self.color = Set(String::new());
         }

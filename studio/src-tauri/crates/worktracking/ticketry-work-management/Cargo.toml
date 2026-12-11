@@ -9,6 +9,7 @@ publish = false
 test-support = []
 
 [dependencies]
+num-bigint = "=0.4.8"
 async-graphql.workspace = true
 chrono.workspace = true
 reqwest.workspace = true
@@ -19,6 +20,7 @@ seaolim.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
+ticketry-board-sync.workspace = true
 ticketry-data-directory.workspace = true
 ticketry-diagnostics.workspace = true
 ticketry-edition.workspace = true

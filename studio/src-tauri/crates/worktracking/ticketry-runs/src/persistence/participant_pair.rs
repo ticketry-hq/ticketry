@@ -8,6 +8,8 @@
 use async_trait::async_trait;
 use sea_orm::DatabaseTransaction;
 
+use crate::board_chat_move::FreshBoardChatMove;
+
 use super::intent::LaunchIntent;
 use super::launch_preparation::LaunchPreparationParticipant;
 use super::RunsPersistenceError;
@@ -20,6 +22,12 @@ pub struct ParticipantPair<'a>(
 
 #[async_trait]
 impl LaunchPreparationParticipant for ParticipantPair<'_> {
+    fn fresh_board_chat_move(&self) -> Option<&FreshBoardChatMove<'_>> {
+        self.0
+            .fresh_board_chat_move()
+            .or_else(|| self.1.fresh_board_chat_move())
+    }
+
     async fn prepare_in(
         &self,
         transaction: &DatabaseTransaction,
@@ -79,6 +87,7 @@ mod tests {
 
     fn intent() -> LaunchIntent {
         LaunchIntent {
+            chat_environment_id: None,
             effect_id: "effect".into(),
             agent_run_id: "run".into(),
             automation_attempt_id: None,

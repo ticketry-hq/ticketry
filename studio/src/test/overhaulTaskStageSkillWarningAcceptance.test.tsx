@@ -1,11 +1,10 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it } from "vitest";
 import { Terminal, useTerminalStore, useStoryEndedRuns } from "../features/agents/terminal";
 import { useAgentStatusStore } from "../features/agents/status/testStore";
 import { documentOperationName } from "../graphql-foundation/typedDocument";
 import { installDesktopGraphQlRuntime } from "./desktopGraphQlRuntime";
-
-vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => true, invoke: vi.fn().mockResolvedValue(false) }));
+import { installWorkspaceViewerTransport } from "./renderedTaskWorkspaceTerminalFixture";
 
 const missing = {
   status: "checked", provider: "codex", code: null, message: null,
@@ -17,6 +16,7 @@ const missing = {
 let report: unknown = missing;
 
 beforeEach(() => {
+  installWorkspaceViewerTransport();
   report = missing;
   installDesktopGraphQlRuntime(async (_document, variables) => ({
     agent_runs: { __typename: "AgentRunsConnection", nodes: [{

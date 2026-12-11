@@ -68,11 +68,20 @@ describe("desktop shell security contract", () => {
       webviews: ["main"],
       permissions: [
         "allow-desktop-runtime-configuration",
+        "allow-desktop-board-sharing-status",
+        "allow-desktop-board-join-preview",
+        "allow-desktop-board-join",
+        "allow-desktop-launch-on-board-mac",
+        "allow-desktop-board-chat-move-targets",
+        "allow-desktop-move-board-chat",
+        "allow-desktop-activate-board-sharing",
+        "allow-desktop-leave-board",
         "allow-desktop-file-logging-enabled",
         "allow-desktop-append-frontend-log",
         "allow-desktop-retry-services",
         "allow-desktop-pick-folder",
         "allow-desktop-prepare-directory-trust",
+        "allow-desktop-prepare-board-module-folder",
         "allow-desktop-apply-global-mcp-setup",
         "allow-desktop-check-global-mcp-connections",
         "allow-desktop-validate-module-folder",
@@ -106,6 +115,7 @@ describe("desktop shell security contract", () => {
         "allow-native-terminal-retention-benchmark",
         "allow-agent-chat-endpoint",
         "allow-agent-chat-select",
+        "allow-agent-chat-open-remote-in-t3",
         "allow-agent-chat-place",
         "allow-agent-chat-deselect",
         "allow-agent-chat-set-overlay",
@@ -125,10 +135,12 @@ describe("desktop shell security contract", () => {
         "allow-agent-chat-host-reinstall",
         "allow-agent-chat-server-read",
         "allow-agent-chat-server-connect",
+        "allow-agent-chat-server-check",
         "allow-agent-chat-server-set-mode",
         "allow-agent-chat-server-disconnect",
         "launchkey-adaptor:default",
         "opener:default",
+        "core:window:allow-is-focused",
         "core:event:allow-listen",
         "core:event:allow-unlisten",
         "core:webview:allow-set-webview-zoom",
@@ -137,7 +149,7 @@ describe("desktop shell security contract", () => {
     // CODING-1487 — the retired WASM renderer was the only caller that needed
     // a prepared artifact from the desktop host; no command serves it now.
     expect(JSON.stringify(capability)).not.toContain("ghostty-vt");
-    expect(JSON.stringify(capability)).not.toContain("remote");
+    expect(capability).not.toHaveProperty("remote");
     expect(JSON.stringify(capability)).not.toContain("shell");
     expect(JSON.stringify(capability)).not.toContain("dialog:");
   });

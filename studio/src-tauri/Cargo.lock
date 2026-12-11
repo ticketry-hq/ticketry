@@ -7138,6 +7138,7 @@ version = "0.2.0"
 dependencies = [
  "async-graphql",
  "async-trait",
+ "axum",
  "chrono",
  "futures-util",
  "http",
@@ -7161,6 +7162,8 @@ dependencies = [
  "tauri-plugin-opener",
  "tempfile",
  "ticketry-agent-execution",
+ "ticketry-board-link",
+ "ticketry-board-sync",
  "ticketry-chat-host",
  "ticketry-codex-app-server",
  "ticketry-data-directory",
@@ -7201,6 +7204,7 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "tempfile",
+ "ticketry-board-sync",
  "ticketry-diagnostics",
  "ticketry-edition",
  "ticketry-entities",
@@ -7218,6 +7222,40 @@ dependencies = [
 ]
 
 [[package]]
+name = "ticketry-board-link"
+version = "0.0.0"
+dependencies = [
+ "futures-util",
+ "libc",
+ "ring",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "ticketry-chat-host",
+ "tokio",
+ "tokio-tungstenite",
+ "zeroize",
+]
+
+[[package]]
+name = "ticketry-board-sync"
+version = "0.0.0"
+dependencies = [
+ "futures-util",
+ "sea-orm",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "ticketry-entities",
+ "ticketry-runs",
+ "ticketry-settings",
+ "tokio",
+ "url",
+ "uuid",
+]
+
+[[package]]
 name = "ticketry-chat-host"
 version = "0.0.0"
 dependencies = [
@@ -7229,6 +7267,8 @@ dependencies = [
  "libc",
  "qrcodegen",
  "reqwest",
+ "rustls",
+ "rustls-platform-verifier",
  "sea-orm",
  "serde",
  "serde_json",
@@ -7238,6 +7278,7 @@ dependencies = [
  "ticketry-entities",
  "ticketry-launch",
  "ticketry-runs",
+ "ticketry-workspace-runtime",
  "tokio",
  "tokio-tungstenite",
  "uuid",
@@ -7272,6 +7313,7 @@ name = "ticketry-desktop"
 version = "0.0.0"
 dependencies = [
  "async-graphql",
+ "async-trait",
  "axum",
  "base64 0.22.1",
  "cc",
@@ -7295,6 +7337,8 @@ dependencies = [
  "taurpc",
  "tempfile",
  "ticketry-agent-execution",
+ "ticketry-board-link",
+ "ticketry-board-sync",
  "ticketry-chat-host",
  "ticketry-data-directory",
  "ticketry-diagnostics",
@@ -7444,6 +7488,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "ticketry-data-directory",
+ "ticketry-entities",
  "ticketry-mcp",
  "ticketry-work-management",
  "tokio",
@@ -7461,6 +7506,7 @@ dependencies = [
  "sha2 0.10.9",
  "tempfile",
  "ticketry-agent-execution",
+ "ticketry-board-sync",
  "ticketry-data-directory",
  "ticketry-documents",
  "ticketry-edition",
@@ -7657,6 +7703,7 @@ version = "0.0.0"
 dependencies = [
  "async-graphql",
  "chrono",
+ "num-bigint",
  "rand 0.8.7",
  "reqwest",
  "sea-orm",
@@ -7666,6 +7713,7 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "tempfile",
+ "ticketry-board-sync",
  "ticketry-data-directory",
  "ticketry-diagnostics",
  "ticketry-edition",
@@ -7690,7 +7738,9 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
+ "tauri-graphql",
  "tempfile",
+ "ticketry-board-sync",
  "ticketry-data-directory",
  "ticketry-documents",
  "ticketry-edition",
@@ -7825,7 +7875,11 @@ checksum = "8f72a05e828585856dacd553fba484c242c46e391fb0e58917c942ee9202915c"
 dependencies = [
  "futures-util",
  "log",
+ "rustls",
+ "rustls-native-certs",
+ "rustls-pki-types",
  "tokio",
+ "tokio-rustls",
  "tungstenite",
 ]
 
@@ -8096,6 +8150,8 @@ dependencies = [
  "httparse",
  "log",
  "rand 0.9.5",
+ "rustls",
+ "rustls-pki-types",
  "sha1 0.10.7",
  "thiserror 2.0.19",
 ]

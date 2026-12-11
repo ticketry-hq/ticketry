@@ -243,6 +243,7 @@ async fn initialize_with_worktracker_commands_and_install_inner(
     let instant_run_ticket_titles =
         ticketry_terminal::InstantRunTicketTitleService::production(worktracker_database.clone());
     let (run_hosts, chat_host_slot) = run_hosts::compose(&worktracker_database);
+    let board_workflow = ticketry_work_management::BoardWorkflowSlot::default();
     let terminal_services = Some(crate::query_root::TerminalServices {
         launch: ticketry_terminal::TerminalLaunchService::new(
             worktracker_database.clone(),
@@ -252,7 +253,9 @@ async fn initialize_with_worktracker_commands_and_install_inner(
             ticketry_launch::LaunchAuthorityService::new(worktracker_database.clone()),
         ))
         // Run Now and Graph Runs resolve a ticket's host against this slot.
-        .with_chat_host(chat_host_slot.clone()),
+        .with_chat_host(chat_host_slot.clone())
+        // Pipeline success moves reach a Workflow chat on another Mac.
+        .with_board_workflow(board_workflow.clone()),
         viewers: viewer_ownership.clone(),
         output_activity: ticketry_terminal::TerminalOutputActivityService::production(
             worktracker_database.clone(),
@@ -260,19 +263,27 @@ async fn initialize_with_worktracker_commands_and_install_inner(
         instant_run_ticket_titles: Some(instant_run_ticket_titles.clone()),
         run_hosts,
     });
-    let schema = crate::query_root::foundation_schema_with_terminal_services(
+    let attachments = ticketry_work_management::AttachmentStorage::new(media_root);
+    ticketry_work_management::prepare_existing_attachments(&worktracker_database, &attachments)
+        .await
+        .map_err(|error| FoundationInitializationError::new(
+            FoundationInitializationErrorCode::WorktrackerDatabaseOpen,
+            format!("could not index registered attachments: {error}"),
+        ))?;
+    let schema = crate::query_root::product_schema(
         foundation_database,
         Some(worktracker_database.clone()),
         Some(ticketry_work_management::CommandDatabase(
             worktracker_database.clone(),
         )),
-        Some(ticketry_work_management::AttachmentStorage::new(media_root)),
+        Some(attachments),
         Some(settings_repository),
         readiness_data_directory.map(Path::to_path_buf),
         work_facts,
-        worktree_operations,
+        worktree_operations.clone(),
         Some(documents.clone()),
         terminal_services.clone(),
+        Some(board_workflow.clone()),
     )?;
     api.install_endpoint(GraphQlEndpoint::new(schema))
         .map_err(|error| {
@@ -285,6 +296,7 @@ async fn initialize_with_worktracker_commands_and_install_inner(
         commands: worktracker_database,
         documents,
         document_watch,
+        worktree_operations,
         workspace_reconciled,
         viewer_ownership,
         terminal_runtime,
@@ -295,6 +307,7 @@ async fn initialize_with_worktracker_commands_and_install_inner(
             .clone(),
         instant_run_ticket_titles,
         chat_host_slot,
+        board_workflow,
     })
 }
 

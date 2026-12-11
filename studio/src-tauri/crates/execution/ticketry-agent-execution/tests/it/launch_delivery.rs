@@ -67,6 +67,7 @@ impl TerminalCleanupRuntime for SettlingCleanupRuntime {
 
 pub(super) fn decision() -> LaunchPolicyDecision {
     LaunchPolicyDecision {
+        chat_environment_id: None,
         version: 3,
         decision_id: "decision-1843".to_owned(),
         policy_identity: "binding:1".to_owned(),
@@ -271,7 +272,7 @@ async fn continued_handoff_checks_the_live_provider_and_its_persisted_directory(
         .unwrap()
         .into_string();
     database.execute_unprepared(&format!(
-        "INSERT INTO agent_runs (id, issue_id, agent, status, started_at, scope, cwd) VALUES ('{run_id}', '{CLAIMED_CHILD}', 'claude', 'running', '2026-08-19 12:30:00', 'task', '{}'); INSERT INTO agent_terminal_sessions (agent_run_id, tmux_session_name, task_id, module_id, project_id, created_at, scope, agent) VALUES ('{run_id}', '{session_name}', '{CLAIMED_CHILD}', '{MODULE}', '{PROJECT}', '2026-08-19 12:30:00', 'task', 'claude');", live_folder.path().display()
+        "INSERT INTO agent_runs (id, issue_id, agent, status, started_at, scope, cwd, workflow_chat) VALUES ('{run_id}', '{CLAIMED_CHILD}', 'claude', 'running', '2026-08-19 12:30:00', 'task', '{}', 1); INSERT INTO agent_terminal_sessions (agent_run_id, tmux_session_name, task_id, module_id, project_id, created_at, scope, agent) VALUES ('{run_id}', '{session_name}', '{CLAIMED_CHILD}', '{MODULE}', '{PROJECT}', '2026-08-19 12:30:00', 'task', 'claude');", live_folder.path().display()
     )).await.unwrap();
     let name = format!("ticketry-disposable-stage-skill-{}", uuid::Uuid::new_v4());
     let wrong_provider_skill = live_folder.path().join(".agents/skills").join(&name);
@@ -283,6 +284,7 @@ async fn continued_handoff_checks_the_live_provider_and_its_persisted_directory(
     .unwrap();
     let mut decision = decision();
     decision.handoff = true;
+    decision.caller_scope = CallerScope::Subtree;
     decision.stage_skills = vec![name.clone()];
     record(&database, &decision).await.unwrap();
     let launch =

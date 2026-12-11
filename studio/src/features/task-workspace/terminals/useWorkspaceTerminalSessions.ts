@@ -119,6 +119,7 @@ export function useWorkspaceTerminalSessions(
     runsResolved: Boolean(bucket && projectId) && liveRunsResolved &&
       endedRead.isResolved && resumableRead.isResolved,
     endedRuns,
+    chatHistory: storyEndedRead.chatRuns,
     resumableSessions: conversationRunId ? [] : bucketResumableSessions,
     restorationExcludedRunIds: knownResumableRunIds.current,
     focusSession,

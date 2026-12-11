@@ -2,6 +2,7 @@ import type { ChatHostState } from "../../../runtime";
 import type { ChatHostInstallStatus } from "../../../runtime/chatHostInstallPayload";
 import { CHAT_HOST_SERVER_CHANGED, CHAT_HOST_SIGN_IN_EXPIRED } from "../../../runtime/chatHostStatusPayload";
 import { installBlocksChat, isAttachedLaunch } from "../../agent-chat";
+import type { ChatDeviceChoices } from "../../agent-chat/server-mode/useChatDeviceChoices";
 import type { ChosenRunHost } from "../terminal";
 
 export const CHAT_HOST_STARTING_NOTE = "Chat host is starting…";
@@ -26,6 +27,7 @@ export type RunHostOverride =
       readonly defaultHost: ChosenRunHost | null;
       /** Why 'Run in chat' cannot be chosen now; null when it can. */
       readonly chatNote: string | null;
+      readonly chatDevices?: ChatDeviceChoices;
     };
 
 export interface RunHostOverrideSources {

@@ -32,6 +32,7 @@ async fn chat_decision(chat: &ChatDelivery, id: &str, scope: CallerScope) -> Lau
     record(
         &chat.database,
         &LaunchPolicyDecision {
+            chat_environment_id: None,
             decision_id: id.to_owned(),
             idempotency_key: format!("key-{id}"),
             caller_scope: scope,

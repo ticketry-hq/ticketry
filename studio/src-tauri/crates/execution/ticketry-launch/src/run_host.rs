@@ -83,6 +83,12 @@ pub trait RunHost: Send + Sync + 'static {
         self.is_ready()
     }
 
+    /// A concrete environment is admitted only by an environment-aware router.
+    fn accepts_environment(&self, environment: Option<&str>, for_ticket: bool) -> bool {
+        environment.is_none()
+            && if for_ticket { self.accepts_ticket_launches() } else { self.is_ready() }
+    }
+
     /// True while a change of chat server is saved but not yet applied
     /// (plan D17): no new chat may start, on either server, until restart.
     /// Ending, watching and cleanup are unaffected.
@@ -193,6 +199,17 @@ impl ChatHostSlot {
     pub fn accepts_ticket_launches(&self) -> bool {
         self.host()
             .is_some_and(|host| host.accepts_ticket_launches() && !host.switching_servers())
+    }
+
+    /// Resolves launch readiness for the requested environment before writes.
+    pub fn ready_for_environment(
+        &self,
+        environment: Option<&str>,
+        for_ticket: bool,
+    ) -> Result<Arc<dyn RunHost>, RunHostError> {
+        self.host()
+            .filter(|host| !host.switching_servers() && host.accepts_environment(environment, for_ticket))
+            .ok_or(RunHostError::Unavailable)
     }
 
     /// A run's standing through the installed host; `Unknown` when no host

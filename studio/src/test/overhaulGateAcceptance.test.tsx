@@ -25,7 +25,9 @@ function markedFiles(): string[] {
 // Keep the integrated allocation contiguous: missing or unexpected cases fail.
 // Chat ticket runs (Phase 3) hold 926 to 930, the chat host install (Phase 5)
 // 931 to 935, phone pairing (Phase 4) 936 to 938 and the attached T3
-// server (Phase 6) 939 to 946, each added as its slice lands.
+// server (Phase 6) 939 to 946, each added as its slice lands. Multi-device
+// (CDN-3623) holds 947 onward; 985 is the attachment
+// sync case already cited by the board-sharing feature map.
 const acceptanceIds = [
   ...Array.from({ length: 930 }, (_, index) =>
 
@@ -47,6 +49,32 @@ const acceptanceIds = [
   "944",
   "945",
   "946",
+  "947",
+  "948",
+  "949",
+  "950",
+  "951",
+  "952",
+  "953",
+  "954",
+  "955",
+  "956",
+  "957",
+  "958",
+  "959",
+  "960",
+  "961",
+  "962",
+  "963",
+  "964",
+  "965",
+  "966",
+  "967",
+  "968",
+  "969",
+  "970",
+  "971",
+  "985",
 ];
 
 describe("overhaul acceptance gate", () => {

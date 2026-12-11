@@ -7,7 +7,6 @@ vi.mock("../../settings/instant/instantLaunchSettingQuery", () => ({
   cachedInstantLaunchSettings: () =>
     settings.defaultHost === undefined ? undefined : { defaultHost: settings.defaultHost },
 }));
-vi.mock("./liveChatIncumbent", () => ({ liveChatRunOn: () => null }));
 const host = vi.hoisted(() => ({ desktop: true, chatBuild: true, state: "ready", attached: false }));
 vi.mock("@tauri-apps/api/core", async (actual) => ({
   ...(await actual<object>()),
@@ -33,7 +32,7 @@ describe("the launch refusal toast for a host's start failure (S6 review #7)", (
   });
 
   it("reads in words, not the raw code, and offers nothing on a terminal run", () => {
-    toastLaunchRefusal("Agent run could not be started", "terminal_runtime_start_failed", "item-1", handlers(), {
+    toastLaunchRefusal("Agent run could not be started", "terminal_runtime_start_failed", handlers(), {
       host: "terminal",
     });
     const [message, actions] = lastToast();
@@ -44,7 +43,7 @@ describe("the launch refusal toast for a host's start failure (S6 review #7)", (
 
   it("offers Run in terminal when the person chose Chat", () => {
     const ways = handlers();
-    toastLaunchRefusal("Agent run could not be started", "terminal_runtime_start_failed", "item-1", ways, {
+    toastLaunchRefusal("Agent run could not be started", "terminal_runtime_start_failed", ways, {
       host: "t3_thread",
     });
     const [message, actions] = lastToast();
@@ -54,7 +53,7 @@ describe("the launch refusal toast for a host's start failure (S6 review #7)", (
 
   it("offers Run in terminal when no host was chosen and the default is Chat", () => {
     settings.defaultHost = "t3_thread";
-    toastLaunchRefusal("Agent run could not be started", "terminal_runtime_start_failed", "item-1", handlers());
+    toastLaunchRefusal("Agent run could not be started", "terminal_runtime_start_failed", handlers());
     expect(lastToast()[1]?.map((action) => action.label)).toEqual(["Run in terminal"]);
   });
 
@@ -65,19 +64,19 @@ describe("the launch refusal toast for a host's start failure (S6 review #7)", (
   ])("offers nothing when no host was chosen, the default is Chat, but %s (Rust ran it on the terminal)", (_why, change) => {
     settings.defaultHost = "t3_thread";
     Object.assign(host, change);
-    toastLaunchRefusal("Agent run could not be started", "terminal_runtime_start_failed", "item-1", handlers());
+    toastLaunchRefusal("Agent run could not be started", "terminal_runtime_start_failed", handlers());
     expect(lastToast()[1] ?? []).toEqual([]);
   });
 
   it("offers nothing when no host was chosen and the default is Terminal", () => {
     settings.defaultHost = "terminal";
-    toastLaunchRefusal("Agent run could not be started", "terminal_runtime_start_failed", "item-1", handlers());
+    toastLaunchRefusal("Agent run could not be started", "terminal_runtime_start_failed", handlers());
     expect(lastToast()[1] ?? []).toEqual([]);
   });
 
   it("names T3 Code in an attached launch, with Retry and Run in terminal, never a restart", () => {
     host.attached = true;
-    toastLaunchRefusal("Agent run could not be started", "chat_host_unavailable", "item-1", handlers(), {
+    toastLaunchRefusal("Agent run could not be started", "chat_host_unavailable", handlers(), {
       host: "t3_thread",
     });
     const [message, actions] = lastToast();
@@ -88,7 +87,7 @@ describe("the launch refusal toast for a host's start failure (S6 review #7)", (
   });
 
   it("keeps the built-in sentence for the built-in host", () => {
-    toastLaunchRefusal("Agent run could not be started", "chat_host_unavailable", "item-1", handlers(), {
+    toastLaunchRefusal("Agent run could not be started", "chat_host_unavailable", handlers(), {
       host: "t3_thread",
     });
     expect(lastToast()[0]).toBe("Agent run could not be started: Chat host is not running.");

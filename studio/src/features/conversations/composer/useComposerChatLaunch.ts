@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { apiErrorMessage } from "../../../shared/api/errors";
 import { attachedLaunchNow, T3_CODE_NOT_RUNNING } from "../../agent-chat";
+import { chatDeviceRefusalMessage } from "../../agent-chat/server-mode/useChatDeviceChoices";
 import { chatServerSwitchPendingNow, SERVER_COPY } from "../../agent-chat/server-mode";
 import { launchChatConversation, type ChatLaunchResult } from "../../agents/terminal";
 import {
@@ -27,6 +28,7 @@ export interface ChatLaunchRequest extends HeldChatRequest {
   readonly prompt: string;
   /** Whether a chat may be tried: Ready, or a status not yet known (the server decides). */
   readonly hostReady: boolean;
+  readonly deviceRefusal?: string;
 }
 
 /**
@@ -59,7 +61,11 @@ async function run(
   moduleId: string,
   request: ChatLaunchRequest,
 ): Promise<void> {
-  const held: HeldChatRequest = { hostChoice: request.hostChoice, provider: request.provider };
+  const held: HeldChatRequest = {
+    hostChoice: request.hostChoice,
+    provider: request.provider,
+    chatEnvironmentId: request.chatEnvironmentId,
+  };
   const current = store().getState().chatLaunchAttempt + 1;
   store().setState({ chatLaunchAttempt: current, chatLaunch: { kind: "pending", request: held } });
   const isCurrent = () => store().getState().chatLaunchAttempt === current;
@@ -76,9 +82,10 @@ async function run(
         moduleId,
         prompt: request.prompt,
         ...(request.provider ? { provider: request.provider } : {}),
+        ...(request.chatEnvironmentId ? { chatEnvironmentId: request.chatEnvironmentId } : {}),
       },
       request.hostReady,
-      notRunningMessage(),
+      request.deviceRefusal ?? chatDeviceRefusalMessage(request.chatEnvironmentId) ?? notRunningMessage(),
     );
   } catch (error) {
     // Nothing says where this failed, so the chat may exist: never offer a terminal.

@@ -20,6 +20,7 @@ export function ChatMcpAttentionAction({ issueId }: { issueId: string }) {
     const task = compactWorktrackerId(issueId);
     const run = Object.values(holding.runs).find((candidate) =>
       candidate.host === CHAT_RUN_HOST &&
+      !candidate.board_location?.remote &&
       candidate.task_id !== null &&
       compactWorktrackerId(candidate.task_id) === task &&
       candidate.attention_reason === CHAT_MCP_UNREACHED &&

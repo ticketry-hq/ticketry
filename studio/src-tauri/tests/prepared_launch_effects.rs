@@ -144,6 +144,7 @@ fn id(value: u128) -> String {
 /// the caller before any side effect exists.
 fn intent(seed: u128, base: u128, attempt: Option<String>) -> LaunchIntent {
     LaunchIntent {
+        chat_environment_id: None,
         effect_id: id(seed),
         agent_run_id: format!("run-{seed}"),
         automation_attempt_id: attempt,

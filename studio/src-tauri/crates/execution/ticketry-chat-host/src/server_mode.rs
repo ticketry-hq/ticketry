@@ -1,7 +1,5 @@
-//! The saved chat-server mode: the built-in server Ticketry starts, or the
-//! user's own T3 Code server. Saved in `<data-dir>/chat-host/server-mode.json`
-//! and read once per launch by the desktop; a change takes effect at the next
-//! launch (plan D16).
+//! The local default for preparing new chats. Older profiles may still
+//! have the retired exclusive server-mode record.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -45,6 +43,43 @@ pub fn read_server_mode(data_dir: &Path) -> ServerMode {
 pub fn write_server_mode(data_dir: &Path, mode: ServerMode) -> io::Result<()> {
     let bytes = serde_json::to_vec(&StoredMode { mode }).map_err(io::Error::other)?;
     write_private(&mode_path(data_dir), &bytes)
+}
+
+/// The default for new chats. Existing runs retain their environment.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChatDeviceDefault {
+    pub mode: ServerMode,
+    pub environment_id: Option<String>,
+}
+
+fn default_path(data_dir: &Path) -> PathBuf {
+    chat_host_dir(data_dir).join("chat-device-default.json")
+}
+
+pub fn read_chat_device_default(data_dir: &Path) -> Option<ChatDeviceDefault> {
+    if let Some(default) = read_if_present(&default_path(data_dir))
+        .ok()
+        .flatten()
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+    {
+        return Some(default);
+    }
+    let bytes = read_if_present(&mode_path(data_dir)).ok().flatten()?;
+    let mode = serde_json::from_slice::<StoredMode>(&bytes).ok()?.mode;
+    let environment_id = if mode == ServerMode::Attached {
+        crate::saved_connection(data_dir).map(|connection| connection.environment_id)
+    } else {
+        None
+    };
+    Some(ChatDeviceDefault {
+        mode,
+        environment_id,
+    })
+}
+
+pub fn write_chat_device_default(data_dir: &Path, default: &ChatDeviceDefault) -> io::Result<()> {
+    let bytes = serde_json::to_vec(default).map_err(io::Error::other)?;
+    write_private(&default_path(data_dir), &bytes)
 }
 
 #[cfg(test)]

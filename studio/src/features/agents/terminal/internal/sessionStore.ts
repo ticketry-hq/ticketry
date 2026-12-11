@@ -646,6 +646,7 @@ export const useTerminalStore = createApolloStore<TerminalStoreState>("terminal-
     // dismissed, so this must not be widened into gating on the live-set.
     const dismissed = dismissedRunsFor(taskId);
     for (const run of runs) {
+      if (run.board_location?.remote) continue;
       // ProjectRunStatus decides whether a new tab may be restored. An already
       // mounted dead tab stays mounted until a terminal outcome event settles
       // it, because a later authoritative snapshot may repair false liveness.

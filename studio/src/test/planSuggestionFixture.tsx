@@ -45,7 +45,7 @@ export function mountProposal({ existing = false, newerStory = false, fullDetail
   let moduleGate: Promise<void> | null = null;
   let heldModuleId = "module-2";
   const created = {
-    __typename: "WorktrackerIssue", id: "created-story", name: "My release story", sequenceId: 3, rank: "V",
+    __typename: "WorktrackerIssue", id: "created-story", name: "My release story", sequenceId: "3", rank: "V",
     parentId: null, moduleId: "module-1", stateId: "idea", stateRevision: 1, sprintId: "release",
     updatedAt: "2026-10-04", issueType: { id: "story-type", name: "Story" },
   } satisfies NonNullable<SprintSuggestionRecordFragment["issue"]>;
@@ -53,19 +53,19 @@ export function mountProposal({ existing = false, newerStory = false, fullDetail
     project: { __typename: "WorktrackerProjectConnection", nodes: [{ __typename: "WorktrackerProject", id: "project-1", name: "Planner", slug: "PLAN" }] },
     states: { __typename: "WorktrackerStateConnection", nodes: [{ __typename: "WorktrackerState", id: "idea", name: "Implement", group: "backlog", color: "", sortOrder: 0 }] },
     issueTypes: { __typename: "WorktrackerIssuetypeConnection", nodes: [{ __typename: "WorktrackerIssuetype", id: "story-type", name: "Story", level: "task" }, { __typename: "WorktrackerIssuetype", id: "epic-type", name: "Epic", level: "module" }] },
-    modules: { __typename: "WorktrackerIssueConnection", nodes: [{ __typename: "WorktrackerIssue", id: "module-1", name: "Module 1", sequenceId: 1, presentation: { __typename: "WorktrackerModulePresentationConnection", nodes: [] } }] },
+    modules: { __typename: "WorktrackerIssueConnection", nodes: [{ __typename: "WorktrackerIssue", id: "module-1", name: "Module 1", sequenceId: "1", presentation: { __typename: "WorktrackerModulePresentationConnection", nodes: [] } }] },
     sprints: { __typename: "WorktrackerSprintConnection", nodes: [{ __typename: "WorktrackerSprint", id: "release", name: "October release", status: "planned", rank: "V", createdAt: "2026-10-04" }] },
     workItems: { __typename: "WorktrackerIssueConnection", nodes: new Array<NonNullable<SprintSuggestionRecordFragment["issue"]>>() },
   };
   if (newerStory) {
     http.tree("module-2", { rootIds: ["newer-story"], children: {}, order: ["newer-story"] });
     http.workItems([workItem({ id: "newer-story", name: "A different story", parent_id: null, state: { id: "idea", name: "Implement", group: "backlog", color: null }, issue_type: { id: "story-type", name: "Story", level: "task", color: null, sort_order: 0 } })]);
-    graph.modules.nodes.push({ ...graph.modules.nodes[0], id: "module-2", name: "Module 2", sequenceId: 2 });
-    graph.workItems.nodes.push({ ...created, id: "newer-story", name: "A different story", moduleId: "module-2", sequenceId: 4 });
+    graph.modules.nodes.push({ ...graph.modules.nodes[0], id: "module-2", name: "Module 2", sequenceId: "2" });
+    graph.workItems.nodes.push({ ...created, id: "newer-story", name: "A different story", moduleId: "module-2", sequenceId: "4" });
   }
   let extras: SprintSuggestionRecordFragment[] = bulkStories ? ["First", "Second"].map((name, index) => ({
     ...current, id: `existing-${index}`, issueId: `existing-story-${index}`, proposedName: null, proposedEpicId: null,
-    issue: { ...created, id: `existing-story-${index}`, name: `${name} existing`, sequenceId: index + 4, sprintId: null },
+    issue: { ...created, id: `existing-story-${index}`, name: `${name} existing`, sequenceId: String(index + 4), sprintId: null },
   })) : [];
   graph.workItems.nodes.push(...extras.flatMap((row) => row.issue ? [row.issue] : []));
   let backgroundAfter = -1;

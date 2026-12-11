@@ -41,14 +41,16 @@ pub(crate) async fn capture(
         .await
         .map_err(|e| e.to_string())?
         .ok_or("Choose a default model in Settings before finding stories.")?;
-    let active = ticketry_entities::provider::Entity::find()
+    let provider = ticketry_entities::provider::Entity::find()
         .filter(ticketry_entities::provider::Column::Slug.eq(&default.provider))
-        .filter(ticketry_entities::provider::Column::Activated.eq(true))
         .one(txn)
         .await
         .map_err(|e| e.to_string())?
-        .is_some();
-    if !active {
+        .ok_or("The default provider is not activated.")?;
+    if !ticketry_settings::current_provider_is_active(txn, &provider)
+        .await
+        .map_err(|e| e.to_string())?
+    {
         return Err("The default provider is not activated.".into());
     }
     if default.provider != "codex" {

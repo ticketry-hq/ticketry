@@ -17,11 +17,11 @@ use ticketry_chat_host::{
     ChatHostStatus, ChatHostSupervisor, PhoneAccess, PhoneAddressCheck, PhoneRoute,
 };
 
-use super::phone_connect_cache::{connect_for_read, ConnectView};
+use super::phone_connect_cache::{ConnectView, connect_for_read};
 use super::phone_pairing_slot::{OutstandingLink, PhonePairingSlot, SlotFinish};
 use super::phone_payloads::{
-    device_views, ConnectGuide, PhoneAppView, PhoneOverview, PhonePairingCheck, PhonePairingView,
-    PhoneRevokeView, TailscaleGuide,
+    ConnectGuide, PhoneAppView, PhoneOverview, PhonePairingCheck, PhonePairingView,
+    PhoneRevokeView, TailscaleGuide, device_views,
 };
 use crate::desktop::attached_chat_host::is_attached_launch;
 use crate::desktop::chat_host_runtime::chat_host_absence;

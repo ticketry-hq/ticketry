@@ -1,0 +1,7 @@
+query LoadRemoteLaunchSetting {
+  remote_launch_setting { scope key value updated_at }
+}
+
+mutation UpdateRemoteLaunchSetting($enabled: Boolean!) {
+  update_remote_launch_setting(enabled: $enabled) { scope key value updated_at }
+}

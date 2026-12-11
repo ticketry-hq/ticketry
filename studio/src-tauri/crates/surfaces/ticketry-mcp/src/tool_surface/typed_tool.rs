@@ -38,6 +38,7 @@ pub(crate) struct ToolCall {
     /// The late-bound chat host: the slot of the lent Terminal Launch service,
     /// or an empty one. `terminate_current_run` ends chat runs through it.
     pub(crate) chat_host: ticketry_launch::ChatHostSlot,
+    pub(crate) board_workflow: ticketry_work_management::BoardWorkflowSlot,
 }
 
 /// Typed tool definitions for one capability module, composed into the one

@@ -123,3 +123,25 @@ export function rememberStudioWorkspaceTarget(
     );
   } catch {}
 }
+
+export function readStudioWorkspaceTargets(): Record<string, StudioWorkspaceTarget> {
+  try {
+    const parsed: unknown = JSON.parse(readStudioWorkspacesValue());
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    return Object.fromEntries(Object.entries(parsed).flatMap(([bucket, value]) => {
+      const target = parseStudioWorkspaceTarget(value);
+      return target ? [[bucket, target]] : [];
+    }));
+  } catch {
+    return {};
+  }
+}
+
+export function replaceStudioWorkspaceTargets(targets: Record<string, StudioWorkspaceTarget>): void {
+  try {
+    const entries = Object.entries(targets).slice(-MAX_WORKSPACE_ENTRIES);
+    localStorage.setItem(STUDIO_WORKSPACES_KEY, JSON.stringify(
+      Object.fromEntries(entries.map(([bucket, target]) => [bucket, durableWorkspaceTarget(target)])),
+    ));
+  } catch {}
+}

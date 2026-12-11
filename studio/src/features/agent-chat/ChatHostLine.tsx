@@ -11,6 +11,7 @@ import { ChatHostReinstallConfirm } from "./ChatHostReinstallConfirm";
 import { ChatStateIcon } from "./ChatStateIcon";
 import { chatTabStateView, hostedChatTabState } from "./chatTabStates";
 import { useInstallFocus } from "./useInstallFocus";
+import { checkChatDevice, useChatServerAnswer } from "./server-mode/chatServerStore";
 
 export const CHAT_HOST_READY = "Chat host ready";
 
@@ -26,7 +27,8 @@ export const CHAT_HOST_READY = "Chat host ready";
 export function ChatHostLine({ install }: { install: ChatHostInstallStatus | null }) {
   const host = useChatHostStatus();
   const checkTimedOut = useChatHostCheckTimedOut();
-  const hosted = hostedChatTabState(host, "live", { checkTimedOut, install });
+  const builtIn = useChatServerAnswer()?.environments?.find((device) => device.kind === "builtIn");
+  const hosted = hostedChatTabState(builtIn?.status ?? host, "live", { checkTimedOut, install });
   const view = chatTabStateView(hosted.state, hosted.reason, { install });
   const ready = hosted.state === "live";
   const text = ready
@@ -67,7 +69,10 @@ export function ChatHostLine({ install }: { install: ChatHostInstallStatus | nul
         <button
           type="button"
           data-host-line-action=""
-          onClick={() => void (action.kind === "retry-host" ? retryChatHost() : checkChatHostFor(install))}
+          onClick={() => {
+            if (builtIn) void checkChatDevice();
+            else void (action.kind === "retry-host" ? retryChatHost() : checkChatHostFor(install));
+          }}
           className={settingsButtonClass("secondary", "py-0.5")}
         >
           {action.label}

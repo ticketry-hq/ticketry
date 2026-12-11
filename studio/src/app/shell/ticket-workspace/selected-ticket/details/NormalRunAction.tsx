@@ -1,3 +1,7 @@
+import { useBoardRunDestinations, type BoardRunDestination } from "../../../../../features/board-sharing/boardRunDestinations";
+import { launchOnBoardMac } from "../../../../../features/board-sharing/remoteRunLaunch";
+import { useLaunchModuleFolder } from "../../../../../features/board-sharing/useLaunchModuleFolder";
+import { useHasLiveTaskChat } from "../../../../../features/agent-chat";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   launchDefaultAgent,
@@ -8,6 +12,7 @@ import {
   RunHostChip,
   RunSplitButton,
   useRunHostOverride,
+  useRunHostChip,
 } from "../../../../../features/agents/run-host";
 import { TEMP_TASK_ID } from "../../../../../features/agents/types";
 import {
@@ -158,20 +163,30 @@ export function RunItemAction({
   registerShortcut?: boolean;
 }) {
   const [pending, setPending] = useState(false);
+  // Names the Mac while a Run on <Mac> request is pending.
+  const [pendingMac, setPendingMac] = useState<string | null>(null);
+  const folder = useLaunchModuleFolder(moduleId, task.id);
+  const board = useBoardRunDestinations(moduleId);
   const shortcut = useGlobalShortcutLabel("normal-run-command");
   const override = useRunHostOverride();
+  const hasLiveChat = useHasLiveTaskChat(task.id);
+  const hostChip = useRunHostChip();
+  const addByDefault = hasLiveChat && hostChip.kind === "host" && hostChip.label === "Chat";
   const chipId = useId();
   const inFlightRef = useRef(false);
   const runTabWatchRef = useRef<NewTaskRunTabWatch | null>(null);
+  const remoteWatchRef = useRef<(() => void) | null>(null);
 
   useEffect(() => () => {
     runTabWatchRef.current?.cancel();
     runTabWatchRef.current = null;
+    remoteWatchRef.current?.();
+    remoteWatchRef.current = null;
   }, [task.id]);
 
   // `host` is a person's choice ("Run in terminal" or the host menu);
   // absent, Rust resolves.
-  const runLeaf = useCallback(async (host?: ChosenRunHost): Promise<void> => {
+  const runLeaf = useCallback(async (host?: ChosenRunHost, chatEnvironmentId?: string): Promise<void> => {
     if (inFlightRef.current) return;
 
     inFlightRef.current = true;
@@ -190,6 +205,7 @@ export function RunItemAction({
         task.id,
         moduleId ? { projectId: task.project_id, moduleId } : undefined,
         host,
+        ...(chatEnvironmentId ? [chatEnvironmentId] : []),
       );
       runTabWatch?.acknowledge();
       toast.success("Agent run started.");
@@ -197,35 +213,63 @@ export function RunItemAction({
       runTabWatch?.cancel();
       if (runTabWatchRef.current === runTabWatch) runTabWatchRef.current = null;
       await refreshSubtreeRunCapabilities(task.project_id);
-      toastLaunchRefusal("Agent run could not be started", error, task.id, {
-        retry: () => void runLeaf(host),
+      toastLaunchRefusal("Agent run could not be started", error, {
+        retry: () => void runLeaf(host, chatEnvironmentId),
         runInTerminal: () => void runLeaf("terminal"),
-      }, { host });
+      }, chatEnvironmentId ? { host, chatEnvironmentId } : { host });
     } finally {
       inFlightRef.current = false;
       setPending(false);
     }
   }, [moduleId, task]);
 
+  const runOn = useCallback(async (destination: BoardRunDestination, retryId?: string): Promise<void> => {
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
+    setPending(true);
+    setPendingMac(destination.name);
+    runTabWatchRef.current?.cancel();
+    try {
+      const watch = await launchOnBoardMac(task.id, destination, (id) => void runOn(destination, id), retryId);
+      if (watch) {
+        remoteWatchRef.current?.();
+        remoteWatchRef.current = watch;
+      }
+    } finally {
+      inFlightRef.current = false;
+      setPending(false);
+      setPendingMac(null);
+    }
+  }, [task.id]);
+
+  const startingLabel = pendingMac ? `Starting on ${pendingMac}…` : "Starting…";
+
   useEffect(() => {
     if (!registerShortcut) return;
-    return registerNormalRunCommand(task.id, () => void runLeaf());
-  }, [registerShortcut, runLeaf, task.id]);
+    return registerNormalRunCommand(task.id, () => void folder.launch(() => void runLeaf()));
+  }, [folder.launch, registerShortcut, runLeaf, task.id]);
 
   return (
-    <RunSplitButton
-      name="Run item"
-      pendingLabel="Starting…"
-      pending={pending}
-      onRun={() => void runLeaf()}
-      onChoose={(host) => void runLeaf(host)}
-      override={override}
-      describedBy={chipId}
-    >
-      <IconPlay size={14} />
-      {pending ? "Starting…" : "Run"}
-      <RunHostChip id={chipId} />
-      {registerShortcut && shortcut && !pending ? <KeyBadge>{shortcut}</KeyBadge> : null}
-    </RunSplitButton>
+    <>
+      <RunSplitButton
+        name={addByDefault ? "Add chat" : "Run item"}
+        addingChat={hasLiveChat}
+        pendingLabel={startingLabel}
+        pending={pending || folder.pending}
+        onRun={() => void folder.launch(() => void runLeaf())}
+        onChoose={(host, environmentId) => void folder.launch(() => void runLeaf(host, environmentId))}
+        override={override}
+        boardDestinations={board.choices}
+        onChooseBoard={(destination) => void runOn(destination)}
+        onMenuOpen={board.refresh}
+        describedBy={chipId}
+      >
+        <IconPlay size={14} />
+        {pending ? startingLabel : addByDefault ? "Add chat" : "Run"}
+        <RunHostChip id={chipId} chip={hostChip} />
+        {registerShortcut && shortcut && !pending ? <KeyBadge>{shortcut}</KeyBadge> : null}
+      </RunSplitButton>
+      {folder.prompt}
+    </>
   );
 }

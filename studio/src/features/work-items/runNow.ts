@@ -2,7 +2,7 @@ import { skipToken, useQuery } from "@apollo/client/react";
 import { useSyncExternalStore } from "react";
 import { launchFailureMessage, type ChosenRunHost } from "../agents/terminal";
 import { toastRunNowLaunchRefusal } from "./runNowChatRefusal";
-import { toast, useClientStore } from "../../state/clientStore";
+import { toast } from "../../state/clientStore";
 import type {
   IssueType,
   ScopedWorkflowSettings,
@@ -22,9 +22,6 @@ import {
   watchNewTaskRunTab,
 } from "./taskRunTabActivation";
 import { WorkTrackerProjectOpenDocument } from "../projects";
-import { WorkTrackerModuleOpenDocument } from "./generated/workItems.documents";
-import { workItemFromIssue } from "./issueAdapter";
-import { getWorkItemSnapshot } from "./queries";
 
 type WorkflowTransitions = ScopedWorkflowSettings["transitions"];
 
@@ -193,6 +190,7 @@ export function startRunNow(
   item: WorkItem,
   moduleId: string | null,
   host?: ChosenRunHost,
+  chatEnvironmentId?: string,
 ): boolean {
   if (pendingIds.has(item.id)) return false;
   const projectOpen = studioApolloClient().readQuery({
@@ -228,11 +226,11 @@ export function startRunNow(
     moduleId,
   };
   const runTabWatch = watchNewTaskRunTab(tabTarget);
-  void runWorkItemNow(item.id, host).then((response) => {
+  void runWorkItemNow(item.id, host, ...(chatEnvironmentId ? [chatEnvironmentId] : [])).then((response) => {
     runTabWatch.acknowledge();
     runTabWatch.cancel();
     reconcileCommittedConversion(item, response);
-    activateAcknowledgedTaskRunTab(tabTarget, response.run);
+    activateAcknowledgedTaskRunTab(tabTarget, response.run, host);
     toast.success(`Converted to ${conversionSummary(response)}. Run now started.`);
   }).catch((error: unknown) => {
     runTabWatch.cancel();
@@ -241,7 +239,8 @@ export function startRunNow(
     const converted = conversionSummary(committed);
     if (toastRunNowLaunchRefusal(error, item, moduleId, {
       host,
-      retry: () => startRunNow(item, moduleId, host),
+      chatEnvironmentId,
+      retry: () => startRunNow(item, moduleId, host, chatEnvironmentId),
       runAgainInTerminal: () => startRunNow(item, moduleId, "terminal"),
     })) return;
     toast.error(
@@ -250,23 +249,4 @@ export function startRunNow(
     );
   }).finally(() => setPending(item.id, false));
   return true;
-}
-
-export function startRunNowForSelectedItem(): boolean {
-  const ui = useClientStore.getState();
-  const opened = ui.selectedModuleId
-    ? studioApolloClient().readQuery({
-        query: WorkTrackerModuleOpenDocument,
-        variables: { moduleId: compactWorktrackerId(ui.selectedModuleId) },
-        optimistic: true,
-        returnPartialData: true,
-      })
-    : undefined;
-  const row = opened?.work_items?.nodes.find(
-    (candidate) => publicWorktrackerId(candidate.id) === ui.selectedTaskId,
-  );
-  const item = row
-    ? workItemFromIssue(row)
-    : getWorkItemSnapshot(ui.selectedTaskId);
-  return item ? startRunNow(item, ui.selectedModuleId) : false;
 }

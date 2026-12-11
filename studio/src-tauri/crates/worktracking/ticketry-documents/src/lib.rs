@@ -16,6 +16,7 @@
 //! path.
 
 mod asset_access;
+mod board_design_file_migration;
 mod content_digest;
 mod design_directory;
 mod directory_completion;
@@ -36,6 +37,14 @@ pub use asset_access::{
     digest, media_type, read_asset, resolve_asset, DocumentAsset, MARKDOWN_MEDIA_TYPE,
 };
 pub use authorized_roots::canonical_root;
+pub use board_design_file_migration::{
+    install as install_board_design_files,
+    install_declined_digest as install_board_design_file_declined_digest,
+    install_local_root as install_board_design_file_local_root,
+    DECLINED_DIGEST_MIGRATION_ID as BOARD_DESIGN_FILE_DECLINED_DIGEST_MIGRATION_ID,
+    LOCAL_ROOT_MIGRATION_ID as BOARD_DESIGN_FILE_LOCAL_ROOT_MIGRATION_ID,
+    MIGRATION_ID as BOARD_DESIGN_FILES_MIGRATION_ID,
+};
 pub use design_directory::{
     module_dir_name, planning_design_dir, resolve_task_design_dir, slugify, task_design_dir,
     task_dir_name, ModuleIdentity, TaskIdentity, PLANNING_SUBDIR, SPEC_ROOT,

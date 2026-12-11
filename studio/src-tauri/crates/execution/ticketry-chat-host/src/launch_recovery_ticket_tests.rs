@@ -4,6 +4,7 @@
 
 use std::sync::atomic::Ordering;
 
+use sea_orm::{ConnectionTrait, DbBackend, Statement, TransactionTrait};
 use ticketry_launch::RunHostError;
 
 use crate::launch_recovery::ChatLaunchRecovery;
@@ -44,6 +45,105 @@ async fn a_lost_create_reply_recovers_to_one_thread_and_one_message() {
     assert_eq!(fixture.chat.ticket.creates.load(Ordering::SeqCst), 1);
     assert_eq!(fixture.chat.dispatches.load(Ordering::SeqCst), 1);
     one_thread_one_message(&fixture, &prepared.effect.agent_run_id).await;
+}
+
+#[tokio::test]
+async fn a_board_launch_that_lost_its_destination_never_sends_the_first_message() {
+    let fixture = ChatFixture::start_ticketed().await;
+    let request_id = "a".repeat(64);
+    let prepared = fixture.prepare_ticket(&request_id).await.unwrap();
+    fixture
+        .chat
+        .ticket
+        .drop_create_reply
+        .store(true, Ordering::SeqCst);
+    assert!(matches!(
+        fixture.launch_ticket(&prepared).await,
+        Err(RunHostError::Pending { .. })
+    ));
+    fixture
+        .chat
+        .ticket
+        .drop_create_reply
+        .store(false, Ordering::SeqCst);
+
+    // The existing effect still has its Board receipt, even though the
+    // destination no longer has an active local Board identity.
+    ticketry_runs::install_board_launch_receipts(&fixture.database)
+        .await
+        .unwrap();
+    let transaction = fixture.database.begin().await.unwrap();
+    ticketry_runs::record_board_launch_receipt(
+        &transaction,
+        &ticketry_runs::BoardLaunchReceipt {
+            launch_key: request_id,
+            source_mac_id: "source-mac".into(),
+            issue_id: "remote-task".into(),
+            person_id: "person".into(),
+            person_name: "Person".into(),
+            requested_host: Some("t3_thread".into()),
+            run_id: prepared.effect.agent_run_id.clone(),
+            effect_id: prepared.effect.effect_id.clone(),
+        },
+    )
+    .await
+    .unwrap();
+    transaction.commit().await.unwrap();
+
+    recover(&fixture).await;
+    assert_eq!(fixture.effect_state(&prepared).await, "cleanup_pending");
+    assert_eq!(fixture.chat.dispatches.load(Ordering::SeqCst), 0);
+    recover(&fixture).await;
+    assert_eq!(fixture.effect_state(&prepared).await, "failed");
+    assert_eq!(fixture.chat.dispatches.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn a_fresh_move_that_lost_its_destination_never_sends_the_first_message() {
+    let fixture = ChatFixture::start_ticketed().await;
+    let request_id = uuid::Uuid::new_v4().to_string();
+    let prepared = fixture.prepare_ticket(&request_id).await.unwrap();
+    fixture
+        .chat
+        .ticket
+        .drop_create_reply
+        .store(true, Ordering::SeqCst);
+    assert!(matches!(
+        fixture.launch_ticket(&prepared).await,
+        Err(RunHostError::Pending { .. })
+    ));
+    fixture
+        .chat
+        .ticket
+        .drop_create_reply
+        .store(false, Ordering::SeqCst);
+    fixture
+        .database
+        .execute_raw(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "INSERT INTO board_chat_move_receipts (
+            operation_id, issue_id, source_mac_id, source_run_id, source_environment_id,
+            source_thread_id, destination_mac_id, destination_run_id,
+            destination_environment_id, destination_thread_id, workflow_chat, phase,
+            launch_request_id, requester_person_id, requires_remote_launch_consent
+         ) VALUES ('move', 'ticket', 'source', 'original-run', 'source-environment',
+                   'original-thread', 'destination', ?, 'destination-environment', '',
+                   1, 'prepared', ?, ?, 1)",
+            [
+                prepared.effect.agent_run_id.as_str().into(),
+                request_id.into(),
+                uuid::Uuid::new_v4().to_string().into(),
+            ],
+        ))
+        .await
+        .unwrap();
+
+    recover(&fixture).await;
+    assert_eq!(fixture.effect_state(&prepared).await, "cleanup_pending");
+    assert_eq!(fixture.chat.dispatches.load(Ordering::SeqCst), 0);
+    recover(&fixture).await;
+    assert_eq!(fixture.effect_state(&prepared).await, "failed");
+    assert_eq!(fixture.chat.dispatches.load(Ordering::SeqCst), 0);
 }
 
 #[tokio::test]

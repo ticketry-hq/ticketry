@@ -2,7 +2,6 @@ import {
   chatRefusalFor,
   chatRefusalToastActions,
   launchedOnChat,
-  liveChatRunOn,
   toastLaunchRefusal,
 } from "../agents/launch-refusal";
 import { launchDefaultAgent, type ChosenRunHost } from "../agents/terminal";
@@ -14,6 +13,7 @@ import { RunNowRefusalError } from "./internal/runNowTransport";
 export interface RunNowAgain {
   /** The host the person chose for this Run now, if any; Retry keeps it. */
   readonly host?: ChosenRunHost;
+  readonly chatEnvironmentId?: string;
   readonly retry: () => void;
   readonly runAgainInTerminal: () => void;
 }
@@ -26,19 +26,21 @@ async function runMovedItem(
   item: WorkItem,
   moduleId: string | null,
   host?: ChosenRunHost,
+  chatEnvironmentId?: string,
 ): Promise<void> {
   try {
     await launchDefaultAgent(
       item.id,
       moduleId ? { projectId: item.project_id, moduleId } : undefined,
       host,
+      ...(chatEnvironmentId ? [chatEnvironmentId] : []),
     );
     toast.success("Agent run started.");
   } catch (error) {
-    toastLaunchRefusal("Agent run could not be started", error, item.id, {
-      retry: () => void runMovedItem(item, moduleId, host),
+    toastLaunchRefusal("Agent run could not be started", error, {
+      retry: () => void runMovedItem(item, moduleId, host, chatEnvironmentId),
       runInTerminal: () => void runMovedItem(item, moduleId, "terminal"),
-    }, { host });
+    }, { host, chatEnvironmentId });
   }
 }
 
@@ -55,11 +57,10 @@ export function toastRunNowLaunchRefusal(
   again: RunNowAgain,
 ): boolean {
   if (!(error instanceof RunNowRefusalError)) return false;
-  const { code, detail, committed_state: moved } = error.body;
+  const { code, committed_state: moved } = error.body;
   const refusal = chatRefusalFor(code, {
-    detail,
-    liveChatRunId: code === "chat_host_unavailable" ? liveChatRunOn(item.id) : null,
     chatRun: launchedOnChat(again.host),
+    chatEnvironmentId: again.chatEnvironmentId,
   });
   if (!refusal) return false;
   if (!moved) {
@@ -75,7 +76,7 @@ export function toastRunNowLaunchRefusal(
   toast.warning(
     `Moved to ${moved.name}, but the agent did not start: ${refusal.message}`,
     chatRefusalToastActions(refusal, {
-      retry: () => void runMovedItem(item, moduleId, again.host),
+      retry: () => void runMovedItem(item, moduleId, again.host, again.chatEnvironmentId),
       runInTerminal: () => void runMovedItem(item, moduleId, "terminal"),
     }),
   );

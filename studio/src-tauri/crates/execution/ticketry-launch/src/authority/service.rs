@@ -193,6 +193,7 @@ impl LaunchAuthorityService {
     ) -> Result<ResolvedLaunchMaterial, LaunchAuthorityError> {
         let decision = LaunchPolicyResolver::new(self.database.clone())
             .resolve(LaunchPolicyRequest {
+                chat_environment_id: None,
                 task_id: request.issue_id.clone(),
                 destination_state_id: None,
                 provider_override: submitted(request.provider.as_deref()).map(str::to_owned),

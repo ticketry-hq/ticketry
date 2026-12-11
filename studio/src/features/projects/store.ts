@@ -68,7 +68,7 @@ interface StudioState {
   error: string | null;
 
   loadProjects: () => Promise<void>;
-  selectProject: (id: string) => Promise<void>;
+  selectProject: (id: string, options?: { isCurrent?: () => boolean }) => Promise<void>;
   setView: (view: View) => void;
 
   // Re-fetch + re-sort the selected project's modules (after a create, #919).
@@ -119,10 +119,11 @@ export const useStudioStore = createApolloStore<StudioState>("studio", (set, get
     }
   },
 
-  async selectProject(id) {
-    if (get().selectedProjectId === id) return;
+  async selectProject(id, options) {
+    if (get().selectedProjectId === id || options?.isCurrent?.() === false) return;
     const attempt = ++projectSelectionGeneration;
-    const isCurrent = () => attempt === projectSelectionGeneration && get().selectedProjectId === id;
+    const isCurrent = () => attempt === projectSelectionGeneration && get().selectedProjectId === id
+      && options?.isCurrent?.() !== false;
     set({ selectedProjectId: id, error: null });
     useClientStore.setState({
       selectedModuleId: null,

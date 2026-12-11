@@ -10,6 +10,7 @@ import type {
   AgentRunScope,
   AutomationAttemptPayload,
   AutomationAttemptRecord,
+  BoardRunLocation,
   RawLifecycleState,
   RunHoldingPayload,
   RunRecord,
@@ -58,6 +59,25 @@ export function toAutomationAttemptRecord(
   };
 }
 
+function boardLocation(value: unknown): BoardRunLocation | null {
+  if (!isRecord(value) || typeof value.mac_id !== "string" ||
+      typeof value.mac_name !== "string" || typeof value.source_run_id !== "string" ||
+      typeof value.remote !== "boolean" || typeof value.last_known !== "boolean") return null;
+
+  const optional = (value: unknown) => typeof value === "string" ? value : null;
+  return {
+    mac_id: value.mac_id,
+    mac_name: value.mac_name,
+    source_run_id: value.source_run_id,
+    remote: value.remote,
+    last_known: value.last_known,
+    person_id: optional(value.person_id),
+    person_name: optional(value.person_name),
+    t3_environment_id: optional(value.t3_environment_id),
+    t3_thread_id: optional(value.t3_thread_id),
+  };
+}
+
 export function toRunRecord(payload: RunHoldingPayload): RunRecord {
   // The field is optional while older status publishers are still in flight.
   const attentionReason = (
@@ -82,7 +102,9 @@ export function toRunRecord(payload: RunHoldingPayload): RunRecord {
     output_sequence: payload.output_sequence,
     last_output_at: payload.last_output_at,
     host: payload.host ?? TERMINAL_RUN_HOST,
+    workflow_chat: payload.workflow_chat ?? false,
     outside_activity_at: payload.outside_activity_at ?? null,
     closed_at: payload.closed_at ?? null,
+    board_location: boardLocation((payload as { board_location?: unknown }).board_location),
   };
 }

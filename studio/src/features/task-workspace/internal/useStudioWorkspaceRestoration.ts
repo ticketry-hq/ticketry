@@ -126,9 +126,12 @@ export function useStudioWorkspaceRestoration({
   // Identity of the current workspace entry. Each entry, including retained
   // visibility reentry, issues a fresh restoration request; consumers that
   // settle requests from unchanged hydrated inputs rerun when it changes.
+  const resumeRevision = useClientStore((state) => bucket
+    ? state.workspaces[bucket]?.resumeRevision ?? 0
+    : 0);
   const restorationEntry = useMemo(
     () => ({}),
-    [bucket, projectId, moduleId, owner, explicitTerminalRunId, workspaceActive],
+    [bucket, projectId, moduleId, owner, explicitTerminalRunId, workspaceActive, resumeRevision],
   );
 
   // Invalidate the previous entry before hydration/reconciliation can commit.

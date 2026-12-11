@@ -1,3 +1,4 @@
+import { BoardSharingConnection } from "./features/board-sharing/boardSharingState";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { invoke, isTauri } from "@tauri-apps/api/core";
@@ -70,6 +71,7 @@ async function startStudio(): Promise<void> {
     root.render(
       <React.StrictMode>
         <StudioApolloProvider>
+          <BoardSharingConnection />
           <div className="h-screen w-screen">
             <div className="studio-surface h-full">
               <AppUpdatesLaunchCheck />

@@ -67,8 +67,8 @@ impl Handoff {
         self.database
             .execute_unprepared(&format!(
                 "INSERT INTO agent_runs (id,ticket_seq,status,started_at,cwd,scope,issue_id,\
-                 agent,host) VALUES ('{CHAT_RUN}',9101,'running','2026-12-08T09:00:00Z',\
-                 '{cwd}','task','{CLAIMED_CHILD}','claude','t3_thread')"
+                 agent,host,workflow_chat) VALUES ('{CHAT_RUN}',9101,'running','2026-12-08T09:00:00Z',\
+                 '{cwd}','task','{CLAIMED_CHILD}','claude','t3_thread',1)"
             ))
             .await
             .unwrap();
@@ -98,6 +98,7 @@ impl Handoff {
             _ => TRANSITION,
         };
         let decision = LaunchPolicyDecision {
+            chat_environment_id: None,
             decision_id: decision_id.to_owned(),
             caller_scope: scope,
             idempotency_key: idempotency_key.to_owned(),

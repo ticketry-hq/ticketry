@@ -98,6 +98,7 @@ impl MergePreparationService {
         let mut decision = self
             .policy
             .resolve(LaunchPolicyRequest {
+                chat_environment_id: None,
                 task_id: owner.top_level_task_id.clone(),
                 destination_state_id: None,
                 provider_override: None,

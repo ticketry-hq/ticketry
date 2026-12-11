@@ -195,6 +195,7 @@ async fn link(database: &sea_orm::DatabaseConnection, path: &str) {
 
 fn request(scope: CallerScope, key: &str) -> LaunchPolicyRequest {
     LaunchPolicyRequest {
+        chat_environment_id: None,
         task_id: TASK.to_owned(),
         destination_state_id: None,
         provider_override: None,
@@ -209,6 +210,7 @@ fn request(scope: CallerScope, key: &str) -> LaunchPolicyRequest {
 /// term of the resolved decision must be identical.
 fn handoff_request(scope: CallerScope, key: &str) -> LaunchPolicyRequest {
     LaunchPolicyRequest {
+        chat_environment_id: None,
         handoff: true,
         host: None,
         ..request(scope, key)
@@ -692,7 +694,7 @@ async fn auto_start_occurrences_become_decisions_or_recoverable_rejections() {
 }
 
 #[tokio::test]
-async fn manual_auto_start_leaves_a_live_agent_alone_except_for_handoffs() {
+async fn manual_auto_start_preserves_handoff_and_replacement_decisions_with_live_work() {
     let (_directory, database, resolver) = fixture().await;
     database
         .execute_unprepared(&format!(
@@ -727,23 +729,14 @@ async fn manual_auto_start_leaves_a_live_agent_alone_except_for_handoffs() {
             .map(|decision| decision.idempotency_key.as_str())
             .collect::<Vec<_>>(),
         [
+            "10101010101010101010101010101010",
             "20202020202020202020202020202020",
             "30303030303030303030303030303030"
         ]
     );
-    let skipped = database
-        .query_one_raw(sea_orm::Statement::from_string(
-            sea_orm::DbBackend::Sqlite,
-            "SELECT status, error_details FROM automation_attempts WHERE transition_id = '10101010101010101010101010101010'".to_owned(),
-        ))
-        .await
-        .unwrap()
-        .unwrap();
-    assert_eq!(skipped.try_get::<String>("", "status").unwrap(), "skipped");
-    assert!(skipped
-        .try_get::<String>("", "error_details")
-        .unwrap()
-        .contains("live_agent_present"));
+    assert!(!decisions[0].handoff);
+    assert!(decisions[1].handoff);
+    assert!(!decisions[2].handoff);
 
     database
         .execute_unprepared(&format!(

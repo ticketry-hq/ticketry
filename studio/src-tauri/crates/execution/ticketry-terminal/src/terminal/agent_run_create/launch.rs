@@ -19,6 +19,7 @@ use super::typed;
 use crate::terminal::launch::TerminalLaunchService;
 
 pub(super) struct ChatLaunchInput {
+    pub(super) chat_environment_id: Option<String>,
     pub(super) client_request_id: String,
     pub(super) project_id: String,
     pub(super) module_id: String,
@@ -33,6 +34,7 @@ fn compact(value: &str) -> String {
 
 fn request(input: ChatLaunchInput) -> CreateTerminalSession {
     CreateTerminalSession {
+        chat_environment_id: input.chat_environment_id,
         client_request_id: input.client_request_id,
         project_id: input.project_id,
         issue_id: input.module_id.clone(),
@@ -65,7 +67,7 @@ pub(super) async fn launch_chat(
     slot: &ChatHostSlot,
     input: ChatLaunchInput,
 ) -> Result<agent_run::Model> {
-    let host = slot.ready_for_new_chat().map_err(host_error)?;
+    let host = slot.ready_for_environment(input.chat_environment_id.as_deref(), false).map_err(host_error)?;
     let participant = host.preparation_participant().map_err(host_error)?;
     let project_id = input.project_id.clone();
     let prepared = service

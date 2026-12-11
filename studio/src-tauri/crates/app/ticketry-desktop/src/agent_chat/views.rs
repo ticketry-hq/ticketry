@@ -8,11 +8,18 @@
 //! the answer is [`GuardStep::Show`] for the current selection with no overlay
 //! open, and reports Live only once it has shown it ([`ChatViews::begin_show`]).
 
-use std::time::{Duration, Instant};
+use std::{
+    sync::Arc,
+    time::{Duration, Instant},
+};
+
+use ticketry_chat_host::ChatEndpoint;
 
 use crate::native_terminal::frames::NativeTerminalFrame;
 
 mod guard_steps;
+mod remote_recovery;
+mod select_steps;
 mod show_steps;
 pub(crate) use guard_steps::GuardStep;
 
@@ -41,6 +48,8 @@ pub(crate) enum ChatTabState {
     SignInFailed,
     Wandered,
     HostUnreachable,
+    RemoteVersionMismatch,
+    RemoteVersionMismatchNoExternal,
     ThreadArchived,
     ThreadMissing,
 }
@@ -55,6 +64,8 @@ impl ChatTabState {
             Self::SignInFailed => "sign-in-failed",
             Self::Wandered => "wandered",
             Self::HostUnreachable => "host-unreachable",
+            Self::RemoteVersionMismatch => "remote-version-mismatch",
+            Self::RemoteVersionMismatchNoExternal => "remote-version-mismatch-no-external",
             Self::ThreadArchived => "thread-archived",
             Self::ThreadMissing => "thread-missing",
         }
@@ -67,9 +78,48 @@ impl ChatTabState {
             Self::SignInFailed
                 | Self::Wandered
                 | Self::HostUnreachable
+                | Self::RemoteVersionMismatch
+                | Self::RemoteVersionMismatchNoExternal
                 | Self::ThreadArchived
                 | Self::ThreadMissing
         )
+    }
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct BoundRoute {
+    pub(crate) environment_id: String,
+    pub(crate) origin: String,
+    pub(crate) thread_path: String,
+    pub(crate) remote: Option<RemoteRoute>,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct RemoteRoute {
+    pub(crate) authority: crate::desktop::board_chat::BoardChatAuthority,
+    pub(crate) endpoint: Arc<dyn ChatEndpoint>,
+}
+
+impl BoundRoute {
+    pub(crate) fn depends_on_environment(&self, environment: &str) -> bool {
+        self.environment_id == environment || self.source_environment() == Some(environment)
+    }
+
+    pub(crate) fn source_environment(&self) -> Option<&str> {
+        self.remote
+            .as_ref()
+            .map(|remote| remote.authority.source_environment_id.as_str())
+    }
+
+    fn same_view_as(&self, other: &Self) -> bool {
+        self.environment_id == other.environment_id
+            && self.origin == other.origin
+            && self.thread_path == other.thread_path
+            && match (&self.remote, &other.remote) {
+                (None, None) => true,
+                (Some(first), Some(second)) => first.authority.same_session(&second.authority),
+                _ => false,
+            }
     }
 }
 
@@ -78,6 +128,7 @@ pub(crate) struct ChatView {
     pub(crate) label: String,
     pub(crate) run_id: String,
     pub(crate) thread_id: String,
+    pub(crate) route: Option<BoundRoute>,
     pub(crate) frame: Option<NativeTerminalFrame>,
     pub(crate) state: ChatTabState,
     pub(crate) shown: bool,
@@ -88,6 +139,7 @@ pub(crate) struct ChatView {
     returning_until: Option<Instant>,
     returns: Vec<Instant>,
     checking: bool,
+    remote_checked_at: Option<Instant>,
 }
 
 /// The selected chat: its run and the frontend's selection counter.
@@ -120,9 +172,15 @@ pub(crate) struct ChatViews {
     /// selection: it held the keyboard when it was hidden for an overlay or a
     /// drift, or the page asked for focus before it was shown.
     pub(crate) refocus_label: Option<String>,
+    /// A selection refused for a remote version mismatch, awaiting recovery.
+    recovering: Option<remote_recovery::PendingRecovery>,
+    recovery_generation: u64,
 }
 
 impl ChatViews {
+    pub(crate) fn accepts_selection(&self, counter: u64) -> bool {
+        counter >= self.highest_counter
+    }
     pub(crate) fn view(&self, label: &str) -> Option<&ChatView> {
         self.views.iter().find(|view| view.label == label)
     }
@@ -154,92 +212,9 @@ impl ChatViews {
         })
     }
 
-    /// Selects a run. A counter older than one already seen is stale and ignored.
-    pub(crate) fn select(
-        &mut self,
-        run_id: &str,
-        thread_id: &str,
-        counter: u64,
-    ) -> Option<SelectOutcome> {
-        if counter < self.highest_counter {
-            return None;
-        }
-        self.highest_counter = counter;
-        self.refocus_label = None;
-        self.selected = Some(Selection {
-            run_id: run_id.to_owned(),
-            counter,
-        });
-        self.uses += 1;
-        let mut outcome = SelectOutcome::default();
-        let existing = self.views.iter().position(|view| view.run_id == run_id);
-        match existing {
-            Some(index) => {
-                let view = &mut self.views[index];
-                view.last_selected = self.uses;
-                if !view.shown {
-                    // The last selection's rectangle may be stale: the view
-                    // waits for this selection's place before it is shown.
-                    view.frame = None;
-                    // Live means shown; until the guard shows it again the
-                    // page keeps its skeleton.
-                    if view.state == ChatTabState::Live {
-                        view.state = ChatTabState::Loading;
-                    }
-                }
-                if view.thread_id != thread_id {
-                    // The run's thread changed: the old view is closed and rebuilt.
-                    outcome.evict.push(view.label.clone());
-                    self.views.remove(index);
-                    outcome.create = Some(self.push_view(run_id, thread_id));
-                }
-            }
-            None => {
-                while self.views.len() >= LIVE_VIEW_CAP {
-                    let oldest = self
-                        .views
-                        .iter()
-                        .enumerate()
-                        .min_by_key(|(_, view)| view.last_selected)
-                        .map(|(index, _)| index)
-                        .expect("a full registry has a view");
-                    outcome.evict.push(self.views.remove(oldest).label);
-                }
-                outcome.create = Some(self.push_view(run_id, thread_id));
-            }
-        }
-        for view in &mut self.views {
-            if view.run_id != run_id {
-                view.shown = false;
-                outcome.hide.push(view.label.clone());
-            }
-        }
-        Some(outcome)
-    }
-
-    fn push_view(&mut self, run_id: &str, thread_id: &str) -> String {
-        self.next_label += 1;
-        let label = format!("{CHAT_VIEW_LABEL_PREFIX}{}", self.next_label);
-        self.views.push(ChatView {
-            label: label.clone(),
-            run_id: run_id.to_owned(),
-            thread_id: thread_id.to_owned(),
-            frame: None,
-            state: ChatTabState::Loading,
-            shown: false,
-            last_selected: self.uses,
-            loading_since: None,
-            sign_in_attempts: 0,
-            sign_in_until: None,
-            returning_until: None,
-            returns: Vec::new(),
-            checking: false,
-        });
-        label
-    }
-
     /// Clears the selection if it is still `counter` for `run_id`; returns the view to hide.
     pub(crate) fn deselect(&mut self, run_id: &str, counter: u64) -> Option<String> {
+        self.end_recovery(run_id, Some(counter));
         let current = self.selected.as_ref()?;
         if current.run_id != run_id || current.counter != counter {
             return None;
@@ -253,13 +228,30 @@ impl ChatViews {
 
     /// Stores the frame for the run's view; returns its label when it is shown now.
     pub(crate) fn place(&mut self, run_id: &str, frame: NativeTerminalFrame) -> Option<String> {
-        let view = self.views.iter_mut().find(|view| view.run_id == run_id)?;
+        let Some(view) = self.views.iter_mut().find(|view| view.run_id == run_id) else {
+            self.keep_recovery_frame(run_id, frame);
+            return None;
+        };
         view.frame = Some(frame);
         view.shown.then(|| view.label.clone())
     }
 
+    pub(crate) fn remove_routes(&mut self, matches: impl Fn(&BoundRoute) -> bool) -> Vec<String> {
+        let labels: Vec<_> = self
+            .views
+            .iter()
+            .filter(|view| view.route.as_ref().is_some_and(&matches))
+            .map(|view| view.label.clone())
+            .collect();
+        for label in &labels {
+            self.remove_label(label);
+        }
+        labels
+    }
+
     /// Removes the run's view; returns its label for closing.
     pub(crate) fn remove(&mut self, run_id: &str) -> Option<String> {
+        self.end_recovery(run_id, None);
         let index = self.views.iter().position(|view| view.run_id == run_id)?;
         if self
             .selected
@@ -293,9 +285,11 @@ impl ChatViews {
     /// never reused, so a view still closing cannot collide with a new one.
     pub(crate) fn reset(&mut self) -> Vec<String> {
         let next_label = self.next_label;
+        let recovery_generation = self.recovery_generation;
         let labels = self.views.drain(..).map(|view| view.label).collect();
         *self = Self {
             next_label,
+            recovery_generation,
             ..Self::default()
         };
         labels
@@ -311,6 +305,29 @@ impl ChatViews {
     pub(crate) fn wants_sample(&self, label: &str) -> bool {
         self.view(label)
             .is_some_and(|view| !view.state.is_settled() && !view.checking)
+    }
+
+    pub(crate) fn claim_remote_check(&mut self, label: &str, counter: u64, now: Instant) -> bool {
+        const INTERVAL: Duration = Duration::from_secs(2);
+        if !self.is_current(label, counter) {
+            return false;
+        }
+        let Some(view) = self.view_mut(label) else {
+            return false;
+        };
+        if view
+            .route
+            .as_ref()
+            .and_then(BoundRoute::source_environment)
+            .is_none()
+            || view
+                .remote_checked_at
+                .is_some_and(|last| now.saturating_duration_since(last) < INTERVAL)
+        {
+            return false;
+        }
+        view.remote_checked_at = Some(now);
+        true
     }
 }
 

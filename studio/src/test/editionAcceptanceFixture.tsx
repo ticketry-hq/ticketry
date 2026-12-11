@@ -13,7 +13,7 @@ export function editionAcceptanceFixture({ withDocument = false }: { withDocumen
     states: { __typename: "WorktrackerStateConnection", nodes: [] },
     issueTypes: { __typename: "WorktrackerIssuetypeConnection", nodes: [] },
     modules: { __typename: "WorktrackerIssueConnection", nodes: f.modules.map((module) => ({
-      __typename: "WorktrackerIssue", id: module.id, name: module.name, sequenceId: module.sequence_id,
+      __typename: "WorktrackerIssue", id: module.id, name: module.name, sequenceId: String(module.sequence_id),
       presentation: { __typename: "WorktrackerModulepresentationConnection", nodes: [] },
     })) },
     sprints: { __typename: "WorktrackerSprintConnection", nodes: [
@@ -21,7 +21,7 @@ export function editionAcceptanceFixture({ withDocument = false }: { withDocumen
       { __typename: "WorktrackerSprint", id: "sprint-25", name: "Sprint 25", status: "planned", rank: "V", createdAt: "2026-01-02" },
     ] },
     workItems: { __typename: "WorktrackerIssueConnection", nodes: [{
-      __typename: "WorktrackerIssue", id: "release-25", name: "Release next story", sequenceId: 4, rank: "V", parentId: "module-3",
+      __typename: "WorktrackerIssue", id: "release-25", name: "Release next story", sequenceId: "4", rank: "V", parentId: "module-3",
       moduleId: "module-3", stateId: null, stateRevision: 1, sprintId: "sprint-25", updatedAt: "2026-01-01",
       issueType: { __typename: "WorktrackerIssuetype", id: "story", name: "Story" },
     }] },

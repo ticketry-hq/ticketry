@@ -37,6 +37,79 @@ function AttachmentErrorProbe() {
 }
 
 describe("overhaul acceptance — Stories and details", () => {
+  it("[overhaul-948] opens ticket history and loads older entries with their recorded authors", async () => {
+    const http = fixture();
+    http.tree("module-1", {
+      rootIds: ["story-1"],
+      children: { "story-1": [] },
+      order: ["story-1"],
+    });
+    http.workItems([workItem({ id: "story-1", name: "Story with history" })]);
+    const settlement = {
+      id: "settlement",
+      kind: "settlement",
+      occurredAt: "2026-12-10T10:35:00.000Z",
+      field: "name",
+      winningValue: "Keep this",
+      replacedValue: "Previous name",
+      winningMacId: "office-id",
+      replacedMacId: "Removed Mac",
+      winningMacName: "Office Mac",
+      replacedMacName: null,
+      winningPersonLabel: "Alice",
+      replacedPersonLabel: "Bob",
+    };
+    http.ticketHistory("story-1", [
+      settlement,
+      ...Array.from({ length: 20 }, (_, index) => ({
+        ...settlement,
+        id: `move-${index}`,
+        kind: "state_move",
+        field: "state",
+        winningValue: index === 19 ? "Grill" : "Review",
+        replacedValue: "Ideas",
+      })),
+    ]);
+    mountStudio({ http, selectedTaskId: "story-1" });
+
+    const history = await screen.findByRole("region", { name: "Ticket history" });
+    const disclosure = within(history).getByRole("button", { name: "History" });
+    expect(disclosure).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(disclosure);
+    const list = await within(history).findByRole("list", { name: "History" });
+    expect(list).toHaveTextContent("Kept Keep this from Alice · Office Mac");
+    expect(list).toHaveTextContent("Replaced Previous name from Bob · Removed Mac");
+    expect(list).not.toHaveTextContent("Moved from Ideas to Grill");
+
+    fireEvent.click(within(history).getByRole("button", { name: "Show older history" }));
+    await waitFor(() => expect(list).toHaveTextContent("Moved from Ideas to Grill"));
+    expect(within(history).getByRole("button", { name: "All history shown" }))
+      .toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("[overhaul-965] names settled design files and marks oversized files as local", async () => {
+    const http = fixture();
+    http.tree("module-1", { rootIds: ["story-1"], children: { "story-1": [] }, order: ["story-1"] });
+    http.workItems([workItem({ id: "story-1", name: "Design files" })]);
+    const entry = {
+      id: "file-settlement", kind: "settlement", occurredAt: "2026-12-10T10:35:00.000Z",
+      field: "design_file:notes/design_draft.md", winningValue: "winning-digest", replacedValue: "replaced-digest",
+      winningMacId: "office", winningMacName: "Office Mac", winningPersonLabel: "Alex",
+      replacedMacId: "laptop", replacedMacName: "Laptop", replacedPersonLabel: "Alex",
+    };
+    http.ticketHistory("story-1", [entry, {
+      ...entry, id: "oversize", kind: "file_too_large", field: "design_file:record.md",
+      winningValue: 50_000_001, replacedValue: null,
+    }]);
+    mountStudio({ http, selectedTaskId: "story-1" });
+    const history = await screen.findByRole("region", { name: "Ticket history" });
+    fireEvent.click(within(history).getByRole("button", { name: "History" }));
+    const list = await within(history).findByRole("list", { name: "History" });
+    expect(list).toHaveTextContent("notes/design_draft.md settled");
+    expect(list).toHaveTextContent("Kept File version from Alex · Office Mac");
+    expect(list).toHaveTextContent("record.md stayed on Alex · Office Mac because it exceeds 50 MB.");
+  });
+
   it("[overhaul-25] keeps held work items in a state section after its catalog name changes", async () => {
     const http = fixture();
     http.tree("module-1", {

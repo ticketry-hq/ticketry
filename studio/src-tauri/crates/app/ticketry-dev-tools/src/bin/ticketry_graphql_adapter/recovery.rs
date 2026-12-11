@@ -82,7 +82,9 @@ impl RecoveryRuntimes {
                 )))
                 // Recorded ticket decisions resolve their host here too, so
                 // the reconciler must see the chat host recovery installs.
-                .with_chat_host(composed.chat_host_slot()),
+                .with_chat_host(composed.chat_host_slot())
+                // Pipeline success moves use the shared Board Workflow sender.
+                .with_board_workflow(composed.board_workflow_slot()),
             ),
             Arc::clone(&terminal),
             ExecutionReconciliationConfig::default(),

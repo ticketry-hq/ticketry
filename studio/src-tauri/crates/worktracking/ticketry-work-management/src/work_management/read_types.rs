@@ -1,5 +1,5 @@
 use serde::Serialize;
-use ticketry_entities::StringList;
+use ticketry_entities::{StringList, TicketNumber};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Project {
@@ -15,7 +15,7 @@ pub struct Module {
     pub id: String,
     pub name: String,
     pub project_id: String,
-    pub sequence_id: i32,
+    pub sequence_id: TicketNumber,
     pub key: String,
     pub is_archived: bool,
     pub issue_type: String,
@@ -26,7 +26,7 @@ pub struct WorkItem {
     pub id: String,
     pub name: String,
     pub project_id: String,
-    pub sequence_id: i32,
+    pub sequence_id: TicketNumber,
     pub state: Option<String>,
     pub state_revision: i64,
     pub description: String,

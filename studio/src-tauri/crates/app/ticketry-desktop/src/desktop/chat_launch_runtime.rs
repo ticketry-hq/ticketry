@@ -13,7 +13,8 @@ use std::sync::Arc;
 use sea_orm::DatabaseConnection;
 use tauri::Manager;
 use ticketry_chat_host::{
-    ChatHostConfig, ChatHostSupervisor, ChatRunHost, ChatWatcherRuntime, TicketRunAuthority,
+    ChatHostConfig, ChatHostSupervisor, ChatRunHost, ChatWatcherRuntime, EnvironmentRouter,
+    TicketRunAuthority,
 };
 use ticketry_launch::ChatHostSlot;
 
@@ -39,28 +40,23 @@ pub(crate) fn with_run_store(
     }
 }
 
-/// Installs the chat run host into `slot` and starts its watcher, which owns
-/// recovery. A slot that already holds a host is left alone, so a second call
-/// never starts a second loop.
+/// Register the built-in host in the shared late-bound router and supervise
+/// recovery independently of every attached environment.
 pub(crate) fn install_chat_launches(
     supervisor: &Arc<ChatHostSupervisor>,
     slot: &ChatHostSlot,
+    router: &Arc<EnvironmentRouter>,
     database: DatabaseConnection,
     ticket_authority: Option<TicketRunAuthority>,
-    switch: ticketry_chat_host::SwitchPending,
-) -> Option<ChatWatcherRuntime> {
-    if slot.host().is_some() {
-        return None;
-    }
+) -> ChatWatcherRuntime {
     let host = ChatRunHost::new(supervisor.clone(), database, ticket_authority);
-    host.follow_switch(switch);
-    slot.install(host.clone());
+    router.install_built_in(host.clone());
+    if slot.host().is_none() {
+        slot.install(router.clone());
+    }
     let runtime = tauri::async_runtime::handle();
     let _context = runtime.inner().enter();
-    Some(ChatWatcherRuntime::start(
-        host,
-        supervisor.subscribe_status(),
-    ))
+    ChatWatcherRuntime::start(host, supervisor.subscribe_status())
 }
 
 #[cfg(test)]

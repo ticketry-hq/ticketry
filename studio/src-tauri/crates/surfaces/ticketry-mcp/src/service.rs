@@ -42,6 +42,7 @@ pub struct WorktrackerMcpService {
     /// (`ComposedCommandRuntime::terminal_launch_service`); a bare
     /// `TerminalLaunchService::new` holds a slot of its own that stays empty.
     chat_host: ticketry_launch::ChatHostSlot,
+    board_workflow: ticketry_work_management::BoardWorkflowSlot,
     readiness_data_directory: PathBuf,
     surface: Arc<ToolSurface>,
 }
@@ -56,6 +57,7 @@ impl WorktrackerMcpService {
         terminal_cleanup: TerminalCleanupService,
         terminal_launch: Option<ticketry_terminal::TerminalLaunchService>,
         codex_titles: Option<ticketry_terminal::InstantRunTicketTitleService>,
+        board_workflow: ticketry_work_management::BoardWorkflowSlot,
         readiness_data_directory: PathBuf,
         surface: ToolSurface,
     ) -> Self {
@@ -74,6 +76,7 @@ impl WorktrackerMcpService {
             terminal_cleanup,
             terminal_launch,
             codex_titles,
+            board_workflow,
             readiness_data_directory,
             surface: Arc::new(surface),
         }
@@ -178,6 +181,7 @@ impl ServerHandler for WorktrackerMcpService {
             terminal_launch: self.terminal_launch.clone(),
             codex_titles: self.codex_titles.clone(),
             chat_host: self.chat_host.clone(),
+            board_workflow: self.board_workflow.clone(),
         };
         if self.surface.is_readiness_exempt(&request.name) {
             return self.surface.call_typed(call, request, context).await;

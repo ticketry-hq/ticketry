@@ -27,7 +27,7 @@ use tokio::task::JoinHandle;
 use tokio_tungstenite::tungstenite::{self, Message};
 
 use crate::rpc_envelope::{ClientFrame, Exit, ExitCause, ServerFrame};
-use crate::secret::BearerToken;
+use crate::secret::{BearerToken, WsTicket};
 use crate::ws_ticket::{mint_ws_ticket, TicketError, WsUrl};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -144,6 +144,14 @@ impl RpcConnection {
                 TicketError::AuthExpired => RpcError::AuthExpired,
                 _ => RpcError::Transport,
             })?;
+        Self::open_with_ticket(origin, ticket, timing).await
+    }
+
+    pub(crate) async fn open_with_ticket(
+        origin: &str,
+        ticket: WsTicket,
+        timing: RpcTiming,
+    ) -> Result<Self, RpcError> {
         let url = WsUrl::new(origin, ticket);
         let connect = tokio_tungstenite::connect_async(url.expose_for_connect());
         let (stream, _) = match tokio::time::timeout(timing.connect_timeout, connect).await {

@@ -75,6 +75,7 @@ fn step(id: &str, kind: StagePipelineStepKind) -> StagePipelineStep {
 }
 pub(super) fn decision(id: &str, repo: &Path) -> LaunchPolicyDecision {
     LaunchPolicyDecision {
+        chat_environment_id: None,
         version: 3,
         decision_id: format!("decision-{id}"),
         policy_identity: "binding:1".into(),
@@ -231,6 +232,7 @@ async fn review_handoff(pipeline: bool, existing: bool) {
         started_at: Set("2026-10-14T00:00:00Z".into()),
         cwd: Set(Some(a.display().to_string())),
         scope: Set("task".into()),
+        workflow_chat: Set(true),
         launch_unattended: Set(false),
         ..Default::default()
     })
@@ -329,14 +331,26 @@ async fn review_handoff(pipeline: bool, existing: bool) {
 
 #[tokio::test]
 async fn integrated_child_review_handoff_starts_in_shared_checkout_with_sibling_work() {
+    // Stage pipelines are a core-edition capability.
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+        return;
+    }
     review_handoff(false, false).await;
 }
 #[tokio::test]
 async fn review_pipeline_replaces_a_live_agent_in_an_integrated_checkout() {
+    // Stage pipelines are a core-edition capability.
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+        return;
+    }
     review_handoff(true, false).await;
 }
 
 #[tokio::test]
 async fn review_pipeline_replaces_its_existing_agent_after_checkout_integration() {
+    // Stage pipelines are a core-edition capability.
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+        return;
+    }
     review_handoff(true, true).await;
 }

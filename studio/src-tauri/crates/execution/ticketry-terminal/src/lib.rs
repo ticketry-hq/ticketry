@@ -31,13 +31,14 @@ pub use temporary_profile::{
     TemporaryProfileTeardown, TemporarySqliteProfile, UnresolvedCleanup, TEMP_SQLITE_FLAG,
 };
 pub use terminal::cleanup::{
-    register_graphql as register_cleanup_graphql, AuthenticatedAgentRun,
-    CleanupActionCompatibilityStage, CleanupCause, CleanupCheckpoint, CleanupCheckpoints,
-    CleanupEffectIdentity, CleanupKillResult, CleanupRuntimeObservation, RuntimeInventory,
-    RuntimeSnapshot, TerminalCleanupError, TerminalCleanupErrorCode, TerminalCleanupRecoveryReport,
-    TerminalCleanupRuntime, TerminalCleanupService, TerminationPatch, TmuxCleanupRuntime,
-    CLEANUP_ACTION_INPUT_CONTRACT, CLEANUP_ACTION_RESULT_CONTRACT, CLEANUP_ACTION_STAGES,
-    CLEANUP_ACTION_VERDICT, DEFAULT_OWNED_ORPHAN_GRACE_SECONDS,
+    has_pending_terminal_cleanup, register_graphql as register_cleanup_graphql,
+    AuthenticatedAgentRun, CleanupActionCompatibilityStage, CleanupCause, CleanupCheckpoint,
+    CleanupCheckpoints, CleanupEffectIdentity, CleanupKillResult, CleanupRuntimeObservation,
+    RuntimeInventory, RuntimeSnapshot, TerminalCleanupError, TerminalCleanupErrorCode,
+    TerminalCleanupRecoveryReport, TerminalCleanupRuntime, TerminalCleanupService,
+    TerminationPatch, TmuxCleanupRuntime, CLEANUP_ACTION_INPUT_CONTRACT,
+    CLEANUP_ACTION_RESULT_CONTRACT, CLEANUP_ACTION_STAGES, CLEANUP_ACTION_VERDICT,
+    DEFAULT_OWNED_ORPHAN_GRACE_SECONDS,
 };
 pub use terminal::instant_run_ticket::{
     register_graphql as register_instant_run_ticket_graphql, InstantRunTicket,

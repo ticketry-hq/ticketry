@@ -23,6 +23,7 @@ pub mod sprint;
 pub mod sprint_goal;
 pub mod sprint_suggestion;
 pub mod state;
+pub mod ticket_history;
 pub mod transition_occurrence;
 
 /// Register the generated WorkTracker read graph. Audited writes are installed
@@ -48,5 +49,7 @@ pub fn register_entity_modules(mut builder: seaography::Builder) -> seaography::
     seaography::register_entity!(builder, agent_model_reasoning_level, mutation: false);
     seaography::register_entity!(builder, reasoning_level, mutation: false);
     seaography::register_entity!(builder, transition_occurrence, mutation: false);
-    builder
+    // The WorkTracker ticket-history GraphQL audit records all four private writes.
+    seaography::register_entity!(builder, ticket_history, mutation: false);
+    crate::board::register_read_graph(builder)
 }

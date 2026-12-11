@@ -152,11 +152,7 @@ pub async fn for_work_item(
 ) -> Result<Vec<LaunchPolicyRejection>, LaunchPolicyError> {
     let occurrences = transition_occurrence::Entity::find()
         .filter(transition_occurrence::Column::IssueId.eq(compact_uuid(work_item_id)))
-        .filter(
-            Condition::any()
-                .add(transition_occurrence::Column::DestinationAutoStart.eq(true))
-                .add(transition_occurrence::Column::Handoff.eq(true)),
-        )
+        .filter(transition_occurrence::Column::DestinationAutoStart.eq(true))
         .all(database)
         .await?;
     let keys: Vec<String> = occurrences

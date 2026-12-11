@@ -109,8 +109,54 @@ impl GitPort {
         working_directory: &Path,
         options: RunOptions,
     ) -> Result<GitOutcome, WorktreeStatusError> {
+        self.run_with_context(arguments, working_directory, options, None, None)
+            .await
+            .map(|(outcome, _)| outcome)
+    }
+
+    /// Some Git reads use a specific nonzero exit code for a missing value.
+    pub(crate) async fn run_with_exit_code(
+        &self,
+        arguments: &[&str],
+        working_directory: &Path,
+        options: RunOptions,
+    ) -> Result<(GitOutcome, Option<i32>), WorktreeStatusError> {
+        self.run_with_context(arguments, working_directory, options, None, None)
+            .await
+    }
+
+    /// An isolated index and stable date for a Move checkpoint. These are
+    /// local implementation arguments and never arrive over the board link.
+    pub(crate) async fn run_move_index(
+        &self,
+        arguments: &[&str],
+        working_directory: &Path,
+        options: RunOptions,
+        index: Option<&Path>,
+        date: Option<&str>,
+    ) -> Result<GitOutcome, WorktreeStatusError> {
+        self.run_with_context(arguments, working_directory, options, index, date)
+            .await
+            .map(|(outcome, _)| outcome)
+    }
+
+    async fn run_with_context(
+        &self,
+        arguments: &[&str],
+        working_directory: &Path,
+        options: RunOptions,
+        index: Option<&Path>,
+        date: Option<&str>,
+    ) -> Result<(GitOutcome, Option<i32>), WorktreeStatusError> {
         let mut command = Command::new(GIT_PROGRAM);
         command.arg("-C").arg(working_directory);
+        if let Some(index) = index {
+            command.arg("-c").arg("core.splitIndex=false");
+            command.env("GIT_INDEX_FILE", index);
+        }
+        if let Some(date) = date {
+            command.env("GIT_AUTHOR_DATE", date).env("GIT_COMMITTER_DATE", date);
+        }
         // Locale-stable parsing and unquoted paths are contract requirements
         // for every read below, so the port applies them itself rather than
         // trusting callers to remember.
@@ -136,7 +182,7 @@ struct BoundedOutput {
 fn run_command_with(
     mut command: Command,
     options: RunOptions,
-) -> Result<GitOutcome, WorktreeStatusError> {
+) -> Result<(GitOutcome, Option<i32>), WorktreeStatusError> {
     command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -192,13 +238,14 @@ fn run_command_with(
     }
     let stdout_valid_utf8 = retained_stdout_is_utf8(&stdout.retained, stdout.truncated);
 
-    Ok(GitOutcome {
+    let outcome = GitOutcome {
         succeeded: status.success(),
         stdout: String::from_utf8_lossy(&stdout.retained).into_owned(),
         stdout_truncated: stdout.truncated,
         stdout_valid_utf8,
         stderr: String::from_utf8_lossy(&stderr.retained).into_owned(),
-    })
+    };
+    Ok((outcome, status.code()))
 }
 
 fn spawn_reader<R>(
@@ -389,7 +436,7 @@ mod tests {
             "head -c 131072 /dev/zero; head -c 131072 /dev/zero >&2",
         ]);
 
-        let outcome =
+        let (outcome, _) =
             run_command_with(command, RunOptions::default()).expect("run bounded command");
 
         assert!(outcome.succeeded);
@@ -427,7 +474,7 @@ mod tests {
         let mut command = Command::new("sh");
         command.args(["-c", "head -c 20000 /dev/zero"]);
 
-        let outcome = run_command_with(
+        let (outcome, _) = run_command_with(
             command,
             RunOptions {
                 max_output_bytes: 1024,

@@ -68,6 +68,25 @@ export function desktopAgentChat(
   invoke: DesktopInvoke,
   listen?: DesktopRuntimeListen,
 ): AgentChatRuntime {
+  const views = Object.freeze({
+    select: (runId: string, selection: number) =>
+      invoke<void>("agent_chat_select", { runId, selection }),
+    place: (runId: string, frame: AgentChatFrame) =>
+      invoke<void>("agent_chat_place", { runId, frame }),
+    deselect: (runId: string, selection: number) =>
+      invoke<void>("agent_chat_deselect", { runId, selection }),
+    setOverlay: (open: boolean) =>
+      invoke<void>("agent_chat_set_overlay", { open }),
+    focus: (runId: string) => invoke<void>("agent_chat_focus", { runId }),
+    close: (runId: string) => invoke<void>("agent_chat_close", { runId }),
+    subscribeState: async (listener: (event: AgentChatStateEvent) => void) => {
+      if (!listen) return () => {};
+      return listen("agent-chat-state", (event) => {
+        const parsed = parseAgentChatStateEvent(event.payload);
+        if (parsed) listener(parsed);
+      });
+    },
+  });
   return Object.freeze({
     endpoint: async () =>
       parseAgentChatEndpoint(await invoke<unknown>("agent_chat_endpoint")),
@@ -76,25 +95,11 @@ export function desktopAgentChat(
     restartHost: () => restartHost(invoke),
     phone: desktopPhoneAccess(invoke, listen),
     install: desktopChatHostInstall(invoke, listen),
-    server: desktopChatServer(invoke),
-    views: Object.freeze({
-      select: (runId: string, selection: number) =>
-        invoke<void>("agent_chat_select", { runId, selection }),
-      place: (runId: string, frame: AgentChatFrame) =>
-        invoke<void>("agent_chat_place", { runId, frame }),
-      deselect: (runId: string, selection: number) =>
-        invoke<void>("agent_chat_deselect", { runId, selection }),
-      setOverlay: (open: boolean) =>
-        invoke<void>("agent_chat_set_overlay", { open }),
-      focus: (runId: string) => invoke<void>("agent_chat_focus", { runId }),
-      close: (runId: string) => invoke<void>("agent_chat_close", { runId }),
-      subscribeState: async (listener: (event: AgentChatStateEvent) => void) => {
-        if (!listen) return () => {};
-        return listen("agent-chat-state", (event) => {
-          const parsed = parseAgentChatStateEvent(event.payload);
-          if (parsed) listener(parsed);
-        });
-      },
+    server: desktopChatServer(invoke, listen),
+    views,
+    remoteViews: Object.freeze({
+      ...views,
+      openInT3: (runId: string) => invoke<void>("agent_chat_open_remote_in_t3", { runId }),
     }),
   });
 }

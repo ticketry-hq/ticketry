@@ -18,12 +18,15 @@ vi.mock("../../features/agents/worktrees/internal/discardTransport", () => ({
   requestWorktreeDiscard: vi.fn(),
 }));
 
-const base = {
+// Typed from the generated query payload so a field the status contract adds
+// is a compile error here, not a silently partial cache write at runtime.
+const base: Omit<WorktreeStatusQuery["worktree_status"], "kind"> = {
   task_id: "t1",
   top_level_task_id: "t1",
   is_shared: false,
   branch: null,
   base_branch: null,
+  base_commit: null,
   path: null,
   state: null,
   clean: null,
@@ -64,7 +67,7 @@ function seed(status: WorktreeStatus): void {
     variables: { taskId: "t1" },
     data: {
       worktree_status: {
-        __typename: "WorktreeStatusView", base_commit: null,
+        __typename: "WorktreeStatusView",
         ...status,
       },
     } as unknown as WorktreeStatusQuery,

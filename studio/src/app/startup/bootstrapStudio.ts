@@ -4,6 +4,7 @@ import { loadModuleLinks } from "../../features/module-links";
 import { loadProjects, useStudioStore } from "../../features/projects";
 import { resolveDefaultProject } from "../../features/studio/lib/defaultProject";
 import { loadKeybindingOverrides } from "../navigation/keymapSettings";
+import { readAndAdoptResumePoint } from "../../features/resume-point/controller";
 import { recordStartupStage } from "./startupTrace";
 import {
   useClientStore,
@@ -11,14 +12,7 @@ import {
 
 export type BootstrapOutcome = "provisioning" | "unavailable" | "ready";
 
-/**
- * Open Studio on the installation project.
- *
- * There is one project, so startup selects it rather than asking. Nothing here
- * consults a profile file, a profile index, a feature flag, or a recent-project
- * list: the only remembered navigation is the one module this webview was last
- * working in, and it is only honoured once its Module Link is in the cache.
- */
+/** Restore the Person’s navigation or open the installation project. */
 export async function bootstrapStudio(): Promise<BootstrapOutcome> {
   try {
     recordStartupStage("frontend-bootstrap-started");
@@ -50,6 +44,11 @@ async function loadBootstrapData(): Promise<void> {
 }
 
 async function restoreWorkspace(): Promise<void> {
+  if (await readAndAdoptResumePoint()) {
+    const projectId = useStudioStore.getState().selectedProjectId;
+    if (projectId) await preloadLiveRunStatus(projectId);
+    return;
+  }
   const project = await resolveDefaultProject();
   await Promise.all([
     useStudioStore.getState().selectProject(project.id),

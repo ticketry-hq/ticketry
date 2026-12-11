@@ -10,7 +10,7 @@ import {
 } from "../features/sprints";
 
 const story = {
-  __typename: "WorktrackerIssue", id: "story", name: "Deliver", sequenceId: 12,
+  __typename: "WorktrackerIssue", id: "story", name: "Deliver", sequenceId: "12",
   rank: "a", parentId: null, moduleId: "epic", stateId: null, stateRevision: 1,
   sprintId: null, updatedAt: "2026-10-03", issueType: null,
 } satisfies NonNullable<SprintSuggestionRecordFragment["issue"]>;

@@ -1,3 +1,6 @@
+import type { ChatMoveRuntime } from "./moveChat";
+import type { PrepareBoardModuleFolder } from "./moduleRepository";
+import type { BoardSharingRuntime, BoardSharingStatus } from "./boardSharing";
 import type { PlannerEndpoint } from "./plannerEndpoint";
 import type { UserNotice } from "./userNotice";
 import type { TypedDocumentNode } from "../graphql-foundation/typedDocument";
@@ -185,7 +188,9 @@ export type AgentChatViewState =
   | "wandered"
   | "host-unreachable"
   | "thread-archived"
-  | "thread-missing";
+  | "thread-missing"
+  | "remote-version-mismatch"
+  | "remote-version-mismatch-no-external";
 
 export interface AgentChatStateEvent {
   readonly runId: string;
@@ -264,18 +269,21 @@ export interface ChatHostInstallRuntime {
   reinstall(): Promise<ChatHostInstallAnswer>;
 }
 
-/**
- * Settings > Chat server (Phase 6): which T3 server chats use. Every answer
- * is the state after acting or a refusal; none carries a sign-in, link or
- * code. A mode takes effect at the next start.
- */
+/** Page-facing chat device commands. Pairing credentials stay in the native runtime. */
 export interface ChatServerRuntime {
   /** Polls the server now, then answers the state. */
   read(): Promise<ChatServerAnswer>;
   /** Signs in with a pasted T3 Code pairing link. */
   connect(link: string): Promise<ChatServerAnswer>;
-  setMode(mode: ChatServerMode): Promise<ChatServerAnswer>;
-  disconnect(): Promise<ChatServerDisconnectAnswer>;
+  setMode(mode: ChatServerMode, environmentId?: string): Promise<ChatServerAnswer>;
+  disconnect(environmentId?: string): Promise<ChatServerDisconnectAnswer>;
+  check?(environmentId?: string): Promise<ChatServerAnswer>;
+  subscribeDevices?(onChanged: () => void): Promise<() => void>;
+}
+
+export interface RemoteAgentChatViewsRuntime extends AgentChatViewsRuntime {
+  /** Ask the native owner to open the verified destination thread externally. */
+  openInT3?(runId: string): Promise<void>;
 }
 
 export interface AgentChatRuntime {
@@ -292,6 +300,8 @@ export interface AgentChatRuntime {
   restartHost(): Promise<boolean>;
   /** Present only where the platform can host a chat view (desktop). */
   readonly views?: AgentChatViewsRuntime;
+  /** Present when a verified remote thread route is available. */
+  readonly remoteViews?: RemoteAgentChatViewsRuntime;
   /**
    * Settings > Phone: present only on desktop builds that can supervise a
    * chat host. Browser development has none and shows the desktop-only state.
@@ -324,6 +334,9 @@ export interface StudioRuntime {
   readonly platform: StudioPlatform;
   readonly capabilities: RuntimeCapabilities;
   readonly appUpdates: AppUpdatesRuntime;
+  readonly boardSharing?: BoardSharingRuntime;
+  readonly readBoardSharingStatus?: () => Promise<BoardSharingStatus>;
+  readonly chatMove?: ChatMoveRuntime;
   readonly crashReports?: CrashReportsRuntime;
   /** The configured GraphQL transport used by both imperative reads and Apollo. */
   readonly graphQlTransport: CreateGraphQlTransportProxy;
@@ -356,6 +369,7 @@ export interface StudioRuntime {
    * protocol; browser development still reads them over the legacy host route.
    */
   documentUrl(documentId: string, relPath: string): string;
+  attachmentUrl?(attachmentId: string): string;
   /** Desktop-only durable directory trust. Browser development needs no host preparation. */
   prepareDirectoryTrust?(
     provider: string,
@@ -370,6 +384,7 @@ export interface StudioRuntime {
   applyGlobalMcpSetup?(): Promise<GlobalMcpSetupResult>;
   /** Recheck configured provider connections without rewriting configuration. */
   checkGlobalMcpConnections?(): Promise<GlobalMcpSetupResult>;
+  prepareBoardModuleFolder?(request: PrepareBoardModuleFolder): Promise<void>;
   pickFolder(): Promise<string | null>;
   /** Offered startup recovery; omitted runtimes require a normal restart. */
   readonly serviceRecovery?: "retry" | "restart";

@@ -15,7 +15,7 @@ const SERVER_RANKS = [
 
 function issue(
   rank: string,
-  sequenceId: number,
+  sequenceId: string | number,
 ): GeneratedWorkTrackerWorkItemFieldsFragment {
   return {
     id: `0000000000000000000000000000000${sequenceId}`,
@@ -53,11 +53,22 @@ describe("orderedWorkItems", () => {
     );
   });
 
-  it("breaks equal ranks by sequence id", () => {
-    const rows = [issue("V", 3), issue("V", 1), issue("V", 2)];
+  it("breaks equal ranks by identity", () => {
+    const rows = [
+      { ...issue("V", 1), id: "00000000000000000000000000000003" },
+      { ...issue("V", 2), id: "00000000000000000000000000000001" },
+      { ...issue("V", 3), id: "00000000000000000000000000000002" },
+    ];
 
     expect(orderedWorkItems(rows).map((item) => item.sequence_id)).toEqual([
-      1, 2, 3,
+      2, 3, 1,
+    ]);
+  });
+
+  it("orders unranked items by exact ticket numbers above the JavaScript safe range", () => {
+    const rows = [issue("", "9223372036854775808000001"), issue("", "99999"), issue("", "9223372036854775808000000")];
+    expect(orderedWorkItems(rows).map((item) => item.sequence_id)).toEqual([
+      "99999", "9223372036854775808000000", "9223372036854775808000001",
     ]);
   });
 });

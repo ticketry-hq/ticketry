@@ -35,7 +35,7 @@ async fn main() {
                attention_reason text, conversation_title text, stage_skill_availability text,\n\
                host varchar(16) NOT NULL DEFAULT 'terminal', t3_environment_id varchar(64),\n\
                t3_thread_id varchar(64), t3_watch_ordinal integer, t3_watch_sequence integer,\n\
-               t3_outside_activity_at varchar, closed_at varchar\n\
+               t3_outside_activity_at varchar, closed_at varchar, workflow_chat boolean NOT NULL DEFAULT 0\n\
              );\n\
              CREATE TABLE agent_terminal_sessions (\n\
                agent_run_id varchar(255) PRIMARY KEY REFERENCES agent_runs(id) ON DELETE CASCADE,\n\

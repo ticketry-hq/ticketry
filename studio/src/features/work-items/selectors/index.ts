@@ -54,7 +54,7 @@ export interface BlockerChip {
   id: string;
   key: string | null;
   /** Carried explicitly so presentation never parses a number out of `key`. */
-  sequence_id: number | null;
+  sequence_id: string | number | null;
   name: string | null;
   state: State | null;
   unresolved: boolean;

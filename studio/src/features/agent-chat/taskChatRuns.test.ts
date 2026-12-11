@@ -47,6 +47,7 @@ describe("a ticket's chat runs", () => {
       hosted: true,
       terminalSessionId: null,
       label: "Chat",
+      ticketChatName: "Chat run-1",
       ended: false,
       endKind: null,
       outsideActivityAt: null,
@@ -62,19 +63,18 @@ describe("a ticket's chat runs", () => {
     expect(runs).toEqual([]);
   });
 
-  it("shows the live run once a replacement starts, and the latest after all end", () => {
-    const replaced = selectTaskChatRuns(holding(
-      run("run-1", { state: "exited" }),
-      run("run-2"),
-    ), TASK);
-    expect(replaced.map((entry) => entry.runId)).toEqual(["run-2"]);
-    const ended = selectTaskChatRuns(holding(
-      run("run-1", { state: "exited" }),
-      run("run-2", { state: "lost" }),
-    ), TASK);
-    expect(ended).toEqual([{
-      runId: "run-2", ended: true, endKind: "lost", outsideActivityAt: null,
-    }]);
+  it("keeps ended, waiting and workflow chats distinct through a live snapshot refresh", () => {
+    const exited = run("run-1", { state: "exited", workflow_chat: true });
+    const waiting = run("run-2", { state: "needs_input" });
+    const runs = selectTaskChatRuns(holding(waiting), TASK, [exited]);
+    expect(runs).toMatchObject([
+      { runId: "run-1", ended: true, workflowChat: true, needsAttention: false },
+      { runId: "run-2", ended: false, workflowChat: false, needsAttention: true },
+    ]);
+    const tabs = chatTabsFor({ ...none, taskChatRuns: runs });
+    expect([...tabs.values()].map((tab) => tab.ticketChatName)).toEqual([
+      "Chat run-1 · Workflow", "Chat run-2",
+    ]);
   });
 
   it("gives a closed run no tab and never falls back to it", () => {

@@ -21,6 +21,7 @@ struct HoldingRow {
     module_id: String,
     agent: Option<String>,
     scope: String,
+    workflow_chat: bool,
     started_at: String,
     status: String,
     ended_at: Option<String>,
@@ -115,6 +116,10 @@ async fn run_holdings_on(
         .filter(|holding| holding.ended_at.is_none())
         .map(|holding| holding.value)
         .collect::<Vec<_>>();
+    let remote = crate::board_presence::projection::live_holdings(
+        database, &project_id, task_id.as_deref(), &mut holdings,
+    ).await?;
+    holdings.extend(remote);
     holdings.sort_by(|left, right| {
         right
             .updated_at
@@ -149,13 +154,11 @@ pub async fn run_holding_in(
     let terminal = session::Entity::find_by_id(agent_run_id)
         .one(database)
         .await?;
-    Ok(Some(
-        project(
-            holding_row(run, &scope, terminal.as_ref()),
-            timestamp::parse(now)?,
-        )?
-        .value,
-    ))
+    let mut holding = project(
+        holding_row(run, &scope, terminal.as_ref()), timestamp::parse(now)?,
+    )?.value;
+    holding.board_location = crate::board_presence::projection::local_location(database, agent_run_id).await?;
+    Ok(Some(holding))
 }
 
 struct ProjectedHolding {
@@ -216,6 +219,7 @@ fn project(
             module_id: canonical_uuid(&row.module_id),
             agent: row.agent,
             scope: row.scope,
+            workflow_chat: row.workflow_chat,
             started_at: timestamp::format(started),
             state,
             effective_state,
@@ -228,6 +232,7 @@ fn project(
             host: row.host,
             outside_activity_at: row.outside_activity_at,
             closed_at: row.closed_at,
+            board_location: None,
             output_sequence: row.output_sequence,
             // Published normalized: the stored baseline may be a zone-less SQLite
             // `datetime`, and clients re-derive the stall deadline from it.
@@ -259,6 +264,7 @@ fn holding_row(
         module_id: issue.module_id.clone().unwrap_or_else(|| issue.id.clone()),
         agent: run.agent,
         scope: run.scope,
+        workflow_chat: run.workflow_chat,
         started_at: run.started_at,
         status: run.status,
         ended_at: run.ended_at,
@@ -302,6 +308,7 @@ mod tests {
             module_id: "module-1".to_owned(),
             agent: Some("codex".to_owned()),
             scope: "task".to_owned(),
+            workflow_chat: true,
             started_at: "2026-01-01T00:00:00Z".to_owned(),
             status: "running".to_owned(),
             ended_at: None,

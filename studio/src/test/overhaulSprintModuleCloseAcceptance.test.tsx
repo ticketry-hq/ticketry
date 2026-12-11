@@ -21,7 +21,10 @@ it("[overhaul-600] closes selected sprint tabs without changing module records o
   await waitFor(() => expect(screen.queryByRole("tab", { name: "Roadmap" })).not.toBeInTheDocument());
   await waitFor(() => expect(screen.getByRole("tab", { name: "bugs" })).toHaveAttribute("aria-selected", "true"));
   expect(screen.getByRole("button", { name: "Sprint: Sprint 24, Active" })).toBeVisible();
-  expect(boundary.calls.filter((call) => /^(Update|Reorder)/.test(call.operation))).toEqual([
+  // The selected replacement tab also updates the Person's Resume point.
+  // Check this test's module writes independently of that debounced save.
+  expect(boundary.calls.filter((call) => /^(Update|Reorder)/.test(call.operation)
+    && call.operation !== "UpdateResumePoint")).toEqual([
     { operation: "UpdateWorkTrackerModulePresentation", variables: { moduleId: "module-1", tabHidden: true } },
   ]);
   expect({ modules: boundary.modules, ranks: boundary.presentations.map((row) => row.rank) }).toEqual(before);

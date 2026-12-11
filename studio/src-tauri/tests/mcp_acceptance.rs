@@ -15,6 +15,8 @@ mod chat_termination;
 #[path = "mcp_acceptance/codex_rename.rs"]
 mod codex_rename;
 mod common;
+#[path = "mcp_acceptance/run_now_beside_live_run.rs"]
+mod run_now_beside_live_run;
 #[path = "mcp_acceptance/sprint_assignment.rs"]
 mod sprint_assignment;
 #[path = "mcp_acceptance/sprint_suggestions.rs"]
@@ -23,6 +25,8 @@ mod sprint_suggestions;
 mod tags;
 #[path = "mcp_acceptance/termination.rs"]
 mod termination;
+#[path = "mcp_acceptance/termination_siblings.rs"]
+mod termination_siblings;
 #[path = "mcp_acceptance/work_item_contracts.rs"]
 mod work_item_contracts;
 #[path = "mcp_acceptance/workflow_policy_contracts.rs"]

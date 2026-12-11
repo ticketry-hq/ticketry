@@ -60,7 +60,7 @@ async fn model_id(
     {
         return Ok(model.id);
     }
-    let id = new_id();
+    let id = stable_id(&serde_json::json!(["agent-model", provider_id, name]));
     agent_model::Entity::insert(agent_model::ActiveModel {
         id: Set(id.clone()),
         provider_id: Set(provider_id.to_owned()),
@@ -79,7 +79,7 @@ async fn reasoning_id(database: &DatabaseTransaction, name: &str) -> Result<Stri
     {
         return Ok(reasoning.id);
     }
-    let id = new_id();
+    let id = stable_id(&serde_json::json!(["reasoning-level", name]));
     reasoning_level::Entity::insert(reasoning_level::ActiveModel {
         id: Set(id.clone()),
         name: Set(name.to_owned()),
@@ -89,6 +89,8 @@ async fn reasoning_id(database: &DatabaseTransaction, name: &str) -> Result<Stri
     Ok(id)
 }
 
-fn new_id() -> String {
-    uuid::Uuid::new_v4().simple().to_string()
+fn stable_id(key: &serde_json::Value) -> String {
+    uuid::Uuid::new_v5(&uuid::Uuid::NAMESPACE_OID, key.to_string().as_bytes())
+        .simple()
+        .to_string()
 }

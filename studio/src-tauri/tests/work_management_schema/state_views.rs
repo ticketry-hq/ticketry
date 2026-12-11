@@ -82,6 +82,11 @@ async fn fixture() -> DatabaseConnection {
         ))
         .await
         .unwrap();
+    // Production adds the launch-binding pipeline column with its own
+    // migration (0066); install it the same way rather than copying its DDL.
+    ticketry_work_management::install_launch_binding_pipeline_schema(&database)
+        .await
+        .unwrap();
     database
 }
 

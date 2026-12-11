@@ -638,6 +638,7 @@ fn decision(
 
 fn launch_request(id: &str) -> CreateTerminalSession {
     CreateTerminalSession {
+        chat_environment_id: None,
         client_request_id: id.to_owned(),
         project_id: PROJECT_ID.to_owned(),
         issue_id: TASK_ID.to_owned(),

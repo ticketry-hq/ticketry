@@ -70,7 +70,7 @@ export interface Module {
   readonly id: string;
   name: string;
   readonly project_id: string;
-  readonly sequence_id: number;
+  readonly sequence_id: string | number;
   readonly key: string;
   readonly is_archived: boolean;
   readonly issue_type: string;
@@ -108,7 +108,7 @@ export interface WorkItem {
   readonly id: string;
   readonly name: string;
   readonly project_id: string;
-  readonly sequence_id: number;
+  readonly sequence_id: string | number;
   readonly state: string | null;
   readonly description: string;
   readonly parent_id: string | null;

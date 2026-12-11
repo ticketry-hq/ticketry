@@ -90,7 +90,7 @@ async fn find_goal(
         .ok_or_else(|| CommandError::NotFound("Sprint goal not found.".to_owned()))
 }
 
-async fn prepare_sprint(
+pub(super) async fn prepare_sprint(
     transaction: &DatabaseTransaction,
     sprint_id: &str,
 ) -> std::result::Result<(), CommandError> {

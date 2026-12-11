@@ -210,6 +210,7 @@ impl Harness {
         self.launches += 1;
         let claude = self.settings.provider == "claude";
         LaunchPolicyDecision {
+            chat_environment_id: None,
             version: 3,
             decision_id: format!("g1-decision-{}-{}", ticket.seq, self.launches),
             policy_identity: "binding:1".to_owned(),
@@ -242,6 +243,7 @@ impl Harness {
     pub async fn launch(&mut self, ticket: &Ticket, prompt: &str) -> Launched {
         let decision = self.decision(ticket, prompt);
         let request = CreateTerminalSession {
+            chat_environment_id: None,
             client_request_id: decision.decision_id.clone(),
             project_id: decision.project_id.clone(),
             issue_id: decision.task_id.clone(),

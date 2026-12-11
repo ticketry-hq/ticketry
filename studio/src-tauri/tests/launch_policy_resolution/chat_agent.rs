@@ -1,6 +1,4 @@
-//! A person's transition leaves a live chat agent alone, as it does a live
-//! terminal session; after Stop, with the chat cleanup still pending, the
-//! transition is not skipped and replacement takes the cleanup up.
+//! A transition can prepare workflow delivery while runs are already live.
 
 use sea_orm::ConnectionTrait;
 use ticketry_work_management::prepare_pending_auto_starts;
@@ -23,10 +21,8 @@ fn occurrence(id: &str, revision: u32) -> String {
 }
 
 #[tokio::test]
-async fn a_live_chat_agent_skips_a_persons_transition_until_it_is_stopped() {
+async fn a_live_chat_agent_allows_the_state_move_to_prepare_its_replacement() {
     let (_directory, database, resolver) = fixture().await;
-    // The chat run recorded the hyphenated id; a terminal run's row on the
-    // same Work Item is not a second live agent.
     database
         .execute_unprepared(&format!(
             "INSERT INTO agent_runs (id, scope, issue_id, host) VALUES
@@ -42,39 +38,10 @@ async fn a_live_chat_agent_skips_a_persons_transition_until_it_is_stopped() {
     let decisions = prepare_pending_auto_starts(&database, &resolver, 10)
         .await
         .unwrap();
-    assert!(decisions.is_empty());
-    let skipped = database
-        .query_one_raw(sea_orm::Statement::from_string(
-            sea_orm::DbBackend::Sqlite,
-            "SELECT status, error_details FROM automation_attempts \
-             WHERE transition_id = '10101010101010101010101010101010'"
-                .to_owned(),
-        ))
-        .await
-        .unwrap()
-        .unwrap();
-    assert_eq!(skipped.try_get::<String>("", "status").unwrap(), "skipped");
-    assert!(skipped
-        .try_get::<String>("", "error_details")
-        .unwrap()
-        .contains("live_agent_present"));
-
-    // Stop records the end; the T3 cleanup may still be pending.
-    database
-        .execute_unprepared(&format!(
-            "UPDATE agent_runs SET ended_at = CURRENT_TIMESTAMP WHERE id = 'chat-run';
-             {}",
-            occurrence("20202020202020202020202020202020", 2),
-        ))
-        .await
-        .unwrap();
-    let decisions = prepare_pending_auto_starts(&database, &resolver, 10)
-        .await
-        .unwrap();
     assert_eq!(decisions.len(), 1);
     assert_eq!(
         decisions[0].idempotency_key,
-        "20202020202020202020202020202020"
+        "10101010101010101010101010101010"
     );
 }
 

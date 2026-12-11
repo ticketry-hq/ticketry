@@ -20,6 +20,18 @@ describe("desktop chat host Retry", () => {
   });
 });
 
+it("selects and opens a remote chat using only its Board run identity", async () => {
+  const invoke = vi.fn(async () => {});
+  const remote = desktopAgentChat(invoke as unknown as DesktopInvoke).remoteViews;
+  const runId = "board:office:run";
+  await remote?.select(runId, 9);
+  await remote?.openInT3?.(runId);
+  expect(invoke.mock.calls).toEqual([
+    ["agent_chat_select", { runId, selection: 9 }],
+    ["agent_chat_open_remote_in_t3", { runId }],
+  ]);
+});
+
 describe("desktop phone access", () => {
   it("turns the stub build's sentence into chatNotBuilt and passes other codes through", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});

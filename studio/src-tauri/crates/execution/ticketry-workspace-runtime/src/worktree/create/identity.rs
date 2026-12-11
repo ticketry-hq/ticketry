@@ -39,17 +39,18 @@ pub(crate) fn intent(
     plan: &CreatePlan,
     base_ref: &str,
     base_commit: &str,
+    moved_branch: bool,
 ) -> WorkspaceOperationIntent {
     WorkspaceOperationIntent {
         operation_id: operation_id.to_owned(),
         kind: WorkspaceOperationKind::WorktreeCreate,
         intent_version: INTENT_VERSION,
         resource_key: resource_key(&plan.owner.top_level_row_id()),
-        payload: payload(plan, base_ref, base_commit),
+        payload: payload(plan, base_ref, base_commit, moved_branch),
     }
 }
 
-fn payload(plan: &CreatePlan, base_ref: &str, base_commit: &str) -> Value {
+fn payload(plan: &CreatePlan, base_ref: &str, base_commit: &str, moved_branch: bool) -> Value {
     let mut payload = json!({
         "taskId": plan.owner.top_level_row_id(),
         "branch": plan.branch,
@@ -61,6 +62,9 @@ fn payload(plan: &CreatePlan, base_ref: &str, base_commit: &str) -> Value {
     if plan.ephemeral {
         payload["ephemeral"] = Value::Bool(true);
     }
+    if moved_branch {
+        payload["movedBranch"] = Value::Bool(true);
+    }
     payload
 }
 
@@ -69,6 +73,7 @@ fn payload(plan: &CreatePlan, base_ref: &str, base_commit: &str) -> Value {
 pub(crate) struct CreateIntent {
     pub top_level_row_id: String,
     pub ephemeral: bool,
+    pub moved_branch: bool,
     pub branch: String,
     pub checkout_name: String,
     pub repository_digest: String,
@@ -87,6 +92,7 @@ impl CreateIntent {
                 .get("ephemeral")
                 .and_then(Value::as_bool)
                 .unwrap_or(false),
+            moved_branch: payload.get("movedBranch").and_then(Value::as_bool).unwrap_or(false),
             branch: field(payload, "branch")?,
             checkout_name: field(payload, "checkoutName")?,
             repository_digest: field(payload, "repositoryDigest")?,

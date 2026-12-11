@@ -1,3 +1,4 @@
+import { BoardSharingNotices } from "../../features/board-sharing/BoardSharingNotices";
 import { StudioFooterActions } from "./StudioFooterActions";
 import { StudioFooterHints } from "./StudioFooterHints";
 import { FooterModuleManagerToggle } from "./FooterModuleManagerToggle";
@@ -11,6 +12,7 @@ export function StudioFooter() {
       <FooterModuleManagerToggle />
       <div className="flex min-w-0 items-center justify-center gap-3">
         <StudioFooterHints />
+        <BoardSharingNotices />
       </div>
       <StudioFooterActions />
     </div>

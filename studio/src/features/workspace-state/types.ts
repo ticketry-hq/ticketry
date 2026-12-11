@@ -60,6 +60,7 @@ export interface ClientState {
   toggleConversationConfiguration: (projectId: string, moduleId: string) => void;
   dismissConversationConfiguration: () => void;
 
+  requestResumeRestoration: (bucket: string) => void;
   resetWorkspaces: () => void;
   ensureWorkspace: (bucket: string) => void;
   invalidateWorkspaceIntent: (bucket: string) => void;
@@ -126,6 +127,7 @@ export interface ClientState {
 export interface TicketWorkspaceViewState {
   /** Explicit navigation from outside the mounted workspace invalidates its permits. */
   explicitIntentRevision?: number;
+  resumeRevision?: number;
   active: TabKind;
   activeDocId: string | null;
   closedDocIds: string[];

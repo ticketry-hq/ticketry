@@ -363,9 +363,10 @@ async fn fixture() -> Fixture {
                 state_revision bigint NOT NULL, name varchar(512) NOT NULL,
                 sequence_id integer NOT NULL, is_archived bool NOT NULL,
                 rank varchar(64) NOT NULL, description text NOT NULL,
-                created_at datetime NOT NULL, updated_at datetime NOT NULL,
-                UNIQUE(project_id, sequence_id)
+                created_at datetime NOT NULL, updated_at datetime NOT NULL
             );
+            CREATE UNIQUE INDEX worktracker_issue_project_id_sequence_id_55f38730_uniq
+                ON worktracker_issue(project_id, sequence_id);
             CREATE TABLE worktrees (
                 id VARCHAR NOT NULL PRIMARY KEY, task_id VARCHAR NOT NULL UNIQUE,
                 workspace_slug VARCHAR, project_id VARCHAR, module_id VARCHAR,
@@ -421,6 +422,18 @@ async fn fixture() -> Fixture {
         ))
         .await
         .expect("create the worktree creation fixture");
+    // Every installed database holds the provisioned run and attachment
+    // tables; final-schema migrations 0074 and 0076 extend them.
+    let schema = sea_orm::Schema::new(writer.get_database_backend());
+    for table in [
+        schema.create_table_from_entity(ticketry_entities::agent_run::Entity),
+        schema.create_table_from_entity(ticketry_entities::attachment::Entity),
+    ] {
+        writer
+            .execute_raw(writer.get_database_backend().build(&table))
+            .await
+            .expect("create a provisioned table");
+    }
     // A module's repository is its typed link, so a creation resolves it from
     // the installation rather than from whichever profile is selected.
     link_module(&writer, MODULE, &repository_root).await;

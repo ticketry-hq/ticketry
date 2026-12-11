@@ -14,7 +14,7 @@ function planningGraph(epics = ["Alpha", "Beta", "Gamma"], sprintIds = ["sprint"
     project: { __typename: "WorktrackerProjectConnection", nodes: [{ __typename: "WorktrackerProject", id: "project-1", name: "Planner", slug: "PLAN" }] },
     states: { __typename: "WorktrackerStateConnection", nodes: [] },
     issueTypes: { __typename: "WorktrackerIssuetypeConnection", nodes: [{ __typename: "WorktrackerIssuetype", id: "epic-type", name: "Epic", level: "module" }] },
-    modules: { __typename: "WorktrackerIssueConnection", nodes: epics.map((name) => ({ __typename: "WorktrackerIssue", id: name.toLowerCase(), name, sequenceId: name.length, presentation: { __typename: "WorktrackerModulePresentationConnection", nodes: [] } })) },
+    modules: { __typename: "WorktrackerIssueConnection", nodes: epics.map((name) => ({ __typename: "WorktrackerIssue", id: name.toLowerCase(), name, sequenceId: String(name.length), presentation: { __typename: "WorktrackerModulePresentationConnection", nodes: [] } })) },
     sprints: { __typename: "WorktrackerSprintConnection", nodes: sprintIds.map((id) => ({ __typename: "WorktrackerSprint", id, name: id, status: "planned", rank: "V", createdAt: "2026-10-04" })) },
     workItems: { __typename: "WorktrackerIssueConnection", nodes: [] },
   };

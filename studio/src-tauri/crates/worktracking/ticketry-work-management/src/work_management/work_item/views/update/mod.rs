@@ -18,7 +18,10 @@ use seaography::{
 };
 
 use crate::work_management::{
-    commands::{workflow::PatchValue, CommandError},
+    commands::{
+        workflow::{BoardWorkflowSlot, PatchValue},
+        CommandError,
+    },
     graphql::{
         authoritative_work_item, command_database, command_error, work_facts,
         GraphqlPatchBoolNullAsUnset, GraphqlPatchJsonNullAsUnset, GraphqlPatchString,
@@ -73,13 +76,22 @@ impl UpdateWorkItemMutation {
                 .await
             }
             UpdatePath::Transition => {
-                transition::apply(database, input.id, input.state_id, facts).await
+                transition::apply(
+                    database,
+                    input.id,
+                    input.state_id,
+                    facts,
+                    ctx.data_opt::<BoardWorkflowSlot>(),
+                )
+                .await
             }
             UpdatePath::Reparent => {
                 reparent::apply(database, input.id, input.parent_id, facts).await
             }
             UpdatePath::Sprint => sprint::apply(database, input.id, input.sprint_id, facts).await,
-            UpdatePath::Blockers => blockers::apply(database, input.id, input.blocked_by_ids).await,
+            UpdatePath::Blockers => {
+                blockers::apply(database, input.id, input.blocked_by_ids, facts).await
+            }
             UpdatePath::Tags => tags::apply(database, input.id, input.tag_names, facts).await,
             UpdatePath::Archive => {
                 archive::apply(database, input.id, input.is_archived, facts).await

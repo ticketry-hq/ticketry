@@ -30,8 +30,8 @@
 //! The sidecar is left running; stop it by hand.
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -220,6 +220,7 @@ impl Round {
             .prepare_launch_with(
                 PrepareLaunchRequest {
                     intent: LaunchIntent {
+                        chat_environment_id: None,
                         effect_id: uuid::Uuid::new_v4().simple().to_string(),
                         agent_run_id: format!("live-{seed}"),
                         automation_attempt_id: None,
@@ -255,7 +256,11 @@ impl Round {
         effect
     }
 
-    async fn launch(&self, host: &ChatRunHost, effect: &LaunchEffectRecord) -> Result<(), RunHostError> {
+    async fn launch(
+        &self,
+        host: &ChatRunHost,
+        effect: &LaunchEffectRecord,
+    ) -> Result<(), RunHostError> {
         host.start(ChatStartRequest {
             agent_run_id: effect.agent_run_id.clone(),
             effect_id: effect.effect_id.clone(),
@@ -323,7 +328,9 @@ impl Round {
             "0"
         );
         let thread = self
-            .count(&format!("SELECT t3_thread_id FROM agent_runs WHERE id = '{run}'"))
+            .count(&format!(
+                "SELECT t3_thread_id FROM agent_runs WHERE id = '{run}'"
+            ))
             .await;
         assert!(!thread.is_empty(), "the run has its thread");
         let shape: String = thread
@@ -349,17 +356,20 @@ impl Round {
             "one launchThread, accepted, on one thread"
         );
         if adopted {
-            assert!(self
-                .count("SELECT runtime_evidence FROM runs_launch_effects")
-                .await
-                .contains("\"adopted\":true"));
+            assert!(
+                self.count("SELECT runtime_evidence FROM runs_launch_effects")
+                    .await
+                    .contains("\"adopted\":true")
+            );
         }
     }
 }
 
 /// A checkpoint that drops the first `launchThread` answer and then lets
 /// every later one through; `before_drop` runs once, just before the drop.
-fn drop_first_reply(before_drop: impl Fn() + Send + Sync + 'static) -> (AfterReplyCheckpoint, Arc<AtomicBool>) {
+fn drop_first_reply(
+    before_drop: impl Fn() + Send + Sync + 'static,
+) -> (AfterReplyCheckpoint, Arc<AtomicBool>) {
     let dropped = Arc::new(AtomicBool::new(false));
     let flag = dropped.clone();
     let checkpoint: AfterReplyCheckpoint = Arc::new(move || {
@@ -411,18 +421,26 @@ async fn lost_reply_is_adopted(provider: &'static str) {
     first.set_after_reply_checkpoint(Some(checkpoint));
     let effect = round.prepare(&first).await;
     let started = round.launch(&first, &effect).await;
-    assert!(matches!(started, Err(RunHostError::Pending { .. })), "{started:?}");
+    assert!(
+        matches!(started, Err(RunHostError::Pending { .. })),
+        "{started:?}"
+    );
     assert!(dropped.load(Ordering::SeqCst), "the checkpoint ran");
     drop(first);
 
     // A restarted host waits for turn 1 to finish, then recovers.
     let waiting = round.host();
-    let statuses = round.wait_runs_finished(&waiting, &effect.agent_run_id, 1).await;
+    let statuses = round
+        .wait_runs_finished(&waiting, &effect.agent_run_id, 1)
+        .await;
     eprintln!("[{provider}] turn 1 before recovery: {statuses:?}");
     let recovered = round.recover().await;
 
     round.assert_one_run(&effect, true).await;
-    let statuses = recovered.t3_run_statuses(&effect.agent_run_id).await.unwrap();
+    let statuses = recovered
+        .t3_run_statuses(&effect.agent_run_id)
+        .await
+        .unwrap();
     // The turn's outcome is the provider's (a signed-out scratch home fails
     // it); recovery is judged on the count: one first prompt, never re-sent.
     assert_eq!(statuses.len(), 1, "one first prompt: {statuses:?}");
@@ -458,7 +476,10 @@ async fn sigkill_between_accept_and_settle_is_adopted(provider: &'static str) {
     let mut status = round.supervisor.subscribe_status();
     let effect = round.prepare(&first).await;
     let started = round.launch(&first, &effect).await;
-    assert!(matches!(started, Err(RunHostError::Pending { .. })), "{started:?}");
+    assert!(
+        matches!(started, Err(RunHostError::Pending { .. })),
+        "{started:?}"
+    );
     assert!(dropped.load(Ordering::SeqCst), "the checkpoint ran");
     drop(first);
 
@@ -471,21 +492,32 @@ async fn sigkill_between_accept_and_settle_is_adopted(provider: &'static str) {
     .expect("the host noticed the dead sidecar")
     .unwrap();
     round.wait_ready(Duration::from_secs(120)).await;
-    let replacement = verified_listener(live.port, live.binary.as_deref().unwrap())
-        .expect("a new sidecar");
+    let replacement =
+        verified_listener(live.port, live.binary.as_deref().unwrap()).expect("a new sidecar");
     assert_ne!(replacement, victim, "a new sidecar answers");
 
     let recovered = round.recover().await;
     round.assert_one_run(&effect, true).await;
-    let statuses = recovered.t3_run_statuses(&effect.agent_run_id).await.unwrap();
+    let statuses = recovered
+        .t3_run_statuses(&effect.agent_run_id)
+        .await
+        .unwrap();
     eprintln!("[{provider}] T3 runs after the restart: {statuses:?}");
-    assert_eq!(statuses.len(), 1, "one first prompt, never re-sent: {statuses:?}");
+    assert_eq!(
+        statuses.len(),
+        1,
+        "one first prompt, never re-sent: {statuses:?}"
+    );
 
     // A second pass changes nothing.
     let again = round.recover().await;
     round.assert_one_run(&effect, true).await;
     assert_eq!(
-        again.t3_run_statuses(&effect.agent_run_id).await.unwrap().len(),
+        again
+            .t3_run_statuses(&effect.agent_run_id)
+            .await
+            .unwrap()
+            .len(),
         1
     );
     round.supervisor.shutdown().await;
@@ -499,7 +531,10 @@ async fn follow_up_is_resent_once_after_a_crash(provider: &'static str) {
     let round = Round::start(&live, provider).await;
     let first = round.host();
     let effect = round.prepare(&first).await;
-    round.launch(&first, &effect).await.expect("the launch settles");
+    round
+        .launch(&first, &effect)
+        .await
+        .expect("the launch settles");
     let run = effect.agent_run_id.clone();
     let statuses = round.wait_runs_finished(&first, &run, 1).await;
     eprintln!("[{provider}] turn 1: {statuses:?}");
@@ -509,7 +544,9 @@ async fn follow_up_is_resent_once_after_a_crash(provider: &'static str) {
     // A follow-up journaled with its payload, then Ticketry crashed before
     // sending it: the journal row is all that is left.
     let thread = round
-        .count(&format!("SELECT t3_thread_id FROM agent_runs WHERE id = '{run}'"))
+        .count(&format!(
+            "SELECT t3_thread_id FROM agent_runs WHERE id = '{run}'"
+        ))
         .await;
     let command_id = format!("ticketry-message-command-{}", uuid::Uuid::new_v4());
     let message_id = format!("ticketry-message-{}", uuid::Uuid::new_v4());
@@ -547,9 +584,8 @@ async fn follow_up_is_resent_once_after_a_crash(provider: &'static str) {
 
     // Recovery after the restart resends it once, with its saved id.
     let recovered = round.recover().await;
-    let follow_up_state = format!(
-        "SELECT state FROM t3_thread_commands WHERE command_id = '{command_id}'"
-    );
+    let follow_up_state =
+        format!("SELECT state FROM t3_thread_commands WHERE command_id = '{command_id}'");
     assert_eq!(round.count(&follow_up_state).await, "accepted");
     let statuses = round.wait_runs_finished(&recovered, &run, 2).await;
     eprintln!("[{provider}] T3 runs after the resend: {statuses:?}");
@@ -569,7 +605,11 @@ async fn follow_up_is_resent_once_after_a_crash(provider: &'static str) {
     assert_eq!(round.count(&follow_up_state).await, "accepted");
     tokio::time::sleep(Duration::from_secs(5)).await;
     let statuses = again.t3_run_statuses(&run).await.unwrap();
-    assert_eq!(statuses.len(), 2, "the follow-up was not sent again: {statuses:?}");
+    assert_eq!(
+        statuses.len(),
+        2,
+        "the follow-up was not sent again: {statuses:?}"
+    );
     round.assert_one_run(&effect, false).await;
     round.supervisor.shutdown().await;
 }

@@ -79,7 +79,7 @@ async fn fixture() -> (tempfile::TempDir, sea_orm::DatabaseConnection) {
             state_id: Set(None),
             state_revision: Set(0),
             name: Set(name.to_owned()),
-            sequence_id: Set(sequence),
+            sequence_id: Set(sequence.into()),
             is_archived: Set(archived),
             rank: Set(format!("legacy-{sequence}")),
             description: Set(String::new()),

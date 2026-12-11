@@ -4,6 +4,10 @@ use ticketry_agent_execution::StagePipelineService;
 
 #[tokio::test]
 async fn recompose_unapplied_merge_preserves_queue_position_and_attempt_budget() {
+    // Stage pipelines are a core-edition capability.
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+        return;
+    }
     use seaography::{Builder, BuilderContext};
     use ticketry_entities::stage_pipeline_step_attempt;
     let f = Fixture::new().await;
@@ -76,6 +80,10 @@ async fn recompose_unapplied_merge_preserves_queue_position_and_attempt_budget()
 
 #[tokio::test]
 async fn recompose_applied_integration_finishes_exactly_once() {
+    // Stage pipelines are a core-edition capability.
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+        return;
+    }
     use super::stage_pipeline_fixture::git;
     use seaography::{Builder, BuilderContext};
     use ticketry_entities::stage_pipeline_step_attempt;
@@ -150,6 +158,10 @@ async fn recompose_applied_integration_finishes_exactly_once() {
 
 #[tokio::test]
 async fn recompose_acquired_turn_before_phase_save_releases_pending_holder() {
+    // Stage pipelines are a core-edition capability.
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+        return;
+    }
     use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
     use seaography::{Builder, BuilderContext};
     use ticketry_entities::{merge_turn, stage_pipeline_step_attempt};
@@ -294,4 +306,18 @@ async fn pocock_public_pipeline_commands_preserve_retained_core_run() {
     assert!(service.reconcile().await.is_empty());
     assert_eq!(service.get(&before.id).await.unwrap(), before);
     assert!(child.is_dir());
+    // Pocock refuses to start a new pipeline too; the core-gated pipeline
+    // tests in this suite rely on that start.
+    let fresh = f.child("fresh", "module").await;
+    assert_eq!(
+        service
+            .start(
+                &f.decision("fresh", "module"),
+                fresh.to_string_lossy().into_owned(),
+                None,
+            )
+            .await
+            .unwrap_err(),
+        "edition_feature_unavailable"
+    );
 }

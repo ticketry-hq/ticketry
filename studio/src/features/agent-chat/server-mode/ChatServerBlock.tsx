@@ -4,6 +4,7 @@ import { useChatHostInstall } from "../chatHostInstall";
 import { CHAT_SERVER_LABEL, READING_DELAY_MS, SERVER_COPY, refusalSentence } from "./chatServerCopy";
 import { chatServerRuntime, useChatServer } from "./chatServerStore";
 import { chatServerView, type ServerLine } from "./chatServerView";
+import { ChatDevices } from "./ChatDevices";
 import { ChatServerChoice } from "./ChatServerChoice";
 import { ChatServerConnectForm } from "./ChatServerConnectForm";
 import { ChatServerDisconnect } from "./ChatServerDisconnect";
@@ -42,6 +43,10 @@ function ChatServerBody({ headingId }: { headingId: string }) {
   const waiting = answer === null && (readRefusal === null || readRefusal.refused === "notStarted");
   const readingShown = useDelayedFlag(waiting, READING_DELAY_MS);
   if (answer === null && readRefusal?.refused === "unsupported") return null;
+
+  if (answer?.environments && answer.defaultChatDevice) {
+    return <ChatDevices headingId={headingId} devices={answer.environments} defaultDevice={answer.defaultChatDevice} defaultEnvironmentId={answer.defaultEnvironmentId} notice={notice} />;
+  }
 
   const view = answer ? chatServerView(answer, pinVersion) : null;
   const readFailed = answer === null && readRefusal !== null && !waiting;

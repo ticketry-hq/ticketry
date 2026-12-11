@@ -9,6 +9,7 @@ export type ComposerHostChoice = "default" | RunHost;
 /** What a chat start in flight was asked for, so a reopened composer shows it. */
 export interface HeldChatRequest {
   readonly hostChoice: ComposerHostChoice;
+  readonly chatEnvironmentId?: string;
   readonly provider: string;
 }
 

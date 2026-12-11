@@ -8,6 +8,7 @@ pub struct Model {
     pub id: String,
     pub issue_id: String,
     pub file: String,
+    pub content_digest: Option<String>,
     pub filename: String,
     pub mime_type: String,
     pub size: Option<i32>,

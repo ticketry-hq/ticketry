@@ -62,7 +62,7 @@ pub fn slug(name: &str) -> String {
 
 /// `CODIN-<seq>-<slug>`, or `CODIN-<slug>` when the sequence is unknown. It is
 /// the checkout directory name and the tail of the branch name.
-pub fn checkout_name(ticket_seq: Option<i32>, slug: &str) -> String {
+pub fn checkout_name(ticket_seq: Option<&ticketry_entities::TicketNumber>, slug: &str) -> String {
     match ticket_seq {
         Some(sequence) => format!("CODIN-{sequence}-{slug}"),
         None => format!("CODIN-{slug}"),
@@ -112,7 +112,7 @@ mod tests {
 
     #[test]
     fn the_established_branch_and_directory_layout_is_preserved() {
-        let name = checkout_name(Some(881), &slug("Parent story"));
+        let name = checkout_name(Some(&881.into()), &slug("Parent story"));
         assert_eq!(name, "CODIN-881-parent-story");
         assert_eq!(branch_name(&name), "wt/CODIN-881-parent-story");
         assert_eq!(checkout_name(None, "parent-story"), "CODIN-parent-story");

@@ -3,8 +3,8 @@
 //! switches back. Held in memory and shared between the desktop's commands
 //! and the installed chat host; no launch path reads `server-mode.json`.
 
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// A shared flag; clones see the same value.
 #[derive(Clone, Debug, Default)]
@@ -31,10 +31,10 @@ mod tests {
     use super::*;
     use crate::test_chat_fake::ChatFixture;
 
-    /// Plan D17 (overhaul-943): once the desktop's flag is set, the chat
+    /// Legacy plan D17: once the desktop's flag is set, the chat
     /// host refuses new chats and ticket launches; clearing it restores both.
     #[tokio::test]
-    async fn overhaul_943_a_pending_switch_refuses_new_chats_until_cleared() {
+    async fn a_legacy_pending_switch_refuses_new_chats_until_cleared() {
         let fixture = ChatFixture::start_with(|database| {
             Some(crate::run_grant::TicketRunAuthority {
                 run_authority: ticketry_runs::RunAuthority::new(database),
@@ -54,7 +54,10 @@ mod tests {
 
         flag.set(true);
         assert!(!slot.accepts_ticket_launches());
-        assert_eq!(slot.ready_for_new_chat().err(), Some(RunHostError::Unavailable));
+        assert_eq!(
+            slot.ready_for_new_chat().err(),
+            Some(RunHostError::Unavailable)
+        );
 
         flag.set(false);
         assert!(slot.accepts_ticket_launches());

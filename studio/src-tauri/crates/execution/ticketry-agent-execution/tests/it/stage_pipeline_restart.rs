@@ -25,6 +25,10 @@ impl StagePipelineAgent for RefusedSuccess {
 
 #[tokio::test]
 async fn run_item_restarts_success_hold_in_shared_checkout_with_integrated_evidence_retained() {
+    // Stage pipelines are a core-edition capability.
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+        return;
+    }
     for cleanup in [false, true] {
         restart_in_shared_checkout(cleanup).await;
     }

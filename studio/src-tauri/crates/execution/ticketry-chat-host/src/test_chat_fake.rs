@@ -5,13 +5,13 @@
 //! `test_chat_fixture.rs`.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
+use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use axum::Json;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::child_threads::GET_THREAD_FAMILY;
 use crate::orchestration_commands::{DISPATCH_COMMAND, LAUNCH_THREAD};
@@ -25,7 +25,7 @@ mod shell;
 
 #[path = "test_chat_fixture.rs"]
 mod fixture;
-pub(crate) use fixture::ChatFixture;
+pub(crate) use fixture::{ChatFixture, with_material};
 
 pub(crate) enum ChatAnswer {
     Reply(Value),

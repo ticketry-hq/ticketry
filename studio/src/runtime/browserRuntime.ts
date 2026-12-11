@@ -229,6 +229,8 @@ export function createBrowserRuntime({
       `${graphQlApi.replace(/\/graphql\/?$/, "")}/documents/${encodeURIComponent(documentId)}/${
         encodeDocumentPath(relPath)
       }`,
+    attachmentUrl: (attachmentId: string) =>
+      `${graphQlApi.replace(/\/graphql\/?$/, "")}/documents/attachments/${encodeURIComponent(attachmentId)}`,
     agentChat: browserAgentChat(graphQlApi),
     browserRunItem: browserRunItem(graphQlApi),
     pickFolder: async () => null,

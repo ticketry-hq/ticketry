@@ -7,7 +7,7 @@ import { graphOf, workItem } from "./testGraph";
 const module = (id: string, sequenceId: number, rank: string | null) => ({
   id,
   name: id,
-  sequenceId,
+  sequenceId: String(sequenceId),
   presentation: { nodes: rank === null ? [] : [{ moduleId: id, rank, tabHidden: false }] },
 });
 
@@ -24,7 +24,7 @@ describe("adaptPlanningGraph", () => {
           {
             id: "w",
             name: "W",
-            sequenceId: 42,
+            sequenceId: "42",
             rank: "V",
             parentId: null,
             moduleId: null,
@@ -105,7 +105,7 @@ describe("project planning read contracts", () => {
       modules: { nodes: [] },
       sprints: { nodes: [legacySprint] },
       workItems: { nodes: [{
-        id: "story", name: "Story", sequenceId: 7, rank: "V",
+        id: "story", name: "Story", sequenceId: "7", rank: "V",
         parentId: null, moduleId: null, stateId: null, stateRevision: 1,
         sprintId, updatedAt: "2026-09-01 00:00:00", issueType: null,
       }] },

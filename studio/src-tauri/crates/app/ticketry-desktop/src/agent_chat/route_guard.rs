@@ -20,7 +20,7 @@ use super::control::hide_returning_keyboard;
 use super::state::AgentChatState;
 use super::view_builder::thread_url;
 use super::view_placement::place_view;
-use super::views::{ChatTabState, GuardStep};
+use super::views::{BoundRoute, ChatTabState, GuardStep};
 use crate::desktop::main_webview::MAIN_WEBVIEW_LABEL;
 
 /// Event the main page listens to for each chat tab's state.
@@ -86,17 +86,62 @@ struct Target {
     label: String,
     run_id: String,
     thread_id: String,
+    route: BoundRoute,
     counter: u64,
+}
+
+impl Target {
+    async fn still_authorized<R: Runtime>(&self, app: &AppHandle<R>) -> bool {
+        if let Some(remote) = &self.route.remote {
+            if !crate::desktop::board_chat::still_matches(
+                app,
+                &self.run_id,
+                &remote.authority,
+                &self.route.environment_id,
+                &self.thread_id,
+            )
+            .await
+            {
+                if super::control::close_current(app, &self.label, &self.run_id, self.counter) {
+                    emit_state(
+                        app,
+                        &self.run_id,
+                        self.counter,
+                        ChatTabState::HostUnreachable,
+                    );
+                }
+                return false;
+            }
+        }
+        true
+    }
+
+    async fn endpoint<R: Runtime>(
+        &self,
+        app: &AppHandle<R>,
+        state: &AgentChatState,
+    ) -> Option<std::sync::Arc<dyn ticketry_chat_host::ChatEndpoint>> {
+        if !self.still_authorized(app).await {
+            return None;
+        }
+        let endpoint = state.endpoint_for_bound_route(&self.route).await?;
+        state
+            .views()
+            .is_current(&self.label, self.counter)
+            .then_some(endpoint)
+    }
 }
 
 fn current_target(state: &AgentChatState) -> Option<Target> {
     let views = state.views();
     let counter = views.selected()?.counter;
     let view = views.selected_view()?;
+    let route = view.route.as_ref()?.clone();
     views.wants_sample(&view.label).then(|| Target {
         label: view.label.clone(),
         run_id: view.run_id.clone(),
         thread_id: view.thread_id.clone(),
+        route,
         counter,
     })
 }
@@ -121,14 +166,21 @@ pub(crate) async fn sample<R: Runtime>(webview: &Webview<R>) -> Option<RouteRepo
 
 async fn tick<R: Runtime>(app: &AppHandle<R>) {
     let state = app.state::<AgentChatState>();
-    let (Some(target), Some(endpoint)) = (current_target(&state), state.endpoint()) else {
+    let Some(target) = current_target(&state) else {
         return;
     };
+    let check_remote =
+        state
+            .views()
+            .claim_remote_check(&target.label, target.counter, Instant::now());
+    if check_remote && !target.still_authorized(app).await {
+        return;
+    }
     let Some(webview) = app.get_webview(&target.label) else {
         return;
     };
     let report = sample(&webview).await;
-    let verdict = route_verdict(report.as_ref(), &endpoint.thread_path(&target.thread_id));
+    let verdict = route_verdict(report.as_ref(), &target.route.thread_path);
     let decision = {
         let mut views = state.views();
         if !views.is_current(&target.label, target.counter) {
@@ -150,16 +202,27 @@ async fn tick<R: Runtime>(app: &AppHandle<R>) {
     match step {
         GuardStep::Show | GuardStep::Hide => {}
         GuardStep::Return => {
+            let Some(endpoint) = target.endpoint(app, &state).await else {
+                return;
+            };
             if let Ok(url) = thread_url(endpoint.as_ref(), &target.thread_id, None) {
                 let _ = webview.navigate(url);
             }
         }
         GuardStep::SignIn => {
             let webview = webview.clone();
+            let app = app.clone();
             tauri::async_runtime::spawn(async move {
+                let state = app.state::<AgentChatState>();
+                let Some(endpoint) = target.endpoint(&app, &state).await else {
+                    return;
+                };
                 // A failed mint leaves the page on /pair; the next sample after
                 // the wait tries again, then reports Sign-in failed.
                 if let Ok(token) = mint_pairing_token(endpoint.as_ref()).await {
+                    if !state.views().is_current(&target.label, target.counter) {
+                        return;
+                    }
                     if let Ok(url) = thread_url(endpoint.as_ref(), &target.thread_id, Some(&token))
                     {
                         let _ = webview.navigate(url);
@@ -170,16 +233,19 @@ async fn tick<R: Runtime>(app: &AppHandle<R>) {
         GuardStep::CheckStanding => {
             let app = app.clone();
             tauri::async_runtime::spawn(async move {
-                let standing = fetch_thread_standing(endpoint.as_ref(), &target.thread_id).await;
                 let state = app.state::<AgentChatState>();
-                let settled = state.views().settle_from_standing(&target.label, standing);
-                if let Some(settled) = settled {
-                    let counter = state
+                let standing = match target.endpoint(&app, &state).await {
+                    Some(endpoint) => {
+                        Some(fetch_thread_standing(endpoint.as_ref(), &target.thread_id).await)
+                    }
+                    None => None,
+                };
+                let settled =
+                    state
                         .views()
-                        .selected()
-                        .filter(|selection| selection.run_id == target.run_id)
-                        .map_or(target.counter, |selection| selection.counter);
-                    emit_state(&app, &target.run_id, counter, settled);
+                        .settle_from_standing(&target.label, target.counter, standing);
+                if let Some(settled) = settled {
+                    emit_state(&app, &target.run_id, target.counter, settled);
                 }
             });
         }

@@ -7,6 +7,10 @@ use ticketry_agent_execution::StagePipelineService;
 
 #[tokio::test]
 async fn repaired_success_edge_completes_integrated_result_after_checkout_cleanup() {
+    // Stage pipelines are a core-edition capability.
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+        return;
+    }
     let (f, id) = RecoveryFixture::new("").await;
     let before = f.evidence().await;
     let attempts = &before["stagePipelineStepAttempts"]["nodes"];
@@ -65,6 +69,10 @@ async fn repaired_success_edge_completes_integrated_result_after_checkout_cleanu
 
 #[tokio::test]
 async fn pinned_success_target_survives_refusal_then_permission_repair_without_replaying_merge() {
+    // Stage pipelines are a core-edition capability.
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+        return;
+    }
     use sea_orm::EntityTrait;
     use ticketry_entities::issue_type;
     use ticketry_work_management::{update_transition, TransitionPatch};
@@ -102,6 +110,10 @@ async fn pinned_success_target_survives_refusal_then_permission_repair_without_r
 
 #[tokio::test]
 async fn legacy_success_hold_at_passed_merge_completes_after_cleanup() {
+    // Stage pipelines are a core-edition capability.
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+        return;
+    }
     use sea_orm::{ConnectionTrait, Statement};
     let (f, id) = RecoveryFixture::new("").await;
     let evidence = f.evidence().await;
@@ -125,6 +137,10 @@ async fn legacy_success_hold_at_passed_merge_completes_after_cleanup() {
 
 #[tokio::test]
 async fn empty_success_target_refuses_ambiguous_edges_until_configuration_is_repaired() {
+    // Stage pipelines are a core-edition capability.
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+        return;
+    }
     use sea_orm::EntityTrait;
     use ticketry_entities::issue_type;
     use ticketry_work_management::{delete_transition, RevisionedTransition};
@@ -161,6 +177,10 @@ async fn empty_success_target_refuses_ambiguous_edges_until_configuration_is_rep
 
 #[tokio::test]
 async fn repaired_binding_selects_explicit_success_target_without_replaying_integrated_steps() {
+    // Stage pipelines are a core-edition capability.
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+        return;
+    }
     use sea_orm::EntityTrait;
     use ticketry_entities::issue_type;
     use ticketry_work_management::{
@@ -236,6 +256,10 @@ async fn repaired_binding_selects_explicit_success_target_without_replaying_inte
 
 #[tokio::test]
 async fn repaired_success_edge_finishes_with_retained_checkout_without_redelivering_merge() {
+    // Stage pipelines are a core-edition capability.
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+        return;
+    }
     let (f, id) = RecoveryFixture::new("").await;
     let evidence = f.evidence().await;
     let tip = super::stage_pipeline_fixture::git(&f.repo, &["rev-parse", "main"]);

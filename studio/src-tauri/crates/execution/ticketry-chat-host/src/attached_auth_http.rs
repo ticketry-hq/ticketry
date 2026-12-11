@@ -26,7 +26,18 @@ const REQUESTED_TOKEN_TYPE: &str = "urn:ietf:params:oauth:token-type:access_toke
 const CLIENT_LABEL: &str = "Ticketry";
 
 fn client() -> Option<reqwest::Client> {
-    reqwest::Client::builder().timeout(AUTH_TIMEOUT).build().ok()
+    reqwest::Client::builder()
+        .timeout(AUTH_TIMEOUT)
+        .build()
+        .ok()
+}
+
+fn client_on_origin() -> Option<reqwest::Client> {
+    reqwest::Client::builder()
+        .timeout(AUTH_TIMEOUT)
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .ok()
 }
 
 /// What answered at the descriptor path.
@@ -44,7 +55,34 @@ pub(crate) async fn read_descriptor(origin: &str) -> DescriptorRead {
     let Some(client) = client() else {
         return DescriptorRead::NotAnswering;
     };
-    let Ok(response) = client.get(format!("{origin}{DESCRIPTOR_PATH}")).send().await else {
+    descriptor_at(client, origin).await
+}
+
+pub(crate) async fn read_descriptor_on_origin(origin: &str) -> DescriptorRead {
+    let Some(client) = client_on_origin() else {
+        return DescriptorRead::NotAnswering;
+    };
+    descriptor_at(client, origin).await
+}
+
+pub(crate) async fn read_loopback_descriptor(port: u16) -> DescriptorRead {
+    let Ok(client) = reqwest::Client::builder()
+        .timeout(AUTH_TIMEOUT)
+        .redirect(reqwest::redirect::Policy::none())
+        .no_proxy()
+        .build()
+    else {
+        return DescriptorRead::NotAnswering;
+    };
+    descriptor_at(client, &format!("http://127.0.0.1:{port}")).await
+}
+
+async fn descriptor_at(client: reqwest::Client, origin: &str) -> DescriptorRead {
+    let Ok(response) = client
+        .get(format!("{origin}{DESCRIPTOR_PATH}"))
+        .send()
+        .await
+    else {
         return DescriptorRead::NotAnswering;
     };
     // A T3 still starting answers 503: not answering yet, not another server.
@@ -95,7 +133,10 @@ async fn read_json<T: for<'de> Deserialize<'de>>(
         401 => return Err(AuthCallError::Unauthorized),
         status => return Err(AuthCallError::Refused { status }),
     }
-    let body = response.bytes().await.map_err(|_| AuthCallError::Transport)?;
+    let body = response
+        .bytes()
+        .await
+        .map_err(|_| AuthCallError::Transport)?;
     serde_json::from_slice(&body).map_err(|_| AuthCallError::Unreadable)
 }
 
@@ -119,6 +160,8 @@ impl fmt::Debug for Exchanged {
 struct ExchangeAnswer {
     access_token: BearerToken,
     #[serde(default)]
+    token_type: String,
+    #[serde(default)]
     scope: String,
     #[serde(default)]
     expires_in: u64,
@@ -134,20 +177,52 @@ fn form_body(pairs: &[(&str, &str)]) -> String {
 /// `POST /oauth/token`: spends the one-time `code` for a root bearer.
 pub(crate) async fn exchange_code(origin: &str, code: &str) -> Result<Exchanged, AuthCallError> {
     let client = client().ok_or(AuthCallError::Transport)?;
-    let sent = client
+    exchange(client, origin, code, None).await
+}
+
+pub(crate) async fn exchange_linked_peer(
+    origin: &str,
+    credential: &BearerToken,
+    scopes: &[&str],
+) -> Result<BearerToken, AuthCallError> {
+    let client = client_on_origin().ok_or(AuthCallError::Transport)?;
+    let scope = scopes.join(" ");
+    let answer = exchange(client, origin, credential.expose_for_header(), Some(&scope)).await?;
+    if !scopes
+        .iter()
+        .all(|requested| answer.scopes.iter().any(|granted| granted == requested))
+    {
+        return Err(AuthCallError::Unreadable);
+    }
+    Ok(answer.bearer)
+}
+
+async fn exchange(
+    client: reqwest::Client,
+    origin: &str,
+    code: &str,
+    scope: Option<&str>,
+) -> Result<Exchanged, AuthCallError> {
+    let mut fields = vec![
+        ("grant_type", GRANT_TYPE),
+        ("subject_token", code),
+        ("subject_token_type", SUBJECT_TOKEN_TYPE),
+        ("requested_token_type", REQUESTED_TOKEN_TYPE),
+        ("client_label", CLIENT_LABEL),
+    ];
+    if let Some(scope) = scope {
+        fields.push(("scope", scope));
+    }
+    let request = client
         .post(format!("{origin}{EXCHANGE_PATH}"))
-        .header("content-type", "application/x-www-form-urlencoded")
-        .body(form_body(&[
-            ("grant_type", GRANT_TYPE),
-            ("subject_token", code),
-            ("subject_token_type", SUBJECT_TOKEN_TYPE),
-            ("requested_token_type", REQUESTED_TOKEN_TYPE),
-            ("client_label", CLIENT_LABEL),
-        ]))
-        .send()
-        .await;
-    let answer: ExchangeAnswer = read_json(sent).await?;
-    if answer.access_token.is_empty() {
+        .header("content-type", "application/x-www-form-urlencoded");
+    let request = if scope.is_some() {
+        request.header(PROTOCOL_HEADER, T3_PIN.protocol_text())
+    } else {
+        request
+    };
+    let answer: ExchangeAnswer = read_json(request.body(form_body(&fields)).send().await).await?;
+    if answer.access_token.is_empty() || (scope.is_some() && answer.token_type != "Bearer") {
         return Err(AuthCallError::Unreadable);
     }
     Ok(Exchanged {
@@ -171,6 +246,26 @@ pub(crate) async fn mint_pairing_token(
     scopes: &[&str],
 ) -> Result<PairingToken, AuthCallError> {
     let client = client().ok_or(AuthCallError::Transport)?;
+    mint_pairing_token_with(client, origin, bearer, label, scopes).await
+}
+
+pub(crate) async fn mint_bound_pairing_token(
+    origin: &str,
+    bearer: &BearerToken,
+    label: &str,
+    scopes: &[&str],
+) -> Result<PairingToken, AuthCallError> {
+    let client = client_on_origin().ok_or(AuthCallError::Transport)?;
+    mint_pairing_token_with(client, origin, bearer, label, scopes).await
+}
+
+async fn mint_pairing_token_with(
+    client: reqwest::Client,
+    origin: &str,
+    bearer: &BearerToken,
+    label: &str,
+    scopes: &[&str],
+) -> Result<PairingToken, AuthCallError> {
     let sent = client
         .post(format!("{origin}{PAIRING_TOKEN_PATH}"))
         .bearer_auth(bearer.expose_for_header())
@@ -201,6 +296,48 @@ struct SessionAnswer {
     authenticated: bool,
 }
 
+#[derive(Deserialize)]
+struct SessionGrantsAnswer {
+    #[serde(flatten)]
+    session: SessionAnswer,
+    permissions: Option<Vec<String>>,
+    scopes: Option<Vec<String>>,
+}
+
+pub(crate) struct SessionGrants {
+    pub(crate) has_access_write: Option<bool>,
+    pub(crate) has_terminal_operate: Option<bool>,
+}
+
+/// The current grant, using the legacy scopes only if permissions are absent.
+pub(crate) async fn read_session_grants_on_origin(
+    origin: &str,
+    bearer: &BearerToken,
+) -> Result<SessionGrants, AuthCallError> {
+    let client = client_on_origin().ok_or(AuthCallError::Transport)?;
+    let answer: SessionGrantsAnswer = read_json(
+        client
+            .get(format!("{origin}{SESSION_PATH}"))
+            .bearer_auth(bearer.expose_for_header())
+            .send()
+            .await,
+    )
+    .await?;
+    if !answer.session.authenticated {
+        return Err(AuthCallError::Unauthorized);
+    }
+    let grants = answer.permissions.or(answer.scopes);
+    let has_grant = |name| {
+        grants
+            .as_ref()
+            .map(|grants| grants.iter().any(|grant| grant == name))
+    };
+    Ok(SessionGrants {
+        has_access_write: has_grant("access:write"),
+        has_terminal_operate: has_grant("terminal:operate"),
+    })
+}
+
 /// `GET /api/auth/session` with the bearer (the cheapest authenticated read).
 pub(crate) async fn read_session(origin: &str, bearer: &BearerToken) -> SessionRead {
     let Some(client) = client() else {
@@ -212,7 +349,9 @@ pub(crate) async fn read_session(origin: &str, bearer: &BearerToken) -> SessionR
         .send()
         .await;
     match read_json::<SessionAnswer>(sent).await {
-        Ok(SessionAnswer { authenticated: true }) => SessionRead::Authenticated,
+        Ok(SessionAnswer {
+            authenticated: true,
+        }) => SessionRead::Authenticated,
         Ok(_) | Err(AuthCallError::Unauthorized) => SessionRead::NotAuthenticated,
         Err(_) => SessionRead::Unreachable,
     }

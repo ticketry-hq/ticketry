@@ -30,7 +30,7 @@ async function planning(proposal = true) {
     issue_type: { id: "story-type", name: "Story", level: "task", color: null, sort_order: 1 },
   })]);
   let issue = {
-    __typename: "WorktrackerIssue" as const, id: STORY, name: "Ship planning", sequenceId: 1, rank: "V",
+    __typename: "WorktrackerIssue" as const, id: STORY, name: "Ship planning", sequenceId: "1", rank: "V",
     parentId: EPIC, moduleId: EPIC, stateId: "idea", stateRevision: 1, sprintId: null as string | null,
     updatedAt: "2026-10-04", issueType: { __typename: "WorktrackerIssuetype" as const, id: "story-type", name: "Story" },
   };
@@ -49,7 +49,7 @@ async function planning(proposal = true) {
           project: { __typename: "WorktrackerProjectConnection", nodes: [{ __typename: "WorktrackerProject", id: PROJECT, name: "Planner", slug: "PLAN" }] },
           states: { __typename: "WorktrackerStateConnection", nodes: [{ __typename: "WorktrackerState", id: "idea", name: "Implement", group: "backlog", color: "", sortOrder: 0 }] },
           issueTypes: { __typename: "WorktrackerIssuetypeConnection", nodes: [{ __typename: "WorktrackerIssuetype", id: "story-type", name: "Story", level: "task" }, { __typename: "WorktrackerIssuetype", id: "epic-type", name: "Epic", level: "module" }] },
-          modules: { __typename: "WorktrackerIssueConnection", nodes: [{ __typename: "WorktrackerIssue", id: EPIC, name: "Module 1", sequenceId: 1, presentation: { __typename: "WorktrackerModulepresentationConnection", nodes: [] } }, { __typename: "WorktrackerIssue", id: OTHER_EPIC, name: "Module 2", sequenceId: 2, presentation: { __typename: "WorktrackerModulepresentationConnection", nodes: [] } }] },
+          modules: { __typename: "WorktrackerIssueConnection", nodes: [{ __typename: "WorktrackerIssue", id: EPIC, name: "Module 1", sequenceId: "1", presentation: { __typename: "WorktrackerModulepresentationConnection", nodes: [] } }, { __typename: "WorktrackerIssue", id: OTHER_EPIC, name: "Module 2", sequenceId: "2", presentation: { __typename: "WorktrackerModulepresentationConnection", nodes: [] } }] },
           sprints: { __typename: "WorktrackerSprintConnection", nodes: [{ __typename: "WorktrackerSprint", id: SPRINT, name: "Release", status: "planned", rank: "V", createdAt: "2026-10-04" }] },
           workItems: { __typename: "WorktrackerIssueConnection", nodes: suggestion.issueId ? [issue] : [] },
         } as TResult;

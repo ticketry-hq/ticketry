@@ -30,6 +30,10 @@ pub(crate) fn chat_host_dir(data_dir: &Path) -> PathBuf {
     data_dir.join("chat-host")
 }
 
+fn t3_home_in(chat_host_dir: &Path) -> PathBuf {
+    chat_host_dir.join("t3-home")
+}
+
 const MANAGED_POLICY_PATH: &str = "/Library/Managed Preferences/com.t3tools.t3code.plist";
 
 /// How often and how patiently the supervisor works. Defaults are the LLD's;
@@ -202,6 +206,12 @@ impl ChatHostConfig {
         format!("http://127.0.0.1:{}", self.port)
     }
 
+    /// The environment reserved by Ticketry's own T3 home before the
+    /// supervisor is ready. A pairing must not attach this as another host.
+    pub fn existing_home_environment_id(data_dir: &Path) -> Option<String> {
+        crate::runtime_record::read_environment_id(&t3_home_in(&chat_host_dir(data_dir)))
+    }
+
     /// The environment id of this profile's own T3 home, once it has one.
     pub fn home_environment_id(&self) -> Option<String> {
         crate::runtime_record::read_environment_id(&self.t3_home())
@@ -209,7 +219,7 @@ impl ChatHostConfig {
 
     /// `T3CODE_HOME` for the sidecar and every CLI call.
     pub fn t3_home(&self) -> PathBuf {
-        self.chat_host_dir.join("t3-home")
+        t3_home_in(&self.chat_host_dir)
     }
 
     /// The capped file the sidecar's stderr is appended to.

@@ -103,10 +103,12 @@ async function act<T extends object>(
 ): Promise<{ refusal: ChatServerRefusal } | { done: T }> {
   const runtime = chatServerRuntime();
   if (!runtime) return { refusal: { refused: "unsupported" } };
-  ++revision;
+  const started = ++revision;
   chatServerStore.setState({ notice: null });
   const answer = await ask(() => command(runtime));
-  if (!isRefusal(answer)) chatServerStore.setState({ answer: stateOf(answer as T), readRefusal: null });
+  if (started === revision && !isRefusal(answer)) {
+    chatServerStore.setState({ answer: stateOf(answer as T), readRefusal: null });
+  }
   void loadChatServer();
   return isRefusal(answer) ? { refusal: answer } : { done: answer as T };
 }
@@ -117,15 +119,15 @@ export async function connectChatServer(link: string): Promise<ChatServerRefusal
   return "refusal" in outcome ? outcome.refusal : null;
 }
 
-/** Saves the mode for the next start. */
-export async function setChatServerMode(mode: ChatServerMode): Promise<ChatServerRefusal | null> {
-  const outcome = await act((runtime) => runtime.setMode(mode), (state: ChatServerState) => state);
+/** Saves the default device on the Mac. Older runtimes apply it at restart. */
+export async function setChatServerMode(mode: ChatServerMode, environmentId?: string): Promise<ChatServerRefusal | null> {
+  const outcome = await act((runtime) => environmentId ? runtime.setMode(mode, environmentId) : runtime.setMode(mode), (state: ChatServerState) => state);
   return "refusal" in outcome ? outcome.refusal : null;
 }
 
 /** Forgets the saved sign-in; the after-Disconnect sentence says what is left to do in T3 Code. */
-export async function disconnectChatServer(): Promise<ChatServerRefusal | null> {
-  const outcome = await act((runtime) => runtime.disconnect(), (done) => done.server);
+export async function disconnectChatServer(environmentId?: string): Promise<ChatServerRefusal | null> {
+  const outcome = await act((runtime) => environmentId ? runtime.disconnect(environmentId) : runtime.disconnect(), (done) => done.server);
   if ("refusal" in outcome) return outcome.refusal;
   chatServerStore.setState({
     notice: outcome.done.removedRunServers ? SERVER_COPY.disconnectedTidied : SERVER_COPY.disconnectedUntidied,
@@ -147,17 +149,65 @@ export async function checkChatServerAgain(): Promise<void> {
   await loadChatServer();
 }
 
-/** The block's row; reads once per mount. */
+/** Poll one specific device and report a refusal at its row. */
+export async function checkChatDevice(environmentId?: string): Promise<ChatServerRefusal | null> {
+  const outcome = await act(
+    (runtime) => runtime.check?.(environmentId) ?? runtime.read(),
+    (state: ChatServerState) => state,
+  );
+  return "refusal" in outcome ? outcome.refusal : null;
+}
+
+let deviceReaders = 0;
+let stopDeviceFeed: (() => void) | undefined;
+
+function observeChatDevices(): () => void {
+  if (deviceReaders++ === 0) {
+    let disposed = false;
+    let release: (() => void) | undefined;
+    const reread = () => {
+      if (!disposed) void loadChatServer();
+    };
+    reread();
+    void chatServerRuntime()?.subscribeDevices?.(reread).then((unlisten) => {
+      if (disposed) unlisten();
+      else {
+        release = unlisten;
+        reread();
+      }
+    }, () => {});
+    stopDeviceFeed = () => {
+      disposed = true;
+      release?.();
+    };
+  }
+  return () => {
+    if (--deviceReaders === 0) {
+      stopDeviceFeed?.();
+      stopDeviceFeed = undefined;
+    }
+  };
+}
+
+/** Observe the one Apollo row from Settings, the composer, and the launch menu. */
 export function useChatServer(): ChatServerStoreState {
-  useEffect(() => {
-    void loadChatServer();
-  }, []);
-  return chatServerStore((state) => state);
+  useEffect(observeChatDevices, []);
+  const answer = chatServerStore((state) => state.answer);
+  const readRefusal = chatServerStore((state) => state.readRefusal);
+  const reading = chatServerStore((state) => state.reading);
+  const notice = chatServerStore((state) => state.notice);
+  return { answer, readRefusal, reading, notice };
+}
+
+/** Observe native device state without subscribing to Settings control status. */
+export function useChatServerAnswer(): ChatServerState | null {
+  useEffect(observeChatDevices, []);
+  return chatServerStore((state) => state.answer);
 }
 
 /** This launch's mode once read; null before, or without the desktop's commands. */
 export function useChatServerLaunchMode(): ChatServerMode | null {
-  return chatServerStore((state) => state.answer?.launchMode ?? null);
+  return chatServerStore((state) => state.answer?.environments ? null : state.answer?.launchMode ?? null);
 }
 
 /**
@@ -168,7 +218,7 @@ export function useChatServerLaunchMode(): ChatServerMode | null {
  */
 export function chatServerSwitchPendingNow(): boolean {
   const answer = chatServerStore.getState().answer;
-  return answer !== null && answer.overriddenBy === null && answer.savedMode !== answer.launchMode;
+  return answer !== null && !answer.environments && answer.overriddenBy === null && answer.savedMode !== answer.launchMode;
 }
 
 /** Test seam: forget the state, the re-reads and the revision. */

@@ -4,13 +4,13 @@
 
 use std::sync::Arc;
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tauri::Manager;
 use ticketry_chat_host::{ChatHostConfig, ChatHostSupervisor};
 
 use super::*;
 use crate::desktop::chat_host_runtime::ChatHostAbsence;
-use crate::desktop::child_webview_harness::{app_with_chat_child, invoke, ChildWebviews};
+use crate::desktop::child_webview_harness::{ChildWebviews, app_with_chat_child, invoke};
 
 fn phone_app() -> ChildWebviews {
     app_with_chat_child(
@@ -133,12 +133,9 @@ fn phone_commands_no_supervisor_answers_the_recorded_reason() {
     }
 }
 
-/// overhaul-944 (Rust, plan D18): in an attached launch every phone command
-/// answers `noChatHost.attached` before it looks for a host, so none lists,
-/// mints or revokes anything on the user's own T3 Code, even if a host were
-/// installed.
+/// Phone management uses the built-in device if it exists.
 #[test]
-fn overhaul_944_an_attached_launch_answers_attached_to_every_phone_command() {
+fn phone_commands_serve_the_builtin_device_alongside_an_attachment() {
     use crate::desktop::attached_chat_host::LaunchMode;
     let app = phone_app();
     let _ = app
@@ -155,13 +152,13 @@ fn overhaul_944_an_attached_launch_answers_attached_to_every_phone_command() {
     }
     let host = NotReadyHost::attach(&app, 47335);
     host.write_route(r#"{"kind":"address","origin":"https://h.example"}"#);
-    for (command, arguments) in every_command() {
-        assert_eq!(
-            code(invoke(&app.main, command, arguments)),
-            "noChatHost.attached",
-            "{command}"
-        );
-    }
+    let overview = invoke(&app.main, "phone_access_read", Value::Null).unwrap();
+    assert_eq!(overview["sidecarPort"], json!(47335));
+    assert_eq!(overview["route"]["origin"], json!("https://h.example"));
+    assert_eq!(
+        code(invoke(&app.main, "phone_pairing_create", Value::Null)),
+        "hostNotReady"
+    );
 }
 
 #[test]

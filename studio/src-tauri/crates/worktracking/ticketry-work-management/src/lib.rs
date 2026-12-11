@@ -26,8 +26,38 @@ pub use work_management::{
     record_in, state_database_path, ReadDatabaseError,
 };
 
+pub use work_management::board_activation::{
+    activate_board_sharing, activate_board_sharing_with_consent,
+};
+pub use work_management::board_join::{join_shared_board, JoinBoardRequest, JoinedBoard};
+pub use work_management::board_join_error::{BoardJoinError, BoardJoinRefusal};
+pub use work_management::closed_state_groups::{is_closed_state_group, CLOSED_STATE_GROUPS};
+pub use work_management::board_join_identity::prepare_board_join_identity;
+pub use work_management::board_join_offer::{prepare_board_join_offer, BoardJoinOffer};
+pub use work_management::board_join_quiescence::{JoinQuiescence, PendingWorkCheck};
+pub use work_management::board_join_expiry::leave_after_lapsed_join;
+pub use work_management::board_membership::{
+    accept_board_leave, acknowledge_board_leave, board_leave_delivery, leave_board,
+    leave_board_for_peer, remove_board_mac,
+};
+pub use work_management::number_reserves::number_return::BoardLeaveReceipt;
+pub use work_management::number_reserves::{
+    accept_number_grant, claim_initial_number_reserves, grant_join_numbers, grant_number_refill,
+    grant_number_remainder, number_refill_needed, BoardNumberGrant,
+};
+pub use work_management::sprint_suggestion_provenance_migration::{
+    install as install_sprint_suggestion_provenance,
+    MIGRATION_ID as SPRINT_SUGGESTION_PROVENANCE_MIGRATION_ID,
+};
+pub use work_management::ticket_number_migration::{
+    install as install_ticket_number_schema, MIGRATION_ID as TICKET_NUMBER_MIGRATION_ID,
+};
+
 /// Validate and migrate persistence for desktop startup.
 pub use work_management::adoption::ensure_adopted;
+pub use work_management::attachment_digest_migration::{
+    install as install_attachment_digest, MIGRATION_ID as ATTACHMENT_DIGEST_MIGRATION_ID,
+};
 
 /// Project-scoped sprint suggestion reads and agent recording.
 pub use work_management::commands::sprint_suggestions::{
@@ -36,6 +66,7 @@ pub use work_management::commands::sprint_suggestions::{
 
 // Explicit capabilities preserve signatures without exposing implementation
 // namespaces or adding forwarding behavior.
+pub use module_links::folder_changes::watch_module_folder_changes;
 pub use module_links::folder_preflight::{
     validate_configured as validate_configured_module_folder, ModuleFolderFailure,
 };
@@ -60,11 +91,19 @@ pub use module_links::test_support::{
     module as create_module_link_test_module,
 };
 pub use work_management::adoption::{adopt, AdoptionError, AdoptionEvidence, SourceClassification};
+pub use work_management::board_workflow_journal::{
+    install_board_workflow_end_receipts, install_board_workflow_journal,
+    BOARD_WORKFLOW_END_RECEIPTS_MIGRATION_ID, BOARD_WORKFLOW_JOURNAL_MIGRATION_ID,
+};
 pub use work_management::commands::attachments::{
-    create as create_attachment, list as list_attachments, AttachmentStorage, CreateAttachment,
+    create as create_attachment, create_with_facts as create_attachment_with_facts,
+    list as list_attachments, prepare_existing as prepare_existing_attachments,
+    read_content as read_attachment_content, AttachmentContent, AttachmentStorage,
+    CreateAttachment,
 };
 pub use work_management::commands::blockers::{
-    change as change_blockers, list as list_blockers, replace as replace_blockers, BlockerChange,
+    change as change_blockers, change_with_facts as change_blockers_with_facts,
+    list as list_blockers, replace as replace_blockers, BlockerChange,
 };
 pub use work_management::commands::catalog::{
     acknowledge_onboarding, create_project, create_state, reorder_states, update_issue_type,
@@ -87,9 +126,10 @@ pub use work_management::commands::work_items::{
 pub use work_management::commands::workflow::{
     create_transition, delete_launch_binding, delete_transition, patch_launch_binding,
     refuse_run_now_with_subtasks, run_now_destination_type, transition,
-    transition_with_expectation, update_transition, NewTransition, PatchLaunchBinding, PatchValue,
-    RevisionedState, RevisionedTransition, TransitionCausation, TransitionExpectation,
-    TransitionOrigin, TransitionPatch, TransitionWorkItem,
+    transition_with_board_workflow, transition_with_expectation, update_transition,
+    BoardWorkflowAction, BoardWorkflowOutcome, BoardWorkflowRequest, BoardWorkflowSlot, NewTransition,
+    PatchLaunchBinding, PatchValue, RevisionedState, RevisionedTransition, TransitionCausation,
+    TransitionExpectation, TransitionOrigin, TransitionPatch, TransitionWorkItem,
 };
 pub use work_management::commands::{CommandDatabase, CommandError};
 pub use work_management::graphql::{
@@ -146,6 +186,9 @@ pub use work_management::read_types::{
     AgentModel, IssueType, IssueTypeTransition, LaunchBinding, Module, Project, Provider,
     ReasoningLevel, State, WorkItem,
 };
+pub use work_management::sprint_goal_order_migration::{
+    install as install_sprint_goal_order, MIGRATION_ID as SPRINT_GOAL_ORDER_MIGRATION_ID,
+};
 pub use work_management::sprint_migration::{
     install as install_sprint_schema, LEDGER_TABLE as SPRINT_MIGRATION_LEDGER_TABLE,
     MIGRATION_ID as SPRINT_MIGRATION_MIGRATION_ID, VERSION as SPRINT_MIGRATION_VERSION,
@@ -191,3 +234,7 @@ pub use work_management::stage_pipeline::{
 };
 
 pub use work_management::pipeline_lock::lock_pipeline_work_item;
+
+pub use work_management::number_reserves::{
+    install_number_refill_schema, synchronize_board_with_number_refills, NUMBER_REFILL_MIGRATION_ID,
+};

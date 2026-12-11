@@ -38,6 +38,7 @@ import NameEditor from "./NameEditor";
 import Breadcrumb from "./Breadcrumb";
 import Attachments from "./Attachments";
 import ChildIssues from "./ChildIssues";
+import { TicketHistory } from "../../../../../features/work-items";
 import FindingsPanel from "./FindingsPanel";
 import { hasFindingsPanel } from "./internal/findings";
 import IssueProperties from "./IssueProperties";
@@ -442,6 +443,7 @@ function IssueDetailContent({ issueId, detailsVisible }: { issueId: string; deta
               )
             }
           />
+          <TicketHistory key={task.id} issueId={task.id} states={states} />
         </div>
       </div>
     </section>

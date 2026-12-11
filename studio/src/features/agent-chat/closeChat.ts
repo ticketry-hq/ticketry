@@ -2,7 +2,7 @@ import { studioRuntime } from "../../runtime";
 import { apiErrorMessage } from "../../shared/api/errors";
 import { toast, useClientStore } from "../../state/clientStore";
 import { closeAgentRun } from "../agents/actions/agentRunActions";
-import { CHAT_RUN_HOST } from "../agents/status";
+import { CHAT_RUN_HOST, readAgentRun } from "../agents/status";
 import { isScratchBucket, useTerminalStore } from "../agents/terminal";
 import { useChangesWorkspace } from "../agents/worktrees";
 import { selectPlanWorkspaceActive, usePlanWorkspace } from "../sprints";
@@ -35,6 +35,7 @@ import { useEndChatFailures } from "./endChatFailures";
 export async function closeChat(bucket: string, runId: string): Promise<boolean> {
   if (selectPlanWorkspaceActive(usePlanWorkspace.getState())) return false;
   if (useChangesWorkspace.getState().active) return false;
+  if (readAgentRun(runId)?.board_location?.remote) return false;
   if (useTerminalStore.getState().sessionByRun[runId] !== undefined) {
     return closeChatTab(bucket, runId);
   }

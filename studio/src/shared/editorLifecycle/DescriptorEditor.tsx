@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import {
   SettingsStatusLine,
   settingsButtonClass,
@@ -56,11 +56,9 @@ export function DescriptorEditor<Draft>({
   const commitMode = mode === "commit";
   const editorRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!focusFirstField || status.loading) return;
-    const frame = requestAnimationFrame(() =>
-      editorRef.current?.querySelector<HTMLElement>("input, textarea")?.focus());
-    return () => cancelAnimationFrame(frame);
+    editorRef.current?.querySelector<HTMLElement>("input:enabled, textarea:enabled")?.focus();
   }, [focusFirstField, status.loading]);
 
   return (

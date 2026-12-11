@@ -16,7 +16,7 @@ const suggestion = {
   __typename: "WorktrackerSprintSuggestion", id: "suggestion", sprintId: "sprint", goalId: "goal",
   issueId: "story", proposedName: null, proposedEpicId: null, reason: "Fits the release goal",
   status: "waiting", runId: "run", createdAt: "2026-10-04", issue: {
-    __typename: "WorktrackerIssue", id: "story", name: "Ship planning", sequenceId: 1, rank: "V",
+    __typename: "WorktrackerIssue", id: "story", name: "Ship planning", sequenceId: "1", rank: "V",
     parentId: null, moduleId: "epic", stateId: "idea", stateRevision: 1, sprintId: null,
     updatedAt: "2026-10-04", issueType: record("WorktrackerIssuetype", { id: "story-type", name: "Story" }),
   },
@@ -27,7 +27,7 @@ describe("Recovered active epic bulk review", () => {
     let suggestions: SprintSuggestionRecordFragment[] = [
       suggestion,
       { ...suggestion, id: "proposal", issue: null, issueId: null, proposedName: "Draft proposal", proposedEpicId: "epic" },
-      { ...suggestion, id: "other", issue: { ...suggestion.issue, id: "other-story", name: "Other epic story", moduleId: "other-epic", sequenceId: 2 }, issueId: "other-story" },
+      { ...suggestion, id: "other", issue: { ...suggestion.issue, id: "other-story", name: "Other epic story", moduleId: "other-epic", sequenceId: "2" }, issueId: "other-story" },
       { ...suggestion, id: "dismissed", status: "dismissed", issue: null, issueId: null, proposedName: "Dismissed proposal", proposedEpicId: "epic" },
     ];
     const graph = {
@@ -36,8 +36,8 @@ describe("Recovered active epic bulk review", () => {
       issueTypes: record("WorktrackerIssuetypeConnection", { nodes: [record("WorktrackerIssuetype", { id: "story-type", name: "Story", level: "task" }), record("WorktrackerIssuetype", { id: "epic-type", name: "Epic", level: "module" })] }),
       sprints: record("WorktrackerSprintConnection", { nodes: [record("WorktrackerSprint", { id: "sprint", name: "Release", status: "planned", rank: "V", createdAt: "2026-10-04" })] }),
       modules: record("WorktrackerIssueConnection", { nodes: [
-        record("WorktrackerIssue", { id: "epic", name: "Planning", sequenceId: 10, presentation: record("WorktrackerModulePresentationConnection", { nodes: [] }) }),
-        record("WorktrackerIssue", { id: "other-epic", name: "Other", sequenceId: 11, presentation: record("WorktrackerModulePresentationConnection", { nodes: [] }) }),
+        record("WorktrackerIssue", { id: "epic", name: "Planning", sequenceId: "10", presentation: record("WorktrackerModulePresentationConnection", { nodes: [] }) }),
+        record("WorktrackerIssue", { id: "other-epic", name: "Other", sequenceId: "11", presentation: record("WorktrackerModulePresentationConnection", { nodes: [] }) }),
       ] }),
       workItems: record("WorktrackerIssueConnection", { nodes: suggestions.flatMap((row) => row.issue ? [row.issue] : []) }),
     } satisfies PlanningGraphQuery;
@@ -57,7 +57,7 @@ describe("Recovered active epic bulk review", () => {
           if (!row || operation.variables.status !== "accepted") throw new Error("Unexpected suggestion update");
           requests.push(operation.variables);
           const deliver = () => {
-            const issue = row.issue ?? { ...suggestion.issue, id: "created-story", name: row.proposedName ?? "Draft proposal", sequenceId: 3 };
+            const issue = row.issue ?? { ...suggestion.issue, id: "created-story", name: row.proposedName ?? "Draft proposal", sequenceId: "3" };
             const accepted = { ...row, status: "accepted", issueId: issue.id, issue: { ...issue, sprintId: "sprint" } };
             suggestions = suggestions.map((candidate) => candidate.id === row.id ? accepted : candidate);
             graph.workItems.nodes = [...graph.workItems.nodes.filter((item) => item.id !== issue.id), accepted.issue];

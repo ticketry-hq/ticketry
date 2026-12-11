@@ -64,6 +64,8 @@ describe("durable terminal activity facts", () => {
         // A frame without host facts is a terminal run with no outside turn
         // that was never closed.
         host: "terminal",
+        workflow_chat: false,
+        board_location: null,
         outside_activity_at: null,
         closed_at: null,
       },

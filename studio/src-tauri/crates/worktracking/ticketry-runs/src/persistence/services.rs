@@ -1,4 +1,4 @@
-use sea_orm::DatabaseConnection;
+use sea_orm::{DatabaseConnection, DatabaseTransaction};
 
 use super::status_compaction::StatusCompactionService;
 use super::status_wakeup::StatusWakeup;
@@ -174,6 +174,24 @@ impl AttemptService {
         occurrence: &TransitionOccurrence,
     ) -> Result<AutomationAttemptProjection, RunsPersistenceError> {
         attempt_commands::materialize_root(&self.database, &self.events, occurrence).await
+    }
+
+    /// The remote run already confirmed delivery. Record that outcome in
+    /// the transition writer, without making a launch effect or retry.
+    pub async fn materialize_continued_in(
+        &self,
+        transaction: &DatabaseTransaction,
+        occurrence: &TransitionOccurrence,
+        agent: Option<&str>,
+        run_id: &str,
+    ) -> Result<AutomationAttemptProjection, RunsPersistenceError> {
+        attempt_commands::materialize_root_in(
+            transaction,
+            Some(&self.events),
+            occurrence,
+            Some((agent, run_id)),
+        )
+        .await
     }
 
     pub async fn record_outcome(

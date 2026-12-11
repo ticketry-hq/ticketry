@@ -10,6 +10,7 @@ export type {
   AgentChatStateEvent,
   AgentChatViewState,
   AgentChatViewsRuntime,
+  RemoteAgentChatViewsRuntime,
   ChatHostState,
   ChatHostStatus,
   AppUpdateCheckErrorCode,

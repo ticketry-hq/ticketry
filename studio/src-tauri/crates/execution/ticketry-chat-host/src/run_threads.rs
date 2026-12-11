@@ -36,10 +36,9 @@ pub(crate) async fn thread_for_run(
         return Ok(RunThread::NoThread);
     }
     match (run.t3_environment_id.as_deref(), run.t3_thread_id) {
-        (Some(environment), _) if environment != environment_id => {
-            Ok(RunThread::OtherEnvironment)
-        }
-        (_, Some(thread_id)) => Ok(RunThread::Thread(thread_id)),
+        (Some(environment), _) if environment != environment_id => Ok(RunThread::OtherEnvironment),
+        (None, Some(_)) => Ok(RunThread::OtherEnvironment),
+        (Some(_), Some(thread_id)) => Ok(RunThread::Thread(thread_id)),
         (_, None) => Ok(RunThread::NoThread),
     }
 }
@@ -99,7 +98,9 @@ mod tests {
         test_store::insert_terminal_run(&database, "terminal-run").await;
 
         assert_eq!(
-            thread_for_run(&database, "env-a", "chat-run").await.unwrap(),
+            thread_for_run(&database, "env-a", "chat-run")
+                .await
+                .unwrap(),
             RunThread::Thread("thread-1".to_owned())
         );
         assert_eq!(
@@ -121,15 +122,19 @@ mod tests {
         let (_dir, database) = test_store::open().await;
         test_store::insert_chat_run(&database, "chat-run", "env-a", Some("thread-1")).await;
         assert_eq!(
-            thread_for_run(&database, "env-b", "chat-run").await.unwrap(),
+            thread_for_run(&database, "env-b", "chat-run")
+                .await
+                .unwrap(),
             RunThread::OtherEnvironment
         );
         database
             .execute_unprepared("PRAGMA foreign_keys = OFF; DROP TABLE agent_runs")
             .await
             .unwrap();
-        assert!(thread_for_run(&database, "env-a", "chat-run")
-            .await
-            .is_err());
+        assert!(
+            thread_for_run(&database, "env-a", "chat-run")
+                .await
+                .is_err()
+        );
     }
 }

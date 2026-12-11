@@ -1,6 +1,6 @@
 import { createApolloStore } from "../../shared/apollo/localState";
 import { readPanelLayout, readExpandedIdsByModule, rememberTaskSelection } from "../../state/persistence";
-import type { ClientState } from "./types";
+import type { ClientState, TicketWorkspaceViewState } from "./types";
 import { moduleSelectionActions } from "./moduleSelection";
 import { workspaceTabActions } from "./workspaceTabs";
 import { navigationActions } from "./navigation";
@@ -44,6 +44,16 @@ export const useClientStore = createApolloStore<ClientState>("client", (set, get
 
   ...moduleSelectionActions(set, get),
   ...workspaceTabActions(set, get),
+  requestResumeRestoration(bucket) {
+    set((state) => {
+      const previous: TicketWorkspaceViewState = state.workspaces[bucket] ??
+        { active: "details", activeDocId: null, closedDocIds: [] };
+      return { workspaces: {
+        ...state.workspaces,
+        [bucket]: { ...previous, resumeRevision: (previous.resumeRevision ?? 0) + 1 },
+      } };
+    });
+  },
   ...navigationActions(set, get),
   ...rowExpansionActions(set, get),
   ...taskSelectionActions(set, get),

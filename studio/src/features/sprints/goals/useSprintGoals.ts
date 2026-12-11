@@ -6,7 +6,9 @@ export function useSprintGoals(sprintId: string) {
   const query = useQuery(SprintGoalsDocument, { variables: { sprintId } });
   const [create, creating] = useMutation(CreateSprintGoalDocument);
   const [remove, removing] = useMutation(DeleteSprintGoalDocument);
-  const goals = query.data?.worktrackerSprintGoal.nodes ?? [];
+  const goals = [...(query.data?.worktrackerSprintGoal.nodes ?? [])].sort(
+    (left, right) => left.position - right.position || left.id.localeCompare(right.id),
+  );
   const refresh = () => {
     void client.refetchQueries({ include: ["SprintGoals", "SprintSuggestionExecution"] }).catch(() => {});
   };

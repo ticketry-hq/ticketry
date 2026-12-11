@@ -32,10 +32,15 @@ export async function launchDefaultAgent(
   issueId: string,
   context?: DefaultAgentLaunchContext,
   host?: ChosenRunHost,
+  chatEnvironmentId?: string,
 ): Promise<void> {
   clearWorktreeTrustDeferral(issueId);
   if (isTauri()) {
-    await invoke("desktop_launch_default_coding_agent", host ? { issueId, host } : { issueId });
+    await invoke("desktop_launch_default_coding_agent", {
+      issueId,
+      ...(host ? { host } : {}),
+      ...(chatEnvironmentId ? { chatEnvironmentId } : {}),
+    });
     return;
   }
   const runItem = studioRuntime().browserRunItem;

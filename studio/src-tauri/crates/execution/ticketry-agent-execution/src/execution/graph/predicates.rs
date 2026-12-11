@@ -48,9 +48,8 @@ fn select(
         .filter(|facts| predicate(facts))
         .collect::<Vec<_>>();
     selected.sort_by(|left, right| {
-        left.child
-            .sequence_id
-            .cmp(&right.child.sequence_id)
+        (left.child.sequence_id.is_none(), &left.child.sequence_id)
+            .cmp(&(right.child.sequence_id.is_none(), &right.child.sequence_id))
             .then_with(|| left.child.id.cmp(&right.child.id))
     });
     if mode == ExecutionMode::Serial {
@@ -68,7 +67,7 @@ mod tests {
         ChildSchedulingFacts {
             child: WorkItemFact {
                 id: id.to_owned(),
-                sequence_id,
+                sequence_id: Some(sequence_id.into()),
                 state_name: Some("Todo".to_owned()),
                 state_group: Some("unstarted".to_owned()),
                 is_archived: false,

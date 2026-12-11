@@ -15,7 +15,7 @@ import { useQuery } from "@apollo/client/react";
 
 import { studioApolloClient } from "../../../shared/apollo/client";
 import { compactWorktrackerId } from "../../../shared/api/generatedWorktracker";
-import { retainRestoredAgentRun } from "../status";
+import { CHAT_RUN_HOST, retainRestoredAgentRun } from "../status";
 import type { AgentRunScope, RunRecord } from "../status";
 import {
   WorkItemEndedRunsDocument,
@@ -68,6 +68,14 @@ function restorableRun(
     (candidate) => compactWorktrackerId(candidate.agent_run_id) === compactWorktrackerId(run.agent_run_id),
   );
   if (!session || session.terminated_at !== null) return null;
+  return restoredRun(item, run, placement);
+}
+
+function restoredRun(
+  item: WorkItemNode,
+  run: EndedRunNode,
+  placement: RunPlacement,
+): RunRecord {
   return {
     agent_run_id: compactWorktrackerId(run.agent_run_id),
     project_id: item.project_id,
@@ -117,7 +125,7 @@ function useEndedRuns(
   issueType: string,
   scopes: readonly AgentRunScope[],
   placement: RunPlacement,
-): { runs: RunRecord[]; isResolved: boolean } {
+): { runs: RunRecord[]; chatRuns: RunRecord[]; isResolved: boolean } {
   const query = useQuery(WorkItemEndedRunsDocument, {
     client: studioApolloClient(),
     variables: {
@@ -132,13 +140,26 @@ function useEndedRuns(
   // Restoration reruns on identity, so the holding must be stable across
   // renders that changed nothing.
   const runs = useMemo(() => adaptEndedRuns(data, placement), [data, placement]);
+  const chatRuns = useMemo(() => {
+    const item = data?.work_item.nodes[0];
+    if (!item || placement !== storyPlacement) return EMPTY_RUNS;
+    return item.ended_runs.nodes
+      .filter((run) => run.host === CHAT_RUN_HOST)
+      .map((run) => ({
+        ...restoredRun(item, run, placement),
+        host: run.host,
+        workflow_chat: run.workflow_chat,
+        closed_at: run.closed_at,
+      }));
+  }, [data, placement]);
   // The read alone leaves the shared entity without the projection's local
   // fields, and reopening a run resolves it from there — so retain them.
   useEffect(() => {
-    for (const run of runs) retainRestoredAgentRun(run);
-  }, [runs]);
+    for (const run of [...runs, ...chatRuns]) retainRestoredAgentRun(run);
+  }, [runs, chatRuns]);
   return {
     runs,
+    chatRuns,
     isResolved: Boolean(issueId) && !query.loading && !query.error && data !== undefined,
   };
 }

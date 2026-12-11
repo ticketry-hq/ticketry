@@ -1,3 +1,4 @@
+import { expectBoardPeerNotices, mockBoardSharing } from "../board-sharing-support";
 import { ensureWorkflowFixture } from "../workflow-fixture";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -23,6 +24,14 @@ async function workspace(page: Page) {
 const footer = (page: Page) => page.locator("[data-studio-status-bar]");
 
 featureSuite("shell-layout-and-footer", () => {
+  test("keeps peer notices separate from service health", { tag: "@case-shell-board-sync" }, async ({ page }) => {
+    await mockBoardSharing(page, { enabled: true, localMacId: "home", readiness: { kind: "available", macs: [] }, peers: {} });
+    await page.goto("/");
+    await expect(page.getByRole("status", { name: "Board sync" })).toBeAttached();
+    await expectBoardPeerNotices(page);
+    await expect(page.getByText("One moment…", { exact: true })).toHaveCount(0);
+  });
+
   test.beforeAll(async ({ request }) => {
     projectId = (await getWorkspace(request)).id;
     const catalog = await ensureWorkflowFixture(request, projectId);

@@ -16,7 +16,7 @@ async fn fixture() -> DatabaseConnection {
     options.max_connections(1).min_connections(1);
     let database = Database::connect(options).await.unwrap();
     database
-        .execute_unprepared(&format!(
+        .execute_unprepared(
             r#"
             PRAGMA foreign_keys = ON;
             CREATE TABLE worktracker_project (
@@ -51,6 +51,18 @@ async fn fixture() -> DatabaseConnection {
                 subtree_run_enabled BOOLEAN NOT NULL, created_at DATETIME NOT NULL,
                 updated_at DATETIME NOT NULL
             );
+            "#,
+        )
+        .await
+        .unwrap();
+    // Production adds the launch-binding pipeline column with its own
+    // migration (0066); install it the same way rather than copying its DDL.
+    ticketry_work_management::install_launch_binding_pipeline_schema(&database)
+        .await
+        .unwrap();
+    database
+        .execute_unprepared(&format!(
+            r#"
             INSERT INTO worktracker_project VALUES
                 ('{PROJECT}', 'Project', 'PRJ', '', 0, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0),
                 ('{FOREIGN_PROJECT}', 'Foreign', 'FOR', '', 0, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0);
@@ -65,8 +77,8 @@ async fn fixture() -> DatabaseConnection {
             INSERT INTO worktracker_issuetypetransition VALUES
                 (1, '{FIRST_TYPE}', '{FIRST_STATE}', '{SECOND_STATE}', 1, 0);
             INSERT INTO worktracker_launchbinding VALUES
-                (1, '{FIRST_TYPE}', '{FIRST_STATE}', '', '[]', '[]', NULL, NULL, NULL, 0, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-                (2, '{FIRST_TYPE}', '{SECOND_STATE}', '', '[]', '[]', NULL, NULL, NULL, 0, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
+                (1, '{FIRST_TYPE}', '{FIRST_STATE}', '', '[]', '[]', NULL, NULL, NULL, 0, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, NULL),
+                (2, '{FIRST_TYPE}', '{SECOND_STATE}', '', '[]', '[]', NULL, NULL, NULL, 0, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, NULL);
             "#,
         ))
         .await

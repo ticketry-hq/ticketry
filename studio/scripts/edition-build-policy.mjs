@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 const manifest = JSON.parse(readFileSync(new URL("../../config/editions.json", import.meta.url), "utf8"));
 const EDITIONS = Object.freeze([...manifest.editions]);
@@ -18,6 +19,15 @@ export function resolveEdition(environment = process.env) {
 /** The Vite/Vitest `define` entries that compile the resolved edition into the frontend. */
 export function editionDefine(environment = process.env) {
   return { __TICKETRY_EDITION__: JSON.stringify(resolveEdition(environment).edition) };
+}
+
+/**
+ * The Vite optimizer cache of the resolved edition, inside this checkout.
+ * Linked dependencies and concurrent editions must not replace another
+ * server's optimized modules while its browser is loading them.
+ */
+export function editionViteCacheDir(environment = process.env) {
+  return fileURLToPath(new URL(`../../.ticketry-dev/vite/${resolveEdition(environment).edition}`, import.meta.url));
 }
 
 const EDITION_CARGO_FEATURES = Object.freeze({ pocock: [], core: ["edition-core"] });

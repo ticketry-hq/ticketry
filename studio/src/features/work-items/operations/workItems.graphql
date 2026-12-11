@@ -109,7 +109,7 @@ query WorkItemSprint($id: String!) {
   }
 }
 
-query WorkTrackerWorkItemByKey($projectSlug: String!, $sequenceId: Int!) {
+query WorkTrackerWorkItemByKey($projectSlug: String!, $sequenceId: String!) {
   work_item: worktrackerIssue(
     filters: { sequenceId: { eq: $sequenceId }, type: { eq: "task" } }
     having: { project: { slug: { eq: $projectSlug } } }
@@ -130,6 +130,10 @@ query WorkTrackerAttachments($issueId: String!) {
       created_at: createdAt
     }
   }
+}
+
+mutation DeleteWorkTrackerAttachment($id: String!) {
+  delete_attachment(id: $id)
 }
 
 mutation CreateWorkTrackerWorkItem($projectId: String!, $name: String!, $issueTypeId: String!, $description: String, $stateId: String, $parentId: String, $sprintId: String) {
@@ -190,8 +194,8 @@ mutation DeleteWorkTrackerWorkItem($id: String!) {
   delete_work_item(id: $id)
 }
 
-mutation RunWorkTrackerWorkItemNow($idOrKey: String!, $requestIdentity: String!, $host: String) {
-  run_now(id_or_key: $idOrKey, request_identity: $requestIdentity, host: $host) {
+mutation RunWorkTrackerWorkItemNow($idOrKey: String!, $requestIdentity: String!, $host: String, $chatEnvironmentId: String) {
+  run_now(id_or_key: $idOrKey, request_identity: $requestIdentity, host: $host, chat_environment_id: $chatEnvironmentId) {
     target_id
     code
     detail

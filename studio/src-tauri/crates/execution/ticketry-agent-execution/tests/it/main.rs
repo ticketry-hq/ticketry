@@ -26,6 +26,7 @@ mod run_now_service;
 mod stage_pipeline_base;
 mod stage_pipeline_fixture;
 mod stage_pipeline_merge;
+mod stage_pipeline_held_merge;
 mod stage_pipeline_schema_upgrade;
 
 mod stage_pipeline_recovery;
@@ -43,5 +44,6 @@ mod stage_pipeline_lifecycle;
 
 mod post_integration_success_recovery;
 mod post_integration_success_retry;
+mod stage_pipeline_remote_workflow;
 
 mod stage_pipeline_shell_recovery;

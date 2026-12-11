@@ -1,3 +1,6 @@
+import { emitBoardPeerStatus, mockBoardSharing } from "../board-sharing-support";
+import type { LaunchOnBoardMacRequest } from "../../src/runtime/boardSharing";
+import { mockBoardFolderRuntime, sourceMacName, sourceRepository } from "../board-folder-support";
 import { readFile, writeFile, realpath } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test, type Locator } from "@playwright/test";
@@ -24,6 +27,73 @@ featureSuite("agent-launch", { isolation: "case" }, () => {
     await writeFile(join(process.env.TICKETRY_E2E_PROVIDER_DIR!, "agent-control.json"), JSON.stringify({ mode: "success" }));
   });
   test.afterAll(async () => { await cleanupWorkItemsFixture(); });
+  test("names a reachable Mac that accepts this remote launch and why another can't", { tag: "@case-agent-launch-remote-mac" }, async ({ page, request }) => {
+    const requests: LaunchOnBoardMacRequest[] = [];
+    await mockBoardSharing(page, {
+      enabled: true, localMacId: "home",
+      readiness: { kind: "available", macs: [
+        { linkId: "office-link", boardMacId: "office", name: "Office Mac", missing: [], board: "reachable" },
+        { linkId: "travel-link", boardMacId: "travel", name: "Travel Mac", missing: [], board: "reachable" },
+      ] },
+      peers: {
+        office: { kind: "in-step", acceptsRemoteLaunches: true },
+        travel: { kind: "in-step", acceptsRemoteLaunches: false },
+      },
+    }, (input) => {
+      requests.push(input);
+      if (requests.length === 1) throw new Error("Lost the reply");
+      return { kind: "refused", code: "provider_sign_in_unavailable", macName: "Office Mac" };
+    });
+    await page.route("**/graphql", async (route) => {
+      const operation = route.request().postDataJSON()?.operationName;
+      if (operation === "LoadBoardSharingMacs") {
+        return route.fulfill({ json: { data: { boardMacs: {
+          __typename: "BoardMacsConnection",
+          nodes: [
+            { __typename: "BoardMacs", id: "office", name: "Office Mac", person: null },
+            { __typename: "BoardMacs", id: "travel", name: "Travel Mac", person: null },
+          ],
+        } } } });
+      }
+      if (operation !== "LoadBoardModuleRepositories") return route.fallback();
+      return route.fulfill({ json: { data: { boardModuleFolderPresence: {
+        __typename: "BoardModuleFolderPresenceConnection",
+        nodes: [
+          { __typename: "BoardModuleFolderPresence", boardMacId: "office", repositoryAddress: null },
+          { __typename: "BoardModuleFolderPresence", boardMacId: "travel", repositoryAddress: null },
+        ],
+      } } } });
+    });
+
+    const item = await prepareLaunch(page, request, "remote Mac launch");
+    const caret = page.getByRole("button", { name: "Choose where to run" });
+    await caret.press("ArrowDown");
+    await expect(page.getByRole("menuitem", { name: "Run in terminal (default)" })).toBeVisible();
+    const travel = page.getByRole("menuitem", { name: "Run on Travel Mac" });
+    await expect(travel).toHaveAttribute("aria-disabled", "true");
+    await expect(travel).toHaveAccessibleDescription(
+      "Travel Mac doesn’t accept launches. Turn on Accept launches from other machines in Settings on Travel Mac.",
+    );
+    await travel.press("Enter");
+    expect(requests).toHaveLength(0);
+    await page.getByRole("menuitem", { name: "Run on Office Mac" }).press("Enter");
+    await expect.poll(() => requests.length).toBe(1);
+    expect(requests[0]).toEqual({
+      boardMacId: "office", issueId: item.id, requestId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+    });
+    await expect(page.getByText("Couldn’t confirm the launch on Office Mac.")).toBeVisible();
+    await caret.press("ArrowDown");
+    await page.getByRole("menuitem", { name: "Run on Office Mac" }).press("Enter");
+    await expect.poll(() => requests.length).toBe(2);
+    expect(requests[1]).toEqual(requests[0]);
+    await expect(page.getByText("Sign in to the agent provider on Office Mac before running there.")).toBeVisible();
+    await emitBoardPeerStatus(page, { kind: "unreachable", acceptsRemoteLaunches: true });
+    await caret.press("ArrowDown");
+    const office = page.getByRole("menuitem", { name: "Run on Office Mac" });
+    await expect(office).toHaveAttribute("aria-disabled", "true");
+    await expect(office).toHaveAccessibleDescription("Office Mac is unreachable. Check that Ticketry is running there.");
+  });
+
   test("commits an N-key planning run and retains its durable identity after reload", { tag: "@case-launch-planning-commitment" }, async ({ page, request }) => {
     await planningCommitmentAndReload({ page, request });
   });
@@ -245,6 +315,27 @@ featureSuite("agent-launch", { isolation: "case" }, () => {
     await page.unroute("**/graphql");
   });
 
+
+  test("links a prepared board checkout before starting Run item", { tag: "@case-launch-board-module-folder" }, async ({ page, request }) => {
+    const runtime = await mockBoardFolderRuntime(page);
+    await clearModuleLinkEventually(request, fixture.module.id);
+    const item = await prepareLaunch(page, request, "after setting up a board folder");
+    const run = page.getByRole("button", { name: "Run item", exact: true });
+    await run.click();
+    const dialog = page.getByRole("dialog", { name: "Choose a folder to launch here" });
+    await expect(dialog.getByText(sourceRepository.repositoryAddress)).toBeVisible();
+    await expect(dialog.getByText(`${sourceMacName} uses this repository.`)).toBeVisible();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    expect(runtime.preparations).toEqual([]);
+
+    await run.click();
+    await dialog.getByRole("textbox", { name: "Module folder" }).fill(fixture.folder);
+    const response = observeLaunch(page);
+    await dialog.getByRole("button", { name: "Clone repository" }).click();
+    expect((await (await response).json()).errors).toBeUndefined();
+    expect(runtime.preparations).toEqual([expect.objectContaining({ ...sourceRepository, path: fixture.folder, mode: "clone" })]);
+    await assertTaskLaunch(page, request, item.id);
+  });
 
   test("launches Run item with backend policy and restores the persisted run", { tag: "@case-launch-run-item-success" }, async ({ page, request }) => {
     const item = await prepareLaunch(page, request, "Run item");

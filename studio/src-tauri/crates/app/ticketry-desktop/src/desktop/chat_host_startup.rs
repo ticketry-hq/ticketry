@@ -14,12 +14,12 @@ use futures_util::future::BoxFuture;
 use sea_orm::DatabaseConnection;
 use tauri::{AppHandle, Manager};
 use ticketry_chat_host::{
-    stop_recorded_chat_host, verify_installation_at_launch, ChatHostExecutable,
-    ChatHostSupervisor, InstallSupervision, LaunchCheck, SupervisorHold, TicketRunAuthority,
+    ChatHostExecutable, ChatHostSupervisor, EnvironmentRouter, InstallSupervision, LaunchCheck,
+    SupervisorHold, TicketRunAuthority, stop_recorded_chat_host, verify_installation_at_launch,
 };
 use ticketry_launch::ChatHostSlot;
 
-use super::attached_chat_host::{is_attached_launch, start_attached_chat_host, LaunchMode};
+use super::attached_chat_host::start_attached_chat_hosts;
 use super::chat_host_install_runtime::create_installer;
 use super::chat_host_runtime::{owns_directory, start_chat_host};
 use super::chat_launch_runtime::install_chat_launches;
@@ -46,17 +46,28 @@ pub(crate) fn begin_chat_host(application: &AppHandle, inputs: ChatHostStartInpu
         .chat_host_start
         .lock()
         .expect("chat host start lock poisoned") = Some(inputs.clone());
-    // The mode read once with the chat views' state; it holds for the launch.
-    let launch = application.state::<crate::agent_chat::AgentChatState>().launch();
+    let chat = application.state::<crate::agent_chat::AgentChatState>();
+    let launch = chat.launch();
     let _ = state.chat_launch_mode.set(launch.mode);
-    if launch.mode == LaunchMode::Attached {
-        start_attached_chat_host(application, &inputs);
-        return;
+    let router = state
+        .chat_router
+        .get_or_init(|| EnvironmentRouter::new(inputs.database.clone()));
+    if launch.overridden_by.is_some() {
+        router.set_default(ticketry_chat_host::ServerMode::BuiltIn, None);
+    } else if let Some(default) =
+        ticketry_chat_host::read_chat_device_default(&inputs.data_directory)
+    {
+        router.set_default(default.mode, default.environment_id);
     }
+    chat.attach_router(router.clone());
+    start_attached_chat_hosts(application, &inputs);
     let source = ChatHostExecutable::resolve(&inputs.data_directory);
     let owned = {
         let ownership = application.state::<DesktopDataDirectoryOwnership>();
-        let guard = ownership.guard.lock().expect("data-directory lock poisoned");
+        let guard = ownership
+            .guard
+            .lock()
+            .expect("data-directory lock poisoned");
         guard
             .as_ref()
             .is_some_and(|guard| owns_directory(guard, &inputs.data_directory).is_ok())
@@ -70,11 +81,10 @@ pub(crate) fn begin_chat_host(application: &AppHandle, inputs: ChatHostStartInpu
     let application = application.clone();
     tauri::async_runtime::spawn(async move {
         let directory = inputs.data_directory.clone();
-        let check = tauri::async_runtime::spawn_blocking(move || {
-            verify_installation_at_launch(&directory)
-        })
-        .await
-        .unwrap_or_else(|_| LaunchCheck::Damaged("the launch check stopped".into()));
+        let check =
+            tauri::async_runtime::spawn_blocking(move || verify_installation_at_launch(&directory))
+                .await
+                .unwrap_or_else(|_| LaunchCheck::Damaged("the launch check stopped".into()));
         installer.set_launch_check(&check);
         match check {
             LaunchCheck::Installed(_) => {
@@ -118,27 +128,31 @@ pub(crate) fn start_chat_host_with_launches(
 ) -> Option<Arc<ChatHostSupervisor>> {
     let supervisor = {
         let ownership = application.state::<DesktopDataDirectoryOwnership>();
-        let guard = ownership.guard.lock().expect("data-directory lock poisoned");
+        let guard = ownership
+            .guard
+            .lock()
+            .expect("data-directory lock poisoned");
         start_chat_host(application, guard.as_ref()?, &inputs.data_directory)?
     };
     application
         .state::<DesktopStartupTrace>()
         .record("chat-host-started");
-    if let Some(watcher) = install_chat_launches(
-        &supervisor,
-        &inputs.chat_host_slot,
-        inputs.database.clone(),
-        inputs.ticket_authority.clone(),
-        application
-            .state::<DesktopServiceState>()
-            .chat_switch_pending
-            .clone(),
-    ) {
-        *application
-            .state::<DesktopServiceState>()
-            .chat_watcher
-            .lock()
-            .expect("chat watcher lock poisoned") = Some(watcher);
+    let state = application.state::<DesktopServiceState>();
+    let router = state
+        .chat_router
+        .get_or_init(|| EnvironmentRouter::new(inputs.database.clone()));
+    let mut watcher = state
+        .chat_watcher
+        .lock()
+        .expect("chat watcher lock poisoned");
+    if watcher.is_none() {
+        *watcher = Some(install_chat_launches(
+            &supervisor,
+            &inputs.chat_host_slot,
+            router,
+            inputs.database.clone(),
+            inputs.ticket_authority.clone(),
+        ));
     }
     Some(supervisor)
 }
@@ -192,9 +206,6 @@ impl InstallSupervision for DesktopInstallSupervision {
 
     fn after_installed(&self) -> BoxFuture<'_, ()> {
         Box::pin(async move {
-            if is_attached_launch(&self.application.state::<DesktopServiceState>()) {
-                return;
-            }
             match self.hold.release_into(self.running()) {
                 AfterInstall::Restarted => {}
                 AfterInstall::StartHost => {
@@ -241,7 +252,10 @@ impl HeldSupervisor {
 
     #[cfg(test)]
     fn is_held(&self) -> bool {
-        self.hold.lock().expect("install hold lock poisoned").is_some()
+        self.hold
+            .lock()
+            .expect("install hold lock poisoned")
+            .is_some()
     }
 
     /// A failed file install: drops the hold only when its own `take` made

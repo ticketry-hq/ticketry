@@ -1,33 +1,37 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { chatAvailable, chatHostInstallRuntime, useChatHostInstall, useChatHostStatus } from "../../agent-chat";
+import { useChatDeviceChoices } from "../../agent-chat/server-mode/useChatDeviceChoices";
 import { useInstantLaunchSettingQuery } from "../../settings/instant/instantLaunchSettingQuery";
 import { useBrowserChatHostInstalled } from "./browserChatHost";
-import { runHostChipFor } from "./runHostChipModel";
+import { runHostChipFor, type RunHostChip as RunHostChipState } from "./runHostChipModel";
 
 const CHIP_CLASS =
   "border border-pane-border px-1 text-[10px] leading-4 text-text-muted";
 
-/**
- * Where a plain Run starts its agent: 'Terminal' or 'Chat', from the stored
- * default. Display only; the per-run choice is the host menu (S6).
- */
-export function RunHostChip({ id }: { id: string }) {
+/** The default launch host as presented by both the button and its chip. */
+export function useRunHostChip(): RunHostChipState {
   const browser = !isTauri();
   const hostState = useChatHostStatus().state;
   const install = useChatHostInstall();
   const browserChatHost = useBrowserChatHostInstalled(browser);
   const setting = useInstantLaunchSettingQuery();
-  const chip = runHostChipFor({
+  const devices = useChatDeviceChoices();
+  const hasDeviceState = !browser && devices !== null && install?.state !== "unsupported";
+  return runHostChipFor({
     browser,
     browserChatHost,
     chatBuild: chatAvailable(),
     hostState,
+    hasDeviceState,
     defaultHost: setting.data?.defaultHost,
     installRuntime: chatHostInstallRuntime() !== null,
     install,
     loading: setting.loading,
     failed: Boolean(setting.error),
   });
+}
+
+export function RunHostChip({ id, chip }: { id: string; chip: RunHostChipState }) {
   if (chip.kind === "hidden") return null;
   if (chip.kind === "loading") {
     return (

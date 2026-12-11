@@ -19,7 +19,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use serde_json::json;
-use ticketry_runs::{CleanupProgress, LaunchEffectRecord, RunHostKind};
+use ticketry_runs::{BoardLaunchStartRefusal, CleanupProgress, LaunchEffectRecord, RunHostKind};
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
 
@@ -108,7 +108,7 @@ impl ChatLaunchRecovery {
 
     pub(crate) async fn pass(&self) -> RecoveryPass {
         let mut pass = RecoveryPass::default();
-        let Ok(endpoint) = self.host.ready_endpoint() else {
+        let Ok(endpoint) = self.host.checked_endpoint().await else {
             return pass;
         };
         self.reconcile_run_servers(&endpoint).await;
@@ -164,6 +164,7 @@ impl ChatLaunchRecovery {
             &self.host.database,
             &self.host.names,
             &threads,
+            Some(endpoint.environment_id()),
         )
         .await;
         settings.close().await;
@@ -183,6 +184,44 @@ impl ChatLaunchRecovery {
         {
             log("defer", error);
         }
+    }
+
+    async fn may_start_provider(
+        &self,
+        effect: &LaunchEffectRecord,
+        pass: &mut RecoveryPass,
+    ) -> bool {
+        let refusal =
+            ticketry_runs::board_launch_start_refusal(&self.host.database, &effect.request_id)
+                .await
+                .unwrap_or(Some(BoardLaunchStartRefusal::Retryable(
+                    "remote_launch_storage_failed",
+                )));
+        let message = "The Board no longer authorizes this provider start.";
+        match refusal {
+            None => return true,
+            Some(BoardLaunchStartRefusal::Retryable(code)) => {
+                self.defer(&effect.effect_id, code, message, pass).await;
+            }
+            Some(BoardLaunchStartRefusal::Permanent(code)) => {
+                // A thread or run server may already exist even though the
+                // first message has not been sent. Use the ordinary cleanup.
+                match settle_failed(
+                    &self.host.runs,
+                    &effect.effect_id,
+                    &self.lease_owner,
+                    code,
+                    message,
+                    false,
+                )
+                .await
+                {
+                    Ok(()) => pass.failed += 1,
+                    Err(error) => log("settle Board refusal", error),
+                }
+            }
+        }
+        false
     }
 
     async fn recover_launch(
@@ -205,7 +244,7 @@ impl ChatLaunchRecovery {
             Ok(Some(steps)) => {
                 return self
                     .recover_ticket_launch(endpoint, effect, &steps, pass)
-                    .await
+                    .await;
             }
             Ok(None) => {}
             Err(error) => {
@@ -303,6 +342,9 @@ impl ChatLaunchRecovery {
                 .await;
             }
             ProjectionRead::Missing => {
+                if !self.may_start_provider(effect, pass).await {
+                    return;
+                }
                 let sent = self
                     .host
                     .send_launch(endpoint, &effect.effect_id, &self.lease_owner, &launch)

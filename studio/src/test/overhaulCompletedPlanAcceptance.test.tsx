@@ -26,11 +26,11 @@ it("[overhaul-529] a completion membership fact closes incoming controls and Und
       { __typename: "WorktrackerIssuetype", id: "story-type", name: "Story", level: "task" },
       { __typename: "WorktrackerIssuetype", id: "epic-type", name: "Epic", level: "module" },
     ] },
-    modules: { __typename: "WorktrackerIssueConnection", nodes: [{ __typename: "WorktrackerIssue", id: "module-1", name: "Epic", sequenceId: 1,
+    modules: { __typename: "WorktrackerIssueConnection", nodes: [{ __typename: "WorktrackerIssue", id: "module-1", name: "Epic", sequenceId: "1",
       presentation: { __typename: "WorktrackerModulePresentationConnection", nodes: [] } }] },
     sprints: { __typename: "WorktrackerSprintConnection", nodes: [{ __typename: "WorktrackerSprint", id: "sprint", name: "Release", status, rank: "V", createdAt: "2026-10-04" }] },
     workItems: { __typename: "WorktrackerIssueConnection", nodes: [...assignments].map(([id, sprintId], index) => ({
-      __typename: "WorktrackerIssue", id, name: id, sequenceId: index + 2, rank: String(index), parentId: null, moduleId: "module-1",
+      __typename: "WorktrackerIssue", id, name: id, sequenceId: String(index + 2), rank: String(index), parentId: null, moduleId: "module-1",
       stateId: id === "retained" ? "done" : "idea", stateRevision: 1, sprintId, updatedAt: "2026-10-04",
       issueType: { __typename: "WorktrackerIssuetype", id: "story-type", name: "Story" },
     })) },

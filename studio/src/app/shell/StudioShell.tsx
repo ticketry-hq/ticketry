@@ -1,4 +1,5 @@
 import { useCallback, useEffect } from "react";
+import { watchResumePoint } from "../../features/resume-point/controller";
 import { useStudioStore } from "../../features/projects";
 import { useClientStore } from "../../state/clientStore";
 import OnboardingTour from "../onboarding/OnboardingTour";
@@ -27,6 +28,7 @@ function StudioShellContent() {
 
   useGlobalKeymap(rows);
   useCompiledEditionMarker();
+  useEffect(watchResumePoint, []);
 
   useEffect(() => synchronizeModuleManagerProject(selectedProjectId), [selectedProjectId]);
 

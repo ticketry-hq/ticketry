@@ -40,6 +40,30 @@ impl SettingsQueries {
             .map_err(|error| settings_error(error, "Global MCP setup could not be loaded."))
     }
 
+    async fn remote_launch_setting(
+        ctx: &Context<'_>,
+    ) -> Result<Option<super::entities::app_settings::Model>> {
+        super::host_boolean::read(&repository(ctx)?.database(), super::remote_launch_setting::KEY)
+            .await
+            .map_err(|error| settings_error(error.into(), "The launch consent could not be loaded."))
+    }
+
+    async fn background_setting(
+        ctx: &Context<'_>,
+    ) -> Result<Option<super::entities::app_settings::Model>> {
+        super::background_setting::read(&repository(ctx)?.database())
+            .await
+            .map_err(|error| settings_error(error.into(), "The background setting could not be loaded."))
+    }
+
+    async fn resume_point_setting(
+        ctx: &Context<'_>,
+    ) -> Result<Option<super::entities::app_settings::Model>> {
+        super::resume_point::read(&repository(ctx)?.database())
+            .await
+            .map_err(|error| settings_error(error, "The Resume point could not be loaded."))
+    }
+
     async fn provider_catalog(ctx: &Context<'_>) -> Result<ProviderCatalog> {
         provider_catalog(ctx)?.load().await.map_err(catalog_error)
     }
@@ -86,6 +110,7 @@ impl SettingsMutations {
 
 pub fn register(builder: seaography::Builder) -> seaography::Builder {
     let mut builder = app_setting::register(builder);
+    crate::board_people::graphql::register(&mut builder);
     builder.register_custom_output::<GlobalLaunchDefault>();
     builder.register_custom_output::<ProviderCatalog>();
     builder.register_custom_query::<SettingsQueries>();

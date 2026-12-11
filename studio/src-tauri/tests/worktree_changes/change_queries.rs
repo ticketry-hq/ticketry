@@ -328,19 +328,25 @@ async fn module_list_is_read_only_current_and_ordered_from_the_checkout() {
     let repeated = fixture.module_version_control().await;
     assert_eq!(repeated["data"]["module_version_control"], *view);
 
+    // Only run integration marks a row integrated, and it requires an
+    // ephemeral run worktree. Core keeps the retained run checkout listed
+    // until cleanup; Pocock hides run rows entirely.
     fixture
-        .execute("UPDATE worktrees SET status = 'integrated'")
+        .execute("UPDATE worktrees SET status = 'integrated', ephemeral = 1")
         .await;
     let integrated = fixture.module_version_control().await;
-    assert_eq!(
-        integrated["data"]["module_version_control"]["worktrees"]
-            .as_array()
-            .unwrap()
-            .len(),
-        1
-    );
+    assert_eq!(integrated["errors"], serde_json::Value::Null, "{integrated}");
+    let integrated_rows = integrated["data"]["module_version_control"]["worktrees"]
+        .as_array()
+        .unwrap();
+    if ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) {
+        assert_eq!(integrated_rows.len(), 2, "{integrated}");
+        assert_eq!(integrated_rows[1]["task_key"], "CODIN-881");
+    } else {
+        assert_eq!(integrated_rows.len(), 1, "{integrated}");
+    }
     fixture
-        .execute("UPDATE worktrees SET status = 'discarded'")
+        .execute("UPDATE worktrees SET status = 'discarded', ephemeral = 0")
         .await;
     let discarded = fixture.module_version_control().await;
     assert_eq!(
@@ -358,9 +364,16 @@ async fn generated_worktree_list_and_module_files_load_independently() {
     let primary = fixture._directory.path().join("repositories/ticketry");
     let moved = fixture._directory.path().join("offline-repository");
     std::fs::rename(&primary, &moved).unwrap();
+    // The same compiled-edition filter `useWorktreeCheckouts` supplies.
+    let edition_filter =
+        if ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) {
+            serde_json::json!({})
+        } else {
+            serde_json::json!({ "ephemeral": { "eq": false } })
+        };
     let response = fixture.api.clone().graphql_execute(serde_json::json!({
         "query": include_str!("../../../src/features/agents/worktrees/operations/currentWorktrees.graphql"),
-        "variables": { "moduleId": MODULE },
+        "variables": { "moduleId": MODULE, "editionFilter": edition_filter },
     }).to_string()).await;
     let response: serde_json::Value = serde_json::from_str(&response).unwrap();
     assert_eq!(response["errors"], serde_json::Value::Null, "{response}");

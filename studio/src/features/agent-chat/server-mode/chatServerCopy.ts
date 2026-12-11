@@ -87,7 +87,8 @@ export function signInEnds(expiresAt: string): string {
 /** The workBlocks sentence; null when neither count is above zero (the Rust sentence is shown then). */
 export function blockingSentence(blocking: ChatServerBlocking | undefined): string | null {
   if (!blocking) return null;
-  if (blocking.liveRuns > 0) return `End your ${blocking.liveRuns} live chats first.`;
+  if (blocking.liveRuns === 1) return "End the live chat on this device first.";
+  if (blocking.liveRuns > 1) return `End your ${blocking.liveRuns} live chats first.`;
   if (blocking.pendingCleanups > 0) {
     return `Ticketry is still tidying up ${blocking.pendingCleanups} ended chats on this server. Try again in a minute.`;
   }

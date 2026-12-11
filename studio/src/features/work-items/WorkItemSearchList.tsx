@@ -9,7 +9,7 @@ interface Searchable {
   id: string;
   key: string;
   name: string;
-  sequence_id: number | null;
+  sequence_id: string | number | null;
 }
 
 // Match a candidate against the search query by key (e.g. "MEML-7"), number
@@ -103,7 +103,7 @@ function GroupHeading({ children }: { children: ReactNode }) {
   );
 }
 
-function Identifier({ sequenceId }: { sequenceId: number | null }) {
+function Identifier({ sequenceId }: { sequenceId: string | number | null }) {
   return (
     <span className="w-20 flex-none font-mono text-xs text-text-muted">
       {formatWorkItemDisplayIdentifier(sequenceId)}

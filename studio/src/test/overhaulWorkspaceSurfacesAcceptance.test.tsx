@@ -20,7 +20,7 @@ function cacheEmptyPlan(withModule = false) {
   const data = {
     project: { __typename: "WorktrackerProjectConnection", nodes: [{ __typename: "WorktrackerProject", id: "project-1", name: "Planner", slug: "PLAN" }] },
     states: { __typename: "WorktrackerStateConnection", nodes: [] }, issueTypes: { __typename: "WorktrackerIssuetypeConnection", nodes: [] }, modules: { __typename: "WorktrackerIssueConnection", nodes: withModule ? [
-      { __typename: "WorktrackerIssue", id: "module-1", name: "Module 1", sequenceId: 1, presentation: { __typename: "WorktrackerModulepresentationConnection", nodes: [] } },
+      { __typename: "WorktrackerIssue", id: "module-1", name: "Module 1", sequenceId: "1", presentation: { __typename: "WorktrackerModulepresentationConnection", nodes: [] } },
     ] : [] },
     workItems: { __typename: "WorktrackerIssueConnection", nodes: [] }, sprints: { __typename: "WorktrackerSprintConnection", nodes: [] },
   };

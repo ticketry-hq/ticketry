@@ -4,6 +4,7 @@ import { useModalStore } from "../app/modal";
 import { SelectedTicketContent } from "../app/shell/ticket-workspace/selected-ticket/SelectedTicketContent";
 import { TasksPane } from "../app/shell/ticket-workspace/tasks/TasksPane";
 import { useSelectedInstantRunId } from "../app/shell/ticket-workspace/tasks/internal/instantRunTicketNavigation";
+import { ChatTabBody } from "../features/agent-chat/ChatTabBody";
 import { resetChatHostStatusForTests } from "../features/agent-chat/chatHostStatus";
 import { useAgentStatusStore } from "../features/agents/status/testStore";
 import { scratchBucketId, useTerminalStore } from "../features/agents/terminal";
@@ -321,4 +322,70 @@ describe("overhaul acceptance — supervised chat host", () => {
     await reopens(await listed());
     page.unmount();
   });
+});
+
+it("[overhaul-958] names an unreachable owning Mac, opens a remote version mismatch externally and recovers the selected view when compatible", async () => {
+  const host = fakeChatHost(READY);
+  installRuntime(host);
+  const runtime = studioRuntime();
+  const openInT3 = vi.fn(async (_runId: string) => {});
+  initializeStudioRuntime({
+    ...runtime,
+    agentChat: { ...runtime.agentChat!, remoteViews: { ...host.views, openInT3 } },
+  });
+  const id = "board:mini:unsupported-version-run";
+  render(<ChatTabBody runId={id} selected hosted remoteMacName="Mini" />);
+  await waitFor(() => expect(host.views.select).toHaveBeenCalledWith(id, expect.any(Number)));
+  const selection = host.views.select.mock.calls.at(-1)![1] as number;
+  const send = (state: AgentChatStateEvent["state"]) => act(() => {
+    for (const listener of host.viewListeners) listener({ runId: id, selection, state });
+  });
+  send("host-unreachable");
+  expect(screen.getByTestId("agent-chat-state"))
+    .toHaveTextContent("Ticketry can’t reach Mini. The chat may still be running there.");
+  expect(screen.getByTestId("agent-chat-state")).not.toHaveTextContent(/chat host/i);
+  expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+  send("remote-version-mismatch-no-external");
+  expect(screen.getByTestId("agent-chat-state")).toHaveTextContent("T3 Code on Mini");
+  expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Open in T3 Code" })).not.toBeInTheDocument();
+  send("remote-version-mismatch");
+  expect(screen.getByTestId("agent-chat-state")).toHaveTextContent("This version of Ticketry can’t display the chat from T3 Code on Mini.");
+  expect(screen.queryByTestId("agent-chat-skeleton")).not.toBeInTheDocument();
+  expect(host.views.focus).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Open in T3 Code" }));
+  expect(openInT3).toHaveBeenCalledTimes(1);
+  expect(openInT3).toHaveBeenCalledWith(id);
+
+  // jsdom runs no desktop host. The trigger itself (the native re-check that
+  // mounts this same selection once the owning Mac is compatible) is proven in
+  // Rust: agent_chat/remote_chat_app_tests.rs. This case covers the page's
+  // half of that contract. While the mismatch shows, the page keeps the
+  // selection open (no deselect, no second select), because a deselect would
+  // end the native recovery. It then draws the host's Loading and Live for the
+  // same selection with no action from the person.
+  expect(host.views.deselect).not.toHaveBeenCalled();
+  const owningMacTurnsCompatible = () => {
+    // What the desktop recovery does while its selection still waits.
+    if (vi.mocked(host.views.deselect).mock.calls.length > 0 || host.views.select.mock.calls.length !== 1) return;
+    send("loading");
+    expect(screen.queryByRole("button", { name: "Open in T3 Code" })).not.toBeInTheDocument();
+    expect(screen.getByTestId("agent-chat-skeleton")).toBeInTheDocument();
+    send("live");
+  };
+  owningMacTurnsCompatible();
+  expect(screen.queryByRole("button", { name: "Open in T3 Code" })).not.toBeInTheDocument();
+  expect(screen.queryByTestId("agent-chat-skeleton")).not.toBeInTheDocument();
+  expect(host.views.select).toHaveBeenCalledTimes(1);
+  expect(host.views.deselect).not.toHaveBeenCalled();
+  expect(host.views.focus).toHaveBeenCalledTimes(1);
+  expect(host.views.focus).toHaveBeenCalledWith(id);
+
+  // A state for an older selection, arriving late, changes nothing.
+  act(() => {
+    for (const listener of host.viewListeners) {
+      listener({ runId: id, selection: selection - 1, state: "remote-version-mismatch" });
+    }
+  });
+  expect(screen.queryByRole("button", { name: "Open in T3 Code" })).not.toBeInTheDocument();
 });

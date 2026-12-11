@@ -14,6 +14,10 @@ impl StagePipelineClock for Clock {
 
 #[tokio::test]
 async fn merge_hold_ceiling_returns_timeout_feedback_and_releases_waiter() {
+    // Stage pipelines are a core-edition capability.
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+        return;
+    }
     let f = Fixture::new().await;
     let backend = f.db.get_database_backend();
     f.db.execute_raw(
@@ -29,6 +33,7 @@ async fn merge_hold_ceiling_returns_timeout_feedback_and_releases_waiter() {
             started_at: Set(chrono::Utc::now().to_rfc3339()),
             scope: Set("task".into()),
             launch_unattended: Set(false),
+            workflow_chat: Set(true),
             ..Default::default()
         })
         .exec(&f.db)
@@ -72,6 +77,10 @@ async fn merge_hold_ceiling_returns_timeout_feedback_and_releases_waiter() {
 
 #[tokio::test]
 async fn expired_missing_holder_releases_waiter_without_spending_an_attempt() {
+    // Stage pipelines are a core-edition capability.
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+        return;
+    }
     use seaography::{Builder, BuilderContext};
     use ticketry_entities::stage_pipeline_step_attempt;
     let f = Fixture::new().await;
@@ -149,6 +158,10 @@ async fn expired_missing_holder_releases_waiter_without_spending_an_attempt() {
 
 #[tokio::test]
 async fn merge_renewal_extends_lease_without_resetting_hold_start() {
+    // Stage pipelines are a core-edition capability.
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+        return;
+    }
     use seaography::{Builder, BuilderContext};
     use ticketry_entities::merge_turn;
     let f = Fixture::new().await;
@@ -165,6 +178,7 @@ async fn merge_renewal_extends_lease_without_resetting_hold_start() {
         started_at: Set("2026-10-13T00:00:00Z".into()),
         scope: Set("task".into()),
         launch_unattended: Set(false),
+        workflow_chat: Set(true),
         ..Default::default()
     })
     .exec(&f.db)
@@ -211,6 +225,10 @@ async fn merge_renewal_extends_lease_without_resetting_hold_start() {
 
 #[tokio::test]
 async fn merge_turns_in_different_modules_do_not_wait_for_each_other() {
+    // Stage pipelines are a core-edition capability.
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+        return;
+    }
     let f = Fixture::new().await;
     let a = f.child("independenta", "module-a").await;
     let b = f.child("independentb", "module-b").await;
@@ -251,6 +269,10 @@ async fn merge_turns_in_different_modules_do_not_wait_for_each_other() {
 
 #[tokio::test]
 async fn expired_pending_holder_releases_waiter_without_spending_an_attempt() {
+    // Stage pipelines are a core-edition capability.
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+        return;
+    }
     use seaography::{Builder, BuilderContext};
     use ticketry_entities::stage_pipeline_step_attempt;
     let f = Fixture::new().await;

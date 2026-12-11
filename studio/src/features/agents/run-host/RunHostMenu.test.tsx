@@ -171,6 +171,49 @@ describe("Run host menu", () => {
     expect(onChoose).toHaveBeenCalledWith("t3_thread");
   });
 
+  it("lists a blocked Board Mac disabled with its reason after a separator, reachable by keyboard and never chosen", () => {
+    const onChooseBoard = vi.fn();
+    const onOpen = vi.fn();
+    const reason = "Mac mini doesn’t accept launches. Turn on Accept launches from other machines in Settings on Mac mini.";
+    const { caret } = renderMenu({
+      offerChat: false,
+      onChooseBoard,
+      onOpen,
+      boardDestinations: [
+        { macId: "mini", name: "Mac mini", availability: { kind: "blocked", tone: "attention", reason } },
+        { macId: "office", name: "Office Mac", availability: { kind: "blocked", tone: "checking", reason: "Checking Office Mac…" } },
+        { macId: "studio", name: "Studio Mac", availability: { kind: "eligible" } },
+      ],
+    });
+    fireEvent.keyDown(caret, { key: "ArrowDown" });
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(screen.getAllByRole("separator")).toHaveLength(1);
+
+    const mini = item(/^Run on Mac mini$/);
+    expect(mini.getAttribute("aria-disabled")).toBe("true");
+    expect(mini.getAttribute("data-run-board-mac")).toBe("mini");
+    expect(mini).toHaveAccessibleDescription(reason);
+    expect(document.getElementById(mini.getAttribute("aria-describedby")!)?.className).toContain("text-lifecycle-attention");
+    const office = item(/^Run on Office Mac$/);
+    expect(document.getElementById(office.getAttribute("aria-describedby")!)?.className).toContain("text-text-muted");
+
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(mini);
+    fireEvent.keyDown(mini, { key: "Enter" });
+    fireEvent.keyDown(mini, { key: " " });
+    fireEvent.click(mini);
+    expect(onChooseBoard).not.toHaveBeenCalled();
+    expect(menu()).not.toBeNull();
+
+    const studio = item(/^Run on Studio Mac$/);
+    expect(studio.getAttribute("aria-disabled")).toBeNull();
+    expect(studio.getAttribute("aria-describedby")).toBeNull();
+    fireEvent.keyDown(mini, { key: "End" });
+    expect(document.activeElement).toBe(studio);
+    fireEvent.keyDown(studio, { key: "Enter" });
+    expect(onChooseBoard).toHaveBeenCalledWith({ macId: "studio", name: "Studio Mac" });
+  });
+
   it("moves focus with the pointer onto an unavailable item too", () => {
     const { caret } = renderMenu({ chatNote: CHAT_HOST_DOWN_NOTE });
     fireEvent.click(caret);

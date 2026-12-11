@@ -116,6 +116,7 @@ impl TerminalSessionMutations {
         ticketry_diagnostics::requested_by(
             surface,
             service.create(CreateTerminalSession {
+                chat_environment_id: None,
                 client_request_id,
                 project_id: required(project_id, "project")?,
                 issue_id: required(issue_id, "Work Item")?,

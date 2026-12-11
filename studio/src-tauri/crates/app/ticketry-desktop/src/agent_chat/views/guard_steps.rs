@@ -122,15 +122,21 @@ impl ChatViews {
         Some((step, changed))
     }
 
-    /// Settles a view whose page gave up or kept leaving, from the thread's standing.
+    /// Settles the current check. A missing standing means its bound host could
+    /// not be resolved. A later selection owns its own check.
     pub(crate) fn settle_from_standing(
         &mut self,
         label: &str,
-        standing: ThreadStanding,
+        counter: u64,
+        standing: Option<ThreadStanding>,
     ) -> Option<ChatTabState> {
-        let view = self.view_mut(label)?;
+        if !self.is_current(label, counter) {
+            return None;
+        }
+        let view = self.view_mut(label).filter(|view| view.checking)?;
         view.checking = false;
         view.shown = false;
+        let standing = standing.unwrap_or(ThreadStanding::Unreachable);
         view.state = match RouteVerdict::after_standing(standing) {
             RouteVerdict::ThreadArchived => ChatTabState::ThreadArchived,
             RouteVerdict::ThreadMissing => ChatTabState::ThreadMissing,

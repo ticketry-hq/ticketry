@@ -50,7 +50,7 @@ function refusal(payload: RunNowPayload): RunNowRefusalError {
  * `host` is a person's choice ("Run in terminal", or the host menu) and is
  * sent only then: absent, Rust resolves the stored default (D-9).
  */
-export function runWorkItemNow(issueId: string, host?: ChosenRunHost): Promise<RunNowResponse> {
+export function runWorkItemNow(issueId: string, host?: ChosenRunHost, chatEnvironmentId?: string): Promise<RunNowResponse> {
   const requestIdentity = crypto.randomUUID();
   return studioRuntime().writeWorkTracker({
     graphQl: async (execute) => {
@@ -58,6 +58,7 @@ export function runWorkItemNow(issueId: string, host?: ChosenRunHost): Promise<R
         idOrKey: issueId,
         requestIdentity,
         ...(host ? { host } : {}),
+        ...(chatEnvironmentId ? { chatEnvironmentId } : {}),
       };
       let response;
       try {

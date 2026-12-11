@@ -8,8 +8,8 @@
 //! running, so the next launch adopts it.
 
 use std::path::Path;
-use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 use tauri::{Emitter, Manager};
 use ticketry_chat_host::{
@@ -20,7 +20,7 @@ use tokio::sync::watch;
 
 use super::service_state::{DesktopServiceState, USER_NOTICE_EVENT};
 use super::user_notices::{UserNotice, UserNoticeSeverity};
-use crate::agent_chat::{data_store_supported, AgentChatState};
+use crate::agent_chat::{AgentChatState, data_store_supported};
 
 pub(crate) const CHAT_HOST_STATUS_EVENT: &str = "chat-host-status";
 
@@ -100,10 +100,6 @@ pub(crate) fn start_chat_host(
     ownership: &DataDirectoryGuard,
     data_directory: &Path,
 ) -> Option<Arc<ChatHostSupervisor>> {
-    // An attached launch never starts the built-in server (plan D11).
-    if super::attached_chat_host::is_attached_launch(&application.state::<DesktopServiceState>()) {
-        return None;
-    }
     let source = ChatHostExecutable::resolve(data_directory);
     let config = match ChatHostConfig::for_executable(&source, data_directory) {
         Ok(Some(config)) => config,
@@ -173,17 +169,19 @@ pub(crate) const NO_CHAT_HOST: &str = "no supervised chat host is running";
 /// In an attached launch it is Check again: one poll of the user's server,
 /// which is never restarted.
 pub(crate) fn restart_chat_host(state: &DesktopServiceState) -> Result<(), String> {
-    if super::attached_chat_host::check_attached_host(state) {
-        return Ok(());
-    }
     let supervisor = state
         .chat_host
         .lock()
         .expect("chat host lock poisoned")
-        .clone()
-        .ok_or_else(|| NO_CHAT_HOST.to_owned())?;
-    supervisor.restart();
-    Ok(())
+        .clone();
+    if let Some(supervisor) = supervisor {
+        supervisor.restart();
+        return Ok(());
+    }
+    if super::attached_chat_host::check_attached_hosts(state) {
+        return Ok(());
+    }
+    Err(NO_CHAT_HOST.to_owned())
 }
 
 /// How long quitting waits for a cancelled download to fsync its partial.
@@ -206,7 +204,7 @@ pub(crate) fn stop_chat_host(state: &DesktopServiceState) {
     if let Some(watcher) = watcher {
         tauri::async_runtime::block_on(watcher.shutdown());
     }
-    super::attached_chat_host::stop_attached_chat_host(state);
+    super::attached_chat_host::stop_attached_chat_hosts(state);
     let supervisor = state
         .chat_host
         .lock()
@@ -255,16 +253,20 @@ pub(crate) fn publish(application: &tauri::AppHandle, status: &ChatHostStatus) {
 }
 
 /// The attached launch's relay: the same event, with its own notices.
-pub(crate) fn publish_attached(application: &tauri::AppHandle, status: &ChatHostStatus) {
+pub(crate) fn publish_attached<R: tauri::Runtime>(
+    application: &tauri::AppHandle<R>,
+    status: &ChatHostStatus,
+) {
     publish_with(application, status, attached_notice_for(status));
 }
 
-fn publish_with(
-    application: &tauri::AppHandle,
+fn publish_with<R: tauri::Runtime>(
+    application: &tauri::AppHandle<R>,
     status: &ChatHostStatus,
     notice: Option<UserNotice>,
 ) {
     let _ = application.emit(CHAT_HOST_STATUS_EVENT, status);
+    let _ = application.emit("chat-devices-changed", ());
     if let Some(notice) = notice {
         let state = application.state::<DesktopServiceState>();
         if state.retain_notice(notice.clone()) {

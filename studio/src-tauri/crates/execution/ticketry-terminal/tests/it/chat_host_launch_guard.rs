@@ -52,6 +52,7 @@ fn hyphenated(value: &str) -> String {
 fn intent(seed: u128, host: RunHostKind) -> PrepareLaunchRequest {
     PrepareLaunchRequest {
         intent: LaunchIntent {
+            chat_environment_id: None,
             effect_id: uuid::Uuid::from_u128(seed).hyphenated().to_string(),
             agent_run_id: format!("run-{seed}"),
             automation_attempt_id: None,

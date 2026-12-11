@@ -17,11 +17,20 @@
 //! the workspace handoff manifest reads the worktree persistence tables it is
 //! accounting for. They are one bounded context, so they are one crate.
 
+mod board_session;
 mod workspace;
+mod workspace_presence;
 mod worktree;
+
+pub use board_session::{run_board_workspace_link, synchronize_board_workspace};
+pub use workspace_presence::{
+    refresh as refresh_workspace_presence, schema::install as install_workspace_presence,
+    schema::MIGRATION_ID as WORKSPACE_PRESENCE_MIGRATION_ID,
+};
 
 pub use workspace::design_document::register_graphql as register_design_document_graphql;
 pub use workspace::directory_completion_query::register as register_directory_completion_graphql;
+pub use workspace::board_design_files::{reconcile_board_design_files, watch_board_design_files};
 pub use workspace::document_save::{
     staging_file_name, DocumentSaveError, DocumentSaveErrorCode, DocumentSaveOutcome,
     DocumentSaveService, STAGING_PREFIX,
@@ -36,12 +45,13 @@ pub use workspace::operations::schema::{
     install as install_workspace_operations, verify as verify_workspace_operations,
 };
 pub use workspace::operations::{
-    ClaimedOperation, CleanupProgress, ExternalObservation, OperationSubject, PreparedOperation,
-    ReconciledOperation, ReconciliationDecision, ReconciliationReport, ResourceIdentity,
-    SettledOperation, Settlement, WorkspaceOperationError, WorkspaceOperationErrorCode,
-    WorkspaceOperationExecutor, WorkspaceOperationIntent, WorkspaceOperationJournal,
-    WorkspaceOperationKind, WorkspaceOperationOutcome, WorkspaceOperationReconciler,
-    WorkspaceOperationRecord, WorkspaceResourceKind, WorkspaceStateProbe, REDACTED,
+    has_pending_workspace_operations, ClaimedOperation, CleanupProgress, ExternalObservation,
+    OperationSubject, PreparedOperation, ReconciledOperation, ReconciliationDecision,
+    ReconciliationReport, ResourceIdentity, SettledOperation, Settlement, WorkspaceOperationError,
+    WorkspaceOperationErrorCode, WorkspaceOperationExecutor, WorkspaceOperationIntent,
+    WorkspaceOperationJournal, WorkspaceOperationKind, WorkspaceOperationOutcome,
+    WorkspaceOperationReconciler, WorkspaceOperationRecord, WorkspaceResourceKind,
+    WorkspaceStateProbe, REDACTED,
 };
 pub use workspace::worktree::register_graphql as register_workspace_worktree_graphql;
 
@@ -62,6 +72,10 @@ pub use worktree::create::{
 };
 pub use worktree::discard::{
     WorktreeDiscardError, WorktreeDiscardErrorCode, WorktreeDiscardResult, WorktreeDiscardService,
+};
+pub use worktree::move_code::module_folder::prepare_board_module_folder;
+pub use worktree::move_code::{
+    MoveCodeError, MoveCodePeer, MoveCodeTransfer, MoveDestination, MOVE_WORKTREE_CODE_OPERATION,
 };
 pub use worktree::operations::WorktreeOperations;
 pub use worktree::persistence::column_policy::apply as apply_worktree_column_policy;

@@ -16,7 +16,9 @@ export {
 } from "./queries";
 export { useSettingsStore } from "./store";
 export { InstantSettingsPanel } from "./instant/InstantSettingsPanel";
+export { BackgroundSettingPanel } from "./background/BackgroundSettingPanel";
 export { useInstantLaunchSettingQuery } from "./instant/instantLaunchSettingQuery";
+export { LoadInstantLaunchSettingDocument } from "./generated/instantLaunch.documents";
 export { readDefaultHost } from "./instant/defaultHostRead";
 export type { DefaultHost } from "./instantLaunchSettings";
 export { ConversationConfigurationPanel } from "./instant/ConversationConfigurationPanel";

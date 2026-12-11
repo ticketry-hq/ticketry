@@ -32,6 +32,7 @@ async fn preparation_waits_for_an_existing_writer_instead_of_reporting_an_identi
     let services = RunsServices::new(database);
     let request = PrepareLaunchRequest {
         intent: LaunchIntent {
+            chat_environment_id: None,
             effect_id: "writer-probe-effect".into(),
             agent_run_id: "writer-probe-run".into(),
             automation_attempt_id: None,

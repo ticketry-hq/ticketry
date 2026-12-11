@@ -141,9 +141,12 @@ fn start_services(
                 ticketry_graphql_schema::InstallationOwnership::Owned,
             ),
         ) {
-            Ok(adopted) => application
-                .state::<DesktopLaunchRuntime>()
-                .record(adopted.runtime),
+            Ok(adopted) => {
+                application
+                    .state::<DesktopLaunchRuntime>()
+                    .record(adopted.runtime, &ownership.data_directory);
+                super::background::start_preference_observer(application);
+            }
             Err(error) => {
                 let message = format!(
                     "Ticketry GraphQL foundation is unavailable ({}): {}",

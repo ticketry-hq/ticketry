@@ -113,7 +113,7 @@ async fn reviewed_proposals_match_trimmed_case_normalized_titles_but_keep_epic_i
             .unwrap()
             .clone();
         other_epic.id = "50000000000000000000000000000003".into();
-        other_epic.sequence_id = 100;
+        other_epic.sequence_id = ticketry_entities::TicketNumber::from(100);
         ticketry_entities::issue::Entity::insert(other_epic.clone().into_active_model())
             .exec(&f.db)
             .await

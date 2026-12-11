@@ -1,3 +1,4 @@
+import { compareTicketNumbers } from "./displayIdentifier";
 import type { WorkItem } from "../../shared/api/types";
 import {
   publicWorktrackerId,
@@ -46,7 +47,7 @@ export function orderedWorkItems(
 ): WorkItem[] {
   return items.map(workItemFromIssue).sort((left, right) =>
     compareRankKeys(left.rank, right.rank)
-    || left.sequence_id - right.sequence_id
+    || (!left.rank ? compareTicketNumbers(left.sequence_id, right.sequence_id) : 0)
     || compareRankKeys(left.id, right.id)
   );
 }

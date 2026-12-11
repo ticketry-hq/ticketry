@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { editionDefine, editionFeatureArguments, resolveEdition, resolveEditionBuild } from "./edition-build-policy.mjs";
+import { fileURLToPath } from "node:url";
+
+import { editionDefine, editionFeatureArguments, editionViteCacheDir, resolveEdition, resolveEditionBuild } from "./edition-build-policy.mjs";
 
 test("an unset edition builds Pocock by default", () => {
   assert.deepEqual(resolveEdition({}), { edition: "pocock", source: "default" });
@@ -59,4 +61,11 @@ test("only Core adds a Cargo feature argument, merged with any feature the calle
 
 test("an invalid launcher edition is refused before any build plan exists", () => {
   assert.throws(() => resolveEditionBuild({ TICKETRY_EDITION: "full" }), /"pocock" or "core"/);
+});
+
+test("each edition owns its Vite optimizer cache inside the checkout", () => {
+  const checkoutCaches = fileURLToPath(new URL("../../.ticketry-dev/vite/", import.meta.url));
+  assert.equal(editionViteCacheDir({}), `${checkoutCaches}pocock`);
+  assert.equal(editionViteCacheDir({ TICKETRY_EDITION: "core" }), `${checkoutCaches}core`);
+  assert.throws(() => editionViteCacheDir({ TICKETRY_EDITION: "full" }), /TICKETRY_EDITION/);
 });

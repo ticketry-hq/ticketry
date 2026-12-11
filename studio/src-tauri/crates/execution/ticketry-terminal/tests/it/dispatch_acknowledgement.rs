@@ -72,6 +72,7 @@ async fn direct_acknowledgement_joins_the_recovery_executor_for_the_same_launch_
     let module = super::execution_legacy_fixture::MODULE;
     let accepted = direct
         .prepare(CreateTerminalSession {
+            chat_environment_id: None,
             client_request_id: "recovering-dispatch-acknowledgement".to_owned(),
             project_id: super::execution_legacy_fixture::PROJECT.to_owned(),
             issue_id: module.to_owned(),

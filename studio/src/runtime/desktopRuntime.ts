@@ -1,3 +1,4 @@
+import type { PrepareBoardModuleFolder } from "./moduleRepository";
 import type { GlobalMcpSetupResult, StudioRuntime } from "./contract";
 import { validateDesktopConfiguration } from "./desktopRuntimeConfiguration";
 import { desktopAppUpdates } from "./desktopAppUpdates";
@@ -13,9 +14,19 @@ import { desktopDocumentUrl } from "./documentAssetUrl";
 import { desktopLaunchkeyMidi } from "./desktopLaunchkeyMidi";
 import { desktopAgentChat } from "./desktopAgentChat";
 import type { LaunchkeyMidiRuntime } from "./launchkey";
+import { desktopChatMove } from "./desktopChatMove";
+import { desktopBoardSharing } from "./desktopBoardSharing";
 
 type DesktopCommand =
   | "desktop_runtime_configuration"
+  | "desktop_board_sharing_status"
+  | "desktop_activate_board_sharing"
+  | "desktop_leave_board"
+  | "desktop_launch_on_board_mac"
+  | "desktop_board_chat_move_targets"
+  | "desktop_move_board_chat"
+  | "desktop_board_join_preview"
+  | "desktop_board_join"
   | "desktop_retry_services"
   | "desktop_pick_folder"
   | "desktop_update_check"
@@ -24,12 +35,14 @@ type DesktopCommand =
   | "desktop_latest_crash_collection_outcome"
   | "desktop_reveal_crash_report_folder"
   | "desktop_prepare_directory_trust"
+  | "desktop_prepare_board_module_folder"
   | "desktop_apply_global_mcp_setup"
   | "desktop_check_global_mcp_connections"
   | "desktop_toggle_handy_transcription"
   | "viewer_input"
   | "agent_chat_endpoint"
   | "agent_chat_select"
+  | "agent_chat_open_remote_in_t3"
   | "agent_chat_place"
   | "agent_chat_deselect"
   | "agent_chat_set_overlay"
@@ -50,6 +63,7 @@ type DesktopCommand =
   | "agent_chat_server_read"
   | "agent_chat_server_connect"
   | "agent_chat_server_set_mode"
+  | "agent_chat_server_check"
   | "agent_chat_server_disconnect";
 
 export type DesktopInvoke = <T>(
@@ -59,10 +73,12 @@ export type DesktopInvoke = <T>(
 export type DesktopRuntimeListen = (
   event:
     | "desktop-service-health"
+    | "desktop-board-membership-changed"
     | "desktop-user-notice"
     | "desktop-update-progress"
     | "agent-chat-state"
     | "chat-host-status"
+    | "chat-devices-changed"
     | "phone-connect-status"
     | "chat-host-install",
   handler: (event: { payload: unknown }) => void,
@@ -104,6 +120,7 @@ export async function createDesktopRuntime({
       variables,
       createGraphQlProxy,
     ));
+  const { boardSharing, readBoardSharingStatus, subscribeToMembershipRefresh } = desktopBoardSharing(invoke, listen);
 
   return Object.freeze({
     platform: "desktop" as const,
@@ -133,7 +150,9 @@ export async function createDesktopRuntime({
     statusStream: () => createGraphQlProxy,
     documentUrl: (documentId: string, relPath: string) =>
       desktopDocumentUrl(documentId, relPath),
+    attachmentUrl: (attachmentId: string) => desktopDocumentUrl("attachments", attachmentId),
     prepareDirectoryTrust: desktopDirectoryTrust(invoke),
+    prepareBoardModuleFolder: (request: PrepareBoardModuleFolder) => invoke<void>("desktop_prepare_board_module_folder", { ...request }),
     applyGlobalMcpSetup: () =>
       invoke<GlobalMcpSetupResult>("desktop_apply_global_mcp_setup"),
     checkGlobalMcpConnections: () =>
@@ -141,6 +160,9 @@ export async function createDesktopRuntime({
     appUpdates: desktopAppUpdates(invoke, listen),
     crashReports: desktopCrashReports(invoke),
     agentChat: desktopAgentChat(invoke, listen),
+    chatMove: desktopChatMove(invoke, listen, subscribeToMembershipRefresh),
+    boardSharing,
+    readBoardSharingStatus,
     pickFolder: async () =>
       validatePickedFolder(await invoke<unknown>("desktop_pick_folder")),
     retryServices: async () => {

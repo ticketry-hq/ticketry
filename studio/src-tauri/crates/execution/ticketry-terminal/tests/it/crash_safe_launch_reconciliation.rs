@@ -63,6 +63,7 @@ fn fixture_id(value: &str) -> String {
 
 fn intent(seed: u128, attempt: Option<String>) -> LaunchIntent {
     LaunchIntent {
+        chat_environment_id: None,
         effect_id: id(seed),
         agent_run_id: format!("run-{seed}"),
         automation_attempt_id: attempt,

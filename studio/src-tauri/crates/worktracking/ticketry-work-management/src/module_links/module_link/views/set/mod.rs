@@ -19,7 +19,9 @@ use seaolim::{
 use super::super::mutation_error::{require_write_ownership, store_error};
 use ticketry_entities::module_link;
 
-use crate::module_links::{resolution, store::PreparedModuleLink, ModuleLinkStore};
+use crate::module_links::{
+    folder_changes::FolderChosen, resolution, store::PreparedModuleLink, ModuleLinkStore,
+};
 
 /// The only caller-writable Module Link field.
 ///
@@ -55,7 +57,7 @@ impl RestrictedModelMutation<module_link::Entity, module_link::ActiveModel> for 
             PreparedModuleLink::Insert(row) => ModelWrite::Insert(row),
             PreparedModuleLink::Update(row) => ModelWrite::Update(row),
         };
-        Ok(PreparedModelWrite::new(write, ()))
+        Ok(PreparedModelWrite::new(write, FolderChosen))
     }
 }
 

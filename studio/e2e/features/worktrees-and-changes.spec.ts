@@ -208,6 +208,10 @@ featureSuite("worktrees-and-changes", () => {
     const status = await worktreeStatus(request, items.parent!.id);
     expect(status.kind).toBe("worktree");
     expect(status.path).toBeTruthy();
+    const presence = await request.post("/graphql", {
+      data: { query: "{boardWorktreePresence{nodes{boardMacId worktreeId taskId moduleId available branch headCommit origin}}}" },
+    });
+    expect(await presence.json()).toEqual({ data: { boardWorktreePresence: { nodes: [] } } });
     await writeFile(join(status.path!, "e2e-uncommitted-change.txt"), "dirty\n");
 
     await page.reload();

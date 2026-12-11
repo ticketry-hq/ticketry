@@ -49,6 +49,57 @@ impl WorkFactRecorder {
     pub fn wake(&self) {
         self.0.wake_committed();
     }
+}
+
+/// A restricted model view holds the recorder as its write permit, so live
+/// subscribers wake only once seaolim has committed the view's transaction.
+impl seaolim::WritePermit for WorkFactRecorder {
+    fn committed(self: Box<Self>) {
+        self.wake();
+    }
+}
+
+impl WorkFactRecorder {
+    pub(crate) async fn record_attachment_change(
+        &self,
+        transaction: &DatabaseTransaction,
+        project: &str,
+        ticket: &str,
+    ) -> Result<(), CommandError> {
+        ticketry_board_sync::append_attachments_changed(transaction, &self.0, project, ticket)
+            .await
+            .map_err(|error| CommandError::Storage(error.to_string()))
+    }
+
+    /// A history line was added to the ticket outside a WorkItem write, such
+    /// as a file that stays on this Mac. Studio refetches the ticket's history.
+    pub(crate) async fn record_history_change(
+        &self,
+        transaction: &DatabaseTransaction,
+        project: &str,
+        ticket: &str,
+    ) -> Result<(), CommandError> {
+        self.append(
+            transaction,
+            NewStatusEvent {
+                event_id: &new_event_id(),
+                project_id: project,
+                event_kind: WORK_ITEM_CHANGED,
+                payload_version: PAYLOAD_VERSION,
+                subject_kind: "work_item",
+                subject_id: ticket,
+                agent_run_id: None,
+                automation_attempt_id: None,
+                work_item_id: Some(ticket),
+                payload: &json!({
+                    "workItemId": ticket,
+                    "projectId": project,
+                    "historyChanged": true,
+                }),
+            },
+        )
+        .await
+    }
 
     async fn append(
         &self,

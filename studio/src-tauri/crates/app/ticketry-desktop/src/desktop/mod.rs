@@ -10,6 +10,35 @@ pub(crate) mod archive_file_selection;
 #[cfg(all(target_os = "macos", feature = "agent-chat"))]
 pub(crate) mod attached_chat_host;
 #[cfg(all(target_os = "macos", feature = "agent-chat"))]
+mod board_join_session;
+#[cfg(all(target_os = "macos", feature = "agent-chat"))]
+mod board_join_quiescence;
+#[cfg(all(target_os = "macos", feature = "agent-chat"))]
+mod board_join_refusal;
+#[cfg(all(target_os = "macos", feature = "agent-chat"))]
+mod board_introductions;
+#[cfg(all(target_os = "macos", feature = "agent-chat"))]
+mod board_introduction_refresh;
+#[cfg(all(target_os = "macos", feature = "agent-chat"))]
+mod board_commands;
+mod board_move_command;
+#[cfg(all(target_os = "macos", feature = "agent-chat"))]
+mod board_move_destination;
+#[cfg(all(target_os = "macos", feature = "agent-chat"))]
+mod board_move_source;
+#[cfg(all(target_os = "macos", feature = "agent-chat"))]
+mod board_move_source_journal;
+#[cfg(all(target_os = "macos", feature = "agent-chat"))]
+mod board_sync_runtime;
+#[cfg(all(target_os = "macos", feature = "agent-chat"))]
+mod board_peer_health;
+#[cfg(all(target_os = "macos", feature = "agent-chat"))]
+mod board_peer_link_view;
+#[cfg(all(target_os = "macos", feature = "agent-chat"))]
+mod board_io_deadline;
+#[cfg(all(target_os = "macos", feature = "agent-chat"))]
+mod board_transport;
+#[cfg(all(target_os = "macos", feature = "agent-chat"))]
 mod t3_code_search_ports;
 #[cfg(all(target_os = "macos", feature = "agent-chat"))]
 pub(crate) mod chat_host_install_runtime;
@@ -25,12 +54,22 @@ pub(crate) mod chat_server_choice;
 pub(crate) mod child_webview_harness;
 pub(crate) mod commands;
 pub(crate) mod crash_reports;
+mod attachment_protocol;
 pub(crate) mod data_directory;
 pub(crate) mod document_protocol;
 pub(crate) mod edition_peripherals;
 pub(crate) mod environment;
 pub(crate) mod folder_selection;
 pub(crate) mod frontend_log;
+pub(crate) mod background;
+mod background_login;
+pub(crate) mod board_readiness;
+#[cfg(all(target_os = "macos", feature = "agent-chat"))]
+pub(crate) mod board_chat;
+mod board_join_commands;
+mod board_launch_command;
+pub(crate) mod board_sharing_commands;
+pub(crate) mod board_leave;
 pub(crate) mod global_mcp_registration;
 pub(crate) mod handy;
 pub(crate) mod launch_runtime;

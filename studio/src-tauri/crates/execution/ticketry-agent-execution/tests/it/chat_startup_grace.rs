@@ -46,6 +46,7 @@ async fn auto_start_in(
     let decision = record(
         &chat.database,
         &LaunchPolicyDecision {
+            chat_environment_id: None,
             decision_id: "decision-startup".to_owned(),
             caller_scope: CallerScope::AutoStart,
             idempotency_key: TRANSITION.to_owned(),

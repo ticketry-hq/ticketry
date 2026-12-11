@@ -8,5 +8,6 @@ pub(crate) mod integrated;
 pub(crate) mod operations;
 pub(crate) mod persistence;
 pub(crate) mod status;
+pub(crate) mod move_code;
 
 mod edition_policy;

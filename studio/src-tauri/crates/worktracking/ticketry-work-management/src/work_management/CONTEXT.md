@@ -5,6 +5,29 @@ the durable planning database.
 
 ## Language
 
+**Shared board**:
+The same board held on several Macs that exchange its changes.
+
+**Board Mac**:
+One Ticketry installation participating in a Shared board with a stable identity.
+
+**Sync link**:
+A connection between two Board Macs that carries their board changes.
+
+**Number reserve**:
+The ticket numbers a Board Mac owns and can assign locally. A Mac uses its
+ordinary numbers first and can issue from its disjoint overflow progression
+during a partition or while it waits for another grant.
+
+Number authority is private to Work Management. The allocator uses SQLite
+statements to reserve disjoint ranges, advance cursors, and record indivisible
+grants within the existing immediate command transaction. Generated WorkItem
+CRUD continues to read the ticket number and the restricted create assigns it.
+The private allocation records have no independent CRUD surface. The
+`board_number_reserve` integration test verifies the public mutation and exact
+readback through a partition and across replication.
+
+
 **Launch binding**:
 The per-(issue type, workflow state) policy that governs how an agent is
 launched when a work item of that type sits in or enters that state: prompt,
@@ -21,13 +44,11 @@ It does not submit a separate skill command. An empty list adds no Stage skills
 section.
 
 **Handoff**:
-A per-workflow-edge flag. When a transition takes a handoff edge, the
-destination state's composed prompt, including its Stage skills, is submitted
-once to the work item's still-live agent session instead of spawning a fresh
-agent.
-Configured beside the edge's origin permission in the workflow editor. A
-handoff edge requests destination delivery even when ordinary auto-start is
-off; without a live, input-capable session, it falls back to a fresh launch.
+A per-workflow-edge flag configured beside the edge's origin permission. When
+the destination has auto-start enabled, a handoff sends its composed prompt,
+including Stage skills, once to the work item's live agent session. Without a
+live, input-capable session, Ticketry starts a fresh run. With auto-start off,
+the move sends no prompt and starts no run.
 _Avoid_: resume-on-transition, carry-over, handoff mode
 
 **Delivery mode**:

@@ -1158,6 +1158,7 @@ async fn parallel_press_skips_a_child_another_launch_took_mid_press() {
 
 fn task_shell_request(task_id: &str) -> ticketry_launch::CreateTerminalSession {
     ticketry_launch::CreateTerminalSession {
+        chat_environment_id: None,
         client_request_id: format!("interactive-shell-{task_id}"),
         project_id: PROJECT_ID.to_owned(),
         issue_id: task_id.to_owned(),

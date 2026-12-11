@@ -20,6 +20,7 @@ ticketry-data-directory.workspace = true
 ticketry-documents.workspace = true
 ticketry-entities.workspace = true
 ticketry-runs.workspace = true
+ticketry-board-sync.workspace = true
 ticketry-settings.workspace = true
 ticketry-terminal.workspace = true
 ticketry-work-management.workspace = true

@@ -9,7 +9,7 @@ use sea_orm::{
 };
 
 use super::{
-    identifiers::{database_uuid, new_database_uuid},
+    identifiers::database_uuid,
     status_facts::{record_work_item, stamp, WorkFactRecorder, WorkItemChange, WorkItemIdentity},
     CommandError,
 };
@@ -65,7 +65,7 @@ pub async fn add(
             Some(tag) => tag,
             None => {
                 label::ActiveModel {
-                    id: Set(new_database_uuid()),
+                    id: Set(label_id(&task.project_id, &name)),
                     project_id: Set(task.project_id.clone()),
                     name: Set(name),
                     color: Set(String::new()),
@@ -117,6 +117,17 @@ pub async fn add(
         }
     }
     Ok(current)
+}
+
+// Labels created independently for the same project and exact name acquire
+// the same identity, so both the label and its association can converge.
+fn label_id(project: &str, name: &str) -> String {
+    uuid::Uuid::new_v5(
+        &uuid::Uuid::NAMESPACE_OID,
+        format!("ticketry:label:{project}:{name}").as_bytes(),
+    )
+    .simple()
+    .to_string()
 }
 
 fn normalize(raw_names: Vec<String>) -> Vec<String> {

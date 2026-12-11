@@ -67,7 +67,7 @@ async fn generated_project_root_read_is_complete_and_excludes_non_roots() {
             sprint_id: Set((n == 6 || n == 8).then(|| "20000000000000000000000000000000".into())),
             state_revision: Set(0),
             name: Set(format!("Record {n}")),
-            sequence_id: Set(n),
+            sequence_id: Set(n.into()),
             is_archived: Set(archived),
             rank: Set("V".into()),
             description: Set("".into()),

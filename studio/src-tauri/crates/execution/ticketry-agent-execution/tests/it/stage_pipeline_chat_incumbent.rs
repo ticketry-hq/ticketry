@@ -5,8 +5,8 @@
 
 use std::sync::Arc;
 
-use sea_orm::ConnectionTrait;
-use ticketry_agent_execution::StagePipelineService;
+use sea_orm::{ConnectionTrait, EntityTrait};
+use ticketry_agent_execution::{execute_launch_delivery, StagePipelineService};
 use ticketry_terminal::{TerminalCleanupService, TerminalLaunchService};
 use ticketry_work_management::{record, CallerScope};
 
@@ -23,6 +23,18 @@ async fn a_pipeline_kickoff_replaces_a_live_chat_run_in_its_checkout() {
     if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
         return;
     }
+    pipeline_checkout_with_live_chat(false).await;
+}
+
+#[tokio::test]
+async fn user_starts_beside_a_workflow_chat_without_taking_its_pipeline() {
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+        return;
+    }
+    pipeline_checkout_with_live_chat(true).await;
+}
+
+async fn pipeline_checkout_with_live_chat(user_start: bool) {
     let root = tempfile::tempdir().unwrap();
     let repo = root.path().join("repo");
     std::fs::create_dir(&repo).unwrap();
@@ -38,22 +50,47 @@ async fn a_pipeline_kickoff_replaces_a_live_chat_run_in_its_checkout() {
         .unwrap();
     let checkout = child(&db, &repo, root.path(), CLAIMED_CHILD).await;
     db.execute_unprepared(&format!(
-        "INSERT INTO agent_runs (id,ticket_seq,status,started_at,cwd,scope,issue_id,agent,host) \
+        "INSERT INTO agent_runs (id,ticket_seq,status,started_at,cwd,scope,issue_id,agent,host,workflow_chat) \
          VALUES ('{CHAT_RUN}',9201,'running','2026-12-08T09:00:00Z','{}','task',\
-         '{CLAIMED_CHILD}','claude','t3_thread')",
+         '{CLAIMED_CHILD}','claude','t3_thread',1)",
         checkout.display()
     ))
     .await
     .unwrap();
     let mut kickoff = decision(CLAIMED_CHILD, &repo);
     kickoff.handoff = true;
-    kickoff.caller_scope = CallerScope::Interactive;
+    kickoff.caller_scope = if user_start {
+        CallerScope::Interactive
+    } else {
+        CallerScope::Subtree
+    };
+    kickoff.host = Some("terminal".into());
     record(&db, &kickoff).await.unwrap();
     let (slot, host) = ready_slot();
     let runtime = Arc::new(ProviderBoundary::default());
     let launch = TerminalLaunchService::new(db.clone(), runtime.clone()).with_chat_host(slot);
     let cleanup = TerminalCleanupService::new(db.clone(), runtime.clone());
 
+    if user_start {
+        let run = execute_launch_delivery(&db, &launch, &cleanup, &kickoff)
+            .await
+            .unwrap();
+        let record = ticketry_entities::agent_run::Entity::find_by_id(&run.agent_run_id)
+            .one(&db)
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(!record.workflow_chat);
+        assert!(host.ended().is_empty());
+        assert!(host.deliveries.lock().unwrap().is_empty());
+        assert!(ticketry_entities::stage_pipeline_run::Entity::find()
+            .one(&db)
+            .await
+            .unwrap()
+            .is_none());
+        assert_eq!(runtime.0.lock().unwrap().len(), 1);
+        return;
+    }
     let run = StagePipelineService::production(db.clone(), launch, cleanup)
         .start(&kickoff, checkout.display().to_string(), None)
         .await

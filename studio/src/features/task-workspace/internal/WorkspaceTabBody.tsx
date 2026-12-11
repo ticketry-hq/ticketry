@@ -1,12 +1,16 @@
+import { useMoveFeedback } from "../../board-sharing/chatMoveFeedback";
+import { ChatMoveControls } from "../../board-sharing/ChatMoveControls";
+import { studioRuntime } from "../../../runtime";
 import {
   lazy,
   Suspense,
   useCallback,
+  useRef,
   useState,
   type ReactNode,
   type RefObject,
 } from "react";
-import { ChatTabBody, NO_CHAT_TABS, type ChatTabs } from "../../agent-chat";
+import { ChatTabBody, EndChatControl, NO_CHAT_TABS, type ChatTabs } from "../../agent-chat";
 import type {
   DesignDoc,
   TabKind,
@@ -85,6 +89,7 @@ export function WorkspaceTabBody({
   onEngageTab: (tab: TaskWorkspaceTabIdentity) => void;
   onSetEditViewZone: (zone: "active-tab-body") => void;
 }) {
+  const chatMove = studioRuntime().chatMove;
   const [pendingNativeHides, setPendingNativeHides] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
@@ -110,6 +115,14 @@ export function WorkspaceTabBody({
   const terminalRingBox =
     activeKind === "terminal" ? "top-0 bottom-0 -left-2 -right-2" : "inset-0";
 
+  const taskChatFocusRef = useRef<HTMLDivElement>(null);
+  const activeChat = activeTab.kind === "chat" ? chatTabs.get(activeTab.id) : undefined;
+  const moveFeedback = useMoveFeedback(activeChat?.runId);
+  const showMove = chatMove && moduleId && (!activeChat?.ended || moveFeedback);
+  const showEnd = activeChat && !activeChat.ended && !activeChat.location?.remote;
+  const taskChatTitle = activeChat?.ticketChatName
+    ? `${activeChat.ticketChatName} for ${activeChat.label}`
+    : null;
   return (
     <div
       ref={bodyRef}
@@ -197,14 +210,48 @@ export function WorkspaceTabBody({
         onNativeVisibilityPendingChange={handleNativeVisibilityPendingChange}
       />
       {activeTab.kind === "chat" ? (
-        <ChatTabBody
+        <div
           key={activeTab.id}
-          runId={activeTab.id}
-          selected={workspaceActive}
-          hosted={chatTabs.get(activeTab.id)?.hosted ?? false}
-          preview={chatPreview && editViewZone !== "active-tab-body"}
-          outsideActivityAt={chatTabs.get(activeTab.id)?.outsideActivityAt ?? null}
-        />
+          ref={taskChatFocusRef}
+          tabIndex={taskChatTitle ? -1 : undefined}
+          role={taskChatTitle ? "region" : undefined}
+          aria-label={taskChatTitle ?? undefined}
+          className="absolute inset-0 flex min-h-0 flex-col focus-visible:outline focus-visible:outline-focus-accent"
+        >
+          {taskChatTitle && activeChat && (showMove || showEnd) ? (
+            <div className="flex shrink-0 items-start justify-end gap-2 border-b border-pane-border px-2 py-1">
+              {showMove && chatMove && moduleId && (
+                <ChatMoveControls key={activeChat.runId} runId={activeChat.runId} moduleId={moduleId} runtime={chatMove} ended={activeChat.ended} />
+              )}
+              {showEnd && (
+                <EndChatControl
+                  runId={activeChat.runId}
+                  title={taskChatTitle}
+                  returnFocusRef={taskChatFocusRef}
+                />
+              )}
+            </div>
+          ) : null}
+          <div className="relative min-h-0 flex-1">
+            {activeChat?.location?.remote && !studioRuntime().agentChat?.remoteViews ? (
+              <div className="p-4 text-sm text-text-muted">
+                <p>{activeChat.location.person_name
+                  ? `${activeChat.location.person_name} on ${activeChat.location.mac_name}`
+                  : activeChat.location.mac_name}</p>
+                {activeChat.location.last_known ? <p>Last known status</p> : null}
+              </div>
+            ) : (
+              <ChatTabBody
+                runId={activeTab.id}
+                selected={workspaceActive}
+                hosted={activeChat?.hosted ?? false}
+                remoteMacName={activeChat?.location?.remote ? activeChat.location.mac_name : undefined}
+                preview={chatPreview && editViewZone !== "active-tab-body"}
+                outsideActivityAt={activeChat?.outsideActivityAt ?? null}
+              />
+            )}
+          </div>
+        </div>
       ) : null}
       {pendingNativeHides.size > 0 ? (
         <div

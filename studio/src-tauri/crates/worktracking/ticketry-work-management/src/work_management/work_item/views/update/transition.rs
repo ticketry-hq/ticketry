@@ -4,7 +4,7 @@ use sea_orm::DatabaseConnection;
 
 use crate::work_management::commands::{
     status_facts::WorkFactRecorder,
-    workflow::{self, PatchValue},
+    workflow::{BoardWorkflowSlot, PatchValue, TransitionOrigin, TransitionWorkItem},
     CommandError,
 };
 
@@ -13,6 +13,7 @@ pub(super) async fn apply(
     id: String,
     state_id: PatchValue<String>,
     facts: Option<&WorkFactRecorder>,
+    board_workflow: Option<&BoardWorkflowSlot>,
 ) -> Result<String, CommandError> {
     match state_id {
         PatchValue::Value(target_state_id) => {
@@ -21,16 +22,19 @@ pub(super) async fn apply(
                 "graphql-transition-requested",
                 serde_json::json!({"id": id, "target_state_id": target_state_id}),
             );
-            let result = workflow::transition(
-                database,
-                workflow::TransitionWorkItem {
-                    id,
-                    target_state_id,
-                    origin: workflow::TransitionOrigin::Human,
-                },
-                facts,
-            )
-            .await;
+            let result = board_workflow
+                .cloned()
+                .unwrap_or_default()
+                .transition(
+                    database,
+                    TransitionWorkItem {
+                        id,
+                        target_state_id,
+                        origin: TransitionOrigin::Human,
+                    },
+                    facts,
+                )
+                .await;
             match &result {
                 Ok(id) => ticketry_diagnostics::record_story_move(
                     "info",

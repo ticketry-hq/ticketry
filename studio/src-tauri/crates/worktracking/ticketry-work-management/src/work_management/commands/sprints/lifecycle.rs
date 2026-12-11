@@ -50,7 +50,10 @@ pub(super) async fn complete(
     };
     let finished_states = state::Entity::find()
         .filter(state::Column::ProjectId.eq(&current.project_id))
-        .filter(state::Column::Group.is_in(["completed", "cancelled"]))
+        .filter(
+            state::Column::Group
+                .is_in(crate::work_management::closed_state_groups::CLOSED_STATE_GROUPS),
+        )
         .all(transaction)
         .await?
         .into_iter()

@@ -6,11 +6,11 @@
 
 use std::time::Duration;
 
-use super::{log, ChatLaunchRecovery, RecoveryPass};
+use super::{ChatLaunchRecovery, RecoveryPass, log};
 use crate::chat_endpoint::{ChatEndpoint, SupervisedEndpoint};
 use crate::command_journal::{CleanupRow, CommandJournal};
 use crate::run_cleanup::{
-    confirm_idle, finish_cleanup, run_and_child_threads, stop_threads, CleanupConfirmation,
+    CleanupConfirmation, confirm_idle, finish_cleanup, run_and_child_threads, stop_threads,
 };
 use crate::run_threads::{launch_unsettled, on_other_environment};
 
@@ -19,7 +19,7 @@ impl ChatLaunchRecovery {
     /// whose backoff from `base` has passed (see [`CleanupRow`]).
     pub(crate) async fn drain_due_cleanups(&self, base: Duration) -> RecoveryPass {
         let mut pass = RecoveryPass::default();
-        if let Ok(endpoint) = self.host.ready_endpoint() {
+        if let Ok(endpoint) = self.host.checked_endpoint().await {
             self.drain_cleanups(&endpoint, &mut pass, Some(base)).await;
         }
         pass

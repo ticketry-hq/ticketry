@@ -31,7 +31,7 @@ pub struct ModuleIdentity {
 pub struct TaskIdentity {
     pub id: String,
     pub name: String,
-    pub sequence_id: i32,
+    pub sequence_id: ticketry_entities::TicketNumber,
 }
 
 /// Reduce free text to a filesystem-safe lowercase slug: every run of
@@ -75,7 +75,7 @@ pub fn module_dir_name(module: &ModuleIdentity) -> String {
 /// Stable, rename-proof key prefix for a task directory. The ticket sequence
 /// is preferred; a Work Item without one falls back to its raw identity.
 fn task_key(task: &TaskIdentity) -> String {
-    if task.sequence_id != 0 {
+    if task.sequence_id.decimal() != "0" {
         format!("T{}", task.sequence_id)
     } else {
         identity_prefix(&task.id)
@@ -167,7 +167,7 @@ mod tests {
         TaskIdentity {
             id: "877e1c31-1554-4c8c-aec7-219aa2f5abfb".to_owned(),
             name: "Discover and render authorized documents".to_owned(),
-            sequence_id: 758,
+            sequence_id: 758.into(),
         }
     }
 
@@ -203,7 +203,7 @@ mod tests {
     #[test]
     fn a_work_item_without_a_ticket_sequence_falls_back_to_its_identity() {
         let unsequenced = TaskIdentity {
-            sequence_id: 0,
+            sequence_id: 0.into(),
             ..task()
         };
 

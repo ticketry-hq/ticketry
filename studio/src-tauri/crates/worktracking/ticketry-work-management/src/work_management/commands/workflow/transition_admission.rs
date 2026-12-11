@@ -166,15 +166,6 @@ pub(super) async fn admit(
         ));
     }
 
-    if origin == TransitionOrigin::Human {
-        super::super::pipeline_admission::cancel_for_human_move(
-            transaction,
-            &current.id,
-            &current.project_id,
-        )
-        .await?;
-    }
-
     Ok(Some(AdmittedTransition {
         from,
         target,

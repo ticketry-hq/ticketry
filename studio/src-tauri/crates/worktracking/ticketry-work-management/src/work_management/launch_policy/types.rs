@@ -27,13 +27,24 @@ impl CallerScope {
         }
     }
 
+    /// Who asked: a person through Run item, Run now, the launch menu or
+    /// MCP, or the workflow. The Workflow chat role follows from it.
+    pub fn requester(self) -> ticketry_runs::RunRequester {
+        match self {
+            Self::Interactive | Self::RunNow => ticketry_runs::RunRequester::Person,
+            Self::AutoStart | Self::Subtree | Self::Retry => ticketry_runs::RunRequester::Workflow,
+        }
+    }
+
+    /// A workflow start runs with no person watching it.
     pub fn unattended(self) -> bool {
-        !matches!(self, Self::Interactive | Self::RunNow)
+        self.requester() == ticketry_runs::RunRequester::Workflow
     }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct LaunchPolicyRequest {
+    pub chat_environment_id: Option<String>,
     pub task_id: String,
     pub destination_state_id: Option<String>,
     pub provider_override: Option<String>,
@@ -56,6 +67,9 @@ pub struct ModuleLinkInput {
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct LaunchPolicyDecision {
+    /// Explicit environment selection survives decision replay.
+    #[serde(default)]
+    pub chat_environment_id: Option<String>,
     pub version: i32,
     pub decision_id: String,
     pub policy_identity: String,

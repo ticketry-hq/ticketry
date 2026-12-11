@@ -253,7 +253,8 @@ test.describe("Stories production paths", () => {
       await search.press("Escape");
       await expect(search).toHaveValue("");
       await expect(page.getByRole("treeitem", { name: new RegExp(child.name) })).toHaveCount(0);
-      for (const query of [`${f.project.slug}-${f.story.sequence_id}`, String(f.story.sequence_id)]) {
+      expect(f.story.sequence_id).toMatch(/^\d+$/);
+      for (const query of [`${f.project.slug}-${f.story.sequence_id}`, f.story.sequence_id]) {
         await search.fill(query);
         await expect(root).toBeVisible();
       }
@@ -370,6 +371,45 @@ test.describe("Stories production paths", () => {
      const labels = await page.getByRole("treeitem").allTextContents();
      expect(labels.findIndex((row) => row.includes(second.name))).toBeLessThan(labels.findIndex((row) => row.includes(f.story.name)));
    } finally { await f.cleanup(); }
+ });
+ test("orders stories with equal committed ranks by their identity", { tag: "@case-stories-equal-ranks" }, async ({ page, request }) => {
+   const f = await managerFixture(request, "equal-ranks");
+   try {
+     const first = await createWorkItem(request, f.project.id, {
+       name: `${f.prefix} first tied story`,
+       issue_type_id: f.story.issue_type_id,
+       parent_id: f.first.id,
+       state_id: f.story.state_id,
+     });
+     const second = await createWorkItem(request, f.project.id, {
+       name: `${f.prefix} second tied story`,
+       issue_type_id: f.story.issue_type_id,
+       parent_id: f.first.id,
+       state_id: f.story.state_id,
+     });
+     for (const story of [first, second]) {
+       await graphql(request, ReorderWorkTrackerWorkItemDocument, {
+         id: story.id, beforeId: null, afterId: f.story.id,
+       });
+     }
+     const firstRank = (await getWorkItem(request, first.id)).rank;
+     expect(firstRank).toBeTruthy();
+     expect((await getWorkItem(request, second.id)).rank).toBe(firstRank);
+
+     await openModule(page, f.first.name);
+     await showAllSprints(page);
+     await expect(page.getByRole("treeitem", { name: new RegExp(second.name) })).toBeVisible();
+     const ids = [first.id, second.id].map((id) => id.replaceAll("-", "")).sort();
+     const visible = () => page.getByRole("treeitem").evaluateAll((rows, expected) =>
+       rows.map((row) => row.getAttribute("data-task-id")?.replaceAll("-", "") ?? "")
+         .filter((id) => expected.includes(id)), ids);
+     await expect.poll(visible).toEqual(ids);
+     await page.reload();
+     await showAllSprints(page);
+     await expect.poll(visible).toEqual(ids);
+   } finally {
+     await f.cleanup();
+   }
  });
  test("rolls back a refused cross-state root drag and recovers to the configured destination", { tag: "@case-stories-cross-state-recovery" }, async ({ page, request }) => {
    const f = await managerFixture(request, "state-drag");

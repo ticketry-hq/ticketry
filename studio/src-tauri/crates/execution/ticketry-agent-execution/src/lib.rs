@@ -24,7 +24,8 @@ pub use stage_pipeline::storage_migration::{
     install as install_stage_pipeline_schema, MERGE_MIGRATION_ID, PIPELINE_MIGRATION_ID,
 };
 pub use stage_pipeline::{
-    StagePipelineAgent, StagePipelineClock, StagePipelineService, RECOVERY_MIGRATION_ID,
+    has_open_merge_turns, StagePipelineAgent, StagePipelineClock, StagePipelineService,
+    RECOVERY_MIGRATION_ID,
 };
 mod sprint_suggestions;
 pub use sprint_suggestions::{register_sprint_execution_graphql, SprintSuggestionExecutor};
@@ -39,7 +40,6 @@ pub use execution::graph_run::register_graphql as register_graph_run_graphql;
 pub use execution::launch_delivery::execute as execute_launch_delivery;
 pub use execution::launched_run::LaunchedRun;
 pub use execution::merge_preparation_launcher::TerminalMergePreparationLauncher;
-pub use execution::run_item::launch_run_item;
 pub use execution::persistence::{
     adopt as adopt_execution, preflight as preflight_execution, AdoptionEvidence,
     ExecutionPersistenceError, ExecutionPersistenceErrorCode, SourceClassification, TableEvidence,
@@ -49,6 +49,7 @@ pub use execution::reconciliation::{
     ExecutionReconciliationConfig, ExecutionReconciliationError, ExecutionReconciliationReport,
     ExecutionReconciliationRuntime, ExecutionReconciliationService, RootReconciliation,
 };
+pub use execution::run_item::launch_run_item;
 pub use execution::run_now::{
     register_graphql as register_run_now_graphql, RunNowCaller, RunNowIssueType, RunNowLauncher,
     RunNowRefusal, RunNowRequest, RunNowRun, RunNowService, RunNowState, RunNowSuccess,
@@ -61,3 +62,13 @@ pub use graph_run_service::{
 
 /// Validate and migrate persistence for desktop startup.
 pub use execution::persistence::ensure_adopted;
+
+pub use execution::{
+    BoardLaunchAccepted, BoardLaunchDestination, BoardLaunchRefusal, BoardLaunchRequest,
+    LocalProviderSignIn,
+};
+
+pub use execution::{
+    apply_local_board_workflow_request, receive_board_workflow_request, BoardWorkflowAction,
+    BoardWorkflowOutcome, BoardWorkflowRequest,
+};

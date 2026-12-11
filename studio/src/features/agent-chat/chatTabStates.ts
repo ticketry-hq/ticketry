@@ -37,11 +37,14 @@ export type ChatTabState =
  * `install` runs the install command the action names. In an attached
  * launch `check-host` is the only host action: it checks T3 Code once.
  */
-export type ChatTabAction = "retry" | "retry-host" | "check-host" | "back-to-chat" | "install";
+export type ChatTabAction = "retry" | "retry-host" | "check-host" | "back-to-chat" | "install" | "open-remote-t3";
 
 /** The install status a view is drawn for, when the caller knows it. */
 export interface ChatTabInstallInput {
   readonly install?: ChatHostInstallStatus | null;
+  readonly canOpenRemote?: boolean;
+  /** The Mac that owns a remote Board chat; its unreachable state names it. */
+  readonly remoteMac?: string | null;
 }
 
 export interface ChatTabStateView {
@@ -75,7 +78,7 @@ const CHECK_AGAIN = { kind: "check-host", label: "Check again" } as const;
  */
 type DetailedState =
   | "select-failed" | "host-failed" | "version-mismatch" | "host-install" | "host-off" | "host-unknown"
-  | "host-unreachable";
+  | "host-unreachable" | "remote-version-mismatch" | "remote-version-mismatch-no-external";
 
 const VIEWS: Record<Exclude<ChatTabState, DetailedState>, ChatTabStateView> = {
   loading: {
@@ -205,6 +208,14 @@ const HOST_UNREACHABLE: ChatTabStateView = {
   delayed: null, announcement: null, icon: "error", action: RETRY,
 };
 
+/** The owning Mac of a remote chat is unreachable: Retry checks it again. */
+function remoteMacUnreachable(mac: string): ChatTabStateView {
+  return {
+    ...HOST_UNREACHABLE,
+    message: `Ticketry can’t reach ${mac}. The chat may still be running there.`,
+  };
+}
+
 function installView(install: ChatHostInstallStatus | null | undefined): ChatTabStateView {
   if (!install) return VIEWS["host-checking"];
   const view = chatTabInstallView(install);
@@ -221,6 +232,8 @@ export const CHAT_TAB_STATES = [
   "select-failed",
   "host-failed",
   "version-mismatch",
+  "remote-version-mismatch",
+  "remote-version-mismatch-no-external",
   "host-install",
   "host-off",
   "host-unknown",
@@ -236,7 +249,7 @@ export const CHAT_TAB_STATES = [
 export function chatTabStateView(
   state: ChatTabState,
   reason?: string | null,
-  { install }: ChatTabInstallInput = {},
+  { install, canOpenRemote = true, remoteMac = null }: ChatTabInstallInput = {},
 ): ChatTabStateView {
   const detail = reason?.trim() || null;
   const external = install?.state === "external";
@@ -245,7 +258,7 @@ export function chatTabStateView(
   if (attached && (state === "host-off" || state === "host-unknown" || state === "host-unreachable")) {
     return ATTACHED_HOST_VIEWS[state];
   }
-  if (state === "host-unreachable") return HOST_UNREACHABLE;
+  if (state === "host-unreachable") return remoteMac ? remoteMacUnreachable(remoteMac) : HOST_UNREACHABLE;
   if (state === "host-off" || state === "host-unknown") {
     return (external ? EXTERNAL_HOST_VIEWS : MANAGED_HOST_VIEWS)[state];
   }
@@ -268,6 +281,20 @@ export function chatTabStateView(
       announcement: null,
       icon: "error",
       action: failure.retry ? (attached ? CHECK_AGAIN : RETRY_HOST) : null,
+    };
+  }
+  if (state === "remote-version-mismatch" || state === "remote-version-mismatch-no-external") {
+    return {
+      skeleton: false,
+      message: detail
+        ? `This version of Ticketry can’t display the chat from T3 Code on ${detail}.`
+        : "This version of Ticketry can’t display the remote T3 Code chat.",
+      delayed: null,
+      announcement: null,
+      icon: "warning",
+      action: canOpenRemote && state === "remote-version-mismatch"
+        ? { kind: "open-remote-t3", label: "Open in T3 Code" }
+        : RETRY,
     };
   }
   if (state === "version-mismatch") {

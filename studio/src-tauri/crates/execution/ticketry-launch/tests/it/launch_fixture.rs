@@ -187,6 +187,7 @@ pub(crate) fn caller_request(kind: TerminalLaunchKind) -> CreateTerminalSession 
         _ => TASK,
     };
     CreateTerminalSession {
+        chat_environment_id: None,
         client_request_id: "launch-request".to_owned(),
         project_id: PROJECT.to_owned(),
         issue_id: issue_id.to_owned(),

@@ -1,3 +1,5 @@
+import { openModuleManager } from "../../module-manager/state";
+import { BoardSharingPanel } from "../../board-sharing/BoardSharingPanel";
 import {
   useCallback,
   lazy,
@@ -26,7 +28,7 @@ import {
   type SettingsLedgerEntry,
 } from "../../settings/changeLedger";
 import { KeybindingSettings } from "./KeybindingSettings";
-import { InstantSettingsPanel } from "../../settings";
+import { BackgroundSettingPanel, InstantSettingsPanel } from "../../settings";
 import { GlobalMcpSettingsPanel } from "../../global-mcp";
 import { AppUpdatesSection, useAppUpdateAvailable } from "../../app-updates";
 import { chatAvailable } from "../../agent-chat";
@@ -47,6 +49,8 @@ type SettingsSection =
   | "keyboard-shortcuts"
   | "global-mcp"
   | "phone"
+  | "board-sharing"
+  | "startup"
   | "app-updates";
 
 type SettingsStatus = {
@@ -135,6 +139,16 @@ export function SettingsModal() {
                 />
               ) : null}
               <RailItem
+                active={activeSection === "board-sharing"}
+                label="Board sharing"
+                onClick={() => setActiveSection("board-sharing")}
+              />
+              <RailItem
+                active={activeSection === "startup"}
+                label="Startup"
+                onClick={() => setActiveSection("startup")}
+              />
+              <RailItem
                 active={activeSection === "app-updates"}
                 label="App updates"
                 onClick={() => setActiveSection("app-updates")}
@@ -190,6 +204,18 @@ export function SettingsModal() {
           {activeSection === "instant" ? (
             <div className="row-start-2 min-h-0 min-w-0 overflow-x-hidden overflow-y-auto px-5 py-4">
               <InstantSettingsPanel />
+            </div>
+          ) : null}
+
+          {activeSection === "board-sharing" ? (
+            <div className="row-start-2 min-h-0 min-w-0 overflow-x-hidden overflow-y-auto px-5 py-4">
+              <BoardSharingPanel chooseModuleFolders={() => { close(); openModuleManager(); }} />
+            </div>
+          ) : null}
+
+          {activeSection === "startup" ? (
+            <div className="row-start-2 min-h-0 min-w-0 overflow-x-hidden overflow-y-auto px-5 py-4">
+              <BackgroundSettingPanel />
             </div>
           ) : null}
 

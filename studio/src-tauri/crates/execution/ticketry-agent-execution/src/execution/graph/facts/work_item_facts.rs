@@ -35,7 +35,7 @@ pub(super) fn work_item_fact(
     let workflow = row.state_id.as_ref().and_then(|id| states.get(id));
     WorkItemFact {
         id: public_id(&row.id),
-        sequence_id: row.sequence_id,
+        sequence_id: Some(row.sequence_id.clone()),
         state_name: workflow.map(|state| state.name.clone()),
         state_group: workflow.map(|state| state.group.clone()),
         is_archived: row.is_archived,
@@ -46,7 +46,7 @@ pub(super) fn work_item_fact(
 pub(super) fn missing_fact(id: &str) -> WorkItemFact {
     WorkItemFact {
         id: public_id(id),
-        sequence_id: i32::MAX,
+        sequence_id: None,
         state_name: None,
         state_group: None,
         is_archived: false,

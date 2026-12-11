@@ -117,6 +117,22 @@ async fn add_column(
     Ok(())
 }
 
+/// Read the recorded disposition of T3 cleanup for one ended chat run.
+pub async fn chat_cleanup_state(
+    database: &impl ConnectionTrait,
+    agent_run_id: &str,
+) -> Result<Option<String>, DbErr> {
+    database
+        .query_one_raw(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "SELECT state FROM t3_cleanup_journal WHERE agent_run_id = ?",
+            [agent_run_id.into()],
+        ))
+        .await?
+        .map(|row| row.try_get("", "state"))
+        .transpose()
+}
+
 /// Records, inside the caller's end transaction, that a chat run's T3 work
 /// still has to be interrupted, and withdraws what was never sent: a launch
 /// nobody is sending moves to cleanup and pending follow-ups are refused

@@ -1,21 +1,17 @@
 //! The one reader of the persisted global launch default.
 //!
-//! The `app_settings(host, provider_catalog)` row is written by
-//! [`ProviderCatalogService::update`](super::provider_catalog::ProviderCatalogService::update),
-//! but rows written before the cutover — or by any other writer — are not
-//! guaranteed to be normalized. Every consumer (the Studio catalogue query,
-//! launch-binding validation, and launch resolution) parses that row through
-//! [`parse_global_launch_default`] so they cannot disagree about whether a
-//! default exists or what it says.
+//! `ProviderCatalogService::update` stores the default in the current
+//! Person's preferences. Unshared installations use the legacy provider
+//! catalogue row. The Studio catalogue, launch-binding validation, and launch
+//! resolution parse either row through [`parse_global_launch_default`].
 //!
-//! The semantics are deliberately strict: an object carrying any key outside
-//! `provider | model | reasoning`, a non-string field, or a blank provider
-//! salvages to *no default* rather than a partially understood one.
+//! Parsing rejects unknown fields, malformed values, and a blank provider.
 
 use sea_orm::{ColumnTrait, ConnectionTrait, DbErr, EntityTrait, QueryFilter};
 use seaography::CustomOutputType;
 use serde::Serialize;
 
+use super::board_people::preferences;
 use super::entities::app_settings as app_setting;
 
 pub(super) const PROVIDER_CATALOG_SCOPE: &str = "host";
@@ -32,6 +28,28 @@ pub struct GlobalLaunchDefault {
 /// Read and parse the persisted global launch default, if the row exists and
 /// carries a default this build understands.
 pub async fn read_global_launch_default(
+    database: &impl ConnectionTrait,
+) -> Result<Option<GlobalLaunchDefault>, DbErr> {
+    if let Some(actor) = crate::board_people::local_board_actor(database).await? {
+        return read_launch_default_for_person(database, &actor.person_id).await;
+    }
+    read_legacy_global_launch_default(database).await
+}
+
+pub async fn read_launch_default_for_person(
+    database: &impl ConnectionTrait,
+    person_id: &str,
+) -> Result<Option<GlobalLaunchDefault>, DbErr> {
+    let row = app_setting::Entity::find_by_id((
+        format!("person:{person_id}"),
+        preferences::GLOBAL_LAUNCH_DEFAULT.to_owned(),
+    ))
+    .one(database)
+    .await?;
+    Ok(row.and_then(|row| parse_global_launch_default(&row.value)))
+}
+
+pub(super) async fn read_legacy_global_launch_default(
     database: &impl ConnectionTrait,
 ) -> Result<Option<GlobalLaunchDefault>, DbErr> {
     let row = app_setting::Entity::find()

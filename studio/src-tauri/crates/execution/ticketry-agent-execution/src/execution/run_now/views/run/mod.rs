@@ -114,6 +114,7 @@ impl RunNowView {
         id_or_key: String,
         request_identity: String,
         host: Option<String>,
+        chat_environment_id: Option<String>,
     ) -> Result<RunNowPayload> {
         // A person's per-run host; omitted, Rust resolves the default.
         let host = match host.as_deref().map(RunHostKind::parse) {
@@ -123,6 +124,7 @@ impl RunNowView {
         };
         let result = service(ctx)?
             .execute(RunNowRequest {
+                chat_environment_id,
                 id_or_key,
                 request_identity,
                 caller: RunNowCaller::Human,

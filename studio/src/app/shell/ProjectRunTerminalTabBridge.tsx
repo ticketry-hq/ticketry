@@ -10,7 +10,7 @@ import {
 import type { RunRecord } from "../../features/agents/status";
 
 function bucketForRun(run: RunRecord): string | null {
-  if (!isLiveTerminalState(run.state)) return null;
+  if (run.board_location?.remote || !isLiveTerminalState(run.state)) return null;
   if (isWorkItemShellRun(run)) return run.task_id;
   if (!isTerminalProvider(run.agent)) return null;
   if (run.scope === "task") return run.task_id;

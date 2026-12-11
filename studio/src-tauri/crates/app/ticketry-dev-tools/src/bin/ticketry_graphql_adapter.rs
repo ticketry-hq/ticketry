@@ -50,6 +50,8 @@ mod run_item;
 struct AdapterState {
     api: TransportApiImpl,
     documents: ticketry_documents::DocumentsService,
+    database: sea_orm::DatabaseConnection,
+    attachments: ticketry_work_management::AttachmentStorage,
     terminal: Arc<terminal_ws::TerminalBridge>,
 }
 
@@ -172,6 +174,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let state = AdapterState {
         api,
         documents: adopted.runtime.documents().clone(),
+        database: database.clone(),
+        attachments: ticketry_work_management::AttachmentStorage::new(data_directory.join("media")),
         terminal: Arc::new(terminal_ws::TerminalBridge::new(
             adopted.runtime.viewer_ownership().clone(),
         )),
@@ -302,6 +306,9 @@ async fn document(
     State(state): State<AdapterState>,
     Path((document_id, asset_path)): Path<(String, String)>,
 ) -> Response {
+    if document_id == "attachments" {
+        return attachment(&state, &asset_path).await;
+    }
     let Ok(Some(asset)) = state.documents.read_asset(&document_id, &asset_path).await else {
         return StatusCode::NOT_FOUND.into_response();
     };
@@ -319,6 +326,29 @@ async fn document(
     {
         response.headers_mut().insert(header::ETAG, etag);
     }
+    response
+}
+
+async fn attachment(state: &AdapterState, id: &str) -> Response {
+    let Ok(Some(asset)) =
+        ticketry_work_management::read_attachment_content(&state.database, &state.attachments, id)
+            .await
+    else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let disposition = HeaderValue::from_str(&asset.content_disposition())
+        .unwrap_or_else(|_| HeaderValue::from_static("attachment"));
+    let mut response = Response::new(Body::from(asset.bytes));
+    response.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("application/octet-stream"),
+    );
+    response
+        .headers_mut()
+        .insert(header::CONTENT_DISPOSITION, disposition);
+    response
+        .headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     response
 }
 

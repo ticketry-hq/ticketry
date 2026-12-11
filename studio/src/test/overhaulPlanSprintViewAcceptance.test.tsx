@@ -15,7 +15,7 @@ const suggestion = {
   __typename: "WorktrackerSprintSuggestion", id: "suggestion", sprintId: "sprint", goalId: "goal",
   issueId: "story", proposedName: null, proposedEpicId: null, reason: "Fits the release goal",
   status: "waiting", runId: "run", createdAt: "2026-10-04", issue: {
-    __typename: "WorktrackerIssue", id: "story", name: "Ship planning", sequenceId: 1, rank: "V",
+    __typename: "WorktrackerIssue", id: "story", name: "Ship planning", sequenceId: "1", rank: "V",
     parentId: null, moduleId: "epic", stateId: "idea", stateRevision: 1, sprintId: null,
     updatedAt: "2026-10-04", issueType: { id: "story-type", name: "Story" },
   },
@@ -36,7 +36,7 @@ describe("Plan sprint header", () => {
       project: { __typename: "WorktrackerProjectConnection", nodes: [{ __typename: "WorktrackerProject", id: "project-1", name: "Planner", slug: "PLAN" }] },
       states: { __typename: "WorktrackerStateConnection", nodes: [{ __typename: "WorktrackerState", id: "idea", name: "Implement", group: "backlog", color: "", sortOrder: 0 }] },
       issueTypes: { __typename: "WorktrackerIssuetypeConnection", nodes: [{ __typename: "WorktrackerIssuetype", id: "story-type", name: "Story", level: "task" }, { __typename: "WorktrackerIssuetype", id: "epic-type", name: "Epic", level: "module" }] },
-      modules: { __typename: "WorktrackerIssueConnection", nodes: [{ __typename: "WorktrackerIssue", id: "module-1", name: "Alpha", sequenceId: 2, presentation: { __typename: "WorktrackerModulePresentationConnection", nodes: [] } }] },
+      modules: { __typename: "WorktrackerIssueConnection", nodes: [{ __typename: "WorktrackerIssue", id: "module-1", name: "Alpha", sequenceId: "2", presentation: { __typename: "WorktrackerModulePresentationConnection", nodes: [] } }] },
       sprints: { __typename: "WorktrackerSprintConnection", nodes: [{ __typename: "WorktrackerSprint", id: "sprint", name: "Release", status: "planned", rank: "V", createdAt: "2026-10-04" }] },
       workItems: { __typename: "WorktrackerIssueConnection", nodes: [moduleless.issue] },
     };
@@ -111,7 +111,7 @@ describe("Plan sprint header", () => {
       project: { __typename: "WorktrackerProjectConnection", nodes: [{ __typename: "WorktrackerProject", id: "project-1", name: "Planner", slug: "PLAN" }] },
       states: { __typename: "WorktrackerStateConnection", nodes: [] },
       issueTypes: { __typename: "WorktrackerIssuetypeConnection", nodes: [{ __typename: "WorktrackerIssuetype", id: "epic-type", name: "Epic", level: "module" }] },
-      modules: { __typename: "WorktrackerIssueConnection", nodes: ["Alpha", "Beta"].map((name, index) => ({ __typename: "WorktrackerIssue", id: `epic-${index}`, name, sequenceId: index + 1, presentation: { __typename: "WorktrackerModulePresentationConnection", nodes: [] } })) },
+      modules: { __typename: "WorktrackerIssueConnection", nodes: ["Alpha", "Beta"].map((name, index) => ({ __typename: "WorktrackerIssue", id: `epic-${index}`, name, sequenceId: String(index + 1), presentation: { __typename: "WorktrackerModulePresentationConnection", nodes: [] } })) },
       sprints: { __typename: "WorktrackerSprintConnection", nodes: [{ __typename: "WorktrackerSprint", id: "sprint", name: "Release", status: "planned", rank: "V", createdAt: "2026-10-04" }] },
       workItems: { __typename: "WorktrackerIssueConnection", nodes: [] },
     };
@@ -168,9 +168,9 @@ describe("Plan sprint header", () => {
       project: { __typename: "WorktrackerProjectConnection", nodes: [{ __typename: "WorktrackerProject", id: "project-1", name: "Planner", slug: "PLAN" }] },
       states: { __typename: "WorktrackerStateConnection", nodes: [{ __typename: "WorktrackerState", id: "idea", name: "Idea", group: "backlog", color: "#888", sortOrder: 0 }, { __typename: "WorktrackerState", id: "implement", name: "Implement", group: "started", color: "#888", sortOrder: 1 }] },
       issueTypes: { __typename: "WorktrackerIssuetypeConnection", nodes: [{ __typename: "WorktrackerIssuetype", id: "story", name: "Story", level: "task" }, { __typename: "WorktrackerIssuetype", id: "epic", name: "Epic", level: "module" }] },
-      modules: { __typename: "WorktrackerIssueConnection", nodes: ["Module 1", "Module 2"].map((name, index) => ({ __typename: "WorktrackerIssue", id: `epic-${index}`, name, sequenceId: index + 1, presentation: { __typename: "WorktrackerModulePresentationConnection", nodes: [] } })) },
+      modules: { __typename: "WorktrackerIssueConnection", nodes: ["Module 1", "Module 2"].map((name, index) => ({ __typename: "WorktrackerIssue", id: `epic-${index}`, name, sequenceId: String(index + 1), presentation: { __typename: "WorktrackerModulePresentationConnection", nodes: [] } })) },
       sprints: { __typename: "WorktrackerSprintConnection", nodes: [{ __typename: "WorktrackerSprint", id: "sprint", name: "Release", status: "planned", rank: "V", createdAt: "2026-10-04" }] },
-      workItems: { __typename: "WorktrackerIssueConnection", nodes: [0, 1, 2, 3].map((index) => ({ __typename: "WorktrackerIssue", id: `story-${index}`, name: `Story ${index}`, sequenceId: index + 3, rank: `${index}`, parentId: null, moduleId: `epic-${index % 2}`, stateId: "idea", stateRevision: 1, sprintId: index < 2 ? "sprint" : null, updatedAt: "2026-10-04", issueType: { __typename: "WorktrackerIssuetype", id: "story", name: "Story" } })) },
+      workItems: { __typename: "WorktrackerIssueConnection", nodes: [0, 1, 2, 3].map((index) => ({ __typename: "WorktrackerIssue", id: `story-${index}`, name: `Story ${index}`, sequenceId: String(index + 3), rank: `${index}`, parentId: null, moduleId: `epic-${index % 2}`, stateId: "idea", stateRevision: 1, sprintId: index < 2 ? "sprint" : null, updatedAt: "2026-10-04", issueType: { __typename: "WorktrackerIssuetype", id: "story", name: "Story" } })) },
     };
     usePlanWorkspace.setState({ active: true, projectId: "project-1", sprintId: "sprint" });
     mountStudio({ http, children: <PlanSprintView projectId="project-1" sprintId="sprint" renderWorkItemDetail={(id) => <p>{id}</p>} />,

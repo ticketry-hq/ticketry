@@ -26,7 +26,7 @@ ticketry-entities.workspace = true
 ticketry-settings.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true
-uuid.workspace = true
+uuid = { workspace = true, features = ["serde"] }
 
 [dev-dependencies]
 tempfile.workspace = true

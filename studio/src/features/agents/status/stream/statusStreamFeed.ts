@@ -43,7 +43,7 @@ import {
 } from "./documentInvalidation";
 import { applyCreatedDocumentFact } from "./documentDiscovery";
 import { applySnapshotFrame } from "./statusSnapshot";
-import { readStatusFact } from "./statusFacts";
+import { readStatusFact, type BoardPreference } from "./statusFacts";
 import { applyRunStatusFact } from "./runStatusHolding";
 import { createLostRunNotifier } from "./lostRunNotifier";
 import { refreshTerminalHoldings } from "./terminalInvalidation";
@@ -67,6 +67,8 @@ const RESYNC_DEBOUNCE_MS = 250;
 
 export interface StatusStreamFeedOptions {
   readonly createProxy: CreateGraphQlTransportProxy;
+  readonly onBoardPreferencesChanged?: (keys: readonly BoardPreference[]) => void;
+  readonly onAttachmentsChanged?: (workItemId: string) => void;
 }
 
 /**
@@ -184,7 +186,7 @@ export const statusStreamFeed = {
       ) {
         const held = readAgentStatusHolding().runs[fact.agentRunId];
         liveRunWasLost = Boolean(
-          held && held.state !== "lost" && held.state !== "exited",
+          held && !held.board_location?.remote && held.state !== "lost" && held.state !== "exited",
         );
       }
       const runResult = applyRunStatusFact(fact);
@@ -208,6 +210,16 @@ export const statusStreamFeed = {
         return;
       }
       switch (fact.family) {
+        case "attachments":
+          if (compactWorktrackerId(frame.project_id) === compactWorktrackerId(projectId)) {
+            options.onAttachmentsChanged?.(fact.workItemId);
+          }
+          return;
+        case "board_preferences":
+          if (compactWorktrackerId(frame.project_id) === compactWorktrackerId(projectId)) {
+            options.onBoardPreferencesChanged?.(fact.keys);
+          }
+          return;
         case "automation_attempt":
           if (fact.dismissed) dropAutomationAttempt(fact.attempt.root_attempt_id, fact.attempt.attempt_id);
           else upsertAutomationAttempt(fact.attempt);

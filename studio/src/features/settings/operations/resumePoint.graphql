@@ -1,0 +1,17 @@
+query LoadResumePoint {
+  resume_point_setting {
+    scope
+    key
+    value
+    updated_at
+  }
+}
+
+mutation UpdateResumePoint($value: Json!) {
+  update_resume_point_setting(value: $value) {
+    scope
+    key
+    value
+    updated_at
+  }
+}

@@ -10,6 +10,13 @@ ticketry|run|fn|
 ticketry|run_with_file_logging|fn|
 ticketry|start_app|fn|cfg (not (target_os = "android"));cfg(mobile)
 ticketry-agent-execution|AdoptionEvidence|struct|
+ticketry-agent-execution|BoardLaunchAccepted|struct|
+ticketry-agent-execution|BoardLaunchDestination|struct|
+ticketry-agent-execution|BoardLaunchRefusal|struct|
+ticketry-agent-execution|BoardLaunchRequest|struct|
+ticketry-agent-execution|BoardWorkflowAction|enum|
+ticketry-agent-execution|BoardWorkflowOutcome|enum|
+ticketry-agent-execution|BoardWorkflowRequest|struct|
 ticketry-agent-execution|ChildSchedulingFacts|struct|
 ticketry-agent-execution|DeletedGraphRunResult|struct|
 ticketry-agent-execution|DependencyGraph|struct|
@@ -37,6 +44,7 @@ ticketry-agent-execution|GraphRunServiceError|struct|
 ticketry-agent-execution|GraphRunServiceErrorCode|enum|
 ticketry-agent-execution|LaunchedChild|struct|
 ticketry-agent-execution|LaunchedRun|struct|
+ticketry-agent-execution|LocalProviderSignIn|trait|
 ticketry-agent-execution|MERGE_MIGRATION_ID|const|
 ticketry-agent-execution|PIPELINE_MIGRATION_ID|const|
 ticketry-agent-execution|RECOVERY_MIGRATION_ID|const|
@@ -60,22 +68,84 @@ ticketry-agent-execution|TableEvidence|struct|
 ticketry-agent-execution|TerminalMergePreparationLauncher|struct|
 ticketry-agent-execution|WorkItemFact|struct|
 ticketry-agent-execution|adopt_execution|fn|
+ticketry-agent-execution|apply_local_board_workflow_request|fn|
 ticketry-agent-execution|dependency_graph|fn|
 ticketry-agent-execution|ensure_adopted|fn|
 ticketry-agent-execution|execute_launch_delivery|fn|
+ticketry-agent-execution|has_open_merge_turns|fn|
 ticketry-agent-execution|install_stage_pipeline_schema|fn|
 ticketry-agent-execution|launch_run_item|fn|
 ticketry-agent-execution|preflight_execution|fn|
+ticketry-agent-execution|receive_board_workflow_request|fn|
 ticketry-agent-execution|register_graph_run_graphql|fn|
 ticketry-agent-execution|register_run_now_graphql|fn|
 ticketry-agent-execution|register_sprint_execution_graphql|fn|
 ticketry-agent-execution|relevant_armed_roots|fn|
 ticketry-agent-execution|scheduling_facts|fn|
+ticketry-board-link|AcceptedBoardLink|enum|
+ticketry-board-link|AuthenticatedBoardJoin|struct|
+ticketry-board-link|AuthenticatedBoardLink|struct|
+ticketry-board-link|BOARD_LINK_PORTS|const|
+ticketry-board-link|BoardCommandConnection|struct|
+ticketry-board-link|BoardListener|struct|
+ticketry-board-link|BoardPeerIdentity|struct|
+ticketry-board-link|BoardPeerIntroduction|struct|
+ticketry-board-link|EstablishedPair|struct|
+ticketry-board-link|JoinAttempts|struct|
+ticketry-board-link|JoinPreview|struct|
+ticketry-board-link|JoinPreviewPerson|struct|
+ticketry-board-link|LinkDirection|enum|
+ticketry-board-link|PendingBoardAdmission|struct|
+ticketry-board-link|SessionVerifiedStream|struct|
+ticketry-board-sync|AuthenticatedBoardExchange|struct|
+ticketry-board-sync|BoardBlobStore|struct|
+ticketry-board-sync|BoardJournalStatus|struct|
+ticketry-board-sync|IntegerOrder|enum|
+ticketry-board-sync|JoinProgress|struct|
+ticketry-board-sync|JoinSnapshot|struct|
+ticketry-board-sync|JournalWait|struct|
+ticketry-board-sync|JournalWaitReason|enum|
+ticketry-board-sync|MAX_BOARD_FILE_BYTES|const|
+ticketry-board-sync|WorkItemStateStamp|struct|
+ticketry-board-sync|append_attachments_changed|fn|
+ticketry-board-sync|board_design_file_id|fn|
+ticketry-board-sync|board_join_lapsed|fn|
+ticketry-board-sync|board_journal_status|fn|
+ticketry-board-sync|board_repository_address|fn|
+ticketry-board-sync|captured_workspace_owner|fn|
+ticketry-board-sync|expire_board_design_files|fn|
+ticketry-board-sync|initialize_clock|fn|
+ticketry-board-sync|install|fn|
+ticketry-board-sync|install_in|fn|
+ticketry-board-sync|mark_peer_unreachable|fn|
+ticketry-board-sync|read_board_join_offer|fn|
+ticketry-board-sync|read_wall_clock|fn|
+ticketry-board-sync|refresh_after_migrations|fn|
+ticketry-board-sync|refresh_board_run_capture|fn|
+ticketry-board-sync|replace_board_in|fn|
+ticketry-board-sync|retain_replaced_design_file|fn|
+ticketry-board-sync|set_wall_clock_override|fn|
+ticketry-board-sync|snapshot_for_join|fn|
+ticketry-board-sync|snapshot_for_join_in|fn|
+ticketry-board-sync|stage_integer_order|fn|
+ticketry-board-sync|synchronize|fn|
+ticketry-board-sync|synchronize_for_extension|fn|
+ticketry-board-sync|synchronize_with_files|fn|
+ticketry-board-sync|valid_board_relative_path|fn|
+ticketry-board-sync|work_item_state_stamp|fn|
+ticketry-board-sync|write_board_join_offer|fn|
 ticketry-chat-host|AfterReplyCheckpoint|type|cfg (feature = "test-checkpoints")
 ticketry-chat-host|AttachedConnection|struct|
 ticketry-chat-host|AttachedHost|struct|
 ticketry-chat-host|AttachedHostConfig|struct|
 ticketry-chat-host|BlockingWork|struct|
+ticketry-chat-host|BoardThreadHandoff|struct|
+ticketry-chat-host|BoardThreadHandoffOutcome|enum|
+ticketry-chat-host|BoardThreadLanding|struct|
+ticketry-chat-host|BoardThreadRebind|struct|
+ticketry-chat-host|BoardThreadRebindOutcome|enum|
+ticketry-chat-host|BoardThreadTransfer|struct|
+ticketry-chat-host|ChatDeviceDefault|struct|
 ticketry-chat-host|ChatEndpoint|trait|
 ticketry-chat-host|ChatHostConfig|struct|
 ticketry-chat-host|ChatHostConfigError|enum|
@@ -93,11 +163,17 @@ ticketry-chat-host|DEV_ENDPOINT_VARIABLE|const|
 ticketry-chat-host|DevEndpoint|struct|
 ticketry-chat-host|DevEndpointError|enum|
 ticketry-chat-host|Disconnected|struct|
+ticketry-chat-host|EnvironmentRouter|struct|
 ticketry-chat-host|InstallFailureReason|enum|
 ticketry-chat-host|InstallRefusal|enum|
 ticketry-chat-host|InstallSource|enum|
 ticketry-chat-host|InstallSupervision|trait|
 ticketry-chat-host|LaunchCheck|enum|
+ticketry-chat-host|LinkedPeer|struct|
+ticketry-chat-host|LinkedPeerError|enum|
+ticketry-chat-host|LinkedPeerReadiness|struct|
+ticketry-chat-host|LinkedPeerSession|struct|
+ticketry-chat-host|LinkedPeerTunnelTickets|struct|
 ticketry-chat-host|PHONE_APP_PIN|const|
 ticketry-chat-host|PairingError|enum|
 ticketry-chat-host|PairingToken|struct|
@@ -111,6 +187,8 @@ ticketry-chat-host|PhoneRoute|enum|
 ticketry-chat-host|PublicChatEndpoint|struct|
 ticketry-chat-host|ReleaseAsset|struct|
 ticketry-chat-host|ReleaseTree|struct|
+ticketry-chat-host|RemoteChatViewPreflight|enum|
+ticketry-chat-host|RemoteChatViewRefusal|enum|
 ticketry-chat-host|RetryReason|enum|
 ticketry-chat-host|RouteReport|struct|
 ticketry-chat-host|RouteVerdict|enum|
@@ -134,16 +212,21 @@ ticketry-chat-host|TicketRunAuthority|struct|
 ticketry-chat-host|TreeListing|struct|
 ticketry-chat-host|blocking_work|fn|
 ticketry-chat-host|connect|fn|
+ticketry-chat-host|disconnect_attached_environment|fn|
 ticketry-chat-host|disconnect_attached_server|fn|
 ticketry-chat-host|fetch_thread_standing|fn|
 ticketry-chat-host|inspect_release_archive|fn|
 ticketry-chat-host|mint_pairing_token|fn|
+ticketry-chat-host|preflight_remote_chat_view|fn|
+ticketry-chat-host|read_chat_device_default|fn|
 ticketry-chat-host|read_server_mode|fn|
 ticketry-chat-host|route_verdict|fn|
 ticketry-chat-host|saved_connection|fn|
+ticketry-chat-host|saved_connections|fn|
 ticketry-chat-host|stop_recorded_chat_host|fn|
 ticketry-chat-host|t3_release_pin|fn|
 ticketry-chat-host|verify_installation_at_launch|fn|
+ticketry-chat-host|write_chat_device_default|fn|
 ticketry-chat-host|write_server_mode|fn|
 ticketry-codex-app-server|CodexAppServerClient|struct|
 ticketry-codex-app-server|CodexAppServerError|struct|
@@ -182,10 +265,14 @@ ticketry-desktop|__cmd__agent_chat_host_reinstall|macro|cfg (all (target_os = "m
 ticketry-desktop|__cmd__agent_chat_host_reinstall|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
 ticketry-desktop|__cmd__agent_chat_host_restart|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
 ticketry-desktop|__cmd__agent_chat_host_restart|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
+ticketry-desktop|__cmd__agent_chat_open_remote_in_t3|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
+ticketry-desktop|__cmd__agent_chat_open_remote_in_t3|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
 ticketry-desktop|__cmd__agent_chat_place|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
 ticketry-desktop|__cmd__agent_chat_place|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
 ticketry-desktop|__cmd__agent_chat_select|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
 ticketry-desktop|__cmd__agent_chat_select|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
+ticketry-desktop|__cmd__agent_chat_server_check|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
+ticketry-desktop|__cmd__agent_chat_server_check|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
 ticketry-desktop|__cmd__agent_chat_server_connect|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
 ticketry-desktop|__cmd__agent_chat_server_connect|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
 ticketry-desktop|__cmd__agent_chat_server_disconnect|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
@@ -196,15 +283,24 @@ ticketry-desktop|__cmd__agent_chat_server_set_mode|macro|cfg (all (target_os = "
 ticketry-desktop|__cmd__agent_chat_server_set_mode|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
 ticketry-desktop|__cmd__agent_chat_set_overlay|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
 ticketry-desktop|__cmd__agent_chat_set_overlay|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
+ticketry-desktop|__cmd__desktop_activate_board_sharing|macro|
 ticketry-desktop|__cmd__desktop_append_frontend_log|macro|
 ticketry-desktop|__cmd__desktop_apply_global_mcp_setup|macro|
 ticketry-desktop|__cmd__desktop_approve_executable_path|macro|
+ticketry-desktop|__cmd__desktop_board_chat_move_targets|macro|
+ticketry-desktop|__cmd__desktop_board_join|macro|
+ticketry-desktop|__cmd__desktop_board_join_preview|macro|
+ticketry-desktop|__cmd__desktop_board_sharing_status|macro|
 ticketry-desktop|__cmd__desktop_check_global_mcp_connections|macro|
 ticketry-desktop|__cmd__desktop_file_logging_enabled|macro|
 ticketry-desktop|__cmd__desktop_latest_crash_collection_outcome|macro|
 ticketry-desktop|__cmd__desktop_launch_default_coding_agent|macro|
+ticketry-desktop|__cmd__desktop_launch_on_board_mac|macro|
+ticketry-desktop|__cmd__desktop_leave_board|macro|
+ticketry-desktop|__cmd__desktop_move_board_chat|macro|
 ticketry-desktop|__cmd__desktop_pick_folder|macro|
 ticketry-desktop|__cmd__desktop_preflight_report|macro|
+ticketry-desktop|__cmd__desktop_prepare_board_module_folder|macro|
 ticketry-desktop|__cmd__desktop_prepare_directory_trust|macro|
 ticketry-desktop|__cmd__desktop_retry_services|macro|
 ticketry-desktop|__cmd__desktop_reveal_crash_report_folder|macro|
@@ -274,10 +370,14 @@ ticketry-desktop|__tauri_command_name_agent_chat_host_reinstall|macro|cfg (all (
 ticketry-desktop|__tauri_command_name_agent_chat_host_reinstall|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
 ticketry-desktop|__tauri_command_name_agent_chat_host_restart|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
 ticketry-desktop|__tauri_command_name_agent_chat_host_restart|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
+ticketry-desktop|__tauri_command_name_agent_chat_open_remote_in_t3|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
+ticketry-desktop|__tauri_command_name_agent_chat_open_remote_in_t3|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
 ticketry-desktop|__tauri_command_name_agent_chat_place|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
 ticketry-desktop|__tauri_command_name_agent_chat_place|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
 ticketry-desktop|__tauri_command_name_agent_chat_select|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
 ticketry-desktop|__tauri_command_name_agent_chat_select|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
+ticketry-desktop|__tauri_command_name_agent_chat_server_check|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
+ticketry-desktop|__tauri_command_name_agent_chat_server_check|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
 ticketry-desktop|__tauri_command_name_agent_chat_server_connect|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
 ticketry-desktop|__tauri_command_name_agent_chat_server_connect|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
 ticketry-desktop|__tauri_command_name_agent_chat_server_disconnect|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
@@ -288,15 +388,24 @@ ticketry-desktop|__tauri_command_name_agent_chat_server_set_mode|macro|cfg (all 
 ticketry-desktop|__tauri_command_name_agent_chat_server_set_mode|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
 ticketry-desktop|__tauri_command_name_agent_chat_set_overlay|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
 ticketry-desktop|__tauri_command_name_agent_chat_set_overlay|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
+ticketry-desktop|__tauri_command_name_desktop_activate_board_sharing|macro|
 ticketry-desktop|__tauri_command_name_desktop_append_frontend_log|macro|
 ticketry-desktop|__tauri_command_name_desktop_apply_global_mcp_setup|macro|
 ticketry-desktop|__tauri_command_name_desktop_approve_executable_path|macro|
+ticketry-desktop|__tauri_command_name_desktop_board_chat_move_targets|macro|
+ticketry-desktop|__tauri_command_name_desktop_board_join|macro|
+ticketry-desktop|__tauri_command_name_desktop_board_join_preview|macro|
+ticketry-desktop|__tauri_command_name_desktop_board_sharing_status|macro|
 ticketry-desktop|__tauri_command_name_desktop_check_global_mcp_connections|macro|
 ticketry-desktop|__tauri_command_name_desktop_file_logging_enabled|macro|
 ticketry-desktop|__tauri_command_name_desktop_latest_crash_collection_outcome|macro|
 ticketry-desktop|__tauri_command_name_desktop_launch_default_coding_agent|macro|
+ticketry-desktop|__tauri_command_name_desktop_launch_on_board_mac|macro|
+ticketry-desktop|__tauri_command_name_desktop_leave_board|macro|
+ticketry-desktop|__tauri_command_name_desktop_move_board_chat|macro|
 ticketry-desktop|__tauri_command_name_desktop_pick_folder|macro|
 ticketry-desktop|__tauri_command_name_desktop_preflight_report|macro|
+ticketry-desktop|__tauri_command_name_desktop_prepare_board_module_folder|macro|
 ticketry-desktop|__tauri_command_name_desktop_prepare_directory_trust|macro|
 ticketry-desktop|__tauri_command_name_desktop_retry_services|macro|
 ticketry-desktop|__tauri_command_name_desktop_reveal_crash_report_folder|macro|
@@ -410,6 +519,9 @@ ticketry-diagnostics|system_diagnostic_reports_directory|fn|
 ticketry-diagnostics|within|fn|
 ticketry-documents|AUTHORED_TABLES|const|
 ticketry-documents|AdoptionEvidence|struct|
+ticketry-documents|BOARD_DESIGN_FILES_MIGRATION_ID|const|
+ticketry-documents|BOARD_DESIGN_FILE_DECLINED_DIGEST_MIGRATION_ID|const|
+ticketry-documents|BOARD_DESIGN_FILE_LOCAL_ROOT_MIGRATION_ID|const|
 ticketry-documents|CURRENT_DJANGO_LEAF|const|
 ticketry-documents|DOCUMENT_CHANGED|const|
 ticketry-documents|DOCUMENT_DELETED|const|
@@ -452,6 +564,9 @@ ticketry-documents|complete_directories|fn|
 ticketry-documents|digest|fn|
 ticketry-documents|document_owned_tables|fn|
 ticketry-documents|documents_adopted|fn|
+ticketry-documents|install_board_design_file_declined_digest|fn|
+ticketry-documents|install_board_design_file_local_root|fn|
+ticketry-documents|install_board_design_files|fn|
 ticketry-documents|is_document_path|fn|
 ticketry-documents|list_for_scratch|fn|
 ticketry-documents|list_for_task|fn|
@@ -477,8 +592,26 @@ ticketry-edition|Edition|enum|
 ticketry-edition|EditionCapability|enum|
 ticketry-edition|has|fn|
 ticketry-entities|AppendReceipt|struct|
+ticketry-entities|BoardChatMoveReceiptActiveModel|type|
+ticketry-entities|BoardChatMoveReceiptColumn|type|
+ticketry-entities|BoardChatMoveReceiptEntity|type|
+ticketry-entities|BoardDesignFileActiveModel|type|
+ticketry-entities|BoardDesignFileColumn|type|
+ticketry-entities|BoardDesignFileEntity|type|
+ticketry-entities|BoardMacActiveModel|type|
+ticketry-entities|BoardMacColumn|type|
+ticketry-entities|BoardMacEntity|type|
+ticketry-entities|BoardModuleFolderPresenceColumn|type|
+ticketry-entities|BoardModuleFolderPresenceEntity|type|
+ticketry-entities|BoardModuleFolderPresenceModel|type|
+ticketry-entities|BoardWorktreePresenceColumn|type|
+ticketry-entities|BoardWorktreePresenceEntity|type|
+ticketry-entities|BoardWorktreePresenceModel|type|
 ticketry-entities|DESIGN_DOCUMENT_OBJECT|const|
 ticketry-entities|MODULE_LINK_OBJECT|const|
+ticketry-entities|PersonActiveModel|type|
+ticketry-entities|PersonEntity|type|
+ticketry-entities|PersonModel|type|
 ticketry-entities|ReceiptError|struct|
 ticketry-entities|SPRINT_ACTIVE|const|
 ticketry-entities|SPRINT_COMPLETED|const|
@@ -487,6 +620,12 @@ ticketry-entities|SPRINT_SUGGESTION_ACCEPTED|const|
 ticketry-entities|SPRINT_SUGGESTION_DISMISSED|const|
 ticketry-entities|SPRINT_SUGGESTION_WAITING|const|
 ticketry-entities|StringList|struct|
+ticketry-entities|TICKET_NUMBER_OVERFLOW|const|
+ticketry-entities|TicketHistoryActiveModel|type|
+ticketry-entities|TicketHistoryColumn|type|
+ticketry-entities|TicketHistoryEntity|type|
+ticketry-entities|TicketHistoryEntry|type|
+ticketry-entities|TicketNumber|struct|
 ticketry-entities|agent_execution|generated-namespace|
 ticketry-entities|agent_model|generated-namespace|
 ticketry-entities|agent_model_reasoning_level|generated-namespace|
@@ -747,6 +886,20 @@ ticketry-runs|AttemptService|struct|
 ticketry-runs|AuthorizationFailure|struct|
 ticketry-runs|AutomationAttemptProjection|struct|
 ticketry-runs|AutomationAttemptRecord|struct|
+ticketry-runs|BOARD_CHAT_MOVE_AUTHORITY_MIGRATION_ID|const|
+ticketry-runs|BOARD_CHAT_MOVE_RECEIPTS_MIGRATION_ID|const|
+ticketry-runs|BOARD_CHAT_MOVE_REFUSAL_MIGRATION_ID|const|
+ticketry-runs|BOARD_LAUNCH_RECEIPTS_MIGRATION_ID|const|
+ticketry-runs|BOARD_PEER_LAUNCH_CONSENT_MIGRATION_ID|const|
+ticketry-runs|BOARD_RUN_PRESENCE_MIGRATION_ID|const|
+ticketry-runs|BoardChatMove|struct|
+ticketry-runs|BoardChatMoveEndpoint|struct|
+ticketry-runs|BoardChatRoute|struct|
+ticketry-runs|BoardLaunchReceipt|struct|
+ticketry-runs|BoardLaunchStartRefusal|enum|
+ticketry-runs|BoardPeerLaunchStatus|struct|
+ticketry-runs|BoardRunLocation|struct|
+ticketry-runs|BoardWorkflowRun|struct|
 ticketry-runs|COMPACTION_BATCH|const|
 ticketry-runs|COMPACTION_INTERVAL|const|
 ticketry-runs|CURRENT_DJANGO_LEAF|const|
@@ -766,6 +919,8 @@ ticketry-runs|DrainReport|struct|
 ticketry-runs|EffectService|struct|
 ticketry-runs|EndOfLifeOrigin|enum|
 ticketry-runs|EndedLaunch|enum|
+ticketry-runs|FreshBoardChatMove|struct|
+ticketry-runs|FreshBoardChatMoveState|enum|
 ticketry-runs|HookDiagnostic|enum|
 ticketry-runs|HookLifecycleSink|trait|
 ticketry-runs|HookSpool|struct|
@@ -808,6 +963,7 @@ ticketry-runs|RecordedLaunch|struct|
 ticketry-runs|RunAuthority|struct|
 ticketry-runs|RunHostKind|enum|
 ticketry-runs|RunPrincipal|struct|
+ticketry-runs|RunRequester|enum|
 ticketry-runs|RunSnapshot|struct|
 ticketry-runs|RunStatusCaughtUp|struct|
 ticketry-runs|RunStatusEvent|struct|
@@ -843,37 +999,65 @@ ticketry-runs|TerminalOutcome|enum|
 ticketry-runs|TransitionOccurrence|struct|
 ticketry-runs|VERSION|const|
 ticketry-runs|adopt|fn|
+ticketry-runs|board_chat_move_receipt|fn|
+ticketry-runs|board_chat_route|fn|
+ticketry-runs|board_launch_receipt|fn|
+ticketry-runs|board_launch_receipts_installed|fn|
+ticketry-runs|board_launch_start_refusal|fn|
+ticketry-runs|board_peer_launch_status|fn|
+ticketry-runs|board_workflow_runs|fn|
+ticketry-runs|chat_cleanup_state|fn|
 ticketry-runs|close_chat_run|fn|
 ticketry-runs|end_chat_run|fn|
 ticketry-runs|ensure_adopted|fn|
 ticketry-runs|ensure_hook_spool_directory|fn|
+ticketry-runs|finish_source_board_chat_move|fn|
 ticketry-runs|format_timestamp|fn|
+ticketry-runs|has_live_workflow_run|fn|
 ticketry-runs|hook_spool_directory|fn|
+ticketry-runs|install_board_chat_move_receipts|fn|
+ticketry-runs|install_board_launch_receipts|fn|
+ticketry-runs|install_board_peer_launch_consent|fn|
+ticketry-runs|install_board_run_presence|fn|
 ticketry-runs|install_chat_journal_schema|fn|
 ticketry-runs|keyed_dispatch_state|fn|
+ticketry-runs|live_workflow_runs|fn|
+ticketry-runs|mark_board_run_reachability_in|fn|
 ticketry-runs|normalize_timestamp|fn|
 ticketry-runs|open_status_stream|fn|
 ticketry-runs|outbox_adopted|fn|
 ticketry-runs|owned_run_tables|fn|
 ticketry-runs|preflight|fn|
+ticketry-runs|prepare_board_chat_continuation|fn|
+ticketry-runs|publish_board_chat_continuation|fn|
+ticketry-runs|publish_board_run_in|fn|
 ticketry-runs|publish_readiness|fn|
 ticketry-runs|published_readiness_is_complete|fn|
 ticketry-runs|readiness_open|fn|
 ticketry-runs|readiness_unavailable|fn|
+ticketry-runs|record_board_launch_receipt|fn|
 ticketry-runs|record_chat_cleanup_in|fn|
 ticketry-runs|record_first_mcp_handshake|fn|
 ticketry-runs|record_run_ended|fn|
 ticketry-runs|record_sweep_ended|fn|
+ticketry-runs|refuse_fresh_board_chat_move_before_launch|fn|
 ticketry-runs|register_graphql|fn|
 ticketry-runs|register_status_graphql|fn|
+ticketry-runs|remote_workflow_mac|fn|
 ticketry-runs|restrict_sprint_suggestion_run_in|fn|
 ticketry-runs|run_holding_in|fn|
+ticketry-runs|settle_fresh_board_chat_move|fn|
 ticketry-runs|terminating_signal|fn|
 ticketry-runs|unavailable_error|fn|
 ticketry-runs|work_item_id_forms|fn|
+ticketry-runs|workflow_run_ids|fn|
+ticketry-runs|workflow_runs|fn|
 ticketry-settings|AdoptionEvidence|struct|
 ticketry-settings|AppSetting|struct|
 ticketry-settings|AppSettingRepository|struct|
+ticketry-settings|BOARD_MEMBERSHIP_MIGRATION_ID|const|
+ticketry-settings|BoardActor|struct|
+ticketry-settings|BoardPersonChoice|enum|
 ticketry-settings|DJANGO_COMPATIBILITY_PORTS|const|
 ticketry-settings|GlobalLaunchDefault|struct|
 ticketry-settings|GlobalMcpSetupDecision|enum|
@@ -887,6 +1071,7 @@ ticketry-settings|ModuleLink|struct|
 ticketry-settings|OWNED_ASSETS|const|
 ticketry-settings|OWNED_TABLES|const|
 ticketry-settings|OWNERSHIP_MANIFEST_VERSION|const|
+ticketry-settings|PERSONAL_PREFERENCE_KEYS|const|
 ticketry-settings|PROVIDER_CATALOG_MIGRATIONS_VERSION|const|
 ticketry-settings|Profile|struct|
 ticketry-settings|ProfileCatalog|struct|
@@ -895,17 +1080,38 @@ ticketry-settings|ProviderCatalogError|enum|
 ticketry-settings|ProviderCatalogMigration|struct|
 ticketry-settings|ProviderCatalogService|struct|
 ticketry-settings|ProviderCatalogUpdate|struct|
+ticketry-settings|RemoteLaunchRefusal|enum|
 ticketry-settings|SettingKey|struct|
 ticketry-settings|SettingScope|struct|
 ticketry-settings|SettingsPersistenceError|enum|
 ticketry-settings|Slice2Readiness|struct|
 ticketry-settings|SourceClassification|enum|
+ticketry-settings|accepts_remote_launches|fn|
 ticketry-settings|adopt|fn|
+ticketry-settings|assign_board_person|fn|
+ticketry-settings|assign_board_person_in|fn|
+ticketry-settings|board_actor_for_mac|fn|
+ticketry-settings|checked_board_name|fn|
+ticketry-settings|current_provider_activation|fn|
+ticketry-settings|current_provider_is_active|fn|
+ticketry-settings|departed_board_mac_ids|fn|
+ticketry-settings|enable_background_for_board|fn|
+ticketry-settings|has_departed|fn|
+ticketry-settings|initialize_board_mac_identity|fn|
+ticketry-settings|install_board_membership_schema|fn|
+ticketry-settings|install_board_people_schema|fn|
 ticketry-settings|install_provider_catalog_migration|fn|
+ticketry-settings|load_background_setting|fn|
 ticketry-settings|load_global_mcp_setup|fn|
 ticketry-settings|load_instant_launch_settings|fn|
+ticketry-settings|load_instant_launch_settings_for_person|fn|
+ticketry-settings|local_board_actor|fn|
+ticketry-settings|local_board_mac_id|fn|
+ticketry-settings|notify_background_preference_changed|fn|
 ticketry-settings|parse_global_launch_default|fn|
 ticketry-settings|preflight|fn|
+ticketry-settings|prepared_board_join_identity|fn|
+ticketry-settings|provider_activation_for_person|fn|
 ticketry-settings|provider_catalog_migrations|fn|
 ticketry-settings|provision_provider_catalog|fn|
 ticketry-settings|publish_readiness|fn|
@@ -913,8 +1119,14 @@ ticketry-settings|published_readiness_is_complete|fn|
 ticketry-settings|read_global_launch_default|fn|
 ticketry-settings|read_instant_launch_setting|fn|
 ticketry-settings|read_keybindings|fn|
+ticketry-settings|read_launch_default_for_person|fn|
 ticketry-settings|read_profile_file|fn|
 ticketry-settings|register_graphql|fn|
+ticketry-settings|require_remote_launch_consent|fn|
+ticketry-settings|save_prepared_board_join_identity_in|fn|
+ticketry-settings|set_remote_launch_preference_in|fn|
+ticketry-settings|shares_active_board|fn|
+ticketry-settings|watch_background_preference|fn|
 ticketry-settings|write_json_atomically|fn|
 ticketry-terminal|AUDITED_MODULES|const|
 ticketry-terminal|AdoptionEvidence|struct|
@@ -1084,6 +1296,7 @@ ticketry-terminal|approved_tool_path|fn|
 ticketry-terminal|configured_sweep_interval|fn|
 ticketry-terminal|current_runtime_namespace|fn|
 ticketry-terminal|ensure_terminal_persistence_adopted|fn|
+ticketry-terminal|has_pending_terminal_cleanup|fn|
 ticketry-terminal|journal_profile_teardown|fn|
 ticketry-terminal|journal_terminal_cleanup|fn|
 ticketry-terminal|observe_live_sessions|fn|
@@ -1117,12 +1330,26 @@ ticketry-tool-discovery|approve_executable_path|fn|
 ticketry-tool-discovery|consulted_discovery|fn|
 ticketry-tool-discovery|discover_tool|fn|
 ticketry-tool-discovery|preflight_report|fn|
+ticketry-work-management|ATTACHMENT_DIGEST_MIGRATION_ID|const|
 ticketry-work-management|AdoptionError|struct|
 ticketry-work-management|AdoptionEvidence|struct|
 ticketry-work-management|AgentModel|struct|
 ticketry-work-management|AppendDescription|struct|
+ticketry-work-management|AttachmentContent|struct|
 ticketry-work-management|AttachmentStorage|struct|
+ticketry-work-management|BOARD_WORKFLOW_END_RECEIPTS_MIGRATION_ID|const|
+ticketry-work-management|BOARD_WORKFLOW_JOURNAL_MIGRATION_ID|const|
 ticketry-work-management|BlockerChange|enum|
+ticketry-work-management|BoardJoinError|enum|
+ticketry-work-management|BoardJoinOffer|struct|
+ticketry-work-management|BoardJoinRefusal|enum|
+ticketry-work-management|BoardLeaveReceipt|struct|
+ticketry-work-management|BoardNumberGrant|struct|
+ticketry-work-management|BoardWorkflowAction|enum|
+ticketry-work-management|BoardWorkflowOutcome|enum|
+ticketry-work-management|BoardWorkflowRequest|struct|
+ticketry-work-management|BoardWorkflowSlot|struct|
+ticketry-work-management|CLOSED_STATE_GROUPS|const|
 ticketry-work-management|CallerScope|enum|
 ticketry-work-management|CommandDatabase|struct|
 ticketry-work-management|CommandError|enum|
@@ -1137,6 +1364,9 @@ ticketry-work-management|ImportReceipt|struct|
 ticketry-work-management|ImportedLink|struct|
 ticketry-work-management|IssueType|struct|
 ticketry-work-management|IssueTypeTransition|struct|
+ticketry-work-management|JoinBoardRequest|struct|
+ticketry-work-management|JoinQuiescence|trait|
+ticketry-work-management|JoinedBoard|struct|
 ticketry-work-management|LAUNCH_BINDING_ENTRY_SKILL_MIGRATION_LEDGER_TABLE|const|
 ticketry-work-management|LAUNCH_BINDING_ENTRY_SKILL_MIGRATION_MIGRATION_ID|const|
 ticketry-work-management|LAUNCH_BINDING_ENTRY_SKILL_MIGRATION_VERSION|const|
@@ -1174,6 +1404,7 @@ ticketry-work-management|ModuleLinkInput|struct|
 ticketry-work-management|ModuleLinkRecord|struct|
 ticketry-work-management|ModuleLinkStore|struct|
 ticketry-work-management|NOT_LINKED|const|
+ticketry-work-management|NUMBER_REFILL_MIGRATION_ID|const|
 ticketry-work-management|NewTransition|struct|
 ticketry-work-management|PRESERVED_PROFILES|const|
 ticketry-work-management|PROJECT_ONBOARDING_MIGRATION_LEDGER_TABLE|const|
@@ -1182,6 +1413,7 @@ ticketry-work-management|PROJECT_ONBOARDING_MIGRATION_SOURCE_COMMIT|const|
 ticketry-work-management|PROJECT_ONBOARDING_MIGRATION_VERSION|const|
 ticketry-work-management|PatchLaunchBinding|struct|
 ticketry-work-management|PatchValue|enum|
+ticketry-work-management|PendingWorkCheck|type|
 ticketry-work-management|PreparedModuleLink|enum|
 ticketry-work-management|Project|struct|
 ticketry-work-management|Provider|struct|
@@ -1196,12 +1428,14 @@ ticketry-work-management|ReparentWorkItem|struct|
 ticketry-work-management|RevisionedState|struct|
 ticketry-work-management|RevisionedTransition|struct|
 ticketry-work-management|RollbackOutcome|struct|
+ticketry-work-management|SPRINT_GOAL_ORDER_MIGRATION_ID|const|
 ticketry-work-management|SPRINT_MIGRATION_LEDGER_TABLE|const|
 ticketry-work-management|SPRINT_MIGRATION_MIGRATION_ID|const|
 ticketry-work-management|SPRINT_MIGRATION_VERSION|const|
 ticketry-work-management|SPRINT_RANK_MIGRATION_LEDGER_TABLE|const|
 ticketry-work-management|SPRINT_RANK_MIGRATION_MIGRATION_ID|const|
 ticketry-work-management|SPRINT_RANK_MIGRATION_VERSION|const|
+ticketry-work-management|SPRINT_SUGGESTION_PROVENANCE_MIGRATION_ID|const|
 ticketry-work-management|STORE_UNAVAILABLE|const|
 ticketry-work-management|SkipReason|enum|
 ticketry-work-management|SkippedLink|struct|
@@ -1215,6 +1449,7 @@ ticketry-work-management|State|struct|
 ticketry-work-management|TAG_MIGRATION_LEDGER_TABLE|const|
 ticketry-work-management|TAG_MIGRATION_MIGRATION_ID|const|
 ticketry-work-management|TAG_MIGRATION_VERSION|const|
+ticketry-work-management|TICKET_NUMBER_MIGRATION_ID|const|
 ticketry-work-management|TransitionCausation|enum|
 ticketry-work-management|TransitionExpectation|struct|
 ticketry-work-management|TransitionOrigin|enum|
@@ -1236,7 +1471,12 @@ ticketry-work-management|WORKSPACE_TAB_ORDER_MIGRATION_VERSION|const|
 ticketry-work-management|WORK_MANAGEMENT_OWNERSHIP_VERSION|const|
 ticketry-work-management|WorkFactRecorder|struct|
 ticketry-work-management|WorkItem|struct|
+ticketry-work-management|accept_board_leave|fn|
+ticketry-work-management|accept_number_grant|fn|
+ticketry-work-management|acknowledge_board_leave|fn|
 ticketry-work-management|acknowledge_onboarding|fn|
+ticketry-work-management|activate_board_sharing|fn|
+ticketry-work-management|activate_board_sharing_with_consent|fn|
 ticketry-work-management|add_tag|fn|
 ticketry-work-management|adopt|fn|
 ticketry-work-management|agent_models|fn|
@@ -1245,9 +1485,13 @@ ticketry-work-management|append_run_worktree_merge|fn|
 ticketry-work-management|apply_generated_input_policy|fn|
 ticketry-work-management|archive_work_item|fn|
 ticketry-work-management|begin_write|fn|
+ticketry-work-management|board_leave_delivery|fn|
 ticketry-work-management|change_blockers|fn|
+ticketry-work-management|change_blockers_with_facts|fn|
 ticketry-work-management|check_launch_skill_availability|fn|
+ticketry-work-management|claim_initial_number_reserves|fn|
 ticketry-work-management|create_attachment|fn|
+ticketry-work-management|create_attachment_with_facts|fn|
 ticketry-work-management|create_module_link_test_link|fn|cfg (feature = "test-support")
 ticketry-work-management|create_module_link_test_module|fn|cfg (feature = "test-support")
 ticketry-work-management|create_project|fn|
@@ -1261,7 +1505,13 @@ ticketry-work-management|delete_transition|fn|
 ticketry-work-management|delete_work_item|fn|
 ticketry-work-management|ensure_adopted|fn|
 ticketry-work-management|goals_for_sprint|fn|
+ticketry-work-management|grant_join_numbers|fn|
+ticketry-work-management|grant_number_refill|fn|
+ticketry-work-management|grant_number_remainder|fn|
 ticketry-work-management|import|fn|
+ticketry-work-management|install_attachment_digest|fn|
+ticketry-work-management|install_board_workflow_end_receipts|fn|
+ticketry-work-management|install_board_workflow_journal|fn|
 ticketry-work-management|install_launch_binding_entry_skill_schema|fn|
 ticketry-work-management|install_launch_binding_pipeline_schema|fn|
 ticketry-work-management|install_launch_binding_profile_schema|fn|
@@ -1269,19 +1519,28 @@ ticketry-work-management|install_launch_binding_stage_skills_schema|fn|
 ticketry-work-management|install_module_link_test_schema|fn|cfg (feature = "test-support")
 ticketry-work-management|install_module_links_schema|fn|
 ticketry-work-management|install_module_presentation_schema|fn|
+ticketry-work-management|install_number_refill_schema|fn|
 ticketry-work-management|install_project_onboarding_schema|fn|
 ticketry-work-management|install_sprint_execution_schema|fn|
+ticketry-work-management|install_sprint_goal_order|fn|
 ticketry-work-management|install_sprint_rank_schema|fn|
 ticketry-work-management|install_sprint_schema|fn|
+ticketry-work-management|install_sprint_suggestion_provenance|fn|
 ticketry-work-management|install_tag_schema|fn|
+ticketry-work-management|install_ticket_number_schema|fn|
 ticketry-work-management|install_workflow_color_schema|fn|
 ticketry-work-management|install_workflow_handoff_schema|fn|
 ticketry-work-management|install_workspace_tab_order_schema|fn|
 ticketry-work-management|installation_project|fn|
 ticketry-work-management|installation_project_id|fn|
+ticketry-work-management|is_closed_state_group|fn|
 ticketry-work-management|issue_type|fn|
 ticketry-work-management|issue_types|fn|
+ticketry-work-management|join_shared_board|fn|
 ticketry-work-management|launch_bindings|fn|
+ticketry-work-management|leave_after_lapsed_join|fn|
+ticketry-work-management|leave_board|fn|
+ticketry-work-management|leave_board_for_peer|fn|
 ticketry-work-management|link_id_for_module|fn|
 ticketry-work-management|linked_folder|fn|
 ticketry-work-management|list_attachments|fn|
@@ -1292,15 +1551,20 @@ ticketry-work-management|lock_pipeline_work_item|fn|
 ticketry-work-management|mark_delivered|fn|
 ticketry-work-management|module_links_owned_tables|fn|
 ticketry-work-management|modules|fn|
+ticketry-work-management|number_refill_needed|fn|
 ticketry-work-management|open|fn|
 ticketry-work-management|open_established|fn|
 ticketry-work-management|open_for_commands|fn|
 ticketry-work-management|patch_launch_binding|fn|
 ticketry-work-management|pending|fn|
+ticketry-work-management|prepare_board_join_identity|fn|
+ticketry-work-management|prepare_board_join_offer|fn|
+ticketry-work-management|prepare_existing_attachments|fn|
 ticketry-work-management|prepare_pending_auto_starts|fn|
 ticketry-work-management|prepare_pending_retries|fn|
 ticketry-work-management|projects|fn|
 ticketry-work-management|providers|fn|
+ticketry-work-management|read_attachment_content|fn|
 ticketry-work-management|read_legacy_module_links|fn|
 ticketry-work-management|reasoning_levels|fn|
 ticketry-work-management|record|fn|
@@ -1311,6 +1575,7 @@ ticketry-work-management|register_graphql|fn|
 ticketry-work-management|register_model_mutations|fn|
 ticketry-work-management|register_work_management_graphql|fn|
 ticketry-work-management|rejections_for_work_item|fn|
+ticketry-work-management|remove_board_mac|fn|
 ticketry-work-management|reorder_module_presentation|fn|
 ticketry-work-management|reorder_states|fn|
 ticketry-work-management|reorder_work_item|fn|
@@ -1322,7 +1587,9 @@ ticketry-work-management|run_now_destination_type|fn|
 ticketry-work-management|seed_default_project_catalog|fn|
 ticketry-work-management|state_database_path|fn|
 ticketry-work-management|states|fn|
+ticketry-work-management|synchronize_board_with_number_refills|fn|
 ticketry-work-management|transition|fn|
+ticketry-work-management|transition_with_board_workflow|fn|
 ticketry-work-management|transition_with_expectation|fn|
 ticketry-work-management|transitions|fn|
 ticketry-work-management|update_issue_type|fn|
@@ -1334,6 +1601,7 @@ ticketry-work-management|update_workspace_tab_order|fn|
 ticketry-work-management|usable_folder|fn|
 ticketry-work-management|validate_configured_module_folder|fn|
 ticketry-work-management|verify_module_links_schema|fn|
+ticketry-work-management|watch_module_folder_changes|fn|
 ticketry-work-management|work_item|fn|
 ticketry-work-management|work_items|fn|
 ticketry-workspace-runtime|AdoptionEvidence|struct|
@@ -1354,12 +1622,17 @@ ticketry-workspace-runtime|HandoffEvidence|struct|
 ticketry-workspace-runtime|LEDGER_TABLE|const|
 ticketry-workspace-runtime|LaunchedAgent|struct|
 ticketry-workspace-runtime|LocalMergeDestinationView|struct|
+ticketry-workspace-runtime|MOVE_WORKTREE_CODE_OPERATION|const|
 ticketry-workspace-runtime|MergePreparationError|struct|
 ticketry-workspace-runtime|MergePreparationLauncher|trait|
 ticketry-workspace-runtime|MergePreparationResult|struct|
 ticketry-workspace-runtime|MergePreparationService|struct|
 ticketry-workspace-runtime|ModuleCheckoutChangesView|struct|
 ticketry-workspace-runtime|ModuleVersionControlView|struct|
+ticketry-workspace-runtime|MoveCodeError|enum|
+ticketry-workspace-runtime|MoveCodePeer|trait|
+ticketry-workspace-runtime|MoveCodeTransfer|struct|
+ticketry-workspace-runtime|MoveDestination|struct|
 ticketry-workspace-runtime|NormalizedIntent|struct|
 ticketry-workspace-runtime|OperationSubject|struct|
 ticketry-workspace-runtime|PROTECTED_COLUMNS|const|
@@ -1389,6 +1662,7 @@ ticketry-workspace-runtime|Slice4Readiness|struct|
 ticketry-workspace-runtime|SourceClassification|enum|
 ticketry-workspace-runtime|VERSION|const|
 ticketry-workspace-runtime|VerifiedRunWorktree|struct|
+ticketry-workspace-runtime|WORKSPACE_PRESENCE_MIGRATION_ID|const|
 ticketry-workspace-runtime|WorkItemClosureFailureView|struct|
 ticketry-workspace-runtime|WorkspaceHandoffError|struct|
 ticketry-workspace-runtime|WorkspaceHandoffErrorCode|enum|
@@ -1431,14 +1705,19 @@ ticketry-workspace-runtime|adopt_worktrees|fn|
 ticketry-workspace-runtime|apply_worktree_column_policy|fn|
 ticketry-workspace-runtime|canonical_uuid|fn|
 ticketry-workspace-runtime|compact_uuid|fn|
+ticketry-workspace-runtime|has_pending_workspace_operations|fn|
 ticketry-workspace-runtime|install_pull_request_url_migration|fn|
 ticketry-workspace-runtime|install_ship_record_migration|fn|
 ticketry-workspace-runtime|install_workspace_operations|fn|
+ticketry-workspace-runtime|install_workspace_presence|fn|
 ticketry-workspace-runtime|module_folder|fn|
 ticketry-workspace-runtime|owned_tables|fn|
 ticketry-workspace-runtime|preflight|fn|
+ticketry-workspace-runtime|prepare_board_module_folder|fn|
 ticketry-workspace-runtime|publish_readiness|fn|
 ticketry-workspace-runtime|published_readiness_is_complete|fn|
+ticketry-workspace-runtime|reconcile_board_design_files|fn|
+ticketry-workspace-runtime|refresh_workspace_presence|fn|
 ticketry-workspace-runtime|register_design_document_graphql|fn|
 ticketry-workspace-runtime|register_directory_completion_graphql|fn|
 ticketry-workspace-runtime|register_workspace_worktree_graphql|fn|
@@ -1447,7 +1726,10 @@ ticketry-workspace-runtime|register_worktree_persistence_graphql|fn|
 ticketry-workspace-runtime|register_worktree_status_graphql|fn|
 ticketry-workspace-runtime|resolve_launch_worktree_owner|fn|
 ticketry-workspace-runtime|resolve_worktree_owner|fn|
+ticketry-workspace-runtime|run_board_workspace_link|fn|
 ticketry-workspace-runtime|staging_file_name|fn|
+ticketry-workspace-runtime|synchronize_board_workspace|fn|
 ticketry-workspace-runtime|validate_schema|fn|
 ticketry-workspace-runtime|verify_workspace_operations|fn|
+ticketry-workspace-runtime|watch_board_design_files|fn|
 ticketry-workspace-runtime|worktrees_adopted|fn|

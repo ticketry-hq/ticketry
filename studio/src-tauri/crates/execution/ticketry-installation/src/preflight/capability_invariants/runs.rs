@@ -27,7 +27,25 @@ pub(crate) fn invariants() -> Vec<Invariant> {
             area: Area::Capability,
             rule: "every Agent Run records a routing scope Ticketry can resume",
             requires: &["agent_runs.scope"],
-            query: format!("SELECT id AS identity FROM agent_runs WHERE scope NOT IN {SCOPES}"),
+            query: format!(
+                "SELECT id AS identity FROM agent_runs
+                     WHERE scope NOT IN {SCOPES} AND scope <> 'board_move_pending'"
+            ),
+        },
+        Invariant {
+            code: "board-move-preparation-unbound",
+            area: Area::Capability,
+            rule: "every prepared Board Move has its exact inactive destination run",
+            requires: &["agent_runs.closed_at", "board_chat_move_receipts.phase"],
+            query: "SELECT r.id AS identity FROM agent_runs r
+                    WHERE r.scope = 'board_move_pending'
+                      AND (r.status <> 'board_move_prepared' OR r.ended_at IS NULL
+                           OR r.closed_at IS NULL OR NOT EXISTS (
+                              SELECT 1 FROM board_chat_move_receipts m
+                              WHERE m.destination_run_id = r.id AND m.phase IN ('prepared', 'failed')
+                                AND m.destination_environment_id = r.t3_environment_id
+                                AND m.destination_thread_id = r.t3_thread_id))"
+                .to_owned(),
         },
         Invariant {
             code: "run-resumed-from-missing",

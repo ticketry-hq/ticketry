@@ -55,6 +55,7 @@ export {
   retainRestoredAgentRun,
   subscribeAgentStatusHolding,
 } from "./apolloHolding";
+export type { BoardPreference } from "./stream/statusFacts";
 // stream/statusStreamFeed (subscription wiring, transport client, and cursor
 // retention) and retryAutomationAttempt are NOT re-exported: most hub
 // consumers only need selectors/cache hooks, and re-exporting the feed
@@ -69,6 +70,7 @@ export type {
   AutomationAttemptRecord,
   RawLifecycleState,
   RunPresentationState,
+  BoardRunLocation,
   RunRecord,
 } from "./types";
 export {

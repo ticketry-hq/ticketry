@@ -45,14 +45,14 @@ function normalizeStates(catalog: WorkTrackerProjectOpenQuery) {
     updated_at: publicWorktrackerTimestamp(state.updated_at),
   })).sort((left, right) =>
     left.sort_order - right.sort_order
-    || left.created_at.localeCompare(right.created_at)
+    || left.id.localeCompare(right.id)
   );
 }
 
 function normalizeIssueTypes(catalog: WorkTrackerProjectOpenQuery) {
   return catalog.issue_types.nodes.slice().sort((left, right) =>
     left.sort_order - right.sort_order
-    || left.created_at.localeCompare(right.created_at)
+    || left.id.localeCompare(right.id)
   );
 }
 

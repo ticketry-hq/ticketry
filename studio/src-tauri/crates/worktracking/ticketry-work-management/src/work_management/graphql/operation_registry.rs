@@ -25,8 +25,20 @@ pub(super) const DOMAIN_OPERATIONS: &[DomainOperation] = &[
         reason: "IssueType reorder validates the complete project-owned type set and replaces its ordering atomically.",
     },
     DomainOperation {
+        field: "reorder_sprint_goals",
+        reason: "Sprint Goal reorder validates and replaces the complete order for one open Sprint in one transaction.",
+    },
+    DomainOperation {
         field: "remove_state_from_issue_type_workflow",
         reason: "Workflow membership is graph reachability rather than model CRUD and requires revision-guarded transition repair.",
+    },
+    DomainOperation {
+        field: "leave_shared_board",
+        reason: "Leaving revokes this Mac's shared authority while retaining its independent copy.",
+    },
+    DomainOperation {
+        field: "remove_board_mac",
+        reason: "Removal revokes an enrolled Mac's session and releases its peer-retention obligation.",
     },
     DomainOperation {
         field: "acknowledge_onboarding",
@@ -46,7 +58,10 @@ pub(super) fn assert_complete() {
             "reorder_sprint",
             "reorder_states",
             "reorder_issue_types",
+            "reorder_sprint_goals",
             "remove_state_from_issue_type_workflow",
+            "leave_shared_board",
+            "remove_board_mac",
             "acknowledge_onboarding",
         ]
     );
@@ -73,7 +88,10 @@ mod tests {
                 "reorder_sprint",
                 "reorder_states",
                 "reorder_issue_types",
+                "reorder_sprint_goals",
                 "remove_state_from_issue_type_workflow",
+                "leave_shared_board",
+                "remove_board_mac",
                 "acknowledge_onboarding",
             ]
         );

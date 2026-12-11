@@ -298,8 +298,14 @@ async fn repair_duplicate_task_ranks(
     siblings.sort_by(|left, right| {
         left.rank
             .cmp(&right.rank)
-            .then_with(|| right.sequence_id.cmp(&left.sequence_id))
-            .then_with(|| right.id.cmp(&left.id))
+            .then_with(|| {
+                if left.rank.is_empty() {
+                    right.sequence_id.cmp(&left.sequence_id)
+                } else {
+                    std::cmp::Ordering::Equal
+                }
+            })
+            .then_with(|| left.id.cmp(&right.id))
     });
     siblings.retain(|row| row.id != current.id);
 

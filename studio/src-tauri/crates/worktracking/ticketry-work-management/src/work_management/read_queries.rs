@@ -2,8 +2,8 @@ use std::collections::{HashMap, HashSet};
 use ticketry_entities::StringList;
 
 use sea_orm::{
-    ColumnTrait, DatabaseConnection, DbErr, EntityTrait, JoinType, QueryFilter, QueryOrder,
-    QuerySelect, RelationTrait,
+    sea_query::Expr, ColumnTrait, DatabaseConnection, DbErr, EntityTrait, JoinType, QueryFilter,
+    QueryOrder, QuerySelect, RelationTrait,
 };
 
 use super::read_types as output;
@@ -150,7 +150,7 @@ pub async fn modules(
             id: uuid(&row.id),
             name: row.name,
             project_id: uuid(&row.project_id),
-            sequence_id: row.sequence_id,
+            sequence_id: row.sequence_id.clone(),
             key: format!("{}-{}", project.slug, row.sequence_id),
             is_archived: row.is_archived,
             issue_type: uuid(&row.issue_type_id),
@@ -176,7 +176,7 @@ pub async fn work_items(
     }
     let rows = query
         .order_by_asc(issue::Column::Rank)
-        .order_by_asc(issue::Column::SequenceId)
+        .order_by_asc(Expr::cust("CASE WHEN rank = '' THEN sequence_id END"))
         .order_by_asc(issue::Column::Id)
         .all(database)
         .await?;
@@ -224,7 +224,7 @@ pub async fn work_item(
             .one(database)
             .await?
     } else if let Some((slug, sequence)) = id_or_key.rsplit_once('-') {
-        if let Ok(sequence_id) = sequence.parse::<i32>() {
+        if let Ok(sequence_id) = sequence.parse::<ticketry_entities::TicketNumber>() {
             let project = project::Entity::find()
                 .filter(project::Column::Slug.eq(slug.to_uppercase()))
                 .one(database)
@@ -284,7 +284,7 @@ async fn project_work_items(
                 id: uuid(&row.id),
                 name: row.name,
                 project_id: uuid(&row.project_id),
-                sequence_id: row.sequence_id,
+                sequence_id: row.sequence_id.clone(),
                 state: row.state_id.as_deref().map(uuid),
                 state_revision: row.state_revision,
                 description: row.description,

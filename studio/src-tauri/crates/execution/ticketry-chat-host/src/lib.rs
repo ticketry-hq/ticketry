@@ -46,14 +46,15 @@ mod attached_host;
 mod attached_search;
 mod attached_server_record;
 mod attached_sign_in;
-mod blocking_work;
 mod auth_session;
+mod blocking_work;
 mod chat_endpoint;
 mod chat_host_executable;
 mod child_threads;
 mod command_journal;
 mod dev_endpoint;
 mod download_partial;
+mod environment_router;
 mod first_turn_check;
 mod follow_up_delivery;
 mod host_access;
@@ -73,7 +74,15 @@ mod launch_send;
 mod launch_service;
 mod launch_settlement;
 mod lifecycle_mapping;
+mod linked_peer;
+mod linked_peer_admission;
+mod linked_peer_readiness;
+mod local_provider_readiness;
+mod preview_dial;
+mod board_thread_handoff;
 mod model_selection;
+#[cfg(test)]
+mod move_conversation;
 mod orchestration_commands;
 mod outside_activity;
 mod pairing;
@@ -89,6 +98,8 @@ mod pin;
 mod private_file;
 mod quarantine_attribute;
 mod release_pin;
+mod remote_chat_view;
+mod remote_chat_endpoint;
 mod route_verdict;
 mod rpc_connection;
 mod rpc_envelope;
@@ -104,13 +115,13 @@ mod runtime_installer;
 mod runtime_record;
 mod secret;
 mod server_mode;
-mod switch_pending;
 mod settings_access;
 mod settings_patch;
 mod shell_snapshot;
 mod sidecar_process;
 mod supervisor;
 mod supervisor_hold;
+mod switch_pending;
 mod t3_connect_status;
 mod t3_project;
 mod t3_watch_store;
@@ -133,45 +144,62 @@ mod test_store;
 mod test_support;
 
 pub use archive_unpack::inspect_release_archive;
-pub use attached_disconnect::{disconnect_attached_server, Disconnected};
+pub use attached_disconnect::{
+    Disconnected, disconnect_attached_environment, disconnect_attached_server,
+};
 pub use attached_host::{AttachedHost, AttachedHostConfig};
-pub use attached_server_record::{saved_connection, AttachedConnection};
-pub use attached_sign_in::{connect, ConnectRefusal, SignedIn};
-pub use blocking_work::{blocking_work, BlockingWork};
+pub use attached_server_record::{AttachedConnection, saved_connection, saved_connections};
+pub use attached_sign_in::{ConnectRefusal, SignedIn, connect};
+pub use blocking_work::{BlockingWork, blocking_work};
 pub use chat_endpoint::{ChatEndpoint, SupervisedEndpoint, ThreadLookupError};
 pub use chat_host_executable::ChatHostExecutable;
-pub use dev_endpoint::{DevEndpoint, DevEndpointError, PublicChatEndpoint, DEV_ENDPOINT_VARIABLE};
+pub use dev_endpoint::{DEV_ENDPOINT_VARIABLE, DevEndpoint, DevEndpointError, PublicChatEndpoint};
+pub use environment_router::EnvironmentRouter;
 pub use host_config::{
     ChatHostConfig, ChatHostConfigError, T3_DEFAULT_PORT, T3_EXECUTABLE_VARIABLE, T3_PORT_VARIABLE,
 };
 pub use host_status::{ChatHostStatus, ChatHostStatusReason};
 pub use install_record::InstallSource;
-pub use install_status::{ChatHostInstallStatus, InstallFailureReason, InstallRefusal, RetryReason};
-pub use installed_runtime_check::{verify_installation_at_launch, LaunchCheck};
+pub use install_status::{
+    ChatHostInstallStatus, InstallFailureReason, InstallRefusal, RetryReason,
+};
+pub use installed_runtime_check::{LaunchCheck, verify_installation_at_launch};
 pub use launch_recovery::ChatLaunchRecovery;
 #[cfg(feature = "test-checkpoints")]
 pub use launch_service::AfterReplyCheckpoint;
 pub use launch_service::ChatRunHost;
-pub use pairing::{mint_pairing_token, PairingError, PairingToken};
+pub use linked_peer::{LinkedPeer, LinkedPeerError, LinkedPeerSession};
+pub use linked_peer_readiness::LinkedPeerReadiness;
+pub use preview_dial::LinkedPeerTunnelTickets;
+pub use board_thread_handoff::{
+    BoardThreadHandoff, BoardThreadHandoffOutcome, BoardThreadLanding, BoardThreadRebind,
+    BoardThreadRebindOutcome, BoardThreadTransfer,
+};
+pub use pairing::{PairingError, PairingToken, mint_pairing_token};
 pub use phone_access::{PhoneAccess, PhoneAccessError};
 pub use phone_address_check::PhoneAddressCheck;
-pub use phone_app_pin::{PhoneAppPin, PHONE_APP_PIN};
+pub use phone_app_pin::{PHONE_APP_PIN, PhoneAppPin};
 pub use phone_devices::PhoneDevice;
 pub use phone_pairing::PhonePairing;
 pub use phone_route::PhoneRoute;
-pub use pin::{T3Pin, T3_PIN};
-pub use release_pin::{t3_release_pin, ReleaseAsset, ReleaseTree, T3ReleasePin};
-pub use route_verdict::{route_verdict, RouteReport, RouteVerdict};
+pub use pin::{T3_PIN, T3Pin};
+pub use release_pin::{ReleaseAsset, ReleaseTree, T3ReleasePin, t3_release_pin};
+pub use route_verdict::{RouteReport, RouteVerdict, route_verdict};
 pub use run_grant::TicketRunAuthority;
 pub use run_server_names::RunServerNames;
 pub use run_threads::RunThread;
 pub use runtime_installer::{ChatHostInstaller, InstallSupervision};
-pub use server_mode::{read_server_mode, write_server_mode, ServerMode};
-pub use switch_pending::SwitchPending;
+pub use server_mode::{
+    ChatDeviceDefault, ServerMode, read_chat_device_default, read_server_mode,
+    write_chat_device_default, write_server_mode,
+};
 pub use sidecar_process::stop_recorded_chat_host;
 pub use supervisor::ChatHostSupervisor;
 pub use supervisor_hold::SupervisorHold;
+pub use switch_pending::SwitchPending;
 pub use t3_connect_status::T3ConnectStatus;
-pub use thread_snapshot::{fetch_thread_standing, ThreadStanding};
+pub use thread_snapshot::{ThreadStanding, fetch_thread_standing};
 pub use tree_digest::TreeListing;
 pub use watcher::ChatWatcherRuntime;
+
+pub use remote_chat_view::{preflight_remote_chat_view, RemoteChatViewPreflight, RemoteChatViewRefusal};

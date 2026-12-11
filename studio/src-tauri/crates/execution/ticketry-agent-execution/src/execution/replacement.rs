@@ -1,7 +1,7 @@
-//! Ending a work item's previous agents before a replacement launch.
+//! Ending a ticket's prior Workflow runs before a replacement launch.
 //!
-//! A fresh launch must own the work item alone: every still-live run, on the
-//! terminal or the chat host, is ended and confirmed before the destination
+//! A workflow replacement requires its previous Workflow runs, on the
+//! terminal or chat host, to be ended and confirmed before the destination
 //! spawns (see `run_ending`), and a failure to end one settles the launching
 //! Automation Attempt so it cannot wait forever. A chat run whose host could
 //! not confirm its work stopped settles `previous_run_unconfirmed`; a live
@@ -20,7 +20,7 @@ use ticketry_work_management::{mark_delivered, CallerScope, LaunchPolicyDecision
 
 use super::run_ending::{end_live_runs, RunEndingError};
 
-/// End every live run the work item still owns, then either return so the
+/// End previous Workflow runs, then either return so the
 /// replacement can launch or spend the decision and settle the attempt with
 /// the failure. A destination that cannot launch leaves the current agent
 /// alone, and execute_accepted must not spawn until the end is confirmed.
@@ -40,7 +40,7 @@ pub(super) async fn end_live_agents(
         cleanup,
         chat,
         &decision.task_id,
-        Some(destination_run_id),
+        destination_run_id,
     )
     .await;
     if let Err(error) = ended {

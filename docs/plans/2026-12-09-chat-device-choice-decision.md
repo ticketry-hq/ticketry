@@ -80,6 +80,16 @@ This was proved in Chromium (Playwright). WKWebView follows the same cookie
 rules (host-scoped, distinct names), but the check in a real chat view belongs
 to CDN-3617.
 
+**Implementation adjustment:** shipped chat views use a named WK store per Ticketry data
+directory and environment. This keeps an old port's cookies out of another environment even if
+the port is reused. The macOS 14 gate already used by native Chat applies to these stores. After
+this change the first view uses the normal pairing flow to sign in again. Disconnect closes that
+environment's views, clears its browsing data through an awaited WebKit callback, and removes
+the named store. Clearing before removal matters because WebKit can retain a deleted store’s
+cookies in its network process while another view is open. A hidden native check linked the
+production clearing callback, cleared two synthetic port cookies on one environment, and
+preserved the other environment’s open view and cookie.
+
 What the Phase 6 rules need:
 
 | Rule | Today | Change |
@@ -172,7 +182,7 @@ rely on that.
 | Task | What this decision fixes for it |
 | --- | --- |
 | CDN-3616 Show T3's thread sidebar | Not blocked by this note. It carries answer 5: no filter, route-lock clicks to tabs, new-thread controls hidden, T3's narrow-width sheet kept, palette tokens on the sidebar. |
-| CDN-3617 Keep more than one environment connected | Answer 3 is its change list: per-environment S1, D20, watcher, cleanup and recovery; D16 and D17 removed; the router in `ChatHostSlot`; endpoint map; scoped cookie removal; `t3_run_servers` by scheme. Prove it in a real chat view (WKWebView) too. |
+| CDN-3617 Keep more than one environment connected | Answer 3 is its change list: per-environment S1, D20, watcher, cleanup and recovery; D16 and D17 removed; the router in `ChatHostSlot`; endpoint map; environment-scoped WK stores and disconnect cleanup; `t3_run_servers` by scheme. Prove it in a real chat view (WKWebView) too. |
 | CDN-3618 Manage chat devices in Settings > Conversations | The **Chat server** choice becomes a device list: the built-in host (install state) and T3 Code (Connect / Disconnect), with no restart sentence. Add the default chat device here. |
 | CDN-3619 Choose the device when launching a chat | It extends the run-host menu, the composer host select and the Default host. Device names appear only when two chat devices are present. The launch carries the chosen environment id. |
 | CDN-3620 Show which device a chat runs on | The run badge and tab name the device, for example "T3 Code" or "Built-in". The offline state replaces `otherServer` with a recovery action. |
@@ -205,7 +215,7 @@ No new tasks are needed. Other-machine devices are a separate story if wanted.
 
 ## Open items
 
-- WKWebView check of two sign-ins in `CHAT_DATA_STORE` (CDN-3617).
+- Full Ticketry check with two pinned T3 Code sign-ins, a port move and scoped Disconnect (CDN-3617).
 - Whether `mod+b` clashes with a Ticketry chord (CDN-3616).
 - The default chat device when the default is missing or offline: proposed to
   be refused `chat_host_unavailable`, as Phase 6 does for an attached host

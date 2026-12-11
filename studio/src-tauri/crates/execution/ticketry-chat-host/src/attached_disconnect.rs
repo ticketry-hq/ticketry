@@ -15,15 +15,15 @@ use std::path::Path;
 use std::time::Duration;
 
 use sea_orm::{ConnectionTrait, DbBackend, Statement};
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
-use crate::attached_auth_http::{read_descriptor, DescriptorRead};
+use crate::attached_auth_http::{DescriptorRead, read_descriptor};
 use crate::attached_host::AttachedHost;
-use crate::attached_server_record::delete_record;
+use crate::attached_server_record::{delete_environment_record, saved_connection};
 use crate::chat_endpoint::ChatEndpoint;
 use crate::host_status::ChatHostStatus;
 use crate::rpc_connection::RpcConnection;
-use crate::run_servers::{found_names, GET_SETTINGS};
+use crate::run_servers::{GET_SETTINGS, belongs_to_other_environment, found_names};
 use crate::settings_patch::UPDATE_SETTINGS;
 
 const CLEANUP_LIMIT: Duration = Duration::from_secs(5);
@@ -42,6 +42,28 @@ pub async fn disconnect_attached_server(
     data_dir: &Path,
     host: Option<&AttachedHost>,
 ) -> io::Result<Disconnected> {
+    let identity = host
+        .and_then(AttachedHost::connection)
+        .or_else(|| saved_connection(data_dir))
+        .map(|connection| connection.environment_id);
+    let Some(environment) = identity else {
+        return Ok(Disconnected {
+            removed_run_servers: false,
+        });
+    };
+    disconnect_attached_environment(data_dir, &environment, host).await
+}
+
+/// Disconnects only the named attached environment.
+pub async fn disconnect_attached_environment(
+    data_dir: &Path,
+    environment: &str,
+    host: Option<&AttachedHost>,
+) -> io::Result<Disconnected> {
+    let host = host.filter(|host| {
+        host.connection()
+            .is_some_and(|c| c.environment_id == environment)
+    });
     let removed_run_servers = match host {
         Some(host) if host.status() == ChatHostStatus::Ready => {
             tokio::time::timeout(CLEANUP_LIMIT, remove_install_entries(host))
@@ -50,7 +72,7 @@ pub async fn disconnect_attached_server(
         }
         _ => false,
     };
-    delete_record(data_dir)?;
+    delete_environment_record(data_dir, environment)?;
     if let Some(host) = host {
         host.check_now();
     }
@@ -77,10 +99,18 @@ async fn remove_install_entries(host: &AttachedHost) -> bool {
     let Ok(settings) = connection.call(GET_SETTINGS, json!({})).await else {
         return false;
     };
-    let names: Vec<String> = found_names(&settings, &host.run_server_names())
-        .into_iter()
-        .map(|(name, _)| name)
-        .collect();
+    let mut names = Vec::new();
+    for (name, _) in found_names(&settings, &host.run_server_names()) {
+        if let Some(store) = host.run_store() {
+            if belongs_to_other_environment(store, &name, endpoint.environment_id())
+                .await
+                .unwrap_or(true)
+            {
+                continue;
+            }
+        }
+        names.push(name);
+    }
     if names.is_empty() {
         return true;
     }

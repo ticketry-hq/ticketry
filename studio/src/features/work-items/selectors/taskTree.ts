@@ -15,7 +15,7 @@ export interface TreeWorkItem {
   id: TaskId;
   name: string;
   key?: string | null;
-  sequence_id: number | null;
+  sequence_id: string | number | null;
   rank?: string;
   parent_id: string | null;
   state: string | null;
@@ -41,7 +41,7 @@ function compareRankAscending(
   const aHasRank = typeof aRank === "string" && aRank.length > 0;
   const bHasRank = typeof bRank === "string" && bRank.length > 0;
   if (aHasRank && bHasRank) {
-    if (aRank === bRank) return b.index - a.index;
+    if (aRank === bRank) return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
     return aRank! < bRank! ? -1 : 1;
   }
   if (aHasRank) return -1;
@@ -76,10 +76,9 @@ export function orderedTaskSections(
   const orderedStates = [...states].sort((a, b) => {
     if (
       typeof a.sort_order === "number" &&
-      typeof b.sort_order === "number" &&
-      a.sort_order !== b.sort_order
+      typeof b.sort_order === "number"
     ) {
-      return a.sort_order - b.sort_order;
+      return a.sort_order - b.sort_order || (a.id ?? "").localeCompare(b.id ?? "");
     }
     return (
       (STATE_GROUP_ORDER[a.group.toLowerCase()] ?? 99) -

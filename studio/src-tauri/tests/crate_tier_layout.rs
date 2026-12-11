@@ -11,9 +11,11 @@ const TIERS: [(&str, u8); 6] = [
     ("app", 5),
 ];
 
-const EXPECTED_CRATES: [&str; 24] = [
+const EXPECTED_CRATES: [&str; 26] = [
     "tauri-graphql",
     "ticketry-agent-execution",
+    "ticketry-board-link",
+    "ticketry-board-sync",
     "ticketry-chat-host",
     "ticketry-codex-app-server",
     "ticketry-data-directory",

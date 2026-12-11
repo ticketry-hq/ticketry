@@ -70,6 +70,7 @@ async fn initial_authored_agent_delivery_preserves_automation_identity_and_runs_
     )).await.unwrap();
     let decision = LaunchPolicyResolver::new(database.clone())
         .resolve(LaunchPolicyRequest {
+            chat_environment_id: None,
             task_id: CHILD_A.into(),
             destination_state_id: None,
             provider_override: None,

@@ -23,6 +23,19 @@ async fn a_run_worktree_is_child_owned_and_cuts_the_shared_ancestors_committed_h
         RepositoryLocks::default(),
     );
     let operation = uuid::Uuid::new_v4().to_string();
+    // Run worktrees are a core-edition capability; Pocock refuses the claim
+    // and leaves only the shared ancestor's checkout.
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) {
+        let Err(refused) = service.create_run(CHILD_TASK, &operation).await else {
+            panic!("Pocock refuses a run worktree");
+        };
+        assert_eq!(
+            refused.code(),
+            ticketry_workspace_runtime::WorktreeCreateErrorCode::OperationInvalid
+        );
+        assert_eq!(fixture.rows().await.len(), 1);
+        return;
+    }
     let answer = service
         .create_run(CHILD_TASK, &operation)
         .await
@@ -55,6 +68,10 @@ async fn a_run_worktree_is_child_owned_and_cuts_the_shared_ancestors_committed_h
 
 #[tokio::test]
 async fn a_crashed_run_creation_recovers_one_child_checkout_and_retains_its_original_base() {
+    // Run worktrees are a core-edition capability.
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) {
+        return;
+    }
     use ticketry_workspace_runtime::{
         RepositoryLocks, WorkspaceOperationIntent, WorkspaceOperationJournal,
         WorkspaceOperationKind, WorktreeCreateService,

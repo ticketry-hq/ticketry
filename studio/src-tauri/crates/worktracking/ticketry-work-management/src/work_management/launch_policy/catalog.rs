@@ -8,6 +8,7 @@ use ticketry_settings::{read_global_launch_default, GlobalLaunchDefault};
 
 pub(super) struct CatalogReader<'a> {
     database: &'a DatabaseConnection,
+    person_id: Option<&'a str>,
 }
 
 pub(super) struct ProviderSelection {
@@ -19,8 +20,8 @@ pub(super) struct ProviderSelection {
 }
 
 impl<'a> CatalogReader<'a> {
-    pub(super) fn new(database: &'a DatabaseConnection) -> Self {
-        Self { database }
+    pub(super) fn new(database: &'a DatabaseConnection, person_id: Option<&'a str>) -> Self {
+        Self { database, person_id }
     }
 
     pub(super) async fn resolve(
@@ -112,7 +113,9 @@ impl<'a> CatalogReader<'a> {
             }
         };
         let provider_row = self.provider(&provider).await?;
-        require_activated(&provider_row)?;
+        if !self.activation().await?.map_or(provider_row.activated, |active| active.contains(&provider)) {
+            return Err(rejected("provider_not_activated", format!("Agent/provider '{provider}' is not activated.")));
+        }
         if let Some(selected) = &model {
             if selected.provider_slug != provider {
                 return Err(rejected(
@@ -162,11 +165,21 @@ impl<'a> CatalogReader<'a> {
     }
 
     async fn has_activated_provider(&self) -> Result<bool, LaunchPolicyError> {
+        if let Some(active) = self.activation().await? {
+            return Ok(!active.is_empty());
+        }
         Ok(provider::Entity::find()
             .filter(provider::Column::Activated.eq(true))
             .one(self.database)
             .await?
             .is_some())
+    }
+
+    async fn activation(&self) -> Result<Option<std::collections::BTreeSet<String>>, LaunchPolicyError> {
+        match self.person_id {
+            Some(person_id) => Ok(Some(ticketry_settings::provider_activation_for_person(self.database, person_id).await?)),
+            None => Ok(ticketry_settings::current_provider_activation(self.database).await?),
+        }
     }
 
     async fn model_by_id(&self, id: &str) -> Result<ModelRow, LaunchPolicyError> {
@@ -248,18 +261,11 @@ impl<'a> CatalogReader<'a> {
     }
 
     async fn global_default(&self) -> Result<Option<GlobalLaunchDefault>, LaunchPolicyError> {
-        Ok(read_global_launch_default(self.database).await?)
+        match self.person_id {
+            Some(person_id) => Ok(ticketry_settings::read_launch_default_for_person(self.database, person_id).await?),
+            None => Ok(read_global_launch_default(self.database).await?),
+        }
     }
-}
-
-fn require_activated(provider: &provider::Model) -> Result<(), LaunchPolicyError> {
-    if provider.activated {
-        return Ok(());
-    }
-    Err(rejected(
-        "provider_not_activated",
-        format!("Agent/provider '{}' is not activated.", provider.slug),
-    ))
 }
 
 fn rejected(code: &'static str, message: impl Into<String>) -> LaunchPolicyError {

@@ -598,8 +598,15 @@ describe("overhaul acceptance — Conversations", () => {
     await act(async () => useClientStore.getState().selectModule("module-2"));
     await expectConfigurationClosed();
     expect(useClientStore.getState().selectedModuleId).toBe("module-2");
+    expect(useClientStore.getState().selectedTaskId).toBeNull();
+    await openConfiguration();
+    expect(useClientStore.getState().workspaceSelection).toMatchObject({
+      kind: "conversation-configuration",
+      moduleId: "module-2",
+    });
 
     await act(async () => useClientStore.getState().selectModule("module-1"));
+    await expectConfigurationClosed();
     await openConfiguration();
     await act(async () => useStudioStore.getState().selectProject("project-2"));
     await expectConfigurationClosed();

@@ -32,6 +32,83 @@ fn views_are_created_lazily_and_reused() {
 }
 
 #[test]
+fn a_changed_origin_rebuilds_the_same_runs_child_view() {
+    let mut views = ChatViews::default();
+    let route = |origin: &str| BoundRoute {
+        environment_id: "office".into(),
+        origin: origin.into(),
+        thread_path: "/office/thread".into(),
+        remote: None,
+    };
+    let first = views
+        .select_bound("a", "thread", 1, route("http://127.0.0.1:45000"))
+        .unwrap()
+        .create
+        .unwrap();
+    let changed = views
+        .select_bound("a", "thread", 2, route("http://127.0.0.1:45001"))
+        .unwrap();
+    assert_eq!(changed.evict, vec![first.clone()]);
+    let second = changed.create.unwrap();
+    assert_ne!(first, second);
+    assert!(views.is_current(&second, 2));
+}
+
+#[test]
+fn source_sign_out_releases_the_remote_endpoint_with_its_child() {
+    let directory = tempfile::tempdir().unwrap();
+    let connection = directory.path().join("endpoint.json");
+    std::fs::write(
+        &connection,
+        serde_json::json!({
+            "origin": "http://127.0.0.1:45000",
+            "environmentId": "office",
+            "threads": {},
+            "bearerTokenFile": directory.path().join("not-read"),
+            "pairingCommand": ["/usr/bin/false"],
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let endpoint = Arc::new(ticketry_chat_host::DevEndpoint::from_file(&connection).unwrap());
+    let mut views = ChatViews::default();
+    let remote = views
+        .select_bound(
+            "remote",
+            "thread",
+            1,
+            BoundRoute {
+                environment_id: "office".into(),
+                origin: endpoint.origin().into(),
+                thread_path: "/office/thread".into(),
+                remote: Some(RemoteRoute {
+                    authority: crate::desktop::board_chat::BoardChatAuthority::fixture("home"),
+                    endpoint: endpoint.clone(),
+                }),
+            },
+        )
+        .unwrap()
+        .create
+        .unwrap();
+    // A Live view still checks its authority, at the slower local-read rate.
+    views.view_mut(&remote).unwrap().state = ChatTabState::Live;
+    let now = Instant::now();
+    assert!(views.claim_remote_check(&remote, 1, now));
+    assert!(!views.claim_remote_check(&remote, 1, now + Duration::from_millis(250)));
+    assert!(views.claim_remote_check(&remote, 1, now + Duration::from_secs(2)));
+    let local = created(&mut views, "local", 2);
+    assert!(!views.claim_remote_check(&remote, 1, now + Duration::from_secs(4)));
+    assert!(!views.claim_remote_check(&local, 2, now + Duration::from_secs(4)));
+    assert_eq!(Arc::strong_count(&endpoint), 2);
+    assert_eq!(
+        views.remove_routes(|route| route.depends_on_environment("home")),
+        vec![remote]
+    );
+    assert_eq!(Arc::strong_count(&endpoint), 1);
+    assert!(views.is_current(&local, 2));
+}
+
+#[test]
 fn a_stale_selection_is_ignored() {
     let mut views = ChatViews::default();
     created(&mut views, "a", 5);
@@ -147,7 +224,7 @@ fn a_second_return_inside_the_window_checks_the_thread() {
     );
     assert!(!views.wants_sample(&a));
     assert_eq!(
-        views.settle_from_standing(&a, ThreadStanding::Present),
+        views.settle_from_standing(&a, 1, Some(ThreadStanding::Present)),
         Some(ChatTabState::Wandered)
     );
 }
@@ -169,8 +246,32 @@ fn a_page_that_never_runs_the_lock_is_checked_against_the_host() {
         GuardStep::CheckStanding
     );
     assert_eq!(
-        views.settle_from_standing(&a, ThreadStanding::Unreachable),
+        views.settle_from_standing(&a, 1, None),
         Some(ChatTabState::HostUnreachable)
+    );
+}
+
+#[test]
+fn a_reselected_view_ignores_the_previous_standing_check() {
+    let mut views = ChatViews::default();
+    let a = created(&mut views, "a", 1);
+    let now = Instant::now();
+    assert_eq!(
+        views.decide(&a, RouteVerdict::CheckThread, now).unwrap().0,
+        GuardStep::CheckStanding
+    );
+
+    views.select("a", "thread-a", 2).unwrap();
+    assert!(views.wants_sample(&a));
+    assert_eq!(
+        views.decide(&a, RouteVerdict::CheckThread, now).unwrap().0,
+        GuardStep::CheckStanding
+    );
+    assert_eq!(views.settle_from_standing(&a, 1, None), None);
+    assert!(!views.wants_sample(&a));
+    assert_eq!(
+        views.settle_from_standing(&a, 2, Some(ThreadStanding::Present)),
+        Some(ChatTabState::Wandered)
     );
 }
 
@@ -191,7 +292,10 @@ fn a_page_that_gave_up_settles_from_the_thread_standing() {
                 .0,
             GuardStep::CheckStanding
         );
-        assert_eq!(views.settle_from_standing(&a, standing), Some(state));
+        assert_eq!(
+            views.settle_from_standing(&a, 1, Some(standing)),
+            Some(state)
+        );
         assert_eq!(
             views.decide(&a, RouteVerdict::Live, Instant::now()),
             Some((GuardStep::Hide, None)),

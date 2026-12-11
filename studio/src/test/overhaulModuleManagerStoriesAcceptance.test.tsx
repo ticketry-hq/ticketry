@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { documentOperationName } from "../graphql-foundation/typedDocument";
-import { WorkTrackerWorkItemsDocument } from "../features/work-items";
+import { compareTicketNumbers, WorkTrackerWorkItemsDocument } from "../features/work-items";
 import { useClientStore } from "../state/clientStore";
 import { getStorySprintFilterIntent } from "../features/work-items";
 import { workItem } from "./seam";
@@ -19,7 +19,7 @@ it("[overhaul-639] lazily expands a hidden module into every ordinary Story page
     if (documentOperationName(document) !== "ModuleManagerStories") return boundary.execute(document, variables);
     const input = variables as typeof reads[number]; reads.push(input);
     const data = await boundary.http.executeGraphQl(WorkTrackerWorkItemsDocument, { projectId: "project-1" });
-    const ordered = data.work_items.nodes.filter((row) => row.id === "story-first" || row.id === "story-later").sort((left, right) => left.sequence_id - right.sequence_id);
+    const ordered = data.work_items.nodes.filter((row) => row.id === "story-first" || row.id === "story-later").sort((left, right) => compareTicketNumbers(left.sequence_id, right.sequence_id));
     return { stories: { __typename: "WorktrackerIssueConnection", nodes: ordered.slice(input.offset, input.offset + 1),
       pageInfo: { __typename: "PageInfo", hasNextPage: input.offset === 0 },
       paginationInfo: { __typename: "PaginationInfo", total: 2 } } } as never;

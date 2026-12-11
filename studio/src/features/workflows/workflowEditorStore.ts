@@ -141,8 +141,9 @@ const EMPTY_STATES: State[] = [];
 const EMPTY_COUNTS: Record<string, number> = {};
 const EMPTY_WORKFLOWS: Record<string, ScopedWorkflowSettings> = {};
 
-const bySortOrder = <T extends { sort_order?: number }>(rows: T[]): T[] =>
-  [...rows].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+const bySortOrder = <T extends { id: string | null; sort_order?: number }>(rows: T[]): T[] =>
+  [...rows].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)
+    || (a.id ?? "").localeCompare(b.id ?? ""));
 
 const countWorkItemsByState = (items: WorkItem[]): Record<string, number> =>
   items.reduce<Record<string, number>>((counts, item) => {

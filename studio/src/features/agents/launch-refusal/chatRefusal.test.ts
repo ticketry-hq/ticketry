@@ -91,12 +91,9 @@ describe("chat refusals", () => {
       actions: ["end_previous_run"],
       previousRunId: "run-7",
     });
-    // A bare code (Run item, Run now) with a live chat run on the ticket.
-    expect(chatRefusalFor("chat_host_unavailable", { liveChatRunId: "run-8" }))
-      .toMatchObject({ actions: ["end_previous_run"], previousRunId: "run-8" });
-    // A live chat run does not change any other refusal.
-    expect(chatRefusalFor("chat_provider_unsupported", { liveChatRunId: "run-8" }))
-      .toMatchObject({ actions: ["run_in_terminal"], previousRunId: null });
+    // A person adding a chat gets destination remedies and keeps existing runs.
+    expect(chatRefusalFor("chat_host_unavailable"))
+      .toMatchObject({ actions: ["retry", "run_in_terminal"], previousRunId: null });
   });
 
   it("reads the code from a desktop string or a refusal body", () => {

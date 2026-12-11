@@ -27,6 +27,8 @@ const DESTINATION_PROMPT: &str =
 
 #[path = "agent_replacement/chat_incumbent.rs"]
 mod chat_incumbent;
+#[path = "agent_replacement/repeated_auto_start.rs"]
+mod repeated_auto_start;
 
 #[tokio::test]
 async fn a_replacing_delivery_ends_the_live_agent_before_launching_once() {
@@ -183,6 +185,8 @@ async fn a_failed_kill_stops_launch_and_retry_kills_again_then_launches() {
 async fn a_handoff_delivers_the_complete_composed_destination_prompt_once() {
     let harness = TerminalLifecycleHarness::start().await;
     let input = harness.data_directory().join("handoff-input.log");
+    let database = harness.database().await;
+    link_handoff_directory(&database, harness.data_directory()).await;
     harness.tmux.create_hosted(
         TASK_RUN_ID,
         &format!(
@@ -195,7 +199,6 @@ async fn a_handoff_delivers_the_complete_composed_destination_prompt_once() {
         "@pt-runtime-namespace",
         &harness.runtime_namespace,
     );
-    let database = harness.database().await;
     database
         .execute_unprepared(&format!(
             "UPDATE agent_terminal_sessions SET agent = 'claude' WHERE agent_run_id = '{TASK_RUN_ID}'; \
@@ -231,8 +234,13 @@ async fn a_handoff_delivers_the_complete_composed_destination_prompt_once() {
             .await
             .unwrap();
 
-    let delivered = std::fs::read_to_string(input).unwrap();
-    assert_eq!(continued.agent_run_id, TASK_RUN_ID);
+    assert_eq!(
+        continued.agent_run_id,
+        TASK_RUN_ID,
+        "{:?}",
+        runtime.events()
+    );
+    let delivered = read_delivered_prompts(&input, &[DESTINATION_PROMPT]).await;
     assert_eq!(
         delivered.matches(DESTINATION_PROMPT).count(),
         1,
@@ -290,6 +298,7 @@ async fn legacy_pending_handoffs_preserve_the_selected_skill_through_reconciliat
     let harness = TerminalLifecycleHarness::start().await;
     let input = harness.data_directory().join("legacy-handoff-input.log");
     let database = harness.database().await;
+    link_handoff_directory(&database, harness.data_directory()).await;
     database
         .execute_unprepared(&format!(
             "UPDATE agent_terminal_sessions SET agent = 'claude' WHERE agent_run_id = '{TASK_RUN_ID}'; \
@@ -360,7 +369,9 @@ async fn legacy_pending_handoffs_preserve_the_selected_skill_through_reconciliat
         0
     );
 
-    let delivered = std::fs::read_to_string(input).unwrap();
+    assert!(runtime.events().is_empty(), "{:?}", runtime.events());
+    let prompts = CASES.map(|(_, _, _, prompt)| prompt);
+    let delivered = read_delivered_prompts(&input, &prompts).await;
     for (_, _, _, prompt) in CASES {
         assert_eq!(delivered.matches(prompt).count(), 1, "{delivered}");
     }
@@ -478,6 +489,7 @@ async fn recorded_decision(
     record(
         database,
         &LaunchPolicyDecision {
+            chat_environment_id: None,
             version: 3,
             decision_id: decision_id.to_owned(),
             policy_identity: "binding:replacement-test".to_owned(),
@@ -525,6 +537,39 @@ async fn seed_attempt(database: &sea_orm::DatabaseConnection) {
         ))
         .await
         .unwrap();
+}
+
+async fn read_delivered_prompts(path: &std::path::Path, prompts: &[&str]) -> String {
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(2);
+    loop {
+        let output = match std::fs::read_to_string(path) {
+            Ok(output) => output,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
+            Err(error) => panic!("read {}: {error}", path.display()),
+        };
+        if prompts.iter().all(|prompt| output.contains(prompt))
+            || tokio::time::Instant::now() >= deadline
+        {
+            return output;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+}
+
+async fn link_handoff_directory(
+    database: &sea_orm::DatabaseConnection,
+    directory: &std::path::Path,
+) {
+    ticketry_work_management::ModuleLinkStore::new(database.clone())
+        .set(MODULE_ID, directory.to_str().unwrap())
+        .await
+        .unwrap();
+    let incumbent = agent_run::Entity::find_by_id(TASK_RUN_ID)
+        .one(database)
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(incumbent.workflow_chat);
 }
 
 fn compact(value: &str) -> String {

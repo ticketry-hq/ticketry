@@ -4,6 +4,7 @@
 
 pub(crate) mod directory_trust;
 pub(crate) mod global_mcp_setup;
+pub(crate) mod module_repository;
 pub(crate) mod terminal_viewer;
 
 use std::path::PathBuf;
@@ -31,6 +32,7 @@ pub async fn desktop_launch_default_coding_agent(
     webview: tauri::Webview,
     issue_id: String,
     host: Option<String>,
+    chat_environment_id: Option<String>,
     services: tauri::State<'_, DesktopServiceState>,
     launch: tauri::State<'_, DesktopLaunchRuntime>,
 ) -> Result<serde_json::Value, String> {
@@ -58,6 +60,7 @@ pub async fn desktop_launch_default_coding_agent(
         &cleanup,
         issue_id,
         host,
+        chat_environment_id,
     )
     .await?;
     Ok(serde_json::json!({ "agent_run_id": session.agent_run_id }))

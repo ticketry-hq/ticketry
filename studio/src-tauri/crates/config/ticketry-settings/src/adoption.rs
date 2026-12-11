@@ -429,6 +429,8 @@ async fn effective_owned_tables(
         table_exists(database, "ticketry_launch_binding_pipeline_migration").await?;
     let profile_installed = table_exists(database, LAUNCH_BINDING_PROFILE_LEDGER).await?;
     let stage_skills_installed = table_exists(database, LAUNCH_BINDING_STAGE_SKILLS_LEDGER).await?;
+    let board_identity_installed =
+        table_exists(database, "board_sync_relation_identity_schema").await?;
     Ok(OWNED_TABLES
         .iter()
         .map(|(table, columns)| {
@@ -447,6 +449,9 @@ async fn effective_owned_tables(
             }
             if *table == "worktracker_launchbinding" && stage_skills_installed {
                 columns.push("stage_skills");
+            }
+            if *table == "worktracker_launchbinding" && board_identity_installed {
+                columns.push("board_sync_id");
             }
             (*table, columns)
         })

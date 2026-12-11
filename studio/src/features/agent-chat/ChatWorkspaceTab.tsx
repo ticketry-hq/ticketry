@@ -27,12 +27,17 @@ export function chatWorkspaceTabPresentation(
   closing = false,
 ): ChatWorkspaceTabPresentation {
   const subject = chat.hosted ? chat.label : terminalLabel ?? chat.label;
-  const accessibleName = `Chat for ${subject}`;
+  const name = chat.ticketChatName ?? "Chat";
+  const owner = chat.location
+    ? [chat.location.person_name, chat.location.mac_name].filter(Boolean).join(" on ")
+    : null;
+  const accessibleName = [`${name} for ${subject}`, owner, chat.location?.last_known ? "Last known" : null]
+    .filter(Boolean).join(" · ");
   return {
-    label: "Chat",
+    label: owner ? `${name} · ${owner}` : name,
     accessibleName,
     title: chat.ended ? `${accessibleName} (ended)` : accessibleName,
-    closeLabel: `Close chat for ${subject}`,
+    closeLabel: `Close ${name.toLowerCase()} for ${subject}`,
     icon: <ChatTabGlyph />,
     badge: <ChatRunBadge chat={chat} />,
     closing,

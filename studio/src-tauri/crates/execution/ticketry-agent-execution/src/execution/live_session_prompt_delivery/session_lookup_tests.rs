@@ -25,6 +25,12 @@ async fn sessions(rows: &str) -> DatabaseConnection {
     sea_orm::ConnectionTrait::execute_unprepared(&database, SESSIONS)
         .await
         .unwrap();
+    sea_orm::ConnectionTrait::execute_unprepared(
+        &database,
+        "CREATE TABLE agent_runs (id varchar PRIMARY KEY, scope varchar NOT NULL, workflow_chat bool NOT NULL)",
+    )
+    .await
+    .unwrap();
     if !rows.is_empty() {
         sea_orm::ConnectionTrait::execute_unprepared(&database, rows)
             .await
@@ -40,7 +46,7 @@ fn row(agent_run_id: &str, terminated: bool, cleanup: bool, agent: &str) -> Stri
     format!(
         "INSERT INTO agent_terminal_sessions VALUES ('{agent_run_id}', '{session_name}', \
          '1fa3c1b1143b4ca2b31a9b5db0b839c6', 'module', 'project', '2026-09-01T00:00:00Z', {}, \
-         'task', NULL, {}, NULL, NULL, 0, NULL, '{agent}');",
+         'task', NULL, {}, NULL, NULL, 0, NULL, '{agent}'); INSERT INTO agent_runs VALUES ('{agent_run_id}', 'task', 1);",
         if terminated {
             "'2026-09-01T01:00:00Z'"
         } else {

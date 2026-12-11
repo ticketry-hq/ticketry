@@ -1,13 +1,44 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { IconChevronDown } from "../../../shared/ui/icons";
+import { nameChatDevices, type ChatDeviceChoices } from "../../agent-chat/server-mode/useChatDeviceChoices";
+import type { BoardRunChoice, BoardRunDestination } from "../../board-sharing/boardRunDestinations";
 import type { ChosenRunHost } from "../terminal";
 
 export const CHOOSE_WHERE_TO_RUN = "Choose where to run";
 
-const ITEMS: readonly { readonly host: ChosenRunHost; readonly text: string }[] = [
-  { host: "terminal", text: "Run in terminal" },
-  { host: "t3_thread", text: "Run in chat" },
-];
+interface MenuItem {
+  key: string;
+  host?: ChosenRunHost;
+  destination?: BoardRunDestination;
+  text: string;
+  unavailable: string | null;
+  /** A reason that asks only for a wait reads muted, not as a fix. */
+  waiting?: boolean;
+  isDefault: boolean;
+  environmentId?: string;
+}
+
+function choices(defaultHost: ChosenRunHost | null, chatNote: string | null, addingChat?: boolean, devices?: ChatDeviceChoices): MenuItem[] {
+  const chat = addingChat ? "Add chat" : "Run in chat";
+  const named = devices && nameChatDevices(devices);
+  const chatItems: MenuItem[] = named
+    ? devices.options.map((device) => ({
+        key: device.key,
+        host: "t3_thread",
+        text: `${chat} · ${device.label}`,
+        unavailable: device.unavailable,
+        isDefault: device.isDefault && defaultHost === "t3_thread",
+        environmentId: device.environmentId ?? undefined,
+      }))
+    : [{
+        key: "chat",
+        host: "t3_thread",
+        text: chat,
+        unavailable: chatNote,
+        isDefault: defaultHost === "t3_thread",
+      }];
+  return [{ key: "terminal", host: "terminal", text: "Run in terminal", unavailable: null, isDefault: defaultHost === "terminal" }, ...chatItems];
+}
 
 const FOCUS_RING =
   "outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-accent";
@@ -17,8 +48,16 @@ export interface RunHostMenuProps {
   readonly defaultHost: ChosenRunHost | null;
   /** Why 'Run in chat' cannot be chosen now; null when it can. */
   readonly chatNote: string | null;
+  readonly addingChat?: boolean;
+  readonly chatDevices?: ChatDeviceChoices;
+  readonly offerChat?: boolean;
+  /** Every other Board Mac; one that cannot take this run is listed with its reason. */
+  readonly boardDestinations?: readonly BoardRunChoice[];
+  readonly onChooseBoard?: (destination: BoardRunDestination) => void;
+  /** The menu opened: the owner may read the Board facts again. */
+  readonly onOpen?: () => void;
   /** Launches with the chosen host; the menu does not launch. */
-  readonly onChoose: (host: ChosenRunHost) => void;
+  readonly onChoose: (host: ChosenRunHost, chatEnvironmentId?: string) => void;
   /** A launch is in flight: the caret is held and the menu closed. */
   readonly pending: boolean;
   /** The main action's name ('Run item', 'Run now'), for the menu's name. */
@@ -40,6 +79,12 @@ export interface RunHostMenuProps {
 export function RunHostMenu({
   defaultHost,
   chatNote,
+  addingChat,
+  chatDevices,
+  offerChat = true,
+  boardDestinations = [],
+  onChooseBoard,
+  onOpen,
   onChoose,
   pending,
   label,
@@ -52,6 +97,21 @@ export function RunHostMenu({
   const focusAtRef = useRef<"first" | "last">("first");
   const menuId = useId();
   const noteId = useId();
+  const locals = choices(defaultHost, chatNote, addingChat, chatDevices);
+  const options = [
+    ...(offerChat ? locals : locals.filter((option) => option.host === "terminal")),
+    ...boardDestinations.map(({ availability, macId, name }): MenuItem => ({
+      key: `board:${macId}`,
+      text: `Run on ${name}`,
+      destination: { macId, name },
+      unavailable: availability.kind === "blocked" ? availability.reason : null,
+      waiting: availability.kind === "blocked" && availability.tone === "checking",
+      isDefault: false,
+    })),
+  ];
+  const firstBoardIndex = options.findIndex((option) => option.destination);
+  const optionKeys = options.map((option) => option.key).join("|");
+  const previousOptionKeys = useRef(optionKeys);
 
   const onFocusLostRef = useRef(onFocusLost);
   onFocusLostRef.current = onFocusLost;
@@ -68,6 +128,15 @@ export function RunHostMenu({
   useLayoutEffect(() => () => {
     if (containerRef.current?.contains(document.activeElement)) onFocusLostRef.current?.();
   }, []);
+
+  useLayoutEffect(() => {
+    const optionsChanged = previousOptionKeys.current !== optionKeys;
+    previousOptionKeys.current = optionKeys;
+    if (open && optionsChanged && document.activeElement === document.body) {
+      setOpen(false);
+      caretRef.current?.focus();
+    }
+  }, [open, optionKeys]);
 
   useEffect(() => {
     if (!open) return;
@@ -88,11 +157,18 @@ export function RunHostMenu({
     if (pending) return;
     focusAtRef.current = at;
     setOpen(true);
+    onOpen?.();
   };
-  const choose = (host: ChosenRunHost) => {
-    if (host === "t3_thread" && chatNote) return;
+  const choose = (item: MenuItem) => {
+    if (item.unavailable) return;
     close();
-    onChoose(host);
+    if (item.destination) {
+      onChooseBoard?.(item.destination);
+    } else if (item.host && item.environmentId) {
+      onChoose(item.host, item.environmentId);
+    } else if (item.host) {
+      onChoose(item.host);
+    }
   };
 
   const onCaretKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
@@ -130,8 +206,8 @@ export function RunHostMenu({
       case "Enter":
       case " ": {
         event.preventDefault();
-        const host = items[current]?.dataset.runHost as ChosenRunHost | undefined;
-        if (host) choose(host);
+        const option = options[current];
+        if (option) choose(option);
         return;
       }
       default:
@@ -162,22 +238,27 @@ export function RunHostMenu({
           role="menu"
           aria-label={`${label}: where to run`}
           onKeyDown={onMenuKeyDown}
-          className="absolute left-0 top-full z-20 mt-1 min-w-[190px] border border-pane-border bg-pane-panel py-1 shadow-lg"
+          className="absolute left-0 top-full z-20 mt-1 min-w-[190px] max-w-[320px] border border-pane-border bg-pane-panel py-1 shadow-lg"
         >
-          {ITEMS.map(({ host, text }) => {
-            const unavailable = host === "t3_thread" ? chatNote : null;
-            const name = host === defaultHost ? `${text} (default)` : text;
+          {options.map((item, index) => {
+            const { host, text, unavailable, isDefault } = item;
+            const name = isDefault ? `${text} (default)` : text;
+            const descriptionId = `${noteId}-${index}`;
             return (
+              <Fragment key={item.key}>
+              {index === firstBoardIndex && index > 0 ? (
+                <div role="separator" className="my-1 border-t border-pane-border" />
+              ) : null}
               <button
-                key={host}
                 type="button"
                 role="menuitem"
                 tabIndex={-1}
                 data-run-host={host}
+                data-run-board-mac={item.destination?.macId}
                 aria-label={name}
                 aria-disabled={unavailable ? true : undefined}
-                aria-describedby={unavailable ? noteId : undefined}
-                onClick={() => choose(host)}
+                aria-describedby={unavailable ? descriptionId : undefined}
+                onClick={() => choose(item)}
                 onPointerMove={(event) => {
                   if (document.activeElement !== event.currentTarget) event.currentTarget.focus();
                 }}
@@ -188,13 +269,17 @@ export function RunHostMenu({
                 }`}
               >
                 {text}
-                {host === defaultHost ? <span className="text-text-muted"> (default)</span> : null}
+                {isDefault ? <span className="text-text-muted"> (default)</span> : null}
                 {unavailable ? (
-                  <span id={noteId} className="block text-xs text-lifecycle-attention">
+                  <span
+                    id={descriptionId}
+                    className={`block whitespace-normal text-xs ${item.waiting ? "text-text-muted" : "text-lifecycle-attention"}`}
+                  >
                     {unavailable}
                   </span>
                 ) : null}
               </button>
+              </Fragment>
             );
           })}
         </div>

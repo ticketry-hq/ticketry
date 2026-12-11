@@ -75,6 +75,7 @@ export type AgentExecutionsOrderInput = {
 };
 
 export type AgentRunCreateInput = {
+  chatEnvironmentId?: InputMaybe<Scalars['String']['input']>;
   clientRequestId: Scalars['String']['input'];
   model?: InputMaybe<Scalars['String']['input']>;
   moduleId?: InputMaybe<Scalars['String']['input']>;
@@ -88,6 +89,7 @@ export type AgentRunHolding = {
   agent?: Maybe<Scalars['String']['output']>;
   agent_run_id: Scalars['String']['output'];
   attention_reason?: Maybe<Scalars['String']['output']>;
+  board_location?: Maybe<BoardRunLocation>;
   closed_at?: Maybe<Scalars['String']['output']>;
   effective_state: Scalars['String']['output'];
   host: Scalars['String']['output'];
@@ -105,6 +107,7 @@ export type AgentRunHolding = {
   state: Scalars['String']['output'];
   task_id?: Maybe<Scalars['String']['output']>;
   updated_at: Scalars['String']['output'];
+  workflow_chat: Scalars['Boolean']['output'];
 };
 
 export type AgentRunUpdateInput = {
@@ -191,6 +194,7 @@ export type AgentRuns = {
   status: Scalars['String']['output'];
   terminalSession: AgentTerminalSessionsConnection;
   ticketSeq?: Maybe<Scalars['Int']['output']>;
+  workflowChat: Scalars['Boolean']['output'];
 };
 
 
@@ -241,6 +245,7 @@ export type AgentRunsFilterInput = {
   startedAt?: InputMaybe<StringFilterInput>;
   status?: InputMaybe<StringFilterInput>;
   ticketSeq?: InputMaybe<IntegerFilterInput>;
+  workflowChat?: InputMaybe<BooleanFilterInput>;
 };
 
 export type AgentRunsHavingInput = {
@@ -272,6 +277,7 @@ export type AgentRunsOrderInput = {
   startedAt?: InputMaybe<OrderByEnum>;
   status?: InputMaybe<OrderByEnum>;
   ticketSeq?: InputMaybe<OrderByEnum>;
+  workflowChat?: InputMaybe<OrderByEnum>;
 };
 
 export type AgentTerminalSessions = {
@@ -346,6 +352,195 @@ export type AutomationAttemptProjection = {
   status: Scalars['String']['output'];
   updated_at: Scalars['String']['output'];
   work_item_id: Scalars['String']['output'];
+};
+
+export type BoardMacs = {
+  __typename?: 'BoardMacs';
+  id: Scalars['String']['output'];
+  name: Scalars['String']['output'];
+  person?: Maybe<BoardPeople>;
+  personId: Scalars['String']['output'];
+};
+
+export type BoardMacsConnection = {
+  __typename?: 'BoardMacsConnection';
+  edges: Array<BoardMacsEdge>;
+  nodes: Array<BoardMacs>;
+  pageInfo: PageInfo;
+  paginationInfo?: Maybe<PaginationInfo>;
+};
+
+export type BoardMacsEdge = {
+  __typename?: 'BoardMacsEdge';
+  cursor: Scalars['String']['output'];
+  node: BoardMacs;
+};
+
+export type BoardMacsFilterInput = {
+  and?: InputMaybe<Array<BoardMacsFilterInput>>;
+  id?: InputMaybe<StringFilterInput>;
+  name?: InputMaybe<StringFilterInput>;
+  not?: InputMaybe<BoardMacsFilterInput>;
+  or?: InputMaybe<Array<BoardMacsFilterInput>>;
+  personId?: InputMaybe<StringFilterInput>;
+};
+
+export type BoardMacsHavingInput = {
+  person?: InputMaybe<BoardPeopleFilterInput>;
+};
+
+export type BoardMacsOrderInput = {
+  id?: InputMaybe<OrderByEnum>;
+  name?: InputMaybe<OrderByEnum>;
+  personId?: InputMaybe<OrderByEnum>;
+};
+
+export type BoardModuleFolderPresence = {
+  __typename?: 'BoardModuleFolderPresence';
+  available: Scalars['Boolean']['output'];
+  boardMacId: Scalars['String']['output'];
+  moduleId: Scalars['String']['output'];
+  repositoryAddress?: Maybe<Scalars['String']['output']>;
+};
+
+export type BoardModuleFolderPresenceConnection = {
+  __typename?: 'BoardModuleFolderPresenceConnection';
+  edges: Array<BoardModuleFolderPresenceEdge>;
+  nodes: Array<BoardModuleFolderPresence>;
+  pageInfo: PageInfo;
+  paginationInfo?: Maybe<PaginationInfo>;
+};
+
+export type BoardModuleFolderPresenceEdge = {
+  __typename?: 'BoardModuleFolderPresenceEdge';
+  cursor: Scalars['String']['output'];
+  node: BoardModuleFolderPresence;
+};
+
+export type BoardModuleFolderPresenceFilterInput = {
+  and?: InputMaybe<Array<BoardModuleFolderPresenceFilterInput>>;
+  available?: InputMaybe<BooleanFilterInput>;
+  boardMacId?: InputMaybe<StringFilterInput>;
+  moduleId?: InputMaybe<StringFilterInput>;
+  not?: InputMaybe<BoardModuleFolderPresenceFilterInput>;
+  or?: InputMaybe<Array<BoardModuleFolderPresenceFilterInput>>;
+  repositoryAddress?: InputMaybe<StringFilterInput>;
+};
+
+export type BoardModuleFolderPresenceHavingInput = {
+  _?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+export type BoardModuleFolderPresenceOrderInput = {
+  available?: InputMaybe<OrderByEnum>;
+  boardMacId?: InputMaybe<OrderByEnum>;
+  moduleId?: InputMaybe<OrderByEnum>;
+  repositoryAddress?: InputMaybe<OrderByEnum>;
+};
+
+export type BoardPeople = {
+  __typename?: 'BoardPeople';
+  id: Scalars['String']['output'];
+  name: Scalars['String']['output'];
+};
+
+export type BoardPeopleConnection = {
+  __typename?: 'BoardPeopleConnection';
+  edges: Array<BoardPeopleEdge>;
+  nodes: Array<BoardPeople>;
+  pageInfo: PageInfo;
+  paginationInfo?: Maybe<PaginationInfo>;
+};
+
+export type BoardPeopleEdge = {
+  __typename?: 'BoardPeopleEdge';
+  cursor: Scalars['String']['output'];
+  node: BoardPeople;
+};
+
+export type BoardPeopleFilterInput = {
+  and?: InputMaybe<Array<BoardPeopleFilterInput>>;
+  id?: InputMaybe<StringFilterInput>;
+  name?: InputMaybe<StringFilterInput>;
+  not?: InputMaybe<BoardPeopleFilterInput>;
+  or?: InputMaybe<Array<BoardPeopleFilterInput>>;
+};
+
+export type BoardPeopleHavingInput = {
+  _?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+export type BoardPeopleOrderInput = {
+  id?: InputMaybe<OrderByEnum>;
+  name?: InputMaybe<OrderByEnum>;
+};
+
+export type BoardRunLocation = {
+  __typename?: 'BoardRunLocation';
+  last_known: Scalars['Boolean']['output'];
+  mac_id: Scalars['String']['output'];
+  mac_name: Scalars['String']['output'];
+  person_id?: Maybe<Scalars['String']['output']>;
+  person_name?: Maybe<Scalars['String']['output']>;
+  remote: Scalars['Boolean']['output'];
+  source_run_id: Scalars['String']['output'];
+  t3_environment_id?: Maybe<Scalars['String']['output']>;
+  t3_thread_id?: Maybe<Scalars['String']['output']>;
+};
+
+export type BoardWorktreePresence = {
+  __typename?: 'BoardWorktreePresence';
+  available: Scalars['Boolean']['output'];
+  boardMacId: Scalars['String']['output'];
+  branch?: Maybe<Scalars['String']['output']>;
+  headCommit?: Maybe<Scalars['String']['output']>;
+  moduleId?: Maybe<Scalars['String']['output']>;
+  origin?: Maybe<Scalars['String']['output']>;
+  taskId: Scalars['String']['output'];
+  worktreeId: Scalars['String']['output'];
+};
+
+export type BoardWorktreePresenceConnection = {
+  __typename?: 'BoardWorktreePresenceConnection';
+  edges: Array<BoardWorktreePresenceEdge>;
+  nodes: Array<BoardWorktreePresence>;
+  pageInfo: PageInfo;
+  paginationInfo?: Maybe<PaginationInfo>;
+};
+
+export type BoardWorktreePresenceEdge = {
+  __typename?: 'BoardWorktreePresenceEdge';
+  cursor: Scalars['String']['output'];
+  node: BoardWorktreePresence;
+};
+
+export type BoardWorktreePresenceFilterInput = {
+  and?: InputMaybe<Array<BoardWorktreePresenceFilterInput>>;
+  available?: InputMaybe<BooleanFilterInput>;
+  boardMacId?: InputMaybe<StringFilterInput>;
+  branch?: InputMaybe<StringFilterInput>;
+  headCommit?: InputMaybe<StringFilterInput>;
+  moduleId?: InputMaybe<StringFilterInput>;
+  not?: InputMaybe<BoardWorktreePresenceFilterInput>;
+  or?: InputMaybe<Array<BoardWorktreePresenceFilterInput>>;
+  origin?: InputMaybe<StringFilterInput>;
+  taskId?: InputMaybe<StringFilterInput>;
+  worktreeId?: InputMaybe<StringFilterInput>;
+};
+
+export type BoardWorktreePresenceHavingInput = {
+  _?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+export type BoardWorktreePresenceOrderInput = {
+  available?: InputMaybe<OrderByEnum>;
+  boardMacId?: InputMaybe<OrderByEnum>;
+  branch?: InputMaybe<OrderByEnum>;
+  headCommit?: InputMaybe<OrderByEnum>;
+  moduleId?: InputMaybe<OrderByEnum>;
+  origin?: InputMaybe<OrderByEnum>;
+  taskId?: InputMaybe<OrderByEnum>;
+  worktreeId?: InputMaybe<OrderByEnum>;
 };
 
 export type BooleanFilterInput = {
@@ -794,6 +989,7 @@ export type Mutation = {
   create_state: WorktrackerState;
   create_viewer_lease: AgentRunViewerLeases;
   create_work_item: WorktrackerIssue;
+  delete_attachment: Scalars['Boolean']['output'];
   delete_issue_type: Scalars['Boolean']['output'];
   delete_issue_type_transition: Scalars['Boolean']['output'];
   delete_project: Scalars['Boolean']['output'];
@@ -806,6 +1002,7 @@ export type Mutation = {
   graph_run_delete: GraphRunDeletePayload;
   graph_run_update: GraphRunMutationPayload;
   ingest_agent_lifecycle: LifecycleAccepted;
+  leave_shared_board: Scalars['Boolean']['output'];
   migrationProbesCreateOne: MigrationProbesBasic;
   module_checkout_commit: RepositoryCommandResult;
   module_checkout_commit_push: RepositoryCommandResult;
@@ -813,10 +1010,12 @@ export type Mutation = {
   module_checkout_push: RepositoryCommandResult;
   refresh_scratch_document_registry: Array<DesignDocuments>;
   refresh_task_document_registry: Array<DesignDocuments>;
+  remove_board_mac: Scalars['Boolean']['output'];
   remove_state_from_issue_type_workflow: Scalars['Boolean']['output'];
   reorder_issue_types: Array<WorktrackerIssuetype>;
   reorder_module_presentation: WorktrackerModulepresentation;
   reorder_sprint: WorktrackerSprint;
+  reorder_sprint_goals: Array<WorktrackerSprintGoal>;
   reorder_states: Array<WorktrackerState>;
   reorder_work_item: WorktrackerIssue;
   retry_automation_attempt: AutomationAttemptProjection;
@@ -827,14 +1026,18 @@ export type Mutation = {
   terminal_session_create: AgentTerminalSessions;
   terminal_session_update: AgentTerminalSessions;
   update_agent_run: AgentRuns;
+  update_background_setting: KeybindingSetting;
   update_global_mcp_setup_setting: KeybindingSetting;
   update_instant_launch_setting: KeybindingSetting;
   update_issue_type: WorktrackerIssuetype;
   update_issue_type_transition: WorktrackerIssuetypetransition;
   update_keybinding_setting: KeybindingSetting;
   update_module_presentation: WorktrackerModulepresentation;
+  update_person: BoardPeople;
   update_project: WorktrackerProject;
   update_provider_catalog: ProviderCatalog;
+  update_remote_launch_setting: KeybindingSetting;
+  update_resume_point_setting: KeybindingSetting;
   update_sprint: WorktrackerSprint;
   update_sprint_goal: WorktrackerSprintGoal;
   update_sprint_suggestion: WorktrackerSprintSuggestion;
@@ -935,6 +1138,11 @@ export type MutationCreate_Work_ItemArgs = {
   project_id: Scalars['String']['input'];
   sprint_id?: InputMaybe<Scalars['String']['input']>;
   state_id?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+export type MutationDelete_AttachmentArgs = {
+  id: Scalars['String']['input'];
 };
 
 
@@ -1050,6 +1258,11 @@ export type MutationRefresh_Task_Document_RegistryArgs = {
 };
 
 
+export type MutationRemove_Board_MacArgs = {
+  mac_id: Scalars['String']['input'];
+};
+
+
 export type MutationRemove_State_From_Issue_Type_WorkflowArgs = {
   issue_type_id: Scalars['String']['input'];
   state_id: Scalars['String']['input'];
@@ -1078,6 +1291,12 @@ export type MutationReorder_SprintArgs = {
 };
 
 
+export type MutationReorder_Sprint_GoalsArgs = {
+  ordered_ids: Array<Scalars['String']['input']>;
+  sprint_id: Scalars['String']['input'];
+};
+
+
 export type MutationReorder_StatesArgs = {
   ordered_ids: Array<Scalars['String']['input']>;
   project_id: Scalars['String']['input'];
@@ -1098,6 +1317,7 @@ export type MutationRetry_Automation_AttemptArgs = {
 
 
 export type MutationRun_NowArgs = {
+  chat_environment_id?: InputMaybe<Scalars['String']['input']>;
   host?: InputMaybe<Scalars['String']['input']>;
   id_or_key: Scalars['String']['input'];
   request_identity: Scalars['String']['input'];
@@ -1158,6 +1378,11 @@ export type MutationUpdate_Agent_RunArgs = {
 };
 
 
+export type MutationUpdate_Background_SettingArgs = {
+  enabled: Scalars['Boolean']['input'];
+};
+
+
 export type MutationUpdate_Global_Mcp_Setup_SettingArgs = {
   decision: Scalars['String']['input'];
 };
@@ -1201,6 +1426,12 @@ export type MutationUpdate_Module_PresentationArgs = {
 };
 
 
+export type MutationUpdate_PersonArgs = {
+  id: Scalars['String']['input'];
+  name: Scalars['String']['input'];
+};
+
+
 export type MutationUpdate_ProjectArgs = {
   description?: InputMaybe<Scalars['String']['input']>;
   id: Scalars['String']['input'];
@@ -1215,6 +1446,16 @@ export type MutationUpdate_Provider_CatalogArgs = {
   default_profile?: InputMaybe<Scalars['String']['input']>;
   default_provider?: InputMaybe<Scalars['String']['input']>;
   default_reasoning?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+export type MutationUpdate_Remote_Launch_SettingArgs = {
+  enabled: Scalars['Boolean']['input'];
+};
+
+
+export type MutationUpdate_Resume_Point_SettingArgs = {
+  value: Scalars['Json']['input'];
 };
 
 
@@ -1457,6 +1698,11 @@ export type Query = {
   agentTerminalSessions: AgentTerminalSessionsConnection;
   agent_run_holdings: Array<AgentRunHolding>;
   automation_attempts: Array<AutomationAttemptProjection>;
+  background_setting?: Maybe<KeybindingSetting>;
+  boardMacs: BoardMacsConnection;
+  boardModuleFolderPresence: BoardModuleFolderPresenceConnection;
+  boardPeople: BoardPeopleConnection;
+  boardWorktreePresence: BoardWorktreePresenceConnection;
   designDocuments: DesignDocumentsConnection;
   directory_completions: Array<Scalars['String']['output']>;
   global_mcp_setup_setting?: Maybe<KeybindingSetting>;
@@ -1471,7 +1717,9 @@ export type Query = {
   module_file_diff: FileDiffView;
   module_version_control: ModuleVersionControlView;
   provider_catalog: ProviderCatalog;
+  remote_launch_setting?: Maybe<KeybindingSetting>;
   resumable_terminal_sessions: Array<AgentRuns>;
+  resume_point_setting?: Maybe<KeybindingSetting>;
   shipRecords: ShipRecordsConnection;
   stagePipelineRuns: StagePipelineRunsConnection;
   stagePipelineStepAttempts: StagePipelineStepAttemptsConnection;
@@ -1493,6 +1741,7 @@ export type Query = {
   worktrackerSprintGoal: WorktrackerSprintGoalConnection;
   worktrackerSprintSuggestion: WorktrackerSprintSuggestionConnection;
   worktrackerState: WorktrackerStateConnection;
+  worktrackerTicketHistory: WorktrackerTicketHistoryConnection;
   worktrackerTransitionoccurrence: WorktrackerTransitionoccurrenceConnection;
   worktree_changes: WorktreeChangesView;
   worktree_file_diff: FileDiffView;
@@ -1544,6 +1793,38 @@ export type QueryAgent_Run_HoldingsArgs = {
 export type QueryAutomation_AttemptsArgs = {
   project_id: Scalars['String']['input'];
   task_id?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+export type QueryBoardMacsArgs = {
+  filters?: InputMaybe<BoardMacsFilterInput>;
+  having?: InputMaybe<BoardMacsHavingInput>;
+  orderBy?: InputMaybe<BoardMacsOrderInput>;
+  pagination?: InputMaybe<PaginationInput>;
+};
+
+
+export type QueryBoardModuleFolderPresenceArgs = {
+  filters?: InputMaybe<BoardModuleFolderPresenceFilterInput>;
+  having?: InputMaybe<BoardModuleFolderPresenceHavingInput>;
+  orderBy?: InputMaybe<BoardModuleFolderPresenceOrderInput>;
+  pagination?: InputMaybe<PaginationInput>;
+};
+
+
+export type QueryBoardPeopleArgs = {
+  filters?: InputMaybe<BoardPeopleFilterInput>;
+  having?: InputMaybe<BoardPeopleHavingInput>;
+  orderBy?: InputMaybe<BoardPeopleOrderInput>;
+  pagination?: InputMaybe<PaginationInput>;
+};
+
+
+export type QueryBoardWorktreePresenceArgs = {
+  filters?: InputMaybe<BoardWorktreePresenceFilterInput>;
+  having?: InputMaybe<BoardWorktreePresenceHavingInput>;
+  orderBy?: InputMaybe<BoardWorktreePresenceOrderInput>;
+  pagination?: InputMaybe<PaginationInput>;
 };
 
 
@@ -1785,6 +2066,14 @@ export type QueryWorktrackerStateArgs = {
   filters?: InputMaybe<WorktrackerStateFilterInput>;
   having?: InputMaybe<WorktrackerStateHavingInput>;
   orderBy?: InputMaybe<WorktrackerStateOrderInput>;
+  pagination?: InputMaybe<PaginationInput>;
+};
+
+
+export type QueryWorktrackerTicketHistoryArgs = {
+  filters?: InputMaybe<WorktrackerTicketHistoryFilterInput>;
+  having?: InputMaybe<WorktrackerTicketHistoryHavingInput>;
+  orderBy?: InputMaybe<WorktrackerTicketHistoryOrderInput>;
   pagination?: InputMaybe<PaginationInput>;
 };
 
@@ -2333,6 +2622,7 @@ export type WorktrackerAgentmodelreasoninglevelOrderInput = {
 
 export type WorktrackerAttachment = {
   __typename?: 'WorktrackerAttachment';
+  contentDigest?: Maybe<Scalars['String']['output']>;
   createdAt: Scalars['String']['output'];
   file: Scalars['String']['output'];
   filename: Scalars['String']['output'];
@@ -2359,6 +2649,7 @@ export type WorktrackerAttachmentEdge = {
 
 export type WorktrackerAttachmentFilterInput = {
   and?: InputMaybe<Array<WorktrackerAttachmentFilterInput>>;
+  contentDigest?: InputMaybe<StringFilterInput>;
   createdAt?: InputMaybe<TextFilterInput>;
   file?: InputMaybe<StringFilterInput>;
   filename?: InputMaybe<StringFilterInput>;
@@ -2375,6 +2666,7 @@ export type WorktrackerAttachmentHavingInput = {
 };
 
 export type WorktrackerAttachmentOrderInput = {
+  contentDigest?: InputMaybe<OrderByEnum>;
   createdAt?: InputMaybe<OrderByEnum>;
   file?: InputMaybe<OrderByEnum>;
   filename?: InputMaybe<OrderByEnum>;
@@ -2408,7 +2700,7 @@ export type WorktrackerIssue = {
   project?: Maybe<WorktrackerProject>;
   projectId: Scalars['String']['output'];
   rank: Scalars['String']['output'];
-  sequenceId: Scalars['Int']['output'];
+  sequenceId: Scalars['String']['output'];
   sprint?: Maybe<WorktrackerSprint>;
   sprintId?: Maybe<Scalars['String']['output']>;
   state?: Maybe<WorktrackerState>;
@@ -2546,7 +2838,7 @@ export type WorktrackerIssueFilterInput = {
   parentId?: InputMaybe<StringFilterInput>;
   projectId?: InputMaybe<StringFilterInput>;
   rank?: InputMaybe<StringFilterInput>;
-  sequenceId?: InputMaybe<IntegerFilterInput>;
+  sequenceId?: InputMaybe<StringFilterInput>;
   sprintId?: InputMaybe<StringFilterInput>;
   stateId?: InputMaybe<StringFilterInput>;
   stateRevision?: InputMaybe<IntegerFilterInput>;
@@ -3452,6 +3744,79 @@ export type WorktrackerStateOrderInput = {
   projectId?: InputMaybe<OrderByEnum>;
   sortOrder?: InputMaybe<OrderByEnum>;
   updatedAt?: InputMaybe<OrderByEnum>;
+};
+
+export type WorktrackerTicketHistory = {
+  __typename?: 'WorktrackerTicketHistory';
+  field: Scalars['String']['output'];
+  id: Scalars['String']['output'];
+  issueId: Scalars['String']['output'];
+  kind: Scalars['String']['output'];
+  occurredAt: Scalars['String']['output'];
+  projectId: Scalars['String']['output'];
+  replacedMacId?: Maybe<Scalars['String']['output']>;
+  replacedMacName?: Maybe<Scalars['String']['output']>;
+  replacedPersonLabel?: Maybe<Scalars['String']['output']>;
+  replacedValue: Scalars['Json']['output'];
+  winningMacId?: Maybe<Scalars['String']['output']>;
+  winningMacName?: Maybe<Scalars['String']['output']>;
+  winningPersonLabel?: Maybe<Scalars['String']['output']>;
+  winningValue: Scalars['Json']['output'];
+};
+
+export type WorktrackerTicketHistoryConnection = {
+  __typename?: 'WorktrackerTicketHistoryConnection';
+  edges: Array<WorktrackerTicketHistoryEdge>;
+  nodes: Array<WorktrackerTicketHistory>;
+  pageInfo: PageInfo;
+  paginationInfo?: Maybe<PaginationInfo>;
+};
+
+export type WorktrackerTicketHistoryEdge = {
+  __typename?: 'WorktrackerTicketHistoryEdge';
+  cursor: Scalars['String']['output'];
+  node: WorktrackerTicketHistory;
+};
+
+export type WorktrackerTicketHistoryFilterInput = {
+  and?: InputMaybe<Array<WorktrackerTicketHistoryFilterInput>>;
+  field?: InputMaybe<StringFilterInput>;
+  id?: InputMaybe<StringFilterInput>;
+  issueId?: InputMaybe<StringFilterInput>;
+  kind?: InputMaybe<StringFilterInput>;
+  not?: InputMaybe<WorktrackerTicketHistoryFilterInput>;
+  occurredAt?: InputMaybe<StringFilterInput>;
+  or?: InputMaybe<Array<WorktrackerTicketHistoryFilterInput>>;
+  projectId?: InputMaybe<StringFilterInput>;
+  replacedMacId?: InputMaybe<StringFilterInput>;
+  replacedMacName?: InputMaybe<StringFilterInput>;
+  replacedPersonLabel?: InputMaybe<StringFilterInput>;
+  replacedValue?: InputMaybe<JsonFilterInput>;
+  winningMacId?: InputMaybe<StringFilterInput>;
+  winningMacName?: InputMaybe<StringFilterInput>;
+  winningPersonLabel?: InputMaybe<StringFilterInput>;
+  winningValue?: InputMaybe<JsonFilterInput>;
+};
+
+export type WorktrackerTicketHistoryHavingInput = {
+  _?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+export type WorktrackerTicketHistoryOrderInput = {
+  field?: InputMaybe<OrderByEnum>;
+  id?: InputMaybe<OrderByEnum>;
+  issueId?: InputMaybe<OrderByEnum>;
+  kind?: InputMaybe<OrderByEnum>;
+  occurredAt?: InputMaybe<OrderByEnum>;
+  projectId?: InputMaybe<OrderByEnum>;
+  replacedMacId?: InputMaybe<OrderByEnum>;
+  replacedMacName?: InputMaybe<OrderByEnum>;
+  replacedPersonLabel?: InputMaybe<OrderByEnum>;
+  replacedValue?: InputMaybe<OrderByEnum>;
+  winningMacId?: InputMaybe<OrderByEnum>;
+  winningMacName?: InputMaybe<OrderByEnum>;
+  winningPersonLabel?: InputMaybe<OrderByEnum>;
+  winningValue?: InputMaybe<OrderByEnum>;
 };
 
 export type WorktrackerTransitionoccurrence = {

@@ -74,12 +74,17 @@ pub(crate) async fn create_in(
         _ => unreachable!("resolve_create_type accepts only task and module levels"),
     };
 
-    // Allocate both counters atomically before the insert can become visible.
+    // The range cursor and work item insert share the writer transaction.
+    let shared_number = crate::work_management::number_reserves::allocate(transaction, &project_id).await?;
+    let counter = match &shared_number {
+        None => Expr::col(project::Column::SeqCounter).add(1),
+        Some(number) => match number.as_i32().filter(|number| *number < ticketry_entities::TICKET_NUMBER_OVERFLOW) {
+            Some(number) => Expr::cust_with_values("MAX(seq_counter, ?)", [number]),
+            None => Expr::col(project::Column::SeqCounter).into(),
+        },
+    };
     let counters = project::Entity::update_many()
-        .col_expr(
-            project::Column::SeqCounter,
-            Expr::col(project::Column::SeqCounter).add(1),
-        )
+        .col_expr(project::Column::SeqCounter, counter)
         .col_expr(
             project::Column::StateRevision,
             Expr::col(project::Column::StateRevision).add(1),
@@ -91,7 +96,7 @@ pub(crate) async fn create_in(
         .into_iter()
         .next()
         .ok_or_else(|| CommandError::NotFound("Project not found.".to_owned()))?;
-    let sequence_id = counters.seq_counter;
+    let sequence_id = shared_number.unwrap_or_else(|| counters.seq_counter.into());
     let state_revision = counters.state_revision;
     let presentation_rank =
         if item_type == "module" && uses_manual_module_order(transaction, &project_id).await? {

@@ -6,6 +6,7 @@ use ticketry_diagnostics as trace;
 use ticketry_entities::{issue, session};
 use ticketry_launch::{ChatHostSlot, InteractiveLaunchAuthority};
 use ticketry_runs::{LaunchPreparationParticipant, RunsServices};
+use ticketry_work_management::BoardWorkflowSlot;
 
 use super::checkpoint::LaunchCheckpoints;
 use super::material::PreparedMaterial;
@@ -51,6 +52,9 @@ pub struct TerminalLaunchService {
     pub(super) skill_search_environment: ticketry_provider::SkillSearchEnvironment,
     /// The shared late-bound chat host; empty unless one is composed in.
     pub(super) chat_host: ChatHostSlot,
+    /// The shared Board Workflow sender. Pipeline success moves go through
+    /// it so a Workflow chat on another Mac is asked to end or continue.
+    pub(super) board_workflow: BoardWorkflowSlot,
 }
 
 impl TerminalLaunchService {
@@ -64,6 +68,7 @@ impl TerminalLaunchService {
             checkpoints: LaunchCheckpoints::default(),
             skill_search_environment: ticketry_provider::SkillSearchEnvironment::from_process(),
             chat_host: ChatHostSlot::new(),
+            board_workflow: BoardWorkflowSlot::default(),
         }
     }
 
@@ -76,6 +81,18 @@ impl TerminalLaunchService {
     /// The chat host slot this service launches chat runs through.
     pub fn chat_host(&self) -> &ChatHostSlot {
         &self.chat_host
+    }
+
+    /// Shares the Board Workflow sender, so automated moves reach a Workflow
+    /// chat on another Mac the same way authored moves do.
+    pub fn with_board_workflow(mut self, slot: BoardWorkflowSlot) -> Self {
+        self.board_workflow = slot;
+        self
+    }
+
+    /// The Board Workflow sender automated state moves use.
+    pub fn board_workflow(&self) -> &BoardWorkflowSlot {
+        &self.board_workflow
     }
 
     /// Select the provider-visible user roots for a disposable launch environment.
@@ -135,6 +152,7 @@ impl TerminalLaunchService {
                 )
             })?;
         self.create(CreateTerminalSession {
+            chat_environment_id: None,
             client_request_id,
             project_id: module.project_id,
             issue_id: module.id.clone(),
@@ -186,6 +204,7 @@ impl TerminalLaunchService {
         // The caller's module is checked against the Work Item's own
         // ancestry by the same invariant every task launch passes.
         self.create(CreateTerminalSession {
+            chat_environment_id: None,
             client_request_id,
             project_id: issue.project_id,
             issue_id: issue.id.clone(),

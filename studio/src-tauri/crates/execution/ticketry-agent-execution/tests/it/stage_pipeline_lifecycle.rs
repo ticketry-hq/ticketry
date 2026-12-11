@@ -59,6 +59,10 @@ impl StagePipelineAgent for ExitsDuringMergeDelivery {
 
 #[tokio::test]
 async fn merge_agent_exiting_before_delivery_returns_releases_the_turn_immediately() {
+    // Stage pipelines are a core-edition capability.
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+        return;
+    }
     let f = Fixture::new().await;
     let a = f.child("exiting", "module").await;
     let b = f.child("waiting", "module").await;
@@ -130,6 +134,10 @@ impl StagePipelineAgent for CleanupRefuses {
 }
 #[tokio::test]
 async fn retry_keeps_timeout_held_when_old_agent_cleanup_fails() {
+    // Stage pipelines are a core-edition capability.
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+        return;
+    }
     let f = Fixture::new().await;
     let path = f.child("cleanup", "module").await;
     f.live_agent("cleanup", &path).await;

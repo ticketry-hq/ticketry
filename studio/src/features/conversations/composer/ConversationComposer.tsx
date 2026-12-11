@@ -18,6 +18,8 @@ import {
   useChatOffered,
   useInstallFocus,
 } from "../../agent-chat";
+import { nameChatDevices, useChatDeviceChoices } from "../../agent-chat/server-mode/useChatDeviceChoices";
+import { ComposerChatDevice } from "./ComposerChatDevice";
 import { useInstantLaunchSettingQuery } from "../../settings";
 import { startInstantChangeFlow } from "../../studio/modals/PlanFeature";
 import { providerListPlaceholder, useActivatedProviders } from "../../workflows";
@@ -63,8 +65,20 @@ export function ConversationComposer() {
   }, [presetHost]);
   const [opener] = useState(openerElement);
   // Chat is offered once this Mac is known to run it (D-46): never before macOS 14.
-  const offerChat = useChatOffered();
+  const legacyChatOffered = useChatOffered();
   const install = useChatHostInstall();
+  const deviceChoices = useChatDeviceChoices();
+  const chatDevices = install?.state !== "unsupported" ? deviceChoices : null;
+  const [chatEnvironmentId, setChatEnvironmentId] = useState(held?.chatEnvironmentId ?? "");
+  const offerChat = legacyChatOffered || chatDevices !== null || chatEnvironmentId !== "";
+  const selectedChatDevice = chatEnvironmentId
+    ? chatDevices?.options.find((option) => option.environmentId === chatEnvironmentId)
+    : chatDevices?.defaultDevice;
+  const selectedDeviceRefusal = chatDevices
+    ? selectedChatDevice?.unavailable
+      ? `${selectedChatDevice.label}: ${selectedChatDevice.unavailable}`
+      : selectedChatDevice ? null : "The selected chat device is unavailable."
+    : chatEnvironmentId ? "The selected chat device is unavailable." : null;
   const setting = useInstantLaunchSettingQuery();
   const hostStatus = useChatHostStatus();
   const hostState = hostStatus.state;
@@ -82,8 +96,9 @@ export function ConversationComposer() {
   );
   // "unknown" is the chat host not yet heard from: the server decides. Any
   // install state but installed, external and attached refuses Chat (D-43).
-  const chatUnavailable =
-    installBlocksChat(install) || (hostState !== "ready" && hostState !== "unknown");
+  const chatUnavailable = chatDevices || chatEnvironmentId
+    ? selectedDeviceRefusal !== null
+    : installBlocksChat(install) || (hostState !== "ready" && hostState !== "unknown");
   // Whether Chat is offered is not known until the install status is read:
   // Start waits only when the host would otherwise be Chat.
   // An unread saved default may be Chat, so it counts as Chat until read.
@@ -147,6 +162,8 @@ export function ConversationComposer() {
       provider,
       hostChoice,
       hostReady: !chatUnavailable,
+      ...(chatEnvironmentId ? { chatEnvironmentId } : {}),
+      ...(selectedDeviceRefusal ? { deviceRefusal: selectedDeviceRefusal } : {}),
     });
   }
 
@@ -235,11 +252,25 @@ export function ConversationComposer() {
               chat.dismiss();
             }}
             defaultHost={defaultHost}
-            chatUnavailable={chatUnavailable}
+            chatUnavailable={!chatDevices && chatUnavailable}
             install={install}
             host={hostStatus}
             busy={inFlight}
           />
+        ) : null}
+        {host === "t3_thread" && chatDevices && (chatEnvironmentId || nameChatDevices(chatDevices)) ? (
+          <ComposerChatDevice
+            devices={chatDevices}
+            value={chatEnvironmentId}
+            onChange={(value) => {
+              setChatEnvironmentId(value);
+              chat.dismiss();
+            }}
+            busy={inFlight}
+            unavailable={selectedDeviceRefusal}
+          />
+        ) : host === "t3_thread" && chatDevices && selectedDeviceRefusal ? (
+          <span role="status" className="text-xs text-lifecycle-attention">{selectedDeviceRefusal}</span>
         ) : null}
         {providers.length === 0 ? (
           <span className="min-w-0 truncate text-xs text-text-muted" title={providerListPlaceholder(activated)}>

@@ -22,15 +22,15 @@ export function mountMovePlan(options: { assignment?: string | null; move?: (wri
       { id: "done", name: "Done", group: "completed", color: "", sortOrder: 1 },
     ] },
     issueTypes: { nodes: [{ id: "story", name: "Story", level: "task" }, { id: "epic", name: "Epic", level: "module" }] },
-    modules: { nodes: ["alpha", "beta"].map((id, index) => ({ id, name: id === "alpha" ? "Alpha" : "Beta", sequenceId: index + 2, presentation: { nodes: [] } })) },
+    modules: { nodes: ["alpha", "beta"].map((id, index) => ({ id, name: id === "alpha" ? "Alpha" : "Beta", sequenceId: String(index + 2), presentation: { nodes: [] } })) },
     sprints: { nodes: ["sprint", "second"].map((id) => ({ id, name: id === "sprint" ? "Release" : "Second", status: "active", rank: "V", createdAt: "2026-10-04" })) },
-    workItems: { nodes: [{ id: "story", name: "Delivery", sequenceId: 1, rank: "V", parentId: null, moduleId: "alpha", stateId: "implement", stateRevision: 1,
+    workItems: { nodes: [{ id: "story", name: "Delivery", sequenceId: "1", rank: "V", parentId: null, moduleId: "alpha", stateId: "implement", stateRevision: 1,
       sprintId: options.assignment ?? null, updatedAt: "2026-10-04", issueType: { id: "story", name: "Story" } }] },
   };
   for (const [index, story] of (options.extraStories ?? []).entries()) {
     http.workItems([workItem({ id: story.id, name: story.name, sequence_id: index + 2, parent_id: null, sprint_id: story.assignment ?? null,
       state: { id: "implement", name: "Implement", group: "started", color: "" } })]);
-    graph.workItems.nodes.push({ ...graph.workItems.nodes[0], id: story.id, name: story.name, sequenceId: index + 2, sprintId: story.assignment ?? null });
+    graph.workItems.nodes.push({ ...graph.workItems.nodes[0], id: story.id, name: story.name, sequenceId: String(index + 2), sprintId: story.assignment ?? null });
   }
   // Match the generated query's cache identity contract at the GraphQL boundary.
   const typed = (value: unknown, name: string): unknown => {

@@ -21,12 +21,12 @@ function contained(handler: () => void) {
 }
 
 export const FAILED_LAUNCH_ALREADY_RETRIED =
-  "The failed launch was already retried, so it was not cleared; that retry may replace this run.";
+  "The failed launch was already retried, so it was not cleared; that retry will still run.";
 
 /**
  * Runs the item in a terminal and, once that launch is accepted, dismisses
  * the failed attempt: the chicklet leaves, and its Retry can no longer start
- * a chat run that would replace the terminal agent (S5 review p3s5 #2). A
+ * another Workflow launch while the new terminal run is live. A
  * lineage retried meanwhile (another window) is not dismissed; the person is
  * told instead (S6 review #6).
  */
@@ -34,7 +34,7 @@ async function runInTerminal(issueId: string, attemptId: string): Promise<void> 
   try {
     await launchDefaultAgent(issueId, undefined, "terminal");
   } catch (error) {
-    toastLaunchRefusal("Agent run could not be started", error, issueId, {
+    toastLaunchRefusal("Agent run could not be started", error, {
       retry: () => void runInTerminal(issueId, attemptId),
       runInTerminal: () => void runInTerminal(issueId, attemptId),
     }, { host: "terminal" });
@@ -47,7 +47,7 @@ async function runInTerminal(issueId: string, attemptId: string): Promise<void> 
     }
   } catch {
     toast.error(
-      "Agent run started, but the failed launch could not be cleared; its Retry would replace this run.",
+      "Agent run started, but the failed launch could not be cleared; its Retry remains available.",
     );
   }
 }

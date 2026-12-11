@@ -404,7 +404,7 @@ async fn update_status(call: ToolCall, change: StatusChange) -> Result<Value, Co
             json!({"ok": false, "task_id": task.id, "error": format!("Unknown workflow state {status_name:?}.")}),
         );
     };
-    match ticketry_work_management::transition(
+    match call.board_workflow.transition(
         database,
         ticketry_work_management::TransitionWorkItem {
             id: task.id.clone(),

@@ -1,3 +1,4 @@
+import { LoadRemoteLaunchSettingDocument } from "../../src/features/board-sharing/generated/remoteLaunchConsent.documents";
 import { expect, test } from "@playwright/test";
 import { featureSuite } from "./featureSuite";
 import {
@@ -18,9 +19,12 @@ import {
   seedProject,
 } from "../work-items-migration-support";
 import { failGraphqlOperation, holdGraphqlOperation } from "../graphql-failure-injection";
+import { LoadBackgroundSettingDocument, UpdateBackgroundSettingDocument } from "../../src/features/settings/generated/background.documents";
+import { mockBoardSharing } from "../board-sharing-support";
 import { openSettings, readPersistedModelSettings } from "../settings-support";
 import { chatHostCases } from "../chat-host-support";
 import { chatHostInstallCases } from "../chat-host-install-support";
+import { emitControlledStatus, installControlledStatusFeed } from "../status-feed-support";
 
 const CHANGED_PROVIDER = "claude";
 const CHANGED_MODEL = "opus";
@@ -48,6 +52,77 @@ featureSuite("settings", { isolation: "case" }, () => {
 
   test.afterEach(async () => {
     expect(legacyProductApiRequests).toEqual([]);
+  });
+
+  test("saves the Mac's background switch across reload", { tag: "@case-settings-background" }, async ({ page, request }) => {
+    await openModule(page, names.module);
+    await openSettings(page);
+    await page.getByRole("tab", { name: "Startup", exact: true }).click();
+    const toggle = page.getByRole("switch", { name: "Keep Ticketry running in the background" });
+    await expect(toggle).not.toHaveAttribute("aria-disabled", "true");
+    await expect(toggle).not.toBeChecked();
+    await toggle.press("Space");
+    await expect(toggle).toBeChecked();
+    await expect.poll(async () => (await graphql(request, LoadBackgroundSettingDocument, {})).background_setting?.value).toBe(true);
+    await page.reload();
+    await openSettings(page);
+    await page.getByRole("tab", { name: "Startup", exact: true }).click();
+    await expect(toggle).toBeChecked();
+    await toggle.click();
+    await expect.poll(async () => (await graphql(request, LoadBackgroundSettingDocument, {})).background_setting?.value).toBe(false);
+  });
+
+  test("explains and reads the background setting enabled by board sharing", { tag: "@case-settings-background-on-sharing" }, async ({ page, request }) => {
+    const readBackground = async () =>
+      (await graphql(request, LoadBackgroundSettingDocument, {})).background_setting?.value === true;
+
+    await mockBoardSharing(page, undefined, undefined, async () => {
+      await graphql(request, UpdateBackgroundSettingDocument, { enabled: true });
+    });
+    await openModule(page, names.module);
+    const settings = await openSettings(page);
+    const startup = settings.getByRole("tab", { name: "Startup", exact: true });
+    const toggle = settings.getByRole("switch", { name: "Keep Ticketry running in the background" });
+    await startup.click();
+    await expect(toggle).not.toHaveAttribute("aria-disabled", "true");
+    await expect(toggle).not.toBeChecked();
+    await settings.getByRole("tab", { name: "Board sharing", exact: true }).click();
+
+    const sharing = settings.getByRole("switch", { name: "Share this board" });
+    const confirmation = settings.getByRole("form", { name: "Turn sharing on" });
+    await sharing.click();
+    await expect(confirmation.getByText("Keep Ticketry running in the background")).toBeVisible();
+    expect(await readBackground()).toBe(false);
+    await confirmation.getByRole("button", { name: "Cancel" }).click();
+    await expect(confirmation).toHaveCount(0);
+    expect(await readBackground()).toBe(false);
+
+    await sharing.click();
+    await confirmation.getByRole("textbox", { name: "Name" }).fill("Alice");
+    await confirmation.getByRole("button", { name: "Turn sharing on" }).click();
+    await expect(settings.getByText("Sharing is on for this Mac.")).toBeVisible();
+    await expect.poll(readBackground).toBe(true);
+    await startup.click();
+    await expect(toggle).toBeChecked();
+  });
+
+  test("saves launch consent on this Mac even with sharing off", { tag: "@case-settings-remote-launch-consent" }, async ({ page, request }) => {
+    await openModule(page, names.module);
+    await openSettings(page);
+    await page.getByRole("tab", { name: "Board sharing", exact: true }).click();
+    const toggle = page.getByRole("switch", { name: "Accept launches from other machines" });
+    await expect(toggle).toBeEnabled();
+    await expect(toggle).not.toBeChecked();
+    await toggle.press("Space");
+    await expect(toggle).toBeChecked();
+    await expect.poll(async () => (await graphql(request, LoadRemoteLaunchSettingDocument, {})).remote_launch_setting?.value).toBe(true);
+    await page.reload();
+    await openSettings(page);
+    await page.getByRole("tab", { name: "Board sharing", exact: true }).click();
+    await expect(toggle).toBeChecked();
+    await toggle.press("Space");
+    await expect(toggle).not.toBeChecked();
+    await expect.poll(async () => (await graphql(request, LoadRemoteLaunchSettingDocument, {})).remote_launch_setting?.value).toBe(false);
   });
 
   test("enables skipped global MCP setup from Settings and preserves acceptance after reload", { tag: "@case-settings-global-mcp-install" }, async ({
@@ -681,8 +756,9 @@ featureSuite("settings", { isolation: "case" }, () => {
     request,
   }) => {
     const retried = "Prompt saved on the second attempt.";
-    await openModule(page, names.module);
+    // The run host control can populate this shared query when the module opens.
     const releaseRead = await failGraphqlOperation(page, "LoadInstantLaunchSetting");
+    await openModule(page, names.module);
     const dialog = await openSettings(page);
     await dialog.getByRole("tab", { name: "Conversations" }).click();
     await expect(dialog).toContainText("Conversation settings could not be loaded.");
@@ -756,6 +832,25 @@ featureSuite("settings", { isolation: "case" }, () => {
     }
   });
 
+  test("refreshes the open Default host control after a board preference lands", { tag: "@case-settings-board-preferences-refresh" }, async ({ page, request }) => {
+    const update = (defaultHost: string) => graphql(request, UpdateInstantLaunchDefaultHostDocument, {
+      initialPrompt: "", autoClose: false, defaultHost,
+    });
+    await installControlledStatusFeed(page);
+    await update("terminal");
+    await openModule(page, names.module);
+    const dialog = await openSettings(page);
+    await dialog.getByRole("tab", { name: "Conversations" }).click();
+    const hosts = dialog.getByRole("radiogroup", { name: "New agents start in" });
+    await expect(hosts.getByRole("radio", { name: "Terminal" })).toHaveAttribute("aria-checked", "true");
+    await update("t3_thread");
+    await emitControlledStatus(page, {
+      event_kind: "board_preferences.changed", subject_kind: "board_preferences",
+      subject_id: "launch-setting", work_item_id: null, payload: { keys: ["instant_launch"] },
+    });
+    await expect(hosts.getByRole("radio", { name: "Chat" })).toHaveAttribute("aria-checked", "true");
+  });
+
   test("edits the starter prompt from the Conversations section header", { tag: "@case-settings-conversation-header-entry" }, async ({
     page,
   }) => {
@@ -789,7 +884,10 @@ featureSuite("settings", { isolation: "case" }, () => {
     await chatHostCases.settingsDefaultHostError(page, request, { moduleId: "", open: () => openModule(page, names.module) });
   });
 
-  test("has no Chat host panel in the browser and keeps the Default host note", { tag: "@case-settings-chat-host-install-absent" }, async ({ page }) => {
+  test("explains that chat devices need the desktop app and keeps the Default host note", { tag: "@case-settings-chat-host-install-absent" }, async ({ page }) => {
     await chatHostInstallCases.settingsChatHostInstallAbsent(page, { moduleId: "", open: () => openModule(page, names.module) });
+    const devices = page.getByTestId("chat-server-block");
+    await expect(devices).toHaveText(/Choosing a chat server needs the desktop app/);
+    await expect(devices.getByRole("button", { name: /Connect|Disconnect|Make default/ })).toHaveCount(0);
   });
 });

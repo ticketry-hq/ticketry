@@ -1,8 +1,12 @@
-import { writeFile } from "node:fs/promises";
+import { cloneFailed, mockBoardFolderRuntime } from "../board-folder-support";
+import { tmpdir } from "node:os";
+import { exerciseMultipleTicketChats } from "../ticket-chats-support";
+import { createWorkItem, openWorkItem } from "../support";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { featureSuite } from "./featureSuite";
-import { seedProject, cleanupWorkItemsFixture } from "../work-items-migration-support";
+import { fixture, names, seedProject, cleanupWorkItemsFixture } from "../work-items-migration-support";
 import { configureCodexDefault } from "../support";
 import { prepareLaunch, observeLaunch, assertTaskLaunch } from "../agent-launch-support";
 
@@ -66,6 +70,105 @@ featureSuite("ticket-chat-runs", { isolation: "case" }, () => {
   });
   test.afterAll(async () => { await cleanupWorkItemsFixture(); });
 
+  test("keeps each ticket chat and ends only the selected run", { tag: "@case-ticket-chat-multiple" }, async ({ page, request }) => {
+    const task = await createWorkItem(request, fixture.project.id, {
+      name: "Several live chats", parent_id: fixture.module.id, issue_type_id: fixture.storyType.id,
+    });
+    await exerciseMultipleTicketChats(page, {
+      projectId: fixture.project.id, moduleId: fixture.module.id, moduleName: names.module,
+      taskId: task.id, taskName: task.name,
+      closeTicket: true,
+    });
+  });
+
+  test("shows the owning Mac and its last known chat status", { tag: "@case-ticket-chat-remote-owner" }, async ({ page, request }) => {
+    const task = await createWorkItem(request, fixture.project.id, {
+      name: "Remote chat status", parent_id: fixture.module.id, issue_type_id: fixture.storyType.id,
+    });
+    await exerciseMultipleTicketChats(page, {
+      projectId: fixture.project.id, moduleId: fixture.module.id, moduleName: names.module,
+      taskId: task.id, taskName: task.name, remoteWorkflow: true,
+    });
+  });
+
+  test("opens a fresh chat beside the remote original and offers conflict recovery", { tag: "@case-ticket-chat-move" }, async ({ page, request }) => {
+    const runtime = await mockBoardFolderRuntime(page, { loseMoveReply: true, failFirstClone: true });
+    const path = await mkdtemp(join(tmpdir(), "ticketry-move-checkout-"));
+    try {
+      const task = await createWorkItem(request, fixture.project.id, {
+        name: "Move this chat", parent_id: fixture.module.id, issue_type_id: fixture.storyType.id,
+      });
+      await exerciseMultipleTicketChats(page, {
+        projectId: fixture.project.id, moduleId: fixture.module.id, moduleName: names.module,
+        taskId: task.id, taskName: task.name, remoteWorkflow: true,
+        exerciseMove: async (workflow, added, publishMove) => {
+          await workflow.click();
+          await page.getByRole("button", { name: "Move here" }).click();
+          const confirm = page.getByRole("dialog", { name: "Move chat to Laptop?" });
+          await expect(confirm).toContainText("The original chat stops and remains readable.");
+          await expect(confirm.getByRole("button", { name: "Cancel" })).toBeFocused();
+          await page.keyboard.press("Escape");
+          await expect(confirm).toHaveCount(0);
+          await expect(page.getByRole("button", { name: "Move here" })).toBeFocused();
+          expect(runtime.moves).toEqual([]);
+          await page.getByRole("button", { name: "Move here" }).click();
+          await confirm.getByRole("button", { name: "Choose folder" }).click();
+          const dialog = page.getByRole("dialog", { name: "Choose a folder to finish moving" });
+          await dialog.getByRole("textbox", { name: "Module folder" }).fill(path);
+          await dialog.getByRole("button", { name: "Use existing checkout" }).click();
+          await expect(dialog.getByRole("alert")).toContainText("not a checkout");
+          expect(runtime.moves).toEqual([]);
+          // Clone failed: the reason shows, the folder is kept and Clone can be retried.
+          const clone = dialog.getByRole("button", { name: "Clone repository" });
+          await clone.click();
+          await expect(dialog.getByRole("alert")).toHaveText(cloneFailed);
+          await expect(dialog.getByRole("textbox", { name: "Module folder" })).toHaveValue(path);
+          await expect(clone).toBeEnabled();
+          expect(runtime.preparations.at(-1)).toMatchObject({ path, mode: "clone" });
+          expect(runtime.moves).toEqual([]);
+          await clone.click();
+          await expect(page.getByText(/Move outcome pending/)).toBeVisible();
+          await expect(page.getByText(/still running on its original Mac/)).toHaveCount(0);
+
+          await page.reload();
+          await page.getByRole("tab", { name: names.module, exact: true }).click();
+          await openWorkItem(page, task.name);
+          await workflow.click();
+          await page.getByRole("button", { name: "Retry Move" }).click();
+          await expect(page.getByText("Fresh chat started on Laptop.")).toBeVisible();
+          expect(runtime.preparations.at(-1)).toMatchObject({ path, mode: "clone" });
+          expect(runtime.moves).toHaveLength(2);
+          expect(runtime.moves[0]).toMatchObject({
+            runId: "board:mini:20000000000040008000000000000001", destinationMacId: "laptop",
+          });
+          expect(runtime.moves[0]?.operationId).toMatch(/^[a-f0-9-]{36}$/);
+          expect(runtime.moves[1]).toEqual(runtime.moves[0]);
+
+          await publishMove();
+          const fresh = page.getByRole("tab", { name: `Chat 00000003 · Workflow for ${task.name}`, exact: true });
+          await expect(fresh).toHaveAttribute("aria-selected", "true");
+          await expect(added).toBeVisible();
+          await expect(workflow).toHaveAttribute("title", /\(ended\)/);
+          await expect(page.getByRole("button", { name: /^End chat: Chat 00000003/ })).toBeVisible();
+          await workflow.click();
+          await expect(workflow).toHaveAttribute("aria-selected", "true");
+          await expect(page.getByText("Fresh chat started on Laptop.")).toBeVisible();
+
+          await added.click();
+          await page.getByRole("button", { name: "Send to Mini" }).click();
+          await page.getByRole("dialog", { name: "Move chat to Mini?" }).getByRole("button", { name: "Move chat", exact: true }).click();
+          await expect(page.getByRole("alert").filter({ hasText: "Both Macs changed" })).toContainText("original Mac");
+          await expect(added).toHaveAttribute("aria-selected", "true");
+          await expect(fresh).toBeVisible();
+          await page.getByRole("button", { name: "Start a local chat to resolve" }).click();
+          await expect.poll(() => runtime.prompts[0]).toMatch(/Laptop.*Mini/);
+        },
+      });
+    } finally {
+      await rm(path, { recursive: true, force: true });
+    }
+  });
+
   test("names the terminal beside Run item and sends no host for the default", { tag: "@case-ticket-chat-run-item-host" }, async ({ page, request }) => {
     const item = await prepareLaunch(page, request, "chat host chip");
     const runItem = page.getByRole("button", { name: "Run item", exact: true });
@@ -75,6 +178,7 @@ featureSuite("ticket-chat-runs", { isolation: "case" }, () => {
     await runItem.click();
     const launched = await response;
     expect(launched.request().postDataJSON().variables).not.toHaveProperty("host");
+    expect(launched.request().postDataJSON().variables).not.toHaveProperty("chatEnvironmentId");
     expect((await launched.json()).errors).toBeUndefined();
     await assertTaskLaunch(page, request, item.id);
   });

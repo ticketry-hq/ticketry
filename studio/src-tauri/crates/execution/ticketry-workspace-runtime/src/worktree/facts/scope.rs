@@ -57,7 +57,8 @@ pub(crate) async fn resolve(
 
 #[cfg(test)]
 mod tests {
-    use sea_orm::{ConnectionTrait, Database};
+    use sea_orm::{ConnectionTrait, Database, Schema};
+    use ticketry_entities::worktree;
 
     use super::*;
 
@@ -73,28 +74,33 @@ mod tests {
     /// tasks, so a scope that read the wrong row would be visible.
     async fn graph() -> DatabaseConnection {
         let database = Database::connect("sqlite::memory:").await.expect("open");
+        // Both tables come from the entities so the fixture keeps the product
+        // schema: the Pocock edition filters `worktrees.ephemeral`, and
+        // `sequence_id` holds the TicketNumber text representation.
+        database
+            .execute_unprepared("PRAGMA foreign_keys=OFF")
+            .await
+            .expect("relax foreign keys for the partial graph");
+        let backend = database.get_database_backend();
+        for table in [
+            Schema::new(backend).create_table_from_entity(issue::Entity),
+            Schema::new(backend).create_table_from_entity(worktree::Entity),
+        ] {
+            database
+                .execute_raw(backend.build(&table))
+                .await
+                .expect("create the entity table");
+        }
         database
             .execute_unprepared(&format!(
                 r#"
-                CREATE TABLE worktrees (task_id TEXT PRIMARY KEY, status TEXT NOT NULL);
-                CREATE TABLE worktracker_issue (
-                    sprint_id char(32) NULL, id TEXT PRIMARY KEY, project_id TEXT NOT NULL, type TEXT NOT NULL,
-                    issue_type_id TEXT NOT NULL, parent_id TEXT, module_id TEXT,
-                    state_id TEXT, state_revision INTEGER NOT NULL DEFAULT 0,
-                    name TEXT NOT NULL, sequence_id INTEGER NOT NULL,
-                    is_archived BOOLEAN NOT NULL DEFAULT 0, rank TEXT NOT NULL DEFAULT 'm',
-                    description TEXT NOT NULL DEFAULT '',
-                    workspace_tab_order JSON NOT NULL DEFAULT '[]',
-                    created_at TEXT NOT NULL DEFAULT '2026-01-01 00:00:00',
-                    updated_at TEXT NOT NULL DEFAULT '2026-01-01 00:00:00'
-                );
-                INSERT INTO worktracker_issue (id, project_id, type, issue_type_id, parent_id, module_id, name, sequence_id, is_archived)
+                INSERT INTO worktracker_issue (id, project_id, type, issue_type_id, parent_id, module_id, state_revision, name, sequence_id, is_archived, rank, description, workspace_tab_order, created_at, updated_at)
                 VALUES
-                  ('{MODULE}','{OTHER_PROJECT}','module','t',NULL,NULL,'Module',1,0),
-                  ('{PARENT}','{PROJECT}','task','t',NULL,'{MODULE}','Parent',2,0),
-                  ('{CHILD}','{PROJECT}','task','t','{PARENT}','{MODULE}','Child',3,0),
-                  ('{GRANDCHILD}','{PROJECT}','task','t','{CHILD}','{MODULE}','Grandchild',4,0),
-                  ('{ARCHIVED}','{PROJECT}','task','t',NULL,'{MODULE}','Archived',5,1);
+                  ('{MODULE}','{OTHER_PROJECT}','module','t',NULL,NULL,0,'Module','0000000001:1',0,'m','','[]',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP),
+                  ('{PARENT}','{PROJECT}','task','t',NULL,'{MODULE}',0,'Parent','0000000001:2',0,'m','','[]',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP),
+                  ('{CHILD}','{PROJECT}','task','t','{PARENT}','{MODULE}',0,'Child','0000000001:3',0,'m','','[]',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP),
+                  ('{GRANDCHILD}','{PROJECT}','task','t','{CHILD}','{MODULE}',0,'Grandchild','0000000001:4',0,'m','','[]',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP),
+                  ('{ARCHIVED}','{PROJECT}','task','t',NULL,'{MODULE}',0,'Archived','0000000001:5',1,'m','','[]',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP);
                 "#
             ))
             .await

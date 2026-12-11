@@ -93,6 +93,9 @@ impl ChatLaunchRecovery {
                 Ok(())
             }
             ProjectionRead::Missing => {
+                if !self.may_start_provider(effect, pass).await {
+                    return Ok(());
+                }
                 let Some(authority) = self.host.ticket_authority.as_ref() else {
                     self.defer(
                         &effect.effect_id,
@@ -120,6 +123,9 @@ impl ChatLaunchRecovery {
                 }
                 send.fence(false).await?.proceed()?;
                 send.send_create(create).await?.proceed()?;
+                if !self.may_start_provider(effect, pass).await {
+                    return Ok(());
+                }
                 send.fence(true).await?.proceed()?;
                 send.send_first_message(first_message).await?.proceed()?;
                 send.settle(false).await?;
@@ -143,6 +149,9 @@ impl ChatLaunchRecovery {
                     .await;
                     send.settle(true).await?;
                     pass.adopted += 1;
+                    return Ok(());
+                }
+                if !self.may_start_provider(effect, pass).await {
                     return Ok(());
                 }
                 send.fence(true).await?.proceed()?;

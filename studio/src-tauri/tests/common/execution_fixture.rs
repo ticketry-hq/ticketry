@@ -437,7 +437,7 @@ async fn insert_issue(
         state_id: Set(state_id.map(str::to_owned)),
         state_revision: Set(0),
         name: Set(name.to_owned()),
-        sequence_id: Set(sequence_id),
+        sequence_id: Set(sequence_id.into()),
         is_archived: Set(is_archived),
         rank: Set(rank.to_owned()),
         description: Set(String::new()),

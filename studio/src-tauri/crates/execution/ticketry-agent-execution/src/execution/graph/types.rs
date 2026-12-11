@@ -55,7 +55,7 @@ pub struct DependencyGraph {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WorkItemFact {
     pub id: String,
-    pub sequence_id: i32,
+    pub sequence_id: Option<ticketry_entities::TicketNumber>,
     pub state_name: Option<String>,
     pub state_group: Option<String>,
     pub is_archived: bool,
@@ -69,7 +69,10 @@ impl WorkItemFact {
 
     pub(crate) fn workflow_is_satisfied(&self) -> bool {
         self.is_archived
-            || matches!(self.state_group.as_deref(), Some("completed" | "cancelled"))
+            || self
+                .state_group
+                .as_deref()
+                .is_some_and(ticketry_work_management::is_closed_state_group)
             || self.state_name.as_deref() == Some("Review")
     }
 }

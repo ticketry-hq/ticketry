@@ -53,23 +53,24 @@ pub async fn execute(
             service.clone(),
             cleanup.clone(),
         );
-        let run = pipeline
-            .start(
+        if let Some(run) = pipeline
+            .start_for_launch(
                 decision,
                 paths.working_directory.ok_or("checkout_unavailable")?,
-                None,
             )
-            .await?;
-        mark_delivered(database, &decision.decision_id)
-            .await
-            .map_err(|e| e.to_string())?;
-        return session_of(
-            database,
-            run.agent_run_id
-                .as_deref()
-                .ok_or("pipeline has no agent session")?,
-        )
-        .await;
+            .await?
+        {
+            mark_delivered(database, &decision.decision_id)
+                .await
+                .map_err(|e| e.to_string())?;
+            return session_of(
+                database,
+                run.agent_run_id
+                    .as_deref()
+                    .ok_or("pipeline has no agent session")?,
+            )
+            .await;
+        }
     }
     ticketry_diagnostics::requested_by(
         decision.caller_scope.into(),
@@ -109,14 +110,7 @@ async fn execute_traced(
         scope: Some("task"),
     }
     .record();
-    let kind = if matches!(
-        decision.caller_scope,
-        CallerScope::Interactive | CallerScope::RunNow
-    ) {
-        TerminalLaunchKind::Task
-    } else {
-        TerminalLaunchKind::Automation
-    };
+    let kind = TerminalLaunchKind::for_task(decision.caller_scope.requester());
     let automation_attempt_id = match decision.caller_scope {
         CallerScope::AutoStart => Some(
             automation_attempt::Entity::find()
@@ -167,7 +161,7 @@ async fn execute_traced(
     )
     .await
     .map_err(|error| error.to_string())?;
-    if decision.handoff {
+    if acts_on_workflow_chat(decision) && decision.handoff {
         if let Some(live) = handoff::live_agent_session_in_directory(
             database,
             &decision.task_id,
@@ -243,15 +237,17 @@ async fn execute_traced(
         .prepare_policy(request, decision.state_name.clone())
         .await
         .map_err(DeliveryFailure::from)?;
-    replacement::end_live_agents(
-        database,
-        cleanup,
-        service.chat_host(),
-        decision,
-        automation_attempt_id.as_deref(),
-        &accepted.agent_run_id,
-    )
-    .await?;
+    if acts_on_workflow_chat(decision) {
+        replacement::end_live_agents(
+            database,
+            cleanup,
+            service.chat_host(),
+            decision,
+            automation_attempt_id.as_deref(),
+            &accepted.agent_run_id,
+        )
+        .await?;
+    }
     mark_delivered(database, &decision.decision_id)
         .await
         .map_err(|error| error.code().to_owned())?;
@@ -282,7 +278,7 @@ pub(crate) async fn ticket_host(
         .await
         .map_err(|error| error.to_string())?;
     Ok(
-        match resolve_ticket_host(choice, &settings, service.chat_host()) {
+        match resolve_ticket_host(choice, &settings, service.chat_host(), decision.chat_environment_id.as_deref()) {
             Ok(host) => host,
             Err(_) => RunHostKind::T3Thread,
         },
@@ -359,7 +355,7 @@ async fn session_of(
         .ok_or_else(|| format!("continued session {agent_run_id} is no longer recorded"))
 }
 
-fn request(
+pub(super) fn request(
     decision: &LaunchPolicyDecision,
     kind: TerminalLaunchKind,
     automation_attempt_id: Option<String>,
@@ -367,6 +363,7 @@ fn request(
     host: RunHostKind,
 ) -> CreateTerminalSession {
     CreateTerminalSession {
+        chat_environment_id: decision.chat_environment_id.clone(),
         client_request_id: launch_attempt_id(decision).to_owned(),
         project_id: decision.project_id.clone(),
         issue_id: decision.task_id.clone(),
@@ -390,6 +387,10 @@ fn request(
         columns: 120,
         rows: 32,
     }
+}
+
+pub(super) fn acts_on_workflow_chat(decision: &LaunchPolicyDecision) -> bool {
+    decision.caller_scope.requester().acts_on_workflow_chat()
 }
 
 fn launch_attempt_id(decision: &LaunchPolicyDecision) -> &str {
@@ -417,6 +418,7 @@ mod tests {
 
     fn decision(decision_id: &str) -> LaunchPolicyDecision {
         LaunchPolicyDecision {
+            chat_environment_id: None,
             version: 3,
             decision_id: decision_id.to_owned(),
             policy_identity: "binding:1".to_owned(),

@@ -222,6 +222,18 @@ pub async fn fixture(scenario: Scenario) -> Fixture {
         ))
         .await
         .expect("create completion fixture schema");
+    // Every installed database holds the provisioned run and attachment
+    // tables; final-schema migrations 0074 and 0076 extend them.
+    let schema = sea_orm::Schema::new(writer.get_database_backend());
+    for table in [
+        schema.create_table_from_entity(ticketry_entities::agent_run::Entity),
+        schema.create_table_from_entity(ticketry_entities::attachment::Entity),
+    ] {
+        writer
+            .execute_raw(writer.get_database_backend().build(&table))
+            .await
+            .expect("create a provisioned table");
+    }
     ticketry_work_management::install_module_links_schema(&writer)
         .await
         .expect("install Module Link schema");

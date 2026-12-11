@@ -1,5 +1,6 @@
 pub mod agent_run;
 pub mod automation_attempt;
+pub(crate) mod board_chat_move_receipt;
 pub mod launch_effect;
 pub mod merge_turn;
 pub mod project_compaction_watermark;

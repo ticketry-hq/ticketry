@@ -12,9 +12,9 @@ use std::future::Future;
 
 use chrono::Utc;
 
-use crate::attached_auth_http::{exchange_code, read_descriptor, AuthCallError, DescriptorRead};
+use crate::attached_auth_http::{AuthCallError, DescriptorRead, exchange_code, read_descriptor};
 use crate::attached_server_record::{AttachedConnection, AttachedServerRecord};
-use crate::pairing_link::{parse_pairing_link, LinkRefusal};
+use crate::pairing_link::{LinkRefusal, parse_pairing_link};
 use crate::pin::T3_PIN;
 
 /// The scopes Ticketry needs from the root sign-in: run servers
@@ -38,7 +38,10 @@ pub enum ConnectRefusal {
     /// Something answered, but not with a T3 descriptor.
     NotT3,
     /// The server speaks another orchestration protocol (plan D14).
-    ProtocolDiffers { found: u32, needs: u32 },
+    ProtocolDiffers {
+        found: u32,
+        needs: u32,
+    },
     /// The caller's guard refused this environment; the code was not spent.
     Blocked(String),
     /// The exchange answered 401: the code expired or was already used.
@@ -65,7 +68,11 @@ impl fmt::Display for ConnectRefusal {
             Self::Blocked(reason) => f.write_str(reason),
             Self::LinkExpiredOrUsed => f.write_str("That link has expired or was already used."),
             Self::MissingScopes(missing) => {
-                write!(f, "The link is missing permissions: {}.", missing.join(", "))
+                write!(
+                    f,
+                    "The link is missing permissions: {}.",
+                    missing.join(", ")
+                )
             }
         }
     }
@@ -123,6 +130,13 @@ where
     guard(descriptor.environment_id.clone())
         .await
         .map_err(ConnectRefusal::Blocked)?;
+    match read_descriptor(&origin).await {
+        DescriptorRead::Answered(current)
+            if current.environment_id == descriptor.environment_id
+                && current.orchestration_protocol_version == T3_PIN.protocol => {}
+        DescriptorRead::NotAnswering => return Err(ConnectRefusal::NotAnswering),
+        _ => return Err(ConnectRefusal::NotT3),
+    }
     let exchanged = exchange_code(&origin, link.code_for_exchange())
         .await
         .map_err(|error| match error {

@@ -1,35 +1,65 @@
-//! The chat-server choice behind Settings (plan S6): read, Connect,
-//! set the mode, Disconnect. Every answer is a page-facing value with no
-//! secret field; the sign-in stays in `attached-server.json`.
-//!
-//! D17 is enforced here. A mode change, a Disconnect, and a Connect to a
-//! server whose environment differs from the saved one are refused while
-//! work blocks. After a mode change, the switch-pending flag shared with
-//! the installed chat host refuses every new chat until restart; switching
-//! back clears it, and is never refused, so the person can always return.
+//! Settings reads and changes chat connections independently. The default
+//! affects future launches, while existing runs stay with their environment.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use sea_orm::DatabaseConnection;
+use sea_orm::{DatabaseConnection, SqliteTransactionMode, TransactionOptions, TransactionTrait};
 use serde::Serialize;
+use tauri::{AppHandle, Manager, Runtime};
 use ticketry_chat_host::{
-    blocking_work, connect, disconnect_attached_server, read_server_mode, saved_connection,
-    write_server_mode, AttachedHost, BlockingWork, ChatEndpoint, ChatHostStatus,
-    ChatHostSupervisor, ConnectRefusal, ServerMode, SwitchPending,
+    AttachedConnection, AttachedHost, BlockingWork, ChatDeviceDefault, ChatEndpoint,
+    ChatHostConfig, ChatHostStatus, ChatHostSupervisor, ConnectRefusal, EnvironmentRouter,
+    ServerMode, blocking_work, connect, disconnect_attached_environment, read_chat_device_default,
+    saved_connections, write_chat_device_default,
 };
 
 use super::attached_chat_host::{LaunchChoice, LaunchMode};
+use super::service_state::DesktopServiceState;
+use crate::agent_chat::AgentChatState;
 
 /// What the commands act on, gathered from the desktop's state.
 #[derive(Clone)]
 pub(crate) struct ServerScene {
     pub(crate) data_dir: PathBuf,
     pub(crate) launch: LaunchChoice,
-    pub(crate) switch: SwitchPending,
-    pub(crate) attached: Option<Arc<AttachedHost>>,
+    pub(crate) attached: BTreeMap<String, Arc<AttachedHost>>,
+    pub(crate) router: Option<Arc<EnvironmentRouter>>,
     pub(crate) supervisor: Option<Arc<ChatHostSupervisor>>,
     pub(crate) database: Option<DatabaseConnection>,
+}
+
+pub(crate) fn server_scene<R: Runtime>(app: &AppHandle<R>) -> Option<ServerScene> {
+    let state = app.try_state::<DesktopServiceState>()?;
+    let inputs = state
+        .chat_host_start
+        .lock()
+        .expect("chat startup lock poisoned")
+        .clone()?;
+    let attached = state
+        .attached_hosts
+        .lock()
+        .expect("attached host lock poisoned")
+        .iter()
+        .map(|(id, runtime)| (id.clone(), runtime.host.clone()))
+        .collect();
+    let supervisor = state
+        .chat_host
+        .lock()
+        .expect("chat host lock poisoned")
+        .clone();
+    Some(ServerScene {
+        data_dir: inputs.data_directory,
+        launch: app
+            .try_state::<AgentChatState>()
+            .map(|chat| chat.launch())
+            .unwrap_or_default(),
+        attached,
+        router: state.chat_router.get().cloned(),
+        supervisor,
+        database: Some(inputs.database),
+    })
 }
 
 /// What the page may show about the saved connection.
@@ -39,6 +69,15 @@ pub(crate) struct ConnectionView {
     pub(crate) server_version: String,
     pub(crate) protocol: u32,
     pub(crate) expires_at: chrono::DateTime<chrono::Utc>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct DeviceStatus {
+    kind: ServerMode,
+    environment_id: Option<String>,
+    status: ChatHostStatus,
+    connection: Option<ConnectionView>,
 }
 
 /// The page's view of the chat-server choice.
@@ -51,6 +90,9 @@ pub(crate) struct ChatServerState {
     pub(crate) host_status: ChatHostStatus,
     pub(crate) blocking: BlockingWork,
     pub(crate) overridden_by: Option<&'static str>,
+    pub(crate) environments: Vec<DeviceStatus>,
+    pub(crate) default_chat_device: ServerMode,
+    pub(crate) default_environment_id: Option<String>,
 }
 
 /// Why a command did not act. `message` is the sentence to show; neither
@@ -103,7 +145,7 @@ fn connect_code(refusal: &ConnectRefusal) -> &'static str {
         ConnectRefusal::NotAnswering => "notAnswering",
         ConnectRefusal::NotT3 => "notT3",
         ConnectRefusal::ProtocolDiffers { .. } => "protocolDiffers",
-        ConnectRefusal::Blocked(_) => "workBlocks",
+        ConnectRefusal::Blocked(_) => "builtInEnvironment",
         ConnectRefusal::LinkExpiredOrUsed => "linkExpiredOrUsed",
         ConnectRefusal::ExchangeFailed => "exchangeFailed",
         ConnectRefusal::MissingScopes(_) => "missingScopes",
@@ -111,181 +153,284 @@ fn connect_code(refusal: &ConnectRefusal) -> &'static str {
 }
 
 impl ServerScene {
-    fn host_status(&self) -> ChatHostStatus {
-        match (&self.attached, &self.supervisor) {
-            (Some(host), _) => host.status(),
-            (None, Some(supervisor)) => supervisor.status(),
-            (None, None) => ChatHostStatus::Off,
-        }
-    }
-
-    /// This launch's environment: the attached server's, or the built-in
-    /// server's own home's. `None` when neither is known (every run counts).
-    fn launch_environment(&self) -> Option<String> {
-        match self.launch.mode {
-            LaunchMode::Attached => self
-                .attached
-                .as_ref()
-                .and_then(|host| host.endpoint())
-                .map(|endpoint| endpoint.environment_id().to_owned())
-                .or_else(|| saved_connection(&self.data_dir).map(|c| c.environment_id)),
-            LaunchMode::BuiltIn => self.supervisor.as_ref().and_then(|supervisor| {
-                supervisor
-                    .endpoint()
+    fn built_in_environment(&self) -> Option<String> {
+        self.supervisor
+            .as_ref()
+            .and_then(|host| {
+                host.endpoint()
                     .map(|endpoint| endpoint.environment_id().to_owned())
-                    .or_else(|| supervisor.config().home_environment_id())
-            }),
-        }
+                    .or_else(|| host.config().home_environment_id())
+            })
+            .or_else(|| ChatHostConfig::existing_home_environment_id(&self.data_dir))
     }
 
-    /// True when this launch's host serves `environment` and is Ready, so
-    /// its pending cleanups can run and therefore block.
-    fn ready_for(&self, environment: Option<&str>) -> bool {
-        self.host_status() == ChatHostStatus::Ready
-            && environment.is_some()
-            && self.launch_environment().as_deref() == environment
+    fn attachments(&self) -> impl DoubleEndedIterator<Item = AttachedConnection> + use<> {
+        let reserved = self.built_in_environment();
+        saved_connections(&self.data_dir)
+            .into_iter()
+            .filter(move |connection| {
+                reserved.as_deref() != Some(connection.environment_id.as_str())
+            })
     }
 
-    /// The work that blocks for `environment`; `None` when it cannot be
-    /// read, which refuses as if work blocked.
-    async fn blocking_for(&self, environment: Option<&str>) -> Option<BlockingWork> {
-        let database = self.database.as_ref()?;
-        blocking_work(database, environment, self.ready_for(environment))
-            .await
-            .ok()
+    pub(crate) fn connection(&self, environment: Option<&str>) -> Option<AttachedConnection> {
+        self.attachments()
+            .rev()
+            .find(|connection| environment.is_none_or(|id| connection.environment_id == id))
     }
 
-    /// The state the page shows. Polls the attached host at once.
-    pub(crate) async fn read(&self) -> ChatServerState {
-        if let Some(host) = &self.attached {
-            host.check_now();
+    fn device_rows(&self) -> Vec<DeviceStatus> {
+        let built_in = self.supervisor.as_ref();
+        let environment = self.built_in_environment();
+        let mut rows = vec![DeviceStatus {
+            kind: ServerMode::BuiltIn,
+            environment_id: environment,
+            status: built_in.map_or(ChatHostStatus::Off, |host| host.status()),
+            connection: None,
+        }];
+        for connection in self.attachments() {
+            let status = self
+                .attached
+                .get(&connection.environment_id)
+                .map(|host| host.status())
+                .unwrap_or(ChatHostStatus::Off);
+            let environment_id = Some(connection.environment_id.clone());
+            rows.push(DeviceStatus {
+                kind: ServerMode::Attached,
+                environment_id,
+                status,
+                connection: Some(connection_view(connection)),
+            });
         }
-        let environment = self.launch_environment();
-        ChatServerState {
-            saved_mode: read_server_mode(&self.data_dir),
-            launch_mode: self.launch.mode,
-            connection: saved_connection(&self.data_dir).map(|connection| ConnectionView {
-                server_version: connection.server_version,
-                protocol: connection.protocol,
-                expires_at: connection.expires_at,
-            }),
-            host_status: self.host_status(),
-            blocking: self
-                .blocking_for(environment.as_deref())
-                .await
-                .unwrap_or_default(),
-            overridden_by: self.launch.overridden_by,
+        if rows.len() == 1 {
+            rows.push(DeviceStatus {
+                kind: ServerMode::Attached,
+                environment_id: None,
+                status: ChatHostStatus::Off,
+                connection: None,
+            });
         }
+        rows
     }
 
-    /// Saves `mode` for the next start. Leaving this launch's mode is
-    /// refused while its work blocks; returning to it never is.
-    pub(crate) async fn set_mode(&self, mode: ServerMode) -> ServerAnswer {
-        let leaving = launch_mode_of(mode) != self.launch.mode;
-        // Raised before the work is counted, so no launch starts between
-        // the count and the save; put back if the change is refused.
-        let before = self.switch.is_set();
-        if leaving {
-            self.switch.set(true);
-        }
-        if leaving && read_server_mode(&self.data_dir) != mode {
-            let environment = self.launch_environment();
-            match self.blocking_for(environment.as_deref()).await {
-                Some(blocking) if !blocking.blocks() => {}
-                Some(blocking) => {
-                    self.switch.set(before);
-                    return work_blocks(blocking);
-                }
-                None => {
-                    self.switch.set(before);
-                    return refusal("storage", "Ticketry could not read its chat runs.");
+    /// The effective local device shared by Settings and Board operations.
+    pub(crate) fn default_chat_device(&self) -> (ServerMode, ChatDeviceDefault) {
+        let saved = read_chat_device_default(&self.data_dir);
+        let saved_mode = saved
+            .as_ref()
+            .map_or(ServerMode::BuiltIn, |choice| choice.mode);
+        let mut default = saved.unwrap_or_else(|| {
+            if self.supervisor.is_none() {
+                if let Some(connection) = self.connection(None) {
+                    return ChatDeviceDefault {
+                        mode: ServerMode::Attached,
+                        environment_id: Some(connection.environment_id),
+                    };
                 }
             }
+            ChatDeviceDefault {
+                mode: ServerMode::BuiltIn,
+                environment_id: None,
+            }
+        });
+        if self.launch.overridden_by.is_some() {
+            default.mode = ServerMode::BuiltIn;
         }
-        if write_server_mode(&self.data_dir, mode).is_err() {
-            self.switch.set(before);
-            return refusal("storage", "Ticketry could not save the chat server choice.");
+        default.environment_id = match default.mode {
+            ServerMode::BuiltIn => None,
+            ServerMode::Attached => default
+                .environment_id
+                .or_else(|| self.connection(None).map(|record| record.environment_id)),
+        };
+        (saved_mode, default)
+    }
+
+    pub(crate) fn remember_initial_attached_default(&self) -> std::io::Result<()> {
+        if read_chat_device_default(&self.data_dir).is_some() {
+            return Ok(());
         }
-        self.switch.set(leaving);
+        let (_, default) = self.default_chat_device();
+        if default.mode != ServerMode::Attached {
+            return Ok(());
+        }
+        write_chat_device_default(&self.data_dir, &default)?;
+        if let Some(router) = &self.router {
+            router.set_default(default.mode, default.environment_id);
+        }
+        Ok(())
+    }
+
+    pub(crate) async fn read(&self) -> ChatServerState {
+        let rows = self.device_rows();
+        let (saved_mode, default) = self.default_chat_device();
+        let effective_mode = default.mode;
+        let attached_default = default.environment_id;
+        let selected = rows.iter().find(|row| {
+            row.kind == effective_mode
+                && attached_default
+                    .as_deref()
+                    .is_none_or(|id| row.environment_id.as_deref() == Some(id))
+        });
+        let environment = selected.and_then(|row| row.environment_id.as_deref());
+        let host_status = selected.map_or(ChatHostStatus::Off, |row| row.status.clone());
+        let blocking = if let (Some(database), Some(environment)) = (&self.database, environment) {
+            blocking_work(
+                database,
+                Some(environment),
+                host_status == ChatHostStatus::Ready,
+            )
+            .await
+            .unwrap_or_default()
+        } else {
+            BlockingWork::default()
+        };
+        ChatServerState {
+            saved_mode,
+            launch_mode: launch_mode_of(effective_mode),
+            connection: self.connection(None).map(connection_view),
+            host_status,
+            blocking,
+            overridden_by: self.launch.overridden_by,
+            environments: rows,
+            default_chat_device: effective_mode,
+            default_environment_id: attached_default,
+        }
+    }
+
+    pub(crate) async fn set_mode(
+        &self,
+        mode: ServerMode,
+        environment: Option<&str>,
+    ) -> ServerAnswer {
+        let environment_id = match mode {
+            ServerMode::Attached => {
+                let Some(connection) = self.connection(environment) else {
+                    return refusal("notConnected", "Connect to that chat environment first.");
+                };
+                Some(connection.environment_id)
+            }
+            ServerMode::BuiltIn => None,
+        };
+        let default = ChatDeviceDefault {
+            mode,
+            environment_id,
+        };
+        if write_chat_device_default(&self.data_dir, &default).is_err() {
+            return refusal(
+                "storage",
+                "Ticketry could not save the default chat device.",
+            );
+        }
+        if self.launch.overridden_by.is_none() {
+            if let Some(router) = &self.router {
+                router.set_default(mode, default.environment_id);
+            }
+        }
         ServerAnswer::State(self.read().await)
     }
 
-    /// Connect's guard (D17): a server other than `saved` is refused while
-    /// the saved server's work blocks; the same server, or none saved, is not.
-    pub(crate) async fn admit_server(
-        &self,
-        saved: Option<&str>,
-        environment: &str,
-    ) -> Result<(), BlockingWork> {
-        let Some(saved) = saved.filter(|saved| *saved != environment) else {
-            return Ok(());
-        };
-        match self.blocking_for(Some(saved)).await {
-            Some(blocking) if !blocking.blocks() => Ok(()),
-            Some(blocking) => Err(blocking),
-            None => Err(BlockingWork::default()),
-        }
-    }
-
-    /// Connects with a pasted link. A guard refusal comes before the code
-    /// is exchanged, so the link is not spent; the same server replaces the
-    /// sign-in in place.
-    pub(crate) async fn connect(&self, link: &str) -> ServerAnswer {
-        let saved = saved_connection(&self.data_dir).map(|c| c.environment_id);
-        let mut held = None;
-        let blocked = &mut held;
-        let saved_environment = saved.as_deref();
-        let guard = move |environment: String| {
-            let (held, saved) = (blocked, saved_environment);
-            async move {
-                self.admit_server(saved, &environment).await.map_err(|blocking| {
-                    *held = Some(blocking);
-                    WORK_BLOCKS.to_owned()
-                })
+    pub(crate) async fn connect(&self, link: &str) -> Result<AttachedConnection, ServerAnswer> {
+        let built_in_environment = self.built_in_environment();
+        let signed_in = match connect(link, |environment| async move {
+            if built_in_environment.as_deref() == Some(environment.as_str()) {
+                Err("That pairing link points to Ticketry's built-in chat device.".to_owned())
+            } else {
+                Ok(())
             }
-        };
-        let signed_in = match connect(link, guard).await {
+        })
+        .await
+        {
             Ok(signed_in) => signed_in,
-            Err(ConnectRefusal::Blocked(_)) => return work_blocks(held.unwrap_or_default()),
-            Err(refused) => return refusal(connect_code(&refused), refused.to_string()),
+            Err(refused) => return Err(refusal(connect_code(&refused), refused.to_string())),
         };
         if signed_in.save(&self.data_dir).is_err() {
-            return refusal("storage", "Ticketry could not save the sign-in.");
+            return Err(refusal("storage", "Ticketry could not save the sign-in."));
         }
-        ServerAnswer::State(self.read().await)
+        Ok(signed_in.connection().clone())
     }
 
-    /// Disconnects the saved server, refused while its work blocks.
-    pub(crate) async fn disconnect(&self) -> ServerAnswer {
-        // As in `set_mode`: no launch starts between the count and the
-        // removal; the flag is put back afterwards either way.
-        let before = self.switch.is_set();
-        self.switch.set(true);
-        let answer = self.disconnect_counted().await;
-        self.switch.set(before);
+    pub(crate) async fn disconnect(&self, environment: Option<&str>) -> ServerAnswer {
+        if environment.is_none() && self.attachments().take(2).count() > 1 {
+            return refusal(
+                "environmentRequired",
+                "Choose which chat environment to disconnect.",
+            );
+        }
+        let Some(connection) = self.connection(environment) else {
+            return refusal(
+                "notConnected",
+                "That chat environment is already disconnected.",
+            );
+        };
+        let id = &connection.environment_id;
+        if let Some(router) = &self.router {
+            router.drain_attached(id, true);
+        }
+        let answer = self.disconnect_counted(id).await;
+        if let Some(router) = &self.router {
+            if matches!(&answer, ServerAnswer::Disconnected { .. }) {
+                router.remove_attached(id);
+            }
+            router.drain_attached(id, false);
+        }
         answer
     }
 
-    async fn disconnect_counted(&self) -> ServerAnswer {
-        let saved = saved_connection(&self.data_dir).map(|c| c.environment_id);
-        if saved.is_some() {
-            match self.blocking_for(saved.as_deref()).await {
-                Some(blocking) if !blocking.blocks() => {}
-                Some(blocking) => return work_blocks(blocking),
-                None => return refusal("storage", "Ticketry could not read its chat runs."),
-            }
+    async fn disconnect_counted(&self, environment: &str) -> ServerAnswer {
+        let Some(database) = &self.database else {
+            return refusal("storage", "Ticketry could not read its chat runs.");
+        };
+        // Serialize with any preparation that already took this route. New
+        // preparations refuse while the route is drained.
+        let Ok(transaction) = database
+            .begin_with_options(TransactionOptions {
+                sqlite_transaction_mode: Some(SqliteTransactionMode::Immediate),
+                ..Default::default()
+            })
+            .await
+        else {
+            return refusal("storage", "Ticketry could not read its chat runs.");
+        };
+        let host = self.attached.get(environment).map(Arc::as_ref);
+        let readiness = host.is_some_and(|host| host.status() == ChatHostStatus::Ready);
+        let blocking = blocking_work(&transaction, Some(environment), readiness).await;
+        if transaction.commit().await.is_err() {
+            return refusal("storage", "Ticketry could not read its chat runs.");
         }
-        let host = self
-            .attached
-            .as_deref()
-            .filter(|_| self.launch.mode == LaunchMode::Attached);
-        match disconnect_attached_server(&self.data_dir, host).await {
+        match blocking {
+            Ok(blocking) if blocking.blocks() => return work_blocks(blocking),
+            Err(_) => return refusal("storage", "Ticketry could not read its chat runs."),
+            _ => {}
+        }
+        match disconnect_attached_environment(&self.data_dir, environment, host).await {
             Ok(done) => ServerAnswer::Disconnected {
                 server: self.read().await,
                 removed_run_servers: done.removed_run_servers,
             },
             Err(_) => refusal("storage", "Ticketry could not remove the saved sign-in."),
         }
+    }
+
+    pub(crate) async fn check(&self, environment: Option<&str>) -> ServerAnswer {
+        match environment {
+            Some(id) => match self.attached.get(id) {
+                Some(host) => host.check_now(),
+                None => return refusal("notConnected", "That chat environment is disconnected."),
+            },
+            None => match &self.supervisor {
+                Some(host) => host.restart(),
+                None => return refusal("notStarted", "The built-in chat host has not started."),
+            },
+        }
+        ServerAnswer::State(self.read().await)
+    }
+}
+
+fn connection_view(connection: AttachedConnection) -> ConnectionView {
+    ConnectionView {
+        server_version: connection.server_version,
+        protocol: connection.protocol,
+        expires_at: connection.expires_at,
     }
 }
 

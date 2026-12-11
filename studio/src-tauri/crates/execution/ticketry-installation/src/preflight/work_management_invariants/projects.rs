@@ -68,7 +68,7 @@ pub(crate) fn invariants() -> Vec<Invariant> {
         Invariant {
             code: "project-sequence-counter-behind",
             area: Area::WorkManagement,
-            rule: "a project's sequence counter is at least its highest issued key",
+            rule: "a project's sequence counter is at least its highest ordinary key",
             requires: &[
                 "worktracker_project.seq_counter",
                 "worktracker_issue.sequence_id",
@@ -77,7 +77,9 @@ pub(crate) fn invariants() -> Vec<Invariant> {
             query: "SELECT project.id AS identity FROM worktracker_project project
                     JOIN worktracker_issue item ON item.project_id = project.id
                     GROUP BY project.id
-                    HAVING MAX(item.sequence_id) > project.seq_counter"
+                    HAVING MAX(CASE WHEN typeof(item.sequence_id)='integer' THEN item.sequence_id
+                                WHEN length(substr(item.sequence_id, instr(item.sequence_id, ':') + 1)) < 6
+                                THEN CAST(substr(item.sequence_id, instr(item.sequence_id, ':') + 1) AS INTEGER) END) > project.seq_counter"
                 .to_owned(),
         },
         Invariant {

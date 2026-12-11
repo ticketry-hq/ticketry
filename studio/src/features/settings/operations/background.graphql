@@ -1,0 +1,17 @@
+query LoadBackgroundSetting {
+  background_setting {
+    scope
+    key
+    value
+    updated_at
+  }
+}
+
+mutation UpdateBackgroundSetting($enabled: Boolean!) {
+  update_background_setting(enabled: $enabled) {
+    scope
+    key
+    value
+    updated_at
+  }
+}

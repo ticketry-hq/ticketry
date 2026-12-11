@@ -11,6 +11,7 @@ use super::super::status_facts::{
 };
 use super::super::CommandError;
 use super::super::{arrival_rank, fractional_rank};
+use super::remote::{self, BoardWorkflowOutcome, BoardWorkflowRequest};
 use crate::work_management::transition_occurrences::{self, NewTransitionOccurrence};
 use ticketry_entities::{issue, issue_type, launch_binding, project};
 
@@ -66,6 +67,41 @@ pub async fn transition_with_expectation(
     expectation: Option<TransitionExpectation>,
     facts: Option<&WorkFactRecorder>,
 ) -> Result<String, CommandError> {
+    transition_using(database, input, expectation, facts, None::<Unavailable>).await
+}
+
+type Unavailable = fn(
+    String,
+    BoardWorkflowRequest,
+) -> std::future::Ready<Result<BoardWorkflowOutcome, &'static str>>;
+
+/// Compose the authored transition with an authenticated Board transport.
+/// The port is called only after admission and after releasing the writer.
+pub async fn transition_with_board_workflow<F, SendRequest>(
+    database: &DatabaseConnection,
+    input: TransitionWorkItem,
+    expectation: Option<TransitionExpectation>,
+    facts: Option<&WorkFactRecorder>,
+    send: SendRequest,
+) -> Result<String, CommandError>
+where
+    SendRequest: FnMut(String, BoardWorkflowRequest) -> F,
+    F: std::future::Future<Output = Result<BoardWorkflowOutcome, &'static str>>,
+{
+    transition_using(database, input, expectation, facts, Some(send)).await
+}
+
+async fn transition_using<F, SendRequest>(
+    database: &DatabaseConnection,
+    input: TransitionWorkItem,
+    expectation: Option<TransitionExpectation>,
+    facts: Option<&WorkFactRecorder>,
+    mut send: Option<SendRequest>,
+) -> Result<String, CommandError>
+where
+    SendRequest: FnMut(String, BoardWorkflowRequest) -> F,
+    F: std::future::Future<Output = Result<BoardWorkflowOutcome, &'static str>>,
+{
     let id = database_uuid(&input.id, "id")?;
     let target_id = database_uuid(&input.target_state_id, "target_state_id")?;
     let _pipeline_guard = if input.origin == TransitionOrigin::Human {
@@ -87,55 +123,153 @@ pub async fn transition_with_expectation(
         .one(database)
         .await?
         .ok_or_else(|| CommandError::NotFound("Work item not found.".to_owned()))?;
-    let transaction = begin_write(database).await?;
-    project::Entity::update_many()
-        .col_expr(
-            project::Column::StateRevision,
-            Expr::col(project::Column::StateRevision),
-        )
-        .filter(project::Column::Id.eq(&initial.project_id))
-        .exec(&transaction)
-        .await?;
-    let current = issue::Entity::find_by_id(&id)
-        .one(&transaction)
-        .await?
-        .ok_or_else(|| CommandError::NotFound("Work item not found.".to_owned()))?;
-    admission::admit_agent_pipeline(&transaction, &id, input.origin).await?;
-    let kind = issue_type::Entity::find_by_id(&current.issue_type_id)
-        .one(&transaction)
-        .await?
-        .ok_or_else(|| CommandError::NotFound("Work-item type not found.".to_owned()))?;
-    ticketry_diagnostics::record_story_move(
-        "info",
-        "backend-transition-candidate-loaded",
-        serde_json::json!({
-            "id": current.id,
-            "project_id": current.project_id,
-            "issue_type_id": current.issue_type_id,
-            "source_state_id": current.state_id,
-            "target_state_id": target_id,
-            "rank": current.rank,
-            "state_revision": current.state_revision,
-            "workflow_revision": kind.workflow_revision,
-        }),
-    );
-    let Some(admission::AdmittedTransition {
+    let mut continued: Option<remote::Plan> = None;
+    let (
+        transaction,
+        current,
+        kind,
         from,
         target,
         handoff,
         converted_type_id,
-    }) = admission::admit(
-        &transaction,
-        &current,
-        &kind,
-        &target_id,
-        input.origin,
-        expectation.as_ref(),
-    )
-    .await?
-    else {
-        return Ok(id);
+        destination_auto_start,
+    ) = loop {
+        let loaded = load_admitted(
+            database,
+            &id,
+            &initial.project_id,
+            &target_id,
+            input.origin,
+            expectation.as_ref(),
+        )
+        .await;
+        let admitted = match (&continued, loaded) {
+            (Some(plan), Err(error)) => return Err(confirmed_refusal(plan, &error.to_string())),
+            (_, result) => result?,
+        };
+        let Some((
+            transaction,
+            current,
+            kind,
+            admission::AdmittedTransition {
+                from,
+                target,
+                handoff,
+                converted_type_id,
+            },
+        )) = admitted
+        else {
+            if let Some(plan) = &continued {
+                // A concurrent retry of the same move can finish first.
+                if remote::committed(database, plan).await? {
+                    return Ok(id);
+                }
+                return Err(confirmed_refusal(
+                    plan,
+                    "The ticket changed during delivery.",
+                ));
+            }
+            return Ok(id);
+        };
+        let destination_auto_start = launch_binding::Entity::find()
+            .filter(launch_binding::Column::IssueTypeId.eq(&kind.id))
+            .filter(launch_binding::Column::StateId.eq(&target.id))
+            .one(&transaction)
+            .await?
+            .is_some_and(|binding| binding.auto_start);
+        if let Some(plan) = &continued {
+            if !plan
+                .still_admitted(
+                    &transaction,
+                    &current,
+                    &kind,
+                    &target,
+                    handoff,
+                    destination_auto_start,
+                )
+                .await?
+            {
+                return Err(confirmed_refusal(
+                    plan,
+                    "The ticket or workflow changed during delivery.",
+                ));
+            }
+            if !plan
+                .replacement_still_covers_live_runs(&transaction)
+                .await?
+            {
+                return Err(confirmed_refusal(
+                    plan,
+                    "Another Workflow chat started while the move was waiting.",
+                ));
+            }
+        } else if target.group != "completed"
+            && target.group != "cancelled"
+            && destination_auto_start
+        {
+            if send.is_some() && converted_type_id.is_none() {
+                if let Some((plan, confirmed)) =
+                    remote::pin(&transaction, &current, &kind, &target, handoff).await?
+                {
+                    if !plan
+                        .still_admitted(
+                            &transaction,
+                            &current,
+                            &kind,
+                            &target,
+                            handoff,
+                            destination_auto_start,
+                        )
+                        .await?
+                    {
+                        return Err(plan.refusal(
+                            "workflow_state_changed",
+                            "The ticket or workflow changed after the handoff was planned.",
+                        ));
+                    }
+                    // Persist the pin before contacting the owner. Pipeline cancellation
+                    // and the state move belong to the final transaction.
+                    transaction.commit().await?;
+                    if !confirmed {
+                        remote::deliver(
+                            database,
+                            &plan,
+                            send.as_mut().expect("the Board transport is available"),
+                        )
+                        .await?;
+                    }
+                    continued = Some(plan);
+                    continue;
+                }
+            }
+            if let Some(mac) = ticketry_runs::remote_workflow_mac(&transaction, &id).await? {
+                return Err(CommandError::InvalidTransition {
+                message: format!("The Workflow chat is running on {mac}. Move the ticket there to continue it."),
+                code: "remote_workflow_chat",
+                from_state: from.as_ref().map(|state| state.name.clone()),
+                to_state: Some(target.name.clone()),
+            });
+            }
+        }
+        break (
+            transaction,
+            current,
+            kind,
+            from,
+            target,
+            handoff,
+            converted_type_id,
+            destination_auto_start,
+        );
     };
+    if input.origin == TransitionOrigin::Human {
+        super::pipeline_admission::cancel_for_human_move(
+            &transaction,
+            &current.id,
+            &current.project_id,
+        )
+        .await?;
+    }
     let rank = if current.r#type == "task" {
         transition_rank(&transaction, &current, &target.id).await?
     } else {
@@ -200,12 +334,6 @@ pub async fn transition_with_expectation(
         )
         .await?;
     }
-    let destination_auto_start = launch_binding::Entity::find()
-        .filter(launch_binding::Column::IssueTypeId.eq(&kind.id))
-        .filter(launch_binding::Column::StateId.eq(&target.id))
-        .one(&transaction)
-        .await?
-        .is_some_and(|binding| binding.auto_start);
     let run_now_decision_id =
         expectation
             .as_ref()
@@ -215,7 +343,7 @@ pub async fn transition_with_expectation(
                     ..
                 } => Some(launch_policy_decision_id.as_str()),
             });
-    transition_occurrences::append(
+    let occurrence = transition_occurrences::append(
         &transaction,
         NewTransitionOccurrence {
             issue_id: &id,
@@ -240,6 +368,19 @@ pub async fn transition_with_expectation(
         },
     )
     .await?;
+    crate::work_management::ticket_history::append_state_move(
+        &transaction,
+        &occurrence,
+        &from
+            .as_ref()
+            .expect("published transition has a source state")
+            .name,
+        &target.name,
+    )
+    .await?;
+    if let Some(plan) = &continued {
+        remote::record_commit(database, &transaction, &occurrence, plan).await?;
+    }
     transaction.commit().await?;
     ticketry_diagnostics::record_story_move(
         "info",
@@ -256,6 +397,77 @@ pub async fn transition_with_expectation(
         facts.wake();
     }
     Ok(id)
+}
+
+fn confirmed_refusal(plan: &remote::Plan, detail: &str) -> CommandError {
+    let action = match plan.request.action {
+        remote::BoardWorkflowAction::End => "The pinned Workflow chats ended.",
+        remote::BoardWorkflowAction::Continue => "The pinned Workflow chat continued.",
+    };
+    plan.refusal(
+        "remote_workflow_action_move_refused",
+        &format!("{action} The ticket move was refused. {detail}"),
+    )
+}
+
+async fn load_admitted(
+    database: &DatabaseConnection,
+    id: &str,
+    project_id: &str,
+    target_id: &str,
+    origin: TransitionOrigin,
+    expectation: Option<&TransitionExpectation>,
+) -> Result<
+    Option<(
+        DatabaseTransaction,
+        issue::Model,
+        issue_type::Model,
+        admission::AdmittedTransition,
+    )>,
+    CommandError,
+> {
+    let transaction = begin_write(database).await?;
+    project::Entity::update_many()
+        .col_expr(
+            project::Column::StateRevision,
+            Expr::col(project::Column::StateRevision),
+        )
+        .filter(project::Column::Id.eq(project_id))
+        .exec(&transaction)
+        .await?;
+    let current = issue::Entity::find_by_id(id)
+        .one(&transaction)
+        .await?
+        .ok_or_else(|| CommandError::NotFound("Work item not found.".to_owned()))?;
+    admission::admit_agent_pipeline(&transaction, id, origin).await?;
+    let kind = issue_type::Entity::find_by_id(&current.issue_type_id)
+        .one(&transaction)
+        .await?
+        .ok_or_else(|| CommandError::NotFound("Work-item type not found.".to_owned()))?;
+    ticketry_diagnostics::record_story_move(
+        "info",
+        "backend-transition-candidate-loaded",
+        serde_json::json!({
+            "id": current.id,
+            "project_id": current.project_id,
+            "issue_type_id": current.issue_type_id,
+            "source_state_id": current.state_id,
+            "target_state_id": target_id,
+            "rank": current.rank,
+            "state_revision": current.state_revision,
+            "workflow_revision": kind.workflow_revision,
+        }),
+    );
+    let admitted = admission::admit(
+        &transaction,
+        &current,
+        &kind,
+        target_id,
+        origin,
+        expectation,
+    )
+    .await?;
+    Ok(admitted.map(|edge| (transaction, current, kind, edge)))
 }
 
 async fn transition_rank(

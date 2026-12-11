@@ -1,0 +1,13 @@
+# Design files across Board Macs
+
+`design_documents` remains the registry that Studio reads. It pairs a local, authorized root with a relative file path. The existing `DocumentsService` still lists, reads, and refreshes those files. Its registry plan and save digest continue to govern the editor. Each Mac resolves its own design root from the linked Module folder. [DocumentsService](../../../studio/src-tauri/crates/worktracking/ticketry-documents/src/service.rs)
+
+The board journal carries the logical path and digest of a whole file version. Its identity is the ticket and the normalized path within that ticket’s design directory. The delivery record has no root folder. It can exist on a Mac before the Module folder is chosen. The content store and the request-by-digest exchange used by attachments carry the bytes. Only attachments and eligible design files referenced by the board may be requested from the store.
+
+Before a local scan records a version, it checks that the path is within the authorized design directory. It uses the workspace runtime’s Git command boundary to check whether the file is tracked and whether Git ignores it. A tracked file stays with Git. The same check runs before writing on the receiving Mac. Each Board Mac scans the design folders of tickets whose Module folders are linked. Link creation triggers a scan and applies pending file versions for that Module.
+
+The capture writes one digest for the whole version. A receiver examines its current file before applying the winner. If the file changed since the last captured digest, capture that local edit before choosing which version to write. This preserves edits made while a notification was delayed. A receiver whose file already has the winning digest can complete the materialization receipt without replacing the bytes again.
+
+Materialization uses the existing same-directory staging and replacement, then refreshes the registry. The committed digest and the ordinary document change fact are what an open editor sees. The in-flight save still checks its expected digest. No peer can supply an absolute root, a parent path segment, or a destination through a symlink outside the authorized design folder. [Document staging](../../../studio/src-tauri/crates/execution/ticketry-workspace-runtime/src/workspace/document_save/staging.rs)
+
+Retain a replaced concurrent version by digest for thirty days. Reclaim its blob only when no active attachment, current design file, or retained version references it. Oversized content stays on the originating Mac. Both outcomes use the same ticket History surface, with the relative file name in the entry.

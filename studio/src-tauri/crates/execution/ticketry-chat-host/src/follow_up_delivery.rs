@@ -18,14 +18,14 @@ use ticketry_launch::{Delivery, RunHostError};
 use ticketry_runs::RunHostKind;
 
 use crate::chat_endpoint::{ChatEndpoint, SupervisedEndpoint};
-use crate::command_journal::{digest, CommandJournal, CommandKind, JournaledCommand, KeyedRecord};
+use crate::command_journal::{CommandJournal, CommandKind, JournaledCommand, KeyedRecord, digest};
 use crate::launch_participant::mint_id;
 use crate::launch_send::{pending, storage};
 use crate::launch_service::ChatRunHost;
 use crate::orchestration_commands::dispatch_message;
 use crate::rpc_connection::RpcError;
 use crate::run_cleanup::idle_bound;
-use crate::thread_projection::{read_projection, ProjectionRead};
+use crate::thread_projection::{ProjectionRead, read_projection};
 
 const IDLE_POLL: Duration = Duration::from_millis(250);
 
@@ -58,7 +58,7 @@ impl ChatRunHost {
         {
             return Ok(recorded(&command));
         }
-        let endpoint = self.ready_endpoint()?;
+        let endpoint = self.checked_endpoint().await?;
         let thread_id = self.live_thread(agent_run_id).await?;
         wait_for_idle(&endpoint, &thread_id, idle_bound()).await?;
         let command_id = mint_id("ticketry-message-command");
@@ -135,7 +135,7 @@ async fn wait_for_idle(
     loop {
         match read_projection(endpoint.origin(), &bearer, thread_id).await {
             ProjectionRead::Present(projection) if projection.active_runs().next().is_none() => {
-                return Ok(())
+                return Ok(());
             }
             ProjectionRead::Missing => return Err(refused("The run's thread is gone.")),
             ProjectionRead::Present(_) | ProjectionRead::Unreachable => {}

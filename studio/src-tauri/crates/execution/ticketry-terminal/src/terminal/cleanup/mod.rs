@@ -8,6 +8,7 @@ mod effect;
 mod error;
 mod graphql;
 mod journal;
+mod pending;
 mod runtime;
 mod service;
 
@@ -22,6 +23,7 @@ pub use action_compatibility::{
 pub use checkpoint::{CleanupCheckpoint, CleanupCheckpoints};
 pub use effect::{CleanupCause, CleanupEffectIdentity};
 pub use error::{TerminalCleanupError, TerminalCleanupErrorCode};
+pub use pending::has_pending_terminal_cleanup;
 pub use runtime::{
     CleanupKillResult, CleanupRuntimeObservation, RuntimeInventory, RuntimeSnapshot,
     TerminalCleanupRuntime, TmuxCleanupRuntime,

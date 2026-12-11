@@ -56,6 +56,14 @@ fn main() {
             .file(frame)
             .flag("-fobjc-arc")
             .compile("muxed_chat_view_frame");
+        let store_cleanup = native.join("agent_chat_store_cleanup.m");
+        println!("cargo:rerun-if-changed={}", store_cleanup.display());
+        cc::Build::new()
+            .file(store_cleanup)
+            .flag("-fobjc-arc")
+            .flag("-fblocks")
+            .compile("ticketry_chat_store_cleanup");
+        println!("cargo:rustc-link-lib=framework=WebKit");
         // The acceptance driver's view and key probes ride on the same switch.
         if env::var_os("CARGO_FEATURE_DESKTOP_ACCEPTANCE").is_some() {
             let probe = native.join("agent_chat_acceptance_probe.m");

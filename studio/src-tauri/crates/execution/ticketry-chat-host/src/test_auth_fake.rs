@@ -32,6 +32,7 @@ pub(crate) struct AuthFake {
     minted: AtomicU32,
     paths: Mutex<Vec<String>>,
     pairing_requests: Mutex<Vec<Value>>,
+    session_answer: Mutex<Option<Value>>,
 }
 
 impl AuthFake {
@@ -50,6 +51,10 @@ impl AuthFake {
 
     pub(crate) fn set_protocol(&self, protocol: u32) {
         *self.protocol.lock().unwrap() = Some(protocol);
+    }
+
+    pub(crate) fn set_session_answer(&self, answer: Value) {
+        *self.session_answer.lock().unwrap() = Some(answer);
     }
 
     /// From now on the session read answers `{authenticated:false}`.
@@ -90,8 +95,10 @@ fn root_bearer(headers: &HeaderMap) -> bool {
 fn auth_invalid() -> Response {
     (
         StatusCode::UNAUTHORIZED,
-        Json(json!({"_tag": "EnvironmentAuthInvalidError", "code": "auth_invalid",
-                    "reason": "invalid_credential"})),
+        Json(
+            json!({"_tag": "EnvironmentAuthInvalidError", "code": "auth_invalid",
+                    "reason": "invalid_credential"}),
+        ),
     )
         .into_response()
 }
@@ -143,8 +150,10 @@ async fn pairing_token(
     }
     auth.pairing_requests.lock().unwrap().push(body.clone());
     let n = auth.minted.fetch_add(1, Ordering::SeqCst) + 1;
-    Json(json!({"id": format!("pt-{n}"), "credential": format!("view-sentinel-{n}"),
-                "label": body["label"], "expiresAt": "2026-12-09T02:05:00Z"}))
+    Json(
+        json!({"id": format!("pt-{n}"), "credential": format!("view-sentinel-{n}"),
+                "label": body["label"], "expiresAt": "2026-12-09T02:05:00Z"}),
+    )
     .into_response()
 }
 
@@ -152,9 +161,16 @@ async fn session(State(state): State<Arc<FakeServerState>>, headers: HeaderMap) 
     let auth = &state.auth;
     auth.hit("/api/auth/session");
     if root_bearer(&headers) && !auth.revoked.load(Ordering::SeqCst) {
-        Json(json!({"authenticated": true, "scopes": ["orchestration:read"],
-                    "sessionId": "s-1", "expiresAt": "2027-01-08T02:00:00Z"}))
-        .into_response()
+        let body = auth
+            .session_answer
+            .lock()
+            .unwrap()
+            .clone()
+            .unwrap_or_else(|| {
+                json!({"authenticated": true, "scopes": ["orchestration:read"],
+                   "sessionId": "s-1", "expiresAt": "2027-01-08T02:00:00Z"})
+            });
+        Json(body).into_response()
     } else {
         Json(json!({"authenticated": false})).into_response()
     }

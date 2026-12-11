@@ -38,6 +38,7 @@ async fn ticket_launch(database: &DatabaseConnection, seed: &str) -> String {
         .effects()
         .prepare_launch(PrepareLaunchRequest {
             intent: LaunchIntent {
+                chat_environment_id: None,
                 effect_id: format!("effect-{seed}"),
                 agent_run_id: run.clone(),
                 automation_attempt_id: Some(attempt),

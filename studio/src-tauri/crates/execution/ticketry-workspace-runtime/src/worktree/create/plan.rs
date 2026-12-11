@@ -82,7 +82,7 @@ pub async fn for_owner(
         .ok_or_else(WorktreeCreateError::work_item_not_found)?;
 
     let checkout_name =
-        naming::checkout_name(Some(top_level.sequence_id), &naming::slug(&top_level.name));
+        naming::checkout_name(Some(&top_level.sequence_id), &naming::slug(&top_level.name));
     let branch = naming::branch_name(&checkout_name);
     let checkout = naming::checkout_path(&repository, &checkout_name);
     Ok(CreatePlan {
@@ -93,7 +93,7 @@ pub async fn for_owner(
         checkout_name,
         branch,
         checkout,
-        ticket_seq: Some(top_level.sequence_id),
+        ticket_seq: top_level.sequence_id.as_i32(),
         project_id: Some(top_level.project_id.clone()),
         workspace_slug: project_slug(work_items, &top_level.project_id).await?,
         owner,

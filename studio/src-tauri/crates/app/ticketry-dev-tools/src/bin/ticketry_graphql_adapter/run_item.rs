@@ -39,6 +39,7 @@ struct RunItemRequest {
     /// A person's choice ("Run in terminal" after a refusal); absent, Rust
     /// resolves the host.
     host: Option<String>,
+    chat_environment_id: Option<String>,
 }
 
 /// The Run item route, mergeable into the adapter's router.
@@ -70,6 +71,7 @@ async fn run_item(
         &route.cleanup,
         request.issue_id,
         host,
+        request.chat_environment_id,
     )
     .await
     {

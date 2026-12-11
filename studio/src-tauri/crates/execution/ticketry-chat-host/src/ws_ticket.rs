@@ -49,8 +49,47 @@ pub(crate) async fn mint_ws_ticket(
         .timeout(TICKET_TIMEOUT)
         .build()
         .map_err(|_| TicketError::Transport)?;
+    request_ticket(&client, origin, bearer, TICKET_PATH).await
+}
+
+pub(crate) enum TicketPurpose {
+    Rpc,
+    Media,
+}
+
+pub(crate) async fn mint_ticket_on_origin(
+    origin: &str,
+    bearer: &BearerToken,
+    purpose: TicketPurpose,
+) -> Result<WsTicket, TicketError> {
+    let client = reqwest::Client::builder()
+        .timeout(TICKET_TIMEOUT)
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .map_err(|_| TicketError::Transport)?;
+    match purpose {
+        TicketPurpose::Media => {
+            request_ticket(&client, origin, bearer, "/api/auth/websocket-ticket/media").await
+        }
+        TicketPurpose::Rpc => {
+            match request_ticket(&client, origin, bearer, "/api/auth/websocket-ticket/rpc").await {
+                Err(TicketError::Rejected { status: 404 | 405 }) => {
+                    request_ticket(&client, origin, bearer, TICKET_PATH).await
+                }
+                result => result,
+            }
+        }
+    }
+}
+
+async fn request_ticket(
+    client: &reqwest::Client,
+    origin: &str,
+    bearer: &BearerToken,
+    path: &str,
+) -> Result<WsTicket, TicketError> {
     let response = client
-        .post(format!("{origin}{TICKET_PATH}"))
+        .post(format!("{origin}{path}"))
         .bearer_auth(bearer.expose_for_header())
         .header(PROTOCOL_HEADER, T3_PIN.protocol_text())
         .send()

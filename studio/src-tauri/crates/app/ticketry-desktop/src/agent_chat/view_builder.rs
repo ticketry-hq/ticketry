@@ -4,8 +4,8 @@
 //! scripts: the Phase 0 chrome and key filter, then the route lock with this
 //! endpoint's environment id. Navigation stays on the sidecar's origin; a page
 //! that opens a window sends http(s) links to the system browser instead. The
-//! view keeps its own named data store, so T3's cookie never shares the jar of
-//! Ticketry's own 127.0.0.1 pages. It is created hidden: only the route guard
+//! views of one environment share a named data store for this installation.
+//! Each other environment has its own store. A view is created hidden and the route guard
 //! shows it.
 
 use std::sync::Arc;
@@ -25,11 +25,6 @@ const CHROME_SCRIPT: &str =
     include_str!("../../../../../native/agent-chat/t3-chat-init.t3-0.1.14.js");
 const ROUTE_LOCK_SCRIPT: &str =
     include_str!("../../../../../native/agent-chat/t3-chat-route-lock.js");
-
-/// The chat views' own WKWebsiteDataStore (macOS 14 and later).
-pub(crate) const CHAT_DATA_STORE: [u8; 16] = [
-    0x7c, 0x3e, 0x51, 0x0a, 0x9d, 0x42, 0x4b, 0x1f, 0x8e, 0x6a, 0x2d, 0x93, 0x05, 0xc1, 0x77, 0xe4,
-];
 
 /// The route lock with the environment id spliced in as a JSON string.
 pub(crate) fn route_lock_script(environment_id: &str) -> String {
@@ -56,10 +51,8 @@ pub(crate) async fn build_chat_view<R: Runtime>(
     label: &str,
     endpoint: Arc<dyn ChatEndpoint>,
     thread_id: &str,
+    data_store: [u8; 16],
 ) -> Result<Webview<R>, String> {
-    let window = app
-        .get_window(MAIN_WINDOW_LABEL)
-        .ok_or_else(|| "the main window is not open".to_owned())?;
     let url = thread_url(endpoint.as_ref(), thread_id, None)?;
     let environment_id = endpoint.environment_id().to_owned();
     let navigation = endpoint;
@@ -76,8 +69,18 @@ pub(crate) async fn build_chat_view<R: Runtime>(
             }
             NewWindowResponse::Deny
         })
-        .data_store_identifier(CHAT_DATA_STORE)
+        .data_store_identifier(data_store)
         .focused(false);
+    hidden_chat_child(app, builder).await
+}
+
+pub(super) async fn hidden_chat_child<R: Runtime>(
+    app: &AppHandle<R>,
+    builder: WebviewBuilder<R>,
+) -> Result<Webview<R>, String> {
+    let window = app
+        .get_window(MAIN_WINDOW_LABEL)
+        .ok_or_else(|| "the main window is not open".to_owned())?;
     // add_child runs on AppKit's main thread, as the Phase 0C spike did.
     let (sender, receiver) = tokio::sync::oneshot::channel();
     let main_window = window.clone();
@@ -118,10 +121,5 @@ mod tests {
         assert!(CHROME_SCRIPT.contains("t3@0.1.14"));
         assert!(!CHROME_SCRIPT.contains("desktopBridge ="));
         assert!(ROUTE_LOCK_SCRIPT.contains("window.__ticketryRoute"));
-    }
-
-    #[test]
-    fn the_data_store_is_a_fixed_identifier() {
-        assert_ne!(CHAT_DATA_STORE, [0; 16]);
     }
 }

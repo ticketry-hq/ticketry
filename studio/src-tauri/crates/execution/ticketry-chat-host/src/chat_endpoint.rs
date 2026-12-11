@@ -16,13 +16,13 @@ use sea_orm::DatabaseConnection;
 
 use crate::dev_endpoint::{DevEndpoint, PublicChatEndpoint};
 use crate::host_config::ChatHostConfig;
-use crate::pairing::{argv_command, run_pairing_command, PairingError, PairingToken};
+use crate::pairing::{PairingError, PairingToken, argv_command, run_pairing_command};
 use crate::run_threads::RunThread;
 use crate::secret::BearerToken;
 use crate::sidecar_process::t3_command;
-use crate::thread_snapshot::{standing_with_bearer, ThreadStanding};
+use crate::thread_snapshot::{ThreadStanding, standing_with_bearer};
 
-mod sealed {
+pub(crate) mod sealed {
     use crate::secret::BearerToken;
 
     /// The bearer behind an endpoint; `None` when it cannot be read now.
@@ -38,6 +38,15 @@ pub trait ChatEndpoint: sealed::EndpointBearer + Send + Sync + fmt::Debug {
     fn origin(&self) -> &str;
 
     fn environment_id(&self) -> &str;
+
+    /// The port of a canonical numeric IPv4 loopback HTTP origin.
+    fn loopback_http_port(&self) -> Option<u16> {
+        let origin = self.origin();
+        origin
+            .strip_prefix("http://127.0.0.1:")
+            .and_then(|port| port.parse::<u16>().ok())
+            .filter(|port| *port != 0 && origin == format!("http://127.0.0.1:{port}"))
+    }
 
     /// What a page may know: no bearer, no command.
     fn public_view(&self) -> PublicChatEndpoint;
@@ -96,7 +105,7 @@ fn pairing_error(error: crate::attached_auth_http::AuthCallError) -> PairingErro
 }
 
 /// What a chat view's token may do: load a thread and send to it (G5).
-const CHAT_VIEW_SCOPES: [&str; 2] = ["orchestration:read", "orchestration:operate"];
+pub(crate) const CHAT_VIEW_SCOPES: [&str; 2] = ["orchestration:read", "orchestration:operate"];
 
 pub(crate) fn url_on_origin(origin: &str, url: &str) -> bool {
     url == origin
@@ -167,6 +176,20 @@ impl SupervisedEndpoint {
         }
     }
 
+    /// Verify the attached origin's public identity immediately before a
+    /// credentialed operation. A healthy poll can predate a port replacement.
+    pub(crate) async fn environment_is_current(&self) -> bool {
+        if !matches!(&self.pairing, PairingSource::Http { .. }) {
+            return true;
+        }
+        matches!(
+            crate::attached_auth_http::read_descriptor(&self.origin).await,
+            crate::attached_auth_http::DescriptorRead::Answered(descriptor)
+                if descriptor.environment_id == self.environment_id
+                    && descriptor.orchestration_protocol_version == crate::pin::T3_PIN.protocol
+        )
+    }
+
     /// The supervisor-issued session, which it revokes; `None` on the
     /// attached server.
     pub(crate) fn session_id(&self) -> Option<&str> {
@@ -224,6 +247,13 @@ impl ChatEndpoint for SupervisedEndpoint {
             .map_err(|_| ThreadLookupError)
     }
 
+    async fn thread_standing(&self, thread_id: &str) -> ThreadStanding {
+        if !self.environment_is_current().await {
+            return ThreadStanding::Unreachable;
+        }
+        standing_with_bearer(&self.origin, self.bearer.expose_for_header(), thread_id).await
+    }
+
     /// Built-in: `t3 auth pairing create --json` against this profile's T3
     /// home (`t3 pair` prints a QR code and is not used). Attached: the HTTP
     /// pairing-token call with the root sign-in.
@@ -231,6 +261,9 @@ impl ChatEndpoint for SupervisedEndpoint {
         let config = match &self.pairing {
             PairingSource::Command(config) => config,
             PairingSource::Http { label } => {
+                if !self.environment_is_current().await {
+                    return Err(PairingError::CouldNotStart);
+                }
                 return crate::attached_auth_http::mint_pairing_token(
                     &self.origin,
                     &self.bearer,
@@ -282,8 +315,11 @@ impl ChatEndpoint for DevEndpoint {
     }
 
     async fn thread_for_run(&self, agent_run_id: &str) -> Result<RunThread, ThreadLookupError> {
-        Ok(DevEndpoint::thread_for_run(self, agent_run_id)
-            .map_or(RunThread::NoThread, |thread| RunThread::Thread(thread.to_owned())))
+        Ok(
+            DevEndpoint::thread_for_run(self, agent_run_id).map_or(RunThread::NoThread, |thread| {
+                RunThread::Thread(thread.to_owned())
+            }),
+        )
     }
 
     async fn mint_pairing_token(&self) -> Result<PairingToken, PairingError> {

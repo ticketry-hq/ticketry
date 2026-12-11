@@ -1,5 +1,6 @@
-//! A minimal Ticketry store for chat-host unit tests: the Runs fixture, the two
-//! chat journals and the terminal launch material table.
+//! A minimal Ticketry store for chat-host unit tests: the Runs fixture, the
+//! chat journal tables, the Board Move receipts and the terminal launch
+//! material table.
 
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 
@@ -11,6 +12,9 @@ pub(crate) use fixture::{MODULE, PROJECT};
 pub(crate) async fn open() -> (tempfile::TempDir, DatabaseConnection) {
     let (directory, database) = fixture::open().await;
     ticketry_runs::install_chat_journal_schema(&database)
+        .await
+        .unwrap();
+    ticketry_runs::install_board_chat_move_receipts(&database)
         .await
         .unwrap();
     database
@@ -60,6 +64,26 @@ pub(crate) async fn insert_chat_run(
             MODULE.into(),
             environment.into(),
             thread.map(str::to_owned).into(),
+        ],
+    )
+    .await;
+}
+
+/// Model the durable record left by an already-started fake run.
+pub(crate) async fn record_applied_chat_launch(database: &DatabaseConnection, id: &str) {
+    run(
+        database,
+        "INSERT INTO runs_launch_effects
+          (effect_id, agent_run_id, request_id, project_id, issue_id, scope, provider,
+           target_kind, target_id, state, host)
+         VALUES (?, ?, ?, ?, ?, 'instant', 'claude', 'module', ?, 'applied', 't3_thread')",
+        vec![
+            id.into(),
+            id.into(),
+            id.into(),
+            PROJECT.into(),
+            MODULE.into(),
+            MODULE.into(),
         ],
     )
     .await;

@@ -59,7 +59,7 @@ export function StateConfigurationPanel({
     if (!stateId) return [];
     return [...issueTypes]
       .filter((type) => type.level === "task")
-      .sort((left, right) => left.sort_order - right.sort_order)
+      .sort((left, right) => left.sort_order - right.sort_order || left.id.localeCompare(right.id))
       .filter((type) => {
         const workflow = workflows[type.id];
         return workflow ? workflowMemberStateIds(workflow).has(stateId) : false;

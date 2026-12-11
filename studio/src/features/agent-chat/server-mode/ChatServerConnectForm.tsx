@@ -11,7 +11,7 @@ import { ChatServerNotice } from "./ChatServerNotice";
  * was spent, and never stored or logged. A refusal about the link itself
  * returns focus to the field.
  */
-export function ChatServerConnectForm({ onConnected }: { onConnected: () => void }) {
+export function ChatServerConnectForm({ onConnected, onCancel }: { onConnected: () => void; onCancel?: () => void }) {
   const fieldId = useId();
   const stepsId = useId();
   const noticeId = useId();
@@ -43,6 +43,7 @@ export function ChatServerConnectForm({ onConnected }: { onConnected: () => void
   return (
     <form
       noValidate
+      aria-busy={connecting || undefined}
       data-testid="chat-server-connect-form"
       onSubmit={(event) => void submit(event)}
       className="mt-3 flex flex-col gap-2"
@@ -58,6 +59,7 @@ export function ChatServerConnectForm({ onConnected }: { onConnected: () => void
       <div className="flex flex-wrap items-center gap-2">
         <input
           ref={field}
+          autoFocus={onCancel !== undefined}
           id={fieldId}
           type="text"
           name="t3-pairing-link"
@@ -79,6 +81,11 @@ export function ChatServerConnectForm({ onConnected }: { onConnected: () => void
         >
           {connecting ? SERVER_COPY.connecting : SERVER_COPY.connect}
         </button>
+        {onCancel ? (
+          <button type="button" disabled={connecting} onClick={onCancel} className={settingsButtonClass("secondary")}>
+            Cancel
+          </button>
+        ) : null}
       </div>
       <ChatServerNotice
         id={noticeId}

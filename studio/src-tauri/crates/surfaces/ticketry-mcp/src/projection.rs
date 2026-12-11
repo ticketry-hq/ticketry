@@ -152,12 +152,14 @@ pub async fn task_details(database: &DatabaseConnection, task: &WorkItem) -> Val
         .unwrap_or_default()
         .into_iter()
         .map(|row| {
+            let id = hyphenate(&row.id);
+            let asset_url = format!("/documents/attachments/{id}");
             json!({
-                "id": hyphenate(&row.id),
+                "id": id,
                 "name": row.filename,
                 "mime_type": row.mime_type,
                 "size": row.size.unwrap_or_default(),
-                "asset_url": format!("/media/{}", row.file),
+                "asset_url": asset_url,
             })
         })
         .collect();
@@ -199,7 +201,7 @@ pub async fn scope_context(database: &DatabaseConnection, task: &WorkItem) -> Va
             "key": item.key,
             "name": item.name,
             "state_group": state.map(|state| state.group.as_str()),
-            "resolved": state.is_some_and(|state| matches!(state.group.as_str(), "completed" | "cancelled") || state.name == "Review"),
+            "resolved": state.is_some_and(|state| ticketry_work_management::is_closed_state_group(&state.group) || state.name == "Review"),
         })
     };
     let depends_on: Vec<Value> = task

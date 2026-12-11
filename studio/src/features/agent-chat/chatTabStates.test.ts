@@ -26,6 +26,8 @@ describe("chat tab states", () => {
       "live",
       "loading",
       "other-server",
+      "remote-version-mismatch",
+      "remote-version-mismatch-no-external",
       "returning",
       "select-failed",
       "sign-in-failed",
@@ -310,6 +312,20 @@ describe("an attached launch: the person's own T3 Code (Phase 6 S7)", () => {
       expect(view.action?.label ?? "").not.toMatch(/Restart/);
       expect(view.action?.kind).not.toBe("retry-host");
     }
+  });
+
+  it("names the owning Mac when a remote chat's Mac cannot be reached, and offers Retry", () => {
+    const view = chatTabStateView("host-unreachable", null, { remoteMac: "Mini" });
+    expect(view).toMatchObject({
+      skeleton: false,
+      message: "Ticketry can’t reach Mini. The chat may still be running there.",
+      icon: "error",
+      action: { kind: "retry", label: "Retry" },
+    });
+    expect(view.message).not.toMatch(/chat host/i);
+    // The owner's name is never used for a local or attached host.
+    expect(chatTabStateView("host-unreachable", null, { install: installStatus("installed") }).message)
+      .toBe("Chat host is not responding. The agent may still be running.");
   });
 
   it("keeps the built-in wording exactly as it was", () => {

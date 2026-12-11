@@ -11,6 +11,7 @@ import { cachedInstantLaunchSettings } from "../settings/instant/instantLaunchSe
 import {
   isTerminalProvider,
   useTerminalStore,
+  type ChosenRunHost,
   type TerminalProvider,
 } from "../agents/terminal";
 import { useClientStore } from "../../state/clientStore";
@@ -27,7 +28,9 @@ function activateTaskRunTab(
   viewerAttachmentDeferred = false,
 ): void {
   // A run on the chat host has no terminal: its Chat tab is selected.
-  if (isChatHostedRun(readAgentRun(run.agentRunId))) {
+  const observed = readAgentRun(run.agentRunId);
+  if (observed?.board_location?.remote) return;
+  if (isChatHostedRun(observed)) {
     useClientStore.getState().selectChatRun(target.taskId, run.agentRunId);
     return;
   }
@@ -59,6 +62,7 @@ function matchesNewRun(
 ): boolean {
   return (
     !knownRunIds.has(run.agent_run_id) &&
+    !run.board_location?.remote &&
     run.project_id === target.projectId &&
     run.task_id === target.taskId &&
     run.scope === "task" &&
@@ -125,14 +129,15 @@ const HOST_KNOWN_WAIT_MS = 5_000;
 export function activateAcknowledgedTaskRunTab(
   target: TaskRunTabTarget,
   run: { agent_run_id: string; agent: string },
+  chosenHost?: ChosenRunHost,
 ): void {
   const agent = run.agent;
   if (!isTerminalProvider(agent)) return;
   const activate = () => activateTaskRunTab(target, { agentRunId: run.agent_run_id, agent });
-  // With Chat as the default, the run may be on the chat host, which only
-  // the holding says: wait for it there rather than open a terminal for a
-  // chat run. Once the wait is over, a terminal opens as before.
-  if (readAgentRun(run.agent_run_id) || cachedInstantLaunchSettings()?.defaultHost !== "t3_thread") {
+  const expectsChat = (chosenHost ?? cachedInstantLaunchSettings()?.defaultHost) === "t3_thread";
+  // An explicit Chat choice must also wait for its status when the stored
+  // default is Terminal. The holding identifies the host that actually ran.
+  if (readAgentRun(run.agent_run_id) || !expectsChat) {
     activate();
     return;
   }
@@ -142,7 +147,7 @@ export function activateAcknowledgedTaskRunTab(
     done = true;
     unsubscribe();
     clearTimeout(timer);
-    activate();
+    if (readAgentRun(run.agent_run_id) || chosenHost !== "t3_thread") activate();
   };
   const unsubscribe = subscribeAgentStatusHolding(() => {
     if (readAgentRun(run.agent_run_id)) finish();

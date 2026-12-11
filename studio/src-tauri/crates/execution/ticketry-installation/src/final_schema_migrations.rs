@@ -27,7 +27,7 @@ pub async fn install(database: &DatabaseConnection) -> Result<(), DbErr> {
     for step in chain()? {
         step.install(database).await?;
     }
-    Ok(())
+    ticketry_board_sync::refresh_after_migrations(database).await
 }
 
 struct ChainStep {

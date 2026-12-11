@@ -169,7 +169,9 @@ impl StagePipelineAgent for TerminalPipelineAgent {
                         .clone(),
                 )
             });
-        ticketry_work_management::transition(
+        // The same Board Workflow sender as an authored move: a Workflow chat
+        // on another Mac is asked to end or continue instead of refusing.
+        Box::pin(self.launch.board_workflow().transition(
             &self.database,
             TransitionWorkItem {
                 id: decision.task_id.clone(),
@@ -177,7 +179,7 @@ impl StagePipelineAgent for TerminalPipelineAgent {
                 origin: TransitionOrigin::Pipeline,
             },
             facts.as_ref(),
-        )
+        ))
         .await
         .map(|_| ())
         .map_err(|e| e.to_string())

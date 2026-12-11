@@ -157,6 +157,6 @@ export async function openChanges(page: Page) {
 }
 
 /** Ordinary checkout labels are `<project>-<sequence> <name>`. */
-export function checkoutOption(scope: Locator, item: { sequence_id: number; name: string }) {
+export function checkoutOption(scope: Locator, item: { sequence_id: string; name: string }) {
   return scope.getByRole("option", { name: new RegExp(`^Open \\w+-${item.sequence_id} ${item.name} Changes$`) });
 }

@@ -84,7 +84,28 @@ pub(super) async fn canonical_task_root(
     module_id: &str,
     task_id: &str,
 ) -> Option<String> {
+    let resolved = task_root_candidate(database, project_id, module_id, task_id).await?;
+    Some(
+        resolved
+            .canonicalize()
+            .unwrap_or(resolved)
+            .to_string_lossy()
+            .into_owned(),
+    )
+}
+
+/// Keep the ticket directory's lexical identity for the board file watcher.
+/// It checks each directory component against the local Module folder.
+pub(super) async fn task_root_candidate(
+    database: &DatabaseConnection,
+    project_id: &str,
+    module_id: &str,
+    task_id: &str,
+) -> Option<std::path::PathBuf> {
     let folder = ticketry_work_management::resolved_folder(database, module_id).await?;
+    // The ticket's subdirectory may not exist until its first replicated file
+    // arrives. Normalize the existing Module folder before deriving that path.
+    let folder = folder.canonicalize().unwrap_or(folder);
     // Both rows are read through the generated entity, and both must belong to
     // the project the caller named. A module or Work Item from another project
     // resolves to nothing rather than to a directory in someone else's folder.
@@ -111,14 +132,7 @@ pub(super) async fn canonical_task_root(
             sequence_id: row.sequence_id,
         })?;
     let relative = design_directory::resolve_task_design_dir(&folder, &module, &task);
-    let resolved = folder.join(relative);
-    Some(
-        resolved
-            .canonicalize()
-            .unwrap_or(resolved)
-            .to_string_lossy()
-            .into_owned(),
-    )
+    Some(folder.join(relative))
 }
 
 /// Whether a registered root still resolves to a readable directory. A root

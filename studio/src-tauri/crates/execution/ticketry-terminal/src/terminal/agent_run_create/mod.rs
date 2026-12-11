@@ -23,6 +23,7 @@ use super::launch::TerminalLaunchService;
 #[seaography(input_type_name = "AgentRunCreateInput")]
 struct AgentRunCreateInput {
     clientRequestId: String,
+    chatEnvironmentId: Option<String>,
     projectId: String,
     moduleId: Option<String>,
     provider: Option<String>,
@@ -41,7 +42,7 @@ impl AgentRunCreateMutations {
         let hosts = ctx
             .data::<RunHosts>()
             .map_err(|_| typed("chat_host_unavailable", "Chat host is not running"))?;
-        if hosts.chat.ready_for_new_chat().is_err() {
+        if hosts.chat.ready_for_environment(input.chatEnvironmentId.as_deref(), false).is_err() {
             return Err(typed("chat_host_unavailable", "Chat host is not running"));
         }
         let prompt = input.prompt.trim();
@@ -63,6 +64,7 @@ impl AgentRunCreateMutations {
             database,
             &hosts.chat,
             launch::ChatLaunchInput {
+                chat_environment_id: input.chatEnvironmentId,
                 client_request_id: input.clientRequestId,
                 project_id: input.projectId,
                 module_id,

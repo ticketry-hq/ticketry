@@ -89,6 +89,10 @@ featureSuite("module-folders-and-trust", () => {
     await recovery.getByRole("button", { name: "Use this folder", exact: true }).click();
     await expect(recovery).toHaveCount(0);
     await expect(panel.getByRole("tab", { name: "Shell 1", exact: true })).toBeVisible();
+    const presence = await request.post("/graphql", {
+      data: { query: "{boardModuleFolderPresence{nodes{boardMacId moduleId available repositoryAddress}}}" },
+    });
+    expect(await presence.json()).toEqual({ data: { boardModuleFolderPresence: { nodes: [] } } });
     expect(await linkedPath(request, module.id)).toBe(replacement);
     await panel.getByRole("button", { name: "Close shell 1", exact: true }).click();
     await expect(panel.getByTestId("terminal-panel-no-shells")).toBeVisible();

@@ -26,6 +26,9 @@ const PUBLIC_ENTRYPOINTS = new Set([
   "features/agents/run-host",
   "features/agents/status",
   "features/agents/status/launchDiscoveryTrace",
+  // The run cache reads, without the status barrel's React hooks and
+  // components: the desktop runtime and the chat Move conflict need only these.
+  "features/agents/status/apolloHolding",
   "features/agents/status/stream/liveRunPreload",
   "features/agents/status/stream/statusStreamFeed",
   "features/agents/terminal",
@@ -61,6 +64,8 @@ const PUBLIC_ENTRYPOINTS = new Set([
   "features/settings",
   "features/settings/changeLedger",
   "features/settings/generated/providerCatalog.documents",
+  // The resume-point controller runs headless, without the Settings UI barrel.
+  "features/settings/generated/resumePoint.documents",
   "features/settings/store",
   // The cached default-host read, without the Settings UI barrel (S5).
   "features/settings/instant/instantLaunchSettingQuery",

@@ -39,13 +39,18 @@ export function moduleSelectionActions(set: SetWorkspaceState, get: GetWorkspace
         && (!editionHas("sprintPlanning") || getStorySprintFilterGeneration(projectId) === filterGeneration)
         && options?.isCurrent?.() !== false;
       if (!getModuleFolder(id)) {
-        useModalStore.getState().pushModal({
-          type: "module-folder",
-          payload: { moduleId: id, onSaved: () => {
-            if (isCurrent()) void get().selectModule(id, options);
-          } },
-        });
-        return;
+        const { readBoardModuleRepositories } = await import("../board-sharing/boardModuleRepositories");
+        const repositories = await readBoardModuleRepositories(id, "cache-first").catch(() => []);
+        if (!isCurrent()) return;
+        if (!repositories.length && !getModuleFolder(id)) {
+          useModalStore.getState().pushModal({
+            type: "module-folder",
+            payload: { moduleId: id, onSaved: () => {
+              if (isCurrent()) void get().selectModule(id, options);
+            } },
+          });
+          return;
+        }
       }
       beginTaskDetailModuleInput("module-selection");
       beginModuleLoad(id);

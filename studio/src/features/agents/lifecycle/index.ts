@@ -10,3 +10,5 @@ export { ChatMcpAttentionAction, CHAT_MCP_UNREACHED_MESSAGE } from "./ChatMcpAtt
 export { AutomationDeliveryChicklet } from "./AutomationDeliveryChicklet";
 export { AutomationFailureChicklet } from "./AutomationFailureChicklet";
 export { ScratchStateBadge } from "./ScratchStateBadge";
+
+export { RemoteTerminalSummary } from "./RemoteTerminalSummary";

@@ -29,7 +29,12 @@ pub fn resolve_ticket_host(
     choice: Option<RunHostKind>,
     setting: &InstantLaunchSettings,
     slot: &ChatHostSlot,
+    environment: Option<&str>,
 ) -> Result<RunHostKind, TerminalLaunchError> {
+    if environment.is_some() && choice == Some(RunHostKind::Terminal) {
+        return Err(RunHostError::Unsupported.into());
+    }
+    let choice = environment.map(|_| RunHostKind::T3Thread).or(choice);
     let host = match choice {
         Some(host) => host,
         None if slot.host().is_none() && !slot.host_expected() => return Ok(RunHostKind::Terminal),
@@ -38,7 +43,7 @@ pub fn resolve_ticket_host(
             .parse::<RunHostKind>()
             .unwrap_or(RunHostKind::Terminal),
     };
-    if host == RunHostKind::T3Thread && !slot.accepts_ticket_launches() {
+    if host == RunHostKind::T3Thread && slot.ready_for_environment(environment, true).is_err() {
         return Err(RunHostError::Unavailable.into());
     }
     Ok(host)

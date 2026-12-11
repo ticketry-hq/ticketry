@@ -2,8 +2,8 @@ use std::path::Path;
 use std::time::Duration;
 
 use sea_orm::{
-    sea_query::OnConflict, ActiveValue::Set, ColumnTrait, ConnectOptions, Database,
-    DatabaseConnection, EntityTrait, QueryFilter,
+    sea_query::OnConflict, ActiveValue::Set, ColumnTrait, ConnectOptions, ConnectionTrait,
+    Database, DatabaseConnection, EntityTrait, QueryFilter,
 };
 
 use super::entities::app_settings as app_setting;
@@ -111,19 +111,38 @@ impl AppSettingRepository {
                 field: "updated_at",
             });
         }
-        app_setting::Entity::insert(app_setting::ActiveModel {
-            scope: Set(setting.scope.as_str().to_owned()),
-            key: Set(setting.key.as_str().to_owned()),
-            value: Set(setting.value.clone()),
-            updated_at: Set(setting.updated_at.clone()),
-        })
-        .on_conflict(
-            OnConflict::columns([app_setting::Column::Scope, app_setting::Column::Key])
-                .update_columns([app_setting::Column::Value, app_setting::Column::UpdatedAt])
-                .to_owned(),
+        put_row(
+            &self.database,
+            setting.scope.as_str(),
+            setting.key.as_str(),
+            &setting.value,
+            &setting.updated_at,
         )
-        .exec(&self.database)
         .await?;
         Ok(())
     }
+}
+
+/// Persist one identity-bound Settings row using the caller's transaction.
+pub(crate) async fn put_row(
+    database: &impl ConnectionTrait,
+    scope: &str,
+    key: &str,
+    value: &str,
+    updated_at: &str,
+) -> Result<(), sea_orm::DbErr> {
+    app_setting::Entity::insert(app_setting::ActiveModel {
+        scope: Set(scope.to_owned()),
+        key: Set(key.to_owned()),
+        value: Set(value.to_owned()),
+        updated_at: Set(updated_at.to_owned()),
+    })
+    .on_conflict(
+        OnConflict::columns([app_setting::Column::Scope, app_setting::Column::Key])
+            .update_columns([app_setting::Column::Value, app_setting::Column::UpdatedAt])
+            .to_owned(),
+    )
+    .exec(database)
+    .await?;
+    Ok(())
 }

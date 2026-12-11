@@ -33,6 +33,29 @@ describe("desktop chat server", () => {
     expect(invoke).toHaveBeenCalledWith("agent_chat_server_set_mode", { mode: "attached" });
   });
 
+  it("reads both device rows and scopes mutations to the supplied environment", async () => {
+    const devices = {
+      ...STATE,
+      environments: [
+        { kind: "builtIn", environmentId: "built-in-id", status: READY, connection: null },
+        { kind: "attached", environmentId: "attached-id", status: READY, connection: STATE.connection },
+        { kind: "attached", environmentId: "other-attached-id", status: READY, connection: STATE.connection },
+      ],
+      defaultChatDevice: "attached",
+      defaultEnvironmentId: "attached-id",
+    };
+    const invoke = fakeInvoke((command) => command === "agent_chat_server_disconnect"
+      ? { server: devices, removedRunServers: true } : devices);
+    const server = desktopChatServer(invoke);
+    await expect(server.read()).resolves.toEqual(devices);
+    await expect(server.check?.("attached-id")).resolves.toEqual(devices);
+    await expect(server.setMode("attached", "attached-id")).resolves.toEqual(devices);
+    await expect(server.disconnect("attached-id")).resolves.toMatchObject({ server: devices });
+    expect(invoke).toHaveBeenCalledWith("agent_chat_server_check", { environmentId: "attached-id" });
+    expect(invoke).toHaveBeenCalledWith("agent_chat_server_set_mode", { mode: "attached", environmentId: "attached-id" });
+    expect(invoke).toHaveBeenCalledWith("agent_chat_server_disconnect", { environmentId: "attached-id" });
+  });
+
   it("reads Disconnect's state after and whether run servers were removed", async () => {
     const invoke = fakeInvoke(() => ({ server: { ...STATE, connection: null }, removedRunServers: true }));
     await expect(desktopChatServer(invoke).disconnect()).resolves.toEqual({

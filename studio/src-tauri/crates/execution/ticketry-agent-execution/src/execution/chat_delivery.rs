@@ -2,8 +2,8 @@
 //!
 //! The destination is admitted, prepared and leased before any incumbent is
 //! touched, so a host that cannot take it, or material it cannot run, leaves
-//! the current agent live (D-10). Only then are the work item's live runs
-//! ended and confirmed; the decision is spent, the lease renewed and the
+//! the current agents live (D-10). A replacing decision ends prior Workflow
+//! runs and confirms cleanup. The decision is spent, the lease renewed and the
 //! first prompt sent. Every outcome marks the decision delivered exactly
 //! once (D-29): a refusal, an incumbent that would not end, or a start.
 //! One refusal is waited out instead: an automated decision (auto-start or
@@ -26,7 +26,7 @@ use ticketry_runs::{
 use ticketry_terminal::{TerminalCleanupService, TerminalLaunchService};
 use ticketry_work_management::{mark_delivered, CallerScope, LaunchPolicyDecision};
 
-use super::launch_delivery::record_delivery_mode;
+use super::launch_delivery::{acts_on_workflow_chat, record_delivery_mode};
 use super::launch_delivery_failure::DeliveryFailure;
 use super::launched_run::LaunchedRun;
 use super::replacement::{failure_message, settle_replacement_failure};
@@ -78,15 +78,19 @@ pub(super) async fn deliver(
     };
     // The lease must outlast ending the incumbents (an idle wait each).
     service.renew_chat_ticket(&prepared).await?;
-    if let Err(error) = end_live_runs(
-        database,
-        cleanup,
-        service.chat_host(),
-        &decision.task_id,
-        Some(&prepared.agent_run_id),
-    )
-    .await
-    {
+    let ending = if acts_on_workflow_chat(decision) {
+        end_live_runs(
+            database,
+            cleanup,
+            service.chat_host(),
+            &decision.task_id,
+            &prepared.agent_run_id,
+        )
+        .await
+    } else {
+        Ok(())
+    };
+    if let Err(error) = ending {
         // Settle the destination under our own lease before anything is
         // sent, so recovery never starts a launch whose replacement failed.
         end_chat_run(

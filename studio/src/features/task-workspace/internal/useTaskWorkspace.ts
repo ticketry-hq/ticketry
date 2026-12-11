@@ -1,3 +1,4 @@
+import { useMovedChatTabs } from "./useMovedChatTabs";
 import {
   useCallback,
   useEffect,
@@ -66,6 +67,7 @@ export function useTaskWorkspace({
     scratch,
     workspaceRuns,
     endedRuns,
+    chatHistory,
     resumableSessions,
     restorationExcludedRunIds,
     runsResolved,
@@ -268,14 +270,16 @@ export function useTaskWorkspace({
     focusAuthorized,
   });
   const ticketTitle = useWorkItemName(workspaceTabWorkItemId);
-  const chatTabs = useChatTabs({
+  const rawChatTabs = useChatTabs({
     terminalTabs: tabs,
     projectId,
     moduleId,
     conversationRunId,
     taskId: workspaceTabWorkItemId,
     ticketTitle,
+    chatHistory,
   });
+  const chatTabs = useMovedChatTabs(rawChatTabs, bucket, owner, workspaceActive);
   const chatRunIds = useMemo(() => new Set(chatTabs.keys()), [chatTabs]);
   const {
     terminalIds: termIds,

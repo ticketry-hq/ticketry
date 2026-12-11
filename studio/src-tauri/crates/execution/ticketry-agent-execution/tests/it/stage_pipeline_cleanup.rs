@@ -43,6 +43,10 @@ impl StagePipelineAgent for CleanupAgent {
 
 #[tokio::test]
 async fn timeout_cleanup_failure_releases_waiter_and_retries_cleanup_without_extra_attempts() {
+    // Stage pipelines are a core-edition capability.
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+        return;
+    }
     let f = Fixture::new().await;
     let a = f.child("cleanup", "module").await;
     let b = f.child("waiter", "module").await;
@@ -119,6 +123,10 @@ async fn timeout_cleanup_failure_releases_waiter_and_retries_cleanup_without_ext
 
 #[tokio::test]
 async fn startup_cleanup_failure_releases_turn_and_preserves_interrupted_attempt() {
+    // Stage pipelines are a core-edition capability.
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+        return;
+    }
     use seaography::{Builder, BuilderContext};
     use ticketry_entities::{merge_turn, stage_pipeline_step_attempt};
     let f = Fixture::new().await;

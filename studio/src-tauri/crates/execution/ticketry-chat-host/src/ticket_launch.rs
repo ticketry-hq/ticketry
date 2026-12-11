@@ -220,6 +220,22 @@ impl<'a> TicketSend<'a> {
 
     /// The first `message.dispatch` with the saved ids.
     pub(crate) async fn send_first_message(&self, payload: Value) -> Result<Step, RunHostError> {
+        let effect = self
+            .host
+            .runs
+            .effects()
+            .effects()
+            .find(self.effect_id)
+            .await
+            .map_err(storage)?
+            .ok_or_else(|| storage("The launch effect is missing."))?;
+        if ticketry_runs::board_launch_start_refusal(&self.host.database, &effect.request_id)
+            .await
+            .map_err(|_| pending("Board launch authority could not be checked"))?
+            .is_some()
+        {
+            return Err(pending("the Board no longer authorizes the first message"));
+        }
         match self
             .send_step(&self.steps.first_message.command_id, payload)
             .await?

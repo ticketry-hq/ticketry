@@ -1,0 +1,133 @@
+# Table | Transport identity | Captured columns with type | Board columns handled by later slices | Per-Mac columns | Optional row scope
+# Type codes: t text, i integer, b SQLite boolean, ? nullable. Fields separated by spaces.
+# app_settings captures only allowlisted keys with a Person scope. Other rows are local.
+agent_executions||||id client_request_id agent_run_id sprint_id output_type input_snapshot goals_revision state error cancel_requested created_at updated_at
+agent_run_viewer_leases||||agent_run_id viewer_id transport generation acquired_at expires_at
+agent_runs|||id issue_id ticket_seq agent status started_at ended_at lifecycle_state lifecycle_updated_at scope conversation_title closed_at workflow_chat|exit_code error cwd provider_session_id design_dir resumed_from launch_state launch_model initial_prompt launch_reasoning launch_unattended attention_reason stage_skill_availability host t3_environment_id t3_thread_id t3_watch_ordinal t3_watch_sequence t3_outside_activity_at mcp_handshake_at mcp_handshake_cwd t3_first_turn_pending_at
+agent_terminal_sessions||||agent_run_id tmux_session_name task_id module_id project_id created_at terminated_at scope doc_rel_path runtime_cleanup_pending runtime_namespace output_identity output_sequence last_output_at agent
+app_settings|scope key|scope:t key:t value:t updated_at:t|||person_preferences
+auth_group||||id name
+auth_group_permissions||||id group_id permission_id
+auth_permission||||id content_type_id codename name
+auth_user||||id password last_login is_superuser username last_name email is_staff is_active date_joined first_name
+auth_user_groups||||id user_id group_id
+auth_user_user_permissions||||id user_id permission_id
+automation_attempts||||id transition_id from_state_id to_state_id workflow_revision status agent agent_run_id error created_at updated_at issue_id error_details retryable retry_of_id root_attempt_id dismissed_at delivery_mode
+board_number_bands|||owner_mac first_number step|high_water
+board_number_grants|||grant_id payload|join_backup
+board_number_local||||singleton mac_id
+board_number_overflow_cursors||||project_id next_number
+board_number_ranges|||project_id first_number last_number owner_mac|next_number
+board_number_refill_requests||||project_id donor_mac request_id
+board_number_refill_rotation||||donor_mac after_project
+board_number_remainders|||project_id owner_mac next_number|
+board_macs|id|id:t name:t person_id:t|||local_mac_association
+board_mac_departures|id|id:t target_mac_id:t author_mac_id:t kind:t|||membership_departure
+board_design_file|id|id:t task_id:t relative_path:t content_digest:t?||local_observed_digest local_observed_root local_declined_digest
+board_design_file_retention||||entry_id content_digest retain_until
+board_people|id|id:t name:t||
+board_module_folder_presence|board_mac_id module_id|board_mac_id:t module_id:t available:b repository_address:t?||
+board_worktree_presence|board_mac_id worktree_id|board_mac_id:t worktree_id:t task_id:t module_id:t? available:b branch:t? head_commit:t? origin:t?||
+board_chat_move_receipts||||operation_id issue_id source_mac_id source_run_id source_environment_id source_thread_id destination_mac_id destination_run_id destination_environment_id destination_thread_id workflow_chat phase launch_request_id requester_person_id requires_remote_launch_consent failure_before_launch
+board_launch_receipts||||launch_key source_mac_id person_id person_name issue_id requested_host run_id effect_id
+board_run_presence|board_mac_id run_id|board_mac_id:t run_id:t issue_id:t host:t agent:t? launch_model:t? launch_state:t? workflow_chat:b started_at:t updated_at:t ended_at:t? closed_at:t? state:t person_id:t? person_name:t? mac_name:t? t3_environment_id:t? t3_thread_id:t?||
+board_run_reachability||||board_mac_id reachable accepts_remote_launches
+board_workflow_end_receipts||||issue_id state_revision destination_id workflow_revision owner_id run_id
+board_workflow_handoff_claims||||run_id source_identity delivery_key
+board_workflow_plans||||issue_id state_revision destination_id workflow_revision plan confirmed occurrence_id
+board_sync_changes||||sequence change_id mac_id physical_ms logical row_id fields row_json table_name seen_json present author_json
+board_sync_clock||||singleton mac_id wall_override_ms physical_ms logical applying
+board_sync_field_stamps||||row_id field physical_ms logical mac_id table_name
+board_sync_frontier||||mac_id physical_ms logical
+board_sync_peers||||peer_id received_through
+board_sync_peer_acks||||peer_id received_through drain_through pending_settled pending_drain retained_bound
+board_sync_join_pins||||peer_id snapshot_after offer_generation offered_ms lapsed
+board_sync_join_fences||||joiner_id peer_id received_through
+board_sync_join_enrollment||||singleton source_mac offer_generation enrollment_sequence completed lapsed
+board_sync_reclaimed_cut||||mac_id physical_ms logical
+board_sync_replay_receipts||||change_id content_hash
+board_sync_order_group||||table_name remaining
+board_sync_relation_identity_schema||||singleton
+design_documents|||id module_id task_id scope rel_path created_at updated_at content_digest|root_dir discovered_by_run_id
+django_admin_log||||id object_id object_repr action_flag change_message content_type_id user_id action_time
+django_content_type||||id app_label model
+django_migrations||||id app name applied
+django_session||||session_key session_data expire_date
+graph_runs||||root_id agent created_at updated_at module_id project_id execution_mode launch_configuration
+launch_policy_effects||||decision_id caller_scope idempotency_key result created_at updated_at
+launched_tasks||||task_id root_id claim_id agent_run_id launch_effect_id launch_generation launched_at
+merge_turns||||id module_id issue_id worktree_id agent_run_id step_attempt_id requested_at status acquired_at lease_expires_at
+module_links||||id module_id path created_at updated_at
+runs_launch_effects||||effect_id intent_version agent_run_id automation_attempt_id request_id project_id issue_id scope provider target_kind target_id policy_reference state lease_owner lease_expires_at attempt_count last_error_code last_error_message runtime_evidence created_at updated_at applied_at host
+runs_project_compaction_watermarks||||project_id compacted_through_cursor updated_at
+runs_status_events||||cursor event_id project_id event_kind payload_version subject_kind subject_id agent_run_id automation_attempt_id work_item_id payload committed_at
+stage_pipeline_runs||||id decision_id issue_id issue_type_id state_id workflow_revision agent_run_id worktree_id checkout_path launch_configuration pipeline_snapshot status current_step_index held_reason created_at updated_at
+stage_pipeline_step_attempts||||id pipeline_run_id step_id step_index attempt_number step_kind purpose status agent_run_id delivery_marker exit_code full_log_path agent_summary output failure_reason created_at updated_at merge_phase requested_at base_tip integrated_range
+t3_cleanup_journal||||agent_run_id interrupt_command_id state attempts updated_at
+t3_run_servers||||seq agent_run_id server_name registered_at removed_at tombstone
+t3_thread_commands||||command_id agent_run_id kind thread_id message_id payload_digest payload state sequence error created_at settled_at launch_step delivery_key
+terminal_cleanup_effects||||effect_id agent_run_id cause state lease_owner lease_expires_at attempt_count last_error_code last_error_message runtime_evidence created_at updated_at applied_at
+terminal_launch_material||||effect_id agent_run_id schema_version request_id issue_id project_id module_id task_id provider profile model reasoning scope doc_rel_path prompt resume_from_agent_run_id required_skills working_directory_identity design_directory_identity initial_columns initial_rows created_at host
+terminal_launch_requests||||effect_id agent_run_id issue_id project_id module_id task_id scope doc_rel_path command working_directory environment columns rows created_at agent
+ticketry_codex_5_6_catalog_migration||||singleton version migration_id source_commit applied_at
+ticketry_codex_6_1_sol_catalog_migration||||singleton version migration_id source_commit applied_at
+ticketry_codex_6_astra_catalog_migration||||singleton version migration_id source_commit applied_at
+ticketry_codex_6_sol_luna_catalog_migration||||singleton version migration_id source_commit applied_at
+ticketry_codex_astra_catalog_migration||||singleton version migration_id source_commit applied_at
+ticketry_codex_glm_5_3_flash_catalog_migration||||singleton version migration_id source_commit applied_at
+ticketry_codex_spark_catalog_migration||||singleton version migration_id source_commit applied_at
+ticketry_documents_adoption||||singleton version source_leaf stable_digest adopted_at
+ticketry_execution_adoption||||singleton version source_leaf stable_digest adopted_at
+ticketry_installation_adoption||||singleton version adoption_id source_generation source_fingerprint application_version snapshot_file snapshot_sha256 rust_leaf bridges preserved_digest counts completion adopted_at ready_at
+ticketry_launch_binding_entry_skill_migration||||singleton version migration_id source_commit applied_at
+ticketry_launch_binding_pipeline_migration||||singleton version migration_id
+ticketry_launch_binding_profile_migration||||singleton version migration_id
+ticketry_launch_binding_stage_skills_migration||||singleton version migration_id
+ticketry_launchpolicydecision||||decision_id version caller_scope idempotency_key decision_json created_at delivered_at
+ticketry_launchpolicyrejection||||caller_scope idempotency_key code message rejected_at
+ticketry_module_links_schema||||singleton version installed_at
+ticketry_module_presentation_migration||||singleton version migration_id source_commit applied_at
+ticketry_project_onboarding_migration||||singleton version migration_id source_commit applied_at
+ticketry_runs_adoption||||singleton version source_leaf stable_digest adopted_at
+ticketry_attachment_digest_migration||||migration_id
+ticketry_board_design_files_migration||||migration_id
+ticketry_settings_adoption||||singleton version settings_digest adopted_at
+ticketry_ship_record_migration||||singleton version migration_id source_commit applied_at
+ticketry_shiprecords|||id module_id task_id branch commit_shas steps acted_at pr_url pr_number pr_state pr_target_branch pr_head_commit pr_refreshed_at|checkout_kind checkout_label operation_id
+ticketry_sprint_migration||||singleton version migration_id
+ticketry_sprint_goal_order_migration||||migration_id
+ticketry_board_membership_migration||||migration_id
+ticketry_sprint_rank_migration||||singleton version migration_id
+ticketry_sprint_suggestion_provenance_migration||||migration_id
+ticketry_stage_pipeline_migrations||||migration_id
+ticketry_terminal_adoption||||singleton version source_leaf schema_fingerprint session_digest launch_request_digest adopted_at
+ticketry_work_item_tags_migration||||singleton version migration_id
+ticketry_workflow_color_migration||||singleton version migration_id source_commit applied_at
+ticketry_workflow_handoff_migration||||singleton version migration_id applied_at
+ticketry_workspace_operations_schema||||singleton version installed_at
+ticketry_workspace_tab_order_migration||||singleton version migration_id source_commit applied_at
+ticketry_worktracker_adoption||||singleton version source_class source_digest snapshot_path snapshot_sha256 adopted_at write_enabled_at
+ticketry_worktree_pull_request_url_migration||||singleton version migration_id source_commit applied_at
+ticketry_worktrees_adoption||||singleton version source_leaf stable_digest adopted_at
+workspace_operations||||operation_id kind intent_version resource_kind resource_key intent intent_fingerprint state lease_owner lease_expires_at attempt_count last_error_code last_error_message evidence result_summary created_at updated_at settled_at
+worktracker_agentmodel|id|id:t name:t provider_id:t||
+worktracker_agentmodelreasoninglevel|agent_model_id reasoning_level_id|agent_model_id:t reasoning_level_id:t||id
+worktracker_attachment|id|id:t filename:t mime_type:t size:i created_at:t issue_id:t content_digest:t||file|attachment
+worktracker_issue|id|id:t type:t name:t sequence_id:t description:t created_at:t updated_at:t project_id:t state_id:t? is_archived:b rank:t issue_type_id:t parent_id:t? module_id:t? sprint_id:t?||state_revision workspace_tab_order
+worktracker_issue_blocked_by|from_issue_id to_issue_id|from_issue_id:t to_issue_id:t||id
+worktracker_issue_labels|issue_id label_id|issue_id:t label_id:t||id
+worktracker_issuetype|id|id:t name:t level:t color:t sort_order:i created_at:t updated_at:t project_id:t start_state_id:t? workflow_revision:i is_pathfind:b||
+worktracker_issuetypetransition|board_sync_id|board_sync_id:t agent_allowed:b from_state_id:t issue_type_id:t to_state_id:t handoff:b||id
+worktracker_label|id|id:t project_id:t name:t color:t||
+worktracker_launchbinding|board_sync_id|board_sync_id:t issue_type_id:t state_id:t prompt:t created_at:t updated_at:t auto_start:b subtree_run_enabled:b required_skills:t model_id:t? reasoning_id:t? stage_skills:t pipeline:t?||id profile
+worktracker_modulepresentation|module_id|module_id:t rank:t||tab_hidden
+worktracker_project|id|id:t name:t slug:t description:t created_at:t updated_at:t||seq_counter state_revision onboarding_required
+worktracker_provider|id|id:t slug:t supports_unattended:b|activated|
+worktracker_reasoninglevel|id|id:t name:t||
+worktracker_sprint|id|id:t name:t status:t goals_revised_at:t? created_at:t updated_at:t project_id:t rank:t||suggestion_run_id
+worktracker_sprint_goal|id|id:t sprint_id:t position:i text:t created_at:t updated_at:t||
+worktracker_sprint_suggestion|id|id:t sprint_id:t goal_id:t issue_id:t? proposed_name:t? proposed_epic_id:t? reason:t status:t run_id:t created_at:t||
+worktracker_state|id|id:t name:t group:t color:t created_at:t updated_at:t project_id:t sort_order:i is_protected:b||
+worktracker_ticket_history|id|id:t issue_id:t project_id:t kind:t occurred_at:t field:t winning_value:t replaced_value:t winning_mac_id:t? replaced_mac_id:t? winning_mac_name:t? replaced_mac_name:t? winning_person_label:t? replaced_person_label:t?|||authored_history
+worktracker_transitionoccurrence|||occurrence_id version issue_id project_id issue_type_id from_state_id to_state_id from_group to_group work_item_revision workflow_revision origin committed_at|destination_auto_start handoff run_now_decision_id
+worktrees|||id task_id project_id module_id ticket_seq branch base_branch base_commit status ephemeral created_at updated_at pull_request_url|workspace_slug repo_root path

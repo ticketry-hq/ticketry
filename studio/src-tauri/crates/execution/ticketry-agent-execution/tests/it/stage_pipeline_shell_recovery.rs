@@ -5,6 +5,10 @@ use ticketry_agent_execution::StagePipelineService;
 
 #[tokio::test]
 async fn shell_advancement_survives_deadline_and_recomposition() {
+    // Stage pipelines are a core-edition capability.
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+        return;
+    }
     let f = Fixture::new().await;
     let path = f.child("shell_deadline", "module").await;
     let mut decision = f.decision("shell_deadline", "module");
@@ -44,6 +48,10 @@ async fn shell_advancement_survives_deadline_and_recomposition() {
 
 #[test]
 fn shell_restart_retries_interrupted_check_without_spending_budget() {
+    // Stage pipelines are a core-edition capability.
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+        return;
+    }
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()

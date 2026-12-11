@@ -8,7 +8,7 @@ use super::work_item_scope;
 use super::{
     run_holding_in, timestamp, EndOfLifeOrigin, LifecycleAcceptance, LifecycleFact,
     LifecycleService, NewStatusEvent, RunsPersistenceError, RunsPersistenceErrorCode,
-    TerminalAcceptance, TerminalFact,
+    TerminalAcceptance, TerminalFact, TerminalOutcome,
 };
 
 struct RunState {
@@ -263,6 +263,16 @@ impl LifecycleService {
         F: FnOnce() -> Result<(), RunsPersistenceError>,
         G: FnOnce() -> Result<(), RunsPersistenceError>,
     {
+        if fact.outcome == TerminalOutcome::Moved
+            && (origin != EndOfLifeOrigin::BoardMove
+                || !crate::board_chat_move::has_source_receipt(transaction, &fact.agent_run_id)
+                    .await?)
+        {
+            return Err(RunsPersistenceError::new(
+                RunsPersistenceErrorCode::InvalidLifecycleFact,
+                "A moved outcome requires confirmed Board Move authority.",
+            ));
+        }
         let occurred_at = timestamp::normalize(&fact.occurred_at)?;
         let run = load_run(transaction, &fact.agent_run_id)
             .await?
@@ -421,6 +431,9 @@ fn should_apply_terminal(
     incoming_exit_code: Option<i32>,
     incoming_at: &str,
 ) -> Result<bool, RunsPersistenceError> {
+    if run.status == "moved" || run.status == crate::board_chat_move::PREPARED_STATUS {
+        return Ok(false);
+    }
     let Some(current_at) = run.ended_at.as_deref() else {
         return Ok(true);
     };

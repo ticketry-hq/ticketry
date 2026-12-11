@@ -2,11 +2,19 @@
 #![allow(unused_imports)]
 
 use ticketry_desktop::{
+    __cmd__desktop_leave_board,
+    __tauri_command_name_desktop_leave_board,
+    __cmd__desktop_activate_board_sharing,
+    __tauri_command_name_desktop_activate_board_sharing,
     __cmd__desktop_append_frontend_log, __cmd__desktop_apply_global_mcp_setup,
     __cmd__desktop_approve_executable_path, __cmd__desktop_file_logging_enabled,
+    __cmd__desktop_board_join, __cmd__desktop_board_join_preview,
+    __cmd__desktop_launch_on_board_mac,
+    __cmd__desktop_board_sharing_status,
     __cmd__desktop_check_global_mcp_connections,
     __cmd__desktop_latest_crash_collection_outcome, __cmd__desktop_launch_default_coding_agent,
     __cmd__desktop_pick_folder, __cmd__desktop_preflight_report,
+    __cmd__desktop_prepare_board_module_folder,
     __cmd__desktop_prepare_directory_trust, __cmd__desktop_retry_services,
     __cmd__desktop_reveal_crash_report_folder, __cmd__desktop_runtime_configuration,
     __cmd__desktop_toggle_handy_transcription, __cmd__desktop_update_check,
@@ -21,11 +29,15 @@ use ticketry_desktop::{
     __tauri_command_name_desktop_append_frontend_log,
     __tauri_command_name_desktop_apply_global_mcp_setup,
     __tauri_command_name_desktop_approve_executable_path,
+    __tauri_command_name_desktop_board_join, __tauri_command_name_desktop_board_join_preview,
+    __tauri_command_name_desktop_launch_on_board_mac,
+    __tauri_command_name_desktop_board_sharing_status,
     __tauri_command_name_desktop_check_global_mcp_connections,
     __tauri_command_name_desktop_file_logging_enabled,
     __tauri_command_name_desktop_latest_crash_collection_outcome,
     __tauri_command_name_desktop_launch_default_coding_agent,
     __tauri_command_name_desktop_pick_folder, __tauri_command_name_desktop_preflight_report,
+    __tauri_command_name_desktop_prepare_board_module_folder,
     __tauri_command_name_desktop_prepare_directory_trust,
     __tauri_command_name_desktop_retry_services,
     __tauri_command_name_desktop_reveal_crash_report_folder,
@@ -53,11 +65,11 @@ use ticketry_desktop::{
 use ticketry_desktop::{
     __cmd__agent_chat_close, __cmd__agent_chat_deselect, __cmd__agent_chat_endpoint,
     __cmd__agent_chat_focus, __cmd__agent_chat_host_restart, __cmd__agent_chat_place,
-    __cmd__agent_chat_select, __cmd__agent_chat_set_overlay,
+    __cmd__agent_chat_open_remote_in_t3, __cmd__agent_chat_select, __cmd__agent_chat_set_overlay,
     __tauri_command_name_agent_chat_close, __tauri_command_name_agent_chat_deselect,
     __tauri_command_name_agent_chat_endpoint, __tauri_command_name_agent_chat_focus,
     __tauri_command_name_agent_chat_host_restart, __tauri_command_name_agent_chat_place,
-    __tauri_command_name_agent_chat_select, __tauri_command_name_agent_chat_set_overlay,
+    __tauri_command_name_agent_chat_open_remote_in_t3, __tauri_command_name_agent_chat_select, __tauri_command_name_agent_chat_set_overlay,
 };
 
 // Settings > Phone commands: real with `agent-chat` on macOS, the

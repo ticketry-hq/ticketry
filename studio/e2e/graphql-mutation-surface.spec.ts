@@ -34,6 +34,8 @@ const SANCTIONED_MUTATIONS = [
   "update_issue_type_transition",
   "delete_issue_type_transition",
   "upsert_issue_type_launch_binding",
+  // Identity-scoped Attachment delete; the generated filter delete stays private.
+  "delete_attachment",
   // Work management — registry-declared domain operations.
   "reorder_work_item",
   "reorder_states",
@@ -41,6 +43,11 @@ const SANCTIONED_MUTATIONS = [
   "reorder_module_presentation",
   "remove_state_from_issue_type_workflow",
   "acknowledge_onboarding",
+  "reorder_sprint",
+  "reorder_sprint_goals",
+  // Board membership — registry-declared domain operations.
+  "leave_shared_board",
+  "remove_board_mac",
   // One raw generated Seaography mutator is still reachable from the public
   // schema: the issue-type create the frontend calls. It is recorded here so a
   // reader sees it rather than assuming the surface is entirely authored.
@@ -75,6 +82,10 @@ const SANCTIONED_MUTATIONS = [
   "graph_run_delete",
   "terminal_session_create",
   "terminal_session_update",
+  // Restricted AgentExecution model CRUD for sprint suggestion runs; the
+  // schema is the same in every edition.
+  "agent_execution_create",
+  "agent_execution_update",
   // Restricted AgentRun model CRUD: the title-only update, and the chat-only
   // create (prepare, lease and hand to the chat host in one owner).
   "update_agent_run",
@@ -88,7 +99,11 @@ const SANCTIONED_MUTATIONS = [
   "dismiss_automation_attempt",
   // Settings and documents.
   "update_provider_catalog",
+  "update_background_setting",
   "update_instant_launch_setting",
+  "update_person",
+  "update_remote_launch_setting",
+  "update_resume_point_setting",
   "update_global_mcp_setup_setting",
   "update_keybinding_setting",
   "refresh_task_document_registry",
@@ -96,13 +111,20 @@ const SANCTIONED_MUTATIONS = [
   "save_design_document",
 ];
 
-/** The six operations the work-management registry declares as non-CRUD. */
+/**
+ * The operations the work-management registry (`operation_registry.rs`)
+ * declares as non-CRUD, in its order.
+ */
 const REGISTRY_DOMAIN_OPERATIONS = [
   "reorder_module_presentation",
   "reorder_work_item",
+  "reorder_sprint",
   "reorder_states",
   "reorder_issue_types",
+  "reorder_sprint_goals",
   "remove_state_from_issue_type_workflow",
+  "leave_shared_board",
+  "remove_board_mac",
   "acknowledge_onboarding",
 ];
 
@@ -185,6 +207,7 @@ test.describe("public GraphQL mutation surface", () => {
       "workflow_revision",
     ],
     update_module_presentation: ["module_id", "tab_hidden"],
+    update_person: ["id", "name"],
     update_sprint_goal: ["id", "text"],
     update_sprint_suggestion: ["id", "proposed_name", "status"],
   };

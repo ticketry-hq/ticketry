@@ -1,3 +1,5 @@
+import { exerciseMultipleTicketChats } from "../ticket-chats-support";
+import { createWorkItem } from "../support";
 import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -30,6 +32,16 @@ async function configureReviewDelivery(request: import("@playwright/test").APIRe
 featureSuite("agent-lifecycle-and-status", { isolation: "case" }, () => {
   test.beforeAll(async ({ request }) => { await seedProject(request); await configureCodexDefault(request); });
   test.afterAll(cleanupWorkItemsFixture);
+
+  test("shows the owning Mac and its last known chat status", { tag: "@case-lifecycle-remote-last-known" }, async ({ page, request }) => {
+    const task = await createWorkItem(request, fixture.project.id, {
+      name: "Remote chat status", parent_id: fixture.module.id, issue_type_id: fixture.storyType.id,
+    });
+    await exerciseMultipleTicketChats(page, {
+      projectId: fixture.project.id, moduleId: fixture.module.id, moduleName: names.module,
+      taskId: task.id, taskName: task.name, remoteWorkflow: true,
+    });
+  });
 
   test("keeps empty lifecycle and automation holdings silent after reload", { tag: "@case-lifecycle-empty" }, async ({ page, request }) => {
     await openFeatureModule(page, names.module);

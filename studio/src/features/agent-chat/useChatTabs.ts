@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useAgentStatusSelection } from "../agents/status";
+import { useAgentStatusSelection, type RunRecord } from "../agents/status";
 import { useInstantRunTickets, type SessionTab } from "../agents/terminal";
 import { threadForRun, useChatEndpoint } from "./chatEndpoint";
 import { useDismissedChatTabs } from "./chatTabDismissals";
@@ -14,6 +14,7 @@ export function useChatTabs({
   conversationRunId,
   taskId = null,
   ticketTitle = null,
+  chatHistory,
 }: {
   terminalTabs: readonly SessionTab[];
   projectId: string | null;
@@ -23,6 +24,7 @@ export function useChatTabs({
   taskId?: string | null;
   /** That ticket's title, for its Chat tab's name and close label. */
   ticketTitle?: string | null;
+  chatHistory?: readonly RunRecord[];
 }): ChatTabs {
   const available = chatAvailable();
   const devMap = devThreadsMapEnabled();
@@ -34,7 +36,7 @@ export function useChatTabs({
     moduleId,
   );
   const taskChatRuns = useAgentStatusSelection(
-    (holding) => (available ? selectTaskChatRuns(holding, taskId) : []),
+    (holding) => (available ? selectTaskChatRuns(holding, taskId, chatHistory) : []),
     sameTaskChatRuns,
   );
   return useMemo(

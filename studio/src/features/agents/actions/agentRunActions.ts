@@ -33,7 +33,7 @@ async function focusAgentRun(payload?: unknown): Promise<boolean> {
   if (!runId) return false;
 
   const run = readAgentRun(runId);
-  if (!run) return false;
+  if (!run || run.board_location?.remote) return false;
   const selectedProjectId = useStudioStore.getState().selectedProjectId;
   if (!selectedProjectId) return false;
   if (run.project_id && run.project_id !== selectedProjectId) return false;
@@ -119,7 +119,7 @@ export async function endAgentRun(
   runId: string,
   host: string | undefined = readAgentRun(runId)?.host,
 ): Promise<boolean> {
-  if (!isChatHostedRun({ host })) return false;
+  if (!isChatHostedRun({ host }) || readAgentRun(runId)?.board_location?.remote) return false;
   await endChatConversation(runId);
   return true;
 }
@@ -133,7 +133,7 @@ export async function closeAgentRun(
   runId: string,
   host: string | undefined = readAgentRun(runId)?.host,
 ): Promise<boolean> {
-  if (!isChatHostedRun({ host })) return false;
+  if (!isChatHostedRun({ host }) || readAgentRun(runId)?.board_location?.remote) return false;
   await closeChatConversation(runId);
   return true;
 }

@@ -2,12 +2,12 @@ import { isTauri } from "@tauri-apps/api/core";
 import { apiErrorMessage } from "../../../shared/api/errors";
 import { toast, type ToastAction } from "../../../state/clientStore";
 import { chatAvailable, currentChatHostStatus } from "../../agent-chat";
+import { chatServerStore } from "../../agent-chat/server-mode/chatServerStore";
 import { endAgentRun } from "../actions/agentRunActions";
 import { CHAT_RUN_HOST } from "../status";
 import { launchFailureMessage, type ChosenRunHost } from "../terminal";
 import { cachedInstantLaunchSettings } from "../../settings/instant/instantLaunchSettingQuery";
 import { chatRefusalFor, launchRefusalCode, type ChatRefusal } from "./chatRefusal";
-import { liveChatRunOn } from "./liveChatIncumbent";
 
 /** What each way out does for the launch that was refused. */
 export interface ChatRefusalHandlers {
@@ -62,28 +62,22 @@ export function chatRefusalToastActions(
  */
 export function launchedOnChat(host: ChosenRunHost | undefined): boolean {
   if (host !== undefined) return host === CHAT_RUN_HOST;
-  if (!isTauri() || !chatAvailable() || currentChatHostStatus().state === "off") return false;
+  if (!isTauri() || !chatAvailable()) return false;
+  if (!chatServerStore.getState().answer?.environments && currentChatHostStatus().state === "off") return false;
   return cachedInstantLaunchSettings()?.defaultHost === CHAT_RUN_HOST;
 }
 
-/**
- * The error toast for a refused launch on `issueId`: `<lead>: <reason>`. A
- * chat refusal brings its ways out; the bare `chat_host_unavailable` is read
- * as the live-incumbent refusal when the item has a live chat run. `host` is
- * the host the launch was sent with, if any: a host start failure on a chat
- * run offers 'Run in terminal' (S6 review #7).
- */
+/** An interactive launch refusal offers actions for the requested run. */
 export function toastLaunchRefusal(
   lead: string,
   error: unknown,
-  issueId: string,
   handlers: ChatRefusalHandlers,
-  { host }: { host?: ChosenRunHost } = {},
+  { host, chatEnvironmentId }: { host?: ChosenRunHost; chatEnvironmentId?: string } = {},
 ): void {
   const code = launchRefusalCode(error);
   const refusal = chatRefusalFor(code, {
-    liveChatRunId: code === "chat_host_unavailable" ? liveChatRunOn(issueId) : null,
     chatRun: launchedOnChat(host),
+    chatEnvironmentId,
   });
   if (!refusal) {
     toast.error(`${lead}: ${launchFailureMessage(error)}`);

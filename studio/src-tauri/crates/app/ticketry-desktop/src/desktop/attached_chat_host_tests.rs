@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use ticketry_chat_host::{write_server_mode, ChatHostExecutable, ChatHostStatus, ServerMode};
+use ticketry_chat_host::{ChatHostExecutable, ChatHostStatus, ServerMode, write_server_mode};
 
 use super::*;
 
@@ -51,11 +51,10 @@ fn the_saved_mode_holds_unless_an_environment_setting_overrides_it() {
     }
 }
 
-/// Plan S5: switching the radio during a launch changes the file only; the
-/// running launch keeps its host until restart, an install that completes
-/// afterwards included (its `after_installed` asks the same question).
+/// The old mode file supplies the initial preference for a profile that
+/// has not yet chosen a device on the current version.
 #[test]
-fn a_saved_switch_leaves_the_running_launch_on_its_host() {
+fn a_legacy_mode_file_supplies_the_initial_preference() {
     let data = tempfile::tempdir().unwrap();
     let built_in = DesktopServiceState::new();
     let _ = built_in.chat_launch_mode.set(LaunchMode::BuiltIn);
@@ -90,21 +89,4 @@ fn chat_views_are_rebuilt_when_the_ready_origin_moves() {
     assert!(!views.moved(&ChatHostStatus::Unreachable, b.clone()));
     assert!(views.moved(&ChatHostStatus::Ready, b.clone()));
     assert!(!views.moved(&ChatHostStatus::Ready, b));
-}
-
-#[test]
-fn an_attached_launch_answers_attached_and_refuses_installs() {
-    use crate::desktop::chat_host_install_runtime::{install_status, installer};
-    let state = DesktopServiceState::new();
-    let _ = state
-        .chat_host_installer
-        .set(Err(InstallRefusal::AttachedServer));
-    assert_eq!(
-        install_status(&state),
-        ticketry_chat_host::ChatHostInstallStatus::Attached
-    );
-    assert_eq!(
-        installer(&state).err(),
-        Some(InstallRefusal::AttachedServer)
-    );
 }

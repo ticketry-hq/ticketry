@@ -1,3 +1,5 @@
+#[path = "terminal_launch/beside_live_run.rs"]
+mod beside_live_run;
 mod common;
 
 use std::collections::BTreeSet;
@@ -277,6 +279,7 @@ fn request(id: &str, kind: TerminalLaunchKind) -> CreateTerminalSession {
         }
     };
     CreateTerminalSession {
+        chat_environment_id: None,
         client_request_id: id.to_owned(),
         project_id: PROJECT_ID.to_owned(),
         issue_id: match kind {
@@ -310,6 +313,7 @@ fn request(id: &str, kind: TerminalLaunchKind) -> CreateTerminalSession {
 
 fn shell_request(id: &str) -> CreateTerminalSession {
     CreateTerminalSession {
+        chat_environment_id: None,
         client_request_id: id.to_owned(),
         project_id: PROJECT_ID.to_owned(),
         issue_id: MODULE_ID.to_owned(),

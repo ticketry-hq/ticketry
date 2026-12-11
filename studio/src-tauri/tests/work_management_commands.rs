@@ -134,9 +134,10 @@ async fn fixture() -> (tempfile::TempDir, sea_orm::DatabaseConnection) {
                 sequence_id integer NOT NULL, is_archived bool NOT NULL,
                 rank varchar(64) NOT NULL, description text NOT NULL,
                 created_at datetime NOT NULL, updated_at datetime NOT NULL,
-                UNIQUE(project_id, sequence_id),
                 FOREIGN KEY(parent_id) REFERENCES worktracker_issue(id) ON DELETE SET NULL
             );
+            CREATE UNIQUE INDEX worktracker_issue_project_id_sequence_id_55f38730_uniq
+                ON worktracker_issue(project_id, sequence_id);
             CREATE TABLE worktracker_issue_blocked_by (
                 id integer PRIMARY KEY, from_issue_id char(32) NOT NULL,
                 to_issue_id char(32) NOT NULL
@@ -144,7 +145,7 @@ async fn fixture() -> (tempfile::TempDir, sea_orm::DatabaseConnection) {
             CREATE TABLE worktracker_attachment (
                 id char(32) PRIMARY KEY, issue_id char(32) NOT NULL,
                 file varchar(100) NOT NULL, filename varchar(512) NOT NULL,
-                mime_type varchar(255) NOT NULL, size integer,
+                mime_type varchar(255) NOT NULL, size integer, content_digest TEXT,
                 created_at datetime NOT NULL,
                 FOREIGN KEY(issue_id) REFERENCES worktracker_issue(id) ON DELETE CASCADE
             );
@@ -193,6 +194,18 @@ async fn fixture() -> (tempfile::TempDir, sea_orm::DatabaseConnection) {
     let database = open_for_commands(&path)
         .await
         .expect("open command database");
+    // Every installed database holds the run table (final-schema migration
+    // 0074 attaches its cleanup trigger to it), in the entity's current shape.
+    let backend = database.get_database_backend();
+    database
+        .execute_raw(
+            backend.build(
+                &sea_orm::Schema::new(backend)
+                    .create_table_from_entity(ticketry_entities::agent_run::Entity),
+            ),
+        )
+        .await
+        .expect("create the run table");
     install_workspace_tab_order_schema(&database)
         .await
         .expect("install workspace-tab ordering");
@@ -202,6 +215,11 @@ async fn fixture() -> (tempfile::TempDir, sea_orm::DatabaseConnection) {
     ticketry_work_management::install_tag_schema(&database)
         .await
         .expect("install tag relations");
+    // Every installed database stores exact text ticket numbers (final-schema
+    // migration 0072) before any command writes one.
+    ticketry_work_management::install_ticket_number_schema(&database)
+        .await
+        .expect("install exact ticket numbers");
     let issue_column_count = database
         .query_all_raw(sea_orm::Statement::from_string(
             sea_orm::DbBackend::Sqlite,
@@ -258,14 +276,6 @@ async fn seed_workspace_identities(
     database
         .execute_unprepared(&format!(
             r#"
-            CREATE TABLE agent_runs (
-                id TEXT PRIMARY KEY, issue_id TEXT NOT NULL, ticket_seq INTEGER,
-                agent TEXT, model TEXT, reasoning TEXT, status TEXT NOT NULL,
-                started_at TEXT NOT NULL, ended_at TEXT, exit_code INTEGER, error TEXT,
-                cwd TEXT, provider_session_id TEXT, lifecycle_state TEXT,
-                lifecycle_updated_at TEXT, design_dir TEXT, resumed_from TEXT,
-                scope TEXT NOT NULL, launch_state TEXT, launch_model TEXT
-            );
             INSERT INTO design_documents
                 (id, module_id, task_id, scope, root_dir, rel_path, created_at, updated_at)
             VALUES
@@ -587,13 +597,19 @@ async fn concurrent_creates_allocate_one_shared_sequence_and_revision_each() {
     assert_eq!(rows.len(), 12);
     assert_eq!(
         rows.iter()
-            .map(|row| row.sequence_id)
+            .map(|row| row.sequence_id.decimal())
             .collect::<HashSet<_>>()
             .len(),
         12
     );
-    assert_eq!(rows.iter().map(|row| row.sequence_id).min(), Some(21));
-    assert_eq!(rows.iter().map(|row| row.sequence_id).max(), Some(32));
+    assert_eq!(
+        rows.iter().filter_map(|row| row.sequence_id.as_i32()).min(),
+        Some(21)
+    );
+    assert_eq!(
+        rows.iter().filter_map(|row| row.sequence_id.as_i32()).max(),
+        Some(32)
+    );
     assert_eq!(rows.iter().map(|row| row.state_revision).min(), Some(8));
     assert_eq!(rows.iter().map(|row| row.state_revision).max(), Some(19));
     let project = project::Entity::find_by_id(PROJECT)
@@ -629,7 +645,7 @@ async fn validation_failure_rolls_back_counters_and_typed_edits_advance_revision
         .unwrap()
         .unwrap();
     assert_eq!(created.name, "New item");
-    assert_eq!(created.sequence_id, 21);
+    assert_eq!(created.sequence_id.as_i32(), Some(21));
     assert_eq!(created.state_id.as_deref(), Some(BACKLOG));
     assert_eq!(created.state_revision, 8);
     assert!(!created.rank.is_empty());
@@ -1242,12 +1258,16 @@ async fn task_reorder_repairs_duplicate_sibling_ranks() {
         active.update(&database).await.unwrap();
     }
 
+    // Equal nonempty ranks are ordered by identity, ascending, because ticket
+    // numbers can differ per Mac while identities do not (CDN-3672). Ids are
+    // random, so derive which of A and B the list shows first.
+    let (first, second) = if a < b { (&a, &b) } else { (&b, &a) };
     reorder_work_item(
         &database,
         ReorderWorkItem {
             id: c.clone(),
-            before_id: Some(b.clone()),
-            after_id: Some(a.clone()),
+            before_id: Some(first.clone()),
+            after_id: Some(second.clone()),
             initial_order_ids: None,
         },
         None,
@@ -1266,7 +1286,7 @@ async fn task_reorder_repairs_duplicate_sibling_ranks() {
             .iter()
             .map(|row| row.id.as_str())
             .collect::<Vec<_>>(),
-        [b.as_str(), c.as_str(), a.as_str()]
+        [first.as_str(), c.as_str(), second.as_str()]
     );
     assert_eq!(
         ordered
@@ -1675,8 +1695,14 @@ async fn graphql_exposes_only_authored_mutations_and_structured_errors() {
         "delete_work_item",
         "remove_state_from_issue_type_workflow",
         "delete_state",
+        "delete_attachment",
     ] {
         assert!(fields.contains(field), "missing authored mutation {field}");
+    }
+    // Attachment deletes are the one restricted identity-scoped write; the
+    // generated filter-shaped mutators stay private.
+    for operation in ["CreateOne", "CreateBatch", "Update", "Delete"] {
+        assert!(!fields.contains(format!("worktrackerAttachment{operation}").as_str()));
     }
     assert!(!fields.contains("create_issue_type"));
     for operation in ["CreateBatch", "Update", "Delete"] {

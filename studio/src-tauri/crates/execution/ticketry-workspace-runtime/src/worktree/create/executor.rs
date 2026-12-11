@@ -117,7 +117,7 @@ impl CreateExecutor {
                 )))
             }
         };
-        let plan = if intent.ephemeral {
+        let mut plan = if intent.ephemeral {
             super::run_plan::for_child(
                 &self.work_items,
                 owner,
@@ -128,6 +128,11 @@ impl CreateExecutor {
         } else {
             plan::for_owner(&self.work_items, owner, repository).await?
         };
+        // Move already verified this source branch and exact fetched commit.
+        // The checkout path and repository still come from the local owner.
+        if intent.moved_branch && !intent.ephemeral {
+            plan.branch.clone_from(&intent.branch);
+        }
         if !intent.matches(&plan) {
             return Ok(Err(conflicted(
                 "worktree_repository_mismatch",

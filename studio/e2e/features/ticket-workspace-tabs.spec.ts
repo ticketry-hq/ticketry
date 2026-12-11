@@ -1,3 +1,4 @@
+import { exerciseMultipleTicketChats } from "../ticket-chats-support";
 import { ensureWorkflowFixture } from "../workflow-fixture";
 import { TaskTerminalSessionsDocument } from "../../src/features/agents/terminal/generated/terminalSessions.documents";
 import { execFile } from "node:child_process";
@@ -34,13 +35,13 @@ import {
 type ModuleRow = {
   id: string;
   name: string;
-  sequence_id: number;
+  sequence_id: string;
 };
 
 type WorkItemRow = {
   id: string;
   name: string;
-  sequence_id: number;
+  sequence_id: string;
 };
 
 /** Only core renders the Sprint filter and its "N of M stories" status. */
@@ -51,6 +52,7 @@ featureSuite("ticket-workspace-tabs", () => {
   let moduleFolder = "";
   let designPath = "";
   let moduleRow!: ModuleRow;
+  let projectId!: string;
   let workItem!: WorkItemRow;
   let isolationWorkItem!: WorkItemRow;
 
@@ -76,6 +78,7 @@ featureSuite("ticket-workspace-tabs", () => {
         slug: "CDN",
         description: "",
       });
+    projectId = project.id;
     const issueTypes = (await ensureWorkflowFixture(request, project.id))
       .issue_types.nodes;
     const moduleType = issueTypes.find((row) => row.name === "Module");
@@ -166,6 +169,72 @@ featureSuite("ticket-workspace-tabs", () => {
 
   test.describe("historical workspace order journeys", () => {
     test.describe.configure({ mode: "serial" });
+  test("retains the selected ended chat next to its live sibling", { tag: "@case-workspace-multiple-chats" }, async ({ page }) => {
+    await exerciseMultipleTicketChats(page, {
+      projectId, moduleId: moduleRow.id, moduleName: moduleRow.name,
+      taskId: workItem.id, taskName: workItem.name,
+    });
+  });
+
+  test("restores the Person's ticket on startup and reactivation", { tag: "@case-workspace-resume-point" }, async ({ page }) => {
+    await page.addInitScript(() => {
+      let active = true;
+      document.hasFocus = () => active;
+      window.addEventListener("ticketry-resume-test-background", () => { active = false; });
+      window.addEventListener("ticketry-resume-test-foreground", () => { active = true; });
+    });
+    let ticket = workItem;
+    let revision = 1;
+    let reads = 0;
+    let localTicket: string | undefined;
+    await page.route("**/graphql", async (route) => {
+      const body = route.request().postDataJSON();
+      if (body?.operationName === "UpdateResumePoint") {
+        const value = body.variables.value;
+        localTicket = value.selectedTicketByModule[moduleRow.id];
+        await route.fulfill({ json: { data: { update_resume_point_setting: {
+          __typename: "KeybindingSetting", scope: "person:browser", key: "resume_point",
+          value, updated_at: "2026-12-10T12:00:03Z",
+        } } } });
+        return;
+      }
+      if (body?.operationName !== "LoadResumePoint") { await route.continue(); return; }
+      reads += 1;
+      await route.fulfill({ json: { data: { resume_point_setting: {
+        __typename: "KeybindingSetting", scope: "person:browser", key: "resume_point",
+        updated_at: `2026-12-10T12:00:0${revision}Z`,
+        value: { projectId, moduleId: moduleRow.id,
+          selectedTicketByModule: { [moduleRow.id]: ticket.id },
+          activeTabByTicket: { [ticket.id]: revision === 1
+            ? { kind: "doc", relPath: "DESIGN.md" }
+            : { kind: "details" } },
+        },
+      } } } });
+    });
+
+    await page.goto("/");
+    const issueName = page.getByTestId("issue-name");
+    const design = page.getByRole("tab", { name: "DESIGN" });
+    await expect(design).toHaveAttribute("aria-selected", "true");
+    const readsBeforeBackground = reads;
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event("ticketry-resume-test-background"));
+      window.dispatchEvent(new Event("blur"));
+    });
+    ticket = isolationWorkItem;
+    revision += 1;
+    await expect(design).toHaveAttribute("aria-selected", "true");
+    expect(reads).toBe(readsBeforeBackground);
+
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event("ticketry-resume-test-foreground"));
+      window.dispatchEvent(new Event("focus"));
+    });
+    await expect(issueName).toContainText(isolationWorkItem.name);
+    await page.getByRole("treeitem", { name: new RegExp(workItem.name) }).click();
+    await expect.poll(() => localTicket).toBe(workItem.id);
+  });
+
   test("reorders workspace tabs and restores their order for the work item", { tag: "@case-ticket-tabs-reorder" }, async ({
     page,
   }) => {
@@ -393,6 +462,11 @@ featureSuite("ticket-workspace-tabs", () => {
     await openModule(page, moduleRow.name);
     await openWorkItem(page, workItem.name);
     const tabs = page.getByRole("tablist", { name: "Workspace tabs" });
+    // The synced Resume point reopens the ticket on its last active tab, which
+    // an earlier case may have left on a document; Issue actions lives on Details.
+    const detailsTab = tabs.getByRole("tab", { name: "Details", exact: true });
+    await detailsTab.click();
+    await expect(detailsTab).toHaveAttribute("aria-selected", "true");
     await page.getByRole("button", { name: "Issue actions" }).click();
     const created = page.waitForResponse(response => response.url().endsWith("/graphql") && response.request().postDataJSON()?.operationName === "CreateWorkItemShell");
     await page.getByRole("menuitem", { name: "Open terminal", exact: true }).click();

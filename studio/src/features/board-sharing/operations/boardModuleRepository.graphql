@@ -1,0 +1,8 @@
+query LoadBoardModuleRepositories($module: String!) {
+  boardModuleFolderPresence(filters: { moduleId: { eq: $module }, available: { eq: true } }, orderBy: { boardMacId: ASC }) {
+    nodes {
+      boardMacId
+      repositoryAddress
+    }
+  }
+}

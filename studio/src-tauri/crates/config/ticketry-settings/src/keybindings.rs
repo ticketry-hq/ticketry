@@ -1,15 +1,18 @@
+use sea_orm::ConnectionTrait;
+
 use super::{
     entities::app_settings, AppSettingRepository, SettingKey, SettingScope,
     SettingsPersistenceError,
 };
 
 const KEYBINDING_SCOPE: &str = "host";
-const KEYBINDING_KEY: &str = "keybindings";
+use crate::board_people::preferences;
 
 pub async fn read(
     repository: &AppSettingRepository,
 ) -> Result<Option<app_settings::Model>, SettingsPersistenceError> {
-    let row = repository.get(&scope()?, &key()?).await?;
+    let (scope, key) = fixed_identity(&repository.database()).await?;
+    let row = repository.get(&scope, &key).await?;
     let Some(row) = row else {
         return Ok(None);
     };
@@ -24,14 +27,8 @@ pub async fn read(
     }))
 }
 
-pub(super) fn fixed_identity() -> Result<(SettingScope, SettingKey), SettingsPersistenceError> {
-    Ok((scope()?, key()?))
-}
-
-fn scope() -> Result<SettingScope, SettingsPersistenceError> {
-    SettingScope::new(KEYBINDING_SCOPE)
-}
-
-fn key() -> Result<SettingKey, SettingsPersistenceError> {
-    SettingKey::new(KEYBINDING_KEY)
+pub(super) async fn fixed_identity(
+    database: &impl ConnectionTrait,
+) -> Result<(SettingScope, SettingKey), SettingsPersistenceError> {
+    preferences::fixed_identity(database, KEYBINDING_SCOPE, preferences::KEYBINDINGS).await
 }

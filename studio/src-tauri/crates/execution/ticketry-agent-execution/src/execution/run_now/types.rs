@@ -9,6 +9,7 @@ pub enum RunNowCaller {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RunNowRequest {
+    pub chat_environment_id: Option<String>,
     pub id_or_key: String,
     pub request_identity: String,
     pub caller: RunNowCaller,

@@ -93,6 +93,7 @@ async fn ordinary_item_run_now_and_transition_share_the_ancestor_without_run_wor
     let run_now = RunNowService::new(database.clone(), policy.clone(), terminals.clone(), None);
     run_now
         .execute(RunNowRequest {
+            chat_environment_id: None,
             id_or_key: CHILD_B.to_owned(),
             request_identity: "ordinary-run-now".to_owned(),
             caller: RunNowCaller::Human,

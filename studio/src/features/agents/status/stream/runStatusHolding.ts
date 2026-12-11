@@ -45,7 +45,9 @@ export function applyRunStatusFact(fact: StatusFact | null): RunStatusApplyResul
     fact.effectiveState,
     fact.attentionReason,
   )) return "unknown_run";
-  if (fact.terminalOutcome) settleTerminalHolding(fact.agentRunId);
+  if (fact.terminalOutcome && !fact.run?.board_location?.remote) {
+    settleTerminalHolding(fact.agentRunId);
+  }
   return "applied";
 }
 

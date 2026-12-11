@@ -97,9 +97,9 @@ async fn an_unconfirmed_chat_incumbent_blocks_the_start_until_its_host_confirms(
     database
         .execute_unprepared(&format!(
             "INSERT INTO agent_runs (id,ticket_seq,status,started_at,cwd,lifecycle_state,\
-             lifecycle_updated_at,scope,issue_id,agent,host) VALUES ('{CHAT_RUN}',865,'running',\
+             lifecycle_updated_at,scope,issue_id,agent,host,workflow_chat) VALUES ('{CHAT_RUN}',865,'running',\
              '2026-08-19T12:00:00Z','/tmp','working','2026-08-19T12:00:00Z','task','{}',\
-             'claude','t3_thread')",
+             'claude','t3_thread',1)",
             super::compact(TASK_ID)
         ))
         .await

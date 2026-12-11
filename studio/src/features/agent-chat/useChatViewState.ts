@@ -68,7 +68,7 @@ export function showChatLoading(runId: string): void {
   publish(runId, { selection, state: "loading", reason: null });
 }
 
-let listening: { views: AgentChatViewsRuntime; ready: Promise<void> } | null = null;
+let listening = new WeakMap<AgentChatViewsRuntime, Promise<void>>();
 
 /**
  * Registers the one `agent-chat-state` listener before the first select: the
@@ -76,13 +76,14 @@ let listening: { views: AgentChatViewsRuntime; ready: Promise<void> } | null = n
  * added afterwards could miss it.
  */
 export function ensureChatStateListener(views: AgentChatViewsRuntime): Promise<void> {
-  if (listening?.views === views) return listening.ready;
+  const attached = listening.get(views);
+  if (attached) return attached;
   const ready = views
     .subscribeState(recordChatState)
     .then(() => undefined, (error: unknown) => {
       console.warn("[agent-chat] state events unavailable", error);
     });
-  listening = { views, ready };
+  listening.set(views, ready);
   return ready;
 }
 
@@ -108,7 +109,7 @@ export function resetChatViewStateForTests(): void {
   counter = 0;
   latestSelection.clear();
   statuses.clear();
-  listening = null;
+  listening = new WeakMap();
 }
 
 // The host's selection counter outlives a hot update of this store: only a

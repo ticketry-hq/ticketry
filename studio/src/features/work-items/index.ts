@@ -36,6 +36,7 @@ export {
   useWorkItem,
   useWorkItemName,
   useWorkItemAttachments,
+  refreshWorkItemAttachments,
   useModuleOpen,
   useModuleItems,
   useModuleTree,
@@ -68,7 +69,7 @@ export type {
   InstantRunRow,
   ScratchRow,
 } from "./selectors";
-export { formatWorkItemDisplayIdentifier } from "./displayIdentifier";
+export { compareTicketNumbers, formatWorkItemDisplayIdentifier } from "./displayIdentifier";
 export { recordStoryMove } from "./internal/storyMoveDiagnostics";
 export { usePlanningFilterStore } from "./internal/planningFilterStore";
 export {
@@ -97,6 +98,7 @@ export {
   WorkTrackerReviewFindingsDocument,
   WorkTrackerWorkItemDocument,
   WorkTrackerWorkItemsDocument,
+  WorkTrackerAttachmentsDocument,
 } from "./generated/workItems.documents";
 export type {
   GeneratedWorkTrackerWorkItemFieldsFragment,
@@ -117,10 +119,10 @@ export type { NormalRunResult } from "./normalRun";
 export {
   isRunNowEligible,
   startRunNow,
-  startRunNowForSelectedItem,
   useRunNowPending,
   useRunNowTransitions,
 } from "./runNow";
+export { registerRunNowCommand, startRunNowForSelectedItem } from "./runNowShortcut";
 export { default as WorkItemSearchList } from "./WorkItemSearchList";
 export { FindingLocationLabel } from "./FindingLocationLabel";
 export {
@@ -154,4 +156,11 @@ export { useStoryCreation, type CreateOutcome, type AssignOutcome, type RefreshO
 export { PlanningRowView } from "./components/PlanningRowView";
 export type { PlanningRowViewProps } from "./components/PlanningRowView";
 export { WorkItemRowLabel } from "./components/WorkItemRowLabel";
+export { RemoveAttachmentButton } from "./components/RemoveAttachmentButton";
+export { TicketHistory } from "./components/TicketHistory";
 export { orderedWorkItems } from "./issueAdapter";
+
+export {
+  WorkTrackerTicketHistoryDocument,
+  type WorkTrackerTicketHistoryQuery,
+} from "./generated/ticketHistory.documents";

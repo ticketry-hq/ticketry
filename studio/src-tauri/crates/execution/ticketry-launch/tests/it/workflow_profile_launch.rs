@@ -41,6 +41,7 @@ async fn a_stored_workflow_profile_refuses_the_global_model_default_through_plan
 
     let decision = LaunchPolicyResolver::new(fixture.database.clone())
         .resolve(LaunchPolicyRequest {
+            chat_environment_id: None,
             task_id: TASK.to_owned(),
             destination_state_id: None,
             provider_override: None,
@@ -131,6 +132,7 @@ async fn an_explicit_workflow_model_survives_a_profiled_global_default() {
 
     let decision = LaunchPolicyResolver::new(fixture.database.clone())
         .resolve(LaunchPolicyRequest {
+            chat_environment_id: None,
             task_id: TASK.to_owned(),
             destination_state_id: None,
             provider_override: None,
@@ -195,6 +197,7 @@ async fn a_provider_override_drops_the_stored_codex_profile() {
 
     let decision = LaunchPolicyResolver::new(fixture.database.clone())
         .resolve(LaunchPolicyRequest {
+            chat_environment_id: None,
             task_id: TASK.to_owned(),
             destination_state_id: None,
             provider_override: Some("claude".to_owned()),

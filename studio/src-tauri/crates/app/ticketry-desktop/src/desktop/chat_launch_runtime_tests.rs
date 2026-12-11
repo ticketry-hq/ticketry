@@ -2,24 +2,23 @@
 //! runtime whose grants the listener accepts.
 
 use super::*;
-use ticketry_chat_host::SwitchPending;
 use ticketry_data_directory::DataDirectoryGuard;
 
 #[path = "../../../../../tests/common/mcp_database.rs"]
 mod mcp_database;
 
 #[tokio::test]
-async fn the_slot_gets_one_host_and_reports_unready_until_the_sidecar_is() {
+async fn the_slot_gets_the_router_and_reports_unready_until_a_host_is_ready() {
     let data = tempfile::tempdir().unwrap();
     let config = ChatHostConfig::new("/usr/bin/false".into(), 47397, data.path()).unwrap();
     let supervisor = ChatHostSupervisor::start(config);
     let database = sea_orm::Database::connect("sqlite::memory:").await.unwrap();
     let slot = ChatHostSlot::new();
-    let watcher = install_chat_launches(&supervisor, &slot, database.clone(), None, SwitchPending::new()).unwrap();
+    let router = EnvironmentRouter::new(database.clone());
+    let watcher = install_chat_launches(&supervisor, &slot, &router, database, None);
     assert!(slot.host().is_some());
     assert!(!slot.is_ready());
     assert!(!slot.accepts_ticket_launches());
-    assert!(install_chat_launches(&supervisor, &slot, database, None, SwitchPending::new()).is_none());
     watcher.shutdown().await;
     supervisor.shutdown().await;
 }
@@ -36,7 +35,7 @@ async fn a_grant_from_the_mcp_runtime_authority_authenticates_through_the_listen
     mcp_database::prepare_command_database(&directory).await;
     let guard = DataDirectoryGuard::acquire(directory.path()).unwrap();
     let runtime =
-        crate::desktop::mcp_runtime::start_in_process_mcp(directory.path(), &guard, None, None)
+        crate::desktop::mcp_runtime::start_in_process_mcp(directory.path(), &guard, None, None, Default::default())
             .await
             .unwrap();
     let authority = TicketRunAuthority {

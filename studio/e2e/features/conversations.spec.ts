@@ -199,6 +199,7 @@ featureSuite("conversations", { isolation: "case" }, () => {
     await expect(hosts.getByRole("radio", { name: "Chat", exact: true })).toBeFocused();
     expect(await selectedRows()).toEqual(selectedBefore);
     await expect(page.getByText("Chat host is not running", { exact: true })).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "Chat device" })).toHaveCount(0);
     await input.fill("Chat refusal prompt");
     await page.getByRole("button", { name: "Start", exact: true }).click();
     const refusal = page.getByRole("alert").filter({ hasText: "Chat host is not running" });

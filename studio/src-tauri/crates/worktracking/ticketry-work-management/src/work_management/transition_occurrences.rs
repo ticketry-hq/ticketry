@@ -1,13 +1,14 @@
 use sea_orm::{
     sea_query::{ColumnDef, Expr, Index, Table},
-    ActiveModelTrait, ConnectionTrait, DatabaseTransaction, DbBackend, NotSet, Set, Statement,
+    ActiveModelTrait, ConnectionTrait, DatabaseConnection, DatabaseTransaction, DbBackend, Set,
+    Statement,
 };
 
 use crate::work_management::commands::CommandError;
 use crate::TransitionOrigin;
 use ticketry_entities::transition_occurrence;
 
-pub async fn ensure_schema(database: &impl ConnectionTrait) -> Result<(), sea_orm::DbErr> {
+pub async fn ensure_schema(database: &DatabaseConnection) -> Result<(), sea_orm::DbErr> {
     let table = Table::create()
         .table(transition_occurrence::Entity)
         .if_not_exists()
@@ -149,7 +150,7 @@ pub async fn ensure_schema(database: &impl ConnectionTrait) -> Result<(), sea_or
         .if_not_exists()
         .to_owned();
     database.execute(&claim_index).await?;
-    Ok(())
+    super::ticket_history::ensure_schema(database).await
 }
 
 pub struct NewTransitionOccurrence<'a> {
@@ -171,9 +172,9 @@ pub struct NewTransitionOccurrence<'a> {
 pub async fn append(
     transaction: &DatabaseTransaction,
     occurrence: NewTransitionOccurrence<'_>,
-) -> Result<String, CommandError> {
+) -> Result<transition_occurrence::Model, CommandError> {
     let occurrence_id = uuid::Uuid::new_v4().simple().to_string();
-    transition_occurrence::ActiveModel {
+    Ok(transition_occurrence::ActiveModel {
         occurrence_id: Set(occurrence_id.clone()),
         version: Set(1),
         issue_id: Set(occurrence.issue_id.to_owned()),
@@ -192,11 +193,13 @@ pub async fn append(
             TransitionOrigin::Agent | TransitionOrigin::Pipeline => "agent".to_owned(),
         }),
         run_now_decision_id: Set(occurrence.run_now_decision_id.map(str::to_owned)),
-        committed_at: NotSet,
+        // Closed-ticket reconciliation compares this occurrence with run
+        // starts. Preserve subsecond precision so a later run in the same
+        // second is not mistaken for one that existed when the ticket closed.
+        committed_at: Set(chrono::Utc::now().naive_utc()),
     }
     .insert(transaction)
-    .await?;
-    Ok(occurrence_id)
+    .await?)
 }
 
 #[cfg(test)]
@@ -327,7 +330,7 @@ mod tests {
         .unwrap();
         transaction.commit().await.unwrap();
 
-        let stored = transition_occurrence::Entity::find_by_id(occurrence_id)
+        let stored = transition_occurrence::Entity::find_by_id(occurrence_id.occurrence_id)
             .one(&database)
             .await
             .unwrap()

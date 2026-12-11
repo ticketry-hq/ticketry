@@ -1,3 +1,4 @@
+import { compareTicketNumbers } from "../work-items";
 import { compareSprintSequence } from "./sprintSequence";
 import type { PlanningGraphQuery } from "./generated/planningGraph.documents";
 
@@ -77,7 +78,7 @@ export function adaptPlanningGraph(data: PlanningGraphQuery): PlanningGraph {
       // Manually ordered modules first (by rank), then the rest by sequence.
       if (a.rank && b.rank) return a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : 0;
       if (a.rank || b.rank) return a.rank ? -1 : 1;
-      return a.module.sequenceId - b.module.sequenceId;
+      return compareTicketNumbers(a.module.sequenceId, b.module.sequenceId);
     })
     .map(({ module }) => ({
       id: module.id,

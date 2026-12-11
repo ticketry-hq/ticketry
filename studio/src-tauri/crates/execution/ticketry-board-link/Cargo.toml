@@ -1,0 +1,20 @@
+[package]
+name = "ticketry-board-link"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+futures-util.workspace = true
+libc.workspace = true
+ring = "=0.17.14"
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+ticketry-chat-host.workspace = true
+tokio = { workspace = true, features = ["io-util", "net"] }
+tokio-tungstenite.workspace = true
+zeroize = "=1.9.0"
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }

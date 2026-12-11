@@ -144,6 +144,7 @@ async fn a_reconcilers_stale_decision_does_not_end_a_fresh_storys_acknowledged_l
     .unwrap();
     let decision = LaunchPolicyResolver::new(database.clone())
         .resolve(LaunchPolicyRequest {
+            chat_environment_id: None,
             task_id: story,
             destination_state_id: None,
             provider_override: None,

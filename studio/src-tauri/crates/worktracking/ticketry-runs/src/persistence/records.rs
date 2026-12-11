@@ -36,6 +36,7 @@ pub struct AgentRunHolding {
     pub module_id: String,
     pub agent: Option<String>,
     pub scope: String,
+    pub workflow_chat: bool,
     pub launch_state: Option<String>,
     pub launch_model: Option<String>,
     pub started_at: String,
@@ -55,6 +56,20 @@ pub struct AgentRunHolding {
     /// When a person closed this chat-hosted run. A closed run gets no
     /// ticket Chat tab; outside activity clears it.
     pub closed_at: Option<String>,
+    pub board_location: Option<BoardRunLocation>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, CustomOutputType)]
+pub struct BoardRunLocation {
+    pub mac_id: String,
+    pub mac_name: String,
+    pub person_id: Option<String>,
+    pub person_name: Option<String>,
+    pub source_run_id: String,
+    pub remote: bool,
+    pub last_known: bool,
+    pub t3_environment_id: Option<String>,
+    pub t3_thread_id: Option<String>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

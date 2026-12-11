@@ -17,6 +17,8 @@ futures-util.workspace = true
 libc.workspace = true
 qrcodegen.workspace = true
 reqwest.workspace = true
+rustls.workspace = true
+rustls-platform-verifier.workspace = true
 sea-orm.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -26,7 +28,7 @@ ticketry-entities.workspace = true
 ticketry-launch.workspace = true
 ticketry-runs.workspace = true
 tokio = { workspace = true, features = ["process", "net", "time", "sync", "macros"] }
-tokio-tungstenite.workspace = true
+tokio-tungstenite = { workspace = true, features = ["rustls-tls-native-roots"] }
 uuid.workspace = true
 
 [[test]]
@@ -36,4 +38,5 @@ required-features = ["test-checkpoints"]
 [dev-dependencies]
 axum.workspace = true
 tempfile.workspace = true
+ticketry-workspace-runtime.workspace = true
 tokio.workspace = true

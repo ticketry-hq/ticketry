@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex};
 
 use super::*;
-use crate::attached_auth_http::{mint_pairing_token, read_session, SessionRead};
+use crate::attached_auth_http::{SessionRead, mint_pairing_token, read_session};
 use crate::test_auth_fake::ROOT_BEARER;
 use crate::test_support::FakeServer;
 
@@ -50,9 +50,11 @@ async fn sign_in_connects_and_returns_the_record_to_save() {
     assert_eq!(connection.environment_id, "env-user");
     assert_eq!(connection.server_version, "0.1.14");
     assert_eq!(connection.protocol, T3_PIN.protocol);
-    assert!(REQUIRED_SCOPES
-        .iter()
-        .all(|scope| connection.scopes.iter().any(|held| held == scope)));
+    assert!(
+        REQUIRED_SCOPES
+            .iter()
+            .all(|scope| connection.scopes.iter().any(|held| held == scope))
+    );
     let lifetime = connection.expires_at - connection.connected_at;
     assert_eq!(lifetime.num_days(), 30);
     assert_eq!(signed_in.record.bearer.expose_for_header(), ROOT_BEARER);
@@ -148,7 +150,10 @@ async fn sign_in_nothing_answering_and_not_t3_are_told_apart() {
     );
     let other = not_t3().await;
     let text = format!("http://127.0.0.1:{other}/pair#token={CODE}");
-    assert_eq!(connect(&text, allow).await.unwrap_err(), ConnectRefusal::NotT3);
+    assert_eq!(
+        connect(&text, allow).await.unwrap_err(),
+        ConnectRefusal::NotT3
+    );
     assert_eq!(
         connect("http://127.0.0.1/pair", allow).await.unwrap_err(),
         ConnectRefusal::NotAPairingLink
@@ -162,7 +167,10 @@ async fn sign_in_never_shows_the_code_or_the_bearer() {
     let signed_in = connect(&link(&server), allow).await.unwrap();
     assert_eq!(signed_in.record.bearer.expose_for_header(), ROOT_BEARER);
     let shown = format!("{signed_in:?} {:?}", signed_in.connection());
-    assert!(!shown.contains(ROOT_BEARER) && !shown.contains(CODE), "{shown}");
+    assert!(
+        !shown.contains(ROOT_BEARER) && !shown.contains(CODE),
+        "{shown}"
+    );
     let refusals = [
         ConnectRefusal::NotAPairingLink,
         ConnectRefusal::NoPort,
@@ -211,4 +219,29 @@ async fn auth_http_mints_a_chat_view_token_and_reads_the_session() {
     );
     let dead = format!("http://127.0.0.1:{}", dead_port().await);
     assert_eq!(read_session(&dead, bearer).await, SessionRead::Unreachable);
+}
+
+#[tokio::test]
+async fn sign_in_does_not_send_the_code_if_the_origin_changes_after_the_guard() {
+    let server = FakeServer::start().await;
+    server.state.auth.add_code(CODE);
+    server.state.auth.set_environment_id("env-original");
+    let replacement = server.state.clone();
+    let refusal = connect(&link(&server), move |environment| async move {
+        assert_eq!(environment, "env-original");
+        replacement.auth.set_environment_id("env-replacement");
+        Ok(())
+    })
+    .await
+    .unwrap_err();
+    assert_eq!(refusal, ConnectRefusal::NotT3);
+    assert!(server.state.auth.paths().is_empty());
+    assert_ne!(
+        connect(&link(&server), allow)
+            .await
+            .unwrap()
+            .connection()
+            .environment_id,
+        "env-original"
+    );
 }

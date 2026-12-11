@@ -4,7 +4,8 @@ use serde_json::Value;
 
 use super::{RunHostKind, RunsPersistenceError, RunsPersistenceErrorCode};
 
-const ALLOWED_FIELDS: [&str; 12] = [
+const ALLOWED_FIELDS: [&str; 13] = [
+    "chatEnvironmentId",
     "effectId",
     "agentRunId",
     "automationAttemptId",
@@ -23,6 +24,7 @@ const ALLOWED_FIELDS: [&str; 12] = [
 /// executable, environment, prompt, credential, or token field.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct LaunchIntent {
+    pub chat_environment_id: Option<String>,
     pub effect_id: String,
     pub agent_run_id: String,
     pub automation_attempt_id: Option<String>,
@@ -54,6 +56,7 @@ impl LaunchIntent {
             )));
         }
         let intent = Self {
+            chat_environment_id: optional(object, "chatEnvironmentId")?,
             effect_id: required(object, "effectId")?,
             agent_run_id: required(object, "agentRunId")?,
             automation_attempt_id: optional(object, "automationAttemptId")?,
@@ -87,6 +90,7 @@ impl LaunchIntent {
             }
         }
         for (name, value) in [
+            ("chatEnvironmentId", self.chat_environment_id.as_deref()),
             ("automationAttemptId", self.automation_attempt_id.as_deref()),
             ("provider", self.provider.as_deref()),
             ("policyReference", self.policy_reference.as_deref()),
@@ -96,6 +100,9 @@ impl LaunchIntent {
             }) {
                 return Err(invalid(format!("launch intent field '{name}' is invalid")));
             }
+        }
+        if self.chat_environment_id.is_some() && self.host != RunHostKind::T3Thread {
+            return Err(invalid("a chat environment requires the chat host"));
         }
         if self.scope == "shell" {
             if self.provider.is_some()
@@ -180,6 +187,20 @@ mod tests {
             RunHostKind::T3Thread
         );
         value["host"] = json!("tmux");
+        assert!(LaunchIntent::from_json(&value).is_err());
+    }
+
+    #[test]
+    fn an_explicit_chat_environment_is_part_of_the_intent_and_requires_chat() {
+        let mut value = intent_json();
+        value["chatEnvironmentId"] = json!("attached-environment");
+        assert!(LaunchIntent::from_json(&value).is_err());
+        value["host"] = json!("t3_thread");
+        let first = LaunchIntent::from_json(&value).unwrap();
+        assert_eq!(first.chat_environment_id.as_deref(), Some("attached-environment"));
+        value["chatEnvironmentId"] = json!("other-environment");
+        assert_ne!(first, LaunchIntent::from_json(&value).unwrap());
+        value["chatEnvironmentId"] = json!("");
         assert!(LaunchIntent::from_json(&value).is_err());
     }
 }

@@ -141,6 +141,35 @@ async fn run_now_chosen_chat_on_a_ready_host_records_the_host_and_launches() {
 }
 
 #[tokio::test]
+async fn run_now_replay_keeps_its_explicit_environment_and_refuses_a_changed_choice() {
+    let (slot, host) = ready_slot();
+    *host.environment.lock().unwrap() = Some("workstation-chat".into());
+    let fixture = fixture_with_chat_host(None, slot).await;
+    let _checkout = module_checkout(&fixture).await;
+    let mut request = human("meml-9");
+    request.host = Some(RunHostKind::T3Thread);
+    request.chat_environment_id = Some("workstation-chat".into());
+
+    let original = fixture.service.execute(request.clone()).await.unwrap();
+    let decision = launch_policy_decision::Entity::find()
+        .one(&fixture.database)
+        .await
+        .unwrap()
+        .unwrap();
+    let recorded: serde_json::Value = serde_json::from_str(&decision.decision_json).unwrap();
+    assert_eq!(recorded["chat_environment_id"], "workstation-chat");
+
+    *host.environment.lock().unwrap() = Some("other-chat".into());
+    let replay = fixture.service.execute(request.clone()).await.unwrap();
+    assert_eq!(replay.run.agent_run_id, original.run.agent_run_id);
+    request.chat_environment_id = Some("other-chat".into());
+    let refusal = fixture.service.execute(request).await.unwrap_err();
+    assert_eq!(refusal.code, "request_identity_conflict");
+    assert_eq!(fixture.launches.load(Ordering::SeqCst), 1);
+    assert_eq!(decisions(&fixture).await, 1);
+}
+
+#[tokio::test]
 async fn a_chat_refusal_after_the_move_is_the_committed_late_failure_with_its_code() {
     let fixture = fixture_with_chat_host(Some("chat_host_unavailable"), ChatHostSlot::new()).await;
 

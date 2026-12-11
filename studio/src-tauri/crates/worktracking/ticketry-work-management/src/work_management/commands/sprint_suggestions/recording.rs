@@ -141,6 +141,7 @@ pub async fn goals_for_sprint(
     Ok(sprint_goal::Entity::find()
         .filter(sprint_goal::Column::SprintId.eq(sprint.id))
         .order_by_asc(sprint_goal::Column::Position)
+        .order_by_asc(sprint_goal::Column::Id)
         .all(database)
         .await?)
 }

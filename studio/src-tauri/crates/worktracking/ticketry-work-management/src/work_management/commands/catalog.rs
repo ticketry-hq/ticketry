@@ -105,6 +105,7 @@ pub async fn create_project(
     .insert(&transaction)
     .await?;
 
+    crate::work_management::number_reserves::record_new_project(&transaction, &id).await?;
     default_project_catalog::seed(&transaction, &id).await?;
     transaction.commit().await?;
     Ok(id)
@@ -510,6 +511,12 @@ pub async fn prepare_issue_type_reorder(
             "ordered_ids must be exactly this project's rows.",
         ));
     }
+    ticketry_board_sync::stage_integer_order(
+        transaction,
+        ticketry_board_sync::IntegerOrder::IssueTypes,
+        ids.len(),
+    )
+    .await?;
     let mut by_id = existing
         .into_iter()
         .map(|row| (row.id.clone(), row))
@@ -586,6 +593,12 @@ pub async fn prepare_state_reorder(
             "ordered_ids must be exactly this project's rows.",
         ));
     }
+    ticketry_board_sync::stage_integer_order(
+        transaction,
+        ticketry_board_sync::IntegerOrder::States,
+        ids.len(),
+    )
+    .await?;
     let mut by_id = existing
         .into_iter()
         .map(|row| (row.id.clone(), row))

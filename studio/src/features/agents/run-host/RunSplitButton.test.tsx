@@ -41,6 +41,17 @@ describe("Run split button", () => {
     expect(screen.queryByRole("button", { name: "Choose where to run" })).toBeNull();
   });
 
+  it("keeps the caret for a Board Mac that cannot take the run, without a chat host", () => {
+    renderSplit({
+      override: { offered: false },
+      onChooseBoard: vi.fn(),
+      boardDestinations: [{ macId: "mini", name: "Mac mini", availability: { kind: "blocked", tone: "checking", reason: "Checking Mac mini…" } }],
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Choose where to run" }));
+    expect(screen.getByRole("menuitem", { name: "Run in terminal (default)" })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "Run on Mac mini" })).toHaveAccessibleDescription("Checking Mac mini…");
+  });
+
   it("holds both parts while pending, still focusable, named by the visible pending text", () => {
     const { onRun } = renderSplit({ pending: true });
     const main = screen.getByRole("button", { name: "Starting…" });

@@ -9,6 +9,7 @@ use ticketry_entities::{agent_model, agent_model_reasoning_level, provider, reas
 use ticketry_provider::{provider_contract, Provider};
 
 pub async fn providers(database: &DatabaseConnection) -> Result<Vec<output::Provider>, DbErr> {
+    let activated = ticketry_settings::current_provider_activation(database).await?;
     Ok(provider::Entity::find()
         .order_by_asc(provider::Column::Slug)
         .all(database)
@@ -21,8 +22,10 @@ pub async fn providers(database: &DatabaseConnection) -> Result<Vec<output::Prov
                 });
             output::Provider {
                 id: uuid(&row.id),
+                activated: activated
+                    .as_ref()
+                    .map_or(row.activated, |active| active.contains(&row.slug)),
                 slug: row.slug,
-                activated: row.activated,
                 supports_unattended,
             }
         })

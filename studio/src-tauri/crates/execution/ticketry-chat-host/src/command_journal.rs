@@ -328,14 +328,7 @@ impl CommandJournal {
         connection: &C,
         agent_run_id: &str,
     ) -> Result<Option<String>, DbErr> {
-        connection
-            .query_one_raw(statement(
-                "SELECT state FROM t3_cleanup_journal WHERE agent_run_id = ?",
-                vec![agent_run_id.into()],
-            ))
-            .await?
-            .map(|row| row.try_get("", "state"))
-            .transpose()
+        ticketry_runs::chat_cleanup_state(connection, agent_run_id).await
     }
 
     /// The cleanup is done: T3 holds no active run for this Agent Run.

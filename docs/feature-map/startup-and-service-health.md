@@ -7,6 +7,7 @@ Editions: pocock, core
 
 ## Sub-features
 
+- `startup-board-peer-notices`: Show and clear peer connection notices independently of the local service lifecycle.
 - `startup-bootstrap-gate`: Resolve startup data before mounting onboarding or the shell, with connecting, provisioning, unavailable and retry states.
 - `startup-service-health-gate`: Block starting, recovering and failed services; allow ready and degraded services to show Studio.
 - `startup-settings-access`: Open Settings from every gate screen even when the footer and shell shortcuts are unavailable.
@@ -29,6 +30,11 @@ The selected-Story reload case explicitly provisions its disposable task catalog
 Service-health recovery requires a runtime that publishes recovering and ready health events. The stock browser runtime has no native supervision and reports restart recovery; it cannot prove desktop service supervision.
 
 ## Expected behavior
+
+- Board peer reachability, version and unqualified-link information appear only as footer notices. Each names the affected Mac and a recovery action, then clears when the runtime reports recovery. These notices never change Studio’s service readiness. See the [interaction state tables](../../studio/docs/design/board-sharing-interaction.md).
+- The desktop Board service reports members as unreachable until they synchronize in this process. Its independent T3 link check and native status refresh do not gate Studio startup.
+
+When **Keep Ticketry running in the background** is on, closing the main window hides it while the same process owns the data directory and runs its services. The Dock icon restores the window. Quit runs the existing teardown. An installed Mac starts hidden at login and keeps that visibility when an installed update restarts it. Development launches and data-directory overrides skip login registration.
 
 - Bootstrap initially shows Connecting to local work tracker… and One moment…. It reads projects and module links before anything can prompt, then selects the installation project. A transport failure becomes The local server is not running.; unresolved provisioning stays on a retry screen. Unavailable and provisioning states retry automatically after two seconds and also offer Retry; an in-flight bootstrap is shared across Strict Mode effect replay.
 - A valid remembered linked module is restored. A hidden remembered module falls back to the first visible linked module; no eligible fallback leaves no module selected. A removed or unlinked remembered module is not opened and does not trigger a folder prompt; the empty workspace shows the module recovery region (**Sprint module recovery** in core, **Module selection** in Pocock). Restored document intent waits for document discovery rather than stealing focus during hydration.
@@ -75,6 +81,7 @@ Existing automated coverage (listed cases are evidence in source, not a live wal
 | `ticketry-desktop` `planner_runtime` test | Pocock opens no planner listener and publishes no `plannerEndpoint`; core opens the listener and publishes a loopback endpoint once ready. | `cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-desktop planner_runtime` (add `--features ticketry-edition/edition-core` for core) |
 | `ticketry_graphql_adapter` `planner` tests | The development adapter starts no planner under Pocock and its absent planner never ends the server; core serves and joins the listener. | `cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-dev-tools --bin ticketry_graphql_adapter planner` (add `--features edition-core` for core) |
 | `studio/src-tauri/tests/sprint_discovery_edition.rs` | Through real adoption and public GraphQL: Pocock leaves an interrupted execution untouched across restart and refuses `agent_execution_create`/`_update` with `edition_capability_unavailable`; core recovers it as failed and cancels through the same field. | `cargo test --manifest-path studio/src-tauri/Cargo.toml --test sprint_discovery_edition` (add `--features edition-core` for core) |
+| `studio/src-tauri/tests/two_board_backends.rs` | CDN-3667: two headless backends use separate disposable profiles and independently set clocks. Public GraphQL writes and status events stay local while the byte link is cut and restored. Reopening one profile preserves its rows and status history. | `cargo test --manifest-path studio/src-tauri/Cargo.toml --no-default-features --test two_board_backends` |
 | `studio/scripts/desktop-planner-acceptance.mjs` | Authored WKWebView/native GraphQL and planner-listener scenario checks ready metadata, clean shutdown/restart, occupied-port failure guidance, absent ineffective Retry and reachable Settings. It invokes transport directly rather than Plan UI. | `TICKETRY_EDITION=core bun run --cwd studio test:planner:desktop` (requires core; refuses under Pocock) |
 
 Degraded passthrough, exact failure-heading classification and the two-second automatic retry policy are source-grounded in the gates; the listed tests do not independently prove every branch. Native recovery and real file-log delivery require desktop evidence; the component tests use runtime/reload substitutes.
@@ -87,6 +94,7 @@ Suite: studio/e2e/features/startup-and-service-health.spec.ts
 
 | Sub-feature | Success | Cancel | Error | Empty | Entry points | Persistence |
 | --- | --- | --- | --- | --- | --- | --- |
+| startup-board-peer-notices | @case-startup-board-peer-health | n/a: Status clears automatically | @case-startup-board-peer-health | @case-startup-board-peer-health | @case-startup-board-peer-health | n/a: Live peer status is transient |
 | startup-bootstrap-gate | @case-startup-bootstrap-retry | n/a: startup cannot be bypassed | @case-startup-bootstrap-retry, @case-startup-automatic-retry, @case-startup-error-settings | n/a: installation provisioning supplies a project; read failure stays gated | @case-startup-bootstrap-retry, @case-startup-automatic-retry | @case-startup-bootstrap-retry |
 | startup-service-health-gate | @case-startup-workspace-reload | n/a: service readiness cannot be cancelled | desktop-only: browser reports fixed ready health and does not supervise services | n/a: health is always supplied by the runtime | @case-startup-workspace-reload | desktop-only: service restart/recovery requires desktop supervision |
 | startup-settings-access | @case-startup-connecting-settings, @case-startup-error-settings | @case-startup-connecting-settings, @case-startup-error-settings | @case-startup-error-settings | n/a: Settings access has no empty collection | @case-startup-connecting-settings, @case-startup-error-settings | n/a: opening a gate dialog does not persist a preference |

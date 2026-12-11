@@ -42,6 +42,18 @@ export type RawLifecycleState =
   | "error" | "unknown";
 export type RunPresentationState = RawLifecycleState | "stalled";
 export type AgentRunScope = "task" | "plan" | "instant" | "docchat" | "shell";
+export interface BoardRunLocation {
+  mac_id: string;
+  mac_name: string;
+  person_id: string | null;
+  person_name: string | null;
+  source_run_id: string;
+  remote: boolean;
+  last_known: boolean;
+  t3_environment_id: string | null;
+  t3_thread_id: string | null;
+}
+
 export interface RunRecord {
   agent_run_id: string;
   project_id?: string;
@@ -63,10 +75,13 @@ export interface RunRecord {
   effective_state?: RunPresentationState;
   /** `terminal` (the default) or `t3_thread`, a run on the chat host. */
   host?: string;
+  /** This run was assigned the workflow chat role when launched. */
+  workflow_chat?: boolean;
   /** A turn started on the chat host after the run ended. */
   outside_activity_at?: string | null;
   /** A person closed this chat; outside activity clears it. */
   closed_at?: string | null;
+  board_location?: BoardRunLocation | null;
 }
 export interface AgentStatusScope { project_id: string; task_id: string | null }
 export interface AutomationAttemptRecord {

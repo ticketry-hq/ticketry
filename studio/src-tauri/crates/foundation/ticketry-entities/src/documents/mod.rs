@@ -1,6 +1,7 @@
 //! SeaORM mappings for the Documents tables Rust adopts from Django in place.
 
 pub mod design_document;
+pub(crate) mod board_design_file;
 
 /// The generated GraphQL object name Seaography derives from
 /// `design_documents`. Field policy and the audit tests address the entity by

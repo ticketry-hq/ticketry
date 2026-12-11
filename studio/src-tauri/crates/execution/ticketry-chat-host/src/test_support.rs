@@ -167,6 +167,8 @@ pub(crate) fn write_runtime_record(config: &ChatHostConfig, pid: u32, port: u16)
 /// What the fake server answers and what it was sent.
 #[derive(Default)]
 pub(crate) struct FakeServerState {
+    pub(crate) peer_replies: Mutex<std::collections::HashMap<&'static str, Value>>,
+    pub(crate) drop_rpc_reply: Mutex<Option<&'static str>>,
     pub(crate) version: Mutex<String>,
     pub(crate) unhealthy: AtomicBool,
     pub(crate) refuse_ws: AtomicBool,
@@ -392,6 +394,9 @@ async fn serve_socket(mut socket: WebSocket, state: Arc<FakeServerState>) {
             .lock()
             .unwrap()
             .push((tag.clone(), frame["payload"].clone()));
+        if state.drop_rpc_reply.lock().unwrap().as_deref() == Some(tag.as_str()) {
+            break;
+        }
         let success = |value: Value| {
             json!({"_tag": "Exit", "requestId": id,
             "exit": {"_tag": "Success", "value": value}})
@@ -431,7 +436,10 @@ async fn serve_socket(mut socket: WebSocket, state: Arc<FakeServerState>) {
                 "server.updateSettings" => {
                     success(json!({"continueThreadsAfterServerUpdate": false}))
                 }
-                _ => success(json!({"echo": frame["payload"]})),
+                _ => success(
+                    state.peer_replies.lock().unwrap().get(tag).cloned()
+                        .unwrap_or_else(|| json!({"echo": frame["payload"]}))
+                ),
             },
         };
         if !send(&mut socket, reply).await {

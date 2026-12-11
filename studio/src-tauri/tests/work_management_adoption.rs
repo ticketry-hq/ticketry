@@ -58,6 +58,34 @@ async fn adopts_current_django_data_with_verified_recovery_evidence_and_reopens(
 }
 
 #[tokio::test]
+async fn refuses_a_stale_project_counter_without_a_join_receipt() {
+    let directory = tempfile::tempdir().expect("create fixture directory");
+    let path = directory.path().join("state.db");
+    django_fixture(&path).await;
+    normalize_fixture_counters(&path).await;
+
+    for already_adopted in [false, true] {
+        if already_adopted {
+            normalize_fixture_counters(&path).await;
+            adopt(directory.path()).await.expect("adopt a valid fixture");
+        }
+        let database = Database::connect(format!("sqlite:{}?mode=rw", path.display()))
+            .await
+            .expect("open fixture");
+        database
+            .execute_unprepared("UPDATE worktracker_project SET seq_counter = 0")
+            .await
+            .expect("inject a stale sequence counter");
+        database.close().await.expect("close fixture");
+
+        let error = adopt(directory.path())
+            .await
+            .expect_err("refuse a stale counter without a committed join");
+        assert!(error.to_string().contains("project sequence counters"), "{error}");
+    }
+}
+
+#[tokio::test]
 async fn reopens_after_the_ledger_backed_entry_skill_migration() {
     let directory = tempfile::tempdir().expect("create fixture directory");
     let path = directory.path().join("state.db");

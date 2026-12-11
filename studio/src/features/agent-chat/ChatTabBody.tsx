@@ -23,6 +23,7 @@ import { LiveStatusText } from "./LiveStatusText";
 import { useChatOverlayOcclusion } from "./useChatOverlayOcclusion";
 import { useChatViewPlacement } from "./useChatViewPlacement";
 import { useChatViewState } from "./useChatViewState";
+import { useChatServerAnswer } from "./server-mode/chatServerStore";
 import { useInstallFocus } from "./useInstallFocus";
 import { useOutsideActivityAcknowledgement } from "./useOutsideActivityAcknowledgement";
 import { usePageVisible } from "./usePageVisible";
@@ -47,15 +48,21 @@ function ChatStatePanel({
   reason,
   stateKey,
   install = null,
+  actionFailed = false,
+  canOpenRemote = false,
+  remoteMac = null,
   onAction,
 }: {
   state: ChatTabState;
   reason: string | null;
   stateKey: string;
   install?: ChatHostInstallStatus | null;
+  actionFailed?: boolean;
+  canOpenRemote?: boolean;
+  remoteMac?: string | null;
   onAction: (kind: ChatTabAction) => void;
 }) {
-  const view = chatTabStateView(state, reason, { install });
+  const view = chatTabStateView(state, reason, { install, canOpenRemote, remoteMac });
   const delayedText = useDelayedText(stateKey, view.delayed);
   const text = view.message ?? delayedText;
   // The install's text ticks: its live regions hold only the stable part. The
@@ -100,6 +107,9 @@ function ChatStatePanel({
               alert={installing && view.icon === "error"}
             />
           </p>
+          {actionFailed ? (
+            <p role="alert" className="text-sm text-lifecycle-danger">Couldn’t open the chat in T3 Code.</p>
+          ) : null}
           {view.progress ? (
             <ChatHostDownloadProgress progress={view.progress} label="Chat host install progress" />
           ) : null}
@@ -156,6 +166,7 @@ export function ChatTabBody({
   hosted = false,
   preview = false,
   outsideActivityAt = null,
+  remoteMacName,
 }: {
   runId: string;
   /** This chat is the selected tab of the active workspace. */
@@ -166,13 +177,18 @@ export function ChatTabBody({
   preview?: boolean;
   /** A hosted chat's outside-activity mark, from its ticket row. */
   outsideActivityAt?: string | null;
+  remoteMacName?: string;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const views = studioRuntime().agentChat?.views;
+  const chat = studioRuntime().agentChat;
+  const remoteViews = remoteMacName ? chat?.remoteViews : undefined;
+  const views = remoteMacName ? remoteViews : chat?.views;
+  const [openFailedAt, setOpenFailedAt] = useState<number | null>(null);
   const endpoint = useChatEndpoint();
   const host = useChatHostStatus();
   const checkTimedOut = useChatHostCheckTimedOut();
   const install = useChatHostInstall();
+  const devices = useChatServerAnswer()?.environments;
   const pageVisible = usePageVisible();
   const threadId = threadForRun(endpoint, runId);
   const { reopen } = useChatViewPlacement({
@@ -181,18 +197,30 @@ export function ChatTabBody({
   useOutsideActivityAcknowledgement({
     runId,
     outsideActivityAt: hosted ? outsideActivityAt : null,
-    opened: hosted && selected && pageVisible && !preview,
+    opened: hosted && !remoteMacName && selected && pageVisible && !preview,
   });
   const overlayOpen = useChatOverlayOcclusion({ hostRef, selected, views });
   const status = useChatViewState(runId);
   const viewState = effectiveChatTabState(status.state, overlayOpen);
-  const hostedState = hosted
+  // Multiple devices report readiness per run through the native view.
+  // The legacy global status can belong to a different device.
+  const hostedState = hosted && !remoteMacName && !devices
     ? hostedChatTabState(host, viewState, { checkTimedOut, install })
     : null;
   const state = hostedState?.state ?? viewState;
-  const reason = hostedState?.reason ?? status.reason;
+  const incompatibleRemote = state === "remote-version-mismatch" || state === "remote-version-mismatch-no-external";
+  const reason = incompatibleRemote ? remoteMacName ?? null : hostedState?.reason ?? status.reason;
   const onAction = (kind: ChatTabAction) => {
-    if (kind === "retry-host") void retryChatHost();
+    if (kind === "open-remote-t3") {
+      if (remoteViews?.openInT3) {
+        setOpenFailedAt(null);
+        void remoteViews.openInT3(runId).catch(() => setOpenFailedAt(status.selection));
+      }
+      return;
+    }
+
+    if (hosted && devices && (kind === "retry-host" || kind === "check-host")) reopen();
+    else if (kind === "retry-host") void retryChatHost();
     else if (kind === "check-host") {
       void checkChatHostFor(install);
       // An attached host that is Ready while the view could not reach it: the view opens again.
@@ -222,7 +250,10 @@ export function ChatTabBody({
           state={state}
           reason={reason}
           stateKey={`${status.selection}:${state}`}
-          install={hosted ? install : null}
+          install={hosted && !remoteMacName && !devices ? install : null}
+          actionFailed={state === "remote-version-mismatch" && openFailedAt === status.selection}
+          canOpenRemote={Boolean(remoteViews?.openInT3)}
+          remoteMac={remoteMacName ?? null}
           onAction={onAction}
         />
       )}

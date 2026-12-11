@@ -8,7 +8,7 @@ import { CreateAgentRunDocument } from "../generated/agentRunCreate.documents";
 import { AcknowledgeChatOutsideActivityDocument } from "../generated/acknowledgeOutsideActivity.documents";
 import { CloseChatConversationDocument } from "../generated/closeChatConversation.documents";
 import { EndChatConversationDocument } from "../generated/endChatConversation.documents";
-import { writeAgentRunHostFacts } from "../../status/apolloHolding";
+import { applyAgentRunState, writeAgentRunHostFacts } from "../../status/apolloHolding";
 
 /**
  * Chat conversations are Agent Runs on the chat host. They are created by
@@ -19,6 +19,7 @@ export interface ChatConversationInput {
   readonly projectId: string;
   readonly moduleId: string;
   readonly provider?: string;
+  readonly chatEnvironmentId?: string;
   readonly prompt: string;
 }
 
@@ -77,6 +78,7 @@ export async function createChatConversation(
         moduleId: input.moduleId,
         prompt: input.prompt,
         ...(input.provider ? { provider: input.provider } : {}),
+        ...(input.chatEnvironmentId ? { chatEnvironmentId: input.chatEnvironmentId } : {}),
       },
     })).agent_run_create
   );
@@ -93,6 +95,10 @@ export async function endChatConversation(runId: string): Promise<void> {
   const ended = await writeRun(async (execute) =>
     (await execute(EndChatConversationDocument, { id: runId })).update_agent_run
   );
+  // The holding uses lifecycle states: the server's terminated outcome maps
+  // to exited. The Conversations row below retains its exact status/end_kind.
+  // Use the caller's holding key, as the GraphQL codec can normalize IDs.
+  if (ended.endedAt) applyAgentRunState(runId, "exited", ended.endedAt);
   writeEndedRunToTickets(ended);
   await refreshAfterWrite();
 }

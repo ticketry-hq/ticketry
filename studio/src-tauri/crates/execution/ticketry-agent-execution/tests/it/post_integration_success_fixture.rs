@@ -151,6 +151,9 @@ impl RecoveryFixture {
         )
     }
     pub(super) async fn repair_edge(&self, allowed: bool) {
+        self.repair_edge_with(allowed, false).await;
+    }
+    pub(super) async fn repair_edge_with(&self, allowed: bool, handoff: bool) {
         let now = chrono::Utc::now().naive_utc();
         state::Entity::insert(state::ActiveModel {
             id: Set(REVIEW.into()),
@@ -179,7 +182,7 @@ impl RecoveryFixture {
                 from_state_id: IMPLEMENT.into(),
                 to_state_id: REVIEW.into(),
                 agent_allowed: allowed,
-                handoff: false,
+                handoff,
                 workflow_revision: revision,
             },
         )

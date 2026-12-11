@@ -33,13 +33,13 @@ import { featureSuite } from "./featureSuite";
 type ModuleRow = {
   id: string;
   name: string;
-  sequence_id: number;
+  sequence_id: string;
 };
 
 type WorkItemRow = {
   id: string;
   name: string;
-  sequence_id: number;
+  sequence_id: string;
 };
 
 featureSuite("descriptions-and-documents", () => {

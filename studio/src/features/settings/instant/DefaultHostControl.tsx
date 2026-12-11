@@ -13,6 +13,7 @@ import {
   useChatHostStatus,
   useChatOffered,
 } from "../../agent-chat";
+import { useChatDeviceChoices } from "../../agent-chat/server-mode/useChatDeviceChoices";
 import type { DefaultHost, InstantLaunchSettings } from "../instantLaunchSettings";
 import { cachedInstantLaunchSettings } from "./instantLaunchSettingQuery";
 import { enqueueInstantLaunchSave } from "./instantLaunchSaveQueue";
@@ -109,6 +110,7 @@ function DefaultHostChoice({
   const headingId = useId();
   const noteId = useId();
   const errorId = useId();
+  const devices = useChatDeviceChoices();
   const host = useChatHostStatus();
   const hostStatus = host.state;
   const install = useChatHostInstall();
@@ -174,9 +176,15 @@ function DefaultHostChoice({
 
   const shown: DefaultHost = save.kind === "saving" ? save.host : saved ?? "terminal";
   const needsInstall = shown === "t3_thread" && installState !== null && INSTALL_NEEDED.has(installState);
-  const chatUnavailable = needsInstall || (hostStatus !== "ready" && hostStatus !== "unknown");
+  const device = devices?.defaultDevice;
+  const chatNote = device
+    ? device.unavailable && `${device.label}: ${device.unavailable} ${TERMINAL_FALLBACK}`
+    : needsInstall ? (downloaded ? CHAT_NEEDS_FINISH_NOTE : CHAT_NEEDS_INSTALL_NOTE)
+    : hostStatus !== "ready" && hostStatus !== "unknown"
+      ? attached ? attachedUnavailableNote(host) : CHAT_UNAVAILABLE_NOTE
+      : null;
   const describedBy = [
-    chatUnavailable ? noteId : null,
+    chatNote ? noteId : null,
     save.kind === "failed" ? errorId : null,
   ].filter(Boolean).join(" ") || undefined;
 
@@ -211,13 +219,7 @@ function DefaultHostChoice({
           </span>
         ) : null}
       </div>
-      {chatUnavailable ? (
-        <p id={noteId} className="mt-2 text-sm text-text-muted">
-          {needsInstall
-            ? (downloaded ? CHAT_NEEDS_FINISH_NOTE : CHAT_NEEDS_INSTALL_NOTE)
-            : attached ? attachedUnavailableNote(host) : CHAT_UNAVAILABLE_NOTE}
-        </p>
-      ) : null}
+      {chatNote ? <p id={noteId} className="mt-2 text-sm text-text-muted">{chatNote}</p> : null}
       {save.kind === "failed" ? (
         <SettingsStatusLine id={errorId} tone="danger" className="mt-2 flex items-center gap-3">
           <span>

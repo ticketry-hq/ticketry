@@ -55,10 +55,10 @@ function cachePlanningGraph(moduleId: string | null = "module-2") {
       { __typename: "WorktrackerSprint", id: "sprint-1", name: "First", status: "planned", rank: "V", createdAt: "2026-02-01" },
     ] },
     modules: { __typename: "WorktrackerIssueConnection", nodes: [
-      { __typename: "WorktrackerIssue", id: "module-1", name: "Origin", sequenceId: 1, presentation: { __typename: "WorktrackerModulepresentationConnection", nodes: [] } },
-      { __typename: "WorktrackerIssue", id: "module-2", name: "Other", sequenceId: 2, presentation: { __typename: "WorktrackerModulepresentationConnection", nodes: [] } },
+      { __typename: "WorktrackerIssue", id: "module-1", name: "Origin", sequenceId: "1", presentation: { __typename: "WorktrackerModulepresentationConnection", nodes: [] } },
+      { __typename: "WorktrackerIssue", id: "module-2", name: "Other", sequenceId: "2", presentation: { __typename: "WorktrackerModulepresentationConnection", nodes: [] } },
     ] },
-    workItems: { __typename: "WorktrackerIssueConnection", nodes: [{ __typename: "WorktrackerIssue", id: "other-story", name: "Other story", sequenceId: 3, rank: "V", parentId: "module-2",
+    workItems: { __typename: "WorktrackerIssueConnection", nodes: [{ __typename: "WorktrackerIssue", id: "other-story", name: "Other story", sequenceId: "3", rank: "V", parentId: "module-2",
       moduleId, stateId: null, stateRevision: 1, sprintId: "sprint-1",
       updatedAt: "2026-01-01", issueType: { __typename: "WorktrackerIssuetype", id: "story", name: "Story" },
     }] },
@@ -72,8 +72,8 @@ describe("overhaul acceptance, Plan workspace", () => {
     http.tree("module-1", { rootIds: [], children: {}, order: [] });
     http.tree("module-2", { rootIds: [], children: {}, order: [] });
     const modules = [
-      { __typename: "WorktrackerIssue", id: "module-1", name: "Module 1", sequenceId: 1, presentation: { __typename: "WorktrackerModulepresentationConnection", nodes: [] } },
-      { __typename: "WorktrackerIssue", id: "module-2", name: "Module 2", sequenceId: 2, presentation: { __typename: "WorktrackerModulepresentationConnection", nodes: [] } },
+      { __typename: "WorktrackerIssue", id: "module-1", name: "Module 1", sequenceId: "1", presentation: { __typename: "WorktrackerModulepresentationConnection", nodes: [] } },
+      { __typename: "WorktrackerIssue", id: "module-2", name: "Module 2", sequenceId: "2", presentation: { __typename: "WorktrackerModulepresentationConnection", nodes: [] } },
     ];
     const graph = {
       project: { __typename: "WorktrackerProjectConnection", nodes: [{ __typename: "WorktrackerProject", id: "project-1", name: "Planner", slug: "PLAN" }] },
@@ -107,7 +107,7 @@ describe("overhaul acceptance, Plan workspace", () => {
         case "CreateWorkTrackerWorkItem": {
           writes.push(variables);
           http.workItems([workItem({ id: "created-epic", name: "Delivery", parent_id: null, issue_type: "epic" })]);
-          graph.modules.nodes = [...graph.modules.nodes, { __typename: "WorktrackerIssue", id: "created-epic", name: "Delivery", sequenceId: 3, presentation: { __typename: "WorktrackerModulepresentationConnection", nodes: [] } }];
+          graph.modules.nodes = [...graph.modules.nodes, { __typename: "WorktrackerIssue", id: "created-epic", name: "Delivery", sequenceId: "3", presentation: { __typename: "WorktrackerModulepresentationConnection", nodes: [] } }];
           const result = await http.executeGraphQl(WorkTrackerWorkItemDocument, { id: "created-epic" });
           return { create_work_item: result.work_item.nodes[0] } as TResult;
         }

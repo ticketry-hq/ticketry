@@ -68,6 +68,8 @@ ticketry-terminal.workspace = true
 # They are the only reason the root package depends on the slices at all.
 async-graphql.workspace = true
 async-trait.workspace = true
+# The board sync tracer's fake T3 Code servers (tests/board_sync_tracer/t3_transport).
+axum.workspace = true
 chrono.workspace = true
 futures-util.workspace = true
 http.workspace = true
@@ -86,6 +88,8 @@ tauri-graphql.workspace = true
 tauri-macros = "=2.6.3"
 tempfile.workspace = true
 ticketry-agent-execution.workspace = true
+ticketry-board-link.workspace = true
+ticketry-board-sync.workspace = true
 ticketry-chat-host.workspace = true
 ticketry-codex-app-server.workspace = true
 ticketry-data-directory.workspace = true
@@ -102,7 +106,8 @@ ticketry-terminal.workspace = true
 ticketry-tool-discovery.workspace = true
 ticketry-work-management = { workspace = true, features = ["test-support"] }
 ticketry-workspace-runtime.workspace = true
-tokio.workspace = true
+# test-util: the board sync tracer's paused-clock keepalive test.
+tokio = { workspace = true, features = ["io-util", "test-util"] }
 # The opt-in G1 live gate's second T3 client (tests/chat_host_g1_live).
 tokio-tungstenite.workspace = true
 uuid.workspace = true
@@ -130,7 +135,9 @@ portable-pty = "0.9"
 qrcodegen = "=1.8.0"
 rand = "0.8"
 reqwest = { version = "=0.13.4", default-features = false, features = ["json", "rustls"] }
+rustls = { version = "=0.23.43", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
 rustls-pki-types = "=1.15.1"
+rustls-platform-verifier = "=0.7.0"
 rmcp = { version = "=3.0.0" }
 sea-orm = { version = "=2.0.1", features = ["runtime-tokio-rustls", "seaography", "sqlx-postgres", "sqlx-sqlite"] }
 sea-orm-migration = { version = "=2.0.1", features = ["runtime-tokio-rustls", "sqlx-sqlite"] }
@@ -151,6 +158,8 @@ taurpc = "=0.8.2"
 tempfile = "=3.23.0"
 toml_edit = "=0.25.13"
 ticketry-agent-execution = { path = "crates/execution/ticketry-agent-execution" }
+ticketry-board-link = { path = "crates/execution/ticketry-board-link" }
+ticketry-board-sync = { path = "crates/worktracking/ticketry-board-sync" }
 ticketry-chat-host = { path = "crates/execution/ticketry-chat-host" }
 ticketry-codex-app-server = { path = "crates/execution/ticketry-codex-app-server" }
 ticketry-data-directory = { path = "crates/foundation/ticketry-data-directory" }

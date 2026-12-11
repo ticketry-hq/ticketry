@@ -9,24 +9,22 @@
 //! install attaches. There is no runtime fallback between the two.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
 use ticketry_chat_host::{
-    AttachedHost, ChatEndpoint, ChatHostExecutable, ChatHostSupervisor, DevEndpoint,
+    ChatEndpoint, ChatHostExecutable, ChatHostSupervisor, DevEndpoint, EnvironmentRouter,
 };
 use tokio::sync::Notify;
 
 use super::views::ChatViews;
-use crate::desktop::attached_chat_host::{LaunchChoice, LaunchMode};
+use crate::desktop::attached_chat_host::LaunchChoice;
 
 /// Where this launch's chat views get their endpoint.
 pub(crate) enum ChatEndpointSource {
     /// The supervised sidecar; attached once the desktop runtime starts it.
     Supervised(OnceLock<Arc<ChatHostSupervisor>>),
-    /// The user's own T3 server; attached once the desktop starts its host.
-    Attached(OnceLock<Arc<AttachedHost>>),
     DevFile(Arc<DevEndpoint>),
 }
 
@@ -57,8 +55,9 @@ fn admit_endpoint<T>(endpoint: Option<T>, separate_data_store: bool) -> Option<T
 
 pub(crate) struct AgentChatState {
     source: Option<ChatEndpointSource>,
-    /// This launch's chat server, read once with the source.
     launch: LaunchChoice,
+    store_namespace: uuid::Uuid,
+    router: OnceLock<Arc<EnvironmentRouter>>,
     views: Mutex<ChatViews>,
     pub(crate) wake: Arc<Notify>,
     guard_started: AtomicBool,
@@ -74,9 +73,6 @@ impl AgentChatState {
     pub(crate) fn for_data_directory(data_directory: &Path) -> Self {
         let launch = LaunchChoice::read(data_directory);
         let source = match choose_source(&ChatHostExecutable::resolve(data_directory)) {
-            _ if launch.mode == LaunchMode::Attached => {
-                Some(ChatEndpointSource::Attached(OnceLock::new()))
-            }
             SourceChoice::Supervised => Some(ChatEndpointSource::Supervised(OnceLock::new())),
             SourceChoice::DevFile => match DevEndpoint::from_environment() {
                 Ok(endpoint) => endpoint.map(|e| ChatEndpointSource::DevFile(Arc::new(e))),
@@ -91,9 +87,6 @@ impl AgentChatState {
             Some(ChatEndpointSource::Supervised(_)) => {
                 eprintln!("[agent-chat] chat endpoint: supervised host");
             }
-            Some(ChatEndpointSource::Attached(_)) => {
-                eprintln!("[agent-chat] chat endpoint: the user's own T3 server");
-            }
             Some(ChatEndpointSource::DevFile(_)) => {
                 eprintln!("[agent-chat] chat endpoint: development file");
             }
@@ -101,6 +94,7 @@ impl AgentChatState {
         }
         Self {
             launch,
+            store_namespace: super::store::chat_store_namespace(data_directory),
             ..Self::with_source(source)
         }
     }
@@ -115,6 +109,8 @@ impl AgentChatState {
         Self {
             source,
             launch: LaunchChoice::default(),
+            store_namespace: super::store::chat_store_namespace(Path::new("")),
+            router: OnceLock::new(),
             views: Mutex::new(ChatViews::default()),
             wake: Arc::new(Notify::new()),
             guard_started: AtomicBool::new(false),
@@ -132,21 +128,16 @@ impl AgentChatState {
         *self.main_view.get_or_init(|| pointer)
     }
 
-    /// This launch's chat server, and what overrode the saved mode.
     pub(crate) fn launch(&self) -> LaunchChoice {
         self.launch
     }
 
-    /// True when this launch's chat views use the user's own server.
-    pub(crate) fn uses_attached_host(&self) -> bool {
-        matches!(self.source, Some(ChatEndpointSource::Attached(_)))
+    pub(crate) fn supports_chat_views(&self) -> bool {
+        self.source.is_some()
     }
 
-    /// Hands the attached host to the views; ignored after the first call.
-    pub(crate) fn attach_attached_host(&self, host: Arc<AttachedHost>) {
-        if let Some(ChatEndpointSource::Attached(slot)) = &self.source {
-            let _ = slot.set(host);
-        }
+    pub(crate) fn attach_router(&self, router: Arc<EnvironmentRouter>) {
+        let _ = self.router.set(router);
     }
 
     /// True when this launch's chat views use the supervised host.
@@ -165,16 +156,59 @@ impl AgentChatState {
     /// The endpoint now: the supervised host only while it is Ready.
     pub(crate) fn endpoint(&self) -> Option<Arc<dyn ChatEndpoint>> {
         match self.source.as_ref()? {
-            ChatEndpointSource::Supervised(slot) => slot
+            ChatEndpointSource::Supervised(_) if self.router.get().is_some() => self
+                .router
                 .get()?
-                .endpoint()
+                .default_endpoint()
                 .map(|endpoint| endpoint as Arc<dyn ChatEndpoint>),
-            ChatEndpointSource::Attached(slot) => slot
+            ChatEndpointSource::Supervised(slot) => slot
                 .get()?
                 .endpoint()
                 .map(|endpoint| endpoint as Arc<dyn ChatEndpoint>),
             ChatEndpointSource::DevFile(endpoint) => Some(endpoint.clone()),
         }
+    }
+
+    pub(crate) async fn endpoint_for_run(
+        &self,
+        run_id: &str,
+    ) -> Result<Arc<dyn ChatEndpoint>, ticketry_launch::RunHostError> {
+        if let Some(ChatEndpointSource::DevFile(endpoint)) = &self.source {
+            return Ok(endpoint.clone());
+        }
+        let router = self
+            .router
+            .get()
+            .ok_or(ticketry_launch::RunHostError::Unavailable)?;
+        router
+            .endpoint_for_run(run_id)
+            .await
+            .map(|endpoint| endpoint as Arc<dyn ChatEndpoint>)
+    }
+
+    pub(crate) async fn endpoint_for_bound_route(
+        &self,
+        route: &super::views::BoundRoute,
+    ) -> Option<std::sync::Arc<dyn ChatEndpoint>> {
+        let endpoint: Arc<dyn ChatEndpoint> = if let Some(remote) = &route.remote {
+            remote.endpoint.clone()
+        } else {
+            match self.source.as_ref()? {
+                ChatEndpointSource::DevFile(endpoint) => endpoint.clone(),
+                ChatEndpointSource::Supervised(_) => self
+                    .router
+                    .get()?
+                    .endpoint_for_environment(&route.environment_id)
+                    .await
+                    .ok()?,
+            }
+        };
+        (endpoint.environment_id() == route.environment_id && endpoint.origin() == route.origin)
+            .then_some(endpoint)
+    }
+
+    pub(crate) fn data_store_identifier(&self, environment: &str) -> [u8; 16] {
+        super::store::chat_store_identifier(self.store_namespace, environment)
     }
 
     pub(crate) fn views(&self) -> MutexGuard<'_, ChatViews> {
@@ -228,12 +262,20 @@ mod tests {
             executable: PathBuf::from("/d/versions/0.1.14/t3"),
         };
         let cases = [
-            (ChatHostExecutable::Override(PathBuf::from("/x/t3")), SourceChoice::Supervised),
+            (
+                ChatHostExecutable::Override(PathBuf::from("/x/t3")),
+                SourceChoice::Supervised,
+            ),
             (installed, SourceChoice::Supervised),
-            (ChatHostExecutable::DevelopmentFile(PathBuf::from("/x/dev.json")), SourceChoice::DevFile),
+            (
+                ChatHostExecutable::DevelopmentFile(PathBuf::from("/x/dev.json")),
+                SourceChoice::DevFile,
+            ),
             (ChatHostExecutable::NotInstalled, SourceChoice::Supervised),
             (
-                ChatHostExecutable::UpdateNeeded { installed_version: "0.1.13".into() },
+                ChatHostExecutable::UpdateNeeded {
+                    installed_version: "0.1.13".into(),
+                },
                 SourceChoice::Supervised,
             ),
         ];

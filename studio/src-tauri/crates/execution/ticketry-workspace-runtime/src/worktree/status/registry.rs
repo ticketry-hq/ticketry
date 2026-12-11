@@ -10,13 +10,14 @@
 use std::path::Path;
 
 use super::error::WorktreeStatusError;
-use super::git::GitPort;
+use super::git::{GitPort, RunOptions};
 
 /// One entry of the repository's worktree registry.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct RegisteredCheckout {
     pub path: String,
     pub branch: Option<String>,
+    pub head: Option<String>,
 }
 
 /// Every checkout Git currently tracks for this repository, with the branch
@@ -25,8 +26,16 @@ pub(crate) async fn checkouts(
     git: &GitPort,
     repository: &Path,
 ) -> Result<Vec<RegisteredCheckout>, WorktreeStatusError> {
+    checkouts_with(git, repository, RunOptions::default()).await
+}
+
+pub(crate) async fn checkouts_with(
+    git: &GitPort,
+    repository: &Path,
+    options: RunOptions,
+) -> Result<Vec<RegisteredCheckout>, WorktreeStatusError> {
     let listed = git
-        .run(&["worktree", "list", "--porcelain"], repository)
+        .run_with(&["worktree", "list", "--porcelain", "-z"], repository, options)
         .await?;
     if !listed.succeeded || listed.stdout_truncated || !listed.stdout_valid_utf8 {
         return Err(WorktreeStatusError::git_unavailable(
@@ -34,12 +43,17 @@ pub(crate) async fn checkouts(
         ));
     }
     let mut checkouts = Vec::new();
-    for line in listed.stdout.lines() {
+    for line in listed.stdout.split('\0') {
         if let Some(path) = line.strip_prefix("worktree ") {
             checkouts.push(RegisteredCheckout {
-                path: path.trim().to_owned(),
+                path: path.to_owned(),
                 branch: None,
+                head: None,
             });
+        } else if let Some(head) = line.strip_prefix("HEAD ") {
+            if let Some(current) = checkouts.last_mut() {
+                current.head = Some(head.to_owned());
+            }
         } else if let Some(reference) = line.strip_prefix("branch ") {
             if let Some(current) = checkouts.last_mut() {
                 current.branch = Some(

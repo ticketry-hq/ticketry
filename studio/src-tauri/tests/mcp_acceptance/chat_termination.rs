@@ -205,3 +205,48 @@ async fn run_termination_without_a_chat_host_records_the_end_and_leaves_cleanup_
     assert_eq!(cleanup_state(&database).await, vec!["pending".to_owned()]);
     runtime.shutdown().await;
 }
+
+/// A Workflow chat ending itself leaves the ticket's Added terminal and chat
+/// runs live, and the host is asked to confirm only the caller's thread.
+#[tokio::test]
+async fn run_termination_on_a_chat_run_leaves_the_tickets_other_runs_live() {
+    use super::termination_siblings::{still_live, SIBLINGS};
+    let directory = tempfile::tempdir().unwrap();
+    let database = chat_fixture(&directory).await;
+    database.execute_unprepared(SIBLINGS).await.unwrap();
+    let ownership = DataDirectoryGuard::acquire(directory.path()).unwrap();
+    let host = Arc::new(ConfirmingHost::default());
+    let slot = ChatHostSlot::new();
+    let runtime = start(&directory, &ownership, slot.clone()).await;
+    slot.install(host.clone());
+    let authorization = runtime
+        .authority()
+        .issue("run-valid", allowed_provider_operations())
+        .await
+        .unwrap();
+    let mut client =
+        SocketClient::connect_run(runtime.socket_path(), "run-valid", &authorization).await;
+
+    let reply = client
+        .structured(1, "terminate_current_run", json!({}))
+        .await;
+    assert_eq!(reply["ok"], true, "{reply}");
+    assert_eq!(reply["agent_run_id"], "run-valid", "{reply}");
+    timeout(Duration::from_secs(3), async {
+        while host.confirmed.lock().unwrap().is_empty() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("the chat host is asked to confirm");
+    tokio::time::sleep(Duration::from_millis(400)).await;
+
+    assert!(terminal_record(&directory).await.0.is_some());
+    assert_eq!(
+        *host.confirmed.lock().unwrap(),
+        vec!["run-valid".to_owned()]
+    );
+    assert!(still_live(&database, "run-added").await, "Added terminal run");
+    assert!(still_live(&database, "chat-added").await, "Added chat run");
+    runtime.shutdown().await;
+}

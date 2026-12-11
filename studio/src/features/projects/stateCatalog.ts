@@ -21,7 +21,8 @@ const cacheId = (value: string): string =>
     : value;
 
 const bySortOrder = (rows: State[]): State[] =>
-  [...rows].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+  [...rows].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)
+    || (a.id ?? "").localeCompare(b.id ?? ""));
 
 const stateFromRow = (row: GeneratedWorkTrackerStateFieldsFragment): State => ({
   id: publicWorktrackerId(row.id),

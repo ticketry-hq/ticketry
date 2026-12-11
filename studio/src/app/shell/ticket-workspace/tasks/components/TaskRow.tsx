@@ -1,3 +1,5 @@
+import { TaskChatSummary } from "../../../../../features/agent-chat";
+import { RemoteTerminalSummary } from "../../../../../features/agents/lifecycle";
 import React, { useMemo } from "react";
 import { formatWorkItemDisplayIdentifier } from "../../../../../features/work-items";
 import { type Row, type WorkItemRow } from "../TasksPane";
@@ -96,6 +98,7 @@ function WorkItemPlanningRow({
       onToggleExpand={onToggleExpand}
       dragSourceProps={dragSourceProps}
       descendantIds={row.expanded ? [] : descendantIds}
+      trailing={<><TaskChatSummary taskId={row.id} /><RemoteTerminalSummary taskId={row.id} /></>}
     />
   );
 }

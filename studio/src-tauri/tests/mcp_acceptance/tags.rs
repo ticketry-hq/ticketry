@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use sea_orm::{ConnectionTrait, Database};
+use sea_orm::{ConnectionTrait, Database, DbBackend, Statement};
 use serde_json::json;
 
 use super::{prepare_command_database, MissingTerminalRuntime, MODULE};
@@ -35,13 +35,21 @@ async fn seed_foreign_story(directory: &tempfile::TempDir) {
                  '70000000000000000000000000000000',
                  'Story', 'task', '', 0, NULL, 0, 0,
                  CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
-            INSERT INTO worktracker_issue (id, project_id, type, issue_type_id, parent_id, module_id, state_id, state_revision, name, sequence_id, is_archived, rank, description, workspace_tab_order, created_at, updated_at) VALUES ('70000000000000000000000000000001',
-                 '70000000000000000000000000000000', 'task',
-                 '70000000000000000000000000000002', NULL, NULL, NULL, 0,
-                 'Foreign story', 1, 0, 'A', '', '[]',
-                 CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
             "#,
         )
+        .await
+        .expect("seed a foreign project");
+    // The prepared database already stores exact text ticket numbers.
+    database
+        .execute_raw(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "INSERT INTO worktracker_issue (id, project_id, type, issue_type_id, parent_id, module_id, state_id, state_revision, name, sequence_id, is_archived, rank, description, workspace_tab_order, created_at, updated_at) VALUES ('70000000000000000000000000000001',
+                 '70000000000000000000000000000000', 'task',
+                 '70000000000000000000000000000002', NULL, NULL, NULL, 0,
+                 'Foreign story', ?, 0, 'A', '', '[]',
+                 CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+            [ticketry_entities::TicketNumber::from(1).into()],
+        ))
         .await
         .expect("seed a foreign story");
     database.close().await.expect("close MCP tag fixture");

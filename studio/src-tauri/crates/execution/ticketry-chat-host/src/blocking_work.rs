@@ -7,7 +7,7 @@
 //! for such a run. Rows of another environment never block. With no
 //! environment known, every chat run counts.
 
-use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, DbErr, Statement};
+use sea_orm::{ConnectionTrait, DbBackend, DbErr, Statement};
 use serde::Serialize;
 
 /// Counts of the work that blocks a change of chat server.
@@ -27,13 +27,12 @@ impl BlockingWork {
 }
 
 /// `r` is this environment's (or not yet tied to one); `?1` is the id.
-const THIS_ENVIRONMENT: &str =
-    "r.host = 't3_thread' AND (?1 IS NULL OR r.t3_environment_id IS NULL OR r.t3_environment_id = ?1)";
+const THIS_ENVIRONMENT: &str = "r.host = 't3_thread' AND (?1 IS NULL OR r.t3_environment_id IS NULL OR r.t3_environment_id = ?1)";
 
 /// Counts the work that blocks for `environment_id`. Cleanups count only
 /// while `host_ready`: otherwise they stay journalled for that environment.
 pub async fn blocking_work(
-    database: &DatabaseConnection,
+    database: &impl ConnectionTrait,
     environment_id: Option<&str>,
     host_ready: bool,
 ) -> Result<BlockingWork, DbErr> {
@@ -69,7 +68,7 @@ pub async fn blocking_work(
 }
 
 async fn count(
-    database: &DatabaseConnection,
+    database: &impl ConnectionTrait,
     sql: &str,
     environment_id: Option<&str>,
 ) -> Result<u32, DbErr> {

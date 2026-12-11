@@ -101,7 +101,7 @@ export function SelectedTicket({ active = true }: { active?: boolean }) {
           />
         ) : workspaceSelection.kind === "conversation-configuration" &&
           workspaceSelection.projectId === selectedProjectId &&
-          workspaceSelection.moduleId === selectedModuleId ? (
+          workspaceSelection.moduleId === currentModuleId ? (
           <ConversationConfigurationPanel
             onClose={dismissConversationConfiguration}
           />

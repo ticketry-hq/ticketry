@@ -75,13 +75,54 @@ impl RunAuthority {
         allowed_tools: impl IntoIterator<Item = String>,
     ) -> Result<String, AuthorizationFailure> {
         let run = self.active_run(agent_run_id).await?;
+        self.issue_for_run(run.id, allowed_tools)
+    }
+
+    /// Mint a registration grant for an inactive Board continuation. Requests
+    /// using this grant remain blocked until Runs publishes the continuation.
+    pub async fn issue_for_prepared_board_move(
+        &self,
+        agent_run_id: &str,
+        allowed_tools: impl IntoIterator<Item = String>,
+    ) -> Result<String, AuthorizationFailure> {
+        use sea_orm::{ColumnTrait, QueryFilter};
+        use ticketry_entities::{BoardChatMoveReceiptColumn, BoardChatMoveReceiptEntity};
+
+        let staged = BoardChatMoveReceiptEntity::find()
+            .filter(BoardChatMoveReceiptColumn::DestinationRunId.eq(agent_run_id))
+            .filter(BoardChatMoveReceiptColumn::Phase.eq("prepared"))
+            .one(&self.database)
+            .await
+            .map_err(|_| failure("run_control_unavailable", "authorization_unavailable"))?
+            .ok_or_else(|| failure("caller_run_unbound", "caller_run_inactive"))?;
+        let run = agent_run::Entity::find_by_id(agent_run_id)
+            .one(&self.database)
+            .await
+            .map_err(|_| failure("run_control_unavailable", "authorization_unavailable"))?
+            .ok_or_else(|| failure("caller_run_unknown", "caller_run_unknown"))?;
+        let operation_id = uuid::Uuid::parse_str(&staged.operation_id)
+            .map_err(|_| failure("caller_run_unbound", "caller_run_inactive"))?;
+        if !crate::board_chat_move::matches_stage(
+            &run,
+            &crate::board_chat_move::as_movement(operation_id, staged),
+        ) {
+            return Err(failure("caller_run_unbound", "caller_run_inactive"));
+        }
+        self.issue_for_run(run.id, allowed_tools)
+    }
+
+    fn issue_for_run(
+        &self,
+        agent_run_id: String,
+        allowed_tools: impl IntoIterator<Item = String>,
+    ) -> Result<String, AuthorizationFailure> {
         let mut bytes = [0_u8; 32];
         rand::RngCore::fill_bytes(&mut rand::thread_rng(), &mut bytes);
         let token = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes);
         self.insert(
             &token,
             StoredGrant {
-                agent_run_id: run.id,
+                agent_run_id,
                 allowed_tools: allowed_tools.into_iter().collect(),
                 expires_at_epoch_seconds: now_epoch_seconds()
                     .saturating_add(AUTHORITY_LIFETIME.as_secs()),
@@ -213,7 +254,9 @@ impl RunAuthority {
             .map_err(|_| failure("run_control_unavailable", "authorization_unavailable"))?
             .ok_or_else(|| failure("caller_run_unknown", "caller_run_unknown"))
             .and_then(|run| {
-                if run.ended_at.is_some() && !allow_inactive {
+                if run.scope == crate::board_chat_move::PREPARED_SCOPE
+                    || (run.ended_at.is_some() && !allow_inactive)
+                {
                     Err(failure("caller_run_unbound", "caller_run_inactive"))
                 } else {
                     Ok(run)

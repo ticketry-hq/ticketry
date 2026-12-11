@@ -60,7 +60,7 @@ export function optimisticCreatedIssue(
     id: `optimistic:${sequence}`,
     name: body.name ?? "",
     project_id: publicWorktrackerId(membership.projectId),
-    sequence_id: -sequence,
+    sequence_id: String(-sequence),
     state_id: destinationId ? publicWorktrackerId(destinationId) : null,
     state_revision: 1,
     description: body.description ?? "",

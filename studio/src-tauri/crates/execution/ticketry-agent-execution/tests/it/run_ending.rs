@@ -62,8 +62,8 @@ impl Delivery {
         self.database
             .execute_unprepared(&format!(
                 "INSERT INTO agent_runs (id,ticket_seq,status,started_at,ended_at,cwd,scope,\
-                 issue_id,agent,host) VALUES ('{run}',{seq},'running','2026-12-08T09:00:00Z',\
-                 {ended_at},'/tmp','task','{issue}','claude','t3_thread')"
+                 issue_id,agent,host,workflow_chat) VALUES ('{run}',{seq},'running','2026-12-08T09:00:00Z',\
+                 {ended_at},'/tmp','task','{issue}','claude','t3_thread',1)"
             ))
             .await
             .unwrap();
@@ -74,8 +74,10 @@ impl Delivery {
         decision_id: &str,
     ) -> Result<ticketry_agent_execution::LaunchedRun, String> {
         let decision = LaunchPolicyDecision {
+            chat_environment_id: None,
             decision_id: decision_id.to_owned(),
             idempotency_key: format!("key-{decision_id}"),
+            caller_scope: CallerScope::Subtree,
             ..decision()
         };
         record(&self.database, &decision).await.unwrap();
@@ -191,9 +193,9 @@ async fn without_a_chat_host_a_refused_replacement_leaves_the_terminal_agent_run
     absent
         .database
         .execute_unprepared(&format!(
-            "INSERT INTO agent_runs (id, issue_id, agent, status, started_at, scope, cwd) \
+            "INSERT INTO agent_runs (id, issue_id, agent, status, started_at, scope, cwd, workflow_chat) \
              VALUES ('{terminal}', '{CLAIMED_CHILD}', 'claude', 'running', \
-             '2026-12-08 09:00:00', 'task', '/tmp'); \
+             '2026-12-08 09:00:00', 'task', '/tmp', 1); \
              INSERT INTO agent_terminal_sessions (agent_run_id, tmux_session_name, task_id, \
              module_id, project_id, created_at, scope, agent) VALUES ('{terminal}', '{name}', \
              '{CLAIMED_CHILD}', '{MODULE}', '{PROJECT}', '2026-12-08 09:00:00', 'task', 'claude');"
@@ -235,9 +237,10 @@ async fn terminal_recovery_never_starts_a_launch_whose_incumbent_is_not_ended() 
     let delivery = Delivery::start(Some(slot)).await;
     delivery.chat_run("chat-slow", 9008, false).await;
     let decision = LaunchPolicyDecision {
+        chat_environment_id: None,
         decision_id: "decision-slow".to_owned(),
         idempotency_key: "key-decision-slow".to_owned(),
-        caller_scope: CallerScope::Interactive,
+        caller_scope: CallerScope::Subtree,
         ..decision()
     };
     record(&delivery.database, &decision).await.unwrap();
@@ -297,9 +300,10 @@ async fn terminal_recovery_never_starts_a_destination_a_failed_replacement_left_
     let delivery = Delivery::start(Some(slot)).await;
     delivery.chat_run("chat-stuck", 9009, false).await;
     let decision = LaunchPolicyDecision {
+        chat_environment_id: None,
         decision_id: "decision-stuck".to_owned(),
         idempotency_key: "key-decision-stuck".to_owned(),
-        caller_scope: CallerScope::Interactive,
+        caller_scope: CallerScope::Subtree,
         ..decision()
     };
     record(&delivery.database, &decision).await.unwrap();

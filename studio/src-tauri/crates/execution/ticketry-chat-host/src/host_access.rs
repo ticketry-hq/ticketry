@@ -61,12 +61,23 @@ impl HostAccess {
         &self,
         endpoint: &SupervisedEndpoint,
     ) -> Result<RpcConnection, RpcError> {
+        if !endpoint.environment_is_current().await {
+            return Err(RpcError::Transport);
+        }
         let bearer = endpoint.bearer_token();
         let opened = RpcConnection::open(endpoint.origin(), &bearer).await;
         if matches!(opened, Err(RpcError::AuthExpired)) {
             self.report_auth_expired(&bearer);
         }
         opened
+    }
+
+    pub(crate) fn built_in_environment(&self) -> Option<String> {
+        if let Self::Supervised(supervisor) = self {
+            supervisor.config().home_environment_id()
+        } else {
+            None
+        }
     }
 
     /// True while the host can take a command now.

@@ -6,7 +6,7 @@ use super::super::{
 use super::next_revision;
 use crate::work_management::database::begin_write;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, ExprTrait, QueryFilter};
-use ticketry_entities::{design_document, issue};
+use ticketry_entities::{attachment, design_document, issue};
 
 pub async fn delete(
     database: &DatabaseConnection,
@@ -34,6 +34,12 @@ pub async fn delete(
     let now = super::super::timestamp::now();
     let occurred_at = stamp(now);
     issue::Entity::delete_by_id(&id).exec(&transaction).await?;
+    // The attachment foreign key is deferred and has no cascade. Keep its
+    // rows until the ticket's BEFORE DELETE trigger has captured them.
+    attachment::Entity::delete_many()
+        .filter(attachment::Column::IssueId.eq(&id))
+        .exec(&transaction)
+        .await?;
     // The document registry has no foreign key to work items. Rows left behind
     // are the "document-work-item-missing" defect every later launch repairs
     // behind a full recovery snapshot, so remove them with their owner.

@@ -50,10 +50,10 @@ function planner() {
         { __typename: "WorktrackerSprint", id: "active-sprint", name: "Current", status: "active", rank: "V", createdAt: "2026-10-01" },
         { __typename: "WorktrackerSprint", id: "next-sprint", name: "Next", status: "planned", rank: "V", createdAt: "2026-10-02" },
       ] },
-      modules: { __typename: "WorktrackerIssueConnection", nodes: hasEpic ? [{ __typename: "WorktrackerIssue", id: "module-1", name: epicName, sequenceId: 1, presentation: { __typename: "WorktrackerModulepresentationConnection", nodes: [] } }] : [] },
+      modules: { __typename: "WorktrackerIssueConnection", nodes: hasEpic ? [{ __typename: "WorktrackerIssue", id: "module-1", name: epicName, sequenceId: "1", presentation: { __typename: "WorktrackerModulepresentationConnection", nodes: [] } }] : [] },
       workItems: { __typename: "WorktrackerIssueConnection", nodes: [...http.items.values()].filter((item) => !item.is_archived && item.project_id === projectId)
         .map((item) => ({ __typename: "WorktrackerIssue", id: item.id, name: item.name,
-          sequenceId: item.sequence_id, rank: item.rank, parentId: item.parent_id ?? null,
+          sequenceId: String(item.sequence_id), rank: item.rank, parentId: item.parent_id ?? null,
           moduleId: "module-1", stateId: item.state ?? null, stateRevision: 1,
           sprintId: memberships.get(item.id) ?? null, updatedAt: item.updated_at,
           issueType: { __typename: "WorktrackerIssuetype", id: item.issue_type, name: "Story" } })) },

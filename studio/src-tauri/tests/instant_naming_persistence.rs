@@ -76,6 +76,7 @@ async fn authoritative_instant_source_is_retained_in_the_existing_launch_effect_
         .await
         .unwrap();
     let request = CreateTerminalSession {
+        chat_environment_id: None,
         client_request_id: "instant-naming-persistence".into(),
         project_id: fixture::PROJECT.into(),
         issue_id: fixture::MODULE.into(),

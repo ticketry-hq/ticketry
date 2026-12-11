@@ -1,4 +1,4 @@
-//! Ending a Work Item's live runs on both hosts before a next agent starts.
+//! Ending a ticket's Workflow runs on both hosts before a replacement starts.
 //!
 //! Terminal incumbents are the task's open session rows, ended by the
 //! terminal cleanup service as before. Chat incumbents are the task's chat
@@ -6,10 +6,9 @@
 //! a workflow-decision fact, then its host must confirm the T3 work stopped
 //! (D-12). A live one with no chat host installed is refused before anything
 //! is recorded, so every attempt refuses it alike until a person ends it.
-//! Nothing here decides between handoff and replacement (ADR 0013); runs are
-//! ended one at a time.
+//! The transition edge selects handoff or replacement (ADR 0016).
 
-use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder};
+use sea_orm::{ColumnTrait, DatabaseConnection, QueryFilter, QueryOrder};
 use ticketry_entities::agent_run;
 use ticketry_launch::{ChatHostSlot, RunHostError};
 use ticketry_runs::{end_chat_run, work_item_id_forms, EndOfLifeOrigin, RunHostKind};
@@ -53,20 +52,19 @@ impl RunEndingError {
     }
 }
 
-/// Ends every live run of `work_item_id` on both hosts, `except_run` aside,
-/// and returns only once each one is confirmed ended.
+/// Ends prior Workflow runs on both hosts before a replacement can launch.
 pub(crate) async fn end_live_runs(
     database: &DatabaseConnection,
     cleanup: &TerminalCleanupService,
     chat: &ChatHostSlot,
     work_item_id: &str,
-    except_run: Option<&str>,
+    destination_run: &str,
 ) -> Result<(), RunEndingError> {
-    let replacement_id = format!("replacement:{work_item_id}");
+    let cause_identity = format!("replacement:{work_item_id}");
     // A live chat run with no host to stop it refuses the whole replacement,
     // and that is known from Ticketry's own rows: decide it before any
     // terminal incumbent is killed, so the refusal leaves every agent live.
-    let chat_runs = chat_incumbents(database, chat, work_item_id, except_run).await?;
+    let chat_runs = chat_incumbents(database, chat, work_item_id, destination_run).await?;
     if chat.host().is_none() {
         if let Some(run) = chat_runs.first() {
             return Err(RunEndingError::NoChatHost {
@@ -80,14 +78,14 @@ pub(crate) async fn end_live_runs(
         .await
         .map_err(|error| failed("", error))?;
     for session in sessions {
-        if except_run == Some(session.agent_run_id.as_str()) {
+        if destination_run == session.agent_run_id {
             continue;
         }
         cleanup
             .cleanup(
                 &session.agent_run_id,
                 CleanupCause::Explicit,
-                &replacement_id,
+                &cause_identity,
             )
             .await
             .map_err(|error| RunEndingError::Failed {
@@ -108,11 +106,10 @@ async fn chat_incumbents(
     database: &DatabaseConnection,
     chat: &ChatHostSlot,
     work_item_id: &str,
-    except_run: Option<&str>,
+    destination_run: &str,
 ) -> Result<Vec<agent_run::Model>, RunEndingError> {
-    let runs = agent_run::Entity::find()
+    let runs = ticketry_runs::workflow_runs()
         .filter(agent_run::Column::Host.eq(RunHostKind::T3Thread.as_str()))
-        .filter(agent_run::Column::Scope.eq("task"))
         .filter(agent_run::Column::IssueId.is_in(work_item_id_forms(work_item_id)))
         .order_by_asc(agent_run::Column::StartedAt)
         .all(database)
@@ -120,7 +117,7 @@ async fn chat_incumbents(
         .map_err(|error| failed("", error))?;
     let mut incumbents = Vec::new();
     for run in runs {
-        if except_run == Some(run.id.as_str()) {
+        if destination_run == run.id {
             continue;
         }
         if !chat_run_standing(chat, &run).await.is_ended() {
@@ -134,7 +131,7 @@ async fn chat_incumbents(
 /// confirm the run's T3 work stopped. With no host installed only a live run
 /// gets here, and it is refused before its end is recorded: recording it
 /// would turn this refusal into the fact that lets the next attempt pass.
-async fn end_chat(
+pub(super) async fn end_chat(
     database: &DatabaseConnection,
     chat: &ChatHostSlot,
     run: &agent_run::Model,

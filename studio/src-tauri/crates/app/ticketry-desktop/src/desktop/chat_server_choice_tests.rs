@@ -1,17 +1,11 @@
-//! Plan D17 (overhaul-943): a mode change raises the switch flag the
-//! installed chat host follows; live chat work refuses a mode change, a
-//! Disconnect and a Connect to another server; no answer carries a secret.
+//! Defaults and disconnect operate on independent attached records.
 
 use std::path::Path;
 
 use sea_orm::{ConnectionTrait, Database};
-use ticketry_chat_host::{ChatHostConfig, ChatHostSupervisor, ServerMode};
-use ticketry_launch::{ChatHostSlot, RunHostError};
 
 use super::*;
-use crate::desktop::chat_launch_runtime::install_chat_launches;
 
-/// Stands in for the saved sign-in; it must never reach an answer.
 const SENTINEL_SIGN_IN: &str = "sentinel-sign-in-6f1d";
 
 async fn store() -> (tempfile::TempDir, DatabaseConnection) {
@@ -25,28 +19,17 @@ async fn store() -> (tempfile::TempDir, DatabaseConnection) {
     database
         .execute_unprepared(
             "CREATE TABLE agent_runs (
-                 id TEXT PRIMARY KEY, ended_at TEXT,
-                 host TEXT NOT NULL DEFAULT 'terminal', t3_environment_id TEXT);
-             CREATE TABLE runs_launch_effects (agent_run_id TEXT NOT NULL, state TEXT NOT NULL);
-             CREATE TABLE t3_cleanup_journal (agent_run_id TEXT NOT NULL, state TEXT NOT NULL);",
+             id TEXT PRIMARY KEY, ended_at TEXT,
+             host TEXT NOT NULL DEFAULT 'terminal', t3_environment_id TEXT);
+         CREATE TABLE runs_launch_effects (agent_run_id TEXT NOT NULL, state TEXT NOT NULL);
+         CREATE TABLE t3_cleanup_journal (agent_run_id TEXT NOT NULL, state TEXT NOT NULL);",
         )
         .await
         .unwrap();
     (directory, database)
 }
 
-async fn live_chat_run(database: &DatabaseConnection, environment: &str) {
-    database
-        .execute_unprepared(&format!(
-            "INSERT INTO agent_runs (id, host, t3_environment_id)
-             VALUES ('live', 't3_thread', '{environment}')"
-        ))
-        .await
-        .unwrap();
-}
-
-/// Writes the attached record as the chat host saves it.
-fn save_sign_in(data_dir: &Path, environment: &str) {
+fn save_legacy_sign_in(data_dir: &Path, environment: &str) {
     let folder = data_dir.join("chat-host");
     std::fs::create_dir_all(&folder).unwrap();
     std::fs::write(
@@ -64,150 +47,144 @@ fn save_sign_in(data_dir: &Path, environment: &str) {
         .to_string(),
     )
     .unwrap();
+    assert!(
+        saved_connections(data_dir)
+            .iter()
+            .any(|connection| connection.environment_id == environment)
+    );
 }
 
-fn scene(data_dir: &Path, database: DatabaseConnection, mode: LaunchMode) -> ServerScene {
+fn scene(data_dir: &Path, database: DatabaseConnection) -> ServerScene {
     ServerScene {
-        data_dir: data_dir.to_path_buf(),
-        launch: LaunchChoice {
-            mode,
-            overridden_by: None,
-        },
-        switch: SwitchPending::new(),
-        attached: None,
+        data_dir: data_dir.to_owned(),
+        launch: LaunchChoice::default(),
+        attached: BTreeMap::new(),
+        router: Some(EnvironmentRouter::new(database.clone())),
         supervisor: None,
         database: Some(database),
     }
 }
 
-fn refused(answer: &ServerAnswer) -> &'static str {
-    match answer {
-        ServerAnswer::Refused(refusal) => refusal.refused,
-        other => panic!("expected a refusal, got {other:?}"),
-    }
+#[tokio::test]
+async fn settings_includes_both_device_kinds_even_before_connecting() {
+    let (directory, database) = store().await;
+    let value = scene(directory.path(), database).read().await;
+    assert_eq!(value.environments.len(), 2);
+    assert_eq!(value.environments[0].kind, ServerMode::BuiltIn);
+    assert_eq!(value.environments[1].kind, ServerMode::Attached);
+    assert!(value.environments[1].connection.is_none());
 }
 
-/// [overhaul-943] Leaving this launch's mode raises the flag the installed host follows,
-/// so new chats are refused until restart; switching back clears it.
 #[tokio::test]
-async fn overhaul_943_leaving_the_launch_mode_holds_new_chats_and_returning_releases_them() {
-    let data = tempfile::tempdir().unwrap();
-    let (_db_dir, database) = store().await;
-    let scene = scene(data.path(), database.clone(), LaunchMode::BuiltIn);
-    let config = ChatHostConfig::new("/usr/bin/false".into(), 47398, data.path()).unwrap();
-    let supervisor = ChatHostSupervisor::start(config);
-    let slot = ChatHostSlot::new();
-    let watcher =
-        install_chat_launches(&supervisor, &slot, database, None, scene.switch.clone()).unwrap();
-    let host = slot.host().unwrap();
-    assert!(!host.switching_servers());
+async fn first_sign_in_supplies_the_default_used_by_board_sharing() {
+    let (directory, database) = store().await;
+    let scene = scene(directory.path(), database);
+    assert_eq!(scene.default_chat_device().1.mode, ServerMode::BuiltIn);
 
-    let answer = scene.set_mode(ServerMode::Attached).await;
-    let ServerAnswer::State(state) = answer else {
-        panic!("expected the state, got {answer:?}");
+    save_legacy_sign_in(directory.path(), "env-personal");
+    assert!(read_chat_device_default(directory.path()).is_none());
+
+    let (_, default) = scene.default_chat_device();
+    let settings = scene.read().await;
+    assert_eq!(default.mode, ServerMode::Attached);
+    assert_eq!(default.environment_id.as_deref(), Some("env-personal"));
+    assert_eq!(settings.default_chat_device, default.mode);
+    assert_eq!(settings.default_environment_id, default.environment_id);
+    assert_eq!(settings.saved_mode, ServerMode::BuiltIn);
+
+    scene.remember_initial_attached_default().unwrap();
+    save_legacy_sign_in(directory.path(), "env-later");
+    scene.remember_initial_attached_default().unwrap();
+    assert_eq!(read_chat_device_default(directory.path()), Some(default));
+
+    let ServerAnswer::State(_) = scene.set_mode(ServerMode::BuiltIn, None).await else {
+        panic!("the user can explicitly choose the built-in device");
+    };
+    let (_, default) = scene.default_chat_device();
+    assert_eq!(default.mode, ServerMode::BuiltIn);
+    assert_eq!(default.environment_id, None);
+}
+
+#[tokio::test]
+// [overhaul-943]
+async fn changing_the_default_is_immediate_and_disconnect_counts_only_its_environment() {
+    let (directory, database) = store().await;
+    database.execute_unprepared(
+        "INSERT INTO agent_runs (id,host,t3_environment_id) VALUES ('live','t3_thread','env-busy')",
+    ).await.unwrap();
+    save_legacy_sign_in(directory.path(), "env-busy");
+    save_legacy_sign_in(directory.path(), "env-idle");
+    let scene = scene(directory.path(), database);
+
+    let ServerAnswer::State(state) = scene.set_mode(ServerMode::Attached, Some("env-busy")).await
+    else {
+        panic!("live work does not block changing the default");
+    };
+    assert_eq!(state.launch_mode, LaunchMode::Attached);
+    assert_eq!(state.default_environment_id.as_deref(), Some("env-busy"));
+    assert_eq!(state.environments.len(), 3);
+    assert_eq!(state.blocking.live_runs, 1);
+    assert!(matches!(
+        scene.disconnect(Some("env-busy")).await,
+        ServerAnswer::Refused(ServerRefusal {
+            refused: "workBlocks",
+            ..
+        })
+    ));
+
+    let disconnected = scene.disconnect(Some("env-idle")).await;
+    assert!(matches!(&disconnected, ServerAnswer::Disconnected { .. }));
+    let saved = saved_connections(directory.path());
+    assert_eq!(saved.len(), 1);
+    assert_eq!(saved[0].environment_id, "env-busy");
+    let public = serde_json::to_string(&disconnected).unwrap();
+    assert!(!public.contains(SENTINEL_SIGN_IN));
+    assert!(!public.contains("bearer"));
+}
+
+#[tokio::test]
+async fn a_development_override_reports_the_same_effective_default_as_routing() {
+    let (directory, database) = store().await;
+    save_legacy_sign_in(directory.path(), "env-personal");
+    let mut scene = scene(directory.path(), database);
+    scene.launch = LaunchChoice {
+        mode: LaunchMode::BuiltIn,
+        overridden_by: Some("TICKETRY_T3_EXECUTABLE"),
+    };
+    scene.remember_initial_attached_default().unwrap();
+    assert!(read_chat_device_default(directory.path()).is_none());
+    let ServerAnswer::State(state) = scene
+        .set_mode(ServerMode::Attached, Some("env-personal"))
+        .await
+    else {
+        panic!("the saved preference is still writable");
     };
     assert_eq!(state.saved_mode, ServerMode::Attached);
-    assert_eq!(state.launch_mode, LaunchMode::BuiltIn);
-    assert!(host.switching_servers());
-    assert!(!slot.accepts_ticket_launches());
-    assert_eq!(slot.ready_for_new_chat().err(), Some(RunHostError::Unavailable));
-
-    assert!(matches!(
-        scene.set_mode(ServerMode::BuiltIn).await,
-        ServerAnswer::State(_)
-    ));
-    assert!(!host.switching_servers());
-    assert_eq!(read_server_mode(data.path()), ServerMode::BuiltIn);
-    watcher.shutdown().await;
-    supervisor.shutdown().await;
+    assert_eq!(state.default_chat_device, ServerMode::BuiltIn);
+    assert_eq!(state.default_environment_id, None);
 }
 
-/// A live chat run refuses a mode change and a Disconnect, and nothing is
-/// written; returning to this launch's mode is still allowed.
 #[tokio::test]
-async fn overhaul_943_a_live_chat_run_refuses_switching_and_disconnecting() {
-    let data = tempfile::tempdir().unwrap();
-    let (_db_dir, database) = store().await;
-    live_chat_run(&database, "env-mine").await;
-    save_sign_in(data.path(), "env-mine");
-    write_server_mode(data.path(), ServerMode::Attached).unwrap();
-    let scene = scene(data.path(), database, LaunchMode::Attached);
+async fn a_saved_alias_of_the_builtin_environment_cannot_be_disconnected() {
+    let (directory, database) = store().await;
+    let userdata = directory.path().join("chat-host/t3-home/userdata");
+    std::fs::create_dir_all(&userdata).unwrap();
+    std::fs::write(userdata.join("environment-id"), "env-reserved").unwrap();
+    save_legacy_sign_in(directory.path(), "env-reserved");
+    let scene = scene(directory.path(), database);
 
-    let answer = scene.set_mode(ServerMode::BuiltIn).await;
-    assert_eq!(refused(&answer), "workBlocks");
+    let state = scene.read().await;
     assert_eq!(
-        serde_json::to_value(&answer).unwrap()["blocking"],
-        serde_json::json!({"liveRuns": 1, "pendingCleanups": 0})
+        state.environments[0].environment_id.as_deref(),
+        Some("env-reserved")
     );
-    assert_eq!(read_server_mode(data.path()), ServerMode::Attached, "nothing saved");
-    assert!(!scene.switch.is_set());
-
-    assert_eq!(refused(&scene.disconnect().await), "workBlocks");
-    assert!(saved_connection(data.path()).is_some(), "the sign-in is kept");
-
-    write_server_mode(data.path(), ServerMode::BuiltIn).unwrap();
-    scene.switch.set(true);
+    assert_eq!(state.environments[1].environment_id, None);
+    assert!(scene.connection(Some("env-reserved")).is_none());
     assert!(matches!(
-        scene.set_mode(ServerMode::Attached).await,
-        ServerAnswer::State(_)
-    ));
-    assert!(!scene.switch.is_set(), "returning to the launch mode is never refused");
-}
-
-/// Connect refuses another server while the saved one's work blocks, before
-/// the code is exchanged; the same server, or none saved, is admitted.
-#[tokio::test]
-async fn overhaul_943_connect_admits_another_server_only_when_the_saved_one_is_idle() {
-    let data = tempfile::tempdir().unwrap();
-    let (_db_dir, database) = store().await;
-    live_chat_run(&database, "env-mine").await;
-    let scene = scene(data.path(), database, LaunchMode::Attached);
-
-    assert_eq!(
-        scene.admit_server(Some("env-mine"), "env-other").await,
-        Err(BlockingWork {
-            live_runs: 1,
-            pending_cleanups: 0
+        scene.disconnect(Some("env-reserved")).await,
+        ServerAnswer::Refused(ServerRefusal {
+            refused: "notConnected",
+            ..
         })
-    );
-    assert_eq!(scene.admit_server(Some("env-mine"), "env-mine").await, Ok(()));
-    assert_eq!(scene.admit_server(None, "env-other").await, Ok(()));
-    assert_eq!(scene.admit_server(Some("env-idle"), "env-other").await, Ok(()));
-
-    assert_eq!(
-        refused(&scene.connect("not a link").await),
-        "notAPairingLink"
-    );
-}
-
-/// No answer the page receives, state or refusal, carries the sign-in.
-#[tokio::test]
-async fn no_answer_carries_the_saved_sign_in() {
-    let data = tempfile::tempdir().unwrap();
-    let (_db_dir, database) = store().await;
-    save_sign_in(data.path(), "env-mine");
-    let idle = scene(data.path(), database.clone(), LaunchMode::Attached);
-    let state = idle.read().await;
-    assert_eq!(
-        state.connection.as_ref().map(|c| c.server_version.as_str()),
-        Some("0.1.14")
-    );
-    let mut answers = vec![
-        serde_json::to_string(&ServerAnswer::State(state)).unwrap(),
-        serde_json::to_string(&idle.connect("http://127.0.0.1:1/").await).unwrap(),
-    ];
-    live_chat_run(&database, "env-mine").await;
-    answers.push(serde_json::to_string(&idle.set_mode(ServerMode::BuiltIn).await).unwrap());
-    answers.push(serde_json::to_string(&idle.disconnect().await).unwrap());
-    database
-        .execute_unprepared("DELETE FROM agent_runs")
-        .await
-        .unwrap();
-    answers.push(serde_json::to_string(&idle.disconnect().await).unwrap());
-    for answer in &answers {
-        assert!(!answer.contains(SENTINEL_SIGN_IN), "{answer}");
-        assert!(!answer.contains("bearer"), "{answer}");
-    }
-    assert!(answers.last().unwrap().contains("\"removedRunServers\":false"));
-    assert!(saved_connection(data.path()).is_none());
+    ));
 }

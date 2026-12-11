@@ -1,4 +1,4 @@
-use sea_orm::{DatabaseConnection, EntityTrait};
+use sea_orm::{ConnectionTrait, DatabaseConnection, EntityTrait};
 use serde::{Deserialize, Serialize};
 
 use super::{
@@ -7,7 +7,7 @@ use super::{
 };
 
 const INSTANT_SCOPE: &str = "host";
-const INSTANT_KEY: &str = "instant_launch";
+use crate::board_people::preferences;
 pub const MAX_INITIAL_PROMPT_CHARACTERS: usize = 8_000;
 /// The hosts a new Conversation may default to. These are `RunHostKind`'s
 /// stored names; ticketry-settings is config tier and cannot name that type,
@@ -68,7 +68,8 @@ pub(crate) fn decode(value: &str) -> Option<InstantLaunchSettings> {
 pub async fn read(
     repository: &AppSettingRepository,
 ) -> Result<Option<app_settings::Model>, SettingsPersistenceError> {
-    let row = repository.get(&scope()?, &key()?).await?;
+    let (scope, key) = fixed_identity(&repository.database()).await?;
+    let row = repository.get(&scope, &key).await?;
     let Some(row) = row else {
         return Ok(None);
     };
@@ -84,22 +85,29 @@ pub async fn read(
 }
 
 pub async fn load(database: &DatabaseConnection) -> Result<InstantLaunchSettings, sea_orm::DbErr> {
-    let row = app_settings::Entity::find_by_id((INSTANT_SCOPE.to_owned(), INSTANT_KEY.to_owned()))
-        .one(database)
-        .await?;
+    let (scope, key) = fixed_identity(database)
+        .await
+        .map_err(|error| sea_orm::DbErr::Custom(error.to_string()))?;
+    let row =
+        app_settings::Entity::find_by_id((scope.as_str().to_owned(), key.as_str().to_owned()))
+            .one(database)
+            .await?;
     Ok(row.and_then(|row| decode(&row.value)).unwrap_or_default())
 }
 
-pub(super) fn fixed_identity() -> Result<(SettingScope, SettingKey), SettingsPersistenceError> {
-    Ok((scope()?, key()?))
+pub async fn load_for_person(
+    database: &impl ConnectionTrait, person_id: &str,
+) -> Result<InstantLaunchSettings, sea_orm::DbErr> {
+    let row = app_settings::Entity::find_by_id((
+        format!("person:{person_id}"), preferences::INSTANT_LAUNCH.to_owned(),
+    )).one(database).await?;
+    Ok(row.and_then(|row| decode(&row.value)).unwrap_or_default())
 }
 
-fn scope() -> Result<SettingScope, SettingsPersistenceError> {
-    SettingScope::new(INSTANT_SCOPE)
-}
-
-fn key() -> Result<SettingKey, SettingsPersistenceError> {
-    SettingKey::new(INSTANT_KEY)
+pub(super) async fn fixed_identity(
+    database: &impl ConnectionTrait,
+) -> Result<(SettingScope, SettingKey), SettingsPersistenceError> {
+    preferences::fixed_identity(database, INSTANT_SCOPE, preferences::INSTANT_LAUNCH).await
 }
 
 #[cfg(test)]

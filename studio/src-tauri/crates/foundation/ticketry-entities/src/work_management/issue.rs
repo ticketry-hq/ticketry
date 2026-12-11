@@ -15,7 +15,8 @@ pub struct Model {
     pub sprint_id: Option<String>,
     pub state_revision: i64,
     pub name: String,
-    pub sequence_id: i32,
+    #[sea_orm(column_type = "Text")]
+    pub sequence_id: crate::TicketNumber,
     pub is_archived: bool,
     pub rank: String,
     pub description: String,

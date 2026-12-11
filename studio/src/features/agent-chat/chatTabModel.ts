@@ -1,6 +1,7 @@
+import type { BoardRunLocation } from "../agents/status";
 import type { SessionTab } from "../agents/terminal";
 import type { InstantRunTicket } from "../agents/terminal";
-import type { TaskChatRun } from "./taskChatRuns";
+import { taskChatName, type TaskChatRun } from "./taskChatRuns";
 
 /** What one chat tab presents. */
 export interface ChatTab {
@@ -10,11 +11,14 @@ export interface ChatTab {
   /** The terminal tab the chat sits beside; null for a hosted chat, which has none. */
   readonly terminalSessionId: string | null;
   readonly label: string;
+  /** Name within a ticket; conversation and development tabs use Chat. */
+  readonly ticketChatName?: string;
   readonly ended: boolean;
   /** How an ended chat run ended: exited, lost, terminated or failed. */
   readonly endKind: string | null;
   /** A turn started on the chat host after the run ended. */
   readonly outsideActivityAt: string | null;
+  readonly location?: BoardRunLocation | null;
 }
 
 export type ChatTabs = ReadonlyMap<string, ChatTab>;
@@ -75,9 +79,11 @@ export function chatTabsFor(sources: ChatTabSources): ChatTabs {
       hosted: true,
       terminalSessionId: null,
       label: sources.ticketTitle || "Chat",
+      ticketChatName: taskChatName(run),
       ended: run.ended,
       endKind: run.endKind,
       outsideActivityAt: run.outsideActivityAt,
+      ...(run.location ? { location: run.location } : {}),
     });
   }
   for (const terminal of sources.terminalTabs) {

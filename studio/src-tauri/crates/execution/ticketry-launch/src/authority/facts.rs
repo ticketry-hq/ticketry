@@ -74,7 +74,7 @@ pub(super) async fn task_prompt_facts(
     Ok(TaskPromptFacts {
         name: task.name.clone(),
         work_item_id: canonical(&task.id),
-        sequence_id: Some(i64::from(task.sequence_id)),
+        sequence_id: Some(task.sequence_id.clone()),
         project_id: canonical(&task.project_id),
         module_id: canonical(module_id),
         local_module_folder,
@@ -125,7 +125,7 @@ pub(super) async fn module_task_summaries(
         };
         summaries.push(TaskSummary {
             name: row.name,
-            sequence_id: Some(i64::from(row.sequence_id)),
+            sequence_id: Some(row.sequence_id),
             state,
         });
     }

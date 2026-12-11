@@ -6,6 +6,10 @@ use ticketry_entities::{agent_run, session, stage_pipeline_step_attempt};
 
 #[tokio::test]
 async fn ended_holder_during_merge_check_requeues_without_spending_an_attempt() {
+    // Stage pipelines are a core-edition capability.
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+        return;
+    }
     let f = Fixture::new().await;
     let backend = f.db.get_database_backend();
     for statement in [
@@ -22,6 +26,7 @@ async fn ended_holder_during_merge_check_requeues_without_spending_an_attempt() 
         started_at: Set(chrono::Utc::now().to_rfc3339()),
         scope: Set("task".into()),
         launch_unattended: Set(false),
+        workflow_chat: Set(true),
         ..Default::default()
     })
     .exec(&f.db)

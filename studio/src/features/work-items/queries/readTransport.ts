@@ -19,7 +19,7 @@ export async function readWorkItem(id: string): Promise<WorkItem> {
         query: WorkTrackerWorkItemByKeyDocument,
         variables: {
           projectSlug: key[1]!.toUpperCase(),
-          sequenceId: Number(key[2]),
+          sequenceId: key[2],
         },
         fetchPolicy: "network-only" as const,
       })

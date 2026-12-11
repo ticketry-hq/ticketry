@@ -21,6 +21,7 @@ pub enum TerminalOutcome {
     Exited,
     Lost,
     Terminated,
+    Moved,
     Failed,
 }
 
@@ -30,6 +31,7 @@ impl TerminalOutcome {
             Self::Exited => "exited",
             Self::Lost => "lost",
             Self::Terminated => "terminated",
+            Self::Moved => "moved",
             Self::Failed => "failed",
         }
     }
@@ -37,14 +39,14 @@ impl TerminalOutcome {
     pub fn lifecycle_state(self) -> &'static str {
         match self {
             Self::Failed => "error",
-            Self::Exited | Self::Lost | Self::Terminated => "exited",
+            Self::Exited | Self::Lost | Self::Terminated | Self::Moved => "exited",
         }
     }
 
     pub fn public_state(self) -> &'static str {
         match self {
             Self::Lost => "lost",
-            Self::Exited | Self::Terminated | Self::Failed => "exited",
+            Self::Exited | Self::Terminated | Self::Moved | Self::Failed => "exited",
         }
     }
 }

@@ -26,7 +26,7 @@ const initialRow = {
   __typename: "WorktrackerIssue",
   id: "planning-story",
   name: "Old title",
-  sequenceId: 42,
+  sequenceId: "42",
   rank: "V",
   parentId: null,
   moduleId: "old-epic",

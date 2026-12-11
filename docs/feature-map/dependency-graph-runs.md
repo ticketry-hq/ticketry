@@ -325,7 +325,7 @@ an explicit environment override is preserved.
 - `studio/src-tauri/crates/execution/ticketry-agent-execution/src/execution/graph_run` and `studio/src-tauri/crates/execution/ticketry-agent-execution/src/execution/reconciliation`: restricted Graph Run mutations and automatic advancement.
 - `studio/e2e/graph-campaign-workflow-support.ts`: creates the minimal disposable workflow through generated operations when core starts without seeded Story/Implementation types.
 - `studio/src-tauri/crates/surfaces/ticketry-mcp/src/launch_tools.rs` and `studio/src-tauri/crates/surfaces/ticketry-mcp/src/read_tools.rs`: agent graph entry points.
-- [One live agent per work item ADR](../../studio/docs/adr/0013-one-live-agent-per-work-item-decided-by-the-edge.md): replacement and liveness constraints.
+- [Several chats on one ticket ADR](../../studio/docs/adr/0016-several-chats-on-one-ticket.md): Graph Run launches are Workflow runs. Eligibility, retry cleanup and serial frontiers consider Workflow runs, so an Added run does not block a campaign.
 
 ## Gotchas
 

@@ -52,7 +52,8 @@ fn chain_steps_increase_across_both_sources() {
             .map(|step| step.step)
             .collect::<Vec<_>>()
             .starts_with(&[
-                44, 45, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69,
+                44, 45, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65,
+                66, 67, 68, 69,
             ]),
         "the frozen historical step prefix must remain unchanged"
     );
@@ -91,15 +92,26 @@ async fn catalog_failures_keep_every_historical_startup_label() {
 }
 
 #[tokio::test]
-async fn the_chat_journal_step_has_no_migration_id_and_creates_both_tables_idempotently() {
+async fn the_chat_journal_step_has_no_migration_id_and_creates_its_three_tables_idempotently() {
     let steps = chain().unwrap();
     let chat = steps.iter().find(|step| step.label == "0070-chat").unwrap();
     assert_eq!(chat.step, 70);
     assert_eq!(chat.migration_id, None);
     assert_eq!(
-        ORDERED_MIGRATION_IDS.last().copied(),
-        Some(ticketry_agent_execution::RECOVERY_MIGRATION_ID),
-        "the last migration id stays 0069"
+        steps
+            .iter()
+            .find(|step| step.step == 72)
+            .unwrap()
+            .migration_id,
+        Some(ticketry_work_management::TICKET_NUMBER_MIGRATION_ID)
+    );
+    assert!(
+        ORDERED_MIGRATION_IDS.windows(2).any(|pair| pair
+            == [
+                ticketry_agent_execution::RECOVERY_MIGRATION_ID,
+                ticketry_work_management::TICKET_NUMBER_MIGRATION_ID,
+            ]),
+        "the chat step adds no migration id between 0069 and 0072"
     );
     let database = sea_orm::Database::connect("sqlite::memory:").await.unwrap();
     use sea_orm::ConnectionTrait;
@@ -121,5 +133,8 @@ async fn the_chat_journal_step_has_no_migration_id_and_creates_both_tables_idemp
         .into_iter()
         .map(|row| row.try_get::<String>("", "name").unwrap())
         .collect::<Vec<_>>();
-    assert_eq!(tables, ["t3_cleanup_journal", "t3_thread_commands"]);
+    assert_eq!(
+        tables,
+        ["t3_cleanup_journal", "t3_run_servers", "t3_thread_commands"]
+    );
 }

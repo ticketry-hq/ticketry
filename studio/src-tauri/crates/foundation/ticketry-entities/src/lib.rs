@@ -12,6 +12,7 @@
 //! relation code refers to those module namespaces; the private ancestors
 //! keep the group paths unreachable from outside this crate.
 
+mod board;
 mod documents;
 mod execution;
 mod foundation;
@@ -19,13 +20,34 @@ mod graphql_scalars;
 mod runs;
 mod settings;
 mod terminals;
+mod ticket_number;
 mod work_management;
 mod workspace_runtime;
 mod worktrees;
 
+pub type BoardChatMoveReceiptActiveModel = runs::board_chat_move_receipt::ActiveModel;
+pub type BoardChatMoveReceiptColumn = runs::board_chat_move_receipt::Column;
+pub type BoardChatMoveReceiptEntity = runs::board_chat_move_receipt::Entity;
+
+pub type BoardModuleFolderPresenceColumn = board::board_module_folder_presence::Column;
+pub type BoardModuleFolderPresenceEntity = board::board_module_folder_presence::Entity;
+pub type BoardModuleFolderPresenceModel = board::board_module_folder_presence::Model;
+pub type BoardWorktreePresenceColumn = board::board_worktree_presence::Column;
+pub type BoardWorktreePresenceEntity = board::board_worktree_presence::Entity;
+pub type BoardWorktreePresenceModel = board::board_worktree_presence::Model;
+
+pub type BoardMacActiveModel = board::board_mac::ActiveModel;
+pub type BoardMacColumn = board::board_mac::Column;
+pub type BoardMacEntity = board::board_mac::Entity;
+pub type PersonActiveModel = board::person::ActiveModel;
+pub type PersonEntity = board::person::Entity;
+pub type PersonModel = board::person::Model;
 pub use documents::{
     design_document, register_entity_modules as register_document_entities, DESIGN_DOCUMENT_OBJECT,
 };
+pub type BoardDesignFileActiveModel = documents::board_design_file::ActiveModel;
+pub type BoardDesignFileColumn = documents::board_design_file::Column;
+pub type BoardDesignFileEntity = documents::board_design_file::Entity;
 pub use execution::{
     agent_execution, graph_run, launch_claim,
     register_entity_modules as register_execution_entities,
@@ -38,6 +60,11 @@ pub use runs::{
 };
 pub use settings::{app_settings, module_link, MODULE_LINK_OBJECT};
 pub use terminals::{cleanup_effect, launch_material, session, viewer_lease};
+pub use ticket_number::{TicketNumber, TICKET_NUMBER_OVERFLOW};
+pub type TicketHistoryActiveModel = work_management::ticket_history::ActiveModel;
+pub type TicketHistoryColumn = work_management::ticket_history::Column;
+pub type TicketHistoryEntity = work_management::ticket_history::Entity;
+pub type TicketHistoryEntry = work_management::ticket_history::Model;
 pub use work_management::{
     agent_model, agent_model_reasoning_level, attachment, issue, issue_blocker, issue_label,
     issue_type, issue_type_transition, label, launch_binding, launch_policy_decision,

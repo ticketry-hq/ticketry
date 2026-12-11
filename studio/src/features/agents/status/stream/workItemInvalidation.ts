@@ -26,6 +26,7 @@ import {
   GeneratedWorkTrackerWorkItemFieldsFragmentDoc,
   WorkTrackerModuleOpenDocument,
   WorkTrackerReviewFindingsDocument,
+  WorkTrackerTicketHistoryDocument,
   WorkTrackerWorkItemDocument,
 } from "../../../work-items";
 import { refreshProjectStorySprintIndex } from "../../../work-items";
@@ -47,6 +48,7 @@ export function createWorkItemInvalidator(
   windowMs: number = WORK_ITEM_INVALIDATION_WINDOW_MS,
 ): WorkItemInvalidator {
   const pending = new Set<string>();
+  const historyChanges = new Set<string>();
   const removed = new Set<string>();
   const moduleProjects = new Set<string>();
   const planningProjects = new Set<string>();
@@ -68,11 +70,13 @@ export function createWorkItemInvalidator(
     }
     const ids = [...pending];
     const evicted = [...removed];
+    const histories = [...historyChanges];
     const projects = [...moduleProjects];
     const planning = [...planningProjects];
     const sprintIndexes = [...sprintIndexProjects];
     const modules = [...taskModules];
     pending.clear();
+    historyChanges.clear();
     removed.clear();
     moduleProjects.clear();
     planningProjects.clear();
@@ -98,6 +102,16 @@ export function createWorkItemInvalidator(
         fetchPolicy: "network-only",
         context: { queryDeduplication: false },
       }).catch(() => owe(pending, id));
+    }
+    if (histories.length > 0) {
+      const issues = new Set(histories.map(compactWorktrackerId));
+      void client.refetchQueries({
+        include: [WorkTrackerTicketHistoryDocument],
+        onQueryUpdated: (query) => {
+          const id = query.variables.issueId;
+          return typeof id === "string" && issues.has(id) ? query.refetch() : false;
+        },
+      }).catch(() => histories.forEach((id) => owe(historyChanges, id)));
     }
     for (const projectId of sprintIndexes) {
       void refreshProjectStorySprintIndex(projectId, client).catch(() => {});
@@ -148,7 +162,9 @@ export function createWorkItemInvalidator(
           },
           optimistic: false,
         })?.module_id;
+      if (fact.historyChanged && !fact.removed) historyChanges.add(fact.workItemId);
       if (fact.removed) {
+        historyChanges.delete(fact.workItemId);
         removed.add(fact.workItemId);
         pending.delete(fact.workItemId);
       } else if (fact.itemKind !== "module" && !convergedLocally) {
@@ -172,6 +188,7 @@ export function createWorkItemInvalidator(
     cancel() {
       epoch += 1;
       pending.clear();
+      historyChanges.clear();
       removed.clear();
       moduleProjects.clear();
       planningProjects.clear();

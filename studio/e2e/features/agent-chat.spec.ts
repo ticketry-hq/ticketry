@@ -1,3 +1,7 @@
+import { mockRemoteChatView } from "../remote-chat-view-support";
+import { exerciseMultipleTicketChats } from "../ticket-chats-support";
+import { ensureWorkflowFixture } from "../workflow-fixture";
+import { createWorkItem } from "../support";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { featureSuite } from "./featureSuite";
 import { createConversationModule, fixtureConversation, observeConversationLaunch, releaseConversation, removeConversationModule } from "../conversation-support";
@@ -119,6 +123,44 @@ featureSuite("agent-chat", { isolation: "case" }, () => {
   test.afterEach(async () => {
     if (runId) await releaseConversation(runId);
     if (context) await removeConversationModule(context.folder);
+  });
+
+  test("keeps separate workflow and added task chats", { tag: "@case-agent-chat-multiple-task-runs" }, async ({ page, request }) => {
+    const types = (await ensureWorkflowFixture(request, context.project.id)).issue_types.nodes;
+    const story = types.find((type) => type.name === "Story")!;
+    const task = await createWorkItem(request, context.project.id, {
+      name: "Ticket with two chats", parent_id: context.module.id, issue_type_id: story.id,
+    });
+    await exerciseMultipleTicketChats(page, {
+      projectId: context.project.id, moduleId: context.module.id, moduleName: context.module.name,
+      taskId: task.id, taskName: task.name,
+    });
+  });
+
+  test("offers the verified external thread until the remote version matches", { tag: "@case-agent-chat-remote-version" }, async ({ page, request }) => {
+    const types = (await ensureWorkflowFixture(request, context.project.id)).issue_types.nodes;
+    const story = types.find((type) => type.name === "Story")!;
+    const task = await createWorkItem(request, context.project.id, {
+      name: "Remote compatibility", parent_id: context.module.id, issue_type_id: story.id,
+    });
+    await exerciseMultipleTicketChats(page, {
+      projectId: context.project.id, moduleId: context.module.id, moduleName: context.module.name,
+      taskId: task.id, taskName: task.name, remoteWorkflow: true,
+      remoteCompatibility: await mockRemoteChatView(page),
+    });
+  });
+
+  test("names the unreachable owning Mac and recovers through Retry", { tag: "@case-agent-chat-remote-unreachable" }, async ({ page, request }) => {
+    const types = (await ensureWorkflowFixture(request, context.project.id)).issue_types.nodes;
+    const story = types.find((type) => type.name === "Story")!;
+    const task = await createWorkItem(request, context.project.id, {
+      name: "Remote unreachable", parent_id: context.module.id, issue_type_id: story.id,
+    });
+    await exerciseMultipleTicketChats(page, {
+      projectId: context.project.id, moduleId: context.module.id, moduleName: context.module.name,
+      taskId: task.id, taskName: task.name, remoteWorkflow: true,
+      remoteUnreachable: await mockRemoteChatView(page, { unreachable: true }),
+    });
   });
 
   test("offers a chat tab beside the run's terminal and links to the thread", { tag: "@case-agent-chat-browser-link" }, async ({ page }) => {
@@ -425,6 +467,7 @@ featureSuite("agent-chat", { isolation: "case" }, () => {
 
   test("shows no chat host install state in the browser and keeps the desktop-app note", { tag: "@case-agent-chat-host-install" }, async ({ page }) => {
     await chatHostInstallCases.agentChatHostInstall(page, { moduleId: context.module.id, open: () => openModuleTab(page) });
+    await expect(page.getByRole("combobox", { name: "Chat device" })).toHaveCount(0);
   });
 
   test("keeps the terminal when the chat endpoint fails", { tag: "@case-agent-chat-endpoint-error" }, async ({ page }) => {

@@ -233,23 +233,33 @@ points the replacement at it when it exists.
 _Avoid_: Handoff (unqualified), session summary, context dump
 
 **Agent move**:
-A workflow state change made by an agent or by Run Now. It enforces one live
-agent per work item: a replacing edge ends the current agent before anything
-new starts, a handoff edge continues it.
+A workflow state change made by an agent. A replacing edge ends the Workflow
+chat before its replacement starts; a handoff edge continues it. Added chats
+stay live. A closed state ends every chat on the ticket.
 _Avoid_: Automated move, MCP transition, system move
 
 **Manual move**:
-A workflow state change a person makes in Studio. While the work item has a
-live agent it leaves that agent alone and starts nothing; when no agent is
-live it behaves as an agent move would.
+A workflow state change a person makes in Studio. The destination's launch
+policy decides whether to start work. When it does, the edge replaces or
+continues the Workflow chat and leaves Added chats live, as an agent move
+would. A closed state ends every chat on the ticket.
 _Avoid_: Human transition, drag, direct move
 
-**One live agent**:
-The rule that a work item has at most one live task run at any moment. Any
-deliberate launch on the work item — agent move, Run Now, retry — ends the
-current run before it starts another; if the current run cannot be ended,
-nothing starts and the failure is shown for retry.
-_Avoid_: Agent stacking, parallel agents, run slot
+**Person**:
+A stable identity and a name on a shared board. Every Board Mac belongs to
+one Person, and several Board Macs can belong to the same Person. A Person
+is not an account and carries no permissions.
+
+**Workflow chat**:
+A ticket run that the transition edge can continue or replace. Automation and
+Graph Run create a Workflow chat. A person starting a chat creates one when
+the ticket has no live Workflow chat. The mark is permanent and applies to
+both the terminal and chat hosts.
+
+**Added chat**:
+A run a person starts beside a live Workflow chat. State moves leave it
+running until the ticket enters a closed group. Its own End or self-termination
+also ends it.
 
 **Run self-termination**:
 An agent-initiated action that ends only the agent's own active Studio run. A
@@ -290,11 +300,15 @@ action inside one keymap context. Each action has exactly one binding; there
 are no alternate chords or multi-key sequences.
 _Avoid_: Shortcut mapping, hotkey list entry, key sequence
 
+**Resume point**:
+The project, module, ticket choices and active tabs last used by a Person.
+Ticketry can adopt it when their window opens or becomes active.
+
 **Binding override**:
-A user-recorded binding that replaces an action's default. Only overrides are
-persisted — host-level, shared by every client of one backend — so unmodified
-actions follow the app's defaults as they evolve. Removing an override restores
-the default.
+A user-recorded binding that replaces an action's default. A Person's Board
+Macs share the same overrides. An unshared installation keeps its overrides
+locally. Unmodified actions follow the app's defaults as they evolve, and
+removing an override restores the default.
 _Avoid_: Custom keymap file, full keymap snapshot, per-device shortcut
 
 **Reserved chord**:

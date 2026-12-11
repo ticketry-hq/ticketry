@@ -11,6 +11,7 @@ use super::{
     public_id::hyphenate,
     scope,
     tool_surface::{ToolCall, TypedTool, TypedTools},
+    work_facts::work_facts,
 };
 
 pub(super) fn typed_tools() -> TypedTools {
@@ -43,7 +44,8 @@ async fn attach_file(call: ToolCall, request: Attachment) -> Result<Value, Comma
         .to_owned();
     let content = std::fs::read(path)
         .map_err(|_| CommandError::Storage("Could not read attachment file.".to_owned()))?;
-    let row = ticketry_work_management::create_attachment(
+    let facts = work_facts(database).await;
+    let row = ticketry_work_management::create_attachment_with_facts(
         database,
         &call.storage,
         ticketry_work_management::CreateAttachment {
@@ -52,6 +54,7 @@ async fn attach_file(call: ToolCall, request: Attachment) -> Result<Value, Comma
             mime_type: Some("application/octet-stream".to_owned()),
             content,
         },
+        facts.as_ref(),
     )
     .await?;
     Ok(json!({"success": true, "message": "Attached", "data": {"asset_id": hyphenate(&row.id)}}))

@@ -1,3 +1,6 @@
+import type { ChatDevice, ChatServerState } from "../runtime/chatServerPayload";
+import { ChatServerBlock } from "../features/agent-chat/server-mode";
+import { resetChatServerForTests } from "../features/agent-chat/server-mode/chatServerStore";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { documentOperationName } from "../graphql-foundation/typedDocument";
@@ -18,7 +21,7 @@ import {
 import { seedModuleLinks } from "../features/module-links";
 import { useStudioStore } from "../features/projects/store";
 import { DefaultHostControl } from "../features/settings/instant/DefaultHostControl";
-import { initializeStudioRuntime, studioRuntime, type ChatHostStatus } from "../runtime";
+import { initializeStudioRuntime, studioRuntime, type AgentChatStateEvent, type ChatHostStatus } from "../runtime";
 import { StudioApolloProvider } from "../shared/apollo/StudioApolloProvider";
 import { useClientStore } from "../state/clientStore";
 import {
@@ -52,7 +55,7 @@ const status = (state: ChatHostStatus["state"], reason: string | null = null): C
 const READY = status("ready");
 const UNREACHABLE = status("unreachable");
 
-function installGraphQl() {
+function installGraphQl(createChat?: (variables: unknown) => void) {
   const reads = terminalSessionReadExecutor({
     readTaskTerminalSessions: async () => [],
     readScratchTerminalSessions: async () => [],
@@ -60,6 +63,10 @@ function installGraphQl() {
     readScratchResumableTerminalSessions: async () => [],
   });
   installDesktopGraphQlRuntime(async (document, variables) => {
+    if (documentOperationName(document) === "CreateAgentRun" && createChat) {
+      createChat(variables);
+      return { agent_run_create: { id: "chat-1", agent: "codex", host: "t3_thread", status: "starting" } } as never;
+    }
     if (documentOperationName(document) === "LoadInstantLaunchSetting") {
       return {
         instant_launch_setting: {
@@ -85,14 +92,18 @@ async function flush() {
 function attachedDesktop(host: ChatHostStatus) {
   const fakes = installChatHostRuntime(fakeInstallRuntime(installStatus("attached")), host);
   const agentChat = studioRuntime().agentChat!;
+  let viewStateListener: ((event: AgentChatStateEvent) => void) | undefined;
   const views = {
-    select: vi.fn(async () => {}),
+    select: vi.fn(async (_runId: string, _selection: number) => {}),
     place: vi.fn(async () => {}),
     deselect: vi.fn(async () => {}),
     setOverlay: vi.fn(async () => {}),
     focus: vi.fn(async () => {}),
     close: vi.fn(async () => {}),
-    subscribeState: vi.fn(async () => () => {}),
+    subscribeState: vi.fn(async (listener: (event: AgentChatStateEvent) => void) => {
+      viewStateListener = listener;
+      return () => { viewStateListener = undefined; };
+    }),
   };
   initializeStudioRuntime({
     ...studioRuntime(),
@@ -102,7 +113,7 @@ function attachedDesktop(host: ChatHostStatus) {
       views: views as never,
     },
   });
-  return fakes;
+  return { ...fakes, views, emitView: (event: AgentChatStateEvent) => viewStateListener?.(event) };
 }
 
 function openComposer() {
@@ -117,7 +128,7 @@ function openComposer() {
   );
 }
 
-function RunItem() {
+function RunItem({ onChoose = () => {} }: { onChoose?: (host: string, environmentId?: string) => void }) {
   const override = useRunHostOverride();
   return (
     <RunSplitButton
@@ -125,7 +136,7 @@ function RunItem() {
       pendingLabel="Starting…"
       pending={false}
       onRun={() => {}}
-      onChoose={() => {}}
+      onChoose={onChoose}
       override={override}
     >
       Run
@@ -156,6 +167,7 @@ describe("overhaul acceptance — an attached launch (the person's own T3 Code)"
 
   afterEach(() => {
     cleanup();
+    resetChatServerForTests();
     resetChatViewStateForTests();
     resetChatOverlayForTests();
     resetChatEndpointForTests();
@@ -163,6 +175,183 @@ describe("overhaul acceptance — an attached launch (the person's own T3 Code)"
     resetChatHostInstallForTests();
     uninstallChatHostRuntime();
     vi.restoreAllMocks();
+  });
+
+  it("[overhaul-949] manages each device immediately and retries launch on the explicitly chosen device", async () => {
+    tauri.desktop = true;
+    const { views, emitView, restartHost } = attachedDesktop(UNREACHABLE);
+    const builtIn: ChatDevice = { kind: "builtIn", environmentId: "env-built-in", status: READY, connection: null };
+    const attached: ChatDevice = {
+      kind: "attached", environmentId: "env-attached", status: READY,
+      connection: { serverVersion: "0.1.14", protocol: 1, expiresAt: "2030-12-09T10:00:00Z" },
+    };
+    let state: ChatServerState = {
+      savedMode: "builtIn", launchMode: "builtIn", connection: null, hostStatus: READY,
+      blocking: { liveRuns: 0, pendingCleanups: 0 }, overriddenBy: null,
+      environments: [builtIn, attached], defaultChatDevice: "builtIn",
+    };
+    let changed: undefined | (() => void);
+    const setMode = vi.fn(async (mode: "builtIn" | "attached") => {
+      state = { ...state, defaultChatDevice: mode, defaultEnvironmentId: mode === "attached" ? "env-attached" : null };
+      return state;
+    });
+    const disconnect = vi.fn(async () => ({
+      refused: "workBlocks" as const, blocking: { liveRuns: 1, pendingCleanups: 0 },
+    }));
+    const check = vi.fn(async () => state);
+    const onChoose = vi.fn();
+    const runtime = studioRuntime();
+    initializeStudioRuntime({
+      ...runtime,
+      agentChat: {
+        ...runtime.agentChat!,
+        server: {
+          read: async () => state,
+          connect: async () => state,
+          setMode,
+          disconnect,
+          check,
+          subscribeDevices: async (listener) => {
+            changed = listener;
+            return () => { changed = undefined; };
+          },
+        },
+      },
+    });
+    render(
+      <StudioApolloProvider>
+        <ChatServerBlock />
+        <RunItem onChoose={onChoose} />
+        <ChatTabBody runId="chat-on-built-in" selected hosted />
+      </StudioApolloProvider>,
+    );
+    const installed = await screen.findByRole("region", { name: "Built into Ticketry" });
+    const attachedRow = screen.getByRole("region", { name: "My T3 Code" });
+    expect(within(installed).getByText("Ready")).toBeVisible();
+    expect(within(attachedRow).getByText("Connected · T3 Code 0.1.14")).toBeVisible();
+    fireEvent.click(within(attachedRow).getByRole("button", { name: "Make My T3 Code the default" }));
+    await waitFor(() => expect(within(attachedRow).getByText("Default on this Mac")).toBeVisible());
+    expect(setMode).toHaveBeenCalledWith("attached", "env-attached");
+    expect(screen.queryByText(/Restart Ticketry/)).toBeNull();
+
+    fireEvent.click(within(attachedRow).getByRole("button", { name: "Disconnect" }));
+    expect(within(attachedRow).getByRole("button", { name: "Keep" })).toHaveFocus();
+    fireEvent.click(within(attachedRow).getByRole("button", { name: "Disconnect" }));
+    await waitFor(() => expect(within(attachedRow).getByText("End the live chat on this device first.")).toBeVisible());
+    expect(disconnect).toHaveBeenCalledWith("env-attached");
+    expect(within(installed).getByText("Ready")).toBeVisible();
+
+    await act(async () => {
+      state = { ...state, environments: [builtIn, { ...attached, status: status("failed", "signInExpired") }] };
+      changed?.();
+    });
+    expect(within(attachedRow).getByRole("button", { name: "Reconnect T3 Code" })).toBeVisible();
+    fireEvent.click(within(attachedRow).getByRole("button", { name: "Check again" }));
+    await waitFor(() => expect(check).toHaveBeenCalledWith("env-attached"));
+
+    const caret = screen.getByRole("button", { name: "Choose where to run" });
+    fireEvent.keyDown(caret, { key: "ArrowUp" });
+    const expired = screen.getByRole("menuitem", { name: "Run in chat · My T3 Code (default)" });
+    expect(expired).toHaveFocus();
+    expect(expired).toHaveAttribute("aria-disabled", "true");
+    fireEvent.keyDown(expired, { key: "Enter" });
+    expect(onChoose).not.toHaveBeenCalled();
+    fireEvent.keyDown(expired, { key: "ArrowUp" });
+    const builtInChoice = screen.getByRole("menuitem", { name: "Run in chat · Built into Ticketry" });
+    expect(builtInChoice).toHaveFocus();
+    fireEvent.keyDown(builtInChoice, { key: "Enter" });
+    expect(onChoose).toHaveBeenCalledWith("t3_thread", "env-built-in");
+    expect(caret).toHaveFocus();
+
+    await act(async () => {
+      state = {
+        ...state, defaultChatDevice: "builtIn", defaultEnvironmentId: null,
+        environments: [builtIn, { kind: "attached", status: status("off"), connection: null, environmentId: null }],
+      };
+      changed?.();
+    });
+    fireEvent.click(caret);
+    const genericChat = screen.getByRole("menuitem", { name: "Run in chat (default)" });
+    expect(genericChat).toBeVisible();
+    genericChat.focus();
+    fireEvent.keyDown(genericChat, { key: "Enter" });
+    expect(onChoose).toHaveBeenLastCalledWith("t3_thread");
+
+    await act(async () => {
+      state = {
+        ...state, defaultChatDevice: "attached", defaultEnvironmentId: "absent-device1",
+        environments: [builtIn, attached],
+      };
+      changed?.();
+    });
+    fireEvent.click(caret);
+    const menu = screen.getByRole("menu", { name: "Run item: where to run" });
+    const absent = within(menu).getByRole("menuitem", { name: "Run in chat · My T3 Code · -device1 (default)" });
+    expect(absent).toHaveAttribute("aria-disabled", "true");
+    expect(within(menu).getByRole("menuitem", { name: "Run in chat · My T3 Code" })).not.toHaveAttribute("aria-disabled");
+    fireEvent.keyDown(absent, { key: "Escape" });
+    await waitFor(() => expect(views.select).toHaveBeenCalled());
+    const selection = views.select.mock.calls.at(-1)?.[1] ?? 0;
+    const body = screen.getByTestId("agent-chat-body");
+    act(() => emitView({ runId: "chat-on-built-in", state: "live", selection }));
+    await waitFor(() => expect(within(body).queryByTestId("agent-chat-state")).toBeNull());
+    act(() => emitView({ runId: "chat-on-built-in", state: "host-unreachable", selection }));
+    fireEvent.click(within(body).getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(views.select).toHaveBeenCalledTimes(2));
+    expect(restartHost).not.toHaveBeenCalled();
+  });
+
+  it("overhaul-949: the composer holds its prompt when the chosen environment expires and sends an explicit retry", async () => {
+    tauri.desktop = true;
+    const create = vi.fn();
+    installGraphQl(create);
+    attachedDesktop(READY);
+    const builtIn: ChatDevice = { kind: "builtIn", environmentId: "env-built-in", status: READY, connection: null };
+    const attached: ChatDevice = {
+      kind: "attached", environmentId: "env-attached", status: READY,
+      connection: { serverVersion: "0.1.14", protocol: 1, expiresAt: "2030-12-09T10:00:00Z" },
+    };
+    let state: ChatServerState = {
+      savedMode: "builtIn", launchMode: "builtIn", connection: null, hostStatus: READY,
+      blocking: { liveRuns: 0, pendingCleanups: 0 }, overriddenBy: null,
+      environments: [builtIn, attached], defaultChatDevice: "builtIn",
+    };
+    let notify: undefined | (() => void);
+    const runtime = studioRuntime();
+    initializeStudioRuntime({
+      ...runtime,
+      agentChat: {
+        ...runtime.agentChat!,
+        server: {
+          read: async () => state,
+          connect: async () => state,
+          setMode: async () => state,
+          disconnect: async () => ({ server: state, removedRunServers: true }),
+          subscribeDevices: async (listener) => {
+            notify = listener;
+            return () => { notify = undefined; };
+          },
+        },
+      },
+    });
+    openComposer();
+    const device = await screen.findByRole("combobox", { name: "Chat device" });
+    fireEvent.change(device, { target: { value: "env-attached" } });
+    const prompt = screen.getByRole("textbox", { name: "First message for the new conversation" });
+    fireEvent.change(prompt, { target: { value: "Keep this prompt" } });
+    await act(async () => {
+      state = { ...state, environments: [builtIn, { ...attached, status: status("failed", "signInExpired") }] };
+      notify?.();
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/My T3 Code:.*sign-in/);
+    expect(prompt).toHaveValue("Keep this prompt");
+    expect(create).not.toHaveBeenCalled();
+    fireEvent.change(device, { target: { value: "env-built-in" } });
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    await waitFor(() => expect(create).toHaveBeenCalledWith(expect.objectContaining({
+      input: expect.objectContaining({ chatEnvironmentId: "env-built-in", prompt: "Keep this prompt" }),
+    })));
   });
 
   it("[overhaul-946] with T3 Code Ready and nothing installed, the composer offers Chat and shows no install state", async () => {

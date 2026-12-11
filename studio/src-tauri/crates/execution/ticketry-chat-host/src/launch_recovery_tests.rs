@@ -111,11 +111,13 @@ async fn a_lost_reply_is_adopted_after_restart_without_a_second_send() {
     assert_eq!(pass.adopted, 1, "{pass:?}");
     assert_eq!(fixture.effect_state(&prepared).await, "applied");
     assert_eq!(fixture.chat.launches.load(Ordering::SeqCst), 1);
-    assert!(fixture
-        .text("SELECT runtime_evidence FROM runs_launch_effects")
-        .await
-        .unwrap()
-        .contains("\"adopted\":true"));
+    assert!(
+        fixture
+            .text("SELECT runtime_evidence FROM runs_launch_effects")
+            .await
+            .unwrap()
+            .contains("\"adopted\":true")
+    );
 }
 
 #[tokio::test]
@@ -187,11 +189,13 @@ async fn a_cleanup_pending_launch_is_interrupted_and_never_adopted() {
     assert_eq!((pass.adopted, pass.cleaned), (0, 1), "{pass:?}");
     assert_eq!(fixture.chat.interrupts.load(Ordering::SeqCst), 1);
     assert_eq!(fixture.effect_state(&prepared).await, "failed");
-    assert!(!fixture
-        .text("SELECT COALESCE(runtime_evidence, '') FROM runs_launch_effects")
-        .await
-        .unwrap_or_default()
-        .contains("adopted"));
+    assert!(
+        !fixture
+            .text("SELECT COALESCE(runtime_evidence, '') FROM runs_launch_effects")
+            .await
+            .unwrap_or_default()
+            .contains("adopted")
+    );
 }
 
 #[tokio::test]
@@ -206,7 +210,11 @@ async fn a_follow_up_with_a_lost_reply_is_settled_from_the_thread() {
         .store(true, Ordering::SeqCst);
     fixture.chat.complete_turn(&thread_of(&fixture, &run).await);
     let delivery = fixture.host.deliver(&run, "and again", "root-1").await;
-    assert_eq!(delivery, Ok(Delivery::InFlight), "a lost reply after journaling");
+    assert_eq!(
+        delivery,
+        Ok(Delivery::InFlight),
+        "a lost reply after journaling"
+    );
     fixture
         .chat
         .drop_dispatch_reply
@@ -275,10 +283,12 @@ async fn an_ended_run_has_its_t3_work_stopped() {
     let pass = recovery(&fixture).pass().await;
     assert_eq!(pass.cleaned, 1, "{pass:?}");
     assert_eq!(fixture.chat.interrupts.load(Ordering::SeqCst), 1);
-    assert!(CommandJournal::pending_cleanups(&fixture.database)
-        .await
-        .unwrap()
-        .is_empty());
+    assert!(
+        CommandJournal::pending_cleanups(&fixture.database)
+            .await
+            .unwrap()
+            .is_empty()
+    );
 }
 
 #[tokio::test]
@@ -334,8 +344,8 @@ async fn a_launch_is_never_sent_into_another_environment() {
         .await
         .unwrap();
     let error = fixture.launch(&prepared).await.unwrap_err();
-    assert!(matches!(error, RunHostError::Rejected { .. }), "{error:?}");
-    assert_eq!(fixture.effect_state(&prepared).await, "failed");
+    assert!(matches!(error, RunHostError::Unavailable), "{error:?}");
+    assert_eq!(fixture.effect_state(&prepared).await, "leased");
     assert_eq!(fixture.chat.launches.load(Ordering::SeqCst), 0);
     assert!(fixture.chat.projects.lock().unwrap().is_empty());
     assert_eq!(
@@ -347,11 +357,13 @@ async fn a_launch_is_never_sent_into_another_environment() {
             .as_deref(),
         Some("env-old")
     );
-    assert!(fixture
-        .text("SELECT COALESCE(last_error_code, '') FROM runs_launch_effects")
-        .await
-        .unwrap_or_default()
-        .contains("chat_environment_changed"));
+    assert_eq!(
+        fixture
+            .text("SELECT COALESCE(last_error_code, '') FROM runs_launch_effects")
+            .await
+            .as_deref(),
+        Some("")
+    );
 }
 
 #[tokio::test]

@@ -125,7 +125,14 @@ async fn wait_confirmed(harness: &Harness, run: &str) -> Option<String> {
 
 async fn launch_chat(harness: &mut Harness, ticket: &fixture::Ticket) -> (String, String) {
     let press = harness.press(ticket, Some("t3_thread")).await;
-    let (_, launched) = harness.deliver_when_ready(&press).await;
+    finish_chat_launch(harness, &press).await
+}
+
+async fn finish_chat_launch(
+    harness: &mut Harness,
+    press: &ticketry_work_management::LaunchPolicyDecision,
+) -> (String, String) {
+    let (_, launched) = harness.deliver_when_ready(press).await;
     let launched = launched.expect("the chat run starts");
     assert_eq!(launched.host, RunHostKind::T3Thread);
     let thread = harness
@@ -154,7 +161,8 @@ async fn replacement_terminal_to_chat() {
     assert_eq!(terminal.host, RunHostKind::Terminal);
     assert!(harness.terminal.is_running(&terminal.agent_run_id));
 
-    let (chat, thread) = launch_chat(&mut harness, ticket).await;
+    let replacement = harness.replace(ticket, "t3_thread").await;
+    let (chat, thread) = finish_chat_launch(&mut harness, &replacement).await;
     let kills = harness.terminal.kills.lock().unwrap().clone();
     let (folder, branch) = thread_folder(&harness, &chat, &thread).await;
     let server = harness.server_of(&chat).await;
@@ -190,7 +198,7 @@ async fn replacement_chat_to_terminal() {
     let before = run_state(&harness, &chat).await;
     let server = harness.server_of(&chat).await.expect("the run's server");
 
-    let press = harness.press(ticket, Some("terminal")).await;
+    let press = harness.replace(ticket, "terminal").await;
     let terminal = harness.deliver(&press).await;
     let starts = harness.terminal.starts.lock().unwrap().clone();
     let cleanup = harness.cleanup_state(&chat).await;
@@ -274,7 +282,7 @@ async fn serial_retry_after_sidecar_outage() {
     let effects = harness
         .count("SELECT COUNT(*) FROM runs_launch_effects")
         .await;
-    let retry = harness.press(ticket, Some("t3_thread")).await;
+    let retry = harness.replace(ticket, "t3_thread").await;
     let during = harness.deliver(&retry).await.map(|run| run.agent_run_id);
     let nothing_written = harness.count("SELECT COUNT(*) FROM agent_runs").await == runs
         && harness
@@ -306,7 +314,7 @@ async fn serial_retry_after_sidecar_outage() {
         "cleanup_attempts": harness.cleanup_attempts(&previous).await,
         "end_and_confirm_now": harness.end_and_confirm(&previous).await,
     });
-    let confirmed = harness.press(ticket, Some("t3_thread")).await;
+    let confirmed = harness.replace(ticket, "t3_thread").await;
     let (_, after) = harness.deliver_when_ready(&confirmed).await;
     let next = after.as_ref().map(|run| run.agent_run_id.clone());
     let thread = match &next {

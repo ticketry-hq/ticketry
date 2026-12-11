@@ -41,6 +41,15 @@ pub(crate) async fn agent_chat_select<R: Runtime>(
 }
 
 #[tauri::command]
+pub(crate) async fn agent_chat_open_remote_in_t3<R: Runtime>(
+    webview: Webview<R>,
+    run_id: String,
+) -> Result<(), String> {
+    require_main_webview(&webview, REFUSAL)?;
+    crate::desktop::board_chat::open_external(webview.app_handle(), &run_id).await
+}
+
+#[tauri::command]
 pub(crate) async fn agent_chat_place<R: Runtime>(
     webview: Webview<R>,
     run_id: String,

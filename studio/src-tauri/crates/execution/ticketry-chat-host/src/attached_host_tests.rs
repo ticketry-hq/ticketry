@@ -67,7 +67,11 @@ async fn attached_host_is_ready_on_the_saved_server_with_its_own_names() {
     let endpoint = host.endpoint().expect("an endpoint while Ready");
     assert_eq!(endpoint.origin(), server.origin());
     assert_eq!(endpoint.environment_id(), "env-user");
-    assert_eq!(endpoint.session_id(), None, "the root session is never revoked");
+    assert_eq!(
+        endpoint.session_id(),
+        None,
+        "the root session is never revoked"
+    );
     assert_eq!(host.ready_epoch(), 1);
     assert_eq!(
         host.run_server_names(),
@@ -99,8 +103,13 @@ async fn attached_host_sends_no_credential_to_another_environment() {
     for (path, authorized) in &seen {
         assert!(!authorized, "{path} carried a credential");
         assert!(
-            !["/oauth/token", "/api/auth/websocket-ticket", "/api/auth/session", "/ws"]
-                .contains(&path.as_str()),
+            ![
+                "/oauth/token",
+                "/api/auth/websocket-ticket",
+                "/api/auth/session",
+                "/ws"
+            ]
+            .contains(&path.as_str()),
             "{path} was asked for"
         );
     }
@@ -200,19 +209,29 @@ async fn attached_host_follows_a_new_link_to_another_port() {
     let second = FakeServer::start().await;
     save(data.path(), &second.origin(), "env-fake", ROOT_BEARER);
     // The host leaves Ready first, so chat views are rebuilt, not navigated.
-    tokio::time::timeout(WAIT, status.wait_for(|status| *status == ChatHostStatus::Starting))
-        .await
-        .expect("Starting between the two origins")
-        .unwrap();
+    tokio::time::timeout(
+        WAIT,
+        status.wait_for(|status| *status == ChatHostStatus::Starting),
+    )
+    .await
+    .expect("Starting between the two origins")
+    .unwrap();
     tokio::time::timeout(WAIT, async {
-        while host.endpoint().is_none_or(|now| now.origin() == before.origin()) {
+        while host
+            .endpoint()
+            .is_none_or(|now| now.origin() == before.origin())
+        {
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
     })
     .await
     .expect("the endpoint moves to the new origin");
     assert_eq!(host.endpoint().unwrap().origin(), second.origin());
-    assert_eq!(host.ready_epoch(), epoch + 1, "a new Ready, so recovery runs");
+    assert_eq!(
+        host.ready_epoch(),
+        epoch + 1,
+        "a new Ready, so recovery runs"
+    );
     host.shutdown().await;
 }
 
@@ -254,15 +273,105 @@ async fn an_unreachable_attached_host_refuses_launches() {
         .local_addr()
         .unwrap()
         .port();
-    save(data.path(), &format!("http://127.0.0.1:{closed}"), "env-fake", ROOT_BEARER);
+    save(
+        data.path(),
+        &format!("http://127.0.0.1:{closed}"),
+        "env-fake",
+        ROOT_BEARER,
+    );
     let host = AttachedHost::start(quick(data.path()));
     settles_on(&host, ChatHostStatus::Unreachable).await;
     let (_store, database) = crate::test_store::open().await;
     let slot = ticketry_launch::ChatHostSlot::new();
-    slot.install(crate::launch_service::ChatRunHost::attached(host.clone(), database, None));
+    slot.install(crate::launch_service::ChatRunHost::attached(
+        host.clone(),
+        database,
+        None,
+    ));
     assert!(matches!(
         slot.ready_host(),
         Err(ticketry_launch::RunHostError::Unavailable)
     ));
+    host.shutdown().await;
+}
+
+#[tokio::test]
+async fn a_stale_ready_endpoint_rechecks_identity_before_sending_a_credential() {
+    let data = tempfile::tempdir().unwrap();
+    let first = FakeServer::start().await;
+    let second = FakeServer::start().await;
+    first.state.auth.set_environment_id("first");
+    second.state.auth.set_environment_id("second");
+    save(data.path(), &first.origin(), "first", ROOT_BEARER);
+    save(data.path(), &second.origin(), "second", ROOT_BEARER);
+    let first_host = AttachedHost::start_for(quick(data.path()), "first".to_owned());
+    let second_host = AttachedHost::start_for(quick(data.path()), "second".to_owned());
+    settles_on(&first_host, ChatHostStatus::Ready).await;
+    settles_on(&second_host, ChatHostStatus::Ready).await;
+    let stale = first_host.endpoint().unwrap();
+    let before = first.seen().len();
+    first.state.auth.set_environment_id("replacement");
+    assert!(stale.mint_pairing_token().await.is_err());
+    settles_on(
+        &first_host,
+        ChatHostStatus::Failed(ChatHostStatusReason::ServerChanged),
+    )
+    .await;
+    let seen = first.seen();
+    assert!(seen.len() > before);
+    assert!(seen[before..].iter().all(|(_, authorized)| !authorized));
+    assert_eq!(second_host.endpoint().unwrap().environment_id(), "second");
+    first_host.shutdown().await;
+    second_host.shutdown().await;
+}
+
+#[tokio::test]
+async fn board_link_verifies_one_rpc_upgrade_without_an_orchestration_command() {
+    use crate::linked_peer::LinkedPeerError;
+
+    let data = tempfile::tempdir().unwrap();
+    let server = FakeServer::start().await;
+    server.state.auth.set_environment_id("env-user");
+    save(data.path(), &server.origin(), "env-user", ROOT_BEARER);
+    let mut config = quick(data.path());
+    config.timing.poll_interval = Duration::from_secs(3600);
+    let host = AttachedHost::start(config);
+    settles_on(&host, ChatHostStatus::Ready).await;
+    let startup_requests = server.seen().len();
+
+    let ticket = "tk-tok-fake-board-ticket";
+    let accepted = host.verify_board_link_ticket(ticket).await;
+    assert_eq!(accepted, Ok(()));
+    let rejected = host.verify_board_link_ticket("not-a-fake-ticket").await;
+    assert_eq!(rejected, Err(LinkedPeerError::RpcFailed));
+
+    // The attached endpoint stays Ready until it next polls. The one-shot
+    // check still refuses either a changed environment or protocol.
+    server.state.auth.set_environment_id("other-env");
+    assert_eq!(
+        host.verify_board_link_ticket(ticket).await,
+        Err(LinkedPeerError::EnvironmentMismatch)
+    );
+    server.state.auth.set_environment_id("env-user");
+    server.state.auth.set_protocol(T3_PIN.protocol + 1);
+    assert_eq!(
+        host.verify_board_link_ticket(ticket).await,
+        Err(LinkedPeerError::IncompatibleProtocol)
+    );
+    let seen = server.seen();
+    let paths: Vec<_> = seen[startup_requests..]
+        .iter()
+        .map(|(path, authorized)| {
+            assert!(!authorized);
+            path.as_str()
+        })
+        .collect();
+    let descriptor = "/.well-known/t3/environment";
+    assert_eq!(
+        paths,
+        [descriptor, "/ws", descriptor, "/ws", descriptor, descriptor]
+    );
+    assert_eq!(host.status(), ChatHostStatus::Ready);
+    assert!(server.state.client_frames.lock().unwrap().is_empty());
     host.shutdown().await;
 }

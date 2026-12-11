@@ -14,6 +14,8 @@ const VIEW_STATES: ReadonlySet<string> = new Set<AgentChatViewState>([
   "host-unreachable",
   "thread-archived",
   "thread-missing",
+  "remote-version-mismatch",
+  "remote-version-mismatch-no-external",
 ]);
 
 function invalid(reason: string): never {

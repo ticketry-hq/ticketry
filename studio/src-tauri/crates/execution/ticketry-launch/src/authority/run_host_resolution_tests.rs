@@ -120,7 +120,7 @@ fn ticket_host_follows_choice_then_default_then_terminal() {
         (Some(Chat), "terminal", Empty, Err(UNAVAILABLE)),
     ];
     for (choice, default_host, kind, expected) in table {
-        let resolved = resolve_ticket_host(choice, &setting(default_host), &slot(kind))
+        let resolved = resolve_ticket_host(choice, &setting(default_host), &slot(kind), None)
             .map_err(|error| error.code_str());
         assert_eq!(
             resolved, expected,
@@ -135,6 +135,7 @@ fn the_refusal_is_the_chat_host_code() {
         Some(RunHostKind::T3Thread),
         &setting("terminal"),
         &slot(Slot::Empty),
+        None,
     )
     .unwrap_err();
     assert_eq!(error.code, TerminalLaunchErrorCode::ChatHostUnavailable);

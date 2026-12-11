@@ -4,8 +4,11 @@ query ExecutionModuleMergeQueueItems($moduleId: String!) {
   }
 }
 
+# Newest first by creation time alone: Seaography applies orderBy keys in
+# entity column order, and id precedes createdAt, so an id tie-breaker would
+# lead. useModuleMergeQueue breaks createdAt ties by id on the client.
 query ExecutionModuleMergeQueueRuns($issueIds: [String!]!) {
-  runs: stagePipelineRuns(filters: { issueId: { is_in: $issueIds } }, orderBy: { createdAt: DESC, id: DESC }) {
+  runs: stagePipelineRuns(filters: { issueId: { is_in: $issueIds } }, orderBy: { createdAt: DESC }) {
     nodes { id issueId status currentStepIndex heldReason createdAt updatedAt }
   }
 }

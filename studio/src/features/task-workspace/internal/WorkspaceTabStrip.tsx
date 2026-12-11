@@ -262,7 +262,7 @@ export function WorkspaceTabStrip({
                   allowHoverEmphasis={allowTabHoverEmphasis}
                   onClick={() => onSelectTab(identity)}
                   // A development chat hides; a hosted chat closes (ending it when live).
-                  onClose={() => void closeChat(bucket, identity.id)}
+                  onClose={chat.location?.remote ? undefined : () => void closeChat(bucket, identity.id)}
                   closeLabel={presented.closeLabel}
                   closing={presented.closing}
                   dropIntent={terminal

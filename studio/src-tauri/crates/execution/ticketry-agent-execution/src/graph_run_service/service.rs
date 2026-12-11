@@ -248,6 +248,7 @@ impl GraphRunService {
         let decision = self
             .policy
             .resolve(LaunchPolicyRequest {
+                chat_environment_id: None,
                 task_id: root_id.clone(),
                 destination_state_id: None,
                 provider_override: request.provider_override.clone(),
@@ -539,6 +540,7 @@ impl GraphRunService {
                 standings: &standings,
             };
             let mut child_decision = LaunchPolicyDecision {
+                chat_environment_id: None,
                 version: 4,
                 decision_id: identity.request_id.clone(),
                 policy_identity: policy.policy_identity.clone(),
@@ -775,6 +777,7 @@ fn terminal_request(
     prompt: String,
 ) -> CreateTerminalSession {
     CreateTerminalSession {
+        chat_environment_id: None,
         client_request_id: identity.request_id.clone(),
         project_id: decision.project_id.clone(),
         issue_id: child_id.to_owned(),
@@ -809,6 +812,7 @@ fn stored_terminal_request(
     stage_skills: &[String],
 ) -> CreateTerminalSession {
     CreateTerminalSession {
+        chat_environment_id: None,
         client_request_id: identity.request_id.clone(),
         project_id: project_id.to_owned(),
         issue_id: child_id.to_owned(),

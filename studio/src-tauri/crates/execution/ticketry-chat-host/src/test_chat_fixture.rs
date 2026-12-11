@@ -27,9 +27,21 @@ use crate::test_support::{FakeServer, FakeT3};
 /// The launch material row and the chat participant, as the terminal
 /// preparation combines them.
 struct WithMaterial<'a> {
-    host: &'a ChatRunHost,
+    host: &'a dyn ticketry_launch::RunHost,
     prompt: &'a str,
     scope: &'a str,
+}
+
+pub(crate) fn with_material<'a>(
+    host: &'a dyn ticketry_launch::RunHost,
+    prompt: &'a str,
+    scope: &'a str,
+) -> impl LaunchPreparationParticipant + 'a {
+    WithMaterial {
+        host,
+        prompt,
+        scope,
+    }
 }
 
 #[async_trait]
@@ -186,6 +198,7 @@ impl ChatFixture {
         };
         let request = PrepareLaunchRequest {
             intent: LaunchIntent {
+                chat_environment_id: None,
                 effect_id: hex(&format!("effect:{client_request}")),
                 agent_run_id: hex(&format!("run:{client_request}")),
                 automation_attempt_id: None,
@@ -210,7 +223,7 @@ impl ChatFixture {
             .prepare_launch_with(
                 request,
                 &WithMaterial {
-                    host: &self.host,
+                    host: &*self.host,
                     prompt,
                     scope,
                 },

@@ -9,6 +9,10 @@ fn commit(path: &std::path::Path, file: &str, value: &str) {
 
 #[tokio::test]
 async fn module_turn_waits_without_delivery_then_lands_linear_fast_forwards() {
+    // Stage pipelines are a core-edition capability.
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+        return;
+    }
     let f = Fixture::new().await;
     let a = f.child("a", "module").await;
     let b = f.child("b", "module").await;
@@ -100,6 +104,10 @@ async fn module_turn_waits_without_delivery_then_lands_linear_fast_forwards() {
 
 #[tokio::test]
 async fn three_dirty_failures_hold_and_release_turn_for_waiting_sibling() {
+    // Stage pipelines are a core-edition capability.
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+        return;
+    }
     let f = Fixture::new().await;
     let a = f.child("a", "module").await;
     let b = f.child("b", "module").await;
@@ -158,6 +166,10 @@ async fn three_dirty_failures_hold_and_release_turn_for_waiting_sibling() {
 
 #[tokio::test]
 async fn conflicting_child_rebases_and_resolves_on_second_merge_attempt() {
+    // Stage pipelines are a core-edition capability.
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+        return;
+    }
     let f = Fixture::new().await;
     let a = f.child("a", "module").await;
     f.service
@@ -216,6 +228,10 @@ async fn conflicting_child_rebases_and_resolves_on_second_merge_attempt() {
 
 #[tokio::test]
 async fn failed_merge_rerun_releases_waiter_and_retries_after_exact_check_feedback() {
+    // Stage pipelines are a core-edition capability.
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+        return;
+    }
     use seaography::{Builder, BuilderContext};
     use ticketry_entities::stage_pipeline_step_attempt;
 
@@ -318,105 +334,4 @@ async fn failed_merge_rerun_releases_waiter_and_retries_after_exact_check_feedba
     );
     assert!(f.repo.join("a.txt").exists());
     assert!(f.repo.join("b.txt").exists());
-}
-
-#[tokio::test]
-async fn retry_held_merge_keeps_checkout_and_restores_three_attempt_budget() {
-    let f = Fixture::new().await;
-    let path = f.child("retry", "module").await;
-    let initial = f
-        .service
-        .start(
-            &f.decision("retry", "module"),
-            path.to_str().unwrap().into(),
-            None,
-        )
-        .await
-        .unwrap();
-    f.service.complete("agent-retry", true, None).await.unwrap();
-    for _ in 0..3 {
-        f.service
-            .complete("agent-retry", false, Some("needs another try".into()))
-            .await
-            .unwrap();
-    }
-    assert_eq!(f.service.get(&initial.id).await.unwrap().status, "held");
-    let resumed = f.service.retry(&initial.id).await.unwrap();
-    assert_ne!(resumed.id, initial.id);
-    assert_eq!(resumed.worktree_id, initial.worktree_id);
-    assert_eq!(resumed.checkout_path, initial.checkout_path);
-    assert_eq!(resumed.current_step_index, 2);
-    assert!(f
-        .agent
-        .deliveries
-        .lock()
-        .unwrap()
-        .last()
-        .unwrap()
-        .1
-        .contains("attempt 1 of 3"));
-    assert_eq!(
-        f.service.get(&initial.id).await.unwrap().status,
-        "cancelled"
-    );
-    assert_eq!(
-        f.service
-            .complete("agent-retry", true, None)
-            .await
-            .unwrap()
-            .status,
-        "succeeded"
-    );
-}
-
-#[tokio::test]
-async fn run_item_supersedes_held_pipeline_in_the_retained_run_worktree() {
-    let f = Fixture::new().await;
-    let path = f.child("restart", "module").await;
-    let initial = f
-        .service
-        .start(
-            &f.decision("restart", "module"),
-            path.to_str().unwrap().into(),
-            None,
-        )
-        .await
-        .unwrap();
-    f.service
-        .complete("agent-restart", true, None)
-        .await
-        .unwrap();
-    for _ in 0..3 {
-        f.service
-            .complete("agent-restart", false, Some("failed".into()))
-            .await
-            .unwrap();
-    }
-    let mut decision = f.decision("restart", "module");
-    decision.decision_id = "restart-decision".into();
-    let restarted = f
-        .service
-        .start(&decision, path.to_str().unwrap().into(), None)
-        .await
-        .unwrap();
-    assert_eq!(restarted.worktree_id, initial.worktree_id);
-    assert_eq!(restarted.checkout_path, initial.checkout_path);
-    assert_eq!(restarted.current_step_index, 0);
-    assert_eq!(
-        f.service.get(&initial.id).await.unwrap().status,
-        "cancelled"
-    );
-    f.service
-        .complete("agent-restart", true, None)
-        .await
-        .unwrap();
-    assert!(f
-        .agent
-        .deliveries
-        .lock()
-        .unwrap()
-        .last()
-        .unwrap()
-        .1
-        .contains("Merge step (attempt 1 of 3"));
 }

@@ -28,6 +28,7 @@ pub struct Model {
     #[sea_orm(column_type = "Text", nullable)]
     pub initial_prompt: Option<String>,
     pub launch_reasoning: Option<String>,
+    #[sea_orm(default_value = false)]
     pub launch_unattended: bool,
     #[sea_orm(column_type = "Text", nullable)]
     #[seaography(ignore)]
@@ -49,6 +50,8 @@ pub struct Model {
     #[seaography(ignore)]
     pub t3_outside_activity_at: Option<String>,
     pub closed_at: Option<String>,
+    #[sea_orm(default_value = false)]
+    pub workflow_chat: bool,
     #[sea_orm(belongs_to, from = "issue_id", to = "id")]
     pub issue: BelongsTo<crate::work_management::issue::Entity>,
     #[sea_orm(

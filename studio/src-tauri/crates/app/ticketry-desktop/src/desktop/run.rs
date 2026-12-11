@@ -16,8 +16,8 @@ use crate::desktop::environment::development_panic_abort_requested;
 use crate::desktop::environment::{automated_startup_exit_requested, development_log_path};
 use crate::desktop::launch_runtime::DesktopLaunchRuntime;
 use crate::desktop::lifecycle::{
-    detach_transient_viewers_for_page_load, lifecycle_action, tear_down_before_exit,
     DesktopLifecycleAction, DesktopLifecycleEvent, MAIN_WEBVIEW_LABEL, MAIN_WINDOW_LABEL,
+    detach_transient_viewers_for_page_load, lifecycle_action, tear_down_before_exit,
 };
 use crate::desktop::service_state::DesktopServiceState;
 use crate::desktop::startup::{initialize_services, startup_plugin};
@@ -29,12 +29,21 @@ macro_rules! native_invoke_handler {
     ($($acceptance_command:path),* $(,)?) => {
         tauri::generate_handler![
             commands::desktop_runtime_configuration,
+            super::board_readiness::desktop_board_sharing_status,
+            super::board_join_commands::desktop_board_join_preview,
+            super::board_join_commands::desktop_board_join,
+            super::board_launch_command::desktop_launch_on_board_mac,
+            super::board_move_command::desktop_board_chat_move_targets,
+            super::board_move_command::desktop_move_board_chat,
+            super::board_sharing_commands::desktop_activate_board_sharing,
+            super::board_leave::desktop_leave_board,
             commands::desktop_launch_default_coding_agent,
             commands::desktop_append_frontend_log,
             commands::desktop_file_logging_enabled,
             commands::desktop_retry_services,
             commands::desktop_pick_folder,
             commands::directory_trust::desktop_prepare_directory_trust,
+            commands::module_repository::desktop_prepare_board_module_folder,
             commands::global_mcp_setup::desktop_apply_global_mcp_setup,
             commands::global_mcp_setup::desktop_check_global_mcp_connections,
             commands::desktop_validate_module_folder,
@@ -64,6 +73,7 @@ macro_rules! native_invoke_handler {
             native_terminal::focus_trace::native_terminal_trace,
             agent_chat::agent_chat_endpoint,
             agent_chat::agent_chat_select,
+            agent_chat::agent_chat_open_remote_in_t3,
             agent_chat::agent_chat_place,
             agent_chat::agent_chat_deselect,
             agent_chat::agent_chat_set_overlay,
@@ -83,6 +93,7 @@ macro_rules! native_invoke_handler {
             agent_chat::agent_chat_host_reinstall,
             agent_chat::agent_chat_server_read,
             agent_chat::agent_chat_server_connect,
+            agent_chat::agent_chat_server_check,
             agent_chat::agent_chat_server_set_mode,
             agent_chat::agent_chat_server_disconnect,
             $($acceptance_command),*
@@ -123,9 +134,26 @@ fn trace_plugin(stage: &'static str) -> tauri::plugin::TauriPlugin<tauri::Wry> {
 /// into its own `OUT_DIR`, and `tauri-build` stays with `tauri.conf.json` in
 /// the root package. Passing the context in is the one seam that lets the
 /// shell itself live here.
-pub fn run(context: tauri::Context, file_logging_requested: bool, app_version: &str, commit: &str) {
+pub fn run(
+    mut context: tauri::Context,
+    file_logging_requested: bool,
+    app_version: &str,
+    commit: &str,
+) {
     let process_started = std::time::Instant::now();
     let ownership = data_directory_ownership_for_startup();
+    let hidden_start = cfg!(target_os = "macos") && super::background::starts_hidden(&ownership);
+    if hidden_start {
+        if let Some(window) = context
+            .config_mut()
+            .app
+            .windows
+            .iter_mut()
+            .find(|window| window.label == MAIN_WINDOW_LABEL)
+        {
+            window.visible = false;
+        }
+    }
     let file_log = ticketry_diagnostics::configure_process_file_log(
         file_logging_requested,
         &ownership.data_directory,
@@ -208,7 +236,9 @@ pub fn run(context: tauri::Context, file_logging_requested: bool, app_version: &
         .manage(DesktopLaunchRuntime::new())
         .manage(ViewerCommandState::new())
         .manage(native_terminal::NativeTerminalState::new())
-        .manage(agent_chat::AgentChatState::for_data_directory(&chat_data_directory))
+        .manage(agent_chat::AgentChatState::for_data_directory(
+            &chat_data_directory,
+        ))
         .invoke_handler(ticketry_graphql_schema::combine_with_native_handler(
             edition_peripherals::with_voice_transcription_command(native_handler),
             graphql_api,
@@ -259,11 +289,11 @@ pub fn run(context: tauri::Context, file_logging_requested: bool, app_version: &
         }
     };
 
-    application.run(|application, event| {
+    application.run(move |application, event| {
         let lifecycle_event = match &event {
             tauri::RunEvent::Ready => {
                 #[cfg(target_os = "macos")]
-                if !automated_startup_exit_requested() {
+                if !hidden_start && !automated_startup_exit_requested() {
                     edition_peripherals::request_microphone_on_ready(
                         crate::desktop::microphone_permission::request,
                     );
@@ -276,7 +306,22 @@ pub fn run(context: tauri::Context, file_logging_requested: bool, app_version: &
                 ..
             } if label == MAIN_WINDOW_LABEL => {
                 api.prevent_close();
-                Some(DesktopLifecycleEvent::MainWindowCloseRequested)
+                Some(DesktopLifecycleEvent::MainWindowCloseRequested {
+                    keep_running: cfg!(target_os = "macos")
+                        && super::background::enabled(application),
+                })
+            }
+            #[cfg(target_os = "macos")]
+            tauri::RunEvent::Reopen {
+                has_visible_windows: false,
+                ..
+            } => {
+                if let Some(window) = application.get_webview_window(MAIN_WINDOW_LABEL) {
+                    if let Err(error) = window.show().and_then(|()| window.set_focus()) {
+                        eprintln!("Ticketry could not reopen its window: {error}");
+                    }
+                }
+                None
             }
             tauri::RunEvent::Exit => {
                 tear_down_before_exit(application);
@@ -287,6 +332,13 @@ pub fn run(context: tauri::Context, file_logging_requested: bool, app_version: &
 
         match lifecycle_event.map(lifecycle_action) {
             Some(DesktopLifecycleAction::Exit(code)) => application.exit(code),
+            Some(DesktopLifecycleAction::HideMainWindow) => {
+                if let Some(window) = application.get_webview_window(MAIN_WINDOW_LABEL) {
+                    if let Err(error) = window.hide() {
+                        eprintln!("Ticketry could not hide its window: {error}");
+                    }
+                }
+            }
             Some(DesktopLifecycleAction::Continue | DesktopLifecycleAction::Finished) | None => {}
         }
     });

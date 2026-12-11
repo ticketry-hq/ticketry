@@ -13,6 +13,7 @@ pub(crate) async fn submit_interactive(
     let resolver = LaunchPolicyResolver::new(database.clone());
     let decision = resolver
         .resolve(LaunchPolicyRequest {
+            chat_environment_id: None,
             task_id,
             destination_state_id: None,
             provider_override: None,

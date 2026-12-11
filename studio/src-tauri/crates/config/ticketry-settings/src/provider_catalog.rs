@@ -2,16 +2,17 @@ use std::collections::BTreeSet;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use sea_orm::{
-    sea_query::{Expr, OnConflict},
-    ColumnTrait, ConnectionTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter, QueryOrder,
-    Set, TransactionTrait,
+    sea_query::Expr, ColumnTrait, ConnectionTrait, DatabaseConnection, DbErr, EntityTrait,
+    QueryFilter, QueryOrder, TransactionTrait,
 };
 use seaography::CustomOutputType;
 use serde::Serialize;
 
-use super::entities::app_settings as app_setting;
+use super::app_settings::put_row;
+use super::board_people::preferences;
 use super::global_launch_default::{
-    GlobalLaunchDefault, PROVIDER_CATALOG_KEY, PROVIDER_CATALOG_SCOPE,
+    read_legacy_global_launch_default, GlobalLaunchDefault, PROVIDER_CATALOG_KEY,
+    PROVIDER_CATALOG_SCOPE,
 };
 use super::provider_catalog_read::load_from;
 use ticketry_entities::{
@@ -121,40 +122,60 @@ impl ProviderCatalogService {
         )
         .await?;
 
-        for slug in Provider::ALL
-            .into_iter()
-            .filter(|provider| {
-                provider_contract(*provider)
-                    .metadata()
-                    .settings_configurable
-            })
-            .map(Provider::slug)
-        {
-            provider::Entity::update_many()
-                .col_expr(
-                    provider::Column::Activated,
-                    Expr::value(activated.contains(slug)),
-                )
-                .filter(provider::Column::Slug.eq(slug))
-                .exec(&transaction)
-                .await?;
-        }
+        let updated_at = now();
+        let person_scope = preferences::owner_scope(&transaction)
+            .await
+            .map_err(|error| DbErr::Custom(error.to_string()))?;
+        let local_default = if let Some(scope) = person_scope {
+            put_row(
+                &transaction,
+                scope.as_str(),
+                preferences::PROVIDER_ACTIVATION,
+                &serde_json::to_string(&activated)?,
+                &updated_at,
+            )
+            .await?;
+            put_row(
+                &transaction,
+                scope.as_str(),
+                preferences::GLOBAL_LAUNCH_DEFAULT,
+                &serde_json::json!({ "global_default": global_default }).to_string(),
+                &updated_at,
+            )
+            .await?;
+            read_legacy_global_launch_default(&transaction).await?
+        } else {
+            for slug in Provider::ALL
+                .into_iter()
+                .filter(|provider| {
+                    provider_contract(*provider)
+                        .metadata()
+                        .settings_configurable
+                })
+                .map(Provider::slug)
+            {
+                provider::Entity::update_many()
+                    .col_expr(
+                        provider::Column::Activated,
+                        Expr::value(activated.contains(slug)),
+                    )
+                    .filter(provider::Column::Slug.eq(slug))
+                    .exec(&transaction)
+                    .await?;
+            }
+            global_default
+        };
         let value = serde_json::to_string(&PersistedProviderCatalog {
             codex_profiles,
-            global_default: global_default.clone(),
+            global_default: local_default,
         })?;
-        app_setting::Entity::insert(app_setting::ActiveModel {
-            scope: Set(PROVIDER_CATALOG_SCOPE.to_owned()),
-            key: Set(PROVIDER_CATALOG_KEY.to_owned()),
-            value: Set(value),
-            updated_at: Set(now()),
-        })
-        .on_conflict(
-            OnConflict::columns([app_setting::Column::Scope, app_setting::Column::Key])
-                .update_columns([app_setting::Column::Value, app_setting::Column::UpdatedAt])
-                .to_owned(),
+        put_row(
+            &transaction,
+            PROVIDER_CATALOG_SCOPE,
+            PROVIDER_CATALOG_KEY,
+            &value,
+            &updated_at,
         )
-        .exec(&transaction)
         .await?;
         transaction.commit().await?;
         self.load().await

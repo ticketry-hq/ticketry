@@ -49,7 +49,7 @@ function lifecycleChips(
   for (const run of runs) {
     const state = presentationOf(run);
     if (!state || !isLiveAgentRunState(state) || !order.includes(state)) continue;
-    const agent = RUNNING.has(state) && run.agent ? run.agent : undefined;
+    const agent = !run.board_location?.remote && RUNNING.has(state) && run.agent ? run.agent : undefined;
     const key = `${state}|${agent ?? ""}`;
     const chip = chips.get(key) ?? { state, count: 0, ...(agent && { agent }) };
     chip.count += 1;

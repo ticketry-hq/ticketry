@@ -25,7 +25,7 @@ export function mountPlanning({ status = "planned" }: { status?: "planned" | "co
     project: record("WorktrackerProjectConnection", { nodes: [record("WorktrackerProject", { id: "project-1", name: "Planner", slug: "PLAN" })] }),
     states: record("WorktrackerStateConnection", { nodes: [record("WorktrackerState", { id: "idea", name: "Ideas", group: "backlog", color: "", sortOrder: 0 }), record("WorktrackerState", { id: "implement", name: "Implement", group: "started", color: "", sortOrder: 1 })] }),
     issueTypes: record("WorktrackerIssuetypeConnection", { nodes: [record("WorktrackerIssuetype", { id: "story-type", name: "Story", level: "task" }), record("WorktrackerIssuetype", { id: "epic-type", name: "Epic", level: "module" })] }),
-    modules: record("WorktrackerIssueConnection", { nodes: [record("WorktrackerIssue", { id: "module-1", name: "Module 1", sequenceId: 1, presentation: record("WorktrackerModulePresentationConnection", { nodes: [] }) })] }),
+    modules: record("WorktrackerIssueConnection", { nodes: [record("WorktrackerIssue", { id: "module-1", name: "Module 1", sequenceId: "1", presentation: record("WorktrackerModulePresentationConnection", { nodes: [] }) })] }),
     sprints: record("WorktrackerSprintConnection", { nodes: [record("WorktrackerSprint", { id: "sprint", name: "Release", status, rank: "V", createdAt: "2026-10-04" })] }),
     workItems: record("WorktrackerIssueConnection", { nodes: [] }),
   } satisfies PlanningGraphQuery;
@@ -62,7 +62,7 @@ export function mountPlanning({ status = "planned" }: { status?: "planned" | "co
             const epic = workItem({ id, name: variables.name, issue_type: { id: "epic-type", name: "Epic", level: "module", color: null, sort_order: 0 } });
             http.workItems([epic]);
             graph.modules.nodes.push(record("WorktrackerIssue", {
-              id, name: variables.name, sequenceId: graph.modules.nodes.length + 1,
+              id, name: variables.name, sequenceId: String(graph.modules.nodes.length + 1),
               presentation: record("WorktrackerModulePresentationConnection", { nodes: [] }),
             }));
             const result = await http.executeGraphQl(WorkTrackerWorkItemDocument, { id });
@@ -72,7 +72,7 @@ export function mountPlanning({ status = "planned" }: { status?: "planned" | "co
           const story = workItem({ id, name: variables.name, parent_id: "module-1", state: { id: "idea", name: "Ideas", group: "backlog", color: null }, issue_type: { id: "story-type", name: "Story", level: "task", color: null, sort_order: 1 } });
           http.workItems([story]);
           http.tree("module-1", { rootIds: [...items.map((item) => item.id), id], children: {}, order: [...items.map((item) => item.id), id] });
-          items.push(record("WorktrackerIssue", { id, name: variables.name, sequenceId: items.length + 2, rank: "V", parentId: "module-1", moduleId: "module-1", stateId: "idea", stateRevision: 1, sprintId: null, updatedAt: "2026-10-04", issueType: record("WorktrackerIssuetype", { id: "story-type", name: "Story" }) }));
+          items.push(record("WorktrackerIssue", { id, name: variables.name, sequenceId: String(items.length + 2), rank: "V", parentId: "module-1", moduleId: "module-1", stateId: "idea", stateRevision: 1, sprintId: null, updatedAt: "2026-10-04", issueType: record("WorktrackerIssuetype", { id: "story-type", name: "Story" }) }));
           const result = await http.executeGraphQl(WorkTrackerWorkItemDocument, { id });
           if (intervention?.kind === "lose") throw intervention.error;
           return { create_work_item: result.work_item.nodes[0] } as TResult;

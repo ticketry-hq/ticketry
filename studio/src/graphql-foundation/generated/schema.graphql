@@ -61,6 +61,7 @@ input AgentExecutionsOrderInput {
 
 input AgentRunCreateInput {
 	clientRequestId: String!
+	chatEnvironmentId: String
 	projectId: String!
 	moduleId: String
 	provider: String
@@ -75,6 +76,7 @@ type AgentRunHolding {
 	module_id: String!
 	agent: String
 	scope: String!
+	workflow_chat: Boolean!
 	launch_state: String
 	launch_model: String
 	started_at: String!
@@ -89,6 +91,7 @@ type AgentRunHolding {
 	host: String!
 	outside_activity_at: String
 	closed_at: String
+	board_location: BoardRunLocation
 }
 
 input AgentRunUpdateInput {
@@ -169,6 +172,7 @@ type AgentRuns {
 	stageSkillAvailability: String
 	host: String!
 	closedAt: String
+	workflowChat: Boolean!
 	issue: WorktrackerIssue
 	terminalSession(filters: AgentTerminalSessionsFilterInput, orderBy: AgentTerminalSessionsOrderInput, pagination: PaginationInput): AgentTerminalSessionsConnection!
 }
@@ -209,6 +213,7 @@ input AgentRunsFilterInput {
 	stageSkillAvailability: StringFilterInput
 	host: StringFilterInput
 	closedAt: StringFilterInput
+	workflowChat: BooleanFilterInput
 	and: [AgentRunsFilterInput!]
 	or: [AgentRunsFilterInput!]
 	not: AgentRunsFilterInput
@@ -243,6 +248,7 @@ input AgentRunsOrderInput {
 	stageSkillAvailability: OrderByEnum
 	host: OrderByEnum
 	closedAt: OrderByEnum
+	workflowChat: OrderByEnum
 }
 
 type AgentTerminalSessions {
@@ -313,6 +319,182 @@ type AutomationAttemptProjection {
 	agent_run_id: String
 	delivery_mode: String
 	updated_at: String!
+}
+
+type BoardMacs {
+	id: String!
+	name: String!
+	personId: String!
+	person: BoardPeople
+}
+
+type BoardMacsConnection {
+	pageInfo: PageInfo!
+	paginationInfo: PaginationInfo
+	nodes: [BoardMacs!]!
+	edges: [BoardMacsEdge!]!
+}
+
+type BoardMacsEdge {
+	cursor: String!
+	node: BoardMacs!
+}
+
+input BoardMacsFilterInput {
+	id: StringFilterInput
+	name: StringFilterInput
+	personId: StringFilterInput
+	and: [BoardMacsFilterInput!]
+	or: [BoardMacsFilterInput!]
+	not: BoardMacsFilterInput
+}
+
+input BoardMacsHavingInput {
+	person: BoardPeopleFilterInput
+}
+
+input BoardMacsOrderInput {
+	id: OrderByEnum
+	name: OrderByEnum
+	personId: OrderByEnum
+}
+
+type BoardModuleFolderPresence {
+	boardMacId: String!
+	moduleId: String!
+	available: Boolean!
+	repositoryAddress: String
+}
+
+type BoardModuleFolderPresenceConnection {
+	pageInfo: PageInfo!
+	paginationInfo: PaginationInfo
+	nodes: [BoardModuleFolderPresence!]!
+	edges: [BoardModuleFolderPresenceEdge!]!
+}
+
+type BoardModuleFolderPresenceEdge {
+	cursor: String!
+	node: BoardModuleFolderPresence!
+}
+
+input BoardModuleFolderPresenceFilterInput {
+	boardMacId: StringFilterInput
+	moduleId: StringFilterInput
+	available: BooleanFilterInput
+	repositoryAddress: StringFilterInput
+	and: [BoardModuleFolderPresenceFilterInput!]
+	or: [BoardModuleFolderPresenceFilterInput!]
+	not: BoardModuleFolderPresenceFilterInput
+}
+
+input BoardModuleFolderPresenceHavingInput {
+	_: Boolean
+}
+
+input BoardModuleFolderPresenceOrderInput {
+	boardMacId: OrderByEnum
+	moduleId: OrderByEnum
+	available: OrderByEnum
+	repositoryAddress: OrderByEnum
+}
+
+type BoardPeople {
+	id: String!
+	name: String!
+}
+
+type BoardPeopleConnection {
+	pageInfo: PageInfo!
+	paginationInfo: PaginationInfo
+	nodes: [BoardPeople!]!
+	edges: [BoardPeopleEdge!]!
+}
+
+type BoardPeopleEdge {
+	cursor: String!
+	node: BoardPeople!
+}
+
+input BoardPeopleFilterInput {
+	id: StringFilterInput
+	name: StringFilterInput
+	and: [BoardPeopleFilterInput!]
+	or: [BoardPeopleFilterInput!]
+	not: BoardPeopleFilterInput
+}
+
+input BoardPeopleHavingInput {
+	_: Boolean
+}
+
+input BoardPeopleOrderInput {
+	id: OrderByEnum
+	name: OrderByEnum
+}
+
+type BoardRunLocation {
+	mac_id: String!
+	mac_name: String!
+	person_id: String
+	person_name: String
+	source_run_id: String!
+	remote: Boolean!
+	last_known: Boolean!
+	t3_environment_id: String
+	t3_thread_id: String
+}
+
+type BoardWorktreePresence {
+	boardMacId: String!
+	worktreeId: String!
+	taskId: String!
+	moduleId: String
+	available: Boolean!
+	branch: String
+	headCommit: String
+	origin: String
+}
+
+type BoardWorktreePresenceConnection {
+	pageInfo: PageInfo!
+	paginationInfo: PaginationInfo
+	nodes: [BoardWorktreePresence!]!
+	edges: [BoardWorktreePresenceEdge!]!
+}
+
+type BoardWorktreePresenceEdge {
+	cursor: String!
+	node: BoardWorktreePresence!
+}
+
+input BoardWorktreePresenceFilterInput {
+	boardMacId: StringFilterInput
+	worktreeId: StringFilterInput
+	taskId: StringFilterInput
+	moduleId: StringFilterInput
+	available: BooleanFilterInput
+	branch: StringFilterInput
+	headCommit: StringFilterInput
+	origin: StringFilterInput
+	and: [BoardWorktreePresenceFilterInput!]
+	or: [BoardWorktreePresenceFilterInput!]
+	not: BoardWorktreePresenceFilterInput
+}
+
+input BoardWorktreePresenceHavingInput {
+	_: Boolean
+}
+
+input BoardWorktreePresenceOrderInput {
+	boardMacId: OrderByEnum
+	worktreeId: OrderByEnum
+	taskId: OrderByEnum
+	moduleId: OrderByEnum
+	available: OrderByEnum
+	branch: OrderByEnum
+	headCommit: OrderByEnum
+	origin: OrderByEnum
 }
 
 input BooleanFilterInput {
@@ -739,6 +921,7 @@ type Mutation {
 	create_sprint_goal(sprint_id: String!, text: String!): WorktrackerSprintGoal!
 	update_sprint_goal(id: String!, text: String!): WorktrackerSprintGoal!
 	delete_sprint_goal(id: String!): Boolean!
+	reorder_sprint_goals(sprint_id: String!, ordered_ids: [String!]!): [WorktrackerSprintGoal!]!
 	update_sprint_suggestion(id: String!, status: String!, proposed_name: String): WorktrackerSprintSuggestion!
 	set_module_link(module_id: String!, link: ModuleLinkPathInput!): ModuleLinks!
 	clear_module_link(module_id: String!): Boolean!
@@ -772,9 +955,16 @@ type Mutation {
 	delete_issue_type_transition(issue_type_id: String!, from_state_id: String!, to_state_id: String!, workflow_revision: Int!): Boolean!
 	remove_state_from_issue_type_workflow(issue_type_id: String!, state_id: String!, workflow_revision: Int!): Boolean!
 	upsert_issue_type_launch_binding(issue_type_id: String!, state_id: String!, workflow_revision: Int!, prompt: String, required_skills: [String!], stage_skills: [String!], pipeline: Json, profile: String, model_id: String, reasoning_id: String, auto_start: Boolean, subtree_run_enabled: Boolean): WorktrackerLaunchbinding!
+	leave_shared_board: Boolean!
+	remove_board_mac(mac_id: String!): Boolean!
+	delete_attachment(id: String!): Boolean!
+	update_background_setting(enabled: Boolean!): KeybindingSetting!
 	update_global_mcp_setup_setting(decision: String!): KeybindingSetting!
 	update_instant_launch_setting(initial_prompt: String!, auto_close: Boolean!, default_host: String): KeybindingSetting!
 	update_keybinding_setting(value: Json!): KeybindingSetting!
+	update_resume_point_setting(value: Json!): KeybindingSetting!
+	update_remote_launch_setting(enabled: Boolean!): KeybindingSetting!
+	update_person(id: String!, name: String!): BoardPeople!
 	update_provider_catalog(activated_providers: [String!]!, codex_profiles: [String!]!, default_provider: String, default_profile: String, default_model: String, default_reasoning: String): ProviderCatalog!
 	retry_automation_attempt(attempt_id: String!): AutomationAttemptProjection!
 	dismiss_automation_attempt(attempt_id: String!): AutomationAttemptProjection!
@@ -786,7 +976,7 @@ type Mutation {
 	terminal_output_observe(agent_run_id: String!): TerminalOutputObservation!
 	agent_execution_create(project_id: String!, sprint_id: String!, client_request_id: String!): AgentExecutions!
 	agent_execution_update(project_id: String!, id: String!, cancel_requested: Boolean!): AgentExecutions!
-	run_now(id_or_key: String!, request_identity: String!, host: String): RunNowPayload!
+	run_now(id_or_key: String!, request_identity: String!, host: String, chat_environment_id: String): RunNowPayload!
 	graph_run_create(root_id: String!, execution_mode: String): GraphRunMutationPayload!
 	graph_run_update(root_id: String!, execution_mode: String): GraphRunMutationPayload!
 	graph_run_delete(root_id: String!): GraphRunDeletePayload!
@@ -888,6 +1078,11 @@ type Query {
 	worktrackerAgentmodelreasoninglevel(filters: WorktrackerAgentmodelreasoninglevelFilterInput, having: WorktrackerAgentmodelreasoninglevelHavingInput, orderBy: WorktrackerAgentmodelreasoninglevelOrderInput, pagination: PaginationInput): WorktrackerAgentmodelreasoninglevelConnection!
 	worktrackerReasoninglevel(filters: WorktrackerReasoninglevelFilterInput, having: WorktrackerReasoninglevelHavingInput, orderBy: WorktrackerReasoninglevelOrderInput, pagination: PaginationInput): WorktrackerReasoninglevelConnection!
 	worktrackerTransitionoccurrence(filters: WorktrackerTransitionoccurrenceFilterInput, having: WorktrackerTransitionoccurrenceHavingInput, orderBy: WorktrackerTransitionoccurrenceOrderInput, pagination: PaginationInput): WorktrackerTransitionoccurrenceConnection!
+	worktrackerTicketHistory(filters: WorktrackerTicketHistoryFilterInput, having: WorktrackerTicketHistoryHavingInput, orderBy: WorktrackerTicketHistoryOrderInput, pagination: PaginationInput): WorktrackerTicketHistoryConnection!
+	boardPeople(filters: BoardPeopleFilterInput, having: BoardPeopleHavingInput, orderBy: BoardPeopleOrderInput, pagination: PaginationInput): BoardPeopleConnection!
+	boardMacs(filters: BoardMacsFilterInput, having: BoardMacsHavingInput, orderBy: BoardMacsOrderInput, pagination: PaginationInput): BoardMacsConnection!
+	boardWorktreePresence(filters: BoardWorktreePresenceFilterInput, having: BoardWorktreePresenceHavingInput, orderBy: BoardWorktreePresenceOrderInput, pagination: PaginationInput): BoardWorktreePresenceConnection!
+	boardModuleFolderPresence(filters: BoardModuleFolderPresenceFilterInput, having: BoardModuleFolderPresenceHavingInput, orderBy: BoardModuleFolderPresenceOrderInput, pagination: PaginationInput): BoardModuleFolderPresenceConnection!
 	shipRecords(filters: ShipRecordsFilterInput, having: ShipRecordsHavingInput, orderBy: ShipRecordsOrderInput, pagination: PaginationInput): ShipRecordsConnection!
 	agentExecutions(filters: AgentExecutionsFilterInput, having: AgentExecutionsHavingInput, orderBy: AgentExecutionsOrderInput, pagination: PaginationInput): AgentExecutionsConnection!
 	graphRuns(filters: GraphRunsFilterInput, having: GraphRunsHavingInput, orderBy: GraphRunsOrderInput, pagination: PaginationInput): GraphRunsConnection!
@@ -906,6 +1101,9 @@ type Query {
 	keybinding_setting: KeybindingSetting
 	instant_launch_setting: KeybindingSetting
 	global_mcp_setup_setting: KeybindingSetting
+	remote_launch_setting: KeybindingSetting
+	background_setting: KeybindingSetting
+	resume_point_setting: KeybindingSetting
 	provider_catalog: ProviderCatalog!
 	automation_attempts(project_id: String!, task_id: String): [AutomationAttemptProjection!]!
 	agent_run_holdings(project_id: String!, task_id: String): [AgentRunHolding!]!
@@ -1375,6 +1573,7 @@ type WorktrackerAttachment {
 	id: String!
 	issueId: String!
 	file: String!
+	contentDigest: String
 	filename: String!
 	mimeType: String!
 	size: Int
@@ -1398,6 +1597,7 @@ input WorktrackerAttachmentFilterInput {
 	id: StringFilterInput
 	issueId: StringFilterInput
 	file: StringFilterInput
+	contentDigest: StringFilterInput
 	filename: StringFilterInput
 	mimeType: StringFilterInput
 	size: IntegerFilterInput
@@ -1415,6 +1615,7 @@ input WorktrackerAttachmentOrderInput {
 	id: OrderByEnum
 	issueId: OrderByEnum
 	file: OrderByEnum
+	contentDigest: OrderByEnum
 	filename: OrderByEnum
 	mimeType: OrderByEnum
 	size: OrderByEnum
@@ -1432,7 +1633,7 @@ type WorktrackerIssue {
 	sprintId: String
 	stateRevision: Int!
 	name: String!
-	sequenceId: Int!
+	sequenceId: String!
 	isArchived: Boolean!
 	rank: String!
 	description: String!
@@ -1518,7 +1719,7 @@ input WorktrackerIssueFilterInput {
 	sprintId: StringFilterInput
 	stateRevision: IntegerFilterInput
 	name: StringFilterInput
-	sequenceId: IntegerFilterInput
+	sequenceId: StringFilterInput
 	isArchived: BooleanFilterInput
 	rank: StringFilterInput
 	description: StringFilterInput
@@ -2282,6 +2483,76 @@ input WorktrackerStateOrderInput {
 	isProtected: OrderByEnum
 	createdAt: OrderByEnum
 	updatedAt: OrderByEnum
+}
+
+type WorktrackerTicketHistory {
+	id: String!
+	issueId: String!
+	projectId: String!
+	kind: String!
+	occurredAt: String!
+	field: String!
+	winningValue: Json!
+	replacedValue: Json!
+	winningMacId: String
+	replacedMacId: String
+	winningMacName: String
+	replacedMacName: String
+	winningPersonLabel: String
+	replacedPersonLabel: String
+}
+
+type WorktrackerTicketHistoryConnection {
+	pageInfo: PageInfo!
+	paginationInfo: PaginationInfo
+	nodes: [WorktrackerTicketHistory!]!
+	edges: [WorktrackerTicketHistoryEdge!]!
+}
+
+type WorktrackerTicketHistoryEdge {
+	cursor: String!
+	node: WorktrackerTicketHistory!
+}
+
+input WorktrackerTicketHistoryFilterInput {
+	id: StringFilterInput
+	issueId: StringFilterInput
+	projectId: StringFilterInput
+	kind: StringFilterInput
+	occurredAt: StringFilterInput
+	field: StringFilterInput
+	winningValue: JsonFilterInput
+	replacedValue: JsonFilterInput
+	winningMacId: StringFilterInput
+	replacedMacId: StringFilterInput
+	winningMacName: StringFilterInput
+	replacedMacName: StringFilterInput
+	winningPersonLabel: StringFilterInput
+	replacedPersonLabel: StringFilterInput
+	and: [WorktrackerTicketHistoryFilterInput!]
+	or: [WorktrackerTicketHistoryFilterInput!]
+	not: WorktrackerTicketHistoryFilterInput
+}
+
+input WorktrackerTicketHistoryHavingInput {
+	_: Boolean
+}
+
+input WorktrackerTicketHistoryOrderInput {
+	id: OrderByEnum
+	issueId: OrderByEnum
+	projectId: OrderByEnum
+	kind: OrderByEnum
+	occurredAt: OrderByEnum
+	field: OrderByEnum
+	winningValue: OrderByEnum
+	replacedValue: OrderByEnum
+	winningMacId: OrderByEnum
+	replacedMacId: OrderByEnum
+	winningMacName: OrderByEnum
+	replacedMacName: OrderByEnum
+	winningPersonLabel: OrderByEnum
+	replacedPersonLabel: OrderByEnum
 }
 
 type WorktrackerTransitionoccurrence {

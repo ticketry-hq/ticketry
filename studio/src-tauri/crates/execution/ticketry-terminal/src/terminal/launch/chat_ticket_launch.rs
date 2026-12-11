@@ -12,8 +12,8 @@
 use sea_orm::EntityTrait;
 use ticketry_entities::{agent_run, issue, project};
 use ticketry_launch::{
-    admit_chat_ticket, chat_ticket_checkout, ChatStartRequest, ChatTicket, CreateTerminalSession,
-    RunHostError, TerminalLaunchError, TerminalLaunchErrorCode,
+    admit_chat_ticket, chat_ticket_checkout, ChatCheckout, ChatStartRequest, ChatTicket,
+    CreateTerminalSession, RunHostError, TerminalLaunchError, TerminalLaunchErrorCode,
 };
 use ticketry_runs::{
     LaunchPreparationParticipant, ParticipantPair, RunHostKind, RunsPersistenceErrorCode,
@@ -71,9 +71,33 @@ impl TerminalLaunchService {
     /// before anything is written. `claim` joins a caller's own row to the transaction.
     pub async fn prepare_chat_ticket(
         &self,
+        request: CreateTerminalSession,
+        decision: &LaunchPolicyDecision,
+        claim: Option<&dyn LaunchPreparationParticipant>,
+    ) -> Result<PreparedChatTicket, TerminalLaunchError> {
+        self.prepare_chat_ticket_inner(request, decision, claim, None)
+            .await
+    }
+
+    /// Prepare a ticket launch whose caller has verified a specific checkout
+    /// and must refuse if ordinary launch resolution selects a different one.
+    pub async fn prepare_chat_ticket_in_checkout(
+        &self,
+        request: CreateTerminalSession,
+        decision: &LaunchPolicyDecision,
+        claim: &dyn LaunchPreparationParticipant,
+        expected: &ChatCheckout,
+    ) -> Result<PreparedChatTicket, TerminalLaunchError> {
+        self.prepare_chat_ticket_inner(request, decision, Some(claim), Some(expected))
+            .await
+    }
+
+    async fn prepare_chat_ticket_inner(
+        &self,
         mut request: CreateTerminalSession,
         decision: &LaunchPolicyDecision,
         claim: Option<&dyn LaunchPreparationParticipant>,
+        expected: Option<&ChatCheckout>,
     ) -> Result<PreparedChatTicket, TerminalLaunchError> {
         admit_chat_ticket(
             &self.database,
@@ -84,13 +108,13 @@ impl TerminalLaunchService {
         )
         .await
         .map_err(authority_error)?;
-        if !self.chat_host.accepts_ticket_launches() {
-            return Err(unavailable());
-        }
-        let host = self.chat_host.host().ok_or_else(unavailable)?;
+        let host = self
+            .chat_host
+            .ready_for_environment(request.chat_environment_id.as_deref(), true)
+            .map_err(host_error)?;
         let participant = host.preparation_participant().map_err(host_error)?;
         request.host = Some(RunHostKind::T3Thread);
-        let ticket = self.ticket_material(&request, decision).await?;
+        let ticket = self.ticket_material(&request, decision, expected).await?;
         let state_name = decision.state_name.clone();
         // A caller's claim (a Graph Run child's campaign row) commits in the
         // same transaction as the chat journal, claim first.
@@ -189,6 +213,7 @@ impl TerminalLaunchService {
         &self,
         request: &CreateTerminalSession,
         decision: &LaunchPolicyDecision,
+        expected: Option<&ChatCheckout>,
     ) -> Result<ChatTicket, TerminalLaunchError> {
         let task = issue::Entity::find_by_id(compact(&request.issue_id))
             .one(&self.database)
@@ -208,6 +233,11 @@ impl TerminalLaunchService {
             &request.issue_id,
         )
         .await?;
+        if expected.is_some_and(|expected| expected != &checkout) {
+            return Err(invalid(
+                "The verified ticket checkout changed before launch.",
+            ));
+        }
         Ok(ChatTicket {
             key: format!("{slug}-{}", task.sequence_id),
             state_name: decision.state_name.clone().unwrap_or_default(),

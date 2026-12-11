@@ -26,6 +26,19 @@ export async function generateTerminalEntities({ rawDirectory, outputRoot }) {
     "    #[sea_orm(default_value = \"terminal\")]\n    pub host: String,",
     "Agent Run host default",
   );
+  // The store declares both flags `bool NOT NULL DEFAULT 0`
+  // (`ticketry-runs` persistence schema). sea-orm-cli drops column defaults,
+  // so the entity restates them: a table built from the entity then accepts
+  // the same inserts the store does. A run is a side chat unless its launch
+  // claims the ticket's workflow chat.
+  for (const field of ["launch_unattended", "workflow_chat"]) {
+    agentRun = replace(
+      agentRun,
+      `    pub ${field}: bool,`,
+      `    #[sea_orm(default_value = false)]\n    pub ${field}: bool,`,
+      `Agent Run ${field} default`,
+    );
+  }
   // The chat-host identity and watch cursor are internal. Only `host` is
   // part of the read contract; the thread reaches the frontend through the
   // Instant Run ticket, never through AgentRuns.

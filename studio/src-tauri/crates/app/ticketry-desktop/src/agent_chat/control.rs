@@ -9,69 +9,17 @@
 //! replaced it.
 
 use tauri::{AppHandle, Manager, Runtime, Webview};
-use ticketry_chat_host::{RunThread, ThreadLookupError};
 
 use super::key_monitor;
 use super::phone_pairing_slot::PhonePairingSlot;
 use super::route_guard::{emit_state, wake_guard};
 use super::state::AgentChatState;
-use super::view_builder::build_chat_view;
-use super::view_placement::{main_native_view, place_view};
-use super::views::ChatTabState;
+use super::view_placement::place_view;
+use super::views::{BoundRoute, ChatTabState};
 use crate::desktop::main_webview::MAIN_WEBVIEW_LABEL;
 use crate::native_terminal::frames::{validate_frame, NativeTerminalFrame};
 
-/// Selects a run's chat: hides every other chat view, creates this one if
-/// needed and asks the guard for a sample now. A stale selection does nothing.
-pub(crate) async fn select<R: Runtime>(
-    app: &AppHandle<R>,
-    run_id: &str,
-    selection: u64,
-) -> Result<(), String> {
-    let state = app.state::<AgentChatState>();
-    let endpoint = state
-        .endpoint()
-        .ok_or_else(|| "agent chat is not configured for this launch".to_owned())?;
-    let thread_id = thread_or_refusal(endpoint.thread_for_run(run_id).await)?;
-    // Frames map into the main page's view: know it before a chat view exists.
-    main_native_view(app).await;
-    let outcome = {
-        let mut views = state.views();
-        let Some(outcome) = views.select(run_id, &thread_id, selection) else {
-            return Ok(());
-        };
-        for label in &outcome.hide {
-            if let Some(view) = app.get_webview(label) {
-                let _ = view.hide();
-            }
-        }
-        outcome
-    };
-    for label in &outcome.evict {
-        close_view(app, &state, label);
-    }
-    if let Some(label) = &outcome.create {
-        match build_chat_view(app, label, endpoint.clone(), &thread_id).await {
-            // Closed or evicted while it was being built: nothing owns it now.
-            Ok(view) if state.views().view(label).is_none() => {
-                let _ = view.close();
-                return Ok(());
-            }
-            Ok(view) => key_monitor::register_chat_view(app, &view).await,
-            Err(error) => {
-                state.views().remove_label(label);
-                return Err(error);
-            }
-        }
-    }
-    let current = state
-        .views()
-        .view_for_run(run_id)
-        .map_or(ChatTabState::Loading, |view| view.state);
-    emit_state(app, run_id, selection, current);
-    wake_guard(app);
-    Ok(())
-}
+pub(crate) use super::select_view::select;
 
 /// Stores the frame for the run's chat and moves the view if it is shown.
 pub(crate) fn place<R: Runtime>(
@@ -190,6 +138,68 @@ pub(crate) fn close<R: Runtime>(app: &AppHandle<R>, run_id: &str) {
     }
 }
 
+pub(super) fn close_current<R: Runtime>(
+    app: &AppHandle<R>,
+    label: &str,
+    run_id: &str,
+    counter: u64,
+) -> bool {
+    let state = app.state::<AgentChatState>();
+    let mut views = state.views();
+    if !views.is_current(label, counter) {
+        return false;
+    }
+    let removed = views.remove(run_id);
+    drop(views);
+    if let Some(label) = removed {
+        close_view(app, &state, &label);
+    }
+    true
+}
+
+/// Close just the views tied to one environment. A running tab can retry
+/// that same environment after it comes back.
+pub(crate) fn close_environment_views<R: Runtime>(app: &AppHandle<R>, environment: &str) {
+    close_matching_routes(app, |route| route.depends_on_environment(environment));
+}
+
+pub(super) fn close_views_for_other_board_sources<R: Runtime>(
+    app: &AppHandle<R>,
+    selected_environment: Option<&str>,
+) {
+    close_matching_routes(app, |route| {
+        route
+            .source_environment()
+            .is_some_and(|source| Some(source) != selected_environment)
+    });
+}
+
+fn close_matching_routes<R: Runtime>(app: &AppHandle<R>, matches: impl Fn(&BoundRoute) -> bool) {
+    let Some(state) = app.try_state::<AgentChatState>() else {
+        return;
+    };
+    let (selection, labels) = {
+        let mut views = state.views();
+        let selection = views
+            .selected_view()
+            .filter(|view| view.route.as_ref().is_some_and(&matches))
+            .and_then(|_| views.selected().cloned());
+        (selection, views.remove_routes(matches))
+    };
+    for label in labels {
+        close_view(app, &state, &label);
+    }
+    if let Some(selection) = selection {
+        emit_state(
+            app,
+            &selection.run_id,
+            selection.counter,
+            ChatTabState::HostUnreachable,
+        );
+    }
+    state.wake.notify_one();
+}
+
 /// The main page started loading: its selection counter, overlays and tabs
 /// are gone, so every chat view is closed and the registry starts over.
 pub(crate) fn reset_for_page_load<R: Runtime>(app: &AppHandle<R>) {
@@ -232,21 +242,6 @@ fn withdraw_phone_code_for_page_load<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
-/// The refusal the page reads as "this chat is on the other chat server".
-pub(crate) const OTHER_SERVER_REFUSAL: &str = "otherServer";
-
-/// The run's thread, or the select refusal: a run of the other chat server is
-/// refused `otherServer` (the page shows its own state); a run row that could
-/// not be read is never reported as "no chat thread".
-fn thread_or_refusal(answer: Result<RunThread, ThreadLookupError>) -> Result<String, String> {
-    match answer {
-        Ok(RunThread::Thread(thread_id)) => Ok(thread_id),
-        Ok(RunThread::NoThread) => Err("this run has no chat thread".to_owned()),
-        Ok(RunThread::OtherEnvironment) => Err(OTHER_SERVER_REFUSAL.to_owned()),
-        Err(error) => Err(error.to_string()),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use chrono::Utc;
@@ -256,26 +251,6 @@ mod tests {
     use crate::agent_chat::phone_pairing_slot::{OutstandingLink, SlotFinish};
     use crate::desktop::child_webview_harness::app_with_chat_child;
     use crate::desktop::service_state::DesktopServiceState;
-
-    #[test]
-    fn control_a_run_of_the_other_chat_server_is_refused_other_server() {
-        assert_eq!(
-            thread_or_refusal(Ok(RunThread::OtherEnvironment)),
-            Err("otherServer".to_owned())
-        );
-        assert_eq!(
-            thread_or_refusal(Ok(RunThread::Thread("t-1".to_owned()))),
-            Ok("t-1".to_owned())
-        );
-        assert_eq!(
-            thread_or_refusal(Ok(RunThread::NoThread)),
-            Err("this run has no chat thread".to_owned())
-        );
-        assert_eq!(
-            thread_or_refusal(Err(ThreadLookupError)),
-            Err("the run could not be read".to_owned())
-        );
-    }
 
     #[test]
     fn control_a_reload_withdraws_the_outstanding_phone_code() {
@@ -308,7 +283,7 @@ mod tests {
     }
 }
 
-fn close_view<R: Runtime>(app: &AppHandle<R>, state: &AgentChatState, label: &str) {
+pub(super) fn close_view<R: Runtime>(app: &AppHandle<R>, state: &AgentChatState, label: &str) {
     key_monitor::forget_chat_view(app, state, label);
     if let Some(view) = app.get_webview(label) {
         let _ = view.close();

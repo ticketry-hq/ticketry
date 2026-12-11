@@ -37,7 +37,8 @@ impl RestrictedModelMutation<app_settings::Entity, app_settings::ActiveModel>
                 "Keyboard shortcuts could not be saved.",
             )
         })?;
-        let (scope, key) = keybindings::fixed_identity()
+        let (scope, key) = keybindings::fixed_identity(transaction)
+            .await
             .map_err(|error| settings_error(error, "Keyboard shortcuts could not be saved."))?;
         let existing =
             app_settings::Entity::find_by_id((scope.as_str().to_owned(), key.as_str().to_owned()))

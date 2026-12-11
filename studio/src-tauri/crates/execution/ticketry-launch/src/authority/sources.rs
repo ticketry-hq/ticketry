@@ -35,7 +35,7 @@ pub(super) async fn activated_provider(
         .ok_or_else(|| {
             LaunchAuthorityError::unresolvable(format!("Agent/provider '{slug}' is not supported."))
         })?;
-    if !row.activated {
+    if !ticketry_settings::current_provider_is_active(database, &row).await? {
         return Err(LaunchAuthorityError::new(
             LaunchAuthorityErrorCode::PolicyRejected,
             format!("provider_not_activated: Agent/provider '{slug}' is not activated."),
@@ -59,11 +59,14 @@ pub(super) async fn default_scratch_launch(
     let default = match read_global_launch_default(database).await? {
         Some(default) => default,
         None => {
-            let active = provider::Entity::find()
-                .filter(provider::Column::Activated.eq(true))
-                .one(database)
-                .await?
-                .is_some();
+            let active = match ticketry_settings::current_provider_activation(database).await? {
+                Some(active) => !active.is_empty(),
+                None => provider::Entity::find()
+                    .filter(provider::Column::Activated.eq(true))
+                    .one(database)
+                    .await?
+                    .is_some(),
+            };
             if !active {
                 return Err(LaunchAuthorityError::new(
                     LaunchAuthorityErrorCode::PolicyRejected,

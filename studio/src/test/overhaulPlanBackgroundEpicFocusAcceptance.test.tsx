@@ -20,7 +20,7 @@ async function planning() {
     project: { __typename: "WorktrackerProjectConnection", nodes: [{ __typename: "WorktrackerProject", id: "project-1", name: "Planner", slug: "PLAN" }] },
     states: { __typename: "WorktrackerStateConnection", nodes: [] },
     issueTypes: { __typename: "WorktrackerIssuetypeConnection", nodes: [{ __typename: "WorktrackerIssuetype", id: "epic-type", name: "Epic", level: "module" }] },
-    modules: { __typename: "WorktrackerIssueConnection", nodes: epicAvailable ? [{ __typename: "WorktrackerIssue", id: "alpha", name: "Alpha", sequenceId: 1,
+    modules: { __typename: "WorktrackerIssueConnection", nodes: epicAvailable ? [{ __typename: "WorktrackerIssue", id: "alpha", name: "Alpha", sequenceId: "1",
       presentation: { __typename: "WorktrackerModulePresentationConnection", nodes: [] } }] : [] },
     sprints: { __typename: "WorktrackerSprintConnection", nodes: [{ __typename: "WorktrackerSprint", id: "sprint", name: "Release", status: "planned", rank: "V", createdAt: "2026-10-04" }] },
     workItems: { __typename: "WorktrackerIssueConnection", nodes: [] },

@@ -1,6 +1,9 @@
 //! WorkTracker queries plus the isolated Rust-authored command path.
 
 pub(crate) mod adoption;
+pub(crate) mod attachment_digest_migration;
+pub(crate) mod board_workflow_journal;
+pub(crate) mod closed_state_groups;
 pub(crate) mod commands;
 pub(crate) mod database;
 pub(crate) mod graphql;
@@ -21,12 +24,26 @@ pub(crate) mod read_types;
 mod sprint;
 mod sprint_execution_migration;
 mod sprint_goal;
+pub(crate) mod sprint_goal_order_migration;
 pub(crate) mod sprint_migration;
 pub(crate) mod sprint_rank_migration;
 mod sprint_suggestion;
+pub(crate) mod sprint_suggestion_provenance_migration;
 pub use sprint_execution_migration::install as install_sprint_execution_schema;
+pub(crate) mod board_activation;
+pub(crate) mod board_join;
+mod board_join_backup;
+pub(crate) mod board_join_error;
+pub(crate) mod board_join_expiry;
+pub(crate) mod board_join_identity;
+pub(crate) mod board_join_offer;
+pub(crate) mod board_join_quiescence;
+pub(crate) mod board_membership;
+pub(crate) mod number_reserves;
 pub(crate) mod state;
 pub(crate) mod tag_migration;
+mod ticket_history;
+pub(crate) mod ticket_number_migration;
 mod transition_occurrences;
 pub(crate) mod work_item;
 pub(crate) mod workflow_color_migration;

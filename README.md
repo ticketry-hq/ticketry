@@ -231,6 +231,11 @@ leg names the crates that own edition suites alongside it.
 `studio/scripts/ci-edition-checks.test.mjs`, part of `release:test`, keeps
 this matrix wiring tied to `config/editions.json` and the edition build policy.
 
+The board replication crate lives in the worktracking tier. Its Rust
+integration suites run two disposable profiles and exercise public GraphQL,
+status feeds, and a reconnectable byte link. See the
+[Board sharing feature map](docs/feature-map/board-sharing.md).
+
 See [`studio/release/OPERATIONS.md`](studio/release/OPERATIONS.md) for build,
 signing, notarization, installation, and recovery procedures.
 

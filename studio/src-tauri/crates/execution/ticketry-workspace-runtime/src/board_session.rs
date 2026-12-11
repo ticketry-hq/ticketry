@@ -1,0 +1,76 @@
+//! The workspace portion of a round on an already authenticated Board link.
+
+use std::time::Duration;
+
+use sea_orm::{DatabaseConnection, DbErr};
+use ticketry_board_sync::BoardBlobStore;
+use ticketry_documents::DocumentsService;
+use ticketry_runs::StatusEventRepository;
+use tokio::io::{AsyncRead, AsyncWrite};
+
+use crate::{reconcile_board_design_files, refresh_workspace_presence};
+
+const ROUND_INTERVAL: Duration = Duration::from_secs(5);
+
+/// Keep one admitted Board link active through regular sync rounds. Empty
+/// rounds keep the Preview tunnel active while both boards are quiet. The
+/// owner drops the future when sharing stops and reconnects after I/O failure.
+pub async fn run_board_workspace_link<S>(
+    database: &DatabaseConnection,
+    events: &StatusEventRepository,
+    documents: &DocumentsService,
+    files: &BoardBlobStore,
+    peer_mac_id: &str,
+    mut stream: S,
+) -> Result<(), DbErr>
+where
+    S: AsyncRead + AsyncWrite + Unpin,
+{
+    let mut interval = tokio::time::interval(ROUND_INTERVAL);
+    interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    loop {
+        interval.tick().await;
+        synchronize_board_workspace(database, events, documents, files, peer_mac_id, &mut stream)
+            .await?;
+    }
+}
+
+/// Observe offline edits before accepting new peer changes. Materialize
+/// received files after their verified bytes and metadata are present.
+pub async fn synchronize_board_workspace<S>(
+    database: &DatabaseConnection,
+    events: &StatusEventRepository,
+    documents: &DocumentsService,
+    files: &BoardBlobStore,
+    peer_mac_id: &str,
+    stream: &mut S,
+) -> Result<(), DbErr>
+where
+    S: AsyncRead + AsyncWrite + Unpin,
+{
+    refresh_workspace_presence(database).await?;
+    reconcile_board_design_files(database, documents, files)
+        .await
+        .map_err(DbErr::Custom)?;
+    if let Err(sync_error) = ticketry_work_management::synchronize_board_with_number_refills(
+        database,
+        events,
+        peer_mac_id,
+        stream,
+        Some(files),
+    )
+    .await
+    {
+        ticketry_work_management::leave_after_lapsed_join(database)
+            .await
+            .map_err(|leave_error| {
+                DbErr::Custom(format!(
+                    "{sync_error} Failed to leave the expired Board: {leave_error}"
+                ))
+            })?;
+        return Err(sync_error);
+    }
+    reconcile_board_design_files(database, documents, files)
+        .await
+        .map_err(DbErr::Custom)
+}

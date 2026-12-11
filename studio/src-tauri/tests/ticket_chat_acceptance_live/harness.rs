@@ -188,14 +188,29 @@ impl Harness {
     /// A person's press of Run now on `ticket`, on `host` (`None`: the
     /// default host), recorded as the product records it.
     pub async fn press(&mut self, ticket: &Ticket, host: Option<&str>) -> LaunchPolicyDecision {
+        self.record_launch(ticket, host, CallerScope::RunNow).await
+    }
+
+    pub async fn replace(&mut self, ticket: &Ticket, host: &str) -> LaunchPolicyDecision {
+        self.record_launch(ticket, Some(host), CallerScope::Subtree)
+            .await
+    }
+
+    async fn record_launch(
+        &mut self,
+        ticket: &Ticket,
+        host: Option<&str>,
+        caller_scope: CallerScope,
+    ) -> LaunchPolicyDecision {
         self.presses += 1;
         let claude = self.settings.provider == "claude";
         let decision = LaunchPolicyDecision {
+            chat_environment_id: None,
             version: 3,
             decision_id: format!("p3-decision-{}-{}", ticket.seq, self.presses),
             policy_identity: "binding:1".to_owned(),
             policy_version: 1,
-            caller_scope: CallerScope::RunNow,
+            caller_scope,
             idempotency_key: format!("p3-{}-{}", ticket.seq, self.presses),
             handoff: false,
             host: host.map(str::to_owned),

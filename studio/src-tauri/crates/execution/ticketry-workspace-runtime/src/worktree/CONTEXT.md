@@ -6,6 +6,13 @@ tmux-backed terminal sessions agents run in.
 
 ## Language
 
+**Move**:
+Transfer a ticket's code and one chat to another Board Mac. The Git portion
+observes the destination before checkpointing and carries code through the
+Git remote. The conversation portion begins after the exact code commit is
+confirmed. Avoid: handoff.
+
+
 ### Terminals
 
 **Typed delivery**:

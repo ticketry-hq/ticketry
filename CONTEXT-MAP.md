@@ -2,15 +2,15 @@
 
 ## Contexts
 
-- **[Work Management](./studio/src-tauri/src/work_management/CONTEXT.md)** owns workspaces, projects, work items, types, workflows,
+- **[Work Management](./studio/src-tauri/crates/worktracking/ticketry-work-management/src/work_management/CONTEXT.md)** owns workspaces, projects, work items, types, workflows,
   launch bindings, and the durable planning database.
 - **Agent Execution** owns dependency-graph runs, launch readiness, retry
   attempts, and durable agent-run lifecycle.
-- **[Workspace Runtime](./studio/src-tauri/src/worktree/CONTEXT.md)** owns
+- **[Workspace Runtime](./studio/src-tauri/crates/execution/ticketry-workspace-runtime/src/worktree/CONTEXT.md)** owns
   tmux-backed terminal sessions, document access, and task worktrees.
 - **Studio Experience** owns the human-facing workspace, navigation, local view
   projections, editing interactions, and desktop API client.
-- **[Desktop Runtime](./studio/src-tauri/src/desktop/CONTEXT.md)** owns the
+- **[Desktop Runtime](./studio/src-tauri/crates/app/ticketry-desktop/src/desktop/CONTEXT.md)** owns the
   Tauri/webview boundary, in-process Rust tasks, native terminal renderer, and
   application lifecycle.
 
@@ -29,8 +29,10 @@
 
 - Backend work items are authoritative, but Studio keeps several projections:
   backlog/task collections and separate issue-detail records.
-- The current status feed publishes committed workflow-state moves, not general
-  work-item revisions or deletion tombstones. A detail page can therefore remain
-  stale after non-state edits until it explicitly refetches.
+- The durable status feed publishes Work Item revisions and deletions, workflow
+  catalog changes, and execution facts. Studio uses each fact to refresh its
+  affected projections. An applied board change publishes the same fact with a
+  fresh local revision. The board change log serves peer catch-up and retains
+  its own cursors.
 - Terminal lifecycle state, native viewer state, and tmux liveness are separate
   axes and must not be collapsed into one status.

@@ -1,14 +1,20 @@
 import { act, screen, waitFor } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { editionAcceptanceFixture } from "./editionAcceptanceFixture";
 import { getStorySprintFilterIntent, setStorySprintFilterIntent } from "../features/work-items";
 import { useAgentStatusStore } from "../features/agents/status/testStore";
 import { useTerminalStore } from "../features/agents/terminal/appNavigation";
+import { loadXtermTerminal } from "../features/agents/terminal/xtermTerminalLoader";
 import { AGENT_RUN_ACTIONS, studioKeymapRegistry } from "../app/navigation/keymapRegistry";
 import { documentOperationName } from "../graphql-foundation/typedDocument";
 import { useClientStore } from "../state/clientStore";
 
 type Execute = ReturnType<typeof editionAcceptanceFixture>["execute"];
+
+// The run reveal exercises retained terminal ownership in the same way as
+// the Core edition fixture. The renderer has its own browser acceptance.
+vi.mock("../features/agents/terminal/XtermTerminal", () => ({ XtermTerminal: () => null }));
+beforeEach(async () => { await loadXtermTerminal(); });
 
 /** Holds the first matching request until released; the rest of the boundary stays real. */
 function holdOnce(f: ReturnType<typeof editionAcceptanceFixture>, matches: (operation: string, variables: unknown) => boolean) {

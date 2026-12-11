@@ -17,7 +17,7 @@ mod attempt_delivery;
 mod attempt_queries;
 mod chat_journal_schema;
 mod chat_launch_withdrawal;
-mod chat_run_end;
+pub(crate) mod chat_run_end;
 use ticketry_entities as entities;
 mod delivery_mode;
 mod end_of_life;
@@ -60,12 +60,15 @@ mod status_subscription;
 mod status_wakeup;
 pub(crate) mod timestamp;
 mod work_item_scope;
+mod workflow_chat;
 
 pub use adoption::{
     adopt, ensure_adopted, outbox_adopted, preflight, AdoptionEvidence, DjangoGeneration,
     SourceClassification,
 };
-pub use chat_journal_schema::{install_chat_journal_schema, record_chat_cleanup_in};
+pub use chat_journal_schema::{
+    chat_cleanup_state, install_chat_journal_schema, record_chat_cleanup_in,
+};
 pub use chat_run_end::{close_chat_run, end_chat_run, ChatRunEnd};
 pub use delivery_mode::DeliveryMode;
 pub use end_of_life::{record_run_ended, record_sweep_ended, terminating_signal, EndOfLifeOrigin};
@@ -103,7 +106,8 @@ pub use readiness::{
 pub use readiness_gate::RunsReadinessGate;
 pub use records::{
     AgentRunHolding, AgentRunRecord, AttemptFailure, AttemptOutcome, AutomationAttemptProjection,
-    AutomationAttemptRecord, LaunchEffectRecord, StatusEventRecord, TransitionOccurrence,
+    AutomationAttemptRecord, BoardRunLocation, LaunchEffectRecord, StatusEventRecord,
+    TransitionOccurrence,
 };
 pub use repositories::{
     AgentRunRepository, AutomationAttemptRepository, CompactionWatermarkRepository,
@@ -126,6 +130,9 @@ pub use status_frames::{
 };
 pub use status_stream::{StatusStreamRequest, MAX_REPLAY_BYTES, MAX_REPLAY_EVENTS};
 pub use work_item_scope::work_item_id_forms;
+pub use workflow_chat::{
+    has_live_workflow_run, live_workflow_runs, workflow_run_ids, workflow_runs, RunRequester,
+};
 
 pub fn register_status_graphql(builder: seaography::Builder) -> seaography::Builder {
     status_subscription::register(builder)

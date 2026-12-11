@@ -187,8 +187,8 @@ async fn provider_for_model(
         )
     })?;
     let provider = ProviderSelection {
+        activated: ticketry_settings::current_provider_is_active(database, &provider).await?,
         slug: provider.slug,
-        activated: provider.activated,
     };
     if !provider.activated {
         return Err(rejected(
@@ -237,14 +237,17 @@ async fn provider_by_slug(
     database: &impl ConnectionTrait,
     slug: &str,
 ) -> Result<Option<ProviderSelection>, CommandError> {
-    Ok(provider::Entity::find()
+    let Some(row) = provider::Entity::find()
         .filter(provider::Column::Slug.eq(slug))
         .one(database)
         .await?
-        .map(|row| ProviderSelection {
-            slug: row.slug,
-            activated: row.activated,
-        }))
+    else {
+        return Ok(None);
+    };
+    Ok(Some(ProviderSelection {
+        activated: ticketry_settings::current_provider_is_active(database, &row).await?,
+        slug: row.slug,
+    }))
 }
 
 fn automation_field(auto_start: bool) -> &'static str {

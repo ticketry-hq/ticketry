@@ -78,6 +78,7 @@ async fn run_now(call: ToolCall, target: Target) -> Result<Value, CommandError> 
         work_facts(&call.database).await,
     );
     let result = Box::pin(service.execute(RunNowRequest {
+        chat_environment_id: None,
         request_identity: if principal.is_global() {
             format!("mcp:global:{id_or_key}")
         } else {
@@ -139,6 +140,7 @@ async fn launch_default_coding_agent(
     let decision = match call
         .launch_policy
         .resolve(LaunchPolicyRequest {
+            chat_environment_id: None,
             task_id: task.id.clone(),
             destination_state_id: None,
             provider_override: None,

@@ -34,6 +34,7 @@ pub async fn prepare_pending_retries(
     for attempt in attempts {
         let handoff = failed_handoff_delivery(database, &attempt).await?;
         let request = LaunchPolicyRequest {
+            chat_environment_id: None,
             task_id: attempt.issue_id.clone(),
             destination_state_id: Some(attempt.to_state_id),
             provider_override: None,

@@ -5,6 +5,8 @@ use ticketry_installation::install_final_schema_migrations;
 use ticketry_settings as provider_catalog_migrations;
 use ticketry_work_management::open_for_commands;
 
+#[path = "final_schema_migration_chain/runs_rebuild_triggers.rs"]
+mod runs_rebuild_triggers;
 #[path = "final_schema_migration_chain/support.rs"]
 mod support;
 
@@ -301,6 +303,7 @@ async fn fresh_production_entry_reaches_the_final_leaf() {
         &ticketry_installation::ORDERED_MIGRATION_IDS,
     );
     support::sprint_acceptance::assert_sprint_schema_and_ledger(database).await;
+    runs_rebuild_triggers::assert_sprint_suggestion_cleanup_survives_runs_adoption(database).await;
     assert!(ticketry_installation::ORDERED_MIGRATION_IDS.contains(&"0065_sprint_rank"));
     for migration in provider_catalog_migrations::provider_catalog_migrations().unwrap() {
         let ledger = database
@@ -316,10 +319,17 @@ async fn fresh_production_entry_reaches_the_final_leaf() {
             migration.migration_id()
         );
     }
-    assert_eq!(
-        ticketry_installation::ORDERED_MIGRATION_IDS.last(),
-        Some(&"0069_stage_pipeline_merge_recovery")
-    );
+    let migrations = &ticketry_installation::ORDERED_MIGRATION_IDS;
+    assert!(migrations.windows(2).any(|migrations| migrations
+        == [
+            ticketry_agent_execution::MERGE_MIGRATION_ID,
+            ticketry_agent_execution::RECOVERY_MIGRATION_ID,
+        ]));
+    assert!(migrations.windows(2).any(|migrations| migrations
+        == [
+            ticketry_work_management::ATTACHMENT_DIGEST_MIGRATION_ID,
+            ticketry_work_management::SPRINT_GOAL_ORDER_MIGRATION_ID,
+        ]));
     for id in [
         ticketry_agent_execution::PIPELINE_MIGRATION_ID,
         ticketry_agent_execution::MERGE_MIGRATION_ID,
@@ -505,13 +515,24 @@ async fn sprint_schema_keeps_existing_issues_in_backlog_and_enforces_planning_in
         )
         .await
         .unwrap();
-    assert!(database
+    database
         .execute_unprepared(
             "INSERT INTO worktracker_sprint_goal (id,sprint_id,position,text,created_at,updated_at)
-        VALUES ('g2','s1',1,'Duplicate',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)"
+        VALUES ('g2','s1',1,'Equal position',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)",
         )
         .await
-        .is_err());
+        .expect("independently created Sprint Goals may share a position");
+    let ordered_goals = database
+        .query_all_raw(Statement::from_string(
+            DbBackend::Sqlite,
+            "SELECT id FROM worktracker_sprint_goal WHERE sprint_id='s1' ORDER BY position, id",
+        ))
+        .await
+        .unwrap()
+        .iter()
+        .map(|row| row.try_get::<String>("", "id").unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(ordered_goals, ["g1", "g2"]);
     let columns = database
         .query_all_raw(Statement::from_string(
             DbBackend::Sqlite,

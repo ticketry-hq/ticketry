@@ -13,7 +13,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use sea_orm::{ConnectionTrait, DatabaseTransaction, DbBackend, DbErr, Statement};
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 use ticketry_launch::{McpServerSpec, RunHostError};
 use ticketry_runs::{RunsPersistenceError, RunsPersistenceErrorCode};
 
@@ -254,6 +254,7 @@ pub(crate) async fn reconcile(
     database: &sea_orm::DatabaseConnection,
     names: &NamesReconciled,
     thread_names: &[String],
+    environment: Option<&str>,
 ) -> Result<Reconciled, RunHostError> {
     let settings = connection
         .call(GET_SETTINGS, json!({}))
@@ -268,15 +269,26 @@ pub(crate) async fn reconcile(
     for (name, seq) in &found {
         let known = transaction
             .query_one_raw(statement(
-                "SELECT s.agent_run_id IS NOT NULL AND r.ended_at IS NULL AS live
+                "SELECT s.agent_run_id, r.t3_environment_id,
+                        s.agent_run_id IS NOT NULL AND (
+                            r.ended_at IS NULL OR
+                            (r.scope = 'board_move_pending' AND r.status = 'board_move_prepared')
+                        ) AS retained
                  FROM t3_run_servers s LEFT JOIN agent_runs r ON r.id = s.agent_run_id
                  WHERE s.server_name = ?",
                 vec![name.clone().into()],
             ))
             .await
             .map_err(storage)?;
+        if let (Some(expected), Some(row)) = (environment, known.as_ref()) {
+            let run: Option<String> = row.try_get("", "agent_run_id").map_err(storage)?;
+            let owner: Option<String> = row.try_get("", "t3_environment_id").map_err(storage)?;
+            if run.is_some() && owner.as_deref() != Some(expected) {
+                continue;
+            }
+        }
         match known {
-            Some(row) if row.try_get::<bool>("", "live").map_err(storage)? => {}
+            Some(row) if row.try_get::<bool>("", "retained").map_err(storage)? => {}
             Some(_) => stale.push(name.clone()),
             None => {
                 let inserted = transaction
@@ -320,6 +332,22 @@ pub(crate) async fn reconcile(
         }
     }
     Ok(reconciled)
+}
+
+/// A name attached to another or unidentified run cannot be cleaned here.
+pub(crate) async fn belongs_to_other_environment(
+    database: &sea_orm::DatabaseConnection,
+    name: &str,
+    environment: &str,
+) -> Result<bool, DbErr> {
+    Ok(database
+        .query_one_raw(statement(
+            "SELECT 1 FROM t3_run_servers s LEFT JOIN agent_runs r ON r.id = s.agent_run_id
+         WHERE s.server_name = ? AND s.agent_run_id IS NOT NULL AND r.t3_environment_id IS NOT ?",
+            vec![name.into(), environment.into()],
+        ))
+        .await?
+        .is_some())
 }
 
 #[cfg(test)]

@@ -77,6 +77,7 @@ async fn promptless_instant_launch_waits_for_the_first_request() {
 
     let session = service
         .create(CreateTerminalSession {
+            chat_environment_id: None,
             client_request_id: "promptless-instant-request".to_owned(),
             project_id: super::execution_legacy_fixture::PROJECT.to_owned(),
             issue_id: super::execution_legacy_fixture::MODULE.to_owned(),

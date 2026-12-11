@@ -157,4 +157,4 @@ export function getWorkItemSnapshot(id: string | null): WorkItem | undefined {
 
 export { getProjectWorkItemsSnapshot } from "./readTransport";
 export { readProjectWorkItems, readWorkItem };
-export { useWorkItemAttachments } from "./useWorkItemAttachments";
+export { refreshWorkItemAttachments, useWorkItemAttachments } from "./useWorkItemAttachments";

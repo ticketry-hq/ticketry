@@ -93,6 +93,17 @@ async fn scheduling_reads_external_blockers_liveness_and_claims_independently() 
     insert_terminal(&database, "terminal-run", "child-a", None).await;
     insert_run(&database, "live-run", "child-d", None).await;
 
+    insert_run(&database, "added-run", "child-b", None).await;
+    insert_terminal(&database, "added-run", "child-b", None).await;
+    let mut added: agent_run::ActiveModel = agent_run::Entity::find_by_id("added-run")
+        .one(&database)
+        .await
+        .unwrap()
+        .unwrap()
+        .into();
+    added.workflow_chat = Set(false);
+    added.update(&database).await.unwrap();
+
     let facts = scheduling_facts(&database, ROOT, &GraphAccess::project(PROJECT), None)
         .await
         .unwrap();
@@ -108,6 +119,10 @@ async fn scheduling_reads_external_blockers_liveness_and_claims_independently() 
     assert_eq!(
         by_id("child-a").blockers[0].state_name.as_deref(),
         Some("Review")
+    );
+    assert!(
+        !by_id("child-b").has_live_work,
+        "Added runs do not gate a campaign"
     );
     assert!(by_id("child-c").has_campaign_claim);
     assert!(!by_id("child-c").has_live_work);
@@ -261,6 +276,7 @@ async fn caller_exclusion_normalizes_the_run_identity_and_excludes_only_its_term
     insert_run(&database, CALLER_RUN, "child-a", None).await;
     insert_terminal(&database, CALLER_RUN, "child-a", None).await;
     insert_run(&database, "other-live-run", "child-b", None).await;
+    insert_run(&database, "ended-run", "child-c", Some("ended")).await;
     insert_terminal(&database, "ended-run", "child-c", None).await;
 
     let facts = scheduling_facts(
@@ -452,7 +468,7 @@ async fn fixture() -> DatabaseConnection {
                 ended_at TEXT, exit_code INTEGER, error TEXT, cwd TEXT, provider_session_id TEXT,
                 lifecycle_state TEXT, lifecycle_updated_at TEXT, design_dir TEXT, resumed_from TEXT,
                 scope TEXT NOT NULL, launch_state TEXT, launch_model TEXT,
-                initial_prompt TEXT, launch_reasoning TEXT, attention_reason TEXT, conversation_title TEXT, stage_skill_availability TEXT, host TEXT NOT NULL DEFAULT 'terminal', t3_environment_id TEXT, t3_thread_id TEXT, t3_watch_ordinal INTEGER, t3_watch_sequence INTEGER, t3_outside_activity_at TEXT, closed_at TEXT,
+                initial_prompt TEXT, launch_reasoning TEXT, attention_reason TEXT, conversation_title TEXT, stage_skill_availability TEXT, host TEXT NOT NULL DEFAULT 'terminal', t3_environment_id TEXT, t3_thread_id TEXT, t3_watch_ordinal INTEGER, t3_watch_sequence INTEGER, t3_outside_activity_at TEXT, closed_at TEXT, workflow_chat BOOLEAN NOT NULL DEFAULT 0,
                 launch_unattended BOOLEAN NOT NULL DEFAULT 0
             );
             CREATE TABLE agent_terminal_sessions (
@@ -629,7 +645,7 @@ async fn insert_issue(
         state_id: Set(Some(state_id.to_owned())),
         state_revision: Set(1),
         name: Set(id.to_owned()),
-        sequence_id: Set(sequence_id),
+        sequence_id: Set(sequence_id.into()),
         is_archived: Set(is_archived),
         rank: Set(format!("rank-{sequence_id}")),
         description: Set(String::new()),
@@ -713,6 +729,7 @@ async fn insert_run(
         design_dir: Set(None),
         resumed_from: Set(None),
         scope: Set("task".to_owned()),
+        workflow_chat: Set(true),
         launch_state: Set(None),
         launch_model: Set(None),
         launch_reasoning: Set(None),

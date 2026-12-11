@@ -1,0 +1,28 @@
+# Newest first by occurrence time alone: Seaography applies orderBy keys in
+# entity column order, and id precedes occurredAt, so an id tie-breaker would
+# lead and the newest page would be chosen by id.
+query WorkTrackerTicketHistory($issueId: String!, $limit: Int!) {
+  history: worktrackerTicketHistory(
+    filters: { issueId: { eq: $issueId } }
+    orderBy: { occurredAt: DESC }
+    pagination: { offset: { limit: $limit, offset: 0 } }
+  ) {
+    nodes {
+      id
+      kind
+      occurredAt
+      field
+      winningValue
+      replacedValue
+      winningMacId
+      replacedMacId
+      winningMacName
+      replacedMacName
+      winningPersonLabel
+      replacedPersonLabel
+    }
+    pageInfo {
+      hasNextPage
+    }
+  }
+}

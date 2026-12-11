@@ -7,6 +7,7 @@ Editions: pocock, core
 
 ## Sub-features
 
+- `shell-board-peer-notices`: Show and clear peer connection notices independently of the local service lifecycle.
 - `shell-workspace-layout`: Module tabs sit above the Stories and ticket workspace; the Module Manager takes over the work area while its underlying views stay mounted.
 - `shell-pane-resize`: A named separator changes the Stories/workspace split and saves the two-pane ratio for later launches.
 - `shell-footer-actions`: The footer opens the Module Manager, terminal panel, and Settings and shows module counts and attention.
@@ -30,6 +31,9 @@ Browser cases that need task records explicitly provision their disposable proje
 Select a project and a module to inspect the normal two-pane workspace. A selected module is required for the terminal toggle; its linked folder and shell readiness are separate terminal prerequisites. Close Module Manager, Plan, and Changes takeovers before measuring the Stories/workspace split. Use disposable records for confirmation and error paths, following the index's data rules.
 
 ## Expected behavior
+
+- Board peer reachability, version and unqualified-link information appear only as footer notices. Each names the affected Mac and a recovery action, then clears when the runtime reports recovery. These notices never change Studio’s service readiness. See the [interaction state tables](../../studio/docs/design/board-sharing-interaction.md).
+- The desktop Board status refresh drives the same footer from the app-wide Apollo connection. A stale launch-consent receipt does not hide an unreachable peer at startup. Departure clears any previous notice for that Mac.
 
 - The shell has a fixed footer beneath its flexible work area. Stories and the ticket workspace each have a 15% minimum; their saved split is normalized to two columns, including migration of retired sidebar slots. Resizing writes the panel layout; Plan takeover does not save a replacement split. With no modules or all tabs hidden, the workspace shows the corresponding recovery view instead of an actionable pane split.
 - Module Manager covers the work area below the module tabs. Covered ticket views remain mounted but are inert and hidden from accessibility; closing the takeover restores access. The footer manager button reflects open state with `aria-expanded` and `aria-pressed`, counts unarchived modules, and can show **Modules need attention**. Settings can show an update-available indicator; desktop update behavior is a separate area.
@@ -55,6 +59,7 @@ Suite: studio/e2e/features/shell-layout-and-footer.spec.ts
 
 | Sub-feature | Success | Cancel | Error | Empty | Entry points | Persistence |
 | --- | --- | --- | --- | --- | --- | --- |
+| shell-board-peer-notices | @case-shell-board-sync | n/a: Status clears automatically | @case-shell-board-sync | @case-shell-board-sync | @case-shell-board-sync | n/a: Live peer status is transient |
 | shell-workspace-layout | @case-shell-manager-visibility | @case-shell-manager-visibility | n/a: composition has no independent network operation | @case-shell-empty-workspace | @case-shell-manager-visibility | @case-shell-manager-visibility |
 | shell-pane-resize | @case-shell-split-persistence | n/a: drag commits continuously without a cancel operation | n/a: local preference writes fail silently without an error UI | @case-shell-empty-workspace | @case-shell-split-persistence | @case-shell-split-persistence |
 | shell-footer-actions | @case-shell-footer-hints @case-shell-manager-visibility @case-shell-terminal-toggle | @case-shell-manager-visibility @case-shell-modal-recovery | @case-shell-modal-recovery | @case-shell-empty-workspace | @case-shell-manager-visibility @case-shell-terminal-toggle @case-shell-modal-recovery | @case-shell-manager-visibility @case-shell-terminal-toggle |

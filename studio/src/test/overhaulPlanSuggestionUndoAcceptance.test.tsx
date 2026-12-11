@@ -14,7 +14,7 @@ async function planning(proposal = false) {
   http.tree("module-1", { rootIds: [], children: {}, order: [] });
   http.workItems([workItem({ id: "story", name: "Ship planning", parent_id: null })]);
   let issue = {
-    __typename: "WorktrackerIssue" as const, id: "story", name: "Ship planning", sequenceId: 1, rank: "V",
+    __typename: "WorktrackerIssue" as const, id: "story", name: "Ship planning", sequenceId: "1", rank: "V",
     parentId: null, moduleId: null, stateId: "idea", stateRevision: 1, sprintId: null as string | null,
     updatedAt: "2026-10-04", issueType: { __typename: "WorktrackerIssuetype" as const, id: "story-type", name: "Story" },
   };

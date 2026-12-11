@@ -17,22 +17,21 @@ use async_trait::async_trait;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use ticketry_entities::agent_run;
 use ticketry_launch::{ChatStartRequest, Delivery, RunHost, RunHostError, RunStanding};
-use ticketry_runs::{work_item_id_forms, LaunchPreparationParticipant, RunHostKind, RunsServices};
+use ticketry_runs::{LaunchPreparationParticipant, RunHostKind, RunsServices, work_item_id_forms};
 
-#[cfg(feature = "test-checkpoints")]
-use crate::chat_endpoint::ChatEndpoint;
 use crate::attached_host::AttachedHost;
+use crate::chat_endpoint::ChatEndpoint;
 use crate::chat_endpoint::SupervisedEndpoint;
 use crate::command_journal::CommandJournal;
 use crate::host_access::HostAccess;
 use crate::launch_participant::ChatLaunchParticipant;
 use crate::launch_send::{pending, storage};
-use crate::run_cleanup::{confirm_cleanup, idle_bound, CleanupConfirmation};
+use crate::run_cleanup::{CleanupConfirmation, confirm_cleanup, idle_bound};
 use crate::run_grant::TicketRunAuthority;
 use crate::run_servers::NamesReconciled;
 use crate::supervisor::ChatHostSupervisor;
 #[cfg(feature = "test-checkpoints")]
-use crate::thread_projection::{read_projection, ProjectionRead};
+use crate::thread_projection::{ProjectionRead, read_projection};
 use crate::ticket_launch::send_ticket_launch;
 
 /// Called after T3 answers a `launchThread` and before Ticketry records the
@@ -141,7 +140,7 @@ impl ChatRunHost {
     /// thread cannot be read. Used only by the pinned recovery test.
     #[cfg(feature = "test-checkpoints")]
     pub async fn t3_run_statuses(&self, agent_run_id: &str) -> Option<Vec<String>> {
-        let endpoint = self.ready_endpoint().ok()?;
+        let endpoint = self.checked_endpoint().await.ok()?;
         let thread_id = self.thread_of(agent_run_id).await.ok()?;
         match read_projection(endpoint.origin(), &endpoint.bearer_token(), &thread_id).await {
             ProjectionRead::Present(projection) => {
@@ -163,6 +162,15 @@ impl ChatRunHost {
             .ok_or(RunHostError::Unavailable)
     }
 
+    pub(crate) async fn checked_endpoint(&self) -> Result<Arc<SupervisedEndpoint>, RunHostError> {
+        let endpoint = self.ready_endpoint()?;
+        if !endpoint.environment_is_current().await {
+            return Err(RunHostError::Unavailable);
+        }
+        Ok(endpoint)
+    }
+
+    #[cfg(feature = "test-checkpoints")]
     async fn thread_of(&self, agent_run_id: &str) -> Result<String, RunHostError> {
         agent_run::Entity::find_by_id(agent_run_id)
             .one(&self.database)
@@ -197,7 +205,17 @@ impl RunHost for ChatRunHost {
     }
 
     async fn start(&self, request: ChatStartRequest) -> Result<(), RunHostError> {
-        let endpoint = self.ready_endpoint()?;
+        let endpoint = self.checked_endpoint().await?;
+        let thread = crate::run_threads::thread_for_run(
+            &self.database,
+            endpoint.environment_id(),
+            &request.agent_run_id,
+        )
+        .await
+        .map_err(storage)?;
+        if !matches!(thread, crate::RunThread::Thread(_)) {
+            return Err(RunHostError::Unavailable);
+        }
         if request.ticket.is_some() {
             if self.ticket_authority.is_none() {
                 return Err(RunHostError::Unavailable);
@@ -217,8 +235,17 @@ impl RunHost for ChatRunHost {
     /// switches its server off and removes it. Pending while any step is
     /// unconfirmed. Callers record the end first (`end_chat_run`).
     async fn end_and_confirm(&self, agent_run_id: &str) -> Result<(), RunHostError> {
-        let endpoint = self.ready_endpoint()?;
-        self.thread_of(agent_run_id).await?;
+        let endpoint = self.checked_endpoint().await?;
+        let thread = crate::run_threads::thread_for_run(
+            &self.database,
+            endpoint.environment_id(),
+            agent_run_id,
+        )
+        .await
+        .map_err(storage)?;
+        if !matches!(thread, crate::RunThread::Thread(_)) {
+            return Err(RunHostError::Unavailable);
+        }
         match confirm_cleanup(self, &endpoint, agent_run_id, idle_bound()).await? {
             CleanupConfirmation::Done => Ok(()),
             CleanupConfirmation::Pending(reason) => Err(pending(reason)),
@@ -228,8 +255,10 @@ impl RunHost for ChatRunHost {
     /// The Work Item's chat runs that have not ended, whichever spelling of
     /// its id the run recorded.
     async fn live_runs(&self, work_item_id: &str) -> Result<Vec<String>, RunHostError> {
+        let environment = self.ready_endpoint()?.environment_id().to_owned();
         Ok(agent_run::Entity::find()
             .filter(agent_run::Column::IssueId.is_in(work_item_id_forms(work_item_id)))
+            .filter(agent_run::Column::T3EnvironmentId.eq(environment))
             .filter(agent_run::Column::Host.eq(RunHostKind::T3Thread.as_str()))
             .filter(agent_run::Column::EndedAt.is_null())
             .all(&self.database)
@@ -249,6 +278,11 @@ impl RunHost for ChatRunHost {
             .map_err(storage)?
             .filter(|run| run.host == RunHostKind::T3Thread.as_str())
             .ok_or(RunHostError::Unsupported)?;
+        if self.access.endpoint().is_none_or(|endpoint| {
+            run.t3_environment_id.as_deref() != Some(endpoint.environment_id())
+        }) {
+            return Ok(RunStanding::Unknown);
+        }
         if run.ended_at.is_none() {
             return Ok(if self.access.is_ready() {
                 RunStanding::Live

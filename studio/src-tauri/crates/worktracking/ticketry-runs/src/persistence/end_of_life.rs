@@ -27,6 +27,8 @@ pub enum EndOfLifeOrigin {
     RuntimeLivenessSweep,
     /// The chat host archived or deleted the run's thread.
     HostThreadClosed,
+    /// A confirmed Board Move continued the chat on another Mac.
+    BoardMove,
     /// Nothing could be established.
     #[default]
     Unattributed,
@@ -41,6 +43,7 @@ impl EndOfLifeOrigin {
             Self::ProviderProcessExit => "provider_process_exit",
             Self::RuntimeLivenessSweep => "runtime_liveness_sweep",
             Self::HostThreadClosed => "host_thread_closed",
+            Self::BoardMove => "board_move",
             Self::Unattributed => "unattributed",
         }
     }

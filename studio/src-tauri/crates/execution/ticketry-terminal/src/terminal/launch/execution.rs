@@ -2,7 +2,7 @@ use sea_orm::EntityTrait;
 use serde_json::json;
 
 use ticketry_entities::{automation_attempt, launch_effect, launch_material, session};
-use ticketry_runs::{ClaimedLaunch, LaunchOutcome, RunHostKind};
+use ticketry_runs::{BoardLaunchStartRefusal, ClaimedLaunch, LaunchOutcome, RunHostKind};
 
 use super::settlement::SessionSettlement;
 use super::{
@@ -181,6 +181,40 @@ impl TerminalLaunchService {
         claim: &ClaimedLaunch,
         material: launch_material::Model,
     ) -> Result<session::Model, TerminalLaunchError> {
+        let refusal =
+            ticketry_runs::board_launch_start_refusal(&self.database, &material.request_id)
+                .await
+                .unwrap_or(Some(BoardLaunchStartRefusal::Retryable(
+                    "remote_launch_storage_failed",
+                )));
+        match refusal {
+            None => {}
+            Some(BoardLaunchStartRefusal::Retryable(code)) => {
+                return self
+                    .defer(claim, TerminalLaunchErrorCode::RuntimeUnavailable, code)
+                    .await;
+            }
+            Some(BoardLaunchStartRefusal::Permanent(code)) => {
+                let message = "The Board no longer authorizes this provider start.";
+                self.runs
+                    .effects()
+                    .record_outcome(
+                        &claim.effect_id,
+                        &claim.lease_owner,
+                        LaunchOutcome::Failed {
+                            code: code.to_owned(),
+                            message: message.to_owned(),
+                            retryable: false,
+                            cleanup_confirmed: true,
+                        },
+                    )
+                    .await?;
+                return Err(TerminalLaunchError::new(
+                    TerminalLaunchErrorCode::RuntimeStartFailed,
+                    message,
+                ));
+            }
+        }
         let creation = self
             .runtime
             .materialize_and_create(&material, &self.checkpoints)

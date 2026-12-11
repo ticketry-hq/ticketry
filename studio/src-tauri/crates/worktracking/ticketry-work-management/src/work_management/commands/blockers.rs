@@ -7,6 +7,9 @@ use sea_orm::{
 };
 
 use super::identifiers::database_uuid;
+use super::status_facts::{
+    record_work_item, stamp, WorkFactRecorder, WorkItemChange, WorkItemIdentity,
+};
 use super::CommandError;
 use ticketry_entities::{issue, issue_blocker, project};
 
@@ -31,12 +34,22 @@ pub async fn replace(
     task_id: &str,
     blocked_by_ids: Vec<String>,
 ) -> Result<String, CommandError> {
-    change(
+    replace_with_facts(database, task_id, blocked_by_ids, None).await
+}
+
+pub(crate) async fn replace_with_facts(
+    database: &DatabaseConnection,
+    task_id: &str,
+    blocked_by_ids: Vec<String>,
+    facts: Option<&WorkFactRecorder>,
+) -> Result<String, CommandError> {
+    change_with_facts(
         database,
         BlockerChange::Replace {
             task_id: task_id.to_owned(),
             blocked_by_ids,
         },
+        facts,
     )
     .await
 }
@@ -45,6 +58,15 @@ pub async fn replace(
 pub async fn change(
     database: &DatabaseConnection,
     change: BlockerChange,
+) -> Result<String, CommandError> {
+    change_with_facts(database, change, None).await
+}
+
+/// Apply one dependency edit and append its ordinary WorkItem fact when composed.
+pub async fn change_with_facts(
+    database: &DatabaseConnection,
+    change: BlockerChange,
+    facts: Option<&WorkFactRecorder>,
 ) -> Result<String, CommandError> {
     let (task_id, requested, additive) = match change {
         BlockerChange::Replace {
@@ -166,11 +188,22 @@ pub async fn change(
         ));
     }
 
-    issue_blocker::Entity::delete_many()
-        .filter(issue_blocker::Column::FromIssueId.eq(&task_id))
-        .exec(&transaction)
-        .await?;
-    for blocker_id in blocked_by_ids {
+    let removed = persisted
+        .iter()
+        .filter(|id| blocked_by_ids.binary_search(id).is_err())
+        .cloned()
+        .collect::<Vec<_>>();
+    if !removed.is_empty() {
+        issue_blocker::Entity::delete_many()
+            .filter(issue_blocker::Column::FromIssueId.eq(&task_id))
+            .filter(issue_blocker::Column::ToIssueId.is_in(removed))
+            .exec(&transaction)
+            .await?;
+    }
+    for blocker_id in blocked_by_ids
+        .into_iter()
+        .filter(|id| persisted.binary_search(id).is_err())
+    {
         issue_blocker::ActiveModel {
             id: sea_orm::ActiveValue::NotSet,
             from_issue_id: Set(task_id.clone()),
@@ -180,11 +213,23 @@ pub async fn change(
         .await?;
     }
     let revision = super::work_items::next_revision(&transaction, &task.project_id).await?;
+    let identity = WorkItemIdentity::of(&task);
+    let now = super::timestamp::now();
+    let occurred_at = stamp(now);
     let mut active: issue::ActiveModel = task.into();
     active.state_revision = Set(revision);
-    active.updated_at = Set(super::timestamp::now());
+    active.updated_at = Set(now);
     active.update(&transaction).await?;
+    record_work_item(
+        facts,
+        &transaction,
+        identity.fact(WorkItemChange::Updated, revision, &occurred_at),
+    )
+    .await?;
     transaction.commit().await?;
+    if let Some(facts) = facts {
+        facts.wake();
+    }
     Ok(task_id)
 }
 

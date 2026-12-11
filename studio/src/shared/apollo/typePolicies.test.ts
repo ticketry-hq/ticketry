@@ -17,7 +17,7 @@ describe("Apollo normalized entity identities", () => {
     } });
     const queueData = {
       items: { __typename: "WorktrackerIssueConnection", nodes: [{
-        __typename: "WorktrackerIssue", id: "origin", sequenceId: 42,
+        __typename: "WorktrackerIssue", id: "origin", sequenceId: "42",
         project: { __typename: "WorktrackerProject", id: "project", slug: "CODING" },
       }] },
     };

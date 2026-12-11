@@ -74,6 +74,20 @@ pub(crate) async fn issue_grant(
         .map_err(|failure| grant_error(&failure))
 }
 
+/// Issue the grant for a staged Move continuation. Its MCP principal is
+/// activated by the run authority only after the continuation is published.
+pub(crate) async fn issue_prepared_board_grant(
+    authority: &TicketRunAuthority,
+    agent_run_id: &str,
+) -> Result<RunGrant, RunHostError> {
+    authority
+        .run_authority
+        .issue_for_prepared_board_move(agent_run_id, authority.operations.clone())
+        .await
+        .map(|value| RunGrant(BearerToken::new(value)))
+        .map_err(|failure| grant_error(&failure))
+}
+
 fn grant_error(failure: &AuthorizationFailure) -> RunHostError {
     let field = |name: &str| failure.0[name].as_str().unwrap_or_default().to_owned();
     let (error, reason) = (field("error"), field("reason"));

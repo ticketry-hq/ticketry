@@ -50,6 +50,7 @@ impl PreparedMaterial {
     pub(super) fn runs_request(&self) -> PrepareLaunchRequest {
         PrepareLaunchRequest {
             intent: LaunchIntent {
+                chat_environment_id: self.request.chat_environment_id.clone(),
                 effect_id: self.effect_id.clone(),
                 agent_run_id: self.agent_run_id.clone(),
                 automation_attempt_id: self.request.automation_attempt_id.clone(),
@@ -172,6 +173,10 @@ impl PreparedMaterial {
 
 #[async_trait]
 impl LaunchPreparationParticipant for CombinedPreparation<'_> {
+    fn fresh_board_chat_move(&self) -> Option<&ticketry_runs::FreshBoardChatMove<'_>> {
+        self.participant.fresh_board_chat_move()
+    }
+
     async fn prepare_in(
         &self,
         transaction: &DatabaseTransaction,

@@ -1,5 +1,7 @@
-//! Durable advancement of armed dependency-graph campaigns.
+//! Durable advancement of dependency-graph campaigns, launch decisions and
+//! stage pipelines, including ending local runs when their tickets close.
 
+mod closed_tickets;
 mod runtime;
 mod service;
 mod types;

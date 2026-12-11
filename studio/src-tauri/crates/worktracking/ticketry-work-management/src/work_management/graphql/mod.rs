@@ -1,3 +1,5 @@
+mod board_membership;
+mod attachment;
 mod operation_registry;
 mod patch_input;
 mod support;
@@ -39,5 +41,7 @@ pub fn register(mut builder: seaography::Builder) -> seaography::Builder {
     super::issue_type_transition::register(&mut builder);
     super::issue_type::workflow::register(&mut builder);
     super::launch_binding::register(&mut builder);
+    builder.register_custom_mutation::<board_membership::BoardMembershipMutations>();
+    attachment::register(&mut builder);
     builder
 }

@@ -1,6 +1,5 @@
-//! The root sign-in to the user's own T3 Code server, saved in
-//! `<data-dir>/chat-host/attached-server.json` (0600, temporary file then
-//! rename; plan D15).
+//! Independent root sign-ins to attached T3 environments. Each record is
+//! written with owner-only permissions under the Ticketry data directory.
 //!
 //! The type written to disk is private to this module. Callers get
 //! [`AttachedServerRecord`], whose bearer is a [`BearerToken`] and whose
@@ -13,6 +12,7 @@ use std::path::{Path, PathBuf};
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 
 use crate::host_config::chat_host_dir;
 use crate::private_file::{read_if_present, remove_if_present, write_private};
@@ -72,10 +72,48 @@ fn record_path(data_dir: &Path) -> PathBuf {
     chat_host_dir(data_dir).join("attached-server.json")
 }
 
-/// The saved record; `None` when no server is connected.
+fn records_folder(data_dir: &Path) -> PathBuf {
+    chat_host_dir(data_dir).join("attached-servers")
+}
+
+fn environment_path(data_dir: &Path, environment_id: &str) -> PathBuf {
+    let name = format!("{:x}.json", Sha256::digest(environment_id.as_bytes()));
+    records_folder(data_dir).join(name)
+}
+
+/// The most recent attached connection used by the compatibility page.
 pub(crate) fn read_record(data_dir: &Path) -> Result<Option<AttachedServerRecord>, RecordError> {
-    let Some(bytes) = read_if_present(&record_path(data_dir)).map_err(|_| RecordError::Unreadable)?
-    else {
+    let _writes = record_writes();
+    saved_records(data_dir).map(|mut records| records.pop())
+}
+
+pub(crate) fn read_environment_record(
+    data_dir: &Path,
+    environment_id: &str,
+) -> Result<Option<AttachedServerRecord>, RecordError> {
+    let _writes = record_writes();
+    let path = environment_path(data_dir, environment_id);
+    if let Some(record) = read_path(&path)? {
+        return expected_environment(record, environment_id).map(Some);
+    }
+    migrate_legacy(data_dir)?;
+    read_path(&path)?
+        .map(|record| expected_environment(record, environment_id))
+        .transpose()
+}
+
+fn expected_environment(
+    record: AttachedServerRecord,
+    environment_id: &str,
+) -> Result<AttachedServerRecord, RecordError> {
+    if record.connection.environment_id != environment_id {
+        return Err(RecordError::Unreadable);
+    }
+    Ok(record)
+}
+
+fn read_path(path: &Path) -> Result<Option<AttachedServerRecord>, RecordError> {
+    let Some(bytes) = read_if_present(path).map_err(|_| RecordError::Unreadable)? else {
         return Ok(None);
     };
     let stored: StoredRecord =
@@ -94,12 +132,55 @@ pub(crate) fn read_record(data_dir: &Path) -> Result<Option<AttachedServerRecord
     }))
 }
 
+fn migrate_legacy(data_dir: &Path) -> Result<(), RecordError> {
+    let path = record_path(data_dir);
+    let Some(record) = read_path(&path)? else {
+        return Ok(());
+    };
+    let new_path = environment_path(data_dir, &record.connection.environment_id);
+    if read_path(&new_path)?.is_none() {
+        store_record(data_dir, &record).map_err(|_| RecordError::Unreadable)?;
+    }
+    remove_if_present(&path).map_err(|_| RecordError::Unreadable)
+}
+
+fn saved_records(data_dir: &Path) -> Result<Vec<AttachedServerRecord>, RecordError> {
+    // A corrupt legacy file cannot take healthy scoped records offline.
+    let legacy = migrate_legacy(data_dir);
+    let entries = match std::fs::read_dir(records_folder(data_dir)) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            return legacy.map(|()| Vec::new());
+        }
+        Err(_) => return Err(RecordError::Unreadable),
+    };
+    let mut records = Vec::new();
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension() != Some(std::ffi::OsStr::new("json")) {
+            continue;
+        }
+        if let Ok(Some(record)) = read_path(&path) {
+            if path == environment_path(data_dir, &record.connection.environment_id) {
+                records.push(record);
+            }
+        }
+    }
+    records.sort_by(|a, b| {
+        (a.connection.connected_at, &a.connection.environment_id)
+            .cmp(&(b.connection.connected_at, &b.connection.environment_id))
+    });
+    Ok(records)
+}
+
 /// Serializes this process's writes and removals of the record, so a
 /// conditional write cannot interleave with a Disconnect or a new link.
 static RECORD_WRITES: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 fn record_writes() -> std::sync::MutexGuard<'static, ()> {
-    RECORD_WRITES.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    RECORD_WRITES
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 /// Saves `record`, replacing any earlier one.
@@ -117,7 +198,11 @@ pub(crate) fn write_record_if_unchanged(
     new: &AttachedServerRecord,
 ) -> io::Result<bool> {
     let _writes = record_writes();
-    let unchanged = matches!(read_record(data_dir), Ok(Some(current))
+    if read.connection.environment_id != new.connection.environment_id {
+        return Ok(false);
+    }
+    let path = environment_path(data_dir, &read.connection.environment_id);
+    let unchanged = matches!(read_path(&path), Ok(Some(current))
         if current.connection == read.connection
             && current.bearer.expose_for_header() == read.bearer.expose_for_header());
     if unchanged {
@@ -139,19 +224,49 @@ fn store_record(data_dir: &Path, record: &AttachedServerRecord) -> io::Result<()
         connected_at: connection.connected_at,
     };
     let bytes = serde_json::to_vec(&stored).map_err(io::Error::other)?;
-    write_private(&record_path(data_dir), &bytes)
+    write_private(
+        &environment_path(data_dir, &connection.environment_id),
+        &bytes,
+    )
 }
 
 /// What may be shown about the saved connection; `None` when none is saved
 /// or the file cannot be read.
 pub fn saved_connection(data_dir: &Path) -> Option<AttachedConnection> {
-    read_record(data_dir).ok().flatten().map(|record| record.connection)
+    read_record(data_dir)
+        .ok()
+        .flatten()
+        .map(|record| record.connection)
 }
 
-/// Forgets the attached server.
-pub(crate) fn delete_record(data_dir: &Path) -> io::Result<()> {
+/// Public status rows carry connection identity and metadata only.
+pub fn saved_connections(data_dir: &Path) -> Vec<AttachedConnection> {
     let _writes = record_writes();
-    remove_if_present(&record_path(data_dir))
+    saved_records(data_dir)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|record| record.connection)
+        .collect()
+}
+
+/// Forgets one environment. Existing peers retain their files and sessions.
+pub(crate) fn delete_environment_record(data_dir: &Path, id: &str) -> io::Result<()> {
+    let _writes = record_writes();
+    let path = environment_path(data_dir, id);
+    if let Ok(Some(legacy)) = read_path(&record_path(data_dir)) {
+        if legacy.connection.environment_id == id {
+            remove_if_present(&record_path(data_dir))?;
+        }
+    }
+    remove_if_present(&path)
+}
+
+#[cfg(test)]
+pub(crate) fn delete_record(data_dir: &Path) -> io::Result<()> {
+    if let Some(connection) = saved_connection(data_dir) {
+        delete_environment_record(data_dir, &connection.environment_id)?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -172,7 +287,10 @@ mod tests {
         moved.connection.origin = "http://127.0.0.1:47341".to_owned();
         write_record(dir.path(), &read).unwrap();
         assert!(write_record_if_unchanged(dir.path(), &read, &moved).unwrap());
-        assert_eq!(read_record(dir.path()).unwrap().unwrap().connection.origin, moved.connection.origin);
+        assert_eq!(
+            read_record(dir.path()).unwrap().unwrap().connection.origin,
+            moved.connection.origin
+        );
 
         // Removed meanwhile (Disconnect): nothing comes back.
         delete_record(dir.path()).unwrap();
@@ -184,7 +302,14 @@ mod tests {
         relinked.bearer = BearerToken::new("SENTINEL-new-link".to_owned());
         write_record(dir.path(), &relinked).unwrap();
         assert!(!write_record_if_unchanged(dir.path(), &read, &moved).unwrap());
-        assert_eq!(read_record(dir.path()).unwrap().unwrap().bearer.expose_for_header(), "SENTINEL-new-link");
+        assert_eq!(
+            read_record(dir.path())
+                .unwrap()
+                .unwrap()
+                .bearer
+                .expose_for_header(),
+            "SENTINEL-new-link"
+        );
     }
 
     fn record() -> AttachedServerRecord {
@@ -213,7 +338,7 @@ mod tests {
         let read = read_record(dir.path()).unwrap().unwrap();
         assert_eq!(read.connection, record().connection);
         assert_eq!(read.bearer.expose_for_header(), SENTINEL);
-        let path = record_path(dir.path());
+        let path = environment_path(dir.path(), &read.connection.environment_id);
         let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
         assert_eq!(mode, 0o600);
         delete_record(dir.path()).unwrap();
@@ -237,6 +362,9 @@ mod tests {
         let path = record_path(dir.path());
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, "{").unwrap();
-        assert_eq!(read_record(dir.path()).unwrap_err(), RecordError::Unreadable);
+        assert_eq!(
+            read_record(dir.path()).unwrap_err(),
+            RecordError::Unreadable
+        );
     }
 }

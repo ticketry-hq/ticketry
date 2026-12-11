@@ -1,29 +1,21 @@
-//! The user's own T3 Code server as this launch's chat host (plan S5).
-//!
-//! The launch mode is read from `server-mode.json` once per launch, when the
-//! chat views' state is built, and kept for the whole launch: switching the
-//! radio changes the file, never the running host. `TICKETRY_T3_EXECUTABLE`
-//! and the development endpoint file win over the saved mode.
-//!
-//! An attached launch never starts the built-in supervisor, never installs,
-//! and never starts, stops or signals the user's server (plan D11). The only
-//! process it may stop is a built-in sidecar left from an earlier launch,
-//! through the identity-checked `stop_recorded_chat_host`.
+//! Independent observers and launch/watch owners for saved local T3 environments.
 
-use tauri::{AppHandle, Manager};
+use std::sync::Arc;
+
+use tauri::{AppHandle, Manager, Runtime};
 use ticketry_chat_host::{
-    read_server_mode, stop_recorded_chat_host, AttachedHost, AttachedHostConfig,
-    ChatHostExecutable, ChatHostStatus, ChatRunHost, ChatWatcherRuntime, InstallRefusal,
-    ServerMode, DEV_ENDPOINT_VARIABLE,
+    AttachedHost, AttachedHostConfig, ChatEndpoint, ChatHostConfig, ChatHostExecutable,
+    ChatHostStatus, ChatRunHost, ChatWatcherRuntime, DEV_ENDPOINT_VARIABLE, EnvironmentRouter,
+    ServerMode, read_chat_device_default, saved_connections,
 };
 
 use super::chat_host_runtime::{publish_attached, relay};
 use super::chat_host_startup::ChatHostStartInputs;
-use super::t3_code_search_ports::T3_CODE_SEARCH_PORTS;
 use super::service_state::DesktopServiceState;
+use super::t3_code_search_ports::T3_CODE_SEARCH_PORTS;
 use crate::agent_chat::AgentChatState;
 
-/// Which chat server this launch uses, fixed for the launch.
+/// The device kind used by the legacy default status.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum LaunchMode {
@@ -46,7 +38,9 @@ impl LaunchChoice {
     /// Reads the saved mode for `data_directory`; called once per launch.
     pub(crate) fn read(data_directory: &std::path::Path) -> Self {
         Self::choose(
-            read_server_mode(data_directory),
+            read_chat_device_default(data_directory)
+                .map(|default| default.mode)
+                .unwrap_or_default(),
             &ChatHostExecutable::resolve(data_directory),
             std::env::var_os(DEV_ENDPOINT_VARIABLE).is_some(),
         )
@@ -72,100 +66,176 @@ impl LaunchChoice {
     }
 }
 
-/// True when this launch uses the user's own server.
+/// Phone management uses the built-in supervisor whenever it exists.
 pub(crate) fn is_attached_launch(state: &DesktopServiceState) -> bool {
-    state.chat_launch_mode.get() == Some(&LaunchMode::Attached)
+    state
+        .chat_host
+        .lock()
+        .expect("chat host lock poisoned")
+        .is_none()
+        && (!state
+            .attached_hosts
+            .lock()
+            .expect("attached host lock poisoned")
+            .is_empty()
+            || state.chat_launch_mode.get() == Some(&LaunchMode::Attached))
 }
 
-/// Starts the attached host: no installer, no supervisor. Installs the chat
-/// run host and its watcher, hands the host to the chat views, and relays
-/// its status, rebuilding chat views when its origin changes.
-pub(crate) fn start_attached_chat_host(application: &AppHandle, inputs: &ChatHostStartInputs) {
+pub(crate) struct AttachedRuntime {
+    pub(crate) host: Arc<AttachedHost>,
+    pub(super) run_host: Arc<ChatRunHost>,
+    watcher: ChatWatcherRuntime,
+    status_task: tokio::task::JoinHandle<()>,
+}
+
+impl AttachedRuntime {
+    async fn shutdown(self) {
+        self.status_task.abort();
+        self.watcher.shutdown().await;
+        self.host.shutdown().await;
+    }
+}
+
+pub(crate) fn start_attached_chat_hosts<R: Runtime>(
+    application: &AppHandle<R>,
+    inputs: &ChatHostStartInputs,
+) {
+    for connection in saved_connections(&inputs.data_directory) {
+        start_attached_environment(
+            application,
+            inputs,
+            &connection.environment_id,
+            connection.connected_at,
+        );
+    }
+}
+
+/// Registers one server. A relink of the same environment is observed by its
+/// existing poller, and never starts a second watcher.
+pub(crate) fn start_attached_environment<R: Runtime>(
+    application: &AppHandle<R>,
+    inputs: &ChatHostStartInputs,
+    environment: &str,
+    connected_at: chrono::DateTime<chrono::Utc>,
+) {
+    if ChatHostConfig::existing_home_environment_id(&inputs.data_directory).as_deref()
+        == Some(environment)
+    {
+        return;
+    }
     let state = application.state::<DesktopServiceState>();
-    let _ = state
-        .chat_host_installer
-        .set(Err(InstallRefusal::AttachedServer));
-    stop_left_built_in_sidecar(inputs);
     let chat = application.state::<AgentChatState>();
-    if !chat.uses_attached_host() || state.stopping.load(std::sync::atomic::Ordering::Acquire) {
+    if !chat.supports_chat_views() || state.stopping.load(std::sync::atomic::Ordering::Acquire) {
+        return;
+    }
+    let mut attached = state
+        .attached_hosts
+        .lock()
+        .expect("attached host lock poisoned");
+    if let Some(runtime) = attached.get(environment) {
+        if let Some(router) = state.chat_router.get() {
+            router.note_attached_sign_in(environment, connected_at);
+        }
+        runtime.host.check_now();
         return;
     }
     let config = AttachedHostConfig::new(
         inputs.data_directory.clone(),
-        super::chat_launch_runtime::run_store(application),
+        Some(inputs.database.clone()),
         T3_CODE_SEARCH_PORTS,
     );
     let runtime = tauri::async_runtime::handle();
     let _context = runtime.inner().enter();
-    let host = AttachedHost::start(config);
-    *state
-        .attached_host
-        .lock()
-        .expect("attached host lock poisoned") = Some(host.clone());
-    chat.attach_attached_host(host.clone());
-    if inputs.chat_host_slot.host().is_none() {
-        let run_host = ChatRunHost::attached(
-            host.clone(),
-            inputs.database.clone(),
-            inputs.ticket_authority.clone(),
-        );
-        run_host.follow_switch(state.chat_switch_pending.clone());
-        inputs.chat_host_slot.install(run_host.clone());
-        *state
-            .chat_watcher
-            .lock()
-            .expect("chat watcher lock poisoned") =
-            Some(ChatWatcherRuntime::start(run_host, host.subscribe_status()));
+    let host = AttachedHost::start_for(config, environment.to_owned());
+    let run_host = ChatRunHost::attached(
+        host.clone(),
+        inputs.database.clone(),
+        inputs.ticket_authority.clone(),
+    );
+    let router = state
+        .chat_router
+        .get_or_init(|| EnvironmentRouter::new(inputs.database.clone()));
+    if !router.install_attached(environment.to_owned(), connected_at, run_host.clone()) {
+        tauri::async_runtime::spawn(async move { host.shutdown().await });
+        return;
     }
+    chat.attach_router(router.clone());
+    if inputs.chat_host_slot.host().is_none() {
+        inputs.chat_host_slot.install(router.clone());
+    }
+    let watcher = ChatWatcherRuntime::start(run_host.clone(), host.subscribe_status());
     let handle = application.clone();
     let mut views = ViewOrigin::default();
     let watched = host.clone();
-    tauri::async_runtime::spawn(relay(host.subscribe_status(), move |status| {
-        let origin = watched.endpoint().map(|endpoint| {
-            use ticketry_chat_host::ChatEndpoint;
-            endpoint.origin().to_owned()
-        });
-        if views.moved(status, origin) {
-            crate::agent_chat::reset_agent_chat_for_page_load(&handle);
+    let environment_id = environment.to_owned();
+    let status_task = runtime
+        .inner()
+        .spawn(relay(host.subscribe_status(), move |status| {
+            let origin = watched
+                .endpoint()
+                .map(|endpoint| endpoint.origin().to_owned());
+            if views.moved(status, origin)
+                || matches!(
+                    status,
+                    ChatHostStatus::Unreachable | ChatHostStatus::Off | ChatHostStatus::Failed(_)
+                )
+            {
+                crate::agent_chat::close_environment_views(&handle, &environment_id);
+            }
+            publish_attached(&handle, status);
+        }));
+    attached.insert(
+        environment.to_owned(),
+        AttachedRuntime {
+            host,
+            run_host,
+            watcher,
+            status_task,
+        },
+    );
+}
+
+/// Stops polling only this connection. T3 Code keeps running.
+pub(crate) async fn stop_attached_environment(state: &DesktopServiceState, environment: &str) {
+    let runtime = state
+        .attached_hosts
+        .lock()
+        .expect("attached host lock poisoned")
+        .remove(environment);
+    if let Some(router) = state.chat_router.get() {
+        router.remove_attached(environment);
+    }
+    if let Some(runtime) = runtime {
+        runtime.shutdown().await;
+    }
+}
+
+pub(crate) fn stop_attached_chat_hosts(state: &DesktopServiceState) {
+    let attached = std::mem::take(
+        &mut *state
+            .attached_hosts
+            .lock()
+            .expect("attached host lock poisoned"),
+    );
+    tauri::async_runtime::block_on(async {
+        for (environment, runtime) in attached {
+            if let Some(router) = state.chat_router.get() {
+                router.remove_attached(&environment);
+            }
+            runtime.shutdown().await;
         }
-        publish_attached(&handle, status);
-    }));
-    eprintln!("[chat-host] attached host started");
+    });
 }
 
-/// A built-in sidecar from an earlier launch is stopped only through the
-/// identity check, and only for an installed release.
-fn stop_left_built_in_sidecar(inputs: &ChatHostStartInputs) {
-    if let ChatHostExecutable::Installed { executable, .. } =
-        ChatHostExecutable::resolve(&inputs.data_directory)
-    {
-        let directory = inputs.data_directory.clone();
-        tauri::async_runtime::spawn(async move {
-            stop_recorded_chat_host(&directory, &executable).await;
-        });
-    }
-}
-
-/// Stops polling the user's server; nothing on it is touched.
-pub(crate) fn stop_attached_chat_host(state: &DesktopServiceState) {
-    let host = state
-        .attached_host
+pub(crate) fn check_attached_hosts(state: &DesktopServiceState) -> bool {
+    let attached = state
+        .attached_hosts
         .lock()
-        .expect("attached host lock poisoned")
-        .take();
-    if let Some(host) = host {
-        tauri::async_runtime::block_on(host.shutdown());
+        .expect("attached host lock poisoned");
+    for runtime in attached.values() {
+        runtime.host.check_now();
     }
-}
-
-/// Check again: one poll now, with the authenticated read.
-pub(crate) fn check_attached_host(state: &DesktopServiceState) -> bool {
-    let host = state
-        .attached_host
-        .lock()
-        .expect("attached host lock poisoned")
-        .clone();
-    host.map(|host| host.check_now()).is_some()
+    !attached.is_empty()
 }
 
 /// The origin the chat views were built on. A Ready host on another origin

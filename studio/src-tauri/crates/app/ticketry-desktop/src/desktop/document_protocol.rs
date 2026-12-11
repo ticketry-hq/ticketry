@@ -15,6 +15,7 @@
 use tauri::http::{Request, Response, StatusCode};
 use tauri::{Manager, Runtime, UriSchemeContext};
 
+use crate::desktop::attachment_protocol::{attachment_target, serve_attachment};
 use crate::desktop::launch_runtime::DesktopLaunchRuntime;
 use crate::desktop::main_webview::MAIN_WEBVIEW_LABEL;
 use ticketry_documents::{DocumentAsset, DocumentsService};
@@ -36,6 +37,10 @@ pub fn serve_document_request<R: Runtime>(
     }
     let application = context.app_handle().clone();
     tauri::async_runtime::spawn(async move {
+        if let Some(id) = attachment_target(request.uri().path()) {
+            responder.respond(serve_attachment(&application, request.method(), id).await);
+            return;
+        }
         let response = match resolve_service(&application) {
             Some(service) => respond(&service, request).await,
             None => not_found(),
@@ -146,7 +151,7 @@ fn asset_response(asset: DocumentAsset) -> Response<Vec<u8>> {
 }
 
 /// One shape for every refusal, carrying no body and no local path.
-fn not_found() -> Response<Vec<u8>> {
+pub(super) fn not_found() -> Response<Vec<u8>> {
     Response::builder()
         .status(StatusCode::NOT_FOUND)
         .header("Access-Control-Allow-Origin", "*")

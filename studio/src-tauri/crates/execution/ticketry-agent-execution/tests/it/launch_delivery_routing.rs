@@ -93,6 +93,7 @@ async fn ticket_launch_routes_to_terminal_by_default_or_by_choice() {
         }
         assert!(chat.launch.chat_host().accepts_ticket_launches());
         let decision = ticketry_work_management::LaunchPolicyDecision {
+            chat_environment_id: None,
             host: choice.map(str::to_owned),
             ..decision()
         };

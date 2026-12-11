@@ -1,18 +1,15 @@
 use sea_orm::{
-    ColumnTrait, Condition, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder, QuerySelect,
-    QueryTrait,
+    sea_query::{Alias, Expr, Query},
+    ColumnTrait, DatabaseConnection, EntityTrait, ExprTrait, QueryFilter, QueryOrder,
+    QuerySelect, QueryTrait,
 };
 
 use super::{
     record, rejections, CallerScope, LaunchPolicyDecision, LaunchPolicyError, LaunchPolicyRequest,
     LaunchPolicyResolver,
 };
-use ticketry_entities::{
-    agent_run, launch_policy_decision, launch_policy_rejection, session, transition_occurrence,
-};
-use ticketry_runs::{
-    work_item_id_forms, AttemptOutcome, RunHostKind, RunsServices, TransitionOccurrence,
-};
+use ticketry_entities::{launch_policy_decision, launch_policy_rejection, transition_occurrence};
+use ticketry_runs::{RunsServices, TransitionOccurrence};
 
 /// Resolve pending auto-start occurrences into decisions or into a rejection
 /// explaining what still blocks them.
@@ -39,8 +36,7 @@ pub async fn prepare_pending_auto_starts(
         // The attempt is the durable statement that this transition requested
         // automation. Create or adopt it before policy resolution so rejection,
         // restart, and later repair all converge on one root lineage.
-        let attempt = runs
-            .attempts()
+        runs.attempts()
             .materialize_root(&TransitionOccurrence {
                 occurrence_id: occurrence.occurrence_id.clone(),
                 issue_id: occurrence.issue_id.clone(),
@@ -53,36 +49,8 @@ pub async fn prepare_pending_auto_starts(
             .map_err(|error| {
                 LaunchPolicyError::rejected("launch_policy_storage_failed", error.to_string())
             })?;
-        if occurrence.origin == "human"
-            && !occurrence.handoff
-            && has_live_task_session(database, &occurrence.issue_id).await?
-        {
-            runs.attempts()
-                .record_outcome(
-                    &attempt.attempt_id,
-                    AttemptOutcome::Skipped {
-                        reason: "Skipped because this work item already has a live agent."
-                            .to_owned(),
-                        details: serde_json::json!({"code": "live_agent_present"}),
-                    },
-                )
-                .await
-                .map_err(|error| {
-                    LaunchPolicyError::rejected("launch_policy_storage_failed", error.to_string())
-                })?;
-            rejections::record(
-                database,
-                CallerScope::AutoStart.as_str(),
-                &occurrence.occurrence_id,
-                &LaunchPolicyError::rejected(
-                    "live_agent_present",
-                    "Manual auto-start was skipped because this work item already has a live agent.",
-                ),
-            )
-            .await?;
-            continue;
-        }
         let request = LaunchPolicyRequest {
+            chat_environment_id: None,
             task_id: occurrence.issue_id.clone(),
             destination_state_id: Some(occurrence.to_state_id),
             provider_override: None,
@@ -126,42 +94,6 @@ pub async fn prepare_pending_auto_starts(
         }
     }
     Ok(decisions)
-}
-
-async fn has_live_task_session(
-    database: &DatabaseConnection,
-    task_id: &str,
-) -> Result<bool, LaunchPolicyError> {
-    let terminal = session::Entity::find()
-        .filter(session::Column::TaskId.eq(task_id.replace('-', "")))
-        .filter(session::Column::Scope.eq("task"))
-        .filter(session::Column::TerminatedAt.is_null())
-        .filter(session::Column::RuntimeCleanupPending.eq(false))
-        .one(database)
-        .await?
-        .is_some();
-    Ok(terminal || has_live_chat_run(database, task_id).await?)
-}
-
-/// A chat agent has no session row: it is live until its end is recorded,
-/// whichever spelling of the id it recorded. An ended chat run whose cleanup
-/// is still pending does not count, as a cleanup-pending session does not:
-/// the decision goes to replacement, which takes that cleanup up again.
-async fn has_live_chat_run(
-    database: &DatabaseConnection,
-    task_id: &str,
-) -> Result<bool, LaunchPolicyError> {
-    Ok(agent_run::Entity::find()
-        .select_only()
-        .column(agent_run::Column::Id)
-        .filter(agent_run::Column::Host.eq(RunHostKind::T3_THREAD))
-        .filter(agent_run::Column::Scope.eq("task"))
-        .filter(agent_run::Column::EndedAt.is_null())
-        .filter(agent_run::Column::IssueId.is_in(work_item_id_forms(task_id)))
-        .into_tuple::<String>()
-        .one(database)
-        .await?
-        .is_some())
 }
 
 /// Auto-start occurrences with neither a decision nor a rejection.
@@ -210,14 +142,24 @@ async fn retryable(
 }
 
 /// Auto-start occurrences that have not already produced a decision.
+/// A handoff selects how a launch is delivered. The destination must have had
+/// auto-start enabled when the move committed to request delivery at all.
 fn pending_query() -> sea_orm::Select<transition_occurrence::Entity> {
     transition_occurrence::Entity::find()
-        .filter(
-            Condition::any()
-                .add(transition_occurrence::Column::DestinationAutoStart.eq(true))
-                .add(transition_occurrence::Column::Handoff.eq(true)),
-        )
+        .filter(transition_occurrence::Column::DestinationAutoStart.eq(true))
         .filter(transition_occurrence::Column::RunNowDecisionId.is_null())
+        .filter(
+            transition_occurrence::Column::OccurrenceId.not_in_subquery(
+                Query::select()
+                    .column(Alias::new("occurrence_id"))
+                    .from(Alias::new("board_workflow_plans"))
+                    .and_where(Expr::cust(
+                        "json_extract(plan, '$.request.action') = 'continue'",
+                    ))
+                    .and_where(Expr::col(Alias::new("occurrence_id")).is_not_null())
+                    .to_owned(),
+            ),
+        )
         .filter(
             transition_occurrence::Column::OccurrenceId.not_in_subquery(
                 launch_policy_decision::Entity::find()
@@ -289,7 +231,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn handoff_is_pending_without_destination_auto_start() {
+    async fn handoff_without_destination_auto_start_launches_nothing() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("state.db");
         Database::connect(format!("sqlite:{}?mode=rwc", path.display()))
@@ -301,9 +243,10 @@ mod tests {
         let database = open_for_commands(&path).await.unwrap();
         occurrence(&database, "handoff", None, false, true).await;
         occurrence(&database, "inactive", None, false, false).await;
+        occurrence(&database, "handoff-auto", None, true, true).await;
 
         let pending = unjudged(&database, 10).await.unwrap();
         assert_eq!(pending.len(), 1);
-        assert_eq!(pending[0].occurrence_id, "handoff");
+        assert_eq!(pending[0].occurrence_id, "handoff-auto");
     }
 }

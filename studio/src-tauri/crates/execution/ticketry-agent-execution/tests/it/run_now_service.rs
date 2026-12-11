@@ -21,6 +21,7 @@ async fn key_resolution_excludes_only_the_authenticated_caller_and_launches_afte
     let success = fixture
         .service
         .execute(RunNowRequest {
+            chat_environment_id: None,
             id_or_key: "meml-9".to_owned(),
             request_identity: "stable-mcp-request".to_owned(),
             caller: RunNowCaller::Agent {
@@ -160,13 +161,14 @@ async fn concurrent_same_and_distinct_identities_commit_one_claim_and_one_launch
 }
 
 #[tokio::test]
-async fn run_now_with_another_live_run_replaces_it_and_launches_once() {
+async fn run_now_with_other_live_runs_commits_and_launches_once() {
     let live_run_fixture = fixture(None).await;
     insert_live_run(&live_run_fixture.database, CALLER_RUN).await;
     insert_live_run(&live_run_fixture.database, OTHER_RUN).await;
     let success = live_run_fixture
         .service
         .execute(RunNowRequest {
+            chat_environment_id: None,
             id_or_key: TASK.to_owned(),
             request_identity: "request-live".to_owned(),
             caller: RunNowCaller::Agent {

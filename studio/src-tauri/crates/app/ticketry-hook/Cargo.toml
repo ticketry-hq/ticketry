@@ -12,5 +12,6 @@ tokio = { workspace = true, features = ["io-std", "io-util", "process"] }
 tempfile.workspace = true
 sea-orm.workspace = true
 ticketry-data-directory.workspace = true
+ticketry-entities.workspace = true
 ticketry-mcp = { workspace = true, features = ["test-support"] }
 ticketry-work-management.workspace = true

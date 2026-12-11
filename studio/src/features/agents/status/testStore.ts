@@ -131,8 +131,10 @@ export const useAgentStatusStore: AgentStatusFacade = Object.assign(
             output_sequence: run.output_sequence ?? 0,
             last_output_at: run.last_output_at ?? null,
             host: run.host,
+            workflow_chat: run.workflow_chat ?? false,
             outside_activity_at: run.outside_activity_at ?? null,
             closed_at: run.closed_at ?? null,
+            board_location: run.board_location ?? null,
           },
         ]),
       );

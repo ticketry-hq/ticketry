@@ -274,8 +274,10 @@ describe("overhaul acceptance — terminals", () => {
           output_sequence: 1,
           last_output_at: updatedAt,
           host: "terminal",
+          workflow_chat: false,
           outside_activity_at: null,
           closed_at: null,
+          board_location: null,
         }],
         automation_attempts: [],
       });

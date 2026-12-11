@@ -115,6 +115,9 @@ impl ExecutionReconciliationService {
                 }
             }
         }
+        report
+            .automation_failures
+            .extend(super::closed_tickets::end_runs(&self.database, &self.terminal_cleanup).await);
         if let Err(error) = prepare_pending_auto_starts(&self.database, &self.policy, limit).await {
             report.automation_failures.push(error.to_string());
         }

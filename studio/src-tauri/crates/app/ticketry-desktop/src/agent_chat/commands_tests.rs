@@ -14,6 +14,7 @@ fn chat_app() -> ChildWebviews {
         tauri::generate_handler![
             agent_chat_endpoint,
             agent_chat_select,
+            agent_chat_open_remote_in_t3,
             agent_chat_place,
             agent_chat_deselect,
             agent_chat_set_overlay,
@@ -25,6 +26,11 @@ fn chat_app() -> ChildWebviews {
             agent_chat_host_install_cancel,
             agent_chat_host_install_from_file,
             agent_chat_host_reinstall,
+            agent_chat_server_read,
+            agent_chat_server_connect,
+            agent_chat_server_set_mode,
+            agent_chat_server_check,
+            agent_chat_server_disconnect,
         ],
     )
 }
@@ -49,6 +55,10 @@ fn every_command() -> Vec<(&'static str, Value)> {
             json!({ "runId": "run-1", "selection": 1 }),
         ),
         (
+            "agent_chat_open_remote_in_t3",
+            json!({ "runId": "board:owner:run-1" }),
+        ),
+        (
             "agent_chat_place",
             json!({ "runId": "run-1", "frame": frame }),
         ),
@@ -60,6 +70,14 @@ fn every_command() -> Vec<(&'static str, Value)> {
         ("agent_chat_focus", json!({ "runId": "run-1" })),
         ("agent_chat_close", json!({ "runId": "run-1" })),
         ("agent_chat_host_restart", Value::Null),
+        ("agent_chat_server_read", Value::Null),
+        ("agent_chat_server_connect", json!({"link": "untrusted"})),
+        ("agent_chat_server_set_mode", json!({"mode": "builtIn"})),
+        ("agent_chat_server_check", Value::Null),
+        (
+            "agent_chat_server_disconnect",
+            json!({"environmentId": "untrusted"}),
+        ),
     ]
     .into_iter()
     .chain(INSTALL_COMMANDS.map(|command| (command, Value::Null)))

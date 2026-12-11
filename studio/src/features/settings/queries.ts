@@ -18,8 +18,9 @@ import {
 
 const seededCapabilities = new Map<string, SubtreeRunCapabilityMap>();
 
-const bySortOrder = <T extends { sort_order?: number }>(rows: T[]): T[] =>
-  [...rows].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+const bySortOrder = <T extends { id: string | null; sort_order?: number }>(rows: T[]): T[] =>
+  [...rows].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)
+    || (a.id ?? "").localeCompare(b.id ?? ""));
 
 async function fetchIssueTypes(projectId: string): Promise<IssueType[]> {
   return bySortOrder((await readWorkflowCatalog(projectId)).issueTypes.map(issueType));

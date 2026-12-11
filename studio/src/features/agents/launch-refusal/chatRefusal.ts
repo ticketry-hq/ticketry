@@ -1,5 +1,6 @@
 import { attachedLaunchNow, T3_CODE_NOT_RUNNING } from "../../agent-chat";
 import { chatServerSwitchPendingNow, SERVER_COPY } from "../../agent-chat/server-mode";
+import { chatDeviceRefusalMessage } from "../../agent-chat/server-mode/useChatDeviceChoices";
 import { launchFailureMessage } from "../terminal";
 
 /** A way out of a chat refusal that does not loop back to the same refusal. */
@@ -51,9 +52,8 @@ export function isChatRefusalCode(code: string | null | undefined): boolean {
 
 /**
  * What a chat refusal says and offers (D-10, D-31), or null for any other
- * code. `detail` is the refusal's detail where the caller has one (an
- * automation attempt); `liveChatRunId` is a live chat run on the same ticket,
- * for callers that get the bare code (Run item, Run now). `chatRun` says the
+ * code. `detail` identifies the incumbent when an automation attempt could
+ * not end the Workflow chat. `chatRun` says the
  * refused launch was on the chat host, for codes either host raises. In an
  * attached launch `chat_host_unavailable` says T3 Code is not running; its
  * ways out stay Retry (the launch again) and Run in terminal, never a
@@ -63,14 +63,14 @@ export function chatRefusalFor(
   code: string | null | undefined,
   {
     detail = null,
-    liveChatRunId = null,
     chatRun = false,
+    chatEnvironmentId,
     attached = attachedLaunchNow(),
     switchPending = chatServerSwitchPendingNow(),
   }: {
     detail?: string | null;
-    liveChatRunId?: string | null;
     chatRun?: boolean;
+    chatEnvironmentId?: string;
     /** This launch uses the person's own T3 Code; read from the install row when not given. */
     attached?: boolean;
     /** A chat-server switch waits for a restart; read from the chat-server row when not given. */
@@ -87,7 +87,7 @@ export function chatRefusalFor(
   }
   if (!code || !isChatRefusalCode(code)) return null;
   if (code === "chat_host_unavailable") {
-    const incumbent = detail?.match(LIVE_INCUMBENT_DETAIL)?.[1] ?? liveChatRunId;
+    const incumbent = detail?.match(LIVE_INCUMBENT_DETAIL)?.[1];
     if (incumbent) {
       return {
         code,
@@ -97,6 +97,9 @@ export function chatRefusalFor(
       };
     }
   }
+  const deviceRefusal = (chatRun || chatEnvironmentId) && code === "chat_host_unavailable"
+    ? chatDeviceRefusalMessage(chatEnvironmentId)
+    : undefined;
   if (code === "chat_host_unavailable" && switchPending) {
     // Plan D17: every Chat launch is refused until the restart, so Retry
     // would only be refused again.
@@ -105,7 +108,7 @@ export function chatRefusalFor(
   return {
     code,
     // An attached launch names T3 Code.
-    message: attached && code === "chat_host_unavailable" ? T3_CODE_NOT_RUNNING : launchFailureMessage(code),
+    message: deviceRefusal ?? (attached && code === "chat_host_unavailable" ? T3_CODE_NOT_RUNNING : launchFailureMessage(code)),
     actions: CHAT_REFUSAL_ACTIONS[code]!,
     previousRunId: null,
   };

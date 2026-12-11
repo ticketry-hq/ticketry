@@ -8,7 +8,7 @@ use sea_orm::{
 use std::sync::Arc;
 use ticketry_agent_execution::ExecutionReconciliationService;
 use ticketry_entities::{
-    agent_run, automation_attempt, launch_policy_decision, launch_policy_rejection, session,
+    agent_run, automation_attempt, launch_policy_decision, launch_policy_rejection, session, state,
     status_event, transition_occurrence,
 };
 use ticketry_launch::TerminalLaunchError;
@@ -60,6 +60,7 @@ async fn automation_sweep_removes_integrated_runs_only_in_core() {
     for table in [
         schema.create_table_from_entity(agent_run::Entity),
         schema.create_table_from_entity(session::Entity),
+        schema.create_table_from_entity(state::Entity),
         schema.create_table_from_entity(transition_occurrence::Entity),
         schema.create_table_from_entity(automation_attempt::Entity),
         schema.create_table_from_entity(launch_policy_decision::Entity),
@@ -67,6 +68,12 @@ async fn automation_sweep_removes_integrated_runs_only_in_core() {
     ] {
         f.db.execute_raw(backend.build(&table)).await.unwrap();
     }
+    // The auto-start sweep excludes occurrences a Board workflow plan already
+    // continued. Every installation carries that journal (migration 0085),
+    // whether or not Board sharing is on, so install it the way production does.
+    ticketry_work_management::install_board_workflow_journal(&f.db)
+        .await
+        .unwrap();
     let child = f.child("cleanup", "module").await;
     let core = ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns);
     let base = git(&f.repo, &["rev-parse", "HEAD"]);

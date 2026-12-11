@@ -91,7 +91,7 @@ pub(super) async fn prepare_projects(directory: &Path) {
                 lifecycle_updated_at varchar, design_dir varchar, resumed_from varchar,
                 scope varchar NOT NULL, launch_state varchar, launch_model varchar,
                 initial_prompt text, launch_reasoning varchar,
-                launch_unattended bool NOT NULL DEFAULT 0, attention_reason text, conversation_title text, stage_skill_availability text, host text NOT NULL DEFAULT 'terminal', t3_environment_id text, t3_thread_id text, t3_watch_ordinal integer, t3_watch_sequence integer, t3_outside_activity_at text, closed_at text
+                launch_unattended bool NOT NULL DEFAULT 0, attention_reason text, conversation_title text, stage_skill_availability text, host text NOT NULL DEFAULT 'terminal', t3_environment_id text, t3_thread_id text, t3_watch_ordinal integer, t3_watch_sequence integer, t3_outside_activity_at text, closed_at text, workflow_chat BOOLEAN NOT NULL DEFAULT 0
             );
             INSERT INTO worktracker_project VALUES
                 ('10000000000000000000000000000000',
@@ -123,6 +123,11 @@ pub(super) async fn prepare_projects(directory: &Path) {
         .execute_raw(sea_orm::DbBackend::Sqlite.build(&table))
         .await
         .unwrap();
+    // Adopt the seeded rows into the exact text ticket numbers that every
+    // installed database carries, so key lookups resolve as in production.
+    ticketry_work_management::install_ticket_number_schema(&database)
+        .await
+        .expect("install exact ticket numbers");
     database.close().await.expect("close MCP fixture writer");
 }
 
@@ -373,6 +378,7 @@ async fn add_task_tags_is_additive_and_idempotent_over_the_socket() {
 }
 
 mod adapter_boundaries;
+mod blocker_writes_publish_facts;
 mod connection_handshake_record;
 mod connection_sessions;
 mod socket_lifecycle;

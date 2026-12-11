@@ -1,5 +1,5 @@
 use sea_orm::{
-    sea_query::{Expr, Index, OnConflict},
+    sea_query::{Alias, Expr, Index, OnConflict, Query},
     ColumnTrait, Condition, ConnectionTrait, DatabaseConnection, EntityTrait, NotSet, QueryFilter,
     QueryOrder, QuerySelect, QueryTrait, Schema, Set,
 };
@@ -26,7 +26,7 @@ pub(super) async fn ensure_schema(database: &impl ConnectionTrait) -> Result<(),
 }
 
 pub async fn record(
-    database: &DatabaseConnection,
+    database: &impl ConnectionTrait,
     decision: &LaunchPolicyDecision,
 ) -> Result<LaunchPolicyDecision, LaunchPolicyError> {
     let encoded = serde_json::to_string(decision).map_err(|error| {
@@ -80,7 +80,7 @@ pub async fn pending(
     database: &DatabaseConnection,
     limit: u64,
 ) -> Result<Vec<LaunchPolicyDecision>, LaunchPolicyError> {
-    let rows = launch_policy_decision::Entity::find()
+    let mut pending = launch_policy_decision::Entity::find()
         .filter(launch_policy_decision::Column::DeliveredAt.is_null())
         .filter(
             Condition::any()
@@ -97,14 +97,29 @@ pub async fn pending(
         )
         .order_by_asc(launch_policy_decision::Column::CreatedAt)
         .order_by_asc(launch_policy_decision::Column::DecisionId)
-        .limit(limit)
-        .all(database)
-        .await?;
+        .limit(limit);
+    if ticketry_runs::board_launch_receipts_installed(database).await? {
+        // The authenticated Board command owns receipt admission through
+        // delivery. A generic policy scan has no authenticated requester.
+        pending = pending.filter(
+            Condition::any()
+                .add(launch_policy_decision::Column::CallerScope.ne("interactive"))
+                .add(
+                    launch_policy_decision::Column::IdempotencyKey.not_in_subquery(
+                        Query::select()
+                            .column(Alias::new("launch_key"))
+                            .from(Alias::new("board_launch_receipts"))
+                            .to_owned(),
+                    ),
+                ),
+        );
+    }
+    let rows = pending.all(database).await?;
     rows.into_iter().map(decode).collect()
 }
 
 pub async fn load_by_identity(
-    database: &DatabaseConnection,
+    database: &impl ConnectionTrait,
     caller_scope: &str,
     idempotency_key: &str,
 ) -> Result<Option<LaunchPolicyDecision>, LaunchPolicyError> {

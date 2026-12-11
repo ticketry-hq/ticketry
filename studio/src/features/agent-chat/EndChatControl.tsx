@@ -5,6 +5,7 @@ import {
   useState,
   type KeyboardEvent,
   type MouseEvent,
+  type RefObject,
 } from "react";
 import { apiErrorMessage } from "../../shared/api/errors";
 import { endAgentRun } from "../agents/actions/agentRunActions";
@@ -48,7 +49,15 @@ function holdFocus(event: MouseEvent): void {
  * refused end stays with the run, "Not ended" with Retry focused, until it
  * is retried. Once ended, the row shows its end and this control goes away.
  */
-export function EndChatControl({ runId, title }: { runId: string; title: string }) {
+export function EndChatControl({
+  runId,
+  title,
+  returnFocusRef,
+}: {
+  runId: string;
+  title: string;
+  returnFocusRef?: RefObject<HTMLElement>;
+}) {
   const [phase, setPhase] = useState<EndPhase>(IDLE);
   const failure = useEndChatFailures((state) => state.failures[runId] ?? null);
   const confirmRef = useRef<HTMLButtonElement>(null);
@@ -100,8 +109,10 @@ export function EndChatControl({ runId, title }: { runId: string; title: string 
   }
 
   function returnToRow(): void {
-    const row = rowRef.current;
-    if (row?.isConnected) row.focus({ preventScroll: true });
+    const target = rowRef.current;
+    if (target?.isConnected && (mounted.current || document.activeElement === document.body)) {
+      target.focus({ preventScroll: true });
+    }
   }
 
   function keep(): void {
@@ -111,7 +122,7 @@ export function EndChatControl({ runId, title }: { runId: string; title: string 
 
   function confirm(event: MouseEvent<HTMLElement>): void {
     event.stopPropagation();
-    rowRef.current = event.currentTarget.closest<HTMLElement>('[role="treeitem"]');
+    rowRef.current = event.currentTarget.closest<HTMLElement>('[role="treeitem"]') ?? returnFocusRef?.current ?? null;
     setPhase({ kind: "confirming" });
   }
 
@@ -144,7 +155,7 @@ export function EndChatControl({ runId, title }: { runId: string; title: string 
           ref={confirmRef}
           type="button"
           data-conversation-end
-          title="Stops the chat's turn. The chat stays readable under Conversations."
+          title="Stops the chat's turn. The chat stays readable."
           onClick={contained(() => void end())}
           className={DANGER_BUTTON}
         >
@@ -199,7 +210,7 @@ export function EndChatControl({ runId, title }: { runId: string; title: string 
           aria-label={`Retry ending ${title}`}
           onClick={(event) => {
             event.stopPropagation();
-            rowRef.current = event.currentTarget.closest<HTMLElement>('[role="treeitem"]');
+            rowRef.current = event.currentTarget.closest<HTMLElement>('[role="treeitem"]') ?? returnFocusRef?.current ?? null;
             void end();
           }}
           className={QUIET_BUTTON}

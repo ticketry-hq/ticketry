@@ -65,6 +65,7 @@ async fn accepted_task_launch_records_missing_stage_skills_and_rechecks_the_sele
             ..Default::default()
         });
     let request = CreateTerminalSession {
+        chat_environment_id: None,
         client_request_id: "missing-skill-launch".to_owned(),
         project_id: super::execution_legacy_fixture::PROJECT.to_owned(),
         issue_id: super::execution_legacy_fixture::CLAIMED_CHILD.to_owned(),

@@ -81,16 +81,15 @@ impl<'a> PolicyReader<'a> {
             }))
     }
 
-    pub(super) async fn state_name(
+    pub(super) async fn launch_state(
         &self,
         project_id: &str,
         state_id: &str,
-    ) -> Result<String, LaunchPolicyError> {
+    ) -> Result<state::Model, LaunchPolicyError> {
         state::Entity::find_by_id(compact_uuid(state_id))
             .filter(state::Column::ProjectId.eq(compact_uuid(project_id)))
             .one(self.database)
             .await?
-            .map(|row| row.name)
             .ok_or_else(|| {
                 LaunchPolicyError::rejected(
                     "launch_context_incomplete",

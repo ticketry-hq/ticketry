@@ -6,7 +6,12 @@ import type { WorkItem } from "../../../../../shared/api/types";
 const launchDefaultAgent = vi.fn();
 let override: RunHostOverride = { offered: true, defaultHost: "t3_thread", chatNote: null };
 let chip = "Chat";
+let existingChat = false;
 
+vi.mock("../../../../../features/agent-chat", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../../../features/agent-chat")>()),
+  useHasLiveTaskChat: () => existingChat,
+}));
 vi.mock("../../../../../features/agents/terminal", () => ({
   launchDefaultAgent: (...args: unknown[]) => launchDefaultAgent(...args),
   LifecycleBadge: () => null,
@@ -18,6 +23,7 @@ vi.mock("../../../../../features/agents/launch-refusal", () => ({
 vi.mock("../../../../../features/agents/run-host", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../../../features/agents/run-host")>()),
   useRunHostOverride: () => override,
+  useRunHostChip: () => ({ kind: "host", label: chip }),
   RunHostChip: ({ id }: { id: string }) => <span id={id} data-run-host={chip}>{chip}</span>,
 }));
 vi.mock("../../../../../features/settings", () => ({
@@ -46,6 +52,7 @@ beforeEach(() => {
   launchDefaultAgent.mockResolvedValue(undefined);
   override = { offered: true, defaultHost: "t3_thread", chatNote: null };
   chip = "Chat";
+  existingChat = false;
 });
 
 describe("Run item host override", () => {
@@ -65,6 +72,36 @@ describe("Run item host override", () => {
       fireEvent.click(screen.getByRole("menuitem", { name: "Run in terminal" }));
     });
     expect(launchDefaultAgent).toHaveBeenCalledWith("item-1", undefined, "terminal");
+  });
+
+  it("carries the selected environment into Run item and its retry", async () => {
+    const primary = { key: "built-in", label: "Built into Ticketry", environmentId: "built-in", isDefault: true, unavailable: null };
+    const alternate = { key: "attached", label: "My T3 Code", environmentId: "attached", isDefault: false, unavailable: null };
+    override = {
+      offered: true, defaultHost: "t3_thread", chatNote: null,
+      chatDevices: { defaultDevice: primary, options: [primary, alternate] },
+    };
+    launchDefaultAgent.mockRejectedValueOnce("chat_host_unavailable");
+    render(<RunItemAction task={task} moduleId={null} registerShortcut={false} />);
+    fireEvent.click(screen.getByRole("button", { name: "Choose where to run" }));
+    await act(async () => void fireEvent.click(screen.getByRole("menuitem", { name: "Run in chat · My T3 Code" })));
+    expect(launchDefaultAgent).toHaveBeenLastCalledWith("item-1", undefined, "t3_thread", "attached");
+    const handlers = toastLaunchRefusal.mock.lastCall?.[2];
+    await act(async () => handlers.retry());
+    expect(launchDefaultAgent).toHaveBeenCalledTimes(2);
+    expect(launchDefaultAgent).toHaveBeenLastCalledWith("item-1", undefined, "t3_thread", "attached");
+  });
+
+  it("uses Add chat for both the chat default and the explicit chat choice", async () => {
+    existingChat = true;
+    render(<RunItemAction task={task} moduleId={null} registerShortcut={false} />);
+    expect(screen.getByRole("button", { name: "Add chat" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Choose where to run" }));
+    expect(screen.getByRole("menuitem", { name: "Run in terminal" })).toBeVisible();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitem", { name: "Add chat (default)" }));
+    });
+    expect(launchDefaultAgent).toHaveBeenCalledWith("item-1", undefined, "t3_thread");
   });
 
   it("reads 'Starting…' and holds both parts while the launch is in flight", async () => {
@@ -93,7 +130,6 @@ describe("Run item host override", () => {
     expect(toastLaunchRefusal).toHaveBeenCalledWith(
       "Agent run could not be started",
       "terminal_runtime_start_failed",
-      "item-1",
       expect.anything(),
       { host: "t3_thread" },
     );

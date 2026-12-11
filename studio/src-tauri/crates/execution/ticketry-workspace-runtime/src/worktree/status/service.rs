@@ -67,7 +67,7 @@ impl WorktreeStatusService {
 
     /// The index is keyed by the nearest owning Work Item, so descendants
     /// without their own record read that owner's row.
-    async fn row_for(
+    pub(crate) async fn row_for(
         &self,
         owner: &WorktreeOwner,
     ) -> Result<Option<worktree::Model>, WorktreeStatusError> {

@@ -14,7 +14,7 @@ pub async fn states(
     Ok(state::Entity::find()
         .filter(state::Column::ProjectId.eq(database_uuid(project_id)))
         .order_by_asc(state::Column::SortOrder)
-        .order_by_asc(state::Column::CreatedAt)
+        .order_by_asc(state::Column::Id)
         .all(database)
         .await?
         .into_iter()
@@ -55,7 +55,7 @@ pub async fn issue_types(
     Ok(issue_type::Entity::find()
         .filter(issue_type::Column::ProjectId.eq(database_uuid(project_id)))
         .order_by_asc(issue_type::Column::SortOrder)
-        .order_by_asc(issue_type::Column::CreatedAt)
+        .order_by_asc(issue_type::Column::Id)
         .all(database)
         .await?
         .into_iter()

@@ -33,6 +33,10 @@ export const DOCUMENT_CHANGED = "document.changed";
 export const DOCUMENT_DELETED = "document.deleted";
 export const WORKTREE_CHANGED = "worktree.changed";
 export const WORKTREE_DELETED = "worktree.deleted";
+export const BOARD_PREFERENCES_CHANGED = "board_preferences.changed";
+export const ATTACHMENTS_CHANGED = "attachments.changed";
+
+export type BoardPreference = "keybindings" | "instant_launch" | "provider_catalog";
 
 const ATTEMPT_KINDS: ReadonlySet<string> = new Set([
   "automation_attempt_created",
@@ -65,6 +69,7 @@ export interface WorkItemFact {
   readonly projectId: string | null;
   readonly moduleId: string | null;
   readonly itemKind: "module" | "task" | "unknown";
+  readonly historyChanged?: boolean;
   readonly removed: boolean;
   readonly membershipChanged: boolean;
   readonly occurredAt: string | null;
@@ -143,6 +148,8 @@ export type StatusFact =
   | AutomationAttemptFact
   | DocumentFact
   | WorktreeFact
+  | { readonly family: "board_preferences"; readonly keys: readonly BoardPreference[] }
+  | { readonly family: "attachments"; readonly workItemId: string }
   | { readonly family: "stage_pipeline"; readonly workItemId: string; readonly projectId: string };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -206,6 +213,19 @@ function readRun(value: unknown): RunRecord | null {
 export function readStatusFact(frame: RunStatusEventFrame): StatusFact | null {
   const payload = frame.payload as Record<string, unknown>;
   switch (frame.event_kind) {
+    case ATTACHMENTS_CHANGED: {
+      const workItemId = text(frame.work_item_id);
+      return frame.payload_version === 1 && workItemId
+        ? { family: "attachments", workItemId }
+        : null;
+    }
+    case BOARD_PREFERENCES_CHANGED: {
+      if (frame.payload_version !== 1 || !Array.isArray(payload?.keys)) return null;
+      const keys = payload.keys.filter((key): key is BoardPreference =>
+        key === "keybindings" || key === "instant_launch" || key === "provider_catalog"
+      );
+      return keys.length ? { family: "board_preferences", keys } : null;
+    }
     case "stage_pipeline_changed": {
       const workItemId = text(frame.work_item_id);
       const projectId = text(frame.project_id);
@@ -267,6 +287,9 @@ export function readStatusFact(frame: RunStatusEventFrame): StatusFact | null {
               ? "unknown"
               : "task",
         removed: frame.event_kind === WORK_ITEM_DELETED,
+        ...(payload.changeKind === "transitioned" || payload.historyChanged === true
+          ? { historyChanged: true }
+          : {}),
         // A fact that does not claim a membership change never forces a
         // containing-collection refetch.
         membershipChanged:

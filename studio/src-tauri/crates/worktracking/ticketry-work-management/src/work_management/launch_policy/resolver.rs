@@ -55,7 +55,7 @@ impl LaunchPolicyResolver {
         &self,
         request: LaunchPolicyRequest,
     ) -> Result<LaunchPolicyDecision, LaunchPolicyError> {
-        self.resolve_traced(request, None).await
+        self.resolve_traced(request, None, None).await
     }
 
     /// Resolves the launch the task will have once it is `issue_type_id`.
@@ -67,17 +67,26 @@ impl LaunchPolicyResolver {
         request: LaunchPolicyRequest,
         issue_type_id: &str,
     ) -> Result<LaunchPolicyDecision, LaunchPolicyError> {
-        self.resolve_traced(request, Some(issue_type_id)).await
+        self.resolve_traced(request, Some(issue_type_id), None).await
+    }
+
+    /// A verified remote request resolves its initiating Person's preferences
+    /// and this backend's WorkItem and Module folder.
+    pub async fn resolve_for_person(
+        &self, request: LaunchPolicyRequest, person_id: &str,
+    ) -> Result<LaunchPolicyDecision, LaunchPolicyError> {
+        self.resolve_traced(request, None, Some(person_id)).await
     }
 
     async fn resolve_traced(
         &self,
         request: LaunchPolicyRequest,
         issue_type_id: Option<&str>,
+        person_id: Option<&str>,
     ) -> Result<LaunchPolicyDecision, LaunchPolicyError> {
         let scope = request.caller_scope;
         let task_id = request.task_id.clone();
-        let outcome = self.resolve_inner(request, issue_type_id).await;
+        let outcome = self.resolve_inner(request, issue_type_id, person_id).await;
         if let Err(error) = &outcome {
             ticketry_diagnostics::requested_by(scope.into(), async {
                 if let Some(attempt) = ticketry_diagnostics::current() {
@@ -98,8 +107,13 @@ impl LaunchPolicyResolver {
         &self,
         request: LaunchPolicyRequest,
         issue_type_id: Option<&str>,
+        person_id: Option<&str>,
     ) -> Result<LaunchPolicyDecision, LaunchPolicyError> {
         let policy = PolicyReader::new(&self.database);
+        if request.chat_environment_id.as_deref().is_some_and(|id|
+            id.trim().is_empty() || id.len() > 255 || id.chars().any(char::is_control)) {
+            return Err(rejected("chat_environment_invalid", "The selected chat environment is invalid."));
+        }
         let mut task = policy.task(&request.task_id).await?;
         if let Some(issue_type_id) = issue_type_id {
             let kind = policy.task_type(&task.project_id, issue_type_id).await?;
@@ -116,6 +130,13 @@ impl LaunchPolicyResolver {
                     "A current state is required to resolve agent launch configuration.",
                 )
             })?;
+        let state = policy.launch_state(&task.project_id, state_id).await?;
+        if crate::work_management::closed_state_groups::is_closed_state_group(&state.group) {
+            return Err(rejected(
+                "ticket_closed",
+                "A closed ticket cannot start an agent.",
+            ));
+        }
         let binding = policy
             .binding(&task.issue_type_id, state_id)
             .await?
@@ -123,7 +144,7 @@ impl LaunchPolicyResolver {
         if !binding.has_policy() {
             return Err(binding_missing());
         }
-        let state_name = policy.state_name(&task.project_id, state_id).await?;
+        let state_name = state.name;
         let prompt = binding.prompt.trim().to_owned();
         if prompt.is_empty() {
             return Err(rejected(
@@ -139,7 +160,7 @@ impl LaunchPolicyResolver {
             binding.subtree_run_enabled,
         )?;
 
-        let selection = CatalogReader::new(&self.database)
+        let selection = CatalogReader::new(&self.database, person_id)
             .resolve(&binding, request.provider_override.as_deref())
             .await?;
         if request.caller_scope.unattended() && !selection.supports_unattended {
@@ -170,6 +191,7 @@ impl LaunchPolicyResolver {
             None
         };
         let mut decision = LaunchPolicyDecision {
+            chat_environment_id: request.chat_environment_id.clone(),
             version: DECISION_VERSION,
             decision_id: uuid::Uuid::new_v4().simple().to_string(),
             policy_identity: format!("launch-binding:{}", binding.id),

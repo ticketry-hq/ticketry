@@ -20,6 +20,10 @@ async fn evidence(f: &Fixture) -> serde_json::Value {
 
 #[tokio::test]
 async fn dirty_base_blocks_without_budget_loss_and_clean_sweep_integrates() {
+    // Stage pipelines are a core-edition capability.
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+        return;
+    }
     let f = Fixture::new().await;
     let a = f.child("basechild", "module").await;
     let run = f
@@ -79,6 +83,10 @@ async fn dirty_base_blocks_without_budget_loss_and_clean_sweep_integrates() {
 
 #[tokio::test]
 async fn three_base_advances_fail_merge_with_exact_feedback_and_hold_retained_checkout() {
+    // Stage pipelines are a core-edition capability.
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+        return;
+    }
     let f = Fixture::new().await;
     let child = f.child("advancebase", "module").await;
     let run = f
@@ -187,6 +195,10 @@ async fn three_base_advances_fail_merge_with_exact_feedback_and_hold_retained_ch
 
 #[tokio::test]
 async fn moved_base_retry_rebases_and_integrates_on_attempt_two() {
+    // Stage pipelines are a core-edition capability.
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+        return;
+    }
     let f = Fixture::new().await;
     let child = f.child("rebaseretry", "module").await;
     let run = f
@@ -250,6 +262,10 @@ async fn moved_base_retry_rebases_and_integrates_on_attempt_two() {
 
 #[tokio::test]
 async fn applied_merge_metadata_failure_recovers_without_consuming_budget() {
+    // Stage pipelines are a core-edition capability.
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
+        return;
+    }
     use sea_orm::ConnectionTrait;
     let f = Fixture::new().await;
     let child = f.child("metadata", "module").await;

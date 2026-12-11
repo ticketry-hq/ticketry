@@ -85,6 +85,47 @@ test("[overhaul-web-05] external GraphQL edit appears after canonical refresh", 
   await expect(page.getByRole("treeitem", { name: /E2E external after/ })).toBeVisible();
 });
 
+test("shows a settlement with its recorded Macs after a retry", { tag: "@case-details-history-settlement" }, async ({ page }) => {
+  let reads = 0;
+  await page.route("**/graphql", async (route) => {
+    if (route.request().postDataJSON()?.operationName !== "WorkTrackerTicketHistory") {
+      await route.continue();
+      return;
+    }
+    if (++reads === 1) {
+      await route.fulfill({ json: { errors: [{ message: "Read failed" }] } });
+      return;
+    }
+    await route.fulfill({ json: { data: { history: {
+      __typename: "WorktrackerTicketHistoryConnection",
+      pageInfo: { __typename: "PageInfo", hasNextPage: false },
+      nodes: [{
+        __typename: "WorktrackerTicketHistory",
+        id: "settlement",
+        kind: "settlement",
+        occurredAt: "2026-12-10T10:35:00.000Z",
+        field: "name",
+        winningValue: "Kept title",
+        replacedValue: "Replaced title",
+        winningMacId: "office-id",
+        replacedMacId: "Old Mac",
+        winningMacName: "Office Mac",
+        replacedMacName: null,
+        winningPersonLabel: "Alice",
+        replacedPersonLabel: "Bob",
+      }],
+    } } } });
+  });
+
+  await openItem(page, "E2E moving");
+  const history = page.getByRole("region", { name: "Ticket history" });
+  await history.getByRole("button", { name: "History" }).press("Enter");
+  await expect(history.getByRole("alert")).toHaveText("Couldn’t load history.");
+  await history.getByRole("button", { name: "Try again" }).click();
+  await expect(history.getByTestId("ticket-history-row")).toContainText("Kept Kept title from Alice · Office Mac");
+  await expect(history.getByTestId("ticket-history-row")).toContainText("Replaced Replaced title from Bob · Old Mac");
+});
+
 test("[overhaul-web-14] reconnect replay closes an offline edit gap", { tag: "@case-overhaul-web-14" }, async ({ page, request, context }) => {
   await openItem(page, "E2E second");
   await context.setOffline(true);
@@ -129,10 +170,11 @@ test("[overhaul-web-14] reconnect replay closes an offline edit gap", { tag: "@c
     await expect(attachment).toContainText(
       `${Buffer.byteLength(attachmentContents)} B`,
     );
-    await expect(attachment).toHaveAttribute(
-      "href",
-      /worktracker\/attachments\/e2e-implementation-notes\.md$/,
-    );
+    await expect(attachment).toHaveAttribute("href", /\/attachments\/[a-f0-9-]+$/i);
+    const downloaded = await page.request.get((await attachment.getAttribute("href"))!);
+    expect(downloaded.ok()).toBe(true);
+    expect(downloaded.headers()["content-disposition"]).toContain("e2e-implementation-notes.md");
+    expect(await downloaded.text()).toBe(attachmentContents);
 
     await page.reload();
     await expect(page.getByTestId("attachments").getByRole("link", {
@@ -165,6 +207,28 @@ test("[overhaul-web-14] reconnect replay closes an offline edit gap", { tag: "@c
     await page.reload();
     await expect(page.getByTestId("attachments").getByTestId("attachment-row"))
       .toHaveCount(1);
+  });
+
+  test("cancels attachment removal and then removes just that registered attachment", { tag: "@case-details-attachment-delete" }, async ({ page }) => {
+    const result = await callMcpTool<{ success?: boolean }>("attach_file", {
+      project_id: fixture.project.id,
+      task_id: fixture.blocker.id,
+      file_path: fixture.attachmentPath,
+    });
+    expect(result.success).toBe(true);
+    await openModule(page, names.module);
+    await openWorkItem(page, names.blocker);
+    const remove = page.getByRole("button", { name: "Remove e2e-implementation-notes.md" });
+    const confirmation = page.getByRole("dialog", { name: "Remove attachment" });
+    await remove.click();
+    await confirmation.getByRole("button", { name: "Cancel" }).click();
+    await expect(remove).toBeVisible();
+    await remove.click();
+    await confirmation.getByRole("button", { name: "Remove", exact: true }).click();
+    await expect(page.getByTestId("attachments")).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole("region", { name: "Details" })).toBeVisible();
+    await expect(page.getByTestId("attachments")).toHaveCount(0);
   });
 
 test("edits details, hierarchy, blockers and type", { tag: "@case-details-legacy-edit" }, async ({
@@ -328,6 +392,9 @@ test("opens the status command by keyboard, cancels, then persists a choice", { 
   }) => {
     await openModule(page, names.module);
     await openWorkItem(page, names.reorderFirst);
+    const history = page.getByRole("region", { name: "Ticket history" });
+    await history.getByRole("button", { name: "History" }).click();
+    await expect(history.getByText("No history yet.")).toBeVisible();
     const status = page.getByTestId("status-row");
     await expect(status).toContainText("Ideas");
 
@@ -344,6 +411,7 @@ test("opens the status command by keyboard, cancels, then persists a choice", { 
     await dialog.getByText("Grill", { exact: true }).click();
     await expect(dialog).toHaveCount(0);
     await expect(status).toContainText("Grill");
+    await expect(history.getByTestId("ticket-history-row")).toContainText("Moved from Ideas to Grill");
 
     const grill = fixture.states.find((state) => state.name === "Grill");
     expect(grill?.color).toBeTruthy();
@@ -369,6 +437,8 @@ test("opens the status command by keyboard, cancels, then persists a choice", { 
       .toBe(expectedColor);
 
     await page.reload();
+    await history.getByRole("button", { name: "History" }).click();
+    await expect(history.getByTestId("ticket-history-row")).toContainText("Moved from Ideas to Grill");
     await expect(page.getByTestId("issue-name")).toContainText(names.reorderFirst);
     await expect(page.getByTestId("status-row")).toContainText("Grill");
 

@@ -16,6 +16,7 @@ use ticketry_runs::{LaunchIntent, LaunchPreparationParticipant, RunsPersistenceE
 #[derive(Default)]
 pub struct FakeChatRunHost {
     pub ready: AtomicBool,
+    pub environment: Mutex<Option<String>>,
     pub starts: Mutex<Vec<ChatStartRequest>>,
     /// Every run `end_and_confirm` was asked about, in order.
     pub ends: Mutex<Vec<String>>,
@@ -103,6 +104,16 @@ impl LaunchPreparationParticipant for FakeChatRunHost {
 impl RunHost for FakeChatRunHost {
     fn is_ready(&self) -> bool {
         self.ready.load(Ordering::SeqCst)
+    }
+
+    fn accepts_environment(&self, environment: Option<&str>, for_ticket: bool) -> bool {
+        let ready = if for_ticket {
+            self.accepts_ticket_launches()
+        } else {
+            self.is_ready()
+        };
+        ready
+            && (environment.is_none() || self.environment.lock().unwrap().as_deref() == environment)
     }
 
     fn preparation_participant(&self) -> Result<&dyn LaunchPreparationParticipant, RunHostError> {

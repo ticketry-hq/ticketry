@@ -21,7 +21,7 @@ pub(crate) use installation::{install_desktop_global_mcp, GlobalMcpSetupResult};
 mod connections;
 pub(crate) use connections::check_global_mcp_connections;
 
-const DATA_DIRECTORY_OVERRIDES: [&str; 4] = [
+pub(crate) const DATA_DIRECTORY_OVERRIDES: [&str; 4] = [
     "TICKETRY_DATA_DIR",
     "TICKETRY_PRODUCT_DATA_DIR",
     "MUXED_DATA_DIR",
@@ -100,7 +100,7 @@ pub(crate) fn start_global_mcp_registration(
         );
 }
 
-fn installed_packaged_app() -> bool {
+pub(crate) fn installed_packaged_app() -> bool {
     #[cfg(target_os = "macos")]
     {
         let Ok(executable) = std::env::current_exe() else {

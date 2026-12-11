@@ -1,4 +1,5 @@
 import { useRef, type ReactNode } from "react";
+import type { BoardRunChoice, BoardRunDestination } from "../../board-sharing/boardRunDestinations";
 import type { ChosenRunHost } from "../terminal";
 import { RunHostMenu } from "./RunHostMenu";
 import type { RunHostOverride } from "./runHostOverrideModel";
@@ -18,15 +19,23 @@ export interface RunSplitButtonProps {
   /** The main part: launch with no host, so Rust resolves the default. */
   readonly onRun: () => void;
   /** A menu choice: launch with that host. */
-  readonly onChoose: (host: ChosenRunHost) => void;
+  readonly onChoose: (host: ChosenRunHost, chatEnvironmentId?: string) => void;
   readonly override: RunHostOverride;
+  /** Every other Board Mac, each eligible or blocked with its reason. */
+  readonly boardDestinations?: readonly BoardRunChoice[];
+  readonly onChooseBoard?: (destination: BoardRunDestination) => void;
+  /** The host menu opened. */
+  readonly onMenuOpen?: () => void;
+  readonly addingChat?: boolean;
   readonly describedBy?: string;
   readonly children: ReactNode;
 }
 
 /**
  * Run item and Run now: a main part and, on desktop with a chat host
- * installed, a caret with the host menu, divided by a 1px rule. While a
+ * installed or another Mac on this Mac's Board, a caret with the host menu,
+ * divided by a 1px rule. A Board Mac that cannot take the run is still listed,
+ * disabled with its reason, so the caret never hides a Board Mac. While a
  * launch is in flight both parts are aria-disabled (still focusable) and the
  * menu is closed. Without the override it is a plain button in the same frame.
  * If the caret goes away while it or its menu holds focus, focus moves to
@@ -39,14 +48,19 @@ export function RunSplitButton({
   onRun,
   onChoose,
   override,
+  boardDestinations,
+  onChooseBoard,
+  onMenuOpen,
+  addingChat,
   describedBy,
   children,
 }: RunSplitButtonProps) {
   const mainRef = useRef<HTMLButtonElement>(null);
+  const split = override.offered || Boolean(onChooseBoard && boardDestinations?.length);
   return (
     <span
       className="inline-flex h-7 flex-none items-stretch border border-focus-accent"
-      data-run-split={override.offered ? "split" : "plain"}
+      data-run-split={split ? "split" : "plain"}
     >
       {/* A bare polite region, not role=status: pages query their own status. */}
       <span aria-live="polite" data-run-split-status="" className="sr-only">
@@ -67,12 +81,18 @@ export function RunSplitButton({
       >
         {children}
       </button>
-      {override.offered ? (
+      {split ? (
         <>
           <span aria-hidden="true" className="w-px bg-focus-accent/60" />
           <RunHostMenu
-            defaultHost={override.defaultHost}
-            chatNote={override.chatNote}
+            defaultHost={override.offered ? override.defaultHost : "terminal"}
+            chatNote={override.offered ? override.chatNote : null}
+            chatDevices={override.offered ? override.chatDevices : undefined}
+            offerChat={override.offered}
+            boardDestinations={boardDestinations}
+            onChooseBoard={onChooseBoard}
+            onOpen={onMenuOpen}
+            addingChat={addingChat}
             onChoose={onChoose}
             pending={pending}
             label={name}

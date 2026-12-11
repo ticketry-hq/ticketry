@@ -1,5 +1,5 @@
 use sha2::{Digest, Sha256};
-use ticketry_runs::RunHostKind;
+use ticketry_runs::{RunHostKind, RunRequester};
 
 use super::error::{TerminalLaunchError, TerminalLaunchErrorCode};
 
@@ -43,13 +43,22 @@ impl TerminalLaunchKind {
         }
     }
 
+    /// The task launch kind for who asked. Its target kind carries the
+    /// requester into launch preparation, which assigns the role.
+    pub fn for_task(requester: RunRequester) -> Self {
+        match requester {
+            RunRequester::Person => Self::Task,
+            RunRequester::Workflow => Self::Automation,
+        }
+    }
+
     pub fn target_kind(self) -> &'static str {
         match self {
-            Self::Task => "task",
+            Self::Task => RunRequester::Person.task_target_kind(),
             Self::Planning => "planning",
             Self::Instant => "instant",
             Self::DocumentChat => "document",
-            Self::Automation => "automation",
+            Self::Automation => RunRequester::Workflow.task_target_kind(),
             Self::Shell => "shell",
             Self::TaskShell => "task_shell",
         }
@@ -63,6 +72,8 @@ impl TerminalLaunchKind {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CreateTerminalSession {
+    /// A concrete connected chat environment; absent uses the Mac's default.
+    pub chat_environment_id: Option<String>,
     pub client_request_id: String,
     pub project_id: String,
     pub issue_id: String,
@@ -94,6 +105,17 @@ impl CreateTerminalSession {
     /// any policy. Interactive requests may omit provider and other launch
     /// material because authority supplies those fields in the next stage.
     pub fn validate_identity_and_geometry(&self) -> Result<(), TerminalLaunchError> {
+        if let Some(environment) = self.chat_environment_id.as_deref() {
+            if environment.trim().is_empty()
+                || environment.len() > 255
+                || environment.chars().any(char::is_control)
+                || self.host != Some(RunHostKind::T3Thread)
+            {
+                return Err(invalid(
+                    "A chat environment requires a valid identity and the chat host.",
+                ));
+            }
+        }
         for value in [
             &self.client_request_id,
             &self.project_id,
@@ -148,7 +170,12 @@ impl CreateTerminalSession {
     }
 
     pub fn agent_run_id(&self) -> String {
-        derived("terminal-agent-run", &self.client_request_id)
+        Self::run_id_for_request(&self.client_request_id)
+    }
+
+    /// The ordinary launch run identity, available before material is resolved.
+    pub fn run_id_for_request(request_id: &str) -> String {
+        derived("terminal-agent-run", request_id)
     }
 
     pub fn effect_id(&self) -> String {
@@ -187,6 +214,7 @@ mod tests {
 
     fn shell() -> CreateTerminalSession {
         CreateTerminalSession {
+            chat_environment_id: None,
             client_request_id: "shell-request".to_owned(),
             project_id: "project".to_owned(),
             issue_id: "module".to_owned(),

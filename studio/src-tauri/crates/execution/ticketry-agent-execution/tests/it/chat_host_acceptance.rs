@@ -81,14 +81,16 @@ impl TerminalCleanupRuntime for KillWitness {
     }
 }
 
-/// A person's press: a fresh decision for the task on `host`.
+/// A workflow replacement for the task on `host`.
 async fn press(chat: &ChatDelivery, id: &str, host: &str) -> LaunchPolicyDecision {
     record(
         &chat.database,
         &LaunchPolicyDecision {
+            chat_environment_id: None,
             decision_id: id.to_owned(),
             idempotency_key: format!("key-{id}"),
             host: Some(host.to_owned()),
+            caller_scope: ticketry_work_management::CallerScope::Subtree,
             ..decision()
         },
     )
@@ -104,9 +106,9 @@ async fn terminal_incumbent(chat: &ChatDelivery) -> String {
         .into_string();
     chat.database
         .execute_unprepared(&format!(
-            "INSERT INTO agent_runs (id, issue_id, agent, status, started_at, scope, cwd) \
+            "INSERT INTO agent_runs (id, issue_id, agent, status, started_at, scope, cwd, workflow_chat) \
              VALUES ('{run}', '{CLAIMED_CHILD}', 'claude', 'running', \
-             '2026-12-08 09:00:00', 'task', '/tmp'); \
+             '2026-12-08 09:00:00', 'task', '/tmp', 1); \
              INSERT INTO agent_terminal_sessions (agent_run_id, tmux_session_name, task_id, \
              module_id, project_id, created_at, scope, agent) VALUES ('{run}', '{name}', \
              '{CLAIMED_CHILD}', '{MODULE}', '{PROJECT}', '2026-12-08 09:00:00', 'task', 'claude');"
@@ -249,8 +251,8 @@ async fn serial_retry_after_host_outage() {
     chat.database
         .execute_unprepared(&format!(
             "INSERT INTO agent_runs (id,ticket_seq,status,started_at,ended_at,cwd,scope,\
-             issue_id,agent,host) VALUES ('{PREVIOUS}',9280,'failed','2026-12-08T09:00:00Z',\
-             '2026-12-08T09:30:00Z','/tmp','task','{CLAIMED_CHILD}','claude','t3_thread')"
+             issue_id,agent,host,workflow_chat) VALUES ('{PREVIOUS}',9280,'failed','2026-12-08T09:00:00Z',\
+             '2026-12-08T09:30:00Z','/tmp','task','{CLAIMED_CHILD}','claude','t3_thread',1)"
         ))
         .await
         .unwrap();

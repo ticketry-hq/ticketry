@@ -1,5 +1,5 @@
 //! A chat run's standing as replacement and Graph Run claims both read it,
-//! so the two always agree (ADR 0013).
+//! so the two always agree (ADR 0016).
 //!
 //! With a chat host installed, the host answers: Ended only once the end is
 //! recorded and its cleanup confirmed (D-14). An ended run it cannot answer

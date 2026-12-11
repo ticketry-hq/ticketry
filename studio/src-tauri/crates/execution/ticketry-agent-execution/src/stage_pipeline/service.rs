@@ -29,6 +29,13 @@ pub struct StagePipelineService {
     pub(crate) clock: Arc<dyn StagePipelineClock>,
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum PipelineStart {
+    Restart,
+    WorkflowLaunch,
+    Adopt,
+}
+
 impl StagePipelineService {
     pub fn production(
         database: DatabaseConnection,
@@ -69,7 +76,25 @@ impl StagePipelineService {
         checkout_path: String,
         existing_agent_run_id: Option<String>,
     ) -> Result<run::Model, String> {
-        self.create(decision, checkout_path, existing_agent_run_id, false)
+        self.create(
+            decision,
+            checkout_path,
+            existing_agent_run_id,
+            PipelineStart::Restart,
+        )
+        .await?
+        .ok_or_else(|| "pipeline launch was not admitted".to_owned())
+    }
+
+    /// A normal launch can add a chat alongside the existing workflow. It
+    /// only owns the state pipeline if there is no Workflow run or unfinished
+    /// pipeline to preserve.
+    pub(crate) async fn start_for_launch(
+        &self,
+        decision: &LaunchPolicyDecision,
+        checkout_path: String,
+    ) -> Result<Option<run::Model>, String> {
+        self.create(decision, checkout_path, None, PipelineStart::WorkflowLaunch)
             .await
     }
 
@@ -81,8 +106,14 @@ impl StagePipelineService {
         checkout_path: String,
         agent_run_id: String,
     ) -> Result<run::Model, String> {
-        self.create(decision, checkout_path, Some(agent_run_id), true)
-            .await
+        self.create(
+            decision,
+            checkout_path,
+            Some(agent_run_id),
+            PipelineStart::Adopt,
+        )
+        .await?
+        .ok_or_else(|| "pipeline launch was not adopted".to_owned())
     }
 
     async fn create(
@@ -90,8 +121,8 @@ impl StagePipelineService {
         decision: &LaunchPolicyDecision,
         checkout_path: String,
         agent_run_id: Option<String>,
-        adopt: bool,
-    ) -> Result<run::Model, String> {
+        start: PipelineStart,
+    ) -> Result<Option<run::Model>, String> {
         if !ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines) {
             return Err("edition_feature_unavailable".into());
         }
@@ -102,7 +133,7 @@ impl StagePipelineService {
             .await
             .map_err(|e| e.to_string())?
         {
-            return Ok(existing);
+            return Ok(Some(existing));
         }
         let pipeline = decision.pipeline.as_ref().ok_or("launch has no pipeline")?;
         if pipeline.steps.is_empty() {
@@ -112,14 +143,20 @@ impl StagePipelineService {
             return Err("checkout_unavailable".into());
         }
         let task_id = records::compact(&decision.task_id);
-        let held = self.held_for_restart(&task_id).await?;
-        if held.is_some()
-            && !matches!(
-                decision.caller_scope,
-                ticketry_work_management::CallerScope::Interactive
-                    | ticketry_work_management::CallerScope::RunNow
-            )
+        let person_start = decision.caller_scope.requester() == ticketry_runs::RunRequester::Person;
+        let allow_standalone = start == PipelineStart::WorkflowLaunch && person_start;
+        let held = match self.held_for_restart(&task_id).await {
+            Err(code) if allow_standalone && code == "pipeline_already_active" => return Ok(None),
+            result => result?,
+        };
+        if allow_standalone
+            && ticketry_runs::has_live_workflow_run(&self.database, &task_id)
+                .await
+                .map_err(|error| error.to_string())?
         {
+            return Ok(None);
+        }
+        if held.is_some() && !person_start {
             return Err("pipeline_already_active".into());
         }
         let owned = worktree::Entity::find()
@@ -169,7 +206,7 @@ impl StagePipelineService {
                 .await
                 .map_err(|e| e.to_string())?
         };
-        if adopt && pipeline.steps[0].kind == StagePipelineStepKind::Agent {
+        if start == PipelineStart::Adopt && pipeline.steps[0].kind == StagePipelineStepKind::Agent {
             let mut first = records::pending(&row, &pipeline.steps[0].id, "agent", 1)
                 .insert(&self.database)
                 .await
@@ -177,13 +214,13 @@ impl StagePipelineService {
             first.status = "running".into();
             first.delivery_marker = Some(first.id.clone());
             records::save(&self.database, first, &row).await?;
-            return Ok(row);
+            return Ok(Some(row));
         }
-        if adopt {
-            return Ok(row);
+        if start == PipelineStart::Adopt {
+            return Ok(Some(row));
         }
         drop(_guard);
-        self.advance(&row.id).await
+        self.advance(&row.id).await.map(Some)
     }
 
     pub async fn get(&self, run_id: &str) -> Result<run::Model, String> {

@@ -13,12 +13,14 @@ pub async fn live_work_item_ids(
     if task_ids.is_empty() {
         return Ok(HashSet::new());
     }
-    let mut run_query = agent_run::Entity::find()
-        .filter(agent_run::Column::IssueId.is_in(task_ids.to_vec()))
-        .filter(agent_run::Column::EndedAt.is_null());
+    let mut run_query = ticketry_runs::live_workflow_runs()
+        .filter(agent_run::Column::IssueId.is_in(task_ids.to_vec()));
     let mut terminal_query = terminal_session::Entity::find()
         .filter(terminal_session::Column::TaskId.is_in(task_ids.to_vec()))
-        .filter(terminal_session::Column::TerminatedAt.is_null());
+        .filter(terminal_session::Column::TerminatedAt.is_null())
+        .filter(
+            terminal_session::Column::AgentRunId.in_subquery(ticketry_runs::workflow_run_ids()),
+        );
     if let Some(run_id) = exclude_agent_run_id {
         let run_id = compact_id(run_id.to_owned());
         run_query = run_query.filter(agent_run::Column::Id.ne(run_id.clone()));

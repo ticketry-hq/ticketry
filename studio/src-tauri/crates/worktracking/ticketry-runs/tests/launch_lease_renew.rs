@@ -14,6 +14,7 @@ async fn claimed(database: &DatabaseConnection) -> RunsServices {
         .effects()
         .prepare_launch(PrepareLaunchRequest {
             intent: LaunchIntent {
+                chat_environment_id: None,
                 effect_id: "effect-renew".into(),
                 agent_run_id: "run-renew".into(),
                 automation_attempt_id: None,

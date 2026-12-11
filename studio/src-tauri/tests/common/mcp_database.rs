@@ -42,9 +42,10 @@ pub async fn prepare_command_database(directory: &tempfile::TempDir) {
                 rank varchar(64) NOT NULL, description text NOT NULL,
                 workspace_tab_order json NOT NULL DEFAULT '[]',
                 created_at datetime NOT NULL, updated_at datetime NOT NULL,
-                UNIQUE(project_id, sequence_id),
                 FOREIGN KEY(parent_id) REFERENCES worktracker_issue(id) ON DELETE SET NULL
             );
+            CREATE UNIQUE INDEX worktracker_issue_project_id_sequence_id_55f38730_uniq
+                ON worktracker_issue(project_id, sequence_id);
             CREATE TABLE worktracker_issue_blocked_by (
                 id integer PRIMARY KEY, from_issue_id char(32) NOT NULL,
                 to_issue_id char(32) NOT NULL
@@ -64,7 +65,7 @@ pub async fn prepare_command_database(directory: &tempfile::TempDir) {
             CREATE TABLE worktracker_attachment (
                 id char(32) PRIMARY KEY, issue_id char(32) NOT NULL,
                 file varchar(100) NOT NULL, filename varchar(512) NOT NULL,
-                mime_type varchar(255) NOT NULL, size integer,
+                mime_type varchar(255) NOT NULL, size integer, content_digest TEXT,
                 created_at datetime NOT NULL
             );
             CREATE TABLE worktracker_provider (
@@ -122,7 +123,7 @@ pub async fn prepare_command_database(directory: &tempfile::TempDir) {
                 lifecycle_updated_at TEXT, design_dir TEXT, resumed_from TEXT,
                 scope TEXT NOT NULL, launch_state TEXT, launch_model TEXT,
                 initial_prompt TEXT, launch_reasoning TEXT,
-                launch_unattended BOOL NOT NULL DEFAULT 0, attention_reason TEXT, conversation_title TEXT, stage_skill_availability TEXT, host TEXT NOT NULL DEFAULT 'terminal', t3_environment_id TEXT, t3_thread_id TEXT, t3_watch_ordinal INTEGER, t3_watch_sequence INTEGER, t3_outside_activity_at TEXT, closed_at TEXT
+                launch_unattended BOOL NOT NULL DEFAULT 0, attention_reason TEXT, conversation_title TEXT, stage_skill_availability TEXT, host TEXT NOT NULL DEFAULT 'terminal', t3_environment_id TEXT, t3_thread_id TEXT, t3_watch_ordinal INTEGER, t3_watch_sequence INTEGER, t3_outside_activity_at TEXT, closed_at TEXT, workflow_chat BOOLEAN NOT NULL DEFAULT 0
             );
             CREATE TABLE runs_status_events (
                 cursor INTEGER PRIMARY KEY AUTOINCREMENT, event_id TEXT NOT NULL UNIQUE,
@@ -235,5 +236,10 @@ pub async fn prepare_command_database(directory: &tempfile::TempDir) {
     ticketry_work_management::install_sprint_rank_schema(&database)
         .await
         .expect("install sprint sequence shape");
+    // Adopt the seeded rows into the exact text ticket numbers that every
+    // installed database carries, so key lookups resolve as in production.
+    ticketry_work_management::install_ticket_number_schema(&database)
+        .await
+        .expect("install exact ticket numbers");
     database.close().await.expect("close MCP command fixture");
 }

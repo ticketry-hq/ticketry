@@ -131,7 +131,10 @@ impl RunNowService {
         .await
         .map_err(|error| policy_refusal(&projected.id, error))?;
         if let Some(decision) = recorded.as_ref() {
-            if compact(&decision.task_id) != target_id {
+            if compact(&decision.task_id) != target_id
+                || decision.chat_environment_id != request.chat_environment_id
+                || decision.host != request.host.map(|host| host.as_str().to_owned())
+            {
                 return Err(identity_conflict(projected.id));
             }
             if self
@@ -217,6 +220,7 @@ impl RunNowService {
                     .policy
                     .resolve_as_issue_type(
                         LaunchPolicyRequest {
+                            chat_environment_id: request.chat_environment_id.clone(),
                             task_id: target_id.clone(),
                             destination_state_id: Some(destination.id.clone()),
                             provider_override: None,

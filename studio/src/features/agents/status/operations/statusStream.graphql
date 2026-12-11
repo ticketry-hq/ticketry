@@ -20,8 +20,20 @@ fragment RunHoldingFields on AgentRunHolding {
   output_sequence
   last_output_at
   host
+  workflow_chat
   outside_activity_at
   closed_at
+  board_location {
+    mac_id
+    mac_name
+    person_id
+    person_name
+    source_run_id
+    remote
+    last_known
+    t3_environment_id
+    t3_thread_id
+  }
 }
 
 fragment AttemptProjectionFields on AutomationAttemptProjection {

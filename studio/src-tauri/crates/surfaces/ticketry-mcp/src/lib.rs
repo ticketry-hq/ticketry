@@ -141,6 +141,7 @@ impl McpRuntime {
             std::sync::Arc::new(ticketry_terminal::TmuxCleanupRuntime),
             None,
             None,
+            Default::default(),
         )
         .await
     }
@@ -155,12 +156,31 @@ impl McpRuntime {
         terminal_launch: ticketry_terminal::TerminalLaunchService,
         codex_titles: Option<ticketry_terminal::InstantRunTicketTitleService>,
     ) -> Result<Self, McpStartupError> {
+        Self::start_with_board_workflow(
+            configuration,
+            ownership,
+            terminal_launch,
+            codex_titles,
+            Default::default(),
+        )
+        .await
+    }
+
+    /// Start MCP with the same Board Workflow sender as the authored schema.
+    pub async fn start_with_board_workflow(
+        configuration: McpConfiguration,
+        ownership: &DataDirectoryGuard,
+        terminal_launch: ticketry_terminal::TerminalLaunchService,
+        codex_titles: Option<ticketry_terminal::InstantRunTicketTitleService>,
+        board_workflow: ticketry_work_management::BoardWorkflowSlot,
+    ) -> Result<Self, McpStartupError> {
         Self::start_with_services(
             configuration,
             ownership,
             std::sync::Arc::new(ticketry_terminal::TmuxCleanupRuntime),
             Some(terminal_launch),
             codex_titles,
+            board_workflow,
         )
         .await
     }
@@ -181,6 +201,7 @@ impl McpRuntime {
             cleanup_runtime,
             Some(terminal_launch),
             None,
+            Default::default(),
         )
         .await
     }
@@ -194,7 +215,15 @@ impl McpRuntime {
         ownership: &DataDirectoryGuard,
         cleanup_runtime: std::sync::Arc<dyn ticketry_terminal::TerminalCleanupRuntime>,
     ) -> Result<Self, McpStartupError> {
-        Self::start_with_services(configuration, ownership, cleanup_runtime, None, None).await
+        Self::start_with_services(
+            configuration,
+            ownership,
+            cleanup_runtime,
+            None,
+            None,
+            Default::default(),
+        )
+        .await
     }
 
     /// Starts the listener against a scripted Codex thread capability, so the
@@ -213,6 +242,7 @@ impl McpRuntime {
             cleanup_runtime,
             None,
             Some(codex_titles),
+            Default::default(),
         )
         .await
     }
@@ -223,6 +253,7 @@ impl McpRuntime {
         cleanup_runtime: std::sync::Arc<dyn ticketry_terminal::TerminalCleanupRuntime>,
         terminal_launch: Option<ticketry_terminal::TerminalLaunchService>,
         codex_titles: Option<ticketry_terminal::InstantRunTicketTitleService>,
+        board_workflow: ticketry_work_management::BoardWorkflowSlot,
     ) -> Result<Self, McpStartupError> {
         let data_directory = configuration.data_directory();
         let owned_directory = ownership
@@ -271,6 +302,7 @@ impl McpRuntime {
             ticketry_terminal::TerminalCleanupService::new(database.clone(), cleanup_runtime),
             terminal_launch,
             codex_titles,
+            board_workflow,
             data_directory,
             surface,
         );

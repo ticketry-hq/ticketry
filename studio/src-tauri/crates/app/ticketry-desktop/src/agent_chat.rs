@@ -43,11 +43,19 @@ mod phone_pairing_slot;
 #[cfg(all(target_os = "macos", feature = "agent-chat"))]
 mod phone_payloads;
 #[cfg(all(target_os = "macos", feature = "agent-chat"))]
+mod remote_chat_unavailable;
+#[cfg(all(target_os = "macos", feature = "agent-chat"))]
+mod remote_version_recovery;
+#[cfg(all(target_os = "macos", feature = "agent-chat"))]
 mod route_guard;
+#[cfg(all(target_os = "macos", feature = "agent-chat"))]
+mod select_view;
 #[cfg(all(target_os = "macos", feature = "agent-chat"))]
 mod server_commands;
 #[cfg(all(target_os = "macos", feature = "agent-chat"))]
 mod state;
+#[cfg(all(target_os = "macos", feature = "agent-chat"))]
+mod store;
 #[cfg(all(target_os = "macos", feature = "agent-chat"))]
 mod view_builder;
 #[cfg(all(target_os = "macos", feature = "agent-chat"))]
@@ -66,19 +74,21 @@ pub(crate) use channel_payloads::deliver_to_owner as deliver_channel_payload;
 #[cfg(all(target_os = "macos", feature = "agent-chat"))]
 pub(crate) use commands::*;
 #[cfg(all(target_os = "macos", feature = "agent-chat"))]
-pub(crate) use control::reset_for_page_load as reset_agent_chat_for_page_load;
+pub(crate) use control::{
+    close_environment_views, reset_for_page_load as reset_agent_chat_for_page_load,
+};
+#[cfg(all(target_os = "macos", feature = "agent-chat"))]
+pub(crate) use install_commands::*;
 #[cfg(all(target_os = "macos", feature = "agent-chat"))]
 pub(crate) use key_monitor::data_store_supported;
 #[cfg(all(target_os = "macos", feature = "agent-chat"))]
 pub(crate) use phone_commands::*;
 #[cfg(all(target_os = "macos", feature = "agent-chat"))]
-pub(crate) use install_commands::*;
-#[cfg(all(target_os = "macos", feature = "agent-chat"))]
-pub(crate) use server_commands::*;
-#[cfg(all(target_os = "macos", feature = "agent-chat"))]
 pub(crate) use phone_connect_cache::PhoneConnectCache;
 #[cfg(all(target_os = "macos", feature = "agent-chat"))]
 pub(crate) use phone_pairing_slot::PhonePairingSlot;
+#[cfg(all(target_os = "macos", feature = "agent-chat"))]
+pub(crate) use server_commands::*;
 #[cfg(all(target_os = "macos", feature = "agent-chat"))]
 pub(crate) use state::AgentChatState;
 

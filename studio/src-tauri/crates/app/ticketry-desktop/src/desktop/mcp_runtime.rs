@@ -11,6 +11,7 @@ pub async fn start_in_process_mcp(
     ownership: &DataDirectoryGuard,
     terminal_launch: Option<ticketry_terminal::TerminalLaunchService>,
     codex_titles: Option<ticketry_terminal::InstantRunTicketTitleService>,
+    board_workflow: ticketry_work_management::BoardWorkflowSlot,
 ) -> Result<ticketry_mcp::McpRuntime, ticketry_mcp::McpStartupError> {
     let configuration = ticketry_mcp::McpConfiguration {
         database_path: data_directory.join("state.db"),
@@ -18,11 +19,12 @@ pub async fn start_in_process_mcp(
     };
     match terminal_launch {
         Some(service) => {
-            ticketry_mcp::McpRuntime::start_with_terminal_launch(
+            ticketry_mcp::McpRuntime::start_with_board_workflow(
                 configuration,
                 ownership,
                 service,
                 codex_titles,
+                board_workflow,
             )
             .await
         }
@@ -50,9 +52,10 @@ mod tests {
         std::fs::File::create(directory.path().join("state.db")).unwrap();
         let ownership = DataDirectoryGuard::acquire(directory.path()).unwrap();
 
-        let runtime = start_in_process_mcp(directory.path(), &ownership, None, None)
-            .await
-            .unwrap();
+        let runtime =
+            start_in_process_mcp(directory.path(), &ownership, None, None, Default::default())
+                .await
+                .unwrap();
 
         assert_eq!(runtime.socket_path(), directory.path().join("mcp.sock"));
         let mut client = ticketry_mcp::SocketClient::connect_global(runtime.socket_path()).await;

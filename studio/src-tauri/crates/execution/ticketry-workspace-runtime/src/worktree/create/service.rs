@@ -93,7 +93,7 @@ impl WorktreeCreateService {
                 PlanResolution::NoRepository(_) => return Ok(self.status.status(task_id).await?),
             };
 
-        self.create_planned(task_id, operation_id, plan).await
+        self.create_planned(task_id, operation_id, plan, None).await
     }
 
     /// Create a child-owned ephemeral checkout for an authorized parallel claim.
@@ -133,8 +133,36 @@ impl WorktreeCreateService {
             ));
         }
         let base_dirty = !dirty.trimmed_stdout().is_empty();
-        let status = self.create_planned(task_id, operation_id, plan).await?;
+        let status = self.create_planned(task_id, operation_id, plan, None).await?;
         Ok(RunWorktreeCreateResult { status, base_dirty })
+    }
+
+    /// The verified Move caller has fetched this branch tip into the bound
+    /// repository. Creation still uses the standard local path and journal.
+    pub(crate) async fn create_from_move(
+        &self,
+        task_id: &str,
+        operation_id: &str,
+        repository: &std::path::Path,
+        branch: &str,
+        commit: &str,
+    ) -> Result<WorktreeStatusView, WorktreeCreateError> {
+        let PlanResolution::Plan(mut plan) =
+            plan::derive(self.executor.work_items(), self.executor.git(), task_id).await?
+        else {
+            return Err(WorktreeCreateError::new(
+                WorktreeCreateErrorCode::OperationInvalid,
+                "The destination no longer has a repository for this ticket.",
+            ));
+        };
+        if plan.repository.as_path() != repository {
+            return Err(WorktreeCreateError::new(
+                WorktreeCreateErrorCode::OperationInvalid,
+                "The destination repository changed during Move.",
+            ));
+        }
+        plan.branch = branch.to_owned();
+        self.create_planned(task_id, operation_id, plan, Some(commit)).await
     }
 
     async fn create_planned(
@@ -142,6 +170,7 @@ impl WorktreeCreateService {
         task_id: &str,
         operation_id: &str,
         plan: Box<plan::CreatePlan>,
+        move_commit: Option<&str>,
     ) -> Result<WorktreeStatusView, WorktreeCreateError> {
         // A Work Item owns at most one checkout, so an existing one is the
         // answer regardless of which operation asked for it.
@@ -160,11 +189,20 @@ impl WorktreeCreateService {
             .and_then(|operation| operation.intent_payload())
             .and_then(|payload| CreateIntent::decode(&payload))
             .filter(|intent| intent.matches(&plan));
+        if let (Some(intent), Some(commit)) = (&recorded, move_commit) {
+            if !intent.moved_branch || intent.base_commit != commit {
+                return Err(WorktreeCreateError::new(
+                    WorktreeCreateErrorCode::OperationInvalid,
+                    "This Move identity already belongs to a different checkout.",
+                ));
+            }
+        }
         let (base_ref, base_commit) = match recorded {
             Some(intent) => (intent.base_ref, intent.base_commit),
             None => {
                 let origin = git_effects::head(self.executor.git(), &plan.base_checkout).await?;
-                (origin.base_ref, origin.commit)
+                let commit = move_commit.map(str::to_owned).unwrap_or(origin.commit);
+                (origin.base_ref, commit)
             }
         };
         super::run_base::validate(plan.ephemeral, &base_ref, &base_commit)?;
@@ -176,6 +214,7 @@ impl WorktreeCreateService {
                 &plan,
                 &base_ref,
                 &base_commit,
+                move_commit.is_some(),
             ))
             .await?;
         if prepared.reused {

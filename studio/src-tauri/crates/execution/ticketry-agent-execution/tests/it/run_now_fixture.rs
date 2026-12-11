@@ -137,9 +137,10 @@ pub(crate) async fn fixture_with_chat_host(
                 sequence_id integer NOT NULL, is_archived bool NOT NULL,
                 rank varchar(64) NOT NULL, description text NOT NULL,
                 workspace_tab_order text NOT NULL DEFAULT '[]',
-                created_at datetime NOT NULL, updated_at datetime NOT NULL,
-                UNIQUE(project_id, sequence_id)
+                created_at datetime NOT NULL, updated_at datetime NOT NULL
             );
+            CREATE UNIQUE INDEX worktracker_issue_project_id_sequence_id_55f38730_uniq
+                ON worktracker_issue(project_id, sequence_id);
             CREATE TABLE worktracker_issue_blocked_by (
                 id integer PRIMARY KEY, from_issue_id char(32) NOT NULL,
                 to_issue_id char(32) NOT NULL
@@ -230,6 +231,11 @@ pub(crate) async fn fixture_with_chat_host(
         ))
         .await
         .unwrap();
+    // Exercise key resolution against the same exact sequence representation
+    // as an adopted production database with these historical rows.
+    ticketry_work_management::install_ticket_number_schema(&writer)
+        .await
+        .unwrap();
     writer.close().await.unwrap();
     std::fs::write(
         directory.path().join("profiles.json"),
@@ -276,6 +282,7 @@ pub(crate) async fn link_module(database: &DatabaseConnection, folder: &str) {
 
 pub(crate) fn human(id_or_key: &str) -> RunNowRequest {
     RunNowRequest {
+        chat_environment_id: None,
         id_or_key: id_or_key.to_owned(),
         request_identity: "request-1".to_owned(),
         caller: RunNowCaller::Human,

@@ -11,7 +11,7 @@ import { ChatServerNotice } from "./ChatServerNotice";
  * Escape keeps. Keep and a refusal return focus to Disconnect; a refusal
  * is shown beside it.
  */
-export function ChatServerDisconnect({ onDisconnected }: { onDisconnected: () => void }) {
+export function ChatServerDisconnect({ onDisconnected, environmentId }: { onDisconnected: () => void; environmentId?: string }) {
   const noticeId = useId();
   const button = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
@@ -33,7 +33,7 @@ export function ChatServerDisconnect({ onDisconnected }: { onDisconnected: () =>
   async function confirm(): Promise<void> {
     setBusy(true);
     setRefusal(null);
-    const refused = await disconnectChatServer();
+    const refused = await disconnectChatServer(environmentId);
     setBusy(false);
     if (refused) {
       setRefusal(refused);

@@ -1,7 +1,7 @@
 //! Tauri-managed state for process-local services and desktop events.
 
 use std::collections::HashSet;
-use std::sync::{atomic::AtomicBool, Mutex};
+use std::sync::{Mutex, atomic::AtomicBool};
 use tauri::Emitter;
 
 use crate::desktop::readiness_publication::ReadinessPublication;
@@ -14,19 +14,25 @@ pub const USER_NOTICE_EVENT: &str = "desktop-user-notice";
 
 pub struct DesktopServiceState {
     pub planner_runtime: Mutex<Option<ticketry_planner::PlannerService>>,
+    #[cfg(all(target_os = "macos", feature = "agent-chat"))]
+    pub(crate) board_sync_runtime: Mutex<Option<super::board_sync_runtime::BoardSyncRuntime>>,
     /// The supervised chat host; agent-chat builds only.
     #[cfg(all(target_os = "macos", feature = "agent-chat"))]
     pub chat_host: Mutex<Option<std::sync::Arc<ticketry_chat_host::ChatHostSupervisor>>>,
-    /// The user's own T3 server as the chat host, in an attached launch.
+    /// Independent runtime owners for each attached environment.
     #[cfg(all(target_os = "macos", feature = "agent-chat"))]
-    pub(crate) attached_host: Mutex<Option<std::sync::Arc<ticketry_chat_host::AttachedHost>>>,
+    pub(crate) attached_hosts: Mutex<
+        std::collections::BTreeMap<String, crate::desktop::attached_chat_host::AttachedRuntime>,
+    >,
+    #[cfg(all(target_os = "macos", feature = "agent-chat"))]
+    pub(crate) chat_router:
+        std::sync::OnceLock<std::sync::Arc<ticketry_chat_host::EnvironmentRouter>>,
+    #[cfg(all(target_os = "macos", feature = "agent-chat"))]
+    pub(crate) chat_device_edit: tokio::sync::Mutex<()>,
     /// This launch's chat server, fixed at startup (plan S5).
     #[cfg(all(target_os = "macos", feature = "agent-chat"))]
-    pub(crate) chat_launch_mode: std::sync::OnceLock<crate::desktop::attached_chat_host::LaunchMode>,
-    /// Set while the saved chat-server mode differs from this launch's
-    /// (plan D17); the installed chat host refuses new chats meanwhile.
-    #[cfg(all(target_os = "macos", feature = "agent-chat"))]
-    pub(crate) chat_switch_pending: ticketry_chat_host::SwitchPending,
+    pub(crate) chat_launch_mode:
+        std::sync::OnceLock<crate::desktop::attached_chat_host::LaunchMode>,
     /// The chat watcher (recovery included); agent-chat builds only.
     #[cfg(all(target_os = "macos", feature = "agent-chat"))]
     pub chat_watcher: Mutex<Option<ticketry_chat_host::ChatWatcherRuntime>>,
@@ -35,12 +41,16 @@ pub struct DesktopServiceState {
     pub(crate) chat_host_absence: Mutex<Option<crate::desktop::chat_host_runtime::ChatHostAbsence>>,
     /// What startup saved to start the host again after an install.
     #[cfg(all(target_os = "macos", feature = "agent-chat"))]
-    pub(crate) chat_host_start: Mutex<Option<crate::desktop::chat_host_startup::ChatHostStartInputs>>,
+    pub(crate) chat_host_start:
+        Mutex<Option<crate::desktop::chat_host_startup::ChatHostStartInputs>>,
     /// The pinned runtime's installer, or why this launch has none; set once
     /// at startup.
     #[cfg(all(target_os = "macos", feature = "agent-chat"))]
     pub(crate) chat_host_installer: std::sync::OnceLock<
-        Result<std::sync::Arc<ticketry_chat_host::ChatHostInstaller>, ticketry_chat_host::InstallRefusal>,
+        Result<
+            std::sync::Arc<ticketry_chat_host::ChatHostInstaller>,
+            ticketry_chat_host::InstallRefusal,
+        >,
     >,
     pub mcp_runtime: Mutex<Option<ticketry_mcp::McpRuntime>>,
     pub terminal_runtime:
@@ -62,13 +72,17 @@ impl DesktopServiceState {
         Self {
             planner_runtime: Mutex::new(None),
             #[cfg(all(target_os = "macos", feature = "agent-chat"))]
+            board_sync_runtime: Mutex::new(None),
+            #[cfg(all(target_os = "macos", feature = "agent-chat"))]
             chat_host: Mutex::new(None),
             #[cfg(all(target_os = "macos", feature = "agent-chat"))]
-            attached_host: Mutex::new(None),
+            attached_hosts: Mutex::new(std::collections::BTreeMap::new()),
+            #[cfg(all(target_os = "macos", feature = "agent-chat"))]
+            chat_router: std::sync::OnceLock::new(),
+            #[cfg(all(target_os = "macos", feature = "agent-chat"))]
+            chat_device_edit: tokio::sync::Mutex::new(()),
             #[cfg(all(target_os = "macos", feature = "agent-chat"))]
             chat_launch_mode: std::sync::OnceLock::new(),
-            #[cfg(all(target_os = "macos", feature = "agent-chat"))]
-            chat_switch_pending: ticketry_chat_host::SwitchPending::new(),
             #[cfg(all(target_os = "macos", feature = "agent-chat"))]
             chat_watcher: Mutex::new(None),
             #[cfg(all(target_os = "macos", feature = "agent-chat"))]

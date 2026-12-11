@@ -38,7 +38,7 @@ async fn run_item(
             .with_chat_host(slot);
     let cleanup =
         TerminalCleanupService::new(fixture.database.clone(), Arc::new(SettlingCleanupRuntime));
-    launch_run_item(&fixture.database, &launch, &cleanup, TASK.to_owned(), host)
+    launch_run_item(&fixture.database, &launch, &cleanup, TASK.to_owned(), host, None)
         .await
         .map(|launched| launched.agent_run_id)
 }

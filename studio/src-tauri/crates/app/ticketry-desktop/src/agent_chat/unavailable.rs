@@ -45,6 +45,15 @@ fn unavailable<R: Runtime>(webview: &Webview<R>) -> Result<(), String> {
 
 #[tauri::command]
 #[allow(unused_variables)]
+pub(crate) async fn agent_chat_open_remote_in_t3<R: Runtime>(
+    webview: Webview<R>,
+    run_id: String,
+) -> Result<(), String> {
+    unavailable(&webview)
+}
+
+#[tauri::command]
+#[allow(unused_variables)]
 pub(crate) async fn agent_chat_select<R: Runtime>(
     webview: Webview<R>,
     run_id: String,
@@ -222,15 +231,27 @@ pub(crate) async fn agent_chat_server_connect<R: Runtime>(
 pub(crate) async fn agent_chat_server_set_mode<R: Runtime>(
     webview: Webview<R>,
     mode: String,
+    environment_id: Option<String>,
 ) -> Result<serde_json::Value, String> {
-    let _ = mode;
+    let _ = (mode, environment_id);
     refused_unsupported(&webview)
 }
 
 #[tauri::command]
 pub(crate) async fn agent_chat_server_disconnect<R: Runtime>(
     webview: Webview<R>,
+    environment_id: Option<String>,
 ) -> Result<serde_json::Value, String> {
+    let _ = environment_id;
+    refused_unsupported(&webview)
+}
+
+#[tauri::command]
+pub(crate) async fn agent_chat_server_check<R: Runtime>(
+    webview: Webview<R>,
+    environment_id: Option<String>,
+) -> Result<serde_json::Value, String> {
+    let _ = environment_id;
     refused_unsupported(&webview)
 }
 
@@ -269,7 +290,10 @@ mod unavailable_install_tests {
                 "{command}"
             );
         }
-        for command in ["agent_chat_host_install_status", "agent_chat_host_reinstall"] {
+        for command in [
+            "agent_chat_host_install_status",
+            "agent_chat_host_reinstall",
+        ] {
             let refusal = invoke(&app.chat, command, Value::Null).expect_err(command);
             assert!(refusal.contains(REFUSAL), "{command}: {refusal}");
         }

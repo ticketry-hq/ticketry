@@ -83,6 +83,11 @@ async fn adopt_inner(
     }
     let generation = schema_generation(&database).await?;
     validate_manifest(&database, generation).await?;
+    if source == SourceClassification::RustOwned {
+        super::number_reserves::repair_joined_project_counters(&database)
+            .await
+            .map_err(sqlite_error)?;
+    }
     validate_semantics(&database).await?;
     // Reopening retains validation and schema repair, but needs no migration digest.
     if !capture_evidence && source == SourceClassification::RustOwned {
@@ -328,7 +333,7 @@ async fn validate_manifest(
 
 async fn validate_semantics(database: &DatabaseConnection) -> Result<(), AdoptionError> {
     let mut checks = vec![
-        ("project sequence counters", "SELECT COUNT(*) AS count FROM worktracker_project p WHERE p.seq_counter < COALESCE((SELECT MAX(i.sequence_id) FROM worktracker_issue i WHERE i.project_id = p.id), 0)"),
+        ("project sequence counters", "SELECT COUNT(*) AS count FROM worktracker_project p WHERE p.seq_counter < COALESCE((SELECT MAX(CASE WHEN typeof(i.sequence_id)='integer' THEN i.sequence_id WHEN length(substr(i.sequence_id, instr(i.sequence_id, ':') + 1)) < 6 THEN CAST(substr(i.sequence_id, instr(i.sequence_id, ':') + 1) AS INTEGER) END) FROM worktracker_issue i WHERE i.project_id = p.id), 0)"),
         ("cross-project issue catalogues", "SELECT COUNT(*) AS count FROM worktracker_issue i JOIN worktracker_issuetype t ON t.id=i.issue_type_id WHERE i.project_id<>t.project_id"),
         ("cross-project issue states", "SELECT COUNT(*) AS count FROM worktracker_issue i JOIN worktracker_state s ON s.id=i.state_id WHERE i.project_id<>s.project_id"),
         ("cross-project parents", "SELECT COUNT(*) AS count FROM worktracker_issue i JOIN worktracker_issue p ON p.id=i.parent_id WHERE i.project_id<>p.project_id OR i.id=p.id"),
@@ -425,10 +430,19 @@ async fn effective_owned_tables(
     let sprints_installed = table_exists(database, super::sprint_migration::LEDGER_TABLE).await?;
     let sprint_rank_installed =
         table_exists(database, super::sprint_rank_migration::LEDGER_TABLE).await?;
+    let attachment_digest_installed =
+        table_exists(database, "ticketry_attachment_digest_migration").await?;
+    // The board replication migration adds only these private UUID columns;
+    // the local integer identities and their GraphQL contracts are unchanged.
+    let board_identity_installed =
+        table_exists(database, "board_sync_relation_identity_schema").await?;
     let mut tables = owned_tables(generation)
         .into_iter()
         .map(|(table, columns)| {
             let mut columns = columns.to_vec();
+            if table == "worktracker_attachment" && attachment_digest_installed {
+                columns.push("content_digest");
+            }
             if table == "worktracker_launchbinding"
                 && entry_skill_installed
                 && !stage_skills_installed
@@ -446,6 +460,14 @@ async fn effective_owned_tables(
             }
             if table == "worktracker_issuetypetransition" && workflow_handoff_installed {
                 columns.push("handoff");
+            }
+            if board_identity_installed
+                && matches!(
+                    table,
+                    "worktracker_issuetypetransition" | "worktracker_launchbinding"
+                )
+            {
+                columns.push("board_sync_id");
             }
             if table == "worktracker_issue" && sprints_installed {
                 columns.push("sprint_id");

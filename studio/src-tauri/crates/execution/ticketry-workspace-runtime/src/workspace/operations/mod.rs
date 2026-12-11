@@ -40,6 +40,7 @@ pub(crate) mod intent;
 mod journal;
 mod kinds;
 pub(crate) mod ownership_manifest;
+mod pending;
 mod prepare;
 mod probe;
 mod reconciliation;
@@ -56,6 +57,7 @@ pub use error::{WorkspaceOperationError, WorkspaceOperationErrorCode};
 pub use intent::WorkspaceOperationIntent;
 pub use journal::WorkspaceOperationJournal;
 pub use kinds::{WorkspaceOperationKind, WorkspaceResourceKind};
+pub use pending::has_pending_workspace_operations;
 pub use prepare::PreparedOperation;
 pub use probe::{
     ExternalObservation, OperationSubject, WorkspaceOperationExecutor, WorkspaceStateProbe,

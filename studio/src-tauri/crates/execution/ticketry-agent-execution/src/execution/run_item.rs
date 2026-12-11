@@ -27,9 +27,11 @@ pub async fn launch_run_item(
     cleanup: &TerminalCleanupService,
     issue_id: String,
     host: Option<RunHostKind>,
+    chat_environment_id: Option<String>,
 ) -> Result<LaunchedRun, String> {
     let decision = LaunchPolicyResolver::new(database.clone())
         .resolve(LaunchPolicyRequest {
+            chat_environment_id,
             task_id: issue_id.clone(),
             destination_state_id: None,
             provider_override: None,

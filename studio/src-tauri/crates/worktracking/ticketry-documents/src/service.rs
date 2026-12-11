@@ -64,6 +64,20 @@ impl DocumentsService {
         registry_refresh::refresh_task(&self.database, self.facts.as_ref(), &scope).await
     }
 
+    /// Resolve this Mac's task root for board file delivery. Only the Module
+    /// folder is canonicalized; the ticket's directories below it stay
+    /// lexical, may not exist yet, and are not resolved through symlinks.
+    /// Callers check each component before reading or writing under it.
+    pub async fn board_task_root(&self, scope: &TaskRegistryScope) -> Option<PathBuf> {
+        super::authorized_roots::task_root_candidate(
+            &self.database,
+            scope.project_id.as_deref()?,
+            scope.module_id.as_deref()?,
+            &scope.task_id,
+        )
+        .await
+    }
+
     /// Reconcile and return one module's scratch documents.
     pub async fn refresh_scratch(
         &self,

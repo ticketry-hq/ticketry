@@ -1,3 +1,4 @@
+import { compareTicketNumbers } from "../features/work-items/displayIdentifier";
 import { render, type RenderResult } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach } from "vitest";
@@ -27,6 +28,8 @@ import {
 } from "../graphql-foundation/typedDocument";
 import { FoundationGraphQlError } from "../shared/apollo/errorLink";
 import { createBrowserRuntime, initializeStudioRuntime } from "../runtime";
+import type { BoardSharingRuntime } from "../runtime/boardSharing";
+import type { StudioRuntime } from "../runtime";
 import {
   compactWorktrackerId,
 } from "../shared/api/generatedWorktracker";
@@ -35,6 +38,7 @@ import {
   WorkTrackerModuleOpenDocument,
   WorkTrackerWorkItemDocument,
 } from "../features/work-items/generated/workItems.documents";
+import type { WorkTrackerTicketHistoryQuery } from "../features/work-items";
 import { WorkTrackerProjectOpenDocument } from "../features/projects/generated/projects.documents";
 
 export interface FixtureStorySprint {
@@ -46,6 +50,8 @@ export interface FixtureStorySprint {
   rank?: string;
 }
 
+type TicketHistoryRow = WorkTrackerTicketHistoryQuery["history"]["nodes"][number];
+
 export interface HttpFixture {
   storySprints(sprints: FixtureStorySprint[]): void;
   tree(moduleId: string, tree: ModuleTree): void;
@@ -56,6 +62,7 @@ export interface HttpFixture {
   runs(issueId: string, runs: RunRecord[]): void;
   documents(issueId: string, docs: DesignDoc[]): void;
   attachments(issueId: string, attachments: Attachment[]): void;
+  ticketHistory(issueId: string, history: TicketHistoryRow[]): void;
   transitionRank(id: string, rank: string): void;
   expectPatch(id: string, body: unknown): Promise<void>;
   expectReorder(
@@ -148,6 +155,7 @@ class BoundaryFixture implements StudioFixture {
   readonly runRows = new Map<string, RunRecord[]>();
   readonly documentRows = new Map<string, DesignDoc[]>();
   readonly attachmentRows = new Map<string, Attachment[]>();
+  readonly ticketHistoryRows = new Map<string, TicketHistoryRow[]>();
   readonly patches: PatchCall[] = [];
   readonly reorders: ReorderCall[] = [];
   readonly graphRuns: GraphRunCall[] = [];
@@ -264,6 +272,10 @@ class BoundaryFixture implements StudioFixture {
 
   attachments(issueId: string, attachments: Attachment[]): void {
     this.attachmentRows.set(issueId, attachments);
+  }
+
+  ticketHistory(issueId: string, history: TicketHistoryRow[]): void {
+    this.ticketHistoryRows.set(issueId, history);
   }
 
   transitionRank(id: string, rank: string): void {
@@ -459,6 +471,7 @@ class BoundaryFixture implements StudioFixture {
       return {
         __typename: "WorktrackerIssue",
         ...item,
+        sequence_id: item.sequence_id == null ? item.sequence_id : String(item.sequence_id),
         id: compactWorktrackerId(item.id),
         state_revision: this.revisions.get(item.id) ?? 1,
         workspace_tab_order: [],
@@ -572,7 +585,7 @@ class BoundaryFixture implements StudioFixture {
       id,
       name: `Module ${index + 1}`,
       project_id: this.projectId(),
-      sequence_id: index + 1,
+      sequence_id: String(index + 1),
       is_archived: fixtureItem(id)?.is_archived ?? false,
       state_revision: this.revisions.get(id) ?? 1,
       issue_type: "module",
@@ -621,7 +634,7 @@ class BoundaryFixture implements StudioFixture {
         const left = this.items.get(leftId);
         const right = this.items.get(rightId);
         return (left?.rank ?? "").localeCompare(right?.rank ?? "")
-          || (left?.sequence_id ?? 0) - (right?.sequence_id ?? 0)
+          || compareTicketNumbers(left?.sequence_id ?? 0, right?.sequence_id ?? 0)
           || leftId.localeCompare(rightId);
       }) : [];
       return {
@@ -674,7 +687,7 @@ class BoundaryFixture implements StudioFixture {
       const parentKey = fixtureKey(this.items, (variables as { parentId: string }).parentId);
       const nodes = [...this.items.values()]
         .filter((item) => parentKey !== undefined && item.parent_id === parentKey)
-        .sort((left, right) => left.rank.localeCompare(right.rank) || left.sequence_id - right.sequence_id)
+        .sort((left, right) => left.rank.localeCompare(right.rank) || compareTicketNumbers(left.sequence_id, right.sequence_id))
         .map(issueRow);
       return { findings: { __typename: "WorktrackerIssueConnection", nodes } } as TResult;
     }
@@ -684,7 +697,7 @@ class BoundaryFixture implements StudioFixture {
     }
     if (documentOperationName(document) === "WorkTrackerWorkItemByKey") {
       const item = [...this.items.values()].find((candidate) =>
-        candidate.sequence_id === input.sequenceId
+        String(candidate.sequence_id) === String(input.sequenceId)
         && candidate.key.split("-")[0]?.toUpperCase() === input.projectSlug,
       );
       return { work_item: { __typename: "WorktrackerIssueConnection", nodes: item ? [issueRow(item)] : [] } } as TResult;
@@ -697,6 +710,16 @@ class BoundaryFixture implements StudioFixture {
         filename: attachment.filename, mime_type: attachment.mime_type,
         size: attachment.size, created_at: attachment.created_at,
       })) } } as TResult;
+    }
+    if (documentOperationName(document) === "WorkTrackerTicketHistory") {
+      const issueKey = fixtureKey(this.ticketHistoryRows, input.issueId);
+      const entries = issueKey ? this.ticketHistoryRows.get(issueKey) ?? [] : [];
+      const limit = (variables as { limit: number }).limit;
+      return { history: {
+        __typename: "WorktrackerTicketHistoryConnection",
+        nodes: entries.slice(0, limit).map((entry) => ({ __typename: "WorktrackerTicketHistory", ...entry })),
+        pageInfo: { __typename: "PageInfo", hasNextPage: entries.length > limit },
+      } } as TResult;
     }
     if (["UpdateWorkTrackerWorkItemDetails", "TransitionWorkTrackerWorkItem", "ReparentWorkTrackerWorkItem", "SetWorkTrackerBlockers", "PlanWorkItem"].includes(documentOperationName(document))) {
       const id = fixtureKey(this.items, input.id) ?? input.id!;
@@ -766,8 +789,8 @@ class BoundaryFixture implements StudioFixture {
           )
           .sort((left, right) =>
             left.rank.localeCompare(right.rank) ||
-            right.sequence_id - left.sequence_id ||
-            right.id.localeCompare(left.id)
+            (!left.rank ? compareTicketNumbers(right.sequence_id, left.sequence_id) : 0) ||
+            left.id.localeCompare(right.id)
           )
           .filter((item) => item.id !== current.id);
         const insertion = body.before_id === null
@@ -963,7 +986,7 @@ class BoundaryFixture implements StudioFixture {
         id,
         name: `Module ${index + 1}`,
         project_id: this.projectId(),
-        sequence_id: index + 1,
+        sequence_id: String(index + 1),
         key: `MODULE-${index + 1}`,
         is_archived: false,
         issue_type: "module",
@@ -1239,6 +1262,8 @@ export function mountStudio({
   children,
   graphQlExecution = true,
   graphQlExecute,
+  boardSharing,
+  runtimeExtensions,
 }: {
   http: HttpFixture;
   route?: string;
@@ -1246,6 +1271,8 @@ export function mountStudio({
   children?: ReactNode;
   graphQlExecution?: boolean;
   graphQlExecute?: typeof http.executeGraphQl;
+  boardSharing?: BoardSharingRuntime;
+  runtimeExtensions?: Pick<StudioRuntime, "chatMove" | "prepareBoardModuleFolder" | "readBoardSharingStatus">;
 }): RenderResult {
   if (!(http instanceof BoundaryFixture)) {
     throw new Error("mountStudio requires the HTTP fixture returned by fixture().");
@@ -1260,6 +1287,8 @@ export function mountStudio({
     const execute = graphQlExecute ?? http.executeGraphQl.bind(http);
     initializeStudioRuntime({
       ...browser,
+      boardSharing,
+      ...runtimeExtensions,
       graphQlTransport: fixtureGraphQlTransport(execute),
       readWorkTracker: (routes) => routes.graphQl(execute),
       writeWorkTracker: (routes) => routes.graphQl(execute),

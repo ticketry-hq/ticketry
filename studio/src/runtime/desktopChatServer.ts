@@ -1,4 +1,5 @@
 import type {
+  ChatDevice,
   ChatServerAnswer,
   ChatServerBlocking,
   ChatServerConnection,
@@ -11,7 +12,7 @@ import type {
 import { parseChatHostStatus } from "./chatHostStatusPayload";
 import type { ChatServerRuntime } from "./contract";
 import { CHAT_NOT_BUILT } from "./desktopAgentChat";
-import type { DesktopInvoke } from "./desktopRuntime";
+import type { DesktopInvoke, DesktopRuntimeListen } from "./desktopRuntime";
 
 // The desktop's `agent_chat_server_*` commands. Every answer is narrowed
 // field by field; an answer this page cannot read, or a rejected command,
@@ -19,7 +20,7 @@ import type { DesktopInvoke } from "./desktopRuntime";
 // a rejected Connect could echo the pasted link.
 
 const CODES: ReadonlySet<string> = new Set<ChatServerRefusalCode>([
-  "unsupported", "notStarted", "storage", "workBlocks", "notAPairingLink", "noPort",
+  "unsupported", "notStarted", "notConnected", "builtInEnvironment", "environmentRequired", "storage", "workBlocks", "notAPairingLink", "noPort",
   "notAnswering", "notT3", "protocolDiffers", "linkExpiredOrUsed", "exchangeFailed", "missingScopes",
 ]);
 
@@ -71,6 +72,16 @@ function connection(value: unknown): ChatServerConnection | null | undefined {
   return Object.freeze({ serverVersion, protocol, expiresAt });
 }
 
+function parseDevice(value: unknown): ChatDevice | null {
+  const row = record(value);
+  const kind = mode(row?.kind);
+  const saved = connection(row?.connection);
+  const environmentId = row?.environmentId;
+  if (!kind || saved === undefined || (environmentId !== null &&
+      (typeof environmentId !== "string" || !environmentId))) return null;
+  return { kind, environmentId, connection: saved, status: parseChatHostStatus(row?.status) };
+}
+
 /** One state, or null when any field is missing or malformed. */
 export function parseChatServerState(value: unknown): ChatServerState | null {
   const payload = record(value);
@@ -86,7 +97,20 @@ export function parseChatServerState(value: unknown): ChatServerState | null {
   ) {
     return null;
   }
+  const defaultChatDevice = mode(payload.defaultChatDevice);
+  const rawEnvironments = payload.environments;
+  const environments = Array.isArray(rawEnvironments) ? rawEnvironments.map(parseDevice) : null;
+  const defaultEnvironmentId = payload.defaultEnvironmentId;
+  if (defaultEnvironmentId !== undefined && defaultEnvironmentId !== null &&
+      (typeof defaultEnvironmentId !== "string" || !defaultEnvironmentId)) return null;
+  if (rawEnvironments !== undefined && (!defaultChatDevice || !environments ||
+      environments.some((device) => device === null))) return null;
   return Object.freeze({
+    ...(defaultChatDevice && environments ? {
+      defaultChatDevice,
+      environments: environments.filter((device) => device !== null),
+      ...(defaultEnvironmentId !== undefined ? { defaultEnvironmentId } : {}),
+    } : {}),
     savedMode,
     launchMode,
     connection: saved,
@@ -150,14 +174,18 @@ async function call<T>(
 }
 
 /** The desktop's chat-server commands (agent_chat_server_* in ticketry-desktop). */
-export function desktopChatServer(invoke: DesktopInvoke): ChatServerRuntime {
+export function desktopChatServer(invoke: DesktopInvoke, listen?: DesktopRuntimeListen): ChatServerRuntime {
   return Object.freeze({
     read: () => call(invoke, "agent_chat_server_read", undefined, parseChatServerAnswer),
     connect: (link: string) =>
       call(invoke, "agent_chat_server_connect", { link }, parseChatServerAnswer),
-    setMode: (next: ChatServerMode) =>
-      call(invoke, "agent_chat_server_set_mode", { mode: next }, parseChatServerAnswer),
-    disconnect: () =>
-      call(invoke, "agent_chat_server_disconnect", undefined, parseChatServerDisconnectAnswer),
+    setMode: (next: ChatServerMode, environmentId?: string) =>
+      call(invoke, "agent_chat_server_set_mode", { mode: next, ...(environmentId ? { environmentId } : {}) }, parseChatServerAnswer),
+    disconnect: (environmentId?: string) =>
+      call(invoke, "agent_chat_server_disconnect", environmentId ? { environmentId } : undefined, parseChatServerDisconnectAnswer),
+    check: (environmentId?: string) =>
+      call(invoke, "agent_chat_server_check", environmentId ? { environmentId } : undefined, parseChatServerAnswer),
+    subscribeDevices: async (onChanged: () => void) =>
+      listen ? listen("chat-devices-changed", onChanged) : () => {},
   });
 }

@@ -277,6 +277,7 @@ fn resume_request(id: &str, source: &str, kind: TerminalLaunchKind) -> CreateTer
         TerminalLaunchKind::Planning | TerminalLaunchKind::Instant
     );
     CreateTerminalSession {
+        chat_environment_id: None,
         client_request_id: id.to_owned(),
         project_id: PROJECT_ID.to_owned(),
         issue_id: TASK_ID.to_owned(),

@@ -79,6 +79,12 @@ pub async fn open_for_commands(path: &Path) -> Result<DatabaseConnection, ReadDa
             path: path.to_owned(),
             source,
         })?;
+    ticketry_settings::install_board_people_schema(&database)
+        .await
+        .map_err(|source| ReadDatabaseError::Open {
+            path: path.to_owned(),
+            source,
+        })?;
     crate::work_management::transition_occurrences::ensure_schema(&database)
         .await
         .map_err(|source| ReadDatabaseError::Open {
@@ -86,6 +92,18 @@ pub async fn open_for_commands(path: &Path) -> Result<DatabaseConnection, ReadDa
             source,
         })?;
     crate::work_management::launch_policy::ensure_schema(&database)
+        .await
+        .map_err(|source| ReadDatabaseError::Open {
+            path: path.to_owned(),
+            source,
+        })?;
+    crate::install_board_workflow_journal(&database)
+        .await
+        .map_err(|source| ReadDatabaseError::Open {
+            path: path.to_owned(),
+            source,
+        })?;
+    crate::install_board_workflow_end_receipts(&database)
         .await
         .map_err(|source| ReadDatabaseError::Open {
             path: path.to_owned(),

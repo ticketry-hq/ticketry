@@ -19,19 +19,38 @@ use ticketry_graphql_schema::ComposedCommandRuntime;
 /// reason to open a competing writer.
 pub struct DesktopLaunchRuntime {
     composed: OnceLock<ComposedCommandRuntime>,
+    board_document_watch: OnceLock<tauri::async_runtime::JoinHandle<()>>,
 }
 
 impl DesktopLaunchRuntime {
     pub fn new() -> Self {
         Self {
             composed: OnceLock::new(),
+            board_document_watch: OnceLock::new(),
         }
     }
 
-    /// Record the handles composition just built. Later adoptions in the same
-    /// process keep the first live connection rather than replacing it.
-    pub fn record(&self, runtime: ComposedCommandRuntime) {
-        let _ = self.composed.set(runtime);
+    /// Record the handles composition just built, and start the shared
+    /// design-file watcher on them once for the process. Later adoptions in
+    /// the same process keep the first live connection and the first watcher
+    /// rather than replacing them.
+    pub fn record(&self, runtime: ComposedCommandRuntime, data_directory: &std::path::Path) {
+        if self.composed.set(runtime).is_ok() {
+            let runtime = self.composed.get().expect("just installed command runtime");
+            let commands = runtime.commands().clone();
+            let documents = runtime.documents().clone();
+            let data_directory = data_directory.to_owned();
+            self.board_document_watch.get_or_init(|| {
+                tauri::async_runtime::spawn(async move {
+                    ticketry_workspace_runtime::watch_board_design_files(
+                        &commands,
+                        &documents,
+                        &data_directory,
+                    )
+                    .await;
+                })
+            });
+        }
     }
 
     pub fn commands(&self) -> Result<&DatabaseConnection, String> {
@@ -79,6 +98,9 @@ impl DesktopLaunchRuntime {
     /// Stop every live document watcher. Called on application shutdown, so a
     /// finished process leaves no background watch behind.
     pub fn stop_document_watchers(&self) {
+        if let Some(watcher) = self.board_document_watch.get() {
+            watcher.abort();
+        }
         if let Ok(runtime) = self.composed() {
             if let Some(watchers) = runtime.document_watch() {
                 watchers.stop_all();

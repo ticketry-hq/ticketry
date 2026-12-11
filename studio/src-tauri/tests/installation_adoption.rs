@@ -136,7 +136,7 @@ async fn a_current_installation_is_adopted_and_readiness_opens() {
 #[tokio::test]
 async fn every_product_identity_and_value_survives_adoption() {
     let installation = corpus::install("current-representative");
-    let digest_query = "SELECT group_concat(quote(id) || quote(sequence_id) || quote(rank) || \
+    let digest_query = "SELECT group_concat(quote(id) || quote(CASE WHEN instr(sequence_id, ':') > 0 THEN substr(sequence_id, instr(sequence_id, ':') + 1) ELSE CAST(sequence_id AS TEXT) END) || quote(rank) || \
                         quote(state_revision) || quote(parent_id) || quote(state_id), '|') \
                         FROM (SELECT * FROM worktracker_issue ORDER BY id)";
     let before = scalar(installation.path(), digest_query).await;

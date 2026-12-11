@@ -19,6 +19,7 @@ export interface RunHostChipSources {
   /** Whether this build offers chat at all. */
   readonly chatBuild: boolean;
   readonly hostState: ChatHostState;
+  readonly hasDeviceState?: boolean;
   /** The stored default, once read. */
   readonly defaultHost: string | undefined;
   readonly loading: boolean;
@@ -42,7 +43,8 @@ export function runHostChipFor(sources: RunHostChipSources): RunHostChip {
   if (sources.browser) {
     if (sources.browserChatHost === null) return { kind: "loading" };
     if (!sources.browserChatHost) return { kind: "host", label: "Terminal" };
-  } else if (!sources.chatBuild || sources.hostState === "off" || chatHostMissing(sources)) {
+  } else if (!sources.chatBuild || (!sources.hasDeviceState &&
+      (sources.hostState === "off" || chatHostMissing(sources)))) {
     return HIDDEN;
   }
   if (sources.defaultHost === undefined) {

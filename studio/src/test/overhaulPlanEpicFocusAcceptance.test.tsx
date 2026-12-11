@@ -18,7 +18,7 @@ async function planning() {
     states: { __typename: "WorktrackerStateConnection", nodes: [] },
     issueTypes: { __typename: "WorktrackerIssuetypeConnection", nodes: [{ __typename: "WorktrackerIssuetype", id: "epic-type", name: "Epic", level: "module" }] },
     modules: { __typename: "WorktrackerIssueConnection", nodes: ["Alpha", "Beta", "Gamma"].map((name) => ({
-      __typename: "WorktrackerIssue", id: name.toLowerCase(), name, sequenceId: 1,
+      __typename: "WorktrackerIssue", id: name.toLowerCase(), name, sequenceId: "1",
       presentation: { __typename: "WorktrackerModulepresentationConnection", nodes: [] },
     })) },
     sprints: { __typename: "WorktrackerSprintConnection", nodes: [{ __typename: "WorktrackerSprint", id: "sprint", name: "Release", status: "planned", rank: "V", createdAt: "2026-10-04" }] },

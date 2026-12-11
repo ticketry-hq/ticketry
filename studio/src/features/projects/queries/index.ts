@@ -211,7 +211,7 @@ export function seedModules(projectId: string, modules: Module[]): void {
           id: publicWorktrackerId(module.id),
           name: module.name,
           project_id: publicWorktrackerId(module.project_id),
-          sequence_id: module.sequence_id,
+          sequence_id: String(module.sequence_id),
           is_archived: module.is_archived,
           state_revision: current.modules.nodes.find((row) => publicWorktrackerId(row.id) === module.id)?.state_revision ?? 0,
           issue_type: publicWorktrackerId(module.issue_type),

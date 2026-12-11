@@ -4,7 +4,7 @@ use std::path::Path;
 pub struct TaskPromptFacts {
     pub name: String,
     pub work_item_id: String,
-    pub sequence_id: Option<i64>,
+    pub sequence_id: Option<ticketry_entities::TicketNumber>,
     pub project_id: String,
     pub module_id: String,
     pub local_module_folder: String,
@@ -32,7 +32,7 @@ pub struct TaskPromptInput {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct TaskSummary {
     pub name: String,
-    pub sequence_id: Option<i64>,
+    pub sequence_id: Option<ticketry_entities::TicketNumber>,
     pub state: String,
 }
 
@@ -72,6 +72,7 @@ pub fn build_task_prompt(input: &TaskPromptInput) -> String {
     let facts = &input.facts;
     let ticket = facts
         .sequence_id
+        .as_ref()
         .map(|sequence| format!(" (ticket #{sequence})"))
         .unwrap_or_default();
     let description = if facts.description_html.is_empty() {
@@ -141,6 +142,7 @@ pub fn build_planning_prompt(input: &PlanningPrompt) -> String {
             .map(|task| {
                 let sequence = task
                     .sequence_id
+                    .as_ref()
                     .map(|value| format!("#{value} "))
                     .unwrap_or_default();
                 format!("  - {sequence}{} [{}]", task.name, task.state)
@@ -252,7 +254,7 @@ mod tests {
             facts: TaskPromptFacts {
                 name: "Quote-heavy 'task' 東京".into(),
                 work_item_id: "task-1".into(),
-                sequence_id: Some(867),
+                sequence_id: Some(867.into()),
                 project_id: "project-1".into(),
                 module_id: "module-1".into(),
                 local_module_folder: "/authorized/repo".into(),
@@ -370,7 +372,7 @@ mod tests {
         TaskPromptFacts {
             name: "Handoff test".into(),
             work_item_id: "task-1".into(),
-            sequence_id: Some(867),
+            sequence_id: Some(867.into()),
             project_id: "project-1".into(),
             module_id: "module-1".into(),
             local_module_folder: "/authorized/repo".into(),
@@ -386,7 +388,7 @@ mod tests {
             module: module(),
             tasks: vec![TaskSummary {
                 name: "Existing".into(),
-                sequence_id: Some(9),
+                sequence_id: Some(9.into()),
                 state: "Review".into(),
             }],
             design_directory: Some("spec/module/Scratch/run-1".into()),

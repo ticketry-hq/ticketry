@@ -19,16 +19,17 @@ use sea_orm::DatabaseConnection;
 use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
 
-use crate::attached_auth_http::{read_descriptor, read_session, DescriptorRead, SessionRead};
+use crate::attached_auth_http::{DescriptorRead, SessionRead, read_descriptor, read_session};
 use crate::attached_search::find_moved_server;
 use crate::attached_server_record::{
-    read_record, write_record_if_unchanged, AttachedConnection, AttachedServerRecord,
+    AttachedConnection, AttachedServerRecord, RecordError, read_environment_record, read_record,
+    write_record_if_unchanged,
 };
 use crate::chat_endpoint::{ChatEndpoint, SupervisedEndpoint};
 use crate::host_health::HostSignals;
 use crate::host_status::{ChatHostStatus, ChatHostStatusReason};
 use crate::pin::T3_PIN;
-use crate::run_server_names::{install_tag, RunServerNames};
+use crate::run_server_names::{RunServerNames, install_tag};
 use crate::secret::BearerToken;
 
 /// How often the attached host looks. Tests scale these down.
@@ -82,6 +83,7 @@ enum AttachedControl {
 /// The handle to the attached host.
 pub struct AttachedHost {
     data_dir: PathBuf,
+    environment_id: Option<String>,
     run_store: Option<DatabaseConnection>,
     names: RunServerNames,
     signals: Arc<HostSignals>,
@@ -103,6 +105,19 @@ impl std::fmt::Debug for AttachedHost {
 impl AttachedHost {
     /// Starts polling. Must be called inside a Tokio runtime.
     pub fn start(config: AttachedHostConfig) -> Arc<Self> {
+        let identity = read_record(&config.data_dir)
+            .ok()
+            .flatten()
+            .map(|record| record.connection.environment_id);
+        Self::start_scoped(config, identity)
+    }
+
+    /// Starts an independent poller for the named saved environment.
+    pub fn start_for(config: AttachedHostConfig, environment_id: String) -> Arc<Self> {
+        Self::start_scoped(config, Some(environment_id))
+    }
+
+    fn start_scoped(config: AttachedHostConfig, environment_id: Option<String>) -> Arc<Self> {
         let signals = Arc::new(HostSignals::new(ChatHostStatus::Starting));
         let expired = Arc::new(Mutex::new(None));
         let (control, commands) = mpsc::unbounded_channel();
@@ -112,6 +127,7 @@ impl AttachedHost {
         let run_store = config.run_store.clone();
         let task = tokio::spawn(poll_loop(
             config,
+            environment_id.clone(),
             tag,
             signals.clone(),
             expired.clone(),
@@ -119,6 +135,7 @@ impl AttachedHost {
         ));
         Arc::new(Self {
             data_dir,
+            environment_id,
             run_store,
             names,
             signals,
@@ -155,7 +172,7 @@ impl AttachedHost {
 
     /// What may be shown about the saved connection.
     pub fn connection(&self) -> Option<AttachedConnection> {
-        read_record(&self.data_dir)
+        attached_record(&self.data_dir, self.environment_id.as_deref())
             .ok()
             .flatten()
             .map(|record| record.connection)
@@ -203,6 +220,7 @@ struct AuthCheck {
 
 async fn poll_loop(
     config: AttachedHostConfig,
+    environment_id: Option<String>,
     tag: String,
     signals: Arc<HostSignals>,
     expired: Arc<Mutex<Option<BearerToken>>>,
@@ -211,7 +229,16 @@ async fn poll_loop(
     let mut last_auth: Option<AuthCheck> = None;
     let mut forced = true;
     loop {
-        poll_once(&config, &tag, &signals, &expired, &mut last_auth, forced).await;
+        poll_once(
+            &config,
+            &tag,
+            &signals,
+            &expired,
+            &mut last_auth,
+            forced,
+            environment_id.as_deref(),
+        )
+        .await;
         forced = false;
         tokio::select! {
             command = commands.recv() => match command {
@@ -233,8 +260,9 @@ async fn poll_once(
     expired: &Mutex<Option<BearerToken>>,
     last_auth: &mut Option<AuthCheck>,
     forced: bool,
+    environment_id: Option<&str>,
 ) {
-    let record = match read_record(&config.data_dir) {
+    let record = match attached_record(&config.data_dir, environment_id) {
         Ok(Some(record)) => record,
         Ok(None) | Err(_) => {
             *last_auth = None;
@@ -271,9 +299,8 @@ async fn poll_once(
         match reported.as_ref() {
             Some(bearer) if same(bearer, &record.bearer) => {
                 drop(reported);
-                return signals.not_ready(ChatHostStatus::Failed(
-                    ChatHostStatusReason::SignInExpired,
-                ));
+                return signals
+                    .not_ready(ChatHostStatus::Failed(ChatHostStatusReason::SignInExpired));
             }
             Some(_) => *reported = None,
             None => {}
@@ -281,7 +308,8 @@ async fn poll_once(
     }
     let due = forced
         || last_auth.as_ref().is_none_or(|check| {
-            !same(&check.bearer, &record.bearer) || check.at.elapsed() >= config.timing.auth_interval
+            !same(&check.bearer, &record.bearer)
+                || check.at.elapsed() >= config.timing.auth_interval
         });
     if due {
         let authenticated = match read_session(&origin, &record.bearer).await {
@@ -301,6 +329,16 @@ async fn poll_once(
         return signals.not_ready(ChatHostStatus::Failed(ChatHostStatusReason::SignInExpired));
     }
     publish(config, tag, signals, record);
+}
+
+fn attached_record(
+    data_dir: &std::path::Path,
+    environment_id: Option<&str>,
+) -> Result<Option<AttachedServerRecord>, RecordError> {
+    match environment_id {
+        Some(id) => read_environment_record(data_dir, id),
+        None => read_record(data_dir),
+    }
 }
 
 /// Plan S9: looks for the record's server on the search range and, when it
@@ -328,7 +366,10 @@ async fn adopt_moved_server(
     // happens only over the record this poll read, under the record lock.
     let mut moved = record.clone();
     moved.connection.origin = origin;
-    if !matches!(write_record_if_unchanged(&config.data_dir, record, &moved), Ok(true)) {
+    if !matches!(
+        write_record_if_unchanged(&config.data_dir, record, &moved),
+        Ok(true)
+    ) {
         return false;
     }
     *last_auth = None;
@@ -340,7 +381,12 @@ async fn adopt_moved_server(
 /// that a connection uses has changed. A new origin is first a poll of
 /// `Starting` with no endpoint, so the desktop sees the host leave Ready
 /// and rebuilds its chat views on the new origin (plan S5, D-91).
-fn publish(config: &AttachedHostConfig, tag: &str, signals: &HostSignals, record: AttachedServerRecord) {
+fn publish(
+    config: &AttachedHostConfig,
+    tag: &str,
+    signals: &HostSignals,
+    record: AttachedServerRecord,
+) {
     if let Some(current) = signals.endpoint() {
         if current.origin() != record.connection.origin {
             return signals.not_ready(ChatHostStatus::Starting);

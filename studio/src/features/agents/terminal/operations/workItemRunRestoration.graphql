@@ -38,6 +38,9 @@ fragment WorkItemEndedRunFields on AgentRuns {
   agent
   scope
   status
+  host
+  workflow_chat: workflowChat
+  closed_at: closedAt
   started_at: startedAt
   ended_at: endedAt
   exit_code: exitCode

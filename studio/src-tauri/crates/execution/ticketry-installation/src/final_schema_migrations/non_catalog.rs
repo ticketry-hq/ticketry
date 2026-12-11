@@ -31,6 +31,24 @@ pub(super) enum NonCatalogMigration {
     StageMerge,
     StageRecovery,
     ChatJournals,
+    TicketNumbers,
+    WorkspacePresence,
+    SprintSuggestionProvenance,
+    BoardRunPresence,
+    BoardPeerLaunchConsent,
+    BoardLaunchReceipts,
+    AttachmentDigest,
+    SprintGoalOrder,
+    BoardMembership,
+    BoardDesignFiles,
+    BoardDesignFileLocalRoot,
+    BoardDesignFileDeclinedDigest,
+    BoardNumberRefillRequests,
+    BoardWorkflowJournal,
+    BoardWorkflowEndReceipts,
+    BoardChatMoveReceipts,
+    BoardChatMoveAuthority,
+    BoardChatMoveRefusal,
 }
 
 pub(super) const NON_CATALOG_STEPS: &[NonCatalogStep] = &[
@@ -147,12 +165,120 @@ pub(super) const NON_CATALOG_STEPS: &[NonCatalogStep] = &[
         runner: NonCatalogMigration::StageRecovery,
     },
     // The chat journals have no migration identity: their DDL is idempotent
-    // and ORDERED_MIGRATION_IDS keeps 0069 as its last entry.
+    // and adds no entry to ORDERED_MIGRATION_IDS between 0069 and 0072.
     NonCatalogStep {
         step: 70,
         label: "0070-chat",
         migration_id: None,
         runner: NonCatalogMigration::ChatJournals,
+    },
+    NonCatalogStep {
+        step: 72,
+        label: "0072",
+        migration_id: Some(ticketry_work_management::TICKET_NUMBER_MIGRATION_ID),
+        runner: NonCatalogMigration::TicketNumbers,
+    },
+    NonCatalogStep {
+        step: 73,
+        label: "0073",
+        migration_id: Some(ticketry_workspace_runtime::WORKSPACE_PRESENCE_MIGRATION_ID),
+        runner: NonCatalogMigration::WorkspacePresence,
+    },
+    NonCatalogStep {
+        step: 74,
+        label: "0074",
+        migration_id: Some(ticketry_work_management::SPRINT_SUGGESTION_PROVENANCE_MIGRATION_ID),
+        runner: NonCatalogMigration::SprintSuggestionProvenance,
+    },
+    NonCatalogStep {
+        step: 75,
+        label: "0075",
+        migration_id: Some(ticketry_runs::BOARD_RUN_PRESENCE_MIGRATION_ID),
+        runner: NonCatalogMigration::BoardRunPresence,
+    },
+    NonCatalogStep {
+        step: 76,
+        label: "0076",
+        migration_id: Some(ticketry_work_management::ATTACHMENT_DIGEST_MIGRATION_ID),
+        runner: NonCatalogMigration::AttachmentDigest,
+    },
+    NonCatalogStep {
+        step: 77,
+        label: "0077",
+        migration_id: Some(ticketry_work_management::SPRINT_GOAL_ORDER_MIGRATION_ID),
+        runner: NonCatalogMigration::SprintGoalOrder,
+    },
+    NonCatalogStep {
+        step: 79,
+        label: "0079",
+        migration_id: Some(ticketry_settings::BOARD_MEMBERSHIP_MIGRATION_ID),
+        runner: NonCatalogMigration::BoardMembership,
+    },
+    NonCatalogStep {
+        step: 78,
+        label: "0078",
+        migration_id: Some(ticketry_runs::BOARD_PEER_LAUNCH_CONSENT_MIGRATION_ID),
+        runner: NonCatalogMigration::BoardPeerLaunchConsent,
+    },
+    NonCatalogStep {
+        step: 80,
+        label: "0080",
+        migration_id: Some(ticketry_documents::BOARD_DESIGN_FILES_MIGRATION_ID),
+        runner: NonCatalogMigration::BoardDesignFiles,
+    },
+    NonCatalogStep {
+        step: 81,
+        label: "0081",
+        migration_id: Some(ticketry_runs::BOARD_LAUNCH_RECEIPTS_MIGRATION_ID),
+        runner: NonCatalogMigration::BoardLaunchReceipts,
+    },
+    NonCatalogStep {
+        step: 82,
+        label: "0082",
+        migration_id: Some(ticketry_documents::BOARD_DESIGN_FILE_LOCAL_ROOT_MIGRATION_ID),
+        runner: NonCatalogMigration::BoardDesignFileLocalRoot,
+    },
+    NonCatalogStep {
+        step: 83,
+        label: "0083",
+        migration_id: Some(ticketry_work_management::NUMBER_REFILL_MIGRATION_ID),
+        runner: NonCatalogMigration::BoardNumberRefillRequests,
+    },
+    NonCatalogStep {
+        step: 85,
+        label: "0085",
+        migration_id: Some(ticketry_work_management::BOARD_WORKFLOW_JOURNAL_MIGRATION_ID),
+        runner: NonCatalogMigration::BoardWorkflowJournal,
+    },
+    NonCatalogStep {
+        step: 86,
+        label: "0086",
+        migration_id: Some(ticketry_work_management::BOARD_WORKFLOW_END_RECEIPTS_MIGRATION_ID),
+        runner: NonCatalogMigration::BoardWorkflowEndReceipts,
+    },
+    NonCatalogStep {
+        step: 87,
+        label: "0087",
+        migration_id: Some(ticketry_runs::BOARD_CHAT_MOVE_RECEIPTS_MIGRATION_ID),
+        runner: NonCatalogMigration::BoardChatMoveReceipts,
+    },
+    NonCatalogStep {
+        step: 88,
+        label: "0088",
+        migration_id: Some(ticketry_runs::BOARD_CHAT_MOVE_AUTHORITY_MIGRATION_ID),
+        runner: NonCatalogMigration::BoardChatMoveAuthority,
+    },
+    NonCatalogStep {
+        step: 89,
+        label: "0089",
+        migration_id: Some(ticketry_runs::BOARD_CHAT_MOVE_REFUSAL_MIGRATION_ID),
+        runner: NonCatalogMigration::BoardChatMoveRefusal,
+    },
+    NonCatalogStep {
+        step: 90,
+        label: "0090",
+        migration_id: Some(ticketry_documents::BOARD_DESIGN_FILE_DECLINED_DIGEST_MIGRATION_ID),
+        runner: NonCatalogMigration::BoardDesignFileDeclinedDigest,
     },
 ];
 
@@ -208,6 +334,55 @@ impl NonCatalogMigration {
             }
             Self::StageRecovery => {
                 ticketry_agent_execution::install_stage_pipeline_schema(database).await
+            }
+            Self::TicketNumbers => {
+                ticketry_work_management::install_ticket_number_schema(database).await
+            }
+            Self::WorkspacePresence => {
+                ticketry_workspace_runtime::install_workspace_presence(database).await
+            }
+            Self::BoardLaunchReceipts => {
+                ticketry_runs::install_board_launch_receipts(database).await?;
+                ticketry_board_sync::refresh_board_run_capture(database).await
+            }
+            Self::BoardPeerLaunchConsent => {
+                ticketry_runs::install_board_peer_launch_consent(database).await
+            }
+            Self::BoardRunPresence => ticketry_runs::install_board_run_presence(database).await,
+            Self::AttachmentDigest => {
+                ticketry_work_management::install_attachment_digest(database).await
+            }
+            Self::BoardMembership => {
+                ticketry_settings::install_board_membership_schema(database).await
+            }
+            Self::BoardDesignFiles => {
+                ticketry_documents::install_board_design_files(database).await
+            }
+            Self::BoardNumberRefillRequests => {
+                ticketry_work_management::install_number_refill_schema(database).await
+            }
+            Self::BoardDesignFileLocalRoot => {
+                ticketry_documents::install_board_design_file_local_root(database).await
+            }
+            Self::BoardDesignFileDeclinedDigest => {
+                ticketry_documents::install_board_design_file_declined_digest(database).await
+            }
+            Self::SprintGoalOrder => {
+                ticketry_work_management::install_sprint_goal_order(database).await
+            }
+            Self::SprintSuggestionProvenance => {
+                ticketry_work_management::install_sprint_suggestion_provenance(database).await
+            }
+            Self::BoardWorkflowJournal => {
+                ticketry_work_management::install_board_workflow_journal(database).await
+            }
+            Self::BoardWorkflowEndReceipts => {
+                ticketry_work_management::install_board_workflow_end_receipts(database).await
+            }
+            Self::BoardChatMoveReceipts
+            | Self::BoardChatMoveAuthority
+            | Self::BoardChatMoveRefusal => {
+                ticketry_runs::install_board_chat_move_receipts(database).await
             }
             Self::ChatJournals => ticketry_runs::install_chat_journal_schema(database).await,
         }

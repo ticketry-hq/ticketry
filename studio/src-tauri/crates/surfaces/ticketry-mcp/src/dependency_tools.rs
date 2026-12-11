@@ -80,12 +80,13 @@ async fn set_blockers(
     for value in &replacement.blocked_by_ids {
         ids.push(scope::task(database, &call.principal, value).await?.id);
     }
-    match ticketry_work_management::change_blockers(
+    match ticketry_work_management::change_blockers_with_facts(
         database,
         ticketry_work_management::BlockerChange::Replace {
             task_id: task.id.clone(),
             blocked_by_ids: ids,
         },
+        super::work_facts::work_facts(database).await.as_ref(),
     )
     .await
     {
@@ -103,12 +104,13 @@ async fn add_blocker(
     let database = &call.database;
     let task = scope::task(database, &call.principal, &task_key).await?;
     let blocker = scope::task(database, &call.principal, &blocker_key).await?;
-    match ticketry_work_management::change_blockers(
+    match ticketry_work_management::change_blockers_with_facts(
         database,
         ticketry_work_management::BlockerChange::Add {
             task_id: task.id.clone(),
             blocker_id: blocker.id,
         },
+        super::work_facts::work_facts(database).await.as_ref(),
     )
     .await
     {

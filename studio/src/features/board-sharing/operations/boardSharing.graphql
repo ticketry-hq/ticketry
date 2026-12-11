@@ -1,0 +1,16 @@
+query LoadBoardSharingMacs {
+  boardMacs {
+    nodes {
+      id
+      name
+      person {
+        id
+        name
+      }
+    }
+  }
+}
+
+mutation RemoveBoardMac($macId: String!) {
+  remove_board_mac(mac_id: $macId)
+}

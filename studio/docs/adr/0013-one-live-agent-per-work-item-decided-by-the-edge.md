@@ -1,5 +1,7 @@
 # One live agent per work item, decided by the transition edge
 
+Superseded by [ADR 0016](0016-several-chats-on-one-ticket.md).
+
 A work item has at most one live task agent. The transition edge's existing
 handoff mark is the only thing that decides what happens to that agent on an
 agent move or Run Now: a handoff edge continues the agent in its own session,

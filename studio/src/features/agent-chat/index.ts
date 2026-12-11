@@ -55,3 +55,5 @@ export { useClosingChatRuns } from "./closingChats";
 export { EndChatControl } from "./EndChatControl";
 export { useEndChatFailed } from "./endChatFailures";
 export { endedChatState, OutsideActivityMark, OUTSIDE_ACTIVITY_LABEL } from "./chatRunBadge";
+
+export { TaskChatSummary, useHasLiveTaskChat } from "./TaskChatSummary";

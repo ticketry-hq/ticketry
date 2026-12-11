@@ -34,6 +34,7 @@ async fn policy_driven_task_launches_include_the_work_item_description() {
 
     let run_now = RunNowService::new(database.clone(), resolver.clone(), terminal.clone(), None)
         .execute(RunNowRequest {
+            chat_environment_id: None,
             id_or_key: compact(TASK_ID),
             request_identity: "run-now-prompt-regression".to_owned(),
             caller: RunNowCaller::Human,
@@ -59,6 +60,7 @@ async fn policy_driven_task_launches_include_the_work_item_description() {
     ] {
         let decision = resolver
             .resolve(LaunchPolicyRequest {
+                chat_environment_id: None,
                 task_id: TASK_ID.to_owned(),
                 destination_state_id: None,
                 provider_override: None,
@@ -125,6 +127,7 @@ async fn a_replacement_launch_names_the_previous_state_handoff_note() {
         None,
     )
     .execute(RunNowRequest {
+        chat_environment_id: None,
         id_or_key: compact(TASK_ID),
         request_identity: "run-now-handoff-note".to_owned(),
         caller: RunNowCaller::Human,
@@ -167,6 +170,7 @@ async fn a_replacement_launch_is_silent_without_a_handoff_note() {
         None,
     )
     .execute(RunNowRequest {
+        chat_environment_id: None,
         id_or_key: compact(TASK_ID),
         request_identity: "run-now-no-note".to_owned(),
         caller: RunNowCaller::Human,

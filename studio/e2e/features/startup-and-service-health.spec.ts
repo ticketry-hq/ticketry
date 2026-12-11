@@ -1,3 +1,4 @@
+import { expectBoardPeerNotices, mockBoardSharing } from "../board-sharing-support";
 import { expect, test } from "@playwright/test";
 import { featureSuite } from "./featureSuite";
 import { ensureWorkflowFixture } from "../workflow-fixture";
@@ -6,6 +7,14 @@ import { mockChatHost } from "../chat-host-support";
 import { chatHostInstallCases } from "../chat-host-install-support";
 
 featureSuite("startup-and-service-health", () => {
+  test("keeps peer notices separate from service health", { tag: "@case-startup-board-peer-health" }, async ({ page }) => {
+    await mockBoardSharing(page, { enabled: true, localMacId: "home", readiness: { kind: "available", macs: [] }, peers: {} });
+    await page.goto("/");
+    await expect(page.getByRole("status", { name: "Board sync" })).toBeAttached();
+    await expectBoardPeerNotices(page);
+    await expect(page.getByText("One moment…", { exact: true })).toHaveCount(0);
+  });
+
   test("starts without a chat host and reports it only where chats are chosen", { tag: "@case-startup-chat-host-failed-ready" }, async ({ page }) => {
     await mockChatHost(page, "off");
     await page.goto("/");

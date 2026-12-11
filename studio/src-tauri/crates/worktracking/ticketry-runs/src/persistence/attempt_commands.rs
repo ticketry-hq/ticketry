@@ -21,6 +21,21 @@ pub async fn materialize_root(
     events: &StatusEventRepository,
     occurrence: &TransitionOccurrence,
 ) -> Result<AutomationAttemptProjection, RunsPersistenceError> {
+    let transaction = database.begin().await?;
+    let attempt = materialize_root_in(&transaction, Some(events), occurrence, None).await?;
+    transaction.commit().await?;
+    events.wake_committed();
+    Ok(attempt)
+}
+
+/// Materialize an authored transition's attempt in the same writer that
+/// commits the occurrence. A confirmed Board handoff is already terminal.
+pub(super) async fn materialize_root_in(
+    transaction: &DatabaseTransaction,
+    events: Option<&StatusEventRepository>,
+    occurrence: &TransitionOccurrence,
+    continued: Option<(Option<&str>, &str)>,
+) -> Result<AutomationAttemptProjection, RunsPersistenceError> {
     let occurrence_id = database_uuid(&occurrence.occurrence_id)?;
     let issue_id = database_uuid(&occurrence.issue_id)?;
     let project_id = database_uuid(&occurrence.project_id)?;
@@ -32,10 +47,18 @@ pub async fn materialize_root(
         ));
     }
 
-    let transaction = database.begin().await?;
-    validate_issue_scope(&transaction, &issue_id, &project_id).await?;
+    validate_issue_scope(transaction, &issue_id, &project_id).await?;
     let attempt_id = uuid::Uuid::new_v4().simple().to_string();
     let timestamp = now();
+    let (status, agent, agent_run_id, delivery_mode) = match continued {
+        Some((agent, run_id)) => (
+            "succeeded",
+            Set(agent.map(str::to_owned)),
+            Set(Some(run_id.to_owned())),
+            Set(Some("continued".to_owned())),
+        ),
+        None => ("pending", NotSet, NotSet, NotSet),
+    };
     let inserted =
         automation_attempt_entity::Entity::insert(automation_attempt_entity::ActiveModel {
             id: Set(attempt_id),
@@ -44,13 +67,13 @@ pub async fn materialize_root(
             from_state_id: Set(from_state_id.clone()),
             to_state_id: Set(to_state_id.clone()),
             workflow_revision: Set(occurrence.workflow_revision),
-            status: Set("pending".to_owned()),
-            agent: NotSet,
-            agent_run_id: NotSet,
-            delivery_mode: NotSet,
+            status: Set(status.to_owned()),
+            agent,
+            agent_run_id,
+            delivery_mode,
             error: NotSet,
             error_details: NotSet,
-            retryable: Set(true),
+            retryable: Set(continued.is_none()),
             dismissed_at: NotSet,
             retry_of_id: NotSet,
             root_attempt_id: NotSet,
@@ -58,10 +81,10 @@ pub async fn materialize_root(
             updated_at: Set(timestamp),
         })
         .on_conflict(OnConflict::new().do_nothing().to_owned())
-        .exec_without_returning(&transaction)
+        .exec_without_returning(transaction)
         .await?
             == 1;
-    let attempt = attempt_by_occurrence(&transaction, &occurrence_id).await?;
+    let attempt = attempt_by_occurrence(transaction, &occurrence_id).await?;
     validate_occurrence(
         &attempt,
         &issue_id,
@@ -69,19 +92,15 @@ pub async fn materialize_root(
         &to_state_id,
         occurrence.workflow_revision,
     )?;
-    if inserted {
+    if let (true, Some(events)) = (inserted, events) {
         append_attempt_event(
             events,
-            &transaction,
+            transaction,
             &project_id,
             "automation_attempt_created",
             &attempt,
         )
         .await?;
-    }
-    transaction.commit().await?;
-    if inserted {
-        events.wake_committed();
     }
     project(attempt)
 }

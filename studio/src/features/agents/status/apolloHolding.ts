@@ -44,8 +44,10 @@ const ActiveProjectRunStatusDocument = gql`
         outputSequence @client
         lastOutputAt @client
         host
+        workflowChat
         outsideActivityAt @client
         closedAt @client
+        boardLocation @client
       }
       automationAttempts {
         __typename
@@ -88,8 +90,10 @@ const AgentRunStatusFragment = gql`
     outputSequence @client
     lastOutputAt @client
     host
+    workflowChat
     outsideActivityAt @client
     closedAt @client
+    boardLocation @client
   }
 `;
 
@@ -115,8 +119,10 @@ interface CachedRun {
   outputSequence: number;
   lastOutputAt: string | null;
   host: string;
+  workflowChat: boolean;
   outsideActivityAt: string | null;
   closedAt: string | null;
+  boardLocation: RunRecord["board_location"];
 }
 
 interface CachedAttempt {
@@ -183,6 +189,7 @@ function cacheRun(run: RunRecord, observeStageSkills = true): CachedRun {
     outputSequence: run.output_sequence ?? 0,
     lastOutputAt: run.last_output_at ?? null,
     ...cachedRunHost(run),
+    boardLocation: run.board_location ?? null,
   };
 }
 
@@ -207,6 +214,7 @@ function runRecord(run: CachedRun): RunRecord {
     output_sequence: run.outputSequence,
     last_output_at: run.lastOutputAt,
     ...recordRunHost(run),
+    board_location: run.boardLocation ?? null,
   };
 }
 
@@ -457,6 +465,17 @@ export function upsertAgentRun(incoming: RunRecord): void {
   }
   const held = readAgentStatusHolding().runs[incoming.agent_run_id];
   if (held && !incomingRunSupersedes(held, incoming)) {
+    const location = incoming.board_location;
+    // Connectivity can change without the owning Mac recording a run tick.
+    if (location && incoming.updated_at === held.updated_at &&
+        (held.board_location?.last_known !== location.last_known ||
+         held.board_location?.mac_name !== location.mac_name ||
+         held.board_location?.person_name !== location.person_name ||
+         held.board_location?.t3_environment_id !== location.t3_environment_id ||
+         held.board_location?.t3_thread_id !== location.t3_thread_id ||
+         held.closed_at !== incoming.closed_at)) {
+      writeRun({ ...held, board_location: location, closed_at: incoming.closed_at });
+    }
     if (
       !isTerminalOutcome(held.state) &&
       (incoming.output_sequence ?? 0) > (held.output_sequence ?? 0)

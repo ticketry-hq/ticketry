@@ -25,8 +25,10 @@
 import { studioApolloClient } from "../../../../shared/apollo/client";
 import { WorkTrackerProjectOpenDocument } from "../../../projects";
 import {
+  WorkTrackerAttachmentsDocument,
   WorkTrackerModuleOpenDocument,
   WorkTrackerReviewFindingsDocument,
+  WorkTrackerTicketHistoryDocument,
   WorkTrackerWorkItemDocument,
 } from "../../../work-items";
 import { refreshProjectStorySprintIndex } from "../../../work-items";
@@ -66,6 +68,8 @@ export async function refreshCanonicalHoldings(
         WorkTrackerProjectOpenDocument,
         WorkTrackerModuleOpenDocument,
         WorkTrackerReviewFindingsDocument,
+        WorkTrackerTicketHistoryDocument,
+        WorkTrackerAttachmentsDocument,
         WorkTrackerWorkItemDocument,
       ],
     }),

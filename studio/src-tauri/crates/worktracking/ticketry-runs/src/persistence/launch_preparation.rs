@@ -15,11 +15,13 @@ use sea_orm::{
 use serde_json::json;
 use std::time::Instant;
 
+use crate::board_chat_move::FreshBoardChatMove;
+
 use super::entities::{agent_run as agent_run_entity, launch_effect as launch_effect_entity};
 use super::repositories::launch_effect;
 use super::{
-    timestamp, work_item_scope, EffectService, LaunchEffectRecord, LaunchIntent, NewStatusEvent,
-    RunsPersistenceError, RunsPersistenceErrorCode,
+    timestamp, work_item_scope, EffectService, LaunchEffectRecord,
+    LaunchIntent, NewStatusEvent, RunsPersistenceError, RunsPersistenceErrorCode,
 };
 
 /// The complete input to a launch.
@@ -68,6 +70,12 @@ pub struct PreparedLaunch {
 /// the same commit.
 #[async_trait]
 pub trait LaunchPreparationParticipant: Send + Sync {
+    /// A fresh Move must reserve its authenticated source before the first
+    /// run observation is published by the Agent Run insert.
+    fn fresh_board_chat_move(&self) -> Option<&FreshBoardChatMove<'_>> {
+        None
+    }
+
     async fn prepare_in(
         &self,
         transaction: &DatabaseTransaction,
@@ -134,7 +142,22 @@ impl EffectService {
         validate_identities_unclaimed(&transaction, &intent).await?;
 
         let started_at = timestamp::format(Utc::now());
-        mint_or_validate_run(&transaction, &intent, &request, &started_at).await?;
+        let move_workflow_chat = match participant.fresh_board_chat_move() {
+            Some(movement) => Some(
+                movement
+                    .reserve_in(&transaction, &intent, request.snapshot.cwd.as_deref())
+                    .await?,
+            ),
+            None => None,
+        };
+        mint_or_validate_run(
+            &transaction,
+            &intent,
+            &request,
+            &started_at,
+            move_workflow_chat,
+        )
+        .await?;
         let effect = launch_effect_entity::ActiveModel {
             effect_id: Set(intent.effect_id.clone()),
             intent_version: NotSet,
@@ -337,11 +360,15 @@ async fn mint_or_validate_run(
     intent: &LaunchIntent,
     request: &PrepareLaunchRequest,
     started_at: &str,
+    move_workflow_chat: Option<bool>,
 ) -> Result<(), RunsPersistenceError> {
     if let Some(run) = agent_run_entity::Entity::find_by_id(&intent.agent_run_id)
         .one(transaction)
         .await?
     {
+        if move_workflow_chat.is_some() {
+            return Err(conflict("A fresh Move cannot adopt an existing Agent Run."));
+        }
         if run.issue_id != intent.issue_id
             || run.agent != intent.provider
             || run.scope != intent.scope
@@ -356,6 +383,11 @@ async fn mint_or_validate_run(
         }
         return Ok(());
     }
+    // Replaying a launch always keeps its original role.
+    let workflow_chat = match move_workflow_chat {
+        Some(inherited) => inherited,
+        None => super::workflow_chat::takes_workflow_role(transaction, intent).await?,
+    };
     agent_run_entity::ActiveModel {
         id: Set(intent.agent_run_id.clone()),
         issue_id: Set(intent.issue_id.clone()),
@@ -373,6 +405,7 @@ async fn mint_or_validate_run(
         design_dir: Set(request.snapshot.design_dir.clone()),
         resumed_from: Set(request.snapshot.resumed_from.clone()),
         scope: Set(intent.scope.clone()),
+        workflow_chat: Set(workflow_chat),
         launch_state: Set(request.snapshot.launch_state.clone()),
         launch_model: Set(request.snapshot.launch_model.clone()),
         initial_prompt: Set(request.snapshot.initial_prompt.clone()),

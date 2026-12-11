@@ -27,7 +27,7 @@ pub(super) async fn campaign_host(
     root_id: &str,
 ) -> Result<RunHostKind, GraphRunServiceError> {
     let settings = ticketry_settings::load_instant_launch_settings(database).await?;
-    let host = resolve_ticket_host(None, &settings, terminal_launch.chat_host())
+    let host = resolve_ticket_host(None, &settings, terminal_launch.chat_host(), None)
         .unwrap_or(RunHostKind::T3Thread);
     if host != RunHostKind::T3Thread {
         return Ok(host);

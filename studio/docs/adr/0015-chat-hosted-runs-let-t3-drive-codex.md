@@ -39,5 +39,8 @@ launches uses that host.
   home for chat runs. Each run's own server is named `ticketry-r<n>`, and its
   first message says which server is the run's.
 - With no chat host running, a live chat run cannot be stopped by
-  replacement. Every start on its work item is refused `chat_host_unavailable`
-  until a person ends that run, which needs no host (ADR 0013).
+  replacement. A Workflow start that would replace a live Workflow chat is
+  refused `chat_host_unavailable` until a person ends that chat, which needs
+  no host. A start that itself needs the chat host is refused the same way.
+  A person's start on the terminal beside it proceeds as an Added chat
+  (ADR 0016).

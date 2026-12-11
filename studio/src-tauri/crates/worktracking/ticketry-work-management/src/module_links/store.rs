@@ -110,6 +110,7 @@ impl ModuleLinkStore {
             PreparedModuleLink::Insert(active) => active.insert(&self.database).await?,
             PreparedModuleLink::Update(active) => active.update(&self.database).await?,
         };
+        super::folder_changes::notify();
         Ok(record.into())
     }
 

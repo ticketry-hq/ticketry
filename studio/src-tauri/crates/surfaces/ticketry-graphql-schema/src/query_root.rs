@@ -67,6 +67,34 @@ pub fn foundation_schema_with_terminal_services(
     documents: Option<ticketry_documents::DocumentsService>,
     terminal_services: Option<TerminalServices>,
 ) -> Result<Schema, FoundationInitializationError> {
+    product_schema(
+        database,
+        worktracker_database,
+        worktracker_commands,
+        attachment_storage,
+        settings_repository,
+        readiness_data_directory,
+        work_facts,
+        worktree_operations,
+        documents,
+        terminal_services,
+        None,
+    )
+}
+
+pub(crate) fn product_schema(
+    database: DatabaseConnection,
+    worktracker_database: Option<DatabaseConnection>,
+    worktracker_commands: Option<ticketry_work_management::CommandDatabase>,
+    attachment_storage: Option<ticketry_work_management::AttachmentStorage>,
+    settings_repository: Option<ticketry_settings::AppSettingRepository>,
+    readiness_data_directory: Option<PathBuf>,
+    work_facts: Option<ticketry_work_management::WorkFactRecorder>,
+    worktree_operations: Option<ticketry_workspace_runtime::WorktreeOperations>,
+    documents: Option<ticketry_documents::DocumentsService>,
+    terminal_services: Option<TerminalServices>,
+    board_workflow: Option<ticketry_work_management::BoardWorkflowSlot>,
+) -> Result<Schema, FoundationInitializationError> {
     let contract = EntityContract {
         foundation_entities: worktracker_database.is_none(),
         product_generated_mutations: worktracker_database.is_some(),
@@ -82,6 +110,7 @@ pub fn foundation_schema_with_terminal_services(
         worktree_operations,
         documents,
         terminal_services,
+        board_workflow,
         contract,
         None,
     )
@@ -98,6 +127,7 @@ pub fn generated_contract_schema(
     build_schema(
         database.clone(),
         Some(database),
+        None,
         None,
         None,
         None,
@@ -130,6 +160,7 @@ pub fn keybinding_settings_schema(
         None,
         None,
         None,
+        None,
         EntityContract {
             foundation_entities: true,
             product_generated_mutations: false,
@@ -149,6 +180,7 @@ fn build_schema(
     worktree_operations: Option<ticketry_workspace_runtime::WorktreeOperations>,
     documents: Option<ticketry_documents::DocumentsService>,
     terminal_services: Option<TerminalServices>,
+    board_workflow: Option<ticketry_work_management::BoardWorkflowSlot>,
     contract: EntityContract,
     entity_database_override: Option<DatabaseConnection>,
 ) -> Result<Schema, FoundationInitializationError> {
@@ -395,6 +427,9 @@ fn build_schema(
     // adopted. A composition without it still enforces every invariant.
     if let Some(work_facts) = work_facts {
         schema = schema.data(work_facts);
+    }
+    if let Some(board_workflow) = board_workflow {
+        schema = schema.data(board_workflow);
     }
     if let Some(attachment_storage) = attachment_storage {
         schema = schema.data(attachment_storage);

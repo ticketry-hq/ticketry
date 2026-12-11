@@ -68,10 +68,8 @@ async fn live_chat_run(
     database: &DatabaseConnection,
     task_id: &str,
 ) -> Result<Option<LiveAgentSession>, sea_orm::DbErr> {
-    let runs = agent_run::Entity::find()
+    let runs = ticketry_runs::live_workflow_runs()
         .filter(agent_run::Column::Host.eq(RunHostKind::T3Thread.as_str()))
-        .filter(agent_run::Column::Scope.eq("task"))
-        .filter(agent_run::Column::EndedAt.is_null())
         .filter(agent_run::Column::IssueId.is_in(work_item_id_forms(task_id)))
         .order_by_desc(agent_run::Column::StartedAt)
         .order_by_desc(agent_run::Column::Id)
@@ -164,6 +162,8 @@ pub(crate) async fn task_sessions(
         .filter(session::Column::TaskId.eq(compact(task_id)))
         .filter(session::Column::Scope.eq("task"))
         .filter(session::Column::TerminatedAt.is_null());
+    query =
+        query.filter(session::Column::AgentRunId.in_subquery(ticketry_runs::workflow_run_ids()));
     if !include_cleanup_pending {
         query = query.filter(session::Column::RuntimeCleanupPending.eq(false));
     }

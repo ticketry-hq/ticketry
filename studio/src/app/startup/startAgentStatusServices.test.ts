@@ -27,6 +27,8 @@ vi.mock("../../features/launchkey", () => ({
   launchkeyStartup: { start: services.launchkeyStart },
 }));
 
+import { refreshWorkItemAttachments } from "../../features/work-items";
+import { refreshBoardPreferences } from "./refreshBoardPreferences";
 import { startAgentStatusServices } from "./startAgentStatusServices";
 
 describe("agent status startup services", () => {
@@ -37,8 +39,12 @@ describe("agent status startup services", () => {
     const stop = startAgentStatusServices("project-1", createProxy, runtime);
 
     expect(services.events).toEqual(["status", "launchkey"]);
+    // The stream also refreshes attachments and board preferences when
+    // another Mac changes them.
     expect(services.statusStart).toHaveBeenCalledWith("project-1", {
       createProxy,
+      onAttachmentsChanged: refreshWorkItemAttachments,
+      onBoardPreferencesChanged: refreshBoardPreferences,
     });
     expect(services.launchkeyStart).toHaveBeenCalledWith(runtime);
     expect(services.deadlinesStart).toHaveBeenCalledOnce();

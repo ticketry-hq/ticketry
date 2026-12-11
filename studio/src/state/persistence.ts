@@ -295,3 +295,11 @@ export function finishCollapsedStateMigration(ids: ReadonlySet<string>): void {
     /* migration can retry on a later launch when storage becomes available */
   }
 }
+
+export function replaceTaskSelections(selections: Record<string, string>): void {
+  try {
+    localStorage.setItem(TASK_SELECTIONS_KEY, JSON.stringify(
+      Object.fromEntries(Object.entries(selections).slice(-MAX_TASK_SELECTION_ENTRIES)),
+    ));
+  } catch {}
+}

@@ -52,6 +52,14 @@ async fn an_integrated_child_keeps_its_recorded_status_metadata() {
         .await
         .expect("seed a child-owned integrated record");
     let status = fixture.worktree(CHILD_TASK).await;
+    // A child-owned run worktree is a core-edition row; Pocock keeps it
+    // retained but hidden, so the child reads as having no checkout.
+    if !ticketry_edition::has(ticketry_edition::EditionCapability::ParallelSubtreeRuns) {
+        assert_eq!(status["kind"], "none");
+        assert_eq!(status["state"], serde_json::Value::Null);
+        assert_eq!(status["ephemeral"], false);
+        return;
+    }
     assert_eq!(status["state"], "integrated");
     assert_eq!(status["ephemeral"], true);
     assert_eq!(status["base_branch"], "main");

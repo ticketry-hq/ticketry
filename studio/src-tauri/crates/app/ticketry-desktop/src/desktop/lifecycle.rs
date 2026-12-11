@@ -5,7 +5,7 @@ use std::sync::atomic::Ordering;
 use tauri::Manager;
 
 use crate::desktop::data_directory::{
-    release_data_directory_ownership, DesktopDataDirectoryOwnership,
+    DesktopDataDirectoryOwnership, release_data_directory_ownership,
 };
 use crate::desktop::service_state::DesktopServiceState;
 use crate::native_terminal;
@@ -20,7 +20,7 @@ pub const MAIN_WEBVIEW_LABEL: &str = "main";
 pub enum DesktopLifecycleEvent {
     StartupReady,
     FatalInitialization,
-    MainWindowCloseRequested,
+    MainWindowCloseRequested { keep_running: bool },
     ApplicationShutdown,
 }
 
@@ -28,6 +28,7 @@ pub enum DesktopLifecycleEvent {
 pub enum DesktopLifecycleAction {
     Continue,
     Exit(i32),
+    HideMainWindow,
     Finished,
 }
 
@@ -35,7 +36,12 @@ pub fn lifecycle_action(event: DesktopLifecycleEvent) -> DesktopLifecycleAction 
     match event {
         DesktopLifecycleEvent::StartupReady => DesktopLifecycleAction::Continue,
         DesktopLifecycleEvent::FatalInitialization => DesktopLifecycleAction::Exit(1),
-        DesktopLifecycleEvent::MainWindowCloseRequested => DesktopLifecycleAction::Exit(0),
+        DesktopLifecycleEvent::MainWindowCloseRequested { keep_running: true } => {
+            DesktopLifecycleAction::HideMainWindow
+        }
+        DesktopLifecycleEvent::MainWindowCloseRequested {
+            keep_running: false,
+        } => DesktopLifecycleAction::Exit(0),
         DesktopLifecycleEvent::ApplicationShutdown => DesktopLifecycleAction::Finished,
     }
 }
@@ -58,6 +64,7 @@ pub fn detach_transient_viewers(application: &tauri::AppHandle) {
 /// released data-directory lock, a clean Session Marker, and no stranded
 /// sidecar or terminal processes from the version it replaced.
 pub fn tear_down_before_exit(application: &tauri::AppHandle) {
+    super::background::reconcile_before_exit(application);
     shutdown_rust_runtime(application);
     detach_transient_viewers(application);
     let ownership = application.state::<DesktopDataDirectoryOwnership>();
@@ -89,6 +96,8 @@ pub(crate) fn detach_transient_viewers_for_page_load(application: &tauri::AppHan
 }
 
 fn shutdown_running_services(application: &tauri::AppHandle, state: &DesktopServiceState) {
+    #[cfg(all(target_os = "macos", feature = "agent-chat"))]
+    super::board_sync_runtime::stop(state);
     crate::desktop::planner_runtime::stop_planner_service(state);
     // Stops supervision only: the sidecar outlives Ticketry and is adopted next launch.
     #[cfg(all(target_os = "macos", feature = "agent-chat"))]
@@ -159,7 +168,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn lifecycle_outcomes_cover_startup_failure_close_and_shutdown() {
+    fn background_lifecycle_outcomes_cover_startup_failure_close_and_shutdown() {
         assert_eq!(
             lifecycle_action(DesktopLifecycleEvent::StartupReady),
             DesktopLifecycleAction::Continue
@@ -169,8 +178,16 @@ mod tests {
             DesktopLifecycleAction::Exit(1)
         );
         assert_eq!(
-            lifecycle_action(DesktopLifecycleEvent::MainWindowCloseRequested),
+            lifecycle_action(DesktopLifecycleEvent::MainWindowCloseRequested {
+                keep_running: false
+            }),
             DesktopLifecycleAction::Exit(0)
+        );
+        assert_eq!(
+            lifecycle_action(DesktopLifecycleEvent::MainWindowCloseRequested {
+                keep_running: true
+            }),
+            DesktopLifecycleAction::HideMainWindow
         );
         assert_eq!(
             lifecycle_action(DesktopLifecycleEvent::ApplicationShutdown),

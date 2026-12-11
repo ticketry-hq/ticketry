@@ -146,6 +146,7 @@ impl Fixture {
             cwd: Set(Some(checkout.to_string_lossy().into_owned())),
             scope: Set("task".into()),
             launch_unattended: Set(false),
+            workflow_chat: Set(true),
             ..Default::default()
         })
         .exec(&self.db)
@@ -187,7 +188,7 @@ impl Fixture {
             module_id: Set(Some(module.into())),
             state_revision: Set(1),
             name: Set(id.into()),
-            sequence_id: Set(1),
+            sequence_id: Set(1.into()),
             is_archived: Set(false),
             rank: Set("a".into()),
             description: Set(String::new()),
@@ -203,6 +204,7 @@ impl Fixture {
     }
     pub fn decision(&self, id: &str, module: &str) -> LaunchPolicyDecision {
         LaunchPolicyDecision {
+            chat_environment_id: None,
             version: 3,
             decision_id: format!("decision-{id}"),
             policy_identity: "binding:1".into(),

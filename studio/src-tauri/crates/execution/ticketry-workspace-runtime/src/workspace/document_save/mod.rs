@@ -34,7 +34,7 @@ mod pending_bodies;
 mod probe;
 mod service;
 mod settlement;
-mod staging;
+pub(crate) mod staging;
 mod target;
 
 pub use error::{DocumentSaveError, DocumentSaveErrorCode};

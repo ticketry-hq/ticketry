@@ -6,7 +6,7 @@
 
 use std::path::Path;
 
-use sea_orm::{ConnectionTrait, Database};
+use sea_orm::{ConnectionTrait, Database, DbBackend, Statement};
 use serde_json::{json, Value};
 
 use super::super::allowed_provider_operations;
@@ -20,15 +20,18 @@ async fn add_foreign_task(directory: &Path) {
     let database = Database::connect(format!("sqlite:{}", directory.join("state.db").display()))
         .await
         .unwrap();
+    // The prepared database already stores exact text ticket numbers.
     database
-        .execute_unprepared(
+        .execute_raw(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
             "INSERT INTO worktracker_issue (id, project_id, type, issue_type_id, parent_id,
                  module_id, state_id, state_revision, name, sequence_id, is_archived, rank,
                  description, workspace_tab_order, created_at, updated_at)
              VALUES ('80000000000000000000000000000000', '20000000000000000000000000000000',
                  'task', '40000000000000000000000000000000', NULL, NULL, NULL, 0,
-                 'Foreign item', 1, 0, 'A', '', '[]', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);",
-        )
+                 'Foreign item', ?, 0, 'A', '', '[]', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);",
+            [ticketry_entities::TicketNumber::from(1).into()],
+        ))
         .await
         .unwrap();
     database.close().await.unwrap();

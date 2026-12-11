@@ -80,25 +80,37 @@ fn the_registration_is_the_probe_shape_with_the_grant_sensitive() {
 async fn a_reconcile_tombstones_names_t3_holds_and_removes_stale_servers() {
     let fixture = ChatFixture::start().await;
     test_store::insert_chat_run(&fixture.database, "live-run", "env-fake", None).await;
+    test_store::insert_chat_run(&fixture.database, "prepared-run", "env-fake", None).await;
     {
         let mut servers = fixture.chat.ticket.servers.lock().unwrap();
-        for name in ["ticketry-r5", "ticketry-r9", "other-server"] {
+        for name in ["ticketry-r5", "ticketry-r8", "ticketry-r9", "other-server"] {
             servers.insert(name.into(), json!({"enabled": false}));
         }
     }
-    // r9 belongs to a live run; r5 is unknown to this database.
+    // r8 belongs to a prepared Move, r9 to a live run, and r5 is unknown.
     fixture
         .database
         .execute_unprepared(
-            "INSERT INTO t3_run_servers (seq, agent_run_id, server_name, registered_at)
-             VALUES (9, 'live-run', 'ticketry-r9', '2026-12-07T00:00:00Z')",
+            "UPDATE agent_runs
+             SET scope = 'board_move_pending', status = 'board_move_prepared',
+                 ended_at = '2026-12-07T00:00:00Z'
+             WHERE id = 'prepared-run';
+             INSERT INTO t3_run_servers (seq, agent_run_id, server_name, registered_at)
+             VALUES (9, 'live-run', 'ticketry-r9', '2026-12-07T00:00:00Z'),
+                    (8, 'prepared-run', 'ticketry-r8', '2026-12-07T00:00:00Z')",
         )
         .await
         .unwrap();
     let names = NamesReconciled::default();
-    let reconciled = reconcile(&connection(&fixture).await, &fixture.database, &names, &[])
-        .await
-        .unwrap();
+    let reconciled = reconcile(
+        &connection(&fixture).await,
+        &fixture.database,
+        &names,
+        &[],
+        None,
+    )
+    .await
+    .unwrap();
     assert!(names.is_set());
     assert_eq!(
         reconciled,
@@ -117,7 +129,7 @@ async fn a_reconcile_tombstones_names_t3_holds_and_removes_stale_servers() {
         .keys()
         .cloned()
         .collect();
-    assert_eq!(left, ["other-server", "ticketry-r9"]);
+    assert_eq!(left, ["other-server", "ticketry-r8", "ticketry-r9"]);
     // The next name is past every name T3 ever held.
     test_store::insert_chat_run(&fixture.database, "new-run", "env-fake", None).await;
     let transaction = fixture.database.begin().await.unwrap();
@@ -143,7 +155,7 @@ async fn a_failed_removal_is_retried_and_never_holds_the_flag_back() {
         .store(true, Ordering::SeqCst);
     let names = NamesReconciled::default();
     let connection = connection(&fixture).await;
-    let first = reconcile(&connection, &fixture.database, &names, &[])
+    let first = reconcile(&connection, &fixture.database, &names, &[], None)
         .await
         .unwrap();
     assert!(names.is_set());
@@ -153,7 +165,7 @@ async fn a_failed_removal_is_retried_and_never_holds_the_flag_back() {
         .ticket
         .refuse_remove
         .store(false, Ordering::SeqCst);
-    let second = reconcile(&connection, &fixture.database, &names, &[])
+    let second = reconcile(&connection, &fixture.database, &names, &[], None)
         .await
         .unwrap();
     assert_eq!((second.tombstoned, second.removed), (0, 1));
@@ -218,7 +230,9 @@ async fn overhaul_942_two_install_tags_on_one_server_leave_each_other_alone() {
     let a_names = NamesReconciled::new(tagged("aaaa"));
     let a_threads = thread_names(&threads, a_names.scheme());
     assert_eq!(a_threads, ["tkaaaar9"]);
-    let a = reconcile(&connection, first, &a_names, &a_threads).await.unwrap();
+    let a = reconcile(&connection, first, &a_names, &a_threads, None)
+        .await
+        .unwrap();
     assert_eq!(
         a,
         Reconciled {
@@ -228,20 +242,35 @@ async fn overhaul_942_two_install_tags_on_one_server_leave_each_other_alone() {
         }
     );
     let left = |fixture: &ChatFixture| -> Vec<String> {
-        let mut names: Vec<String> =
-            fixture.chat.ticket.servers.lock().unwrap().keys().cloned().collect();
+        let mut names: Vec<String> = fixture
+            .chat
+            .ticket
+            .servers
+            .lock()
+            .unwrap()
+            .keys()
+            .cloned()
+            .collect();
         names.sort();
         names
     };
     assert_eq!(
         left(&fixture),
-        ["other-server", "ticketry-r4", "tkaaaar5", "tkbbbbr3", "tkbbbbr7"]
+        [
+            "other-server",
+            "ticketry-r4",
+            "tkaaaar5",
+            "tkbbbbr3",
+            "tkbbbbr7"
+        ]
     );
 
     let b_names = NamesReconciled::new(tagged("bbbb"));
     let b_threads = thread_names(&threads, b_names.scheme());
     assert_eq!(b_threads, ["tkbbbbr8"]);
-    let b = reconcile(&connection, &second, &b_names, &b_threads).await.unwrap();
+    let b = reconcile(&connection, &second, &b_names, &b_threads, None)
+        .await
+        .unwrap();
     assert_eq!((b.tombstoned, b.removed, b.failed), (2, 1, 0));
     assert_eq!(
         left(&fixture),
@@ -290,7 +319,9 @@ async fn the_host_takes_its_naming_scheme_from_its_access() {
     host.names.set();
     test_store::insert_chat_run(&fixture.database, "run-1", "env-fake", None).await;
     let transaction = fixture.database.begin().await.unwrap();
-    let server = allocate_in(&transaction, "run-1", &host.names).await.unwrap();
+    let server = allocate_in(&transaction, "run-1", &host.names)
+        .await
+        .unwrap();
     transaction.commit().await.unwrap();
     assert_eq!(server.name, "tk3fa2r1");
 }

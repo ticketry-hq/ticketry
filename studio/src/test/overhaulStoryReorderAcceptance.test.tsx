@@ -115,12 +115,12 @@ describe("story list reorder acceptance", () => {
     expect(storyRow("story-c")).toHaveAttribute("aria-expanded", "true");
   });
 
-  it("[overhaul-182] sends a reorder when imported neighbors share a rank", async () => {
+  it("[overhaul-182] orders equal ranks by story ID and reorders between the tied neighbors", async () => {
     const http = fixture();
     const items = [
-      workItem({ id: "story-a", name: "Story A", sequence_id: 1, rank: "V" }),
+      workItem({ id: "story-a", name: "Story A", sequence_id: 3, rank: "V" }),
       workItem({ id: "story-b", name: "Story B", sequence_id: 2, rank: "V" }),
-      workItem({ id: "story-c", name: "Story C", sequence_id: 3, rank: "V" }),
+      workItem({ id: "story-c", name: "Story C", sequence_id: 1, rank: "V" }),
     ];
     http.tree("module-1", {
       rootIds: items.map((item) => item.id),
@@ -136,24 +136,24 @@ describe("story list reorder acceptance", () => {
     )
       .map((row) => row.dataset.taskId)
       .filter((id): id is string => Boolean(id?.startsWith("story-")));
-    expect(visibleIds).toEqual(["story-c", "story-b", "story-a"]);
+    expect(visibleIds).toEqual(["story-a", "story-b", "story-c"]);
     layoutStoryRows(visibleIds);
     const transfer = dataTransfer();
     const source = storyRow("story-c");
     const target = storyDropTarget("story-b");
 
     dragEvent(source, "dragstart", transfer);
-    dragEvent(target, "dragover", transfer, { clientY: 38 });
-    dragEvent(target, "drop", transfer, { clientY: 38 });
+    dragEvent(target, "dragover", transfer, { clientY: 22 });
+    dragEvent(target, "drop", transfer, { clientY: 22 });
 
     await waitFor(() => expect(http.reorderBodies("story-c")).toEqual([{
-      before_id: "story-b",
-      after_id: "story-a",
+      before_id: "story-a",
+      after_id: "story-b",
     }]));
     await waitFor(() => expect(
       Array.from(document.querySelectorAll<HTMLElement>("[data-task-id]"))
         .map((row) => row.dataset.taskId)
         .filter((id) => id?.startsWith("story-")),
-    ).toEqual(["story-b", "story-c", "story-a"]));
+    ).toEqual(["story-a", "story-c", "story-b"]));
   });
 });

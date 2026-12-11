@@ -19,8 +19,9 @@ use serde_json::json;
 
 use super::launch_end_settlement::{settle_for_ended_run_in, EndedLaunch};
 use super::{
-    record_chat_cleanup_in, run_holding_in, work_item_scope, timestamp, EndOfLifeOrigin, NewStatusEvent,
-    RunsPersistenceError, RunsPersistenceErrorCode, RunsServices, TerminalFact, TerminalOutcome,
+    record_chat_cleanup_in, run_holding_in, timestamp, work_item_scope, EndOfLifeOrigin,
+    NewStatusEvent, RunsPersistenceError, RunsPersistenceErrorCode, RunsServices, TerminalFact,
+    TerminalOutcome,
 };
 
 /// What [`end_chat_run`] did.
@@ -201,6 +202,22 @@ async fn end_live_in(
             origin,
         )
         .await?;
+    reject_pending_chat_steps_in(transaction, agent_run_id).await?;
+    record_chat_cleanup_in(transaction, agent_run_id).await?;
+    let launch = settle_for_ended_run_in(
+        transaction,
+        runs.lifecycle().events(),
+        agent_run_id,
+        lease_owner,
+    )
+    .await?;
+    Ok((acceptance.applied, launch))
+}
+
+pub(crate) async fn reject_pending_chat_steps_in(
+    transaction: &DatabaseTransaction,
+    agent_run_id: &str,
+) -> Result<(), RunsPersistenceError> {
     transaction
         .execute_raw(Statement::from_sql_and_values(
             DbBackend::Sqlite,
@@ -211,13 +228,5 @@ async fn end_live_in(
             [timestamp::database_now().into(), agent_run_id.into()],
         ))
         .await?;
-    record_chat_cleanup_in(transaction, agent_run_id).await?;
-    let launch = settle_for_ended_run_in(
-        transaction,
-        runs.lifecycle().events(),
-        agent_run_id,
-        lease_owner,
-    )
-    .await?;
-    Ok((acceptance.applied, launch))
+    Ok(())
 }

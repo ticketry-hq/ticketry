@@ -417,8 +417,9 @@ export const chatHostCases = {
   /** A failed read offers Retry and nothing saveable; a failed save keeps the old host with Retry. */
   async settingsDefaultHostError(page: Page, request: APIRequestContext, context: ChatHostContext) {
     try {
-      await context.open();
+      // The run host control can populate this shared query when the module opens.
       const releaseRead = await failGraphqlOperation(page, "LoadInstantLaunchSetting");
+      await context.open();
       const dialog = await openSettings(page);
       await dialog.getByRole("tab", { name: "Conversations" }).click();
       const section = dialog.getByRole("region", { name: "New agents start in" });

@@ -44,7 +44,8 @@ impl RestrictedModelMutation<app_settings::Entity, app_settings::ActiveModel>
             ));
         }
         let requested_host = requested_default_host(ctx)?;
-        let (scope, key) = instant_launch::fixed_identity()
+        let (scope, key) = instant_launch::fixed_identity(transaction)
+            .await
             .map_err(|error| settings_error(error, "Instant settings could not be saved."))?;
         let existing =
             app_settings::Entity::find_by_id((scope.as_str().to_owned(), key.as_str().to_owned()))

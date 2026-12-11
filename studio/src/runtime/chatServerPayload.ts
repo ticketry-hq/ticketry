@@ -20,7 +20,17 @@ export interface ChatServerConnection {
   readonly expiresAt: string;
 }
 
+export interface ChatDevice {
+  readonly kind: ChatServerMode;
+  readonly environmentId: string | null;
+  readonly status: ChatHostStatus;
+  readonly connection: ChatServerConnection | null;
+}
+
 export interface ChatServerState {
+  readonly environments?: readonly ChatDevice[];
+  readonly defaultChatDevice?: ChatServerMode;
+  readonly defaultEnvironmentId?: string | null;
   /** The mode saved for the next start. */
   readonly savedMode: ChatServerMode;
   /** The mode this launch runs on; fixed until restart. */
@@ -36,6 +46,9 @@ export interface ChatServerState {
 export type ChatServerRefusalCode =
   | "unsupported"
   | "notStarted"
+  | "notConnected"
+  | "builtInEnvironment"
+  | "environmentRequired"
   | "storage"
   | "workBlocks"
   | "notAPairingLink"

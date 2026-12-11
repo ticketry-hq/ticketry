@@ -54,11 +54,20 @@ fn mcp_write_adapters_do_not_own_seaorm_queries_or_domain_sequencing() {
         }
     }
     assert!(!dependency.contains("blockers::replace"));
+    // Both blocker writes delegate to the one work-management command and
+    // compose the WorkItem fact recorder; the fact-less form would drop the
+    // published fact.
+    assert_eq!(
+        dependency
+            .matches("ticketry_work_management::change_blockers_with_facts(")
+            .count(),
+        2
+    );
     assert_eq!(
         dependency
             .matches("ticketry_work_management::change_blockers(")
             .count(),
-        2
+        0
     );
 
     let append = work_items

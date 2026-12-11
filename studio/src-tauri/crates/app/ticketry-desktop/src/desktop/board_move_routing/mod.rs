@@ -7,6 +7,9 @@
 mod board_backend;
 mod conflict_tests;
 mod fake_t3;
+#[path = "../../../../../../tests/board_sync_tracer/t3_transport/fake_t3_code.rs"]
+mod fake_t3_code;
 mod fixture;
 mod hazard_tests;
+mod preview_tests;
 mod send_to_tests;

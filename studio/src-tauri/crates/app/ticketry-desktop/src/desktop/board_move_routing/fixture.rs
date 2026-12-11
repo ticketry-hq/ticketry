@@ -6,13 +6,14 @@ use std::{
     path::{Path, PathBuf},
     process::Command,
     sync::{Arc, Mutex},
+    time::Duration,
 };
 
 use futures_util::future::try_join;
 use sea_orm::{ConnectionTrait, DbBackend, Statement};
 use serde_json::{json, Value};
 use ticketry_board_link::EstablishedPair;
-use ticketry_chat_host::{AttachedHost, AttachedHostConfig};
+use ticketry_chat_host::{AttachedHost, AttachedHostConfig, ChatHostStatus};
 use ticketry_launch::{ChatHostSlot, TerminalLaunchError};
 use ticketry_settings::{assign_board_person, BoardActor, BoardPersonChoice};
 use ticketry_terminal::{
@@ -26,6 +27,7 @@ use ticketry_workspace_runtime::{
 
 use super::board_backend::{BoardBackend, BoardLink};
 use super::fake_t3::{FakeChatHost, FakeT3, MacSide};
+use super::fake_t3_code::FakeT3Code;
 
 /// Serializes the process-wide checkout base across Move routing tests.
 static CHECKOUT_BASE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
@@ -123,6 +125,13 @@ impl Drop for MovePair {
 
 impl MovePair {
     pub(super) async fn start(workflow_chat: bool) -> Self {
+        Self::start_with_servers(workflow_chat, None).await
+    }
+
+    pub(super) async fn start_with_servers(
+        workflow_chat: bool,
+        servers: Option<(&FakeT3Code, &FakeT3Code)>,
+    ) -> Self {
         let serialized = CHECKOUT_BASE.lock().await;
         let root = tempfile::tempdir().unwrap();
         let previous_base = std::env::var_os("MUXED_WORKTREES_DIR");
@@ -175,9 +184,23 @@ impl MovePair {
                 .unwrap();
         }
 
-        let links = Arc::new(FakeT3::default());
-        let desk = mac(root.path(), desk_board, desk_actor, "desk").await;
-        let laptop = mac(root.path(), laptop_board, laptop_actor, "laptop").await;
+        let links = Arc::new(FakeT3::new(servers.is_some()));
+        let desk = mac(
+            root.path(),
+            desk_board,
+            desk_actor,
+            "desk",
+            servers.map(|(desk, _)| desk),
+        )
+        .await;
+        let laptop = mac(
+            root.path(),
+            laptop_board,
+            laptop_actor,
+            "laptop",
+            servers.map(|(_, laptop)| laptop),
+        )
+        .await;
         for (local, peer) in [(&desk, &laptop), (&laptop, &desk)] {
             EstablishedPair::new(
                 local.actor.mac_id.clone(),
@@ -279,7 +302,13 @@ impl MovePair {
     }
 }
 
-async fn mac(root: &Path, board: BoardBackend, actor: BoardActor, name: &str) -> Mac {
+async fn mac(
+    root: &Path,
+    board: BoardBackend,
+    actor: BoardActor,
+    name: &str,
+    server: Option<&FakeT3Code>,
+) -> Mac {
     assert_eq!(actor.mac_id, board.mac_id());
     let database = board.database().clone();
     let environment = format!("{name}-t3");
@@ -292,11 +321,11 @@ async fn mac(root: &Path, board: BoardBackend, actor: BoardActor, name: &str) ->
     slot.install(chat.clone());
     let terminal_launch =
         TerminalLaunchService::new(database.clone(), Arc::new(NoTerminal)).with_chat_host(slot);
-    let host = AttachedHost::start(AttachedHostConfig::new(
-        root.join(format!("{name}-t3-host")),
-        None,
-        1..=0,
-    ));
+    let config = AttachedHostConfig::new(root.join(format!("{name}-t3-host")), None, 1..=0);
+    let host = match server {
+        Some(server) => attach(config, server, &environment).await,
+        None => AttachedHost::start(config),
+    };
     let side = MacSide {
         data_directory: board.data_directory().to_owned(),
         mac_id: actor.mac_id.clone(),
@@ -312,6 +341,38 @@ async fn mac(root: &Path, board: BoardBackend, actor: BoardActor, name: &str) ->
         side,
         chat,
     }
+}
+
+async fn attach(
+    config: AttachedHostConfig,
+    server: &FakeT3Code,
+    environment: &str,
+) -> Arc<AttachedHost> {
+    assert_eq!(server.environment_id(), environment);
+    let link = format!(
+        "http://127.0.0.1:{}/pair#token={}",
+        server.port(),
+        server.pairing_code()
+    );
+    let sign_in = ticketry_chat_host::connect(&link, |found| async move {
+        assert_eq!(found, environment);
+        Ok(())
+    })
+    .await
+    .expect("sign in to fake T3 Code");
+    sign_in
+        .save(&config.data_dir)
+        .expect("save fake T3 sign-in");
+    let host = AttachedHost::start_for(config, environment.to_owned());
+    let mut status = host.subscribe_status();
+    tokio::time::timeout(
+        Duration::from_secs(15),
+        status.wait_for(|status| *status == ChatHostStatus::Ready),
+    )
+    .await
+    .expect("the fake T3 environment becomes ready")
+    .expect("the attached host keeps polling");
+    host
 }
 
 fn operations(database: sea_orm::DatabaseConnection) -> WorktreeOperations {

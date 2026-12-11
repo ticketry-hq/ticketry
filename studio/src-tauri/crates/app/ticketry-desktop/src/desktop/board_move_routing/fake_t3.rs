@@ -1,6 +1,5 @@
-//! Fake T3 Code for Move routing: the four links a Move uses, and a chat host
-//! that names a thread at preparation and settles the launch as started.
-//! Board commands cross as JSON into the other Mac's ordinary `answer`.
+//! Scripted Move observations and chat settlement. Commands can use the
+//! attached host's Preview dial or the in-process receiver for fault cases.
 
 use std::{
     collections::HashMap,
@@ -69,6 +68,7 @@ pub(super) struct Hold {
 #[derive(Default)]
 pub(super) struct FakeT3 {
     sides: Mutex<HashMap<String, MacSide>>,
+    commands_over_preview: bool,
     pub(super) busy_thread: Mutex<Option<String>>,
     pub(super) destination_signed_out: AtomicBool,
     /// The next reply to this operation is lost after the receiver handled it.
@@ -79,8 +79,24 @@ pub(super) struct FakeT3 {
 }
 
 impl FakeT3 {
+    pub(super) fn new(commands_over_preview: bool) -> Self {
+        Self {
+            commands_over_preview,
+            ..Self::default()
+        }
+    }
+
     pub(super) fn add(&self, side: MacSide) {
         self.sides.lock().unwrap().insert(side.mac_id.clone(), side);
+    }
+
+    fn side(&self, mac: &str) -> Result<MacSide, MoveCodeError> {
+        self.sides
+            .lock()
+            .unwrap()
+            .get(mac)
+            .cloned()
+            .ok_or(MoveCodeError::DestinationUnreachable)
     }
 
     pub(super) fn sent(&self, operation: &str) -> usize {
@@ -118,17 +134,15 @@ impl MoveLinks for FakeT3 {
     ) -> Result<BoardCommandOutcome, MoveCodeError> {
         let wire = serde_json::to_value(command).unwrap();
         let operation = wire["operation"].as_str().unwrap().to_owned();
-        let side = self
-            .sides
-            .lock()
-            .unwrap()
-            .get(route.peer_mac)
-            .cloned()
-            .ok_or(MoveCodeError::DestinationUnreachable)?;
+        let side = self.side(route.peer_mac)?;
         self.sent
             .lock()
             .unwrap()
             .push(format!("{operation}@{}", side.mac_id));
+        if self.commands_over_preview {
+            let source = self.side(route.local_mac)?;
+            return MoveLinks::request(source.host.as_ref(), route, command).await;
+        }
         let held = {
             let hold = self.hold.lock().unwrap();
             hold.as_ref()

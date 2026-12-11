@@ -30,7 +30,7 @@ Module folder controls already accept an absolute path or open the local folder 
 | Outcome pending | Keep the same operation ID and offer Retry Move. Hold other destinations until the outcome is known. |
 | Complete | Confirm Move. The status feed supplies the destination’s chat independently. |
 
-The browser fixture supplies the chat run and Move outcomes at the runtime boundary and uses the real Module Links write. The Rust test clones a disposable bare repository. Live Move remains gated on its verified conversation-transfer runtime.
+The browser fixture supplies the chat run and Move outcomes at the runtime boundary and uses the real Module Links write. The Rust test clones a disposable bare repository. The two-Mac checklist covers the installed Move through the verified worktree and linked fresh-chat flow.
 
 ## Review
 
@@ -46,5 +46,5 @@ The browser fixture supplies the chat run and Move outcomes at the runtime bound
 | --- | --- |
 | Reply pending or lost | Keep the source and show Retry Move with the existing operation. |
 | Move settled, destination status pending | Show the settled outcome on the source while waiting for the matching destination run on the intended Mac. |
-| Destination status matches | Present the destination in the source chat’s slot and use its imported thread. Follow it when the source is still selected. Keep the person’s current selection if they switched tabs. |
+| Destination status matches | Show the fresh destination chat in its own tab. Its first message links to the original, which remains readable. Follow the new tab if the person is still on the source. Keep their current selection if they switched tabs. |
 | Provider compatibility unavailable | Desktop offers no Move action until Ticketry can verify destination setup before the first turn. |

@@ -49,6 +49,7 @@ pub(super) struct FakeState {
     rpc_tickets: Mutex<HashSet<String>>,
     media_tickets: Mutex<HashSet<String>>,
     tunnels: AtomicU32,
+    preview_port: OnceLock<u16>,
     peer: OnceLock<Arc<FakeState>>,
 }
 
@@ -68,6 +69,7 @@ impl FakeT3Code {
             rpc_tickets: Mutex::default(),
             media_tickets: Mutex::default(),
             tunnels: AtomicU32::new(0),
+            preview_port: OnceLock::new(),
             peer: OnceLock::new(),
             origin,
         });
@@ -109,6 +111,12 @@ impl FakeT3Code {
     /// How many Preview tunnels this server has relayed to a listener.
     pub(super) fn tunnels(&self) -> u32 {
         self.state.tunnels.load(Ordering::SeqCst)
+    }
+
+    /// Keep Preview on this fake Mac's Board port when several Macs share loopback.
+    #[allow(dead_code)]
+    pub(super) fn restrict_preview_to(&self, port: u16) {
+        self.state.preview_port.set(port).unwrap();
     }
 
     /// The one-time code of this server's pairing link for the root sign-in.

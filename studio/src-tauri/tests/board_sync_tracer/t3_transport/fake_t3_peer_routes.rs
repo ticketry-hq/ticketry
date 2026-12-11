@@ -87,7 +87,16 @@ async fn preview_tunnel(
     let Some(port) = query.get("port").and_then(|port| port.parse::<u16>().ok()) else {
         return StatusCode::BAD_REQUEST.into_response();
     };
-    let Ok(target) = TcpStream::connect(("127.0.0.1", port)).await else {
+    let target = if state
+        .preview_port
+        .get()
+        .is_none_or(|allowed| *allowed == port)
+    {
+        TcpStream::connect(("127.0.0.1", port)).await.ok()
+    } else {
+        None
+    };
+    let Some(target) = target else {
         return (StatusCode::BAD_GATEWAY, [("x-t3-tunnel-port-refused", "1")]).into_response();
     };
     state.tunnels.fetch_add(1, Ordering::SeqCst);

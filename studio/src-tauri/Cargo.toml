@@ -135,7 +135,7 @@ portable-pty = "0.9"
 qrcodegen = "=1.8.0"
 rand = "0.8"
 reqwest = { version = "=0.13.4", default-features = false, features = ["json", "rustls"] }
-rustls = { version = "=0.23.43", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
+rustls = { version = "=0.23.46", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
 rustls-pki-types = "=1.15.1"
 rustls-platform-verifier = "=0.7.0"
 rmcp = { version = "=3.0.0" }

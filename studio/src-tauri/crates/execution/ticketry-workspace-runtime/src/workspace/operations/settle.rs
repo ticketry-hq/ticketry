@@ -147,7 +147,9 @@ impl WorkspaceOperationJournal {
             WorkspaceOperationError::invalid("The Workspace Operation ID is not a UUID.")
         })?;
 
-        let transaction = self.database().begin().await?;
+        // The guard orders journal callers only; other writers share the file,
+        // so take SQLite's write lock up front (see `begin_write`).
+        let transaction = ticketry_work_management::begin_write(self.database()).await?;
         let current = load(&transaction, &operation_id).await?;
         if let Some(settled) = already_settled(&current, &outcome)? {
             transaction.commit().await?;

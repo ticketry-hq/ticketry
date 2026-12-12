@@ -145,7 +145,19 @@ that saving a Story does not launch an agent and that provider activation or a
 binding does not guarantee launch readiness. Loading, unavailable workflow
 and provider errors are visible with Retry. It follows authoritative changes,
 dismisses on selection switch/deletion/retyping and restores the surviving
-trigger on user close. Opening it starts no work. Its Launch controls name the
+trigger on user close. Opening it starts no work and sends no mutation;
+the one exception is the Person's Resume point (`UpdateResumePoint`, CDN-3684,
+spec decision 10). It is saved 200 ms after the captured place (the selected
+project, module or ticket, or a remembered tab) changes, and records the place
+current when it fires (`studio/src/features/resume-point/controller.ts`). So a
+save armed by opening the Story, or one that records the Story's Details tab,
+may land while the guide is open. `@case-workflow-story-guide` and
+`@case-workflow-tour-guide` settle every armed save before opening the guide
+and keep the stored point as a baseline. Afterwards they settle again and
+require each write, and the point finally stored, to name the opened Story and
+otherwise equal that baseline: no module's selected ticket and no other
+ticket's tab may change, and the Story may only gain its Details tab
+(`studio/e2e/resume-point-writes.ts`). Its Launch controls name the
 subtree action the build offers, read from the `parallelSubtreeRuns` edition
 capability (CODING-2939): core names the parallel **Run subtree**; Pocock,
 which has no parallel action, names **Run subtree serially** and says it starts

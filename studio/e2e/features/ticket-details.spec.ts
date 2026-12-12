@@ -86,16 +86,22 @@ test("[overhaul-web-05] external GraphQL edit appears after canonical refresh", 
 });
 
 test("shows a settlement with its recorded Macs after a retry", { tag: "@case-details-history-settlement" }, async ({ page }) => {
-  let reads = 0;
+  // Every read fails until Try again is pressed. Opening a ticket saves its
+  // Details tab order, and that cache write can make Apollo re-read the
+  // expanding history on its own, so "only the first read fails" would let an
+  // automatic second read hide the failure before anyone sees it.
+  let retried = false;
+  let readsAfterRetry = 0;
   await page.route("**/graphql", async (route) => {
     if (route.request().postDataJSON()?.operationName !== "WorkTrackerTicketHistory") {
       await route.continue();
       return;
     }
-    if (++reads === 1) {
+    if (!retried) {
       await route.fulfill({ json: { errors: [{ message: "Read failed" }] } });
       return;
     }
+    readsAfterRetry += 1;
     await route.fulfill({ json: { data: { history: {
       __typename: "WorktrackerTicketHistoryConnection",
       pageInfo: { __typename: "PageInfo", hasNextPage: false },
@@ -121,7 +127,25 @@ test("shows a settlement with its recorded Macs after a retry", { tag: "@case-de
   const history = page.getByRole("region", { name: "Ticket history" });
   await history.getByRole("button", { name: "History" }).press("Enter");
   await expect(history.getByRole("alert")).toHaveText("Couldn’t load history.");
-  await history.getByRole("button", { name: "Try again" }).click();
+  // Reads succeed only once Try again has been pressed. While an automatic
+  // read is answering, the button reads "Retrying…" and ignores presses, and a
+  // press can be answered before the switch below, so press until it lands.
+  let presses = 0;
+  await expect(async () => {
+    const rows = history.getByTestId("ticket-history-row");
+    if (!(await rows.isVisible())) {
+      const tryAgain = history.getByRole("button", { name: "Try again" });
+      if (await tryAgain.isVisible()) {
+        await tryAgain.click({ timeout: 2_000 });
+        presses += 1;
+        retried = true;
+      }
+    }
+    await expect(rows).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
+  expect(presses).toBeGreaterThan(0);
+  expect(readsAfterRetry).toBeGreaterThan(0);
+  await expect(history.getByRole("alert")).toHaveCount(0);
   await expect(history.getByTestId("ticket-history-row")).toContainText("Kept Kept title from Alice · Office Mac");
   await expect(history.getByTestId("ticket-history-row")).toContainText("Replaced Replaced title from Bob · Old Mac");
 });
@@ -393,7 +417,9 @@ test("opens the status command by keyboard, cancels, then persists a choice", { 
     await openModule(page, names.module);
     await openWorkItem(page, names.reorderFirst);
     const history = page.getByRole("region", { name: "Ticket history" });
-    await history.getByRole("button", { name: "History" }).click();
+    // A pointer click in Details engages the body for typing, which would
+    // swallow the bare `s` below; Enter expands History without engaging.
+    await history.getByRole("button", { name: "History" }).press("Enter");
     await expect(history.getByText("No history yet.")).toBeVisible();
     const status = page.getByTestId("status-row");
     await expect(status).toContainText("Ideas");
@@ -437,7 +463,7 @@ test("opens the status command by keyboard, cancels, then persists a choice", { 
       .toBe(expectedColor);
 
     await page.reload();
-    await history.getByRole("button", { name: "History" }).click();
+    await history.getByRole("button", { name: "History" }).press("Enter");
     await expect(history.getByTestId("ticket-history-row")).toContainText("Moved from Ideas to Grill");
     await expect(page.getByTestId("issue-name")).toContainText(names.reorderFirst);
     await expect(page.getByTestId("status-row")).toContainText("Grill");

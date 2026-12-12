@@ -8,7 +8,8 @@ use ticketry_work_management::ModuleLinkStore;
 
 use crate::{
     worktree::create::test_support::{git, repository},
-    WorkspaceOperationJournal, WorktreeOperations,
+    RepositoryLocks, WorkspaceOperationJournal, WorktreeChangesService, WorktreeCreateService,
+    WorktreeDiscardService, WorktreeOperations,
 };
 
 pub(super) struct Fixture {
@@ -73,7 +74,10 @@ impl Fixture {
             .await
             .unwrap();
         let journal = WorkspaceOperationJournal::new(db.clone());
-        let operations = runtime.worktree_operations().unwrap().clone();
+        // The installed runtime's operations come from the dev-dependency
+        // copy of this crate, a distinct type in unit tests; build this
+        // crate's own over the same database instead.
+        let operations = operations(db.clone(), journal.clone());
         Self {
             directory,
             db,
@@ -96,6 +100,23 @@ impl Fixture {
         add_checkout(&self.repository, &checkout, &["-b", &format!("t3/{name}")]);
         checkout.canonicalize().unwrap()
     }
+}
+
+fn operations(db: DatabaseConnection, journal: WorkspaceOperationJournal) -> WorktreeOperations {
+    // Adoption publishes its facts through the runs outbox, as the
+    // installed runtime does once the outbox is adopted.
+    let events = Some(
+        ticketry_runs::RunsServices::new(db.clone())
+            .outbox()
+            .events()
+            .clone(),
+    );
+    let locks = RepositoryLocks::shared();
+    let create =
+        WorktreeCreateService::new(db.clone(), journal.clone(), events.clone(), locks.clone());
+    let discard = WorktreeDiscardService::new(db, journal, events, locks);
+    let changes = WorktreeChangesService::from_status(create.status_service().clone());
+    WorktreeOperations::new(create, discard, changes)
 }
 
 pub(super) fn add_checkout(repository: &Path, checkout: &Path, options: &[&str]) {

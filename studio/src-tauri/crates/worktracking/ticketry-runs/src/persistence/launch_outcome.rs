@@ -7,15 +7,13 @@
 
 use async_trait::async_trait;
 use chrono::Utc;
-use sea_orm::{
-    sea_query::Expr, ColumnTrait, DatabaseTransaction, EntityTrait, QueryFilter,
-    SqliteTransactionMode, TransactionOptions, TransactionTrait,
-};
+use sea_orm::{sea_query::Expr, ColumnTrait, DatabaseTransaction, EntityTrait, QueryFilter};
 use serde_json::{json, Value};
 
 use super::entities::launch_effect as launch_effect_entity;
 use super::launch_claim::{database_uuid, validate_owner};
 use super::repositories::launch_effect;
+use super::write_transaction::begin_write;
 use super::{
     attempt_commands, timestamp, AttemptOutcome, AutomationAttemptProjection, EffectService,
     LaunchEffectRecord, RunsPersistenceError, RunsPersistenceErrorCode, TerminalFact,
@@ -129,13 +127,7 @@ impl EffectService {
         let effect_id = database_uuid(effect_id);
         // Reserve the writer before reading the effect. A deferred WAL
         // read-to-write upgrade can fail immediately despite busy_timeout.
-        let transaction = self
-            .database()
-            .begin_with_options(TransactionOptions {
-                sqlite_transaction_mode: Some(SqliteTransactionMode::Immediate),
-                ..TransactionOptions::default()
-            })
-            .await?;
+        let transaction = begin_write(self.database()).await?;
         let current = load(&transaction, &effect_id).await?;
 
         if let Some(settled) = already_settled(&current, &outcome)? {

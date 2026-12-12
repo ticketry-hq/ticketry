@@ -450,14 +450,16 @@ featureSuite("descriptions-and-documents", () => {
       )).map((row) => row.relPath)
     ).toContain("REPORT.html");
 
-    await openModule(page, moduleRow.name);
-    await openWorkItem(page, workItem.name);
+    // Listen before navigating: the synced Resume point can restore this
+    // ticket on startup, and its open document frames load while hidden.
     const assetResponse = page.waitForResponse((response) =>
       response.url().endsWith("/report.css") && response.ok()
     );
     const escapedAssetResponse = page.waitForResponse((response) =>
       response.url().endsWith("/leak.css")
     );
+    await openModule(page, moduleRow.name);
+    await openWorkItem(page, workItem.name);
     await page.getByRole("tablist", { name: "Workspace tabs" })
       .getByRole("tab", { name: "REPORT" }).click();
     const response = await assetResponse;

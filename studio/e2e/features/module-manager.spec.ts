@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { getModules, getWorkItem } from "../support";
 import { featureSuite } from "./featureSuite";
 import { managerFixture, refuseNext, visitManager, readManagerModule, launchManagerAgents } from "../module-manager-support";
+import { expectResumePointKeptPlace, isResumePointWrite, settleResumePoint, watchResumePointWrites } from "../resume-point-writes";
 
 featureSuite("module-manager", { isolation: "case" }, () => {
   test("creates, switches, and searches the visible module workspace", { tag: "@case-manager-workspace" }, async ({ page, request }) => {
@@ -65,7 +66,13 @@ featureSuite("module-manager", { isolation: "case" }, () => {
     try {
       const manager = await visitManager(page, fixture.first.name);
       const writes: string[] = [];
-      page.on("request", (request) => { const op = request.postDataJSON()?.operationName; if ((op?.startsWith("Update") || op?.startsWith("Reorder"))) writes.push(op); });
+      // A Resume point save, armed by visitManager or by a click below, may land here.
+      const resumePoints = watchResumePointWrites(page);
+      const opened = {
+        projectId: fixture.project.id, moduleId: fixture.first.id, ticketId: null, untouchedModules: [fixture.second.id],
+      };
+      const baseline = await settleResumePoint(page, request, resumePoints, opened);
+      page.on("request", (request) => { const op = request.postDataJSON()?.operationName; if ((op?.startsWith("Update") || op?.startsWith("Reorder")) && !isResumePointWrite(op)) writes.push(op); });
       const search = manager.getByRole("searchbox", { name: "Search modules" });
       await search.fill(`  ${fixture.second.name.toUpperCase()}  `);
       await expect(manager.getByRole("button", { name: `Inspect ${fixture.second.name}`, exact: true })).toBeVisible();
@@ -89,6 +96,7 @@ featureSuite("module-manager", { isolation: "case" }, () => {
       await expect(manager.getByRole("tree", { name: `Stories in ${fixture.first.name}` })).toHaveCount(0);
       await expect(page.getByRole("tab", { name: fixture.first.name, exact: true })).toHaveAttribute("aria-selected", "true");
       expect(writes).toEqual([]);
+      await expectResumePointKeptPlace(page, request, resumePoints, opened, baseline);
     } finally { await fixture.cleanup(); }
   });
 

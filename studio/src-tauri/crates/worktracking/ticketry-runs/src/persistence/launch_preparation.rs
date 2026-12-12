@@ -9,8 +9,7 @@ use async_trait::async_trait;
 use chrono::Utc;
 use sea_orm::{
     ActiveModelTrait, ActiveValue::NotSet, ActiveValue::Set, ColumnTrait, Condition,
-    DatabaseTransaction, EntityTrait, QueryFilter, SqliteTransactionMode, TransactionOptions,
-    TransactionTrait,
+    DatabaseTransaction, EntityTrait, QueryFilter,
 };
 use serde_json::json;
 use std::time::Instant;
@@ -19,9 +18,10 @@ use crate::board_chat_move::FreshBoardChatMove;
 
 use super::entities::{agent_run as agent_run_entity, launch_effect as launch_effect_entity};
 use super::repositories::launch_effect;
+use super::write_transaction::begin_write;
 use super::{
-    timestamp, work_item_scope, EffectService, LaunchEffectRecord,
-    LaunchIntent, NewStatusEvent, RunsPersistenceError, RunsPersistenceErrorCode,
+    timestamp, work_item_scope, EffectService, LaunchEffectRecord, LaunchIntent, NewStatusEvent,
+    RunsPersistenceError, RunsPersistenceErrorCode,
 };
 
 /// The complete input to a launch.
@@ -116,13 +116,7 @@ impl EffectService {
         let intent = normalize(request.intent.clone())?;
         // Reserve the writer before reading launch identities. A deferred WAL
         // snapshot cannot upgrade after concurrent lifecycle writes commit.
-        let transaction = self
-            .database()
-            .begin_with_options(TransactionOptions {
-                sqlite_transaction_mode: Some(SqliteTransactionMode::Immediate),
-                ..TransactionOptions::default()
-            })
-            .await?;
+        let transaction = begin_write(self.database()).await?;
         validate_work_item_scope(&transaction, &intent).await?;
 
         if let Some(existing) = launch_effect_entity::Entity::find_by_id(&intent.effect_id)

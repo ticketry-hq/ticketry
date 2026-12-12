@@ -47,6 +47,7 @@ import {
   type WorkItemRow,
 } from "../support";
 import { failGraphqlOperation, holdGraphqlOperation } from "../graphql-failure-injection";
+import { expectResumePointKeptPlace, isResumePointWrite, settleResumePoint, watchResumePointWrites } from "../resume-point-writes";
 import {
   closeStatePolicy,
   disposableTaskType,
@@ -1816,10 +1817,14 @@ featureSuite("workflows-and-issue-types", { profile: "first-run", isolation: "ca
     });
     expect(await launchBinding(request, fixture.storyType.id, emptyState.id)).toBeUndefined();
     const mutations: string[] = [];
+    // Opening the Story, and any later click, arms a delayed Resume point save.
+    const resumePoints = watchResumePointWrites(page);
     page.on("request", (sent) => {
       if (!sent.url().endsWith("/graphql")) return;
       const body = sent.postDataJSON() as { operationName?: string; query?: string } | null;
-      if (body?.query?.trimStart().startsWith("mutation")) mutations.push(body.operationName ?? "");
+      if (body?.query?.trimStart().startsWith("mutation") && !isResumePointWrite(body.operationName)) {
+        mutations.push(body.operationName ?? "");
+      }
     });
 
     await openModule(page, names.module);
@@ -1828,6 +1833,8 @@ featureSuite("workflows-and-issue-types", { profile: "first-run", isolation: "ca
     const trigger = page.getByRole("button", { name: "Story workflow guide", exact: true });
     const guide = page.getByRole("dialog", { name: "Story workflow guide", exact: true });
     const before = mutations.length;
+    const opened = { projectId: fixture.project.id, moduleId: fixture.module.id, ticketId: fixture.parent.id };
+    const baseline = await settleResumePoint(page, request, resumePoints, opened);
 
     const release = await failGraphqlOperation(page, "WorkTrackerProjectOpen");
     await trigger.click();
@@ -1867,6 +1874,7 @@ featureSuite("workflows-and-issue-types", { profile: "first-run", isolation: "ca
     await guide.getByRole("button", { name: "Close dialog" }).click();
     await expect(guide).toHaveCount(0);
     expect(mutations.slice(before)).toEqual([]);
+    await expectResumePointKeptPlace(page, request, resumePoints, opened, baseline);
     expect((await getWorkItem(request, fixture.parent.id)).state_id).toBe(start.id);
     await page.reload();
     await openWorkItem(page, names.parent);

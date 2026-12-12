@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use sea_orm::{ConnectionTrait, DbBackend, Statement, TransactionTrait};
+use sea_orm::{ConnectionTrait, DbBackend, Statement};
 
 use super::{RunsPersistenceError, RunsPersistenceErrorCode};
 
@@ -32,7 +32,9 @@ pub async fn install(
     bridge_from: Option<&str>,
     stable_digest: &str,
 ) -> Result<(), RunsPersistenceError> {
-    let transaction = database.begin().await.map_err(storage)?;
+    let transaction = super::write_transaction::begin_write(database)
+        .await
+        .map_err(storage)?;
     bridge(&transaction, bridge_from).await?;
     reconcile_attempt_columns(&transaction).await?;
     reconcile_agent_run_columns(&transaction).await?;
@@ -62,7 +64,9 @@ pub async fn install(
 pub async fn upgrade_v1(
     database: &sea_orm::DatabaseConnection,
 ) -> Result<(), RunsPersistenceError> {
-    let transaction = database.begin().await.map_err(storage)?;
+    let transaction = super::write_transaction::begin_write(database)
+        .await
+        .map_err(storage)?;
     rebuild_premerge_agent_runs(&transaction).await?;
     reconcile_attempt_columns(&transaction).await?;
     reconcile_agent_run_columns(&transaction).await?;

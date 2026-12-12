@@ -76,10 +76,17 @@ featureSuite("mcp-server-and-tools", { isolation: "case" }, () => {
     await expect(attachment).toContainText(
       `${Buffer.byteLength(attachmentContents)} B`,
     );
+    // Registered attachments resolve by identity, not a stored file path,
+    // because their bytes are kept per Mac (CDN-3685); download to prove it.
     await expect(attachment).toHaveAttribute(
       "href",
-      /worktracker\/attachments\/e2e-implementation-notes\.md$/,
+      /\/documents\/attachments\/[a-f0-9-]+$/i,
     );
+    const downloaded = await page.request.get((await attachment.getAttribute("href"))!);
+    expect(downloaded.ok()).toBe(true);
+    expect(downloaded.headers()["content-disposition"])
+      .toContain("e2e-implementation-notes.md");
+    expect(await downloaded.text()).toBe(attachmentContents);
 
     await page.reload();
     await expect(page.getByTestId("attachments").getByRole("link", {

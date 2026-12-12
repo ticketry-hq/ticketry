@@ -5,13 +5,12 @@
 //! status event, and claiming a different one is a conflict rather than a
 //! silent rewrite of what subscribers were already told.
 
-use sea_orm::{
-    sea_query::Expr, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, TransactionTrait,
-};
+use sea_orm::{sea_query::Expr, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 
 use super::attempt_commands::{append_attempt_event, attempt_with_project, conflict, now};
 use super::attempt_queries::{database_uuid, project};
 use super::entities::automation_attempt as automation_attempt_entity;
+use super::write_transaction::begin_write;
 use super::{
     AutomationAttemptProjection, DeliveryMode, RunsPersistenceError, StatusEventRepository,
 };
@@ -26,7 +25,7 @@ pub async fn record_delivery_mode(
     mode: DeliveryMode,
 ) -> Result<AutomationAttemptProjection, RunsPersistenceError> {
     let attempt_id = database_uuid(attempt_id)?;
-    let transaction = database.begin().await?;
+    let transaction = begin_write(database).await?;
     let (current, project_id) = attempt_with_project(&transaction, &attempt_id).await?;
     if let Some(recorded) = current.delivery_mode.as_deref() {
         transaction.commit().await?;

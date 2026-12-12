@@ -272,7 +272,12 @@ bridge. No case uses the developer's socket or data directory. The eight
 convergence cases migrated from the retired web-app browser spec keep their exact titles and assertions. Case isolation
 exposed order dependencies in three of them, so each now sets up its own
 preconditions. The missing-attachment case first attaches the real file whose
-single row it guards. The append case waits until the human save is readable
+single row it guards. The rendering case's link assertion is the one deliberate
+departure: Attachments on every Mac (CDN-3685, "where the bytes are kept stays
+a per-Mac fact") made a registered attachment link resolve by its identity
+(`/documents/attachments/<id>`, see [Ticket details](ticket-details.md)), not a
+stored file path, so the case downloads the link and checks the file name and
+bytes. The append case waits until the human save is readable
 through MCP before appending. Its live-convergence assertion exposed
 CODING-2912: `append_task_description` committed without publishing a
 work-item fact, so an open ticket never refetched. The append now records an

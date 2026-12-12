@@ -1,10 +1,9 @@
-use sea_orm::{
-    sea_query::Expr, ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter, TransactionTrait,
-};
+use sea_orm::{sea_query::Expr, ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter};
 use serde_json::json;
 
 use super::entities::agent_run;
 use super::work_item_scope;
+use super::write_transaction::begin_write;
 use super::{
     run_holding_in, timestamp, EndOfLifeOrigin, LifecycleAcceptance, LifecycleFact,
     LifecycleService, NewStatusEvent, RunsPersistenceError, RunsPersistenceErrorCode,
@@ -37,7 +36,7 @@ impl LifecycleService {
         &self,
         fact: LifecycleFact,
     ) -> Result<LifecycleAcceptance, RunsPersistenceError> {
-        let transaction = self.database().begin().await?;
+        let transaction = begin_write(self.database()).await?;
         let acceptance = self.apply_lifecycle_fact_in(&transaction, fact).await?;
         transaction.commit().await?;
         if acceptance.applied {
@@ -217,7 +216,7 @@ impl LifecycleService {
         fact: TerminalFact,
         origin: EndOfLifeOrigin,
     ) -> Result<TerminalAcceptance, RunsPersistenceError> {
-        let transaction = self.database().begin().await?;
+        let transaction = begin_write(self.database()).await?;
         let acceptance = self
             .apply_terminal_fact_in_attributed(&transaction, fact, origin)
             .await?;

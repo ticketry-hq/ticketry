@@ -54,7 +54,7 @@ featureSuite("review-findings", () => {
     });
   });
   test.afterAll(async () => { if (fixture.folder) await rm(fixture.folder, { recursive: true, force: true }); });
-  test("gates the panel and counts only direct Implementation children", { tag: "@case-review-findings-scope" }, async ({ page, request }) => {
+  test("gates the panel and counts only direct Implementation children", { tag: "@case-review-findings-scope" }, async ({ page, request }, testInfo) => {
     const catalog = await getWorkflowCatalog(request, fixture.project.id);
     await openModule(page, names.module);
     await openWorkItem(page, names.parent);
@@ -71,11 +71,14 @@ featureSuite("review-findings", () => {
     await page.reload();
     await expect(page.getByTestId("child-issues")).toContainText(other.name);
     await expect(page.getByTestId("findings-panel")).toHaveCount(0);
+    const findingIds: Record<string, string> = {};
     for (const name of ["Direct finding one", "Direct finding two"]) {
-      await callMcpTool("create_review_finding", {
+      const created = await callMcpTool<{ ok?: boolean; task_id?: string }>("create_review_finding", {
         project_id: fixture.project.id, parent_id: fixture.parent.id, name,
         path: "studio/src/features/work-items/findingLocation.ts", line_start: 1, line_end: 1,
       });
+      expect(created.ok).toBe(true);
+      findingIds[name] = created.task_id!;
     }
     const panel = page.getByTestId("findings-panel");
     await expect(panel.getByTestId("finding-row")).toHaveCount(2);
@@ -93,10 +96,28 @@ featureSuite("review-findings", () => {
     await openWorkItem(page, names.parent);
     await expect(panel.getByTestId("findings-queued-count")).toHaveText("0 fixes queued");
     await expect(panel.getByTestId("finding-cancel")).toHaveCount(0);
-    await expect(panel.getByTestId("finding-state")).toHaveText(["Cancelled", "Done"]);
-    await page.reload();
-    await expect(panel.getByTestId("finding-row")).toHaveCount(2);
-    await expect(panel.getByTestId("finding-state")).toHaveText(["Cancelled", "Done"]);
+    // Each resolved finding keeps its own state. Entering Cancelled and Done
+    // gives each the arrival rank of its new state, so the two may tie; equal
+    // ranks are ordered by identity (spec.md "Order", review-findings map).
+    const resolved = [
+      { name: "Direct finding one", state: "Cancelled" },
+      { name: "Direct finding two", state: "Done" },
+    ];
+    const rows = await Promise.all(resolved.map(async (finding) => ({
+      ...finding, row: await getWorkItem(request, findingIds[finding.name]!),
+    })));
+    testInfo.annotations.push({ type: "finding-order", description: rows.map(({ name, row }) => `${name}: rank ${row.rank} id ${row.id}`).join("; ") });
+    const byCodeUnit = (left: string, right: string) => left < right ? -1 : left > right ? 1 : 0;
+    const ordered = rows.sort((left, right) => byCodeUnit(left.row.rank, right.row.rank) || byCodeUnit(left.row.id, right.row.id));
+    for (const pass of ["before reload", "after reload"]) {
+      if (pass === "after reload") await page.reload();
+      await expect(panel.getByTestId("finding-row")).toHaveCount(2);
+      for (const { name, state } of resolved) {
+        await expect(panel.getByTestId("finding-row").filter({ hasText: name }).getByTestId("finding-state"), `${name} ${pass}`).toHaveText(state);
+      }
+      await expect(panel.getByTestId("finding-row"), pass).toContainText(ordered.map(({ name }) => name));
+      await expect(panel.getByTestId("finding-state"), pass).toHaveText(ordered.map(({ state }) => state));
+    }
     await expect(panel.getByTestId("findings-queued-count")).toHaveText("0 fixes queued");
   });
   test("rejects malformed and out-of-phase MCP review findings without creating children", { tag: "@case-review-findings-refusal" }, async ({

@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { resolveEdition } from "../scripts/edition-build-policy.mjs";
+import { expectResumePointKeptPlace, isResumePointWrite, settleResumePoint, watchResumePointWrites } from "./resume-point-writes";
 import { ensureWorkflowFixture } from "./workflow-fixture";
 import {
   CODEX_TEST_MODEL,
@@ -55,11 +56,18 @@ export async function proveTourWorkflowGuide({ page, request }: {
   const currentState = catalog.states.nodes.find((row) => row.id === story.state_id)!;
   expect(currentState).toBeTruthy();
 
+  // Capturing the Story, and any later click, arms a delayed Resume point save
+  // (CDN-3684); it may only record the Story this tour already opened.
+  const resumePoints = watchResumePointWrites(page);
+  const opened = { projectId: workspace.id, moduleId: story.module_id as string, ticketId: story.id };
+  const baseline = await settleResumePoint(page, request, resumePoints, opened);
   const mutations: string[] = [];
   const trackWrites = (sent: { url(): string; postDataJSON(): { query?: string; operationName?: string } | null }) => {
     if (!sent.url().endsWith("/graphql")) return;
     const body = sent.postDataJSON();
-    if (body?.query?.trimStart().startsWith("mutation")) mutations.push(body.operationName ?? "");
+    if (body?.query?.trimStart().startsWith("mutation") && !isResumePointWrite(body.operationName)) {
+      mutations.push(body.operationName ?? "");
+    }
   };
   page.on("request", trackWrites);
   await page.getByTestId("onboarding-story-workflow-guide").click();
@@ -74,6 +82,7 @@ export async function proveTourWorkflowGuide({ page, request }: {
   await expect(page.getByTestId("onboarding-story-workflow-guide")).toBeFocused();
   expect(mutations).toEqual([]);
   page.off("request", trackWrites);
+  await expectResumePointKeptPlace(page, request, resumePoints, opened, baseline);
   await page.getByTestId("onboarding-finish").click();
   await expect(tour).toHaveCount(0);
   expect((await getWorkspace(request)).onboarding_required).toBe(false);
@@ -119,11 +128,16 @@ async function proveCoreWorkflowGuide(page: Page, request: APIRequestContext, pr
   const catalog = await getWorkflowCatalog(request, projectId);
   const currentState = catalog.states.nodes.find(row => row.id === story.state_id)!;
   expect(currentState).toBeTruthy();
+  const resumePoints = watchResumePointWrites(page);
+  const opened = { projectId, moduleId: story.module_id as string, ticketId: story.id };
+  const baseline = await settleResumePoint(page, request, resumePoints, opened);
   const writes: string[] = [];
   const trackWrites = (sent: { url(): string; postDataJSON(): { query?: string; operationName?: string } | null }) => {
     if (!sent.url().endsWith("/graphql")) return;
     const body = sent.postDataJSON();
-    if (body?.query?.trimStart().startsWith("mutation")) writes.push(body.operationName ?? "");
+    if (body?.query?.trimStart().startsWith("mutation") && !isResumePointWrite(body.operationName)) {
+      writes.push(body.operationName ?? "");
+    }
   };
   const trigger = page.getByRole("button", { name: "Story workflow guide", exact: true });
   const guide = page.getByRole("dialog", { name: "Story workflow guide", exact: true });
@@ -139,5 +153,6 @@ async function proveCoreWorkflowGuide(page: Page, request: APIRequestContext, pr
   await expect(guide).toContainText(`For Story: ${storyName}`);
   expect(writes).toEqual([]);
   page.off("request", trackWrites);
+  await expectResumePointKeptPlace(page, request, resumePoints, opened, baseline);
   expect((await getWorkItems(request, projectId)).find(row => row.id === story.id)?.state_id).toBe(currentState.id);
 }

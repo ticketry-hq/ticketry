@@ -61,6 +61,7 @@ mod status_wakeup;
 pub(crate) mod timestamp;
 mod work_item_scope;
 mod workflow_chat;
+mod write_transaction;
 
 pub use adoption::{
     adopt, ensure_adopted, outbox_adopted, preflight, AdoptionEvidence, DjangoGeneration,

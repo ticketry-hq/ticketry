@@ -10,14 +10,12 @@
 //! found the end at a fence) settles that launch `run_ended_before_launch`
 //! without touching the run's outcome.
 
-use sea_orm::{
-    ConnectionTrait, DatabaseConnection, DatabaseTransaction, DbBackend, Statement,
-    TransactionTrait,
-};
+use sea_orm::{ConnectionTrait, DatabaseConnection, DatabaseTransaction, DbBackend, Statement};
 
 use serde_json::json;
 
 use super::launch_end_settlement::{settle_for_ended_run_in, EndedLaunch};
+use super::write_transaction::begin_write;
 use super::{
     record_chat_cleanup_in, run_holding_in, timestamp, work_item_scope, EndOfLifeOrigin,
     NewStatusEvent, RunsPersistenceError, RunsPersistenceErrorCode, RunsServices, TerminalFact,
@@ -41,7 +39,7 @@ pub async fn end_chat_run(
     lease_owner: Option<&str>,
 ) -> Result<ChatRunEnd, RunsPersistenceError> {
     let runs = RunsServices::new(database.clone());
-    let transaction = database.begin().await?;
+    let transaction = begin_write(database).await?;
     let ended = transaction
         .query_one_raw(Statement::from_sql_and_values(
             DbBackend::Sqlite,
@@ -99,7 +97,7 @@ pub async fn close_chat_run(
     agent_run_id: &str,
 ) -> Result<(), RunsPersistenceError> {
     let runs = RunsServices::new(database.clone());
-    let transaction = database.begin().await?;
+    let transaction = begin_write(database).await?;
     let row = transaction
         .query_one_raw(Statement::from_sql_and_values(
             DbBackend::Sqlite,

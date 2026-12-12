@@ -1,10 +1,11 @@
 //! Persist a continued handoff's advisory observation with its status event.
 
 use chrono::Utc;
-use sea_orm::{ActiveModelTrait, ActiveValue::Set, EntityTrait, IntoActiveModel, TransactionTrait};
+use sea_orm::{ActiveModelTrait, ActiveValue::Set, EntityTrait, IntoActiveModel};
 use serde_json::json;
 
 use super::entities::agent_run;
+use super::write_transaction::begin_write;
 use super::{timestamp, LifecycleService, NewStatusEvent, RunsPersistenceError};
 
 impl LifecycleService {
@@ -15,7 +16,7 @@ impl LifecycleService {
         agent_run_id: &str,
         report: Option<String>,
     ) -> Result<(), RunsPersistenceError> {
-        let transaction = self.database().begin().await?;
+        let transaction = begin_write(self.database()).await?;
         let Some(run) = agent_run::Entity::find_by_id(agent_run_id)
             .one(&transaction)
             .await?

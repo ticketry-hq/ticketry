@@ -3,7 +3,6 @@ use sea_orm::{
     ActiveValue::NotSet,
     ActiveValue::Set,
     ColumnTrait, DatabaseConnection, DatabaseTransaction, EntityTrait, QueryFilter,
-    TransactionTrait,
 };
 use serde_json::{json, Value};
 
@@ -11,6 +10,7 @@ use super::attempt_queries::{database_uuid, project};
 use super::entities::automation_attempt as automation_attempt_entity;
 use super::repositories::{automation_attempt, NewStatusEvent};
 use super::work_item_scope;
+use super::write_transaction::begin_write;
 use super::{
     AttemptOutcome, AutomationAttemptProjection, AutomationAttemptRecord, RunsPersistenceError,
     RunsPersistenceErrorCode, StatusEventRepository, TransitionOccurrence,
@@ -21,7 +21,7 @@ pub async fn materialize_root(
     events: &StatusEventRepository,
     occurrence: &TransitionOccurrence,
 ) -> Result<AutomationAttemptProjection, RunsPersistenceError> {
-    let transaction = database.begin().await?;
+    let transaction = begin_write(database).await?;
     let attempt = materialize_root_in(&transaction, Some(events), occurrence, None).await?;
     transaction.commit().await?;
     events.wake_committed();
@@ -111,7 +111,7 @@ pub async fn record_outcome(
     attempt_id: &str,
     outcome: AttemptOutcome,
 ) -> Result<AutomationAttemptProjection, RunsPersistenceError> {
-    let transaction = database.begin().await?;
+    let transaction = begin_write(database).await?;
     let projection = record_outcome_in(&transaction, events, attempt_id, outcome).await?;
     transaction.commit().await?;
     // A wake-up is a hint, never history. Publishing one for an idempotent
@@ -264,7 +264,7 @@ pub async fn dismiss(
     attempt_id: &str,
 ) -> Result<AutomationAttemptProjection, RunsPersistenceError> {
     let attempt_id = database_uuid(attempt_id)?;
-    let transaction = database.begin().await?;
+    let transaction = begin_write(database).await?;
     let (current, project_id) = attempt_with_project(&transaction, &attempt_id).await?;
     if current.status != "failed" {
         return Err(RunsPersistenceError::new(
@@ -317,7 +317,7 @@ pub async fn retry(
     source_id: &str,
 ) -> Result<AutomationAttemptProjection, RunsPersistenceError> {
     let source_id = database_uuid(source_id)?;
-    let transaction = database.begin().await?;
+    let transaction = begin_write(database).await?;
     let (source, project_id) = attempt_with_project(&transaction, &source_id).await?;
     if source.status != "failed" {
         return Err(RunsPersistenceError::new(

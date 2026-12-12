@@ -190,7 +190,13 @@ async fn a_removed_macs_late_relay_still_meets_the_tombstone() {
     );
 
     for edit_number in 1..=130 {
-        edit(&relay, &module, Some(&format!("Relay edit {edit_number:03}")), None).await;
+        edit(
+            &relay,
+            &module,
+            Some(&format!("Relay edit {edit_number:03}")),
+            None,
+        )
+        .await;
     }
     add_tag(&removed, &ticket, "late").await;
     let mut late_link = BoardLink::new();
@@ -205,13 +211,20 @@ async fn a_removed_macs_late_relay_still_meets_the_tombstone() {
         .await
         .unwrap());
 
-    let held = status(&deleting).await.held_changes;
+    // An incoming edit can advance the relay's frontier and release a
+    // previously acknowledged row. Only the suffix above the removed
+    // Mac's frozen bound is protected by this barrier.
+    let bound = retained_bound(&deleting, removed.mac_id()).await;
+    let held = protected_changes(&deleting, bound).await;
     rounds(&deleting, &relay, 1).await;
     assert!(
         find(&deleting, &ticket).await.is_none(),
         "the first round stops before the removed Mac's label"
     );
-    let name = read(&deleting, &module).await["name"].as_str().unwrap().to_owned();
+    let name = read(&deleting, &module).await["name"]
+        .as_str()
+        .unwrap()
+        .to_owned();
     let applied: i64 = name.strip_prefix("Relay edit ").unwrap().parse().unwrap();
     assert!(applied < 130, "{name}");
     let first = status(&deleting).await;
@@ -221,11 +234,13 @@ async fn a_removed_macs_late_relay_still_meets_the_tombstone() {
         }),
         "{first:?}"
     );
+    let protected = protected_changes(&deleting, bound).await;
     assert!(
-        first.held_changes >= held + applied,
-        "nothing held before the round is released: {} < {held} + {applied}",
-        first.held_changes
+        protected.starts_with(&held),
+        "lost a protected change: {held:?} -> {protected:?}"
     );
+    assert!(protected.len() >= held.len() + applied as usize);
+    assert_eq!(retained_bound(&deleting, removed.mac_id()).await, bound);
     assert!(
         holds_prompt(&deleting, "Superseded while a Mac is away").await,
         "the removed Mac's frozen bound holds the superseded prompt"
@@ -244,6 +259,38 @@ async fn a_removed_macs_late_relay_still_meets_the_tombstone() {
             .any(|wait| wait.reason == JournalWaitReason::Departing),
         "the barrier passes once the relay has drained past the removal: {settled:?}"
     );
+}
+
+async fn retained_bound(board: &BoardBackend, peer: &str) -> i64 {
+    use sea_orm::{ConnectionTrait, DbBackend, Statement};
+    board
+        .database()
+        .query_one_raw(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "SELECT retained_bound FROM board_sync_peer_acks WHERE peer_id = ?",
+            [peer.into()],
+        ))
+        .await
+        .unwrap()
+        .unwrap()
+        .try_get("", "retained_bound")
+        .unwrap()
+}
+
+async fn protected_changes(board: &BoardBackend, bound: i64) -> Vec<String> {
+    use sea_orm::{ConnectionTrait, DbBackend, Statement};
+    board
+        .database()
+        .query_all_raw(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "SELECT change_id FROM board_sync_changes WHERE sequence > ? ORDER BY sequence",
+            [bound.into()],
+        ))
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|row| row.try_get("", "change_id").unwrap())
+        .collect()
 }
 
 /// Whether the journal still holds the Person preference write that set this prompt.

@@ -17,6 +17,8 @@ pub struct Model {
     pub work_item_revision: i64,
     pub workflow_revision: i32,
     pub destination_auto_start: bool,
+    // The author uses this local snapshot to finish a committed launch.
+    #[seaography(ignore)]
     pub auto_start_binding: Option<Json>,
     pub handoff: bool,
     pub origin: String,

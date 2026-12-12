@@ -16,6 +16,19 @@ mod project_aggregate_delete;
 #[path = "work_management_schema/state_views.rs"]
 mod state_views;
 
+#[tokio::test]
+async fn committed_launch_binding_stays_private_to_the_author() {
+    let sdl = ticketry_graphql_schema::generated_schema_sdl()
+        .await
+        .expect("build generated contract");
+    assert!(sdl.contains("type WorktrackerTransitionoccurrence {"));
+    assert!(sdl.contains("destinationAutoStart: Boolean!"));
+    assert!(
+        !sdl.contains("autoStartBinding:"),
+        "the launch snapshot must stay out of GraphQL objects, filters and ordering"
+    );
+}
+
 mod work_item_aggregate {
     use sea_orm::Database;
     use seaography::async_graphql::Value;

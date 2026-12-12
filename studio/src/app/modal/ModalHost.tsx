@@ -5,7 +5,7 @@ import type {
   PromptInputPayload,
 } from "../../features/agents/terminal";
 import type { ParentUpdatePayload } from "../../features/studio/modals/ParentUpdate";
-import type { T3WorktreeLinkPayload } from "../../features/agents/worktrees/t3-adoption/T3WorktreeLinkDialog";
+import type { T3WorktreeLinkPayload } from "../../features/agents/worktrees/t3-adoption";
 import { studioRuntime } from "../../runtime";
 import {
   createLazyModalComponents,

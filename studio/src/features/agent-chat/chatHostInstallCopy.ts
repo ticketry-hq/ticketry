@@ -122,10 +122,10 @@ const FROM_FILE: InstallAction = { command: "installFromFile", label: "Install f
 const RETRY: InstallAction = { command: "install", label: "Retry" };
 const CANCEL: InstallAction = { command: "cancel", label: "Cancel" };
 
-function base(sentence: string, rest: Partial<InstallCopy> = {}): InstallCopy {
+function base(sentence: string, overrides: Partial<InstallCopy> = {}): InstallCopy {
   return {
     sentence, tone: "neutral", working: false, progress: null,
-    actions: [], note: sentence, delayMs: null, live: null, ...rest,
+    actions: [], note: sentence, delayMs: null, live: null, ...overrides,
   };
 }
 

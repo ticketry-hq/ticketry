@@ -42,6 +42,7 @@ const PUBLIC_ENTRYPOINTS = new Set([
   "features/agents/terminal/instantRunTickets",
   "features/agents/types",
   "features/agents/worktrees",
+  "features/agents/worktrees/t3-adoption",
   "features/agents/worktrees/worktreeTrustDeferrals",
   "features/studio/lib/liveTerminalCycle",
   "features/studio/lib/moduleFolderPath",

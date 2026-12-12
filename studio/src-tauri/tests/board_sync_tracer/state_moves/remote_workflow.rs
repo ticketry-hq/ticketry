@@ -5,7 +5,10 @@ use ticketry_agent_execution::{
     BoardWorkflowOutcome, BoardWorkflowRequest,
 };
 use ticketry_board_sync::work_item_state_stamp;
-use ticketry_entities::{agent_run, automation_attempt, issue};
+use ticketry_entities::{
+    agent_run, automation_attempt, issue, issue_type, issue_type_transition, launch_binding,
+    state as state_row,
+};
 use ticketry_launch::{ChatHostSlot, Delivery, RunStanding};
 use ticketry_runs::{LaunchIntent, PrepareLaunchRequest, RunHostKind, RunSnapshot, RunsServices};
 use ticketry_work_management::{
@@ -197,6 +200,16 @@ async fn check_owned_workflow(action: BoardWorkflowAction, author_move: AuthorMo
         ))
         .await
         .unwrap();
+    // This fixture copies the initial database. Give the owner its own
+    // stale-write counter, as a snapshot install would, with identical policy.
+    database
+        .execute_raw(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "UPDATE worktracker_issuetype SET workflow_revision = 1 WHERE id = ?",
+            [board.kind.as_str().unwrap().replace('-', "").into()],
+        ))
+        .await
+        .unwrap();
     sync(&board.left, &board.right, &mut BoardLink::new()).await;
     let sender_ticket = issue::Entity::find_by_id(&ticket_id)
         .one(board.left.database())
@@ -208,6 +221,10 @@ async fn check_owned_workflow(action: BoardWorkflowAction, author_move: AuthorMo
         .await
         .unwrap()
         .unwrap();
+    assert_ne!(
+        revision(&board.left, &board.kind).await,
+        revision(&board.right, &board.kind).await,
+    );
     assert_ne!(sender_ticket.state_revision, receiver_ticket.state_revision);
     let sender_stamp = work_item_state_stamp(board.left.database(), &ticket_id)
         .await
@@ -240,6 +257,7 @@ async fn check_owned_workflow(action: BoardWorkflowAction, author_move: AuthorMo
         destination_state_id: board.review.as_str().unwrap().replace('-', ""),
         source_state_stamp: sender_stamp,
         workflow_revision: revision(&board.left, &board.kind).await.as_i64().unwrap() as i32,
+        policy_observation: observe_policy(&board, board.review.as_str().unwrap()).await,
         action,
     };
     let receive =
@@ -491,14 +509,33 @@ async fn check_owned_workflow(action: BoardWorkflowAction, author_move: AuthorMo
             assert!(host.ends.lock().unwrap().is_empty());
         }
         BoardWorkflowAction::Continue => {
+            field(
+                &board.right,
+                r#"mutation($t:String!,$s:String!,$r:Int!){upsert_issue_type_launch_binding(issue_type_id:$t,state_id:$s,workflow_revision:$r,prompt:"Unseen policy edit"){prompt}}"#,
+                json!({"t":board.kind,"s":board.review,"r":revision(&board.right, &board.kind).await}),
+                "upsert_issue_type_launch_binding",
+            ).await;
+            assert_eq!(
+                receive(request.clone()).await,
+                Err("workflow_state_changed")
+            );
+            assert!(host.deliveries.lock().unwrap().is_empty());
+            field(
+                &board.right,
+                r#"mutation($t:String!,$s:String!,$r:Int!){upsert_issue_type_launch_binding(issue_type_id:$t,state_id:$s,workflow_revision:$r,prompt:"Review this ticket."){prompt}}"#,
+                json!({"t":board.kind,"s":board.review,"r":revision(&board.right, &board.kind).await}),
+                "upsert_issue_type_launch_binding",
+            ).await;
             host.answer([Ok(Delivery::InFlight)]);
             assert_eq!(
                 receive(request.clone()).await,
                 Ok(BoardWorkflowOutcome::InFlight)
             );
+            let competing_destination = competing_destination.unwrap();
             assert_eq!(
                 receive(BoardWorkflowRequest {
-                    destination_state_id: competing_destination.unwrap(),
+                    policy_observation: observe_policy(&board, &competing_destination).await,
+                    destination_state_id: competing_destination,
                     ..request.clone()
                 })
                 .await,
@@ -524,7 +561,10 @@ async fn check_owned_workflow(action: BoardWorkflowAction, author_move: AuthorMo
                     database,
                     &offline,
                     board.left.mac_id(),
-                    request.clone(),
+                    BoardWorkflowRequest {
+                        workflow_revision: request.workflow_revision + 100,
+                        ..request.clone()
+                    },
                 )
             };
             assert_eq!(replay().await, Ok(BoardWorkflowOutcome::InFlight));
@@ -554,7 +594,14 @@ async fn check_owned_workflow(action: BoardWorkflowAction, author_move: AuthorMo
             target_state_id: request.destination_state_id.clone(),
             origin: TransitionOrigin::Human,
         };
-        let request = &request;
+        // Sync delivered the owner's edit and revert. Both advance the
+        // author's guard, while the final policy and delivery stay the same.
+        let refreshed = BoardWorkflowRequest {
+            workflow_revision: revision(&board.left, &board.kind).await.as_i64().unwrap() as i32,
+            ..request.clone()
+        };
+        assert_ne!(refreshed.workflow_revision, request.workflow_revision);
+        let request = &refreshed;
         let owner_mac = board.right.mac_id();
         let send = |lost_reply| {
             move |owner: String, pinned: BoardWorkflowRequest| {
@@ -638,4 +685,40 @@ async fn prepare_workflow_run(
         })
         .await
         .unwrap();
+}
+
+async fn observe_policy(board: &MoveBoard, destination: &str) -> String {
+    let database = board.left.database();
+    let kind = issue_type::Entity::find_by_id(board.kind.as_str().unwrap().replace('-', ""))
+        .one(database)
+        .await
+        .unwrap()
+        .unwrap();
+    let destination = state_row::Entity::find_by_id(destination.replace('-', ""))
+        .one(database)
+        .await
+        .unwrap()
+        .unwrap();
+    let edge = issue_type_transition::Entity::find()
+        .filter(issue_type_transition::Column::IssueTypeId.eq(&kind.id))
+        .filter(
+            issue_type_transition::Column::FromStateId.eq(board
+                .waiting
+                .as_str()
+                .unwrap()
+                .replace('-', "")),
+        )
+        .filter(issue_type_transition::Column::ToStateId.eq(&destination.id))
+        .one(database)
+        .await
+        .unwrap()
+        .unwrap();
+    let binding = launch_binding::Entity::find()
+        .filter(launch_binding::Column::IssueTypeId.eq(&kind.id))
+        .filter(launch_binding::Column::StateId.eq(&destination.id))
+        .one(database)
+        .await
+        .unwrap()
+        .unwrap();
+    BoardWorkflowRequest::observe_policy(&kind, &edge, &destination, &binding)
 }

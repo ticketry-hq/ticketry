@@ -86,6 +86,12 @@ edge's agent permission. The state panel shows `Agents + people` or
 from permission. Launch and handoff semantics are owned by the
 [Work Management context](../../studio/src-tauri/crates/worktracking/ticketry-work-management/src/work_management/CONTEXT.md).
 
+On a shared board, removing a transition or launch binding reaches the other
+Macs, including policy pruned by a topology edit. An edit made while apart
+keeps its slot if the deleting Mac had yet to receive the edit. A later
+removal can remove that slot, and a new write can recreate it. Each Mac
+advances its own workflow revision when it applies a policy change.
+
 State policy fields apply as they change or lose focus: the prompt saves on
 blur, picker selections commit, and Stage skills / Required skills commit on Enter or blur. Both lists
 accept one trimmed name per commit, including commas, ignore blanks and exact
@@ -191,6 +197,11 @@ include `State catalog`, `State name`, `State group`, `State color for <name>`,
   `@case-workflow-state-reorder-guard`, `@case-workflow-issue-type-reorder-guard`
   and `@case-workflow-missing-identity-guard`. Run
   `bun run --cwd studio test:e2e:feature workflows-and-issue-types`.
+- `studio/src-tauri/tests/board_sync_tracer/relationships_workflow.rs` checks
+  policy pruning, concurrent edits, recreation, joining with removed policy,
+  and stale workflow revisions through two backends. The state catalog test in
+  `studio/src-tauri/tests/board_sync_tracer/status_facts.rs` checks that peer
+  edits publish the merged catalog values.
 - `studio/e2e/features/mcp-server-and-tools.spec.ts` covers agent-origin
   permission refusal and UI state convergence through
   `@case-mcp-human-only-edge` and its other MCP convergence cases. Run
@@ -338,7 +349,7 @@ Suite: studio/e2e/features/workflows-and-issue-types.spec.ts
 | --- | --- | --- | --- | --- | --- | --- |
 | `workflow-map-issue-types` | @case-workflow-issue-type-reorder @case-workflow-issue-type-lifecycle | @case-workflow-type-picker-choices | @case-workflow-issue-type-reorder-guard @case-workflow-story-birth-state | n/a: Pocock projects always seed task types; the core Module-only catalog is covered by Rust and Vitest evidence above, not a browser case | @case-workflow-type-picker-choices | @case-workflow-issue-type-reorder @case-workflow-issue-type-lifecycle |
 | `workflow-map-state-catalog` | @case-workflow-state-catalog-reorder @case-workflow-state-rename-recolour | n/a: retained catalog draft and deletion-confirmation editors have no production mount | @case-workflow-state-delete-guard @case-workflow-state-name-guard @case-workflow-state-group-guard @case-workflow-state-reorder-guard @case-workflow-missing-identity-guard | @case-workflow-unused-state | @case-workflow-unused-state | @case-workflow-state-catalog-reorder @case-workflow-state-rename-recolour @case-workflow-state-delete-guard |
-| `workflow-map-transitions` | @case-workflow-transition-listing @case-workflow-prune-unreachable-edge | n/a: topology impact confirmations have no production mount; mounted policy flags apply immediately | @case-workflow-move-outside-published-edges @case-workflow-transition-listing @case-workflow-revision-conflict | @case-workflow-transition-listing @case-workflow-unused-state | @case-workflow-transition-listing | @case-workflow-transition-listing @case-workflow-move-outside-published-edges @case-workflow-prune-unreachable-edge |
+| `workflow-map-transitions` | @case-workflow-transition-listing @case-workflow-prune-unreachable-edge | n/a: topology impact confirmations have no production mount; mounted policy flags apply immediately | @case-workflow-move-outside-published-edges @case-workflow-transition-listing @case-workflow-revision-conflict @case-workflow-prune-unreachable-edge | @case-workflow-transition-listing @case-workflow-unused-state | @case-workflow-transition-listing | @case-workflow-transition-listing @case-workflow-move-outside-published-edges @case-workflow-prune-unreachable-edge |
 | `workflow-map-agent-permissions` | @case-workflow-agent-permission @case-workflow-grill-policy | n/a: permission and handoff flags apply immediately, without a cancelable draft | @case-workflow-agent-permission @case-workflow-revision-conflict | @case-workflow-transition-listing | @case-workflow-agent-permission | @case-workflow-agent-permission @case-workflow-grill-policy @case-workflow-revision-conflict |
 | `workflow-map-launch-bindings` | @case-workflow-grill-policy @case-workflow-launch-profile | n/a: picker changes and blurred prompt edits apply immediately; closing does not roll them back | @case-workflow-grill-policy @case-workflow-binding-prompt-guard @case-workflow-launch-binding-conflict | @case-workflow-binding-prompt-guard | @case-workflow-grill-policy @case-workflow-binding-prompt-guard | @case-workflow-grill-policy @case-workflow-launch-profile @case-workflow-launch-binding-conflict |
 | `workflow-map-entry-automation` | @case-workflow-grill-policy @case-workflow-binding-prompt-guard | n/a: automation flags apply immediately, without a cancelable draft | @case-workflow-binding-prompt-guard @case-workflow-automation-provider-guard | @case-workflow-binding-prompt-guard | @case-workflow-grill-policy @case-workflow-binding-prompt-guard | @case-workflow-grill-policy @case-workflow-binding-prompt-guard |

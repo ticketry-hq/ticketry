@@ -47,6 +47,9 @@ export function ChatMoveControls({
             retrySameOperation: outcome.retrySameOperation ?? true, attempt,
           });
           break;
+        case "checkout_blocked":
+          writeMoveFeedback(runId, { kind: "pending", attempt, checkoutBlock: outcome.reason });
+          break;
         case "pending":
           writeMoveFeedback(runId, { kind: "pending", attempt });
           break;
@@ -171,8 +174,8 @@ export function ChatMoveControls({
         : <SettingsStatusLine tone="success">Fresh chat started on {feedback.attempt.destinationName}.</SettingsStatusLine>
       )}
       {feedback?.kind === "pending" && (
-        <SettingsStatusLine tone="attention">
-          <p>Move outcome pending. Retry to check the same move.</p>
+        <SettingsStatusLine tone={feedback.checkoutBlock ? "danger" : "attention"}>
+          <p>{feedback.checkoutBlock ?? "Move outcome pending. Retry to check the same move."}</p>
           <button type="button" className={settingsButtonClass("secondary")} onClick={() => void move(feedback.attempt)}>
             Retry Move
           </button>

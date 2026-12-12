@@ -1,11 +1,15 @@
 mod classified_write;
+mod domain_facts;
 mod field_merge;
 mod snapshot_install;
 pub(crate) mod ticket_contents;
 mod ticket_delete;
 mod validation;
+mod workflow_policy;
+mod workflow_slots;
 
 pub(crate) use validation::validate;
+pub(crate) use workflow_policy::discard_legacy_stamps;
 
 use std::collections::BTreeSet;
 
@@ -215,6 +219,12 @@ async fn apply(
             history::TABLE_NAME => history::adopt(permit, events, change).await?,
             "worktracker_issue" if !change.present => {
                 kept = ticket_delete::apply(permit, events, change).await?;
+            }
+            "worktracker_issuetype" => {
+                workflow_policy::apply_issue_type(permit, events, table, change).await?;
+            }
+            name if crate::identity::slot_columns(name).is_some() => {
+                workflow_slots::apply(permit, events, table, change).await?;
             }
             _ => field_merge::apply_fields(permit, events, table, change).await?,
         }

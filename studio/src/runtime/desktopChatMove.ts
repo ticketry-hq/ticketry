@@ -50,6 +50,8 @@ function parseOutcome(value: unknown, sourceRunId: string, expectedMacId: string
     }
     case "pending":
       return { kind: "pending" };
+    case "checkout_blocked":
+      return { kind: "checkout_blocked", reason: text(answer.reason) };
     case "conflict":
       return { kind: "conflict", sourceMacName: text(answer.sourceMacName), destinationMacName: text(answer.destinationMacName) };
     case "refused":

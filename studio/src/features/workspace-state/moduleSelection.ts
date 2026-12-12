@@ -28,52 +28,61 @@ export function moduleSelectionActions(set: SetWorkspaceState, get: GetWorkspace
   let selectionGeneration = 0;
   return {
     async selectModule(id, options) {
-      const projectId = useStudioStore.getState().selectedProjectId;
+      const selectedProjectId = useStudioStore.getState().selectedProjectId;
+      const restore = options?.restore;
+      const projectId = restore?.projectId ?? selectedProjectId;
       if (!projectId || options?.isCurrent?.() === false) return;
       const attempt = ++selectionGeneration;
       const filterGeneration = getStorySprintFilterGeneration(projectId);
       const projectGeneration = getProjectSelectionGeneration();
       const isCurrent = () => attempt === selectionGeneration
-        && useStudioStore.getState().selectedProjectId === projectId
+        && useStudioStore.getState().selectedProjectId === selectedProjectId
         && getProjectSelectionGeneration() === projectGeneration
         && (!editionHas("sprintPlanning") || getStorySprintFilterGeneration(projectId) === filterGeneration)
         && options?.isCurrent?.() !== false;
+      let hasPeerRepository = false;
       if (!getModuleFolder(id)) {
         const { readBoardModuleRepositories } = await import("../board-sharing/boardModuleRepositories");
-        const repositories = await readBoardModuleRepositories(id, "cache-first").catch(() => []);
+        const repositories = await readBoardModuleRepositories(id, restore ? "network-only" : "cache-first").catch(() => []);
         if (!isCurrent()) return;
-        if (!repositories.length && !getModuleFolder(id)) {
-          useModalStore.getState().pushModal({
-            type: "module-folder",
-            payload: { moduleId: id, onSaved: () => {
-              if (isCurrent()) void get().selectModule(id, options);
-            } },
-          });
+        hasPeerRepository = repositories.length > 0;
+        if (!hasPeerRepository && !getModuleFolder(id)) {
+          if (!restore) {
+            useModalStore.getState().pushModal({
+              type: "module-folder",
+              payload: { moduleId: id, onSaved: () => {
+                if (isCurrent()) void get().selectModule(id, options);
+              } },
+            });
+          }
           return;
         }
       }
       beginTaskDetailModuleInput("module-selection");
       beginModuleLoad(id);
       const probe = moduleLoadPoint(id);
-      set({
-        selectedModuleId: id,
-        selectedTaskId: null,
-        workspaceSelection: { kind: "task" },
-      });
-      // The one client-local navigation value: which module this webview was
-      // last working in. Nothing about the Module itself is written here.
-      writeRecentModule(id);
-      probe("selection-published");
+      const publishSelection = () => {
+        set({
+          selectedModuleId: id,
+          selectedTaskId: null,
+          workspaceSelection: { kind: "task" },
+        });
+        writeRecentModule(id);
+        probe("selection-published");
+      };
+      if (!restore) publishSelection();
       // The feature barrel re-exports this store. Import only the queries so
       // Rollup cannot eagerly capture the store before it is initialized.
       const { loadModuleTree } = await import("../work-items/queries");
       probe("work-items-import-ready");
       const tree = await loadModuleTree(projectId, id);
       probe("selection-tree-ready", { task_count: tree.order.length });
-      if (
-        useStudioStore.getState().selectedProjectId !== projectId ||
-        get().selectedModuleId !== id || !isCurrent()
-      ) return;
+      if (!isCurrent() || (!restore && get().selectedModuleId !== id)) return;
+      if (restore) {
+        if (!hasPeerRepository && !getModuleFolder(id)) return;
+        restore.apply();
+        publishSelection();
+      }
       const rememberedTaskId = readTaskSelections()[id];
       const loadedTaskIds = new Set(tree.order);
       const isSelectableTaskId = (taskId: string) =>

@@ -147,7 +147,7 @@ async fn an_invalid_snapshot_or_person_leaves_the_receiver_unchanged_without_bac
     let mut offer = offer_to(&receiver).await;
     let valid = serde_json::to_value(&offer.snapshot).unwrap();
     let mut altered = valid.clone();
-    altered["protocol"] = json!(13);
+    altered["protocol"] = json!(14);
     offer.snapshot = serde_json::from_value(altered).unwrap();
     let error = refused(&offer, &receiver, offer.person_id.clone()).await;
     assert!(matches!(error, BoardJoinError::Database(_)), "{error:?}");

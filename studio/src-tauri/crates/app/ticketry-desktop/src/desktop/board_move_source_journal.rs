@@ -50,6 +50,7 @@ pub(super) struct SourceMoveJournal {
     file: PathBuf,
     transfer_file: PathBuf,
     unretired_file: PathBuf,
+    transfer_missing_at_lock: bool,
     _guard: OwnedMutexGuard<()>,
 }
 
@@ -90,12 +91,16 @@ impl SourceMoveJournal {
                 return Err(invalid());
             }
         }
+        let transfer_file = folder.join(format!("{task}.code.json"));
+        let transfer_missing_at_lock = fs::symlink_metadata(&transfer_file)
+            .is_err_and(|error| error.kind() == ErrorKind::NotFound);
         Ok(Self {
             owner,
             file,
-            transfer_file: folder.join(format!("{task}.code.json")),
+            transfer_file,
             unretired_file: folder.join(format!("{operation}.source-live.json")),
             folder,
+            transfer_missing_at_lock,
             _guard: guard,
         })
     }
@@ -161,6 +166,21 @@ impl SourceMoveJournal {
             )
             .map_err(io::Error::other),
         }
+    }
+
+    pub(super) fn release_rejected_push(
+        &self,
+        permit: &ConfirmedMoveCode,
+        transfer: &MoveCodeTransfer,
+    ) -> io::Result<()> {
+        // A binding from a previous attempt can have reached receive even
+        // when the current attempt's Git push was rejected.
+        if self.transfer_missing_at_lock && self.bound_transfer(permit)?.as_ref() == Some(transfer)
+        {
+            fs::remove_file(&self.transfer_file)?;
+            File::open(&self.folder)?.sync_all()?;
+        }
+        Ok(())
     }
 
     fn read<T: serde::de::DeserializeOwned>(&self, path: &Path) -> io::Result<Option<T>> {

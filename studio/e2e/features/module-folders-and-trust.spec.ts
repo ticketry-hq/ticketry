@@ -3,7 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { ClearModuleLinkDocument, LoadModuleLinksDocument } from "../../src/features/module-links/generated/moduleLinks.documents";
-import { createModule, getModules, getProjects, getWorkflowCatalog, graphql, selectModuleForProfile, type ModuleRow, type ProjectRow } from "../support";
+import { sourceRepository } from "../board-folder-support";
+import { createModule, createWorkItem, getModules, getProjects, getWorkflowCatalog, graphql, selectModuleForProfile, type ModuleRow, type ProjectRow } from "../support";
+import { ensureWorkflowFixture } from "../workflow-fixture";
 import { featureSuite } from "./featureSuite";
 
 const compact = (id: string) => id.replaceAll("-", "");
@@ -238,6 +240,79 @@ featureSuite("module-folders-and-trust", () => {
     expect(await linkedPath(request, target.id)).toBe(replacement);
     await page.reload();
     await expect(targetTab).toHaveAttribute("aria-selected", "true");
+  });
+
+  test("retries a board-only resume on activation and restores it after reload", { tag: "@case-folder-board-resume" }, async ({ page, request }) => {
+    const { issue_types } = await ensureWorkflowFixture(request, project.id);
+    const target = await createModule(request, project.id, {
+      name: `Board module ${module.id}`,
+      issue_type_id: issue_types.nodes.find(({ name }) => name === "Module")!.id,
+    });
+    const ticket = await createWorkItem(request, project.id, {
+      name: `Board story ${module.id}`,
+      parent_id: target.id,
+      issue_type_id: issue_types.nodes.find(({ name }) => name === "Story")!.id,
+    });
+    await page.addInitScript(() => {
+      let active = true;
+      document.hasFocus = () => active;
+      window.addEventListener("ticketry-resume-test-background", () => { active = false; });
+      window.addEventListener("ticketry-resume-test-foreground", () => { active = true; });
+    });
+    let repositoryAvailable = false;
+    await page.route("**/graphql", async (route) => {
+      const body = route.request().postDataJSON();
+      if (body?.operationName === "LoadResumePoint") {
+        return route.fulfill({ json: { data: { resume_point_setting: {
+          __typename: "KeybindingSetting",
+          scope: "person:browser",
+          key: "resume_point",
+          updated_at: "2026-12-10T12:00:00Z",
+          value: {
+            projectId: project.id,
+            moduleId: target.id,
+            selectedTicketByModule: { [target.id]: ticket.id },
+            activeTabByTicket: { [ticket.id]: { kind: "details" } },
+          },
+        } } } });
+      }
+      if (body?.operationName !== "LoadBoardModuleRepositories" || body.variables.module !== compact(target.id)) {
+        return route.fallback();
+      }
+      return route.fulfill({ json: { data: { boardModuleFolderPresence: {
+        __typename: "BoardModuleFolderPresenceConnection",
+        nodes: repositoryAvailable ? [{
+          __typename: "BoardModuleFolderPresence",
+          boardMacId: sourceRepository.sourceMacId,
+          repositoryAddress: sourceRepository.repositoryAddress,
+        }] : [],
+      } } } });
+    });
+
+    const folderDialog = page.getByRole("dialog", { name: "Module Folder", exact: true });
+    await page.reload();
+    await expect(page.getByRole("tab", { name: module.name, exact: true })).toHaveAttribute("aria-selected", "true");
+    await expect(folderDialog).toHaveCount(0);
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event("ticketry-resume-test-background"));
+      window.dispatchEvent(new Event("blur"));
+    });
+    repositoryAvailable = true;
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event("ticketry-resume-test-foreground"));
+      window.dispatchEvent(new Event("focus"));
+    });
+
+    const targetTab = page.getByRole("tab", { name: target.name, exact: true });
+    const issueName = page.getByTestId("issue-name");
+    await expect(targetTab).toHaveAttribute("aria-selected", "true");
+    await expect(issueName).toContainText(ticket.name);
+    await expect(folderDialog).toHaveCount(0);
+    await page.reload();
+    await expect(targetTab).toHaveAttribute("aria-selected", "true");
+    await expect(issueName).toContainText(ticket.name);
+    await expect(folderDialog).toHaveCount(0);
+    expect(await linkedPath(request, target.id)).toBeUndefined();
   });
 
   test("offers typed setup with no recent folders", { tag: "@case-folder-empty-recents" }, async ({ page, request }) => {

@@ -30,7 +30,10 @@ mutation and when applying the pushed commit.
    own Git configuration. The destination fetches from its own authorized
    remote and verifies the pushed commit. It rechecks its observation before
    fast-forwarding the existing checkout or creating the missing checkout at
-   that commit. A previously applied exact commit is acknowledged again.
+   that commit. If Git would overwrite untracked files in the destination
+   checkout, Move asks the person to move those files to a safe location on
+   that Mac. Retry uses the exact pushed commit. A previously applied exact
+   commit is acknowledged again.
 4. Verify that the source still has the prepared branch, index and tree.
    Publish the prepared checkpoint to the source branch and index once the
    destination has acknowledged. Then the code phase can report success to

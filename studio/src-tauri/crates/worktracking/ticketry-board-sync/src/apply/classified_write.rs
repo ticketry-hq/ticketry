@@ -40,6 +40,9 @@ pub(super) async fn write(
             None
         };
     let encode_field = |field: &str| {
+        if field == "workspace_tab_order" && change.row.get(field).is_none() {
+            return "[]".into();
+        }
         if field == "slug" {
             if let Some(slug) = &project_slug {
                 return slug.clone().into();
@@ -190,6 +193,7 @@ fn insert_defaults(table: &Table, encode: &impl Fn(&str) -> Value) -> Vec<(&'sta
             ("state_revision", 0_i64.into()),
         ],
         "worktracker_issue" => vec![("state_revision", 0_i64.into())],
+        "worktracker_issuetype" => vec![("workflow_revision", 1_i64.into())],
         "worktracker_provider" => vec![("activated", false.into())],
         _ => Vec::new(),
     }

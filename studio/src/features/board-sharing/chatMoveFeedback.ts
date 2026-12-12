@@ -13,7 +13,7 @@ export type MoveFeedback =
   | { kind: "moving"; attempt: MoveAttempt }
   | { kind: "moved"; attempt: MoveAttempt; presented?: boolean; outcome: Extract<ChatMoveOutcome, { kind: "moved" }> }
   | { kind: "refused"; message: string; codeCopied: boolean; retrySameOperation: boolean; attempt: MoveAttempt }
-  | { kind: "pending"; attempt: MoveAttempt }
+  | { kind: "pending"; attempt: MoveAttempt; checkoutBlock?: string }
   | { kind: "conflict"; prompt: string; resolutionError?: string; resolutionUnconfirmed?: boolean };
 
 export type MoveFeedbackByRun = Record<string, MoveFeedback | null>;
@@ -29,14 +29,19 @@ export function readMoveFeedback(runId: string): MoveFeedback | null {
 }
 
 export function writeMoveFeedback(runId: string, feedback: MoveFeedback | null) {
-  savePendingChatMove(runId, feedback?.kind === "moving" || feedback?.kind === "pending" ? feedback.attempt : undefined);
+  const pending = feedback?.kind === "pending"
+    ? { ...feedback.attempt, checkoutBlock: feedback.checkoutBlock }
+    : feedback?.kind === "moving" ? feedback.attempt : undefined;
+  savePendingChatMove(runId, pending);
   useFeedback.setState({ [runId]: feedback });
 }
 
 export function useMoveFeedback(runId: string | undefined): MoveFeedback | null {
   const restored = useMemo<MoveFeedback | null>(() => {
-    const attempt = runId ? readPendingChatMove(runId) : undefined;
-    return attempt ? { kind: "pending", attempt } : null;
+    const saved = runId ? readPendingChatMove(runId) : undefined;
+    if (!saved) return null;
+    const { checkoutBlock, ...attempt } = saved;
+    return { kind: "pending", attempt, checkoutBlock };
   }, [runId]);
   const select = useCallback((state: MoveFeedbackByRun) => runId ? state[runId] : undefined, [runId]);
   const feedback = useFeedback(select);

@@ -1,4 +1,4 @@
-import { cloneFailed, mockBoardFolderRuntime } from "../board-folder-support";
+import { checkoutBlocked, cloneFailed, mockBoardFolderRuntime, pushFailed } from "../board-folder-support";
 import { tmpdir } from "node:os";
 import { exerciseMultipleTicketChats } from "../ticket-chats-support";
 import { createWorkItem, openWorkItem } from "../support";
@@ -92,7 +92,9 @@ featureSuite("ticket-chat-runs", { isolation: "case" }, () => {
   });
 
   test("opens a fresh chat beside the remote original and offers conflict recovery", { tag: "@case-ticket-chat-move" }, async ({ page, request }) => {
-    const runtime = await mockBoardFolderRuntime(page, { loseMoveReply: true, failFirstClone: true, refuseFirstSend: true });
+    const runtime = await mockBoardFolderRuntime(page, {
+      loseMoveReply: true, failFirstClone: true, sendRefusals: ["consent", "push", "checkout"],
+    });
     const path = await mkdtemp(join(tmpdir(), "ticketry-move-checkout-"));
     try {
       const task = await createWorkItem(request, fixture.project.id, {
@@ -162,6 +164,16 @@ featureSuite("ticket-chat-runs", { isolation: "case" }, () => {
           const refusedSend = runtime.moves.at(-1);
           expect(refusedSend).toMatchObject({ destinationMacId: "mini" });
           await page.getByRole("button", { name: "Send to Mini" }).click();
+          await expect(page.getByRole("alert").filter({ hasText: pushFailed })).toHaveText(
+            `${pushFailed} The chat is still running on its original Mac.`,
+          );
+          expect(runtime.moves.at(-1)).toEqual(refusedSend);
+          await page.getByRole("button", { name: "Send to Mini" }).click();
+          const blocked = page.getByRole("alert").filter({ hasText: checkoutBlocked });
+          await expect(blocked).toBeVisible();
+          await expect(page.getByRole("button", { name: "Send to Mini" })).toBeDisabled();
+          expect(runtime.moves.at(-1)).toEqual(refusedSend);
+          await blocked.getByRole("button", { name: "Retry Move" }).click();
           await expect(page.getByRole("alert").filter({ hasText: "Both Macs changed" })).toContainText("original Mac");
           expect(runtime.moves.at(-1)).toEqual(refusedSend);
           await expect(added).toHaveAttribute("aria-selected", "true");

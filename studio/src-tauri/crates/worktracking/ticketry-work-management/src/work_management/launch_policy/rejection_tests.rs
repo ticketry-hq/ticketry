@@ -43,6 +43,7 @@ async fn seed_occurrence(database: &DatabaseConnection, occurrence_id: &str) {
         work_item_revision: Set(1),
         workflow_revision: Set(1),
         destination_auto_start: Set(true),
+        auto_start_binding: Set(None),
         handoff: Set(false),
         origin: Set("agent".to_owned()),
         run_now_decision_id: Set(None),

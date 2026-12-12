@@ -17,6 +17,7 @@ pub struct Model {
     pub work_item_revision: i64,
     pub workflow_revision: i32,
     pub destination_auto_start: bool,
+    pub auto_start_binding: Option<Json>,
     pub handoff: bool,
     pub origin: String,
     pub run_now_decision_id: Option<String>,

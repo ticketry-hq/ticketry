@@ -3,7 +3,7 @@ use std::{path::Path, process::Command, sync::Arc};
 use serde_json::json;
 use ticketry_agent_execution::ExecutionReconciliationService;
 use ticketry_terminal::{TerminalCleanupService, TerminalLaunchService};
-use ticketry_work_management::LaunchPolicyResolver;
+use ticketry_work_management::{load_by_identity, LaunchPolicyResolver};
 
 use super::{
     baseline, relationships, sync, ticket_history::history, whole_board::field, BoardBackend,
@@ -15,7 +15,7 @@ mod terminal_runtime;
 
 #[tokio::test]
 async fn an_offline_move_ignores_the_peers_edge_change_and_launches_only_on_its_author() {
-    let board = MoveBoard::start().await;
+    let mut board = MoveBoard::start().await;
     let mut link = BoardLink::new();
 
     field(
@@ -29,8 +29,10 @@ async fn an_offline_move_ignores_the_peers_edge_change_and_launches_only_on_its_
         .graphql(MOVE, board.move_values(&board.review))
         .await;
     assert!(rejected["errors"].is_array(), "{rejected}");
+    let authored_revision = revision(&board.left, &board.kind).await;
     board.move_on(&board.left, &board.review).await;
     sync(&board.left, &board.right, &mut link).await;
+    board.left.restart().await;
 
     let left_runtime = Arc::new(terminal_runtime::ScriptedRuntime::default());
     let right_runtime = Arc::new(terminal_runtime::ScriptedRuntime::default());
@@ -51,11 +53,34 @@ async fn an_offline_move_ignores_the_peers_edge_change_and_launches_only_on_its_
 
     for backend in [&board.left, &board.right] {
         assert_eq!(board.current_state(backend).await, board.review);
+        let bindings = field(
+            backend,
+            "query($t:String!,$s:String!){worktrackerLaunchbinding(filters:{issueTypeId:{eq:$t},stateId:{eq:$s}}){nodes{id}}}",
+            json!({"t":board.kind,"s":board.review}),
+            "worktrackerLaunchbinding",
+        )
+        .await;
+        assert_eq!(bindings["nodes"], json!([]));
         let moves = board.authored_moves(backend).await;
         assert_eq!(moves.len(), 1);
         assert_eq!(moves[0]["winningMacId"], board.left.mac_id());
         assert_eq!(moves[0]["winningValue"], "Board move review");
     }
+
+    let occurrence = board.authored_moves(&board.left).await;
+    let occurrence_id = occurrence[0]["id"].as_str().unwrap();
+    let decision = load_by_identity(board.left.database(), "auto_start", occurrence_id)
+        .await
+        .unwrap()
+        .expect("the author resolves its committed auto-start");
+    assert_eq!(decision.prompt, "Review this ticket.");
+    assert_eq!(json!(decision.policy_version), authored_revision);
+    assert!(
+        load_by_identity(board.right.database(), "auto_start", occurrence_id)
+            .await
+            .unwrap()
+            .is_none()
+    );
 }
 
 #[tokio::test]

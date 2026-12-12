@@ -82,7 +82,10 @@ pub(super) async fn execute(
         Err(_) => return MoveResult::Pending,
     };
     let result = advance(runtime, &journal, &mut plan).await;
-    if !matches!(result, MoveResult::Pending) {
+    if !matches!(
+        result,
+        MoveResult::Pending | MoveResult::CheckoutBlocked { .. }
+    ) {
         let _ = journal.clear();
     }
     result
@@ -290,6 +293,11 @@ async fn before_code_error(
     // A bound transfer may already have changed one side.
     match journal.bound_transfer(permit) {
         Ok(None) => code_error(runtime, permit, error, false).await,
+        Ok(Some(_)) if error == MoveCodeError::DestinationFilesWouldBeOverwritten => {
+            MoveResult::CheckoutBlocked {
+                reason: error.to_string(),
+            }
+        }
         _ => MoveResult::Pending,
     }
 }
@@ -322,6 +330,9 @@ async fn code_error(
             .await
             .map(|name| format!("{name} no longer accepts launches from other Macs."))
             .unwrap_or_else(|| error.to_string()),
+        MoveCodeError::PushFailed => {
+            "Git could not push the ticket branch. Resolve the push issue on the source Mac and retry Move.".to_owned()
+        }
         _ => error.to_string(),
     };
     MoveResult::Refused {

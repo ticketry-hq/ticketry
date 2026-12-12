@@ -14,11 +14,13 @@ Editions: pocock, core
 - module-folder-provider-trust: inspect activated providers and confirm the canonical trust target before writing.
 - module-folder-required: explain missing or unusable folders and offer setup instead of starting a shell elsewhere.
 - module-folder-retry-safety: retain the old link and created module identity through cancellation, failures and stale navigation.
+- module-folder-board-resume: restore a Board module and ticket when a peer repository is available.
 
 ## How to get to it
 
 - With a module selected, keymap action `set-folder` (default `F`) opens the `Module Folder` dialog. It contains a textbox, `Recent folders` list when links exist, `Save` and `Cancel`; desktop exposes `Pick Folder` when the runtime supports a native picker. See `studio/src/app/navigation/sharedNavigation.ts` and `studio/src/features/agents/terminal/ModuleFolderSelection.tsx`.
 - Selecting an unlinked Module can open the same dialog before changing selection. A Module with a board-recorded repository opens for ticket work without a local link. The module picker's `Create new module` option opens the `Add Module` dialog; Module Manager's inline `Create module` form collects the `Module folder` textbox before creation; its picker is `Pick Folder`. See [Module Manager](module-manager.md).
+- Startup and window activation read the Person's Resume point. A linked local folder or a repository recorded by another Mac on the Board lets Studio open the saved module.
 - A refused module shell shows `terminal-panel-folder-required`, textbox `Module folder for the terminal panel`, and `Use this folder` (`terminal-panel-link-folder`). Save an absolute folder here to retry opening the shell.
 - In the folder modal, `modal.next` / `ArrowDown` and `modal.previous` / `ArrowUp` highlight recent folders; `modal.confirm` / `Enter` commits a highlighted folder first and saves on a subsequent Enter; `modal.close` / `Escape` cancels. The trust confirmation is named `Trust module folder?`, with `Trust folder` and `Cancel`. Defaults are in `studio/src/app/navigation/keymapBindings.ts`; configured bindings may differ.
 
@@ -29,6 +31,8 @@ Editions: pocock, core
 - Trust is requested for activated Codex, Gemini and Claude providers. With none activated, folder linking needs no trust prompt. A failed provider-catalog read conservatively inspects all three (`studio/src/features/module-links/moduleFolderTrust.ts`).
 
 ## Expected behavior
+
+- The Resume point applies its project, ticket and tab choices after the eligible module's tree loads and the request is still current. If the tree fails to load, or a repository lookup fails or returns no peer repository for an unlinked module, Studio keeps the current navigation. The next activation retries, including a fresh repository lookup when needed. Resume needs no Module Folder dialog or local link when a peer repository is available.
 
 - Move here, Run item and Run now can use the same folder chooser when a board-recorded repository has no local Module folder. The chooser names the repository and the Board Mac that uses it, falling back to “another Mac on this board” when the roster has no name for it. The desktop verifies the other Mac’s repository fact and the address shown before Git runs on this Mac. It accepts only an existing matching checkout or an empty clone destination. Module Links then performs the same local link and provider trust flow as Module Manager. See [agent launch](agent-launch.md) and the [folder interaction states](../../studio/docs/design/required-module-folder-interaction.md).
 
@@ -43,6 +47,8 @@ Editions: pocock, core
 - **Retry:** partial provider trust success remains durable; the next Save inspects again and asks only for providers still needing trust. A replacement preserves the old link until trust finishes. If inline creation succeeds but folder saving fails, `Save folder` retries the same created identity instead of making a duplicate. Initial active-sprint discovery fills an unresolved scope without cancelling folder setup; explicit intent changes and subsequent active-sprint changes retain cancellation guards. Those sprint guards and the post-setup broadening to All apply only with sprint planning; Pocock creation ignores hidden sprint intent, keeps it unchanged and retains only project/request/manager guards. Project/sprint/manager cancellation generations prevent stale creation from navigating; a tab explicitly closed while its folder save is pending is not reopened by the late completion. See `studio/src/features/module-creation/useModuleCreation.ts`, `studio/src/test/overhaulExplicitModuleNavigationAcceptance.test.tsx` and `studio/src/test/overhaulModuleManagerCreationAcceptance.test.tsx`.
 
 ## Verifying it
+
+- **Board resume.** Run `bun run --cwd studio test -- src/test/overhaulResumePointAcceptance.test.tsx`. `[overhaul-997]` restores the module and ticket at startup. `[overhaul-998]` verifies that an empty, failed or interrupted peer lookup preserves the current module and leaves the point available to retry. `[overhaul-1000]` verifies that a failed tree request preserves the current project and ticket until the target can open.
 
 - **Link, validation and selection:** run `bun run --cwd studio test -- src/test/overhaulModuleFolderAcceptance.test.tsx src/features/module-links/moduleLinkStore.test.ts`. The unnumbered folder acceptance checks blank refusal, trimming and resumed selection; store tests cover authoritative reads, optimistic state/rollback, relative-path refusal and recent ordering. Observe the `Module Folder` dialog and disabled/enabled `Save`, then read `moduleLinks.nodes` (`moduleId`, `path`) through `LoadModuleLinks` in `studio/src/features/module-links/operations/moduleLinks.graphql`. Cache success alone is not reload proof: reload and read the authoritative link for a persistence check.
 - **Trust and retries:** run `bun run --cwd studio test -- src/test/overhaulDirectoryTrustAcceptance.test.tsx`. Cases `[overhaul-300]`–`[overhaul-306]` cover canonical/provider copy, cancel, already-trusted success, denied/unsupported/errors, inspect/prepare/save order, partial retry, browser bypass and renewed consent; `[overhaul-358]`–`[overhaul-359]` cover activated-provider filtering and zero-provider setup. Assert the named trust dialog and alerts, old/new link, and no write on refusal. These tests mock provider adapters; they do not prove native configuration writes.
@@ -66,6 +72,7 @@ Suite: studio/e2e/features/module-folders-and-trust.spec.ts
 | module-folder-provider-trust | desktop-only: browser runtime has no directoryTrust adapter or native trust dialog | desktop-only: browser runtime has no directoryTrust adapter or native trust dialog | desktop-only: browser runtime has no directoryTrust adapter or native trust dialog | desktop-only: browser runtime has no directoryTrust adapter or native trust dialog | desktop-only: browser runtime has no directoryTrust adapter or native trust dialog | desktop-only: browser runtime has no directoryTrust adapter or native trust dialog |
 | module-folder-required | @case-folder-required-recovery @case-folder-disappeared-repair | @case-folder-required-recovery @case-folder-guarded-selection | @case-folder-required-recovery @case-folder-disappeared-repair | @case-folder-required-recovery @case-folder-guarded-selection | @case-folder-required-recovery @case-folder-guarded-selection | @case-folder-disappeared-repair @case-folder-guarded-selection |
 | module-folder-retry-safety | @case-folder-creation-retry @case-folder-network-retry @case-folder-pending-cancel-safety | @case-folder-validation-cancel @case-folder-guarded-selection @case-folder-pending-cancel-safety | @case-folder-creation-retry @case-folder-network-retry @case-folder-required-recovery @case-folder-pending-cancel-safety | @case-folder-guarded-selection | @case-folder-network-retry @case-folder-creation-retry @case-folder-required-recovery @case-folder-guarded-selection @case-folder-pending-cancel-safety | @case-folder-creation-retry @case-folder-network-retry @case-folder-pending-cancel-safety |
+| module-folder-board-resume | @case-folder-board-resume | manual: navigate elsewhere while the repository lookup is pending | manual: refuse the repository or module tree request, then retry on activation | @case-folder-board-resume | @case-folder-board-resume | @case-folder-board-resume |
 
 Browser cases drive typed paths against the real Rust adapter and read authoritative
 links through public GraphQL. The picker creation case proves the separate Add Module dialog; delayed-save cancellation waits at the real SetModuleLink network boundary, hides the created tab, then releases the real write and proves that late completion does not reopen or select it. The two migrated titles (`@case-folder-creation-retry`, `@case-folder-disappeared-repair`)
@@ -75,6 +82,8 @@ pane entry; the picker still opens the Add Module dialog.
 Native host preflight and provider trust remain desktop evidence; browser writes
 still exercise Rust directory validation. The typed-path case additionally checks
 that the browser exposes no picker or trust dialog.
+The Board resume case supplies peer repository and Resume point GraphQL
+responses, then checks the restored module and ticket against the real adapter.
 
 Run `bun run --cwd studio test:e2e:feature module-folders-and-trust` for retained
 evidence, and `bun run --cwd studio test:e2e:features --check` for map drift.
@@ -84,6 +93,7 @@ evidence, and `bun run --cwd studio test:e2e:features --check` for map drift.
 - `studio/e2e/features/module-folders-and-trust.spec.ts`: typed folder, validation, cancellation, retries and authoritative persistence journeys.
 
 - `studio/src/features/module-links`: link operations, cache subscription, validation and shared provider trust.
+- `studio/src/features/resume-point/navigation.ts` and `studio/src/features/workspace-state/moduleSelection.ts`: guarded Resume point adoption and the shared module selection check.
 - `studio/src/features/agents/terminal/ModuleFolder.tsx` and `studio/src/features/agents/terminal/ModuleFolderSelection.tsx`: modal and shared folder controls.
 - `studio/src/features/terminal-panel/ModuleFolderRequired.tsx`: refused-shell recovery surface.
 - `studio/src/features/module-creation/useModuleCreation.ts`: validation/trust ordering, identity retention and navigation guards; [Module Manager](module-manager.md) covers the whole creation area.

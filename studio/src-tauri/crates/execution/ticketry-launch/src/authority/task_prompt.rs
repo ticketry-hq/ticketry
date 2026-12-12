@@ -172,6 +172,7 @@ mod tests {
             work_item_revision: Set(revision),
             workflow_revision: Set(1),
             destination_auto_start: Set(false),
+            auto_start_binding: Set(None),
             handoff: Set(true),
             origin: Set("agent".to_owned()),
             run_now_decision_id: Set(None),

@@ -308,6 +308,9 @@ mod reorder;
 #[path = "board_sync_tracer/resume_point.rs"]
 mod resume_point;
 
+#[path = "board_sync_tracer/status_facts.rs"]
+mod status_facts;
+
 #[path = "board_sync_tracer/ticket_delete.rs"]
 mod ticket_delete;
 #[path = "board_sync_tracer/ticket_delete_dependents.rs"]

@@ -1080,7 +1080,7 @@ Cases overhaul-870 through overhaul-874 cover the Conversations editor’s delay
 | 959 | Remote launch consent starts off, remains committed after a failed local save, and is offered in the sharing and join confirmations (`src/test/overhaulBoardSharingAcceptance.test.tsx`). |
 | 960 | Move checks or clones the board repository into a chosen local folder, links it and resumes the same action (`src/test/overhaulBoardFolderContinuationAcceptance.test.tsx`). |
 | 961 | Launch waits for the shared folder chooser to prepare and link a checkout on this Mac (`src/test/overhaulBoardFolderContinuationAcceptance.test.tsx`). |
-| 962 | Each chat’s Move controls show reasons for refusals, name the Mac that withdrew Send to consent and retry the same operation. A local conflict-resolution chat names both Macs (`src/test/overhaulBoardFolderContinuationAcceptance.test.tsx`). |
+| 962 | Each chat’s Move controls report a Git push rejection or name the Mac that withdrew Send to consent. Selecting the same destination retries the same operation. A local conflict-resolution chat names both Macs (`src/test/overhaulBoardFolderContinuationAcceptance.test.tsx`). |
 | 963 | Run item defaults to this Mac. Another Mac is selectable when reachable with both a Module folder and launch consent. Unavailable Macs show a reason. The menu and Retry reuse the same uncertain launch request until its outcome is confirmed (`src/test/overhaulBoardRemoteLaunchAcceptance.test.tsx`). |
 | 964 | A refused removal of another Mac shows the server’s reason, keeps the confirmation open and succeeds on retry; a committed removal refreshes the sharing status and the chat Move targets (`src/test/overhaulBoardSharingAcceptance.test.tsx`). |
 | 965 | Ticket History names a settled design file and identifies an oversized file that stayed on its Mac (`src/test/overhaulWorkItemAcceptance.test.tsx`). |
@@ -1099,3 +1099,8 @@ Cases overhaul-870 through overhaul-874 cover the Conversations editor’s delay
 | 994 | An adopted checkout offers owner-only Unlink with a branch and file preservation confirmation. A refusal retains the link and retries the same operation (`src/test/overhaulT3WorktreeAdoptionAcceptance.test.tsx`). |
 | 995 | Adoption checks provider trust for the verified path, preserves the link after declined consent, and lets the person retry trust for the same checkout (`src/test/overhaulT3WorktreeAdoptionAcceptance.test.tsx`). |
 | 996 | Run item explains the closed-ticket refusal and requires a move to an open state before another agent start (`src/test/overhaulRustLaunchPolicyAcceptance.test.tsx`). |
+| 997 | The Resume point restores a board-only module and its ticket without asking for a local folder (`src/test/overhaulResumePointAcceptance.test.tsx`). |
+| 998 | An empty, failed or interrupted repository lookup leaves the Resume point eligible for retry and keeps the existing module selected (`src/test/overhaulResumePointAcceptance.test.tsx`). |
+| 999 | A board deletion clears the open ticket's Details and removes it from Stories without a reload (`src/test/overhaulBoardTicketDeletionAcceptance.test.tsx`). |
+| 1000 | A failed module tree request or a cleared local folder during cross-project resume keeps the previous project and ticket selected until retry succeeds (`src/test/overhaulResumePointAcceptance.test.tsx`). |
+| 1001 | A destination Git overwrite refusal explains how to move the local files aside and preserves the original Move and its Retry through reload (`src/test/overhaulBoardFolderContinuationAcceptance.test.tsx`). |

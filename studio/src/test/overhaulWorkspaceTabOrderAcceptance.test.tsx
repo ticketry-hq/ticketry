@@ -323,6 +323,20 @@ describe("overhaul acceptance, server-owned workspace tab order", () => {
     });
   });
 
+  it("resolves a peer's document paths to this Mac's registry without appending duplicates", async () => {
+    seedSavedOrder([
+      { kind: "doc", id: "path:NOTES.md" },
+      { kind: "details" },
+      { kind: "terminal", id: "run-1" },
+      { kind: "doc", id: "path:DESIGN.md" },
+    ]);
+    mountWorkspace();
+    await waitFor(() => expect(visibleTabNames()).toEqual([
+      "NOTES", "Details", "codex terminal", "DESIGN",
+    ]));
+    expect(saves).not.toHaveBeenCalled();
+  });
+
   it("[overhaul-171] restores mixed order, hidden tabs, and newly visible tabs", async () => {
     seedSavedOrder([
       { kind: "terminal", id: "run-1" },

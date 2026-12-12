@@ -9,6 +9,7 @@ use ticketry_settings::{has_departed, local_board_actor};
 
 use super::super::CommandError;
 
+mod policy;
 mod storage;
 pub(super) use storage::committed;
 
@@ -28,7 +29,10 @@ pub struct BoardWorkflowRequest {
     pub from_state_id: String,
     pub destination_state_id: String,
     pub source_state_stamp: Option<WorkItemStateStamp>,
+    /// The author's local write guard, also needed to recover older delivery receipts.
     pub workflow_revision: i32,
+    #[serde(default)]
+    pub policy_observation: String,
     pub action: BoardWorkflowAction,
 }
 
@@ -69,24 +73,26 @@ impl Plan {
         kind: &issue_type::Model,
         target: &state::Model,
         handoff: bool,
-        auto_start: bool,
+        policy_observation: Option<&str>,
     ) -> Result<bool, CommandError> {
         let action_matches = match self.request.action {
             BoardWorkflowAction::End => !handoff,
             BoardWorkflowAction::Continue => handoff,
         };
-        Ok(auto_start
-            && action_matches
-            && current.id == self.request.issue_id
-            && current.state_id.as_deref() == Some(self.request.from_state_id.as_str())
-            && current.state_revision == self.state_revision
-            && kind.id == self.issue_type_id
-            && kind.workflow_revision == self.request.workflow_revision
-            && target.id == self.request.destination_state_id
-            && target.group != "completed"
-            && target.group != "cancelled"
-            && work_item_state_stamp(database, &current.id).await?
-                == self.request.source_state_stamp)
+        Ok(
+            policy_observation == Some(self.request.policy_observation.as_str())
+                && action_matches
+                && current.id == self.request.issue_id
+                && current.state_id.as_deref() == Some(self.request.from_state_id.as_str())
+                && current.state_revision == self.state_revision
+                && kind.id == self.issue_type_id
+                && kind.workflow_revision == self.request.workflow_revision
+                && target.id == self.request.destination_state_id
+                && target.group != "completed"
+                && target.group != "cancelled"
+                && work_item_state_stamp(database, &current.id).await?
+                    == self.request.source_state_stamp,
+        )
     }
 
     pub(super) fn refusal(&self, code: &'static str, detail: &str) -> CommandError {
@@ -142,6 +148,7 @@ pub(super) async fn pin(
     kind: &issue_type::Model,
     target: &state::Model,
     handoff: bool,
+    policy_observation: &str,
 ) -> Result<Option<(Plan, bool)>, CommandError> {
     let Some(local) = local_board_actor(database).await? else {
         return Ok(None);
@@ -159,6 +166,12 @@ pub(super) async fn pin(
     .await?
     {
         plan.request.person_id = local.person_id;
+        if plan.request.policy_observation.is_empty() {
+            // Older plans carry the same local revision guard. Adopt the
+            // protocol 15 observation without discarding their receipts.
+            plan.request.policy_observation = policy_observation.to_owned();
+            storage::save(database, &plan).await?;
+        }
         return Ok(Some((plan, confirmed)));
     }
 
@@ -203,6 +216,7 @@ pub(super) async fn pin(
             destination_state_id: target.id.clone(),
             source_state_stamp: work_item_state_stamp(database, &current.id).await?,
             workflow_revision: kind.workflow_revision,
+            policy_observation: policy_observation.to_owned(),
             action: if handoff {
                 BoardWorkflowAction::Continue
             } else {

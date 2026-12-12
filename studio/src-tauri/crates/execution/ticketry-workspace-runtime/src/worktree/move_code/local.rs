@@ -182,13 +182,7 @@ impl WorktreeOperations {
             if !git::is_ancestor(git, &checkout.path, previous, &transfer.commit).await? {
                 return Err(Failure::DestinationConflict(observed));
             }
-            git::checked(
-                git,
-                &checkout.path,
-                &["merge", "--ff-only", "--no-edit", &transfer.commit],
-                Failure::DestinationApplyFailed,
-            )
-            .await?;
+            git::fast_forward(git, &checkout.path, &transfer.commit).await?;
             drop(locked);
         } else {
             // Creation acquires the same lock inside its journalled executor.
@@ -216,7 +210,11 @@ impl WorktreeOperations {
     ) -> Result<PathBuf, MoveCodeError> {
         let local = resolve(self, &transfer.task_id).await?;
         let repository = local.repository.ok_or(Failure::CheckoutUnavailable)?;
-        let _locked = self.status_service().repository_locks().acquire(&repository).await;
+        let _locked = self
+            .status_service()
+            .repository_locks()
+            .acquire(&repository)
+            .await;
         let current = resolve(self, &transfer.task_id).await?;
         if current.repository.as_ref() != Some(&repository)
             || !matches_move_receipt(&observe(self, &current).await?, transfer)

@@ -78,6 +78,7 @@ test("sprint lifecycle enforces one active sprint and carries only unfinished St
   await expect(current.card.getByText("Lifecycle goal stays in history", { exact: true })).toBeVisible();
   await expect(current.card.getByRole("button", { name: "Plan", exact: true })).toHaveCount(0);
   await expect(current.card.getByRole("button", { name: "+ Goal", exact: true })).toHaveCount(0);
+  await expect(destination.card.getByRole("button", { name: "Start", exact: true })).toBeEnabled();
   await destination.card.getByRole("button", { name: "Start", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Start sprint", exact: true }).click();
   await destination.card.getByRole("button", { name: "Complete", exact: true }).click();

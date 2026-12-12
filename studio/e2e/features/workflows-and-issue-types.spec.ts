@@ -695,6 +695,14 @@ featureSuite("workflows-and-issue-types", { profile: "first-run", isolation: "ca
       await addEdge(ideas.id, grill.id);
       await addEdge(grill.id, spec.id);
       expect(await edges()).toEqual(["Grill->Spec", "Ideas->Grill"]);
+      await graphql(request, UpsertWorkTrackerLaunchBindingDocument, {
+        issueTypeId: pipeline.id,
+        stateId: spec.id,
+        workflowRevision: (await workflow()).workflow_revision,
+        prompt: "Disposable launch instructions",
+      });
+      expect((await launchBinding(request, pipeline.id, spec.id))?.prompt)
+        .toBe("Disposable launch instructions");
 
       const allowed = await born("Complete pipeline allowed move");
       items.push(allowed);
@@ -704,15 +712,25 @@ featureSuite("workflows-and-issue-types", { profile: "first-run", isolation: "ca
       await attemptMoveToGrill();
       await expect(page.getByTestId("status-row")).toContainText(grill.name);
 
-      // Deleting the only edge out of the start state leaves Grill->Spec
-      // unreachable, so the publish prunes it rather than keeping an orphan.
+      // Removing the start edge also prunes the unreachable edge and binding.
+      const beforeRemoval = (await workflow()).workflow_revision;
       await graphql(request, DeleteWorkTrackerTransitionDocument, {
         issueTypeId: pipeline.id,
         fromStateId: ideas.id,
         toStateId: grill.id,
-        workflowRevision: (await workflow()).workflow_revision,
+        workflowRevision: beforeRemoval,
       });
       expect(await edges()).toEqual([]);
+      expect(await launchBinding(request, pipeline.id, spec.id)).toBeUndefined();
+      const stale = await graphqlRefusal(request, CreateWorkTrackerTransitionDocument, {
+        issueTypeId: pipeline.id,
+        fromStateId: ideas.id,
+        toStateId: grill.id,
+        workflowRevision: beforeRemoval,
+        agentAllowed: false,
+        handoff: false,
+      });
+      expect(stale.message).toContain("Workflow revision is stale");
 
       const refusedItem = await born("Complete pipeline refused move");
       items.push(refusedItem);

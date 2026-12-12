@@ -140,8 +140,8 @@ async fn a_version_or_migration_pause_does_not_spend_pending_edits() {
             let mut hello = receive(&mut peer).await;
             hello["mac_id"] = json!(right.mac_id());
             if older_format {
-                // The enrollment preview lacks the reclaimed-change replay guard.
-                hello["protocol"] = json!(13);
+                // Protocol 14 lacks portable workspace tabs and workflow removals.
+                hello["protocol"] = json!(14);
             } else {
                 let migrations = hello["migrations"].as_array_mut().unwrap();
                 assert!(migrations.pop().is_some());

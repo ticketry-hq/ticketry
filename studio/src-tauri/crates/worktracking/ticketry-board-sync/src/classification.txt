@@ -115,10 +115,10 @@ workspace_operations||||operation_id kind intent_version resource_kind resource_
 worktracker_agentmodel|id|id:t name:t provider_id:t||
 worktracker_agentmodelreasoninglevel|agent_model_id reasoning_level_id|agent_model_id:t reasoning_level_id:t||id
 worktracker_attachment|id|id:t filename:t mime_type:t size:i created_at:t issue_id:t content_digest:t||file|attachment
-worktracker_issue|id|id:t type:t name:t sequence_id:t description:t created_at:t updated_at:t project_id:t state_id:t? is_archived:b rank:t issue_type_id:t parent_id:t? module_id:t? sprint_id:t?||state_revision workspace_tab_order
+worktracker_issue|id|id:t type:t name:t sequence_id:t description:t created_at:t updated_at:t project_id:t state_id:t? is_archived:b rank:t issue_type_id:t parent_id:t? module_id:t? sprint_id:t? workspace_tab_order:t||state_revision
 worktracker_issue_blocked_by|from_issue_id to_issue_id|from_issue_id:t to_issue_id:t||id
 worktracker_issue_labels|issue_id label_id|issue_id:t label_id:t||id
-worktracker_issuetype|id|id:t name:t level:t color:t sort_order:i created_at:t updated_at:t project_id:t start_state_id:t? workflow_revision:i is_pathfind:b||
+worktracker_issuetype|id|id:t name:t level:t color:t sort_order:i created_at:t updated_at:t project_id:t start_state_id:t? is_pathfind:b||workflow_revision
 worktracker_issuetypetransition|board_sync_id|board_sync_id:t agent_allowed:b from_state_id:t issue_type_id:t to_state_id:t handoff:b||id
 worktracker_label|id|id:t project_id:t name:t color:t||
 worktracker_launchbinding|board_sync_id|board_sync_id:t issue_type_id:t state_id:t prompt:t created_at:t updated_at:t auto_start:b subtree_run_enabled:b required_skills:t model_id:t? reasoning_id:t? stage_skills:t pipeline:t?||id profile
@@ -131,5 +131,5 @@ worktracker_sprint_goal|id|id:t sprint_id:t position:i text:t created_at:t updat
 worktracker_sprint_suggestion|id|id:t sprint_id:t goal_id:t issue_id:t? proposed_name:t? proposed_epic_id:t? reason:t status:t run_id:t created_at:t||
 worktracker_state|id|id:t name:t group:t color:t created_at:t updated_at:t project_id:t sort_order:i is_protected:b||
 worktracker_ticket_history|id|id:t issue_id:t project_id:t kind:t occurred_at:t field:t winning_value:t replaced_value:t winning_mac_id:t? replaced_mac_id:t? winning_mac_name:t? replaced_mac_name:t? winning_person_label:t? replaced_person_label:t?|||authored_history
-worktracker_transitionoccurrence|||occurrence_id version issue_id project_id issue_type_id from_state_id to_state_id from_group to_group work_item_revision workflow_revision origin committed_at|destination_auto_start handoff run_now_decision_id
+worktracker_transitionoccurrence|||occurrence_id version issue_id project_id issue_type_id from_state_id to_state_id from_group to_group work_item_revision workflow_revision origin committed_at|destination_auto_start handoff run_now_decision_id auto_start_binding
 worktrees|||id task_id project_id module_id ticket_seq branch base_branch base_commit status ephemeral created_at updated_at pull_request_url|workspace_slug repo_root path

@@ -4,7 +4,7 @@ use sha2::{Digest, Sha256};
 
 use crate::worktree::status::{GitOutcome, GitPort, RunOptions};
 
-use super::{MoveCodeError, MoveDestination};
+use super::{MoveCodeError, MoveCodeTransfer, MoveDestination};
 use MoveCodeError as Failure;
 
 pub(super) const PROBE: RunOptions = RunOptions {
@@ -182,6 +182,105 @@ fn common_remote_path(path: &str) -> &str {
     path.strip_suffix(".git").unwrap_or(path)
 }
 
+pub(super) enum PushOutcome {
+    Pushed,
+    Rejected,
+    Unconfirmed,
+}
+
+pub(super) async fn push(
+    git: &GitPort,
+    checkout: &Path,
+    remote: &str,
+    transfer: &MoveCodeTransfer,
+) -> PushOutcome {
+    // A named remote can push to several URLs. One rejected ref does not
+    // settle the outcome for another destination.
+    let single_push_url = checked(
+        git,
+        checkout,
+        &["remote", "get-url", "--push", "--all", remote],
+        Failure::PushFailed,
+    )
+    .await
+    .is_ok_and(|output| output.stdout.lines().count() == 1);
+    let refspec = format!("{}:refs/heads/{}", transfer.commit, transfer.branch);
+    let Ok(output) = network_command(
+        git,
+        checkout,
+        &["push", "--porcelain", "--", remote, &refspec],
+        TRANSFER,
+    )
+    .await
+    else {
+        return PushOutcome::Unconfirmed;
+    };
+    if output.succeeded {
+        return PushOutcome::Pushed;
+    }
+    if single_push_url && rejected_ref(&output, &refspec) {
+        return PushOutcome::Rejected;
+    }
+    PushOutcome::Unconfirmed
+}
+
+fn rejected_ref(output: &GitOutcome, refspec: &str) -> bool {
+    if output.stdout_truncated || !output.stdout_valid_utf8 {
+        return false;
+    }
+    let mut lines = output.stdout.lines();
+    let (Some(destination), Some(status), Some("Done"), None) =
+        (lines.next(), lines.next(), lines.next(), lines.next())
+    else {
+        return false;
+    };
+    let Some((reference, summary)) = status
+        .strip_prefix("!\t")
+        .and_then(|row| row.split_once('\t'))
+    else {
+        return false;
+    };
+    destination.starts_with("To ")
+        && reference == refspec
+        && (summary.starts_with("[rejected] ") || summary.starts_with("[remote rejected] "))
+}
+
+pub(super) async fn fast_forward(
+    git: &GitPort,
+    checkout: &Path,
+    commit: &str,
+) -> Result<(), Failure> {
+    let output = git
+        .run_with(
+            &[
+                "merge",
+                "--ff-only",
+                "--no-edit",
+                "--no-overwrite-ignore",
+                commit,
+            ],
+            checkout,
+            PROBE,
+        )
+        .await
+        .map_err(|_| Failure::DestinationApplyFailed)?;
+    if output.succeeded {
+        return Ok(());
+    }
+    // The Git port sets LC_ALL=C. Use Git's refusal without exposing paths
+    // or other diagnostics from the destination checkout.
+    if output.stderr.lines().any(|line| {
+        matches!(
+            line,
+            "error: The following untracked working tree files would be overwritten by merge:"
+                | "error: Updating the following directories would lose untracked files in them:"
+        )
+    }) {
+        return Err(Failure::DestinationFilesWouldBeOverwritten);
+    }
+    Err(Failure::DestinationApplyFailed)
+}
+
 pub(super) async fn transfer(
     git: &GitPort,
     repo: &Path,
@@ -191,7 +290,6 @@ pub(super) async fn transfer(
     transfer_with(git, repo, command, failure, TRANSFER).await
 }
 
-/// A network Git command restricted to the approved transports.
 pub(super) async fn transfer_with(
     git: &GitPort,
     repo: &Path,
@@ -199,6 +297,19 @@ pub(super) async fn transfer_with(
     failure: Failure,
     options: RunOptions,
 ) -> Result<(), Failure> {
+    let completed = network_command(git, repo, command, options)
+        .await
+        .map_err(|_| failure.clone())?;
+    completed.succeeded.then_some(()).ok_or(failure)
+}
+
+/// A network Git command restricted to the approved transports.
+async fn network_command(
+    git: &GitPort,
+    repo: &Path,
+    command: &[&str],
+    options: RunOptions,
+) -> Result<GitOutcome, crate::worktree::status::WorktreeStatusError> {
     let mut arguments = vec![
         "-c",
         "protocol.allow=never",
@@ -215,9 +326,5 @@ pub(super) async fn transfer_with(
         arguments.extend(["-c", "protocol.file.allow=always"]);
     }
     arguments.extend_from_slice(command);
-    let completed = git
-        .run_with(&arguments, repo, options)
-        .await
-        .map_err(|_| failure.clone())?;
-    completed.succeeded.then_some(()).ok_or(failure)
+    git.run_with(&arguments, repo, options).await
 }

@@ -9,6 +9,7 @@ use crate::{
 pub(crate) async fn install(database: &impl ConnectionTrait) -> Result<(), DbErr> {
     crate::order::install(database).await?;
     crate::classification::verify(database).await?;
+    crate::sprint_start::seed_existing(database).await?;
     for table in TABLES.values().filter(|table| !table.identity.is_empty()) {
         install_table(database, table).await?;
     }
@@ -72,13 +73,12 @@ async fn install_table(database: &impl ConnectionTrait, table: &Table) -> Result
             )
             .await?;
         }
-        let delete_condition =
-            if table.holds_attachments() || name == "worktracker_issue_labels" {
-                // A removal caused by deleting the ticket belongs to its tombstone.
-                "EXISTS (SELECT 1 FROM worktracker_issue WHERE id = OLD.issue_id)"
-            } else {
-                "1"
-            };
+        let delete_condition = if table.holds_attachments() || name == "worktracker_issue_labels" {
+            // A removal caused by deleting the ticket belongs to its tombstone.
+            "EXISTS (SELECT 1 FROM worktracker_issue WHERE id = OLD.issue_id)"
+        } else {
+            "1"
+        };
         return capture(
             database,
             table,
@@ -154,6 +154,17 @@ async fn install_table(database: &impl ConnectionTrait, table: &Table) -> Result
     .await?;
     if table.name == "worktracker_issue" {
         capture(database, table, "DELETE", "OLD", "'[]'", "1", false).await?;
+    } else if crate::identity::slot_columns(name).is_some() {
+        capture(
+            database,
+            table,
+            "DELETE",
+            "OLD",
+            "'[]'",
+            "OLD.board_sync_id IS NOT NULL",
+            false,
+        )
+        .await?;
     }
     capture(
         database,
@@ -194,7 +205,7 @@ async fn capture(
     let row = table
         .fields
         .keys()
-        .map(|field| format!("'{field}', {record}.\"{field}\""))
+        .map(|field| crate::workspace_tabs::project_column(record, field))
         .collect::<Vec<_>>()
         .join(", ");
     let (timing, retained) = if name == "worktracker_issue" && operation == "DELETE" {
@@ -242,6 +253,7 @@ async fn capture(
           FROM board_macs mac JOIN board_people person ON person.id = mac.person_id
           WHERE mac.id = board_sync_clock.mac_id)"
     };
+    let sprint_start = crate::sprint_start::capture_sql(name, record, fields);
     database.execute_unprepared(&format!(
         "CREATE TRIGGER board_sync_{name}_{operation}
         {timing} {operation} ON \"{name}\"
@@ -267,6 +279,7 @@ async fn capture(
             FROM board_sync_clock, json_each({fields}) WHERE singleton = 1
             ON CONFLICT(table_name, row_id, field) DO UPDATE SET
                 physical_ms = excluded.physical_ms, logical = excluded.logical, mac_id = excluded.mac_id;
+            {sprint_start}
             INSERT INTO board_sync_frontier(mac_id, physical_ms, logical)
             SELECT mac_id, physical_ms, logical FROM board_sync_clock
             WHERE singleton = 1 AND (NOT ({group}) OR EXISTS (

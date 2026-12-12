@@ -23,6 +23,7 @@ export interface WorkspaceTabOrderQuery extends WorkspaceTabOrder {
 
 export function useWorkspaceTabOrder(
   workItemId: string | null,
+  documents: readonly { id: string; rel_path: string }[] = [],
 ): WorkspaceTabOrderQuery {
   const fragment = useFragment({
     client: studioApolloClient(),
@@ -33,7 +34,13 @@ export function useWorkspaceTabOrder(
     return { ...EMPTY_ORDER, isReady: false };
   }
   return {
-    ...workspaceTabOrderFromJson(fragment.data.workspace_tab_order),
+    // A peer knows the ticket-relative path, while this registry owns the
+    // document id. Retain unresolved slots until discovery supplies the file.
+    order: workspaceTabOrderFromJson(fragment.data.workspace_tab_order).order.map((tab) => {
+      if (tab.kind !== "doc" || !tab.id.startsWith("path:")) return tab;
+      const document = documents.find((entry) => entry.rel_path === tab.id.slice(5));
+      return document ? { ...tab, id: document.id } : tab;
+    }),
     isReady: true,
   };
 }

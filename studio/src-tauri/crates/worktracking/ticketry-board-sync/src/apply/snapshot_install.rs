@@ -110,7 +110,8 @@ pub(super) async fn validate(
             || clock > snapshot.clock
             || stamp.row.is_empty()
             || !(table.mutable_fields().any(|field| field == stamp.field)
-                || table.is_link() && stamp.field == LINK_PRESENT)
+                || table.is_link() && stamp.field == LINK_PRESENT
+                || crate::sprint_start::valid_marker(&stamp.table, &stamp.row, &stamp.field))
         {
             return Err(invalid());
         }
@@ -123,6 +124,7 @@ pub(super) async fn restore(
     snapshot: &JoinSnapshot,
 ) -> Result<(), DbErr> {
     let tx = permit.transaction();
+    let prior_workflows = super::workflow_policy::local_revisions(tx).await?;
     clear_old_board(tx).await?;
     crate::join_enrollment::record(tx, &snapshot.source_mac, &snapshot.offer_generation).await?;
     for (name, rows) in &snapshot.rows {
@@ -131,6 +133,7 @@ pub(super) async fn restore(
             super::classified_write::insert_snapshot_row(permit, table, row).await?;
         }
     }
+    super::workflow_policy::advance_replaced_revisions(tx, prior_workflows).await?;
     for name in ["worktracker_issue_blocked_by", "worktracker_issue_labels"] {
         let table = &TABLES[name];
         for row in &snapshot.rows[name] {

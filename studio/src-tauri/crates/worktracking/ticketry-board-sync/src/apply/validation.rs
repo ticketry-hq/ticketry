@@ -18,7 +18,21 @@ pub(crate) fn validate(change: &Change) -> Result<&'static Table, DbErr> {
     let mut fields = std::collections::BTreeSet::new();
     let ticket_tombstone = table.name == "worktracker_issue" && !change.present;
     let destination_group = row.get(DESTINATION_STATE_GROUP);
+    // Old journal envelopes and replay receipts keep their authored contents.
+    // The peer's revision can validate as legacy metadata, never as a field write.
+    let legacy_revision = table.name == "worktracker_issuetype"
+        && row
+            .get("workflow_revision")
+            .is_some_and(|value| value.as_i64().is_some());
+    // Pre-15 ticket envelopes have no tab order. Keep their original bytes
+    // for replay, and never let an omitted value win a field stamp.
+    let legacy_tabs = table.name == "worktracker_issue" && !row.contains_key("workspace_tab_order");
     let valid = !table.identity.is_empty()
+        && (!legacy_tabs
+            || !change
+                .fields
+                .iter()
+                .any(|name| name == "workspace_tab_order"))
         && uuid::Uuid::parse_str(&change.change_id).is_ok()
         && !change.mac_id.is_empty()
         && change.mac_id.len() <= 128
@@ -37,10 +51,11 @@ pub(crate) fn validate(change: &Change) -> Result<&'static Table, DbErr> {
                 && (0..i64::MAX).contains(logical)
                 && (*physical, *logical) < (change.physical_ms, change.logical)
         })
-        && row.len()
+        && row.len() + usize::from(legacy_tabs)
             == table.fields.len()
                 + usize::from(ticket_tombstone)
                 + usize::from(destination_group.is_some())
+                + usize::from(legacy_revision)
         && (!ticket_tombstone || ticket_contents::valid(change))
         && destination_group.is_none_or(|value| {
             change.destination_state_id().is_some()
@@ -51,16 +66,20 @@ pub(crate) fn validate(change: &Change) -> Result<&'static Table, DbErr> {
         && row.iter().all(|(field, value)| {
             field == DESTINATION_STATE_GROUP
                 || (ticket_tombstone && ticket_contents::is_key(field))
+                || (legacy_revision && field == "workflow_revision")
                 || table.valid_value(field, value)
         })
         && if table.is_link() {
             change.fields == [LINK_PRESENT]
         } else if !change.present {
-            table.name == "worktracker_issue" && change.fields.is_empty()
+            (ticket_tombstone || crate::identity::slot_columns(table.name).is_some())
+                && change.fields.is_empty()
         } else {
             !change.fields.is_empty()
                 && change.fields.iter().all(|field| {
-                    fields.insert(field) && table.mutable_fields().any(|allowed| allowed == field)
+                    fields.insert(field)
+                        && (table.mutable_fields().any(|allowed| allowed == field)
+                            || (legacy_revision && field == "workflow_revision"))
                 })
         };
     if !valid {

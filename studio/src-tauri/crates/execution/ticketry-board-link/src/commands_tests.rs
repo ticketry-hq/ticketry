@@ -110,8 +110,9 @@ async fn a_sync_proof_cannot_authenticate_a_command_connection() {
     assert!(matches!(accepted, Err(error) if error.kind() == ErrorKind::PermissionDenied));
 }
 
-#[tokio::test(start_paused = true)]
+#[tokio::test]
 async fn a_peer_that_accepts_a_command_but_never_replies_times_out() {
+    tokio::time::pause();
     let directory = tempfile::tempdir().unwrap();
     let dialer = pairs(directory.path());
     let (outbound, inbound) = duplex(64);

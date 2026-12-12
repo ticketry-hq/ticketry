@@ -19,6 +19,7 @@ pub use decisions::{load_by_identity, mark_delivered, pending, record};
 pub use rejections::{for_work_item as rejections_for_work_item, LaunchPolicyRejection};
 pub use resolver::LaunchPolicyResolver;
 pub use retry::prepare_pending_retries;
+pub(crate) use rows::snapshot_binding;
 pub use types::{
     CallerScope, LaunchPolicyDecision, LaunchPolicyError, LaunchPolicyRequest, ModuleLinkInput,
 };

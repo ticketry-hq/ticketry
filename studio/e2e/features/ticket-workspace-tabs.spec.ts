@@ -1,3 +1,4 @@
+import { WorkTrackerWorkItemDocument } from "../../src/features/work-items/generated/workItems.documents";
 import { exerciseMultipleTicketChats } from "../ticket-chats-support";
 import { ensureWorkflowFixture } from "../workflow-fixture";
 import { TaskTerminalSessionsDocument } from "../../src/features/agents/terminal/generated/terminalSessions.documents";
@@ -247,7 +248,7 @@ featureSuite("ticket-workspace-tabs", () => {
   });
 
   test("reorders workspace tabs and restores their order for the work item", { tag: "@case-ticket-tabs-reorder" }, async ({
-    page,
+    page, request,
   }) => {
     await openModule(page, moduleRow.name);
     await openWorkItem(page, workItem.name);
@@ -279,6 +280,12 @@ featureSuite("ticket-workspace-tabs", () => {
       targetPosition: { x: 2, y: target!.height / 2 },
     });
     await saved;
+    const persisted = await graphql(request, WorkTrackerWorkItemDocument, { id: workItem.id });
+    expect(persisted.work_item.nodes[0]?.workspace_tab_order).toEqual([
+      { kind: "doc", id: expect.any(String) },
+      { kind: "details" },
+      { kind: "doc", id: expect.any(String) },
+    ]);
     await expect.poll(async () => workspaceTabs.getByRole("tab")
       .evaluateAll((tabs) => tabs.map((tab) => tab.getAttribute("aria-label"))))
       .toEqual([

@@ -20,6 +20,7 @@ export type ChatMoveOutcome =
   | { kind: "moved"; destinationRunId: string; destinationMacId: string; sourceRetired?: boolean }
   | { kind: "conflict"; sourceMacName: string; destinationMacName: string }
   | { kind: "refused"; reason: string; codeCopied?: boolean; retrySameOperation?: boolean }
+  | { kind: "checkout_blocked"; reason: string }
   | { kind: "pending" };
 
 export interface ChatMoveRuntime {

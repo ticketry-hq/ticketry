@@ -1,12 +1,14 @@
 # Remote Workflow chat requests
 
 A receiving Mac verifies the calling Mac and Person and accepts an exact task
-Workflow chat that belongs to the receiving Mac. The request carries only
-identities, the source state and its shared board field stamp, the
-destination state, and the workflow revision. The receiver verifies the
-shared state stamp and checks that the workflow still admits the action. It
-requires the destination's Auto-start policy and ignores the receiving Mac's
-remote-launch consent and the initiator's provider settings.
+Workflow chat that belongs to the receiving Mac. Protocol 15 requests carry
+the source state's shared Board stamp and a digest of the admitted edge and
+shared policy for the destination. The receiver checks both observations
+against its current Board, so it can accept equivalent policy even when the
+Macs' local workflow revisions differ. The author keeps its local revision
+guard before and after delivery. The receiver requires the destination's
+Auto-start policy. The receiving Mac's remote-launch consent and the author's
+local provider profile are outside this decision.
 
 Ending reuses the normal chat end and confirmation. Continuing composes
 the destination prompt from the receiving Mac's task and run, then uses

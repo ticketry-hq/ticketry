@@ -49,6 +49,7 @@ async fn handoff_with_auto_start_off_moves_without_contacting_the_owner() {
             .await
             .unwrap(),
         workflow_revision: revision(&board.left, &board.kind).await.as_i64().unwrap() as i32,
+        policy_observation: observe_policy(&board, board.review.as_str().unwrap()).await,
         action: BoardWorkflowAction::Continue,
     };
     assert_eq!(

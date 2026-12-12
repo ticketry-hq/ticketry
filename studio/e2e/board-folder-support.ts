@@ -16,13 +16,25 @@ export const movedWorkflowRun = "20000000000040008000000000000003";
 /** The refusal native folder setup returns when `git clone` fails (module_folder.rs). */
 export const cloneFailed = "Clone failed. Check that Git on this Mac can access the repository, then retry.";
 
-export async function mockBoardFolderRuntime(page: Page, { loseMoveReply = false, failFirstClone = false, refuseFirstSend = false } = {}) {
+export const checkoutBlocked = "Git would overwrite untracked files in the destination worktree. Move those files to a safe location on the destination Mac and retry Move.";
+
+export const pushFailed = "Git could not push the ticket branch. Resolve the push issue on the source Mac and retry Move.";
+
+export async function mockBoardFolderRuntime(page: Page, {
+  loseMoveReply = false,
+  failFirstClone = false,
+  sendRefusals = [],
+}: {
+  loseMoveReply?: boolean;
+  failFirstClone?: boolean;
+  sendRefusals?: readonly ("consent" | "push" | "checkout")[];
+} = {}) {
   const preparations: PrepareBoardModuleFolder[] = [];
   const moves: ChatMoveRequest[] = [];
   const prompts: string[] = [];
   // Kept here, not in the page, so a reload does not fail the clone again.
   let cloneFailures = failFirstClone ? 1 : 0;
-  let sendRefused = false;
+  const pendingSendRefusals = [...sendRefusals];
   await page.exposeFunction("recordBoardFolderPreparation", (request: PrepareBoardModuleFolder) => {
     preparations.push(request);
     if (request.mode !== "clone" || cloneFailures === 0) return false;
@@ -32,10 +44,7 @@ export async function mockBoardFolderRuntime(page: Page, { loseMoveReply = false
   await page.exposeFunction("recordBoardChatMove", (request: ChatMoveRequest) => {
     moves.push(request);
     if (loseMoveReply && request.destinationMacId === "laptop" && moves.length === 1) return "lost";
-    if (refuseFirstSend && request.destinationMacId === sourceRepository.sourceMacId && !sendRefused) {
-      sendRefused = true;
-      return "consent";
-    }
+    if (request.destinationMacId === sourceRepository.sourceMacId) return pendingSendRefusals.shift() ?? null;
     return null;
   });
   await page.exposeFunction("recordBoardChatResolution", (prompt: string) => prompts.push(prompt));
@@ -63,6 +72,12 @@ export function createBrowserRuntime(options) {
         if (outcome === "lost") throw new Error("Move reply lost");
         if (outcome === "consent") {
           return { kind: "refused", reason: "Mini no longer accepts launches from other Macs.", codeCopied: false, retrySameOperation: true };
+        }
+        if (outcome === "checkout") {
+          return { kind: "checkout_blocked", reason: ${JSON.stringify(checkoutBlocked)} };
+        }
+        if (outcome === "push") {
+          return { kind: "refused", reason: ${JSON.stringify(pushFailed)}, codeCopied: false, retrySameOperation: true };
         }
         return request.destinationMacId === "laptop" ? { kind: "moved", destinationRunId: "${movedWorkflowRun}", destinationMacId: "laptop" } : {
           kind: "conflict", sourceMacName: "Laptop", destinationMacName: "Mini",

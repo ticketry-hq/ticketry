@@ -15,8 +15,8 @@ use crate::{
     },
 };
 
-// Protocol 13 enrollment builds lack the replay guard for reclaimed changes.
-pub(crate) const PROTOCOL: u32 = 14;
+// Protocol 15 carries portable workspace tabs, workflow removals and sprint start stamps.
+pub(crate) const PROTOCOL: u32 = 15;
 
 #[derive(Serialize, Deserialize)]
 struct Hello {

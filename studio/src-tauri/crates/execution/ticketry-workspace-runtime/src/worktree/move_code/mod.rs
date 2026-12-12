@@ -59,6 +59,9 @@ pub trait MoveCodePeer: Send + Sync {
         Ok(())
     }
 
+    /// Git explicitly reported rejection of the exact branch before receive.
+    async fn push_rejected(&self, _transfer: &MoveCodeTransfer) {}
+
     async fn receive(&self, transfer: MoveCodeTransfer) -> Result<(), MoveCodeError>;
 }
 
@@ -77,10 +80,12 @@ pub enum MoveCodeError {
     SourceChanged,
     SourceTicketInTurn,
     SourceTurnUnverified,
+    IgnoredSourceAdditions,
     CheckpointFailed,
     PushFailed,
     FetchFailed,
     DestinationApplyFailed,
+    DestinationFilesWouldBeOverwritten,
 }
 
 impl fmt::Display for MoveCodeError {
@@ -110,11 +115,17 @@ impl fmt::Display for MoveCodeError {
             Self::SourceTurnUnverified => {
                 "The source Mac could not confirm that all runs on this ticket are idle."
             }
+            Self::IgnoredSourceAdditions => {
+                "The source has staged new files that Git ignores. Unstage those files and retry Move."
+            }
             Self::CheckpointFailed => "Ticketry could not prepare or record the sync checkpoint.",
             Self::PushFailed => "Git could not push the ticket branch.",
             Self::FetchFailed => "The destination could not fetch the pushed ticket branch.",
             Self::DestinationApplyFailed => {
                 "The destination could not fast-forward the ticket worktree."
+            }
+            Self::DestinationFilesWouldBeOverwritten => {
+                "Git would overwrite untracked files in the destination worktree. Move those files to a safe location on the destination Mac and retry Move."
             }
         };
         formatter.write_str(sentence)
@@ -207,14 +218,14 @@ impl WorktreeOperations {
             expected,
         };
         peer.before_push(&transfer).await?;
-        let refspec = format!("{}:refs/heads/{}", transfer.commit, transfer.branch);
-        git::transfer(
-            git,
-            &checkout.path,
-            &["push", "--porcelain", "--", &remote.name, &refspec],
-            Failure::PushFailed,
-        )
-        .await?;
+        match git::push(git, &checkout.path, &remote.name, &transfer).await {
+            git::PushOutcome::Pushed => {}
+            git::PushOutcome::Rejected => {
+                peer.push_rejected(&transfer).await;
+                return Err(Failure::PushFailed);
+            }
+            git::PushOutcome::Unconfirmed => return Err(Failure::PushFailed),
+        }
         peer.receive(transfer.clone()).await?;
         if let Some(checkpoint) = checkpoint {
             checkpoint.finalize(git, &checkout.path).await?;

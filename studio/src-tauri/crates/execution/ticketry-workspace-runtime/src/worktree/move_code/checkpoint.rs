@@ -40,7 +40,7 @@ impl Checkpoint {
         }
         let initial_index = read_index(&index)?;
         let candidate = directory.path().join("index");
-        let tree = stage(git, checkout, &candidate, base).await?;
+        let tree = stage(git, checkout, &candidate, initial_index.as_deref(), base).await?;
         let date = git::checked(
             git,
             checkout,
@@ -57,12 +57,13 @@ impl Checkpoint {
             &["commit-tree", &tree, "-p", base, "-m", "sync checkpoint"],
         )
         .await?;
-        if !git::is_hash(&commit) {
+        let commit = commit.trim();
+        if !git::is_hash(commit) {
             return Err(Failure::CheckpointFailed);
         }
         Ok(Self {
             directory,
-            commit,
+            commit: commit.to_owned(),
             base: base.to_owned(),
             branch: branch.to_owned(),
             tree,
@@ -73,7 +74,14 @@ impl Checkpoint {
 
     pub(super) async fn finalize(&self, git: &GitPort, checkout: &Path) -> Result<(), Failure> {
         let candidate = self.directory.path().join("latest");
-        let tree = stage(git, checkout, &candidate, &self.base).await?;
+        let tree = stage(
+            git,
+            checkout,
+            &candidate,
+            self.initial_index.as_deref(),
+            &self.base,
+        )
+        .await?;
         if tree != self.tree {
             return Err(Failure::SourceChanged);
         }
@@ -121,11 +129,67 @@ async fn stage(
     git: &GitPort,
     checkout: &Path,
     index: &Path,
+    initial_index: Option<&[u8]>,
     base: &str,
 ) -> Result<String, Failure> {
-    indexed(git, checkout, index, None, &["read-tree", base]).await?;
+    // A staged removal can turn a previously tracked file into an ignored
+    // working copy before the next commit.
+    if let Some(bytes) = initial_index {
+        fs::write(index, bytes).map_err(|_| Failure::CheckpointFailed)?;
+    } else {
+        indexed(git, checkout, index, None, &["read-tree", "--empty"]).await?;
+    }
+    check_ignored_additions(git, checkout, index, base).await?;
     indexed(git, checkout, index, None, &["add", "--all", "--", "."]).await?;
-    indexed(git, checkout, index, None, &["write-tree"]).await
+    indexed(git, checkout, index, None, &["write-tree"])
+        .await
+        .map(|tree| tree.trim().to_owned())
+}
+
+async fn check_ignored_additions(
+    git: &GitPort,
+    checkout: &Path,
+    index: &Path,
+    base: &str,
+) -> Result<(), Failure> {
+    let ignored = indexed(
+        git,
+        checkout,
+        index,
+        None,
+        &[
+            "ls-files",
+            "--cached",
+            "--ignored",
+            "--exclude-standard",
+            "-z",
+        ],
+    )
+    .await?;
+    if ignored.is_empty() {
+        return Ok(());
+    }
+    // Keep paths already tracked at the base. Newly indexed ignored paths
+    // need an explicit decision from the user before they can be published.
+    let mut args = vec![
+        "--literal-pathspecs",
+        "diff",
+        "--cached",
+        "--name-only",
+        "--diff-filter=A",
+        "--no-renames",
+        "--ignore-submodules=none",
+        "--ita-visible-in-index",
+        "-z",
+        base,
+        "--",
+    ];
+    args.extend(ignored.split_terminator('\0'));
+    let added = indexed(git, checkout, index, None, &args).await?;
+    if !added.is_empty() {
+        return Err(Failure::IgnoredSourceAdditions);
+    }
+    Ok(())
 }
 
 async fn indexed(
@@ -142,7 +206,7 @@ async fn indexed(
     if !result.succeeded || result.stdout_truncated || !result.stdout_valid_utf8 {
         return Err(Failure::CheckpointFailed);
     }
-    Ok(result.trimmed_stdout().to_owned())
+    Ok(result.stdout)
 }
 
 fn read_index(path: &Path) -> Result<Option<Vec<u8>>, Failure> {

@@ -16,7 +16,7 @@ use super::{TransitionCausation, TransitionExpectation, TransitionOrigin};
 pub(super) struct AdmittedTransition {
     pub(super) from: Option<state::Model>,
     pub(super) target: state::Model,
-    pub(super) handoff: bool,
+    pub(super) edge: issue_type_transition::Model,
     pub(super) converted_type_id: Option<String>,
 }
 
@@ -169,7 +169,7 @@ pub(super) async fn admit(
     Ok(Some(AdmittedTransition {
         from,
         target,
-        handoff: edge.handoff,
+        edge: edge.clone(),
         converted_type_id,
     }))
 }

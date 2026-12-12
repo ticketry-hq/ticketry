@@ -25,6 +25,9 @@ pub(crate) enum MoveResult {
         source_retired: bool,
     },
     Pending,
+    CheckoutBlocked {
+        reason: String,
+    },
     Refused {
         reason: String,
         code_copied: bool,

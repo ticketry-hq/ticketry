@@ -9,11 +9,11 @@ use ticketry_workspace_runtime::{
     MoveCodeError, MoveCodePeer, MoveCodeTransfer, MoveDestination, WorktreeOperations,
 };
 
+use super::super::move_links::{links, MoveRoute};
 use super::super::{BoardCommand, BoardCommandOutcome};
 use super::{
     active_participants, matches_transfer, same_id, ConfirmedBy, ConfirmedMoveCode, ReceiveMoveCode,
 };
-use super::super::move_links::{links, MoveRoute};
 use crate::desktop::board_move_source_journal::SourceMoveJournal;
 
 /// The source adapter for one already-authorized conversation Move.
@@ -172,6 +172,12 @@ impl MoveCodePeer for BoardMoveCodePeer<'_> {
             .ok_or(MoveCodeError::InvalidRequest)?
             .bind_transfer(self.permit, transfer)
             .map_err(|_| MoveCodeError::SourceChanged)
+    }
+
+    async fn push_rejected(&self, transfer: &MoveCodeTransfer) {
+        if let Some(journal) = self.journal {
+            let _ = journal.release_rejected_push(self.permit, transfer);
+        }
     }
 
     async fn receive(&self, transfer: MoveCodeTransfer) -> Result<(), MoveCodeError> {

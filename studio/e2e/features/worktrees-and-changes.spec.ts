@@ -64,6 +64,7 @@ featureSuite("worktrees-and-changes", () => {
     await ensureCampaignWorkflow(request, (await getWorkspace(request)).id);
     fixture = await worktreeFixture(request);
     folder = await createRepository("worktree-lifecycle");
+    await commitFile(folder, ".gitignore", "local.env\n", "Ignore the local environment fixture");
     nonRepoFolder = await mkdtemp(join(tmpdir(), "ticketry-worktree-no-repo-"));
     module = await fixture.module(names.module, folder);
     const nonRepoModule = await fixture.module(names.nonRepoModule, nonRepoFolder);
@@ -213,6 +214,11 @@ featureSuite("worktrees-and-changes", () => {
     const status = await worktreeStatus(request, items.parent!.id);
     expect(status.kind).toBe("worktree");
     expect(status.path).toBeTruthy();
+    // Git can report a checkout with ignored local files as clean.
+    const localEnvironment = join(status.path!, "local.env");
+    await writeFile(localEnvironment, "local only\n");
+    expect(await worktreeStatus(request, items.parent!.id)).toMatchObject({ clean: true, dirty: false });
+    await rm(localEnvironment);
     const presence = await request.post("/graphql", {
       data: { query: "{boardWorktreePresence{nodes{boardMacId worktreeId taskId moduleId available branch headCommit origin}}}" },
     });

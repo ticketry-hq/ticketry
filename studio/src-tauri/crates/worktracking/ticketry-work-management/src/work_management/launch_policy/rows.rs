@@ -67,18 +67,7 @@ impl<'a> PolicyReader<'a> {
             .filter(launch_binding::Column::StateId.eq(compact_uuid(state_id)))
             .one(self.database)
             .await?
-            .map(|row| BindingRow {
-                id: row.id,
-                prompt: row.prompt,
-                required_skills: row.required_skills.to_string(),
-                stage_skills: row.stage_skills.to_string(),
-                pipeline: row.pipeline,
-                profile: row.profile,
-                model_id: row.model_id,
-                reasoning_id: row.reasoning_id,
-                auto_start: row.auto_start,
-                subtree_run_enabled: row.subtree_run_enabled,
-            }))
+            .map(BindingRow::from))
     }
 
     pub(super) async fn launch_state(
@@ -119,6 +108,7 @@ pub(super) struct TaskRow {
     pub(super) workflow_revision: i32,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct BindingRow {
     pub(super) id: i64,
     pub(super) prompt: String,
@@ -130,6 +120,29 @@ pub(super) struct BindingRow {
     pub(super) reasoning_id: Option<String>,
     pub(super) auto_start: bool,
     pub(super) subtree_run_enabled: bool,
+}
+
+impl From<launch_binding::Model> for BindingRow {
+    fn from(row: launch_binding::Model) -> Self {
+        Self {
+            id: row.id,
+            prompt: row.prompt,
+            required_skills: row.required_skills.to_string(),
+            stage_skills: row.stage_skills.to_string(),
+            pipeline: row.pipeline,
+            profile: row.profile,
+            model_id: row.model_id,
+            reasoning_id: row.reasoning_id,
+            auto_start: row.auto_start,
+            subtree_run_enabled: row.subtree_run_enabled,
+        }
+    }
+}
+
+pub(crate) fn snapshot_binding(
+    binding: launch_binding::Model,
+) -> Result<serde_json::Value, serde_json::Error> {
+    serde_json::to_value(BindingRow::from(binding))
 }
 
 impl BindingRow {

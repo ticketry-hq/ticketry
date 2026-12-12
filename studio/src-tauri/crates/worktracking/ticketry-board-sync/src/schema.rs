@@ -18,6 +18,7 @@ pub async fn install_in(transaction: &DatabaseTransaction, mac_id: &str) -> Resu
     initialize_clock_in(transaction, mac_id).await?;
     crate::identity::install(transaction).await?;
     crate::identity::rekey_changes(transaction).await?;
+    crate::apply::discard_legacy_stamps(transaction).await?;
     crate::capture::install(transaction).await
 }
 

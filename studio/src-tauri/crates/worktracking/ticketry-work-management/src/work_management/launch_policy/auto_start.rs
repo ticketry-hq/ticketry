@@ -1,7 +1,7 @@
 use sea_orm::{
     sea_query::{Alias, Expr, Query},
-    ColumnTrait, DatabaseConnection, EntityTrait, ExprTrait, QueryFilter, QueryOrder,
-    QuerySelect, QueryTrait,
+    ColumnTrait, DatabaseConnection, EntityTrait, ExprTrait, QueryFilter, QueryOrder, QuerySelect,
+    QueryTrait,
 };
 
 use super::{
@@ -52,17 +52,20 @@ pub async fn prepare_pending_auto_starts(
         let request = LaunchPolicyRequest {
             chat_environment_id: None,
             task_id: occurrence.issue_id.clone(),
-            destination_state_id: Some(occurrence.to_state_id),
+            destination_state_id: Some(occurrence.to_state_id.clone()),
             provider_override: None,
             caller_scope: CallerScope::AutoStart,
-            idempotency_key: occurrence.occurrence_id,
+            idempotency_key: occurrence.occurrence_id.clone(),
             // The edge decided this at commit time. Reading it back from the
             // occurrence keeps delivery faithful to the workflow the mover
             // actually crossed, even if the edge is reconfigured afterwards.
             handoff: occurrence.handoff,
             host: None,
         };
-        match resolver.resolve(request.clone()).await {
+        match resolver
+            .resolve_auto_start(request.clone(), &occurrence)
+            .await
+        {
             Ok(decision) => {
                 decisions.push(record(database, &decision).await?);
                 rejections::clear(
@@ -201,6 +204,7 @@ mod tests {
             work_item_revision: Set(2),
             workflow_revision: Set(3),
             destination_auto_start: Set(auto_start),
+            auto_start_binding: Set(None),
             handoff: Set(handoff),
             origin: Set("agent".to_owned()),
             run_now_decision_id: Set(run_now_decision_id.map(str::to_owned)),

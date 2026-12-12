@@ -52,7 +52,11 @@ export interface ClientState {
   /** Highest status-feed revision observed for each project. */
   workItemCursorsByProject: Record<string, number>;
 
-  selectModule: (id: string, options?: { isCurrent?: () => boolean }) => Promise<void>;
+  selectModule: (id: string, options?: {
+    isCurrent?: () => boolean;
+    /** Restore persisted navigation once the module can open without prompting. */
+    restore?: { projectId: string; apply: () => void };
+  }) => Promise<void>;
   deselectModule: () => void;
   selectTask: (id: string) => void;
   toggleStateConfiguration: (projectId: string, stateId: string) => void;

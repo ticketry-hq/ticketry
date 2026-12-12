@@ -6,6 +6,7 @@ import { managerFixture, refuseNext } from "../module-manager-support";
 import { join } from "node:path";
 import { callMcpTool, attachmentContents } from "../work-items-migration-support";
 import { featureSuite } from "./featureSuite";
+import { emitControlledStatus, installControlledStatusFeed } from "../status-feed-support";
 import { ids, openItem, installOverhaulFixture } from "../work-items-overhaul-support";
 import { names, fixture, seedProject, editDescription, cleanupWorkItemsFixture, openFeatureModule as openModule } from "../work-items-migration-support";
 import { getWorkItem, graphql, openWorkItem } from "../support";
@@ -487,6 +488,38 @@ test("confirms destructive issue deletion through visible UI", { tag: "@case-det
     await expect(page.getByRole("treeitem", { name: names.deletable }))
       .toHaveCount(0);
   });
+
+test("clears open Details when a deletion arrives on the status feed", { tag: "@case-details-board-delete" }, async ({ page, request }) => {
+  const f = await managerFixture(request, "board-delete");
+  try {
+    await installControlledStatusFeed(page);
+    await openModule(page, f.first.name);
+    await openWorkItem(page, f.story.name);
+    const story = page.getByRole("treeitem", { name: new RegExp(f.story.name) });
+    await expect(story).toBeVisible();
+
+    await graphql(request, DeleteWorkTrackerWorkItemDocument, { id: f.story.id });
+    await emitControlledStatus(page, {
+      event_kind: "work_item.deleted",
+      subject_kind: "work_item",
+      subject_id: f.story.id,
+      work_item_id: f.story.id,
+      payload: {
+        projectId: f.project.id,
+        workItemId: f.story.id,
+        moduleId: f.first.id,
+        changeKind: "deleted",
+        membershipChanged: true,
+      },
+    });
+
+    await expect(story).toHaveCount(0);
+    await expect(page.getByTestId("issue-name")).toHaveCount(0);
+    expect((await getWorkItems(request, f.project.id)).find((row) => row.id === f.story.id)).toBeUndefined();
+  } finally {
+    await f.cleanup();
+  }
+});
 
 test("cancels a child deletion before removing it and releasing its parent", { tag: "@case-details-legacy-cancel-delete" }, async ({
     page,

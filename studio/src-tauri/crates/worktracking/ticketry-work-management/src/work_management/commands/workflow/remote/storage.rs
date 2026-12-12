@@ -36,7 +36,9 @@ pub(super) async fn save(database: &DatabaseTransaction, plan: &Plan) -> Result<
     database.execute_raw(Statement::from_sql_and_values(
         DbBackend::Sqlite,
         "INSERT INTO board_workflow_plans (issue_id, state_revision, destination_id, workflow_revision, plan)
-         VALUES (?, ?, ?, ?, ?)",
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(issue_id, state_revision, destination_id, workflow_revision)
+         DO UPDATE SET plan = excluded.plan",
         values,
     )).await?;
     Ok(())

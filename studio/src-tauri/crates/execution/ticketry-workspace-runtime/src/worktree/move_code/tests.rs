@@ -1,6 +1,6 @@
 use std::{
     os::unix::fs::PermissionsExt,
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::atomic::Ordering,
 };
 
@@ -8,6 +8,14 @@ use crate::worktree::create::test_support::git;
 
 use super::test_fixtures::MoveFixture;
 use super::*;
+
+fn index_bytes(checkout: &Path) -> Vec<u8> {
+    let index = git(
+        &["rev-parse", "--path-format=absolute", "--git-path", "index"],
+        checkout,
+    );
+    std::fs::read(index).unwrap()
+}
 
 #[tokio::test]
 async fn move_preflights_then_retries_checkpoint_and_advances_two_disposable_git_repositories() {
@@ -22,8 +30,14 @@ async fn move_preflights_then_retries_checkpoint_and_advances_two_disposable_git
         branch,
         ..
     } = &fixture;
-    let (root, origin, task_id, source, source_path, branch) =
-        (root, origin, task_id.as_str(), source, source_path, branch.as_str());
+    let (root, origin, task_id, source, source_path, branch) = (
+        root,
+        origin,
+        task_id.as_str(),
+        source,
+        source_path,
+        branch.as_str(),
+    );
     peer.reject_receive.store(true, Ordering::SeqCst);
     let source_before = git(&["rev-parse", "HEAD"], source_path);
 
@@ -215,4 +229,166 @@ async fn move_preflights_then_retries_checkpoint_and_advances_two_disposable_git
     ));
     assert_eq!(git(&["rev-parse", &branch], &origin), moved_again.commit);
     assert_eq!(git(&["status", "--porcelain"], &source_path), state_before);
+}
+
+#[tokio::test]
+async fn move_keeps_a_staged_removal_and_leaves_the_ignored_working_copy_local() {
+    let fixture = MoveFixture::new().await;
+    let source = fixture.source_path.as_path();
+    let local_env = source.join(".env");
+    std::fs::write(&local_env, "old tracked value\n").unwrap();
+    git(&["add", "--force", ".env"], source);
+    git(
+        &["commit", "-m", "Track the fixture environment file"],
+        source,
+    );
+    git(&["rm", "--cached", ".env"], source);
+    std::fs::write(&local_env, "private source value\n").unwrap();
+    std::fs::write(source.join("README.md"), "source work\n").unwrap();
+    let index_before = index_bytes(source);
+
+    let operation = uuid::Uuid::new_v4().to_string();
+    fixture.peer.reject_receive.store(true, Ordering::SeqCst);
+    assert_eq!(
+        fixture
+            .source
+            .move_worktree_code(&operation, &fixture.task_id, &fixture.peer)
+            .await,
+        Err(MoveCodeError::DestinationUnreachable)
+    );
+    assert_eq!(index_bytes(source), index_before);
+    let pushed = fixture.remote_branch().unwrap();
+    let files = git(&["ls-tree", "--name-only", &pushed], &fixture.origin);
+    assert_eq!(
+        files.lines().collect::<Vec<_>>(),
+        [".gitignore", "README.md"]
+    );
+
+    fixture.peer.reject_receive.store(false, Ordering::SeqCst);
+    let moved = fixture
+        .source
+        .move_worktree_code(&operation, &fixture.task_id, &fixture.peer)
+        .await
+        .unwrap();
+    assert_eq!(moved.commit, pushed);
+    let destination = fixture
+        .peer
+        .operations
+        .verified_move_checkout(&moved)
+        .await
+        .unwrap();
+    assert!(!destination.join(".env").exists());
+    assert_eq!(
+        std::fs::read_to_string(local_env).unwrap(),
+        "private source value\n"
+    );
+    assert_eq!(git(&["status", "--porcelain"], source), "");
+}
+
+#[tokio::test]
+async fn move_refuses_a_force_added_ignored_file_without_changing_its_staging() {
+    let fixture = MoveFixture::new().await;
+    let source = fixture.source_path.as_path();
+    // A leading space also tests that Git's NUL-delimited paths stay literal.
+    std::fs::write(source.join(".gitignore"), ".env\n local.env\n").unwrap();
+    let local_env = source.join(" local.env");
+    std::fs::write(&local_env, "private source value\n").unwrap();
+    git(&["add", "--force", "--", " local.env"], source);
+    let index_before = index_bytes(source);
+    let head_before = git(&["rev-parse", "HEAD"], source);
+
+    let refused = fixture
+        .source
+        .move_worktree_code(
+            &uuid::Uuid::new_v4().to_string(),
+            &fixture.task_id,
+            &fixture.peer,
+        )
+        .await;
+    assert_eq!(refused, Err(MoveCodeError::IgnoredSourceAdditions));
+    assert!(fixture.peer.bound.lock().unwrap().is_none());
+    assert_eq!(fixture.remote_branch(), None);
+    assert_eq!(index_bytes(source), index_before);
+    assert_eq!(git(&["rev-parse", "HEAD"], source), head_before);
+    assert_eq!(
+        std::fs::read_to_string(local_env).unwrap(),
+        "private source value\n"
+    );
+}
+
+#[tokio::test]
+async fn move_refuses_a_fast_forward_that_would_overwrite_an_ignored_destination_file() {
+    let fixture = MoveFixture::new().await;
+    let source = fixture.source_path.as_path();
+    let first = fixture
+        .source
+        .move_worktree_code(
+            &uuid::Uuid::new_v4().to_string(),
+            &fixture.task_id,
+            &fixture.peer,
+        )
+        .await
+        .unwrap();
+    let destination = fixture
+        .peer
+        .operations
+        .verified_move_checkout(&first)
+        .await
+        .unwrap();
+    fixture.peer.bound.lock().unwrap().take();
+
+    let local_env = destination.join(".env");
+    std::fs::write(&local_env, "private destination value\n").unwrap();
+    std::fs::write(source.join(".env"), "intentional tracked value\n").unwrap();
+    git(&["add", "--force", ".env"], source);
+    git(
+        &["commit", "-m", "Track the fixture environment file"],
+        source,
+    );
+    std::fs::write(source.join("README.md"), "uncommitted source work\n").unwrap();
+    let source_head = git(&["rev-parse", "HEAD"], source);
+    let source_index = index_bytes(source);
+    let destination_index = index_bytes(&destination);
+    let operation = uuid::Uuid::new_v4().to_string();
+
+    let refused = fixture
+        .source
+        .move_worktree_code(&operation, &fixture.task_id, &fixture.peer)
+        .await;
+    assert_eq!(
+        refused,
+        Err(MoveCodeError::DestinationFilesWouldBeOverwritten)
+    );
+    let pushed = fixture.remote_branch().unwrap();
+    assert_ne!(pushed, first.commit);
+    assert_eq!(git(&["rev-parse", "HEAD"], source), source_head);
+    assert_eq!(git(&["rev-parse", "HEAD"], &destination), first.commit);
+    assert_eq!(index_bytes(source), source_index);
+    assert_eq!(index_bytes(&destination), destination_index);
+    assert_eq!(
+        std::fs::read_to_string(&local_env).unwrap(),
+        "private destination value\n"
+    );
+    assert_eq!(
+        std::fs::read_to_string(destination.join("README.md")).unwrap(),
+        "base\n"
+    );
+
+    let saved = fixture.root.path().join("saved-destination.env");
+    std::fs::rename(&local_env, &saved).unwrap();
+    let retried = fixture
+        .source
+        .move_worktree_code(&operation, &fixture.task_id, &fixture.peer)
+        .await
+        .unwrap();
+    assert_eq!(retried.commit, pushed);
+    assert_eq!(git(&["rev-parse", "HEAD"], &destination), pushed);
+    assert_eq!(
+        std::fs::read_to_string(local_env).unwrap(),
+        "intentional tracked value\n"
+    );
+    assert_eq!(
+        std::fs::read_to_string(saved).unwrap(),
+        "private destination value\n"
+    );
 }

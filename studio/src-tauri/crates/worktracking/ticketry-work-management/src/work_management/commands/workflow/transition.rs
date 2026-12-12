@@ -124,16 +124,7 @@ where
         .await?
         .ok_or_else(|| CommandError::NotFound("Work item not found.".to_owned()))?;
     let mut continued: Option<remote::Plan> = None;
-    let (
-        transaction,
-        current,
-        kind,
-        from,
-        target,
-        handoff,
-        converted_type_id,
-        destination_auto_start,
-    ) = loop {
+    let (transaction, current, kind, from, target, handoff, converted_type_id, destination_policy) = loop {
         let loaded = load_admitted(
             database,
             &id,
@@ -154,7 +145,7 @@ where
             admission::AdmittedTransition {
                 from,
                 target,
-                handoff,
+                edge,
                 converted_type_id,
             },
         )) = admitted
@@ -171,12 +162,17 @@ where
             }
             return Ok(id);
         };
-        let destination_auto_start = launch_binding::Entity::find()
+        let handoff = edge.handoff;
+        let destination_policy = launch_binding::Entity::find()
             .filter(launch_binding::Column::IssueTypeId.eq(&kind.id))
             .filter(launch_binding::Column::StateId.eq(&target.id))
             .one(&transaction)
             .await?
-            .is_some_and(|binding| binding.auto_start);
+            .filter(|binding| binding.auto_start);
+        let policy_observation = destination_policy
+            .as_ref()
+            .map(|binding| BoardWorkflowRequest::observe_policy(&kind, &edge, &target, binding));
+        let destination_auto_start = destination_policy.is_some();
         if let Some(plan) = &continued {
             if !plan
                 .still_admitted(
@@ -185,7 +181,7 @@ where
                     &kind,
                     &target,
                     handoff,
-                    destination_auto_start,
+                    policy_observation.as_deref(),
                 )
                 .await?
             {
@@ -208,8 +204,17 @@ where
             && destination_auto_start
         {
             if send.is_some() && converted_type_id.is_none() {
-                if let Some((plan, confirmed)) =
-                    remote::pin(&transaction, &current, &kind, &target, handoff).await?
+                if let Some((plan, confirmed)) = remote::pin(
+                    &transaction,
+                    &current,
+                    &kind,
+                    &target,
+                    handoff,
+                    policy_observation
+                        .as_deref()
+                        .expect("auto-start has a policy"),
+                )
+                .await?
                 {
                     if !plan
                         .still_admitted(
@@ -218,7 +223,7 @@ where
                             &kind,
                             &target,
                             handoff,
-                            destination_auto_start,
+                            policy_observation.as_deref(),
                         )
                         .await?
                     {
@@ -259,7 +264,7 @@ where
             target,
             handoff,
             converted_type_id,
-            destination_auto_start,
+            destination_policy,
         );
     };
     if input.origin == TransitionOrigin::Human {
@@ -361,7 +366,7 @@ where
             to_group: &target.group,
             work_item_revision: revision,
             workflow_revision: kind.workflow_revision,
-            destination_auto_start,
+            auto_start_binding: destination_policy,
             handoff,
             origin: input.origin,
             run_now_decision_id,

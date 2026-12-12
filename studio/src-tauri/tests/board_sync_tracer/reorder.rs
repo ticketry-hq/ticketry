@@ -15,6 +15,34 @@ use super::{
 
 #[path = "reorder/issue_types.rs"]
 mod issue_types;
+#[path = "reorder/workspace_tabs.rs"]
+mod workspace_tabs;
+
+#[path = "reorder/sprint_starts.rs"]
+mod sprint_starts;
+
+#[tokio::test]
+async fn the_retained_board_accepts_repeated_reorders_after_leave() {
+    let (source, _, project) = baseline().await;
+    state(&source, &project, "Retained state").await;
+    activate_board_sharing(
+        source.database(),
+        "First Mac",
+        BoardPersonChoice::new_person("Alex"),
+    )
+    .await
+    .unwrap();
+    assert!(ticketry_work_management::leave_board(source.database())
+        .await
+        .unwrap());
+    let mut order = states(&source, &project).await;
+    assert!(order.len() > 1);
+    for _ in 0..2 {
+        order.rotate_left(1);
+        reorder_states(&source, &project, &order).await;
+        assert_eq!(states(&source, &project).await, order);
+    }
+}
 
 #[tokio::test]
 async fn later_whole_reorder_overrides_unchanged_positions_too() {

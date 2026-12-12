@@ -120,6 +120,7 @@ export function createBrowserRuntime(options) {
     await expect(settings.getByText(/couldn’t confirm whether unused ticket numbers were returned/)).toBeVisible();
     await expect(settings.getByText("Sharing is off for this Mac.")).toBeVisible();
     const reopened = await boardSettings(page);
+    await expect(reopened.getByText("Sharing is off for this Mac.")).toBeVisible();
     await expect(reopened.getByText(/couldn’t confirm whether unused ticket numbers were returned/)).toBeVisible();
     await reopened.getByRole("button", { name: "Retry number return" }).click();
     await expect(reopened.getByText(/Unused ticket numbers were returned to the shared board/)).toBeFocused();

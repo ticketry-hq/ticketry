@@ -3,7 +3,9 @@ import type { MoveAttempt } from "./chatMoveFeedback";
 const keyPrefix = "ticketry:board-chat-move:";
 const requestId = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 
-export function readPendingChatMove(runId: string): MoveAttempt | undefined {
+type PendingMoveAttempt = MoveAttempt & { checkoutBlock?: string };
+
+export function readPendingChatMove(runId: string): PendingMoveAttempt | undefined {
   try {
     const saved = localStorage.getItem(keyPrefix + runId);
     if (!saved) return undefined;
@@ -21,12 +23,13 @@ export function readPendingChatMove(runId: string): MoveAttempt | undefined {
         },
         destinationName: attempt.destinationName,
         destinationHere: attempt.destinationHere,
+        checkoutBlock: typeof attempt.checkoutBlock === "string" ? attempt.checkoutBlock : undefined,
       };
     }
   } catch { /* Move feedback still works when storage is unavailable. */ }
 }
 
-export function savePendingChatMove(runId: string, attempt?: MoveAttempt) {
+export function savePendingChatMove(runId: string, attempt?: PendingMoveAttempt) {
   try {
     const key = keyPrefix + runId;
     if (attempt) localStorage.setItem(key, JSON.stringify(attempt));

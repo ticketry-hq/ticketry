@@ -192,7 +192,7 @@ it("[overhaul-971] confirms a new Move when the destination recorded a failed la
   expect(second.operationId).not.toEqual(first.operationId);
 });
 
-it("[overhaul-962] shows Move availability, a Send to consent refusal and conflict recovery", async () => {
+it("[overhaul-962] shows Move availability, retryable Send to refusals and conflict recovery", async () => {
   const runtime = moveRuntime([
     { macId: "office", name: "Office Mac", here: false, availability: { kind: "ready" } },
     { macId: "travel", name: "Travel Mac", here: false, availability: { kind: "unavailable", reason: "Travel Mac is unreachable." } },
@@ -201,6 +201,11 @@ it("[overhaul-962] shows Move availability, a Send to consent refusal and confli
   runtime.move.mockResolvedValueOnce({
     kind: "refused", reason: "Office Mac no longer accepts launches from other Macs.",
     codeCopied: false, retrySameOperation: true,
+  }).mockResolvedValueOnce({
+    kind: "refused",
+    reason: "Git could not push the ticket branch. Resolve the push issue on the source Mac and retry Move.",
+    codeCopied: false,
+    retrySameOperation: true,
   }).mockResolvedValue({ kind: "conflict", sourceMacName: "Home Mac", destinationMacName: "Office Mac" });
   mountContinuation(<ChatMoveControls runId="local-run" moduleId="module-1" runtime={runtime} />);
   expect(screen.getByRole("button", { name: "Send to Travel Mac" })).toBeDisabled();
@@ -216,7 +221,39 @@ it("[overhaul-962] shows Move availability, a Send to consent refusal and confli
   fireEvent.click(screen.getByRole("button", { name: "Send to Office Mac" }));
   expect(runtime.move).toHaveBeenCalledTimes(2);
   expect(runtime.move).toHaveBeenLastCalledWith(first);
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Git could not push the ticket branch. Resolve the push issue on the source Mac and retry Move. The chat is still running on its original Mac.",
+  );
+  expect(screen.queryByText(/Code reached/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/Move outcome pending/)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Send to Office Mac" }));
+  expect(runtime.move).toHaveBeenCalledTimes(3);
+  expect(runtime.move).toHaveBeenLastCalledWith(first);
   expect(await screen.findByRole("alert")).toHaveTextContent(/Both Macs changed.*still running on its original Mac/);
   fireEvent.click(screen.getByRole("button", { name: "Start a local chat to resolve" }));
   expect(runtime.startConflictResolution).toHaveBeenCalledWith("local-run", expect.stringMatching(/Home Mac.*Office Mac/));
+});
+
+it("[overhaul-1001] keeps destination checkout guidance and the same Move through reload", async () => {
+  const runtime = moveRuntime([
+    { macId: "office", name: "Office Mac", here: false, availability: { kind: "ready" } },
+  ]);
+  const reason = "Move the untracked files to a safe location on the destination Mac and retry Move.";
+  runtime.move.mockResolvedValueOnce({ kind: "checkout_blocked", reason });
+  mountContinuation(<MoveControlsWithTabSwitch runtime={runtime} />);
+  fireEvent.click(screen.getByRole("button", { name: "Send to Office Mac" }));
+  fireEvent.click(screen.getByRole("button", { name: "Move chat" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(reason);
+  expect(screen.queryByText(/Move outcome pending/)).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Send to Office Mac" })).toBeDisabled();
+  const [first] = runtime.move.mock.calls[0]!;
+
+  const switchChat = screen.getByRole("button", { name: "Switch chat" });
+  fireEvent.click(switchChat);
+  await act(async () => resetStudioApolloClient());
+  fireEvent.click(switchChat);
+  expect(await screen.findByRole("alert")).toHaveTextContent(reason);
+  fireEvent.click(screen.getByRole("button", { name: "Retry Move" }));
+  expect(await screen.findByText("Fresh chat started on Office Mac.")).toBeVisible();
+  expect(runtime.move.mock.calls).toEqual([[first], [first]]);
 });

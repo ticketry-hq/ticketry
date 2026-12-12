@@ -51,7 +51,7 @@ pub async fn receive_board_workflow_request(
         return Err("workflow_person_mismatch");
     }
 
-    apply_owned_workflow_request(database, chat, request).await
+    apply_owned_workflow_request(database, chat, request, false).await
 }
 
 /// Local port for an authored Board move which pinned a chat on this Mac.
@@ -75,13 +75,14 @@ pub async fn apply_local_board_workflow_request(
     if local.person_id != compact(&request.person_id)? {
         return Err("workflow_person_mismatch");
     }
-    apply_owned_workflow_request(database, chat, request).await
+    apply_owned_workflow_request(database, chat, request, true).await
 }
 
 async fn apply_owned_workflow_request(
     database: &DatabaseConnection,
     chat: &ChatHostSlot,
     request: BoardWorkflowRequest,
+    local_author: bool,
 ) -> Result<BoardWorkflowOutcome, &'static str> {
     let run_id = compact(&request.run_id)?;
     let run = ticketry_runs::workflow_runs()
@@ -92,7 +93,8 @@ async fn apply_owned_workflow_request(
         .await
         .map_err(storage)?
         .ok_or("workflow_chat_not_owned")?;
-    let key = delivery_key(&request)?;
+    let key = delivery_key(&request, &request.policy_observation)?;
+    let legacy_key = delivery_key(&request, &request.workflow_revision)?;
 
     if request.action == BoardWorkflowAction::End && chat_run_standing(chat, &run).await.is_ended()
     {
@@ -107,10 +109,16 @@ async fn apply_owned_workflow_request(
         return Ok(BoardWorkflowOutcome::Ended);
     }
     if request.action == BoardWorkflowAction::Continue {
-        if let Some(previous) = keyed_dispatch_state(database, &run_id, &key)
+        let previous = match keyed_dispatch_state(database, &run_id, &key)
             .await
             .map_err(storage)?
         {
+            Some(previous) => Some(previous),
+            None => keyed_dispatch_state(database, &run_id, &legacy_key)
+                .await
+                .map_err(storage)?,
+        };
+        if let Some(previous) = previous {
             return match previous.as_str() {
                 "accepted" => Ok(BoardWorkflowOutcome::Continued),
                 "rejected" => Err("handoff_delivery_failed"),
@@ -122,7 +130,7 @@ async fn apply_owned_workflow_request(
         }
     }
 
-    let (ticket, destination, binding) = admit_edge(database, &request).await?;
+    let (ticket, destination, binding) = admit_edge(database, &request, local_author).await?;
     match request.action {
         BoardWorkflowAction::End => {
             end_chat(database, chat, &run)
@@ -151,7 +159,7 @@ async fn apply_owned_workflow_request(
             )
             .await
             .map_err(|_| "handoff_prompt_unavailable")?;
-            claim_handoff(database, &run_id, &request, &key).await?;
+            let key = claim_handoff(database, &run_id, &request, &key, &legacy_key).await?;
             match host
                 .deliver(&run_id, &prompt, &key)
                 .await
@@ -168,6 +176,7 @@ async fn apply_owned_workflow_request(
 async fn admit_edge(
     database: &DatabaseConnection,
     request: &BoardWorkflowRequest,
+    local_author: bool,
 ) -> Result<(issue::Model, state::Model, launch_binding::Model), &'static str> {
     let issue = issue::Entity::find_by_id(compact(&request.issue_id)?)
         .one(database)
@@ -189,7 +198,7 @@ async fn admit_edge(
         .await
         .map_err(storage)?
         .ok_or("workflow_state_changed")?;
-    if kind.workflow_revision != request.workflow_revision {
+    if local_author && kind.workflow_revision != request.workflow_revision {
         return Err("workflow_state_changed");
     }
     let edge = issue_type_transition::Entity::find()
@@ -223,20 +232,28 @@ async fn admit_edge(
     if !binding.auto_start || !valid {
         return Err("workflow_edge_unavailable");
     }
+    if request.policy_observation
+        != BoardWorkflowRequest::observe_policy(&kind, &edge, &state, &binding)
+    {
+        return Err("workflow_state_changed");
+    }
     Ok((issue, state, binding))
 }
 
 // The guarded move itself identifies delivery. Retrying with another
 // invocation ID cannot redeliver the same edge, and revisiting the edge
 // after another move produces a new revision and hence a new delivery.
-fn delivery_key(request: &BoardWorkflowRequest) -> Result<String, &'static str> {
+fn delivery_key(
+    request: &BoardWorkflowRequest,
+    observed_policy: &impl serde::Serialize,
+) -> Result<String, &'static str> {
     let identity = (
         compact(&request.issue_id)?,
         compact(&request.run_id)?,
         compact(&request.from_state_id)?,
         compact(&request.destination_state_id)?,
         &request.source_state_stamp,
-        request.workflow_revision,
+        observed_policy,
         request.action,
     );
     let bytes = serde_json::to_vec(&identity).map_err(|_| "workflow_request_invalid")?;
@@ -263,7 +280,8 @@ async fn claim_handoff(
     run_id: &str,
     request: &BoardWorkflowRequest,
     key: &str,
-) -> Result<(), &'static str> {
+    legacy_key: &str,
+) -> Result<String, &'static str> {
     let source_identity = serde_json::to_string(&(
         compact(&request.issue_id)?,
         compact(&request.from_state_id)?,
@@ -290,8 +308,8 @@ async fn claim_handoff(
         .map_err(storage)?
         .ok_or("workflow_storage_failed")?;
     let claimed: String = row.try_get("", "delivery_key").map_err(storage)?;
-    if claimed != key {
+    if claimed != key && claimed != legacy_key {
         return Err("workflow_handoff_already_claimed");
     }
-    Ok(())
+    Ok(claimed)
 }

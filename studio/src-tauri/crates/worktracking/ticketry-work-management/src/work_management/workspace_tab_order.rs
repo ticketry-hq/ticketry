@@ -121,7 +121,8 @@ pub async fn update(
         .await?
         .filter(|row| row.r#type == "task")
         .ok_or_else(|| CommandError::NotFound("Work item not found.".to_owned()))?;
-    let normalized = validate_ownership(&transaction, &id, order).await?;
+    let normalized =
+        validate_ownership(&transaction, &id, order, &existing.workspace_tab_order).await?;
     let stored = serde_json::to_value(&normalized)
         .map_err(|error| CommandError::Storage(error.to_string()))?;
     if existing.workspace_tab_order == stored {
@@ -155,6 +156,7 @@ async fn validate_ownership(
     database: &impl ConnectionTrait,
     work_item_id: &str,
     order: Vec<WorkspaceTabIdentity>,
+    previous: &serde_json::Value,
 ) -> Result<Vec<WorkspaceTabIdentity>, CommandError> {
     let document_ids = ids_for(&order, WorkspaceTabKind::Doc);
     let terminal_ids = ids_for(&order, WorkspaceTabKind::Terminal);
@@ -169,7 +171,7 @@ async fn validate_ownership(
                 retained.push(identity);
                 continue;
             }
-            (WorkspaceTabKind::Doc, Some(id)) => documents.get(id),
+            (WorkspaceTabKind::Doc, Some(id)) => documents.get(id).map(|(owner, _)| owner),
             (WorkspaceTabKind::Terminal, Some(id)) => terminals.get(id),
             (WorkspaceTabKind::Chat, Some(id)) => chats.get(id),
             _ => unreachable!("parse constructs valid identities"),
@@ -181,9 +183,40 @@ async fn validate_ownership(
                     "A workspace tab identity belongs to another work item.".to_owned(),
                 ))
             }
+            // Keep previously received slots while the file or run is on
+            // another Mac. A new identity still requires a local owner.
+            None if (identity.kind != WorkspaceTabKind::Doc
+                || identity
+                    .id
+                    .as_deref()
+                    .is_some_and(|id| id.starts_with("path:")))
+                && previous
+                    .as_array()
+                    .is_some_and(|tabs| tabs.contains(&serde_json::json!(identity))) =>
+            {
+                retained.push(identity)
+            }
             None => {}
         }
     }
+    // A queued discovery may append the local id after the peer supplied
+    // the same document by path. Keep the first position in either order.
+    // Two different local roots can have the same path. Preserve both
+    // local tabs, while the board projection publishes one shared slot.
+    let mut local_by_path = HashMap::new();
+    retained.retain(|tab| {
+        if tab.kind != WorkspaceTabKind::Doc {
+            return true;
+        }
+        let id = tab.id.as_deref().expect("validated document identity");
+        if let Some((_, path)) = documents.get(id) {
+            *local_by_path.entry(path.clone()).or_insert(true)
+        } else if let Some(path) = id.strip_prefix("path:") {
+            !*local_by_path.entry(path.to_owned()).or_insert(false)
+        } else {
+            true
+        }
+    });
     Ok(retained)
 }
 
@@ -205,7 +238,7 @@ fn ids_for(order: &[WorkspaceTabIdentity], kind: WorkspaceTabKind) -> Vec<String
 async fn owners_for_documents(
     database: &impl ConnectionTrait,
     ids: &[String],
-) -> Result<HashMap<String, String>, CommandError> {
+) -> Result<HashMap<String, (String, String)>, CommandError> {
     if ids.is_empty() {
         return Ok(HashMap::new());
     }
@@ -213,11 +246,13 @@ async fn owners_for_documents(
         .select_only()
         .column(design_document::Column::Id)
         .column(design_document::Column::TaskId)
+        .column(design_document::Column::RelPath)
         .filter(design_document::Column::Id.is_in(ids.iter().cloned()))
-        .into_tuple::<(String, String)>()
+        .into_tuple::<(String, String, String)>()
         .all(database)
         .await?
         .into_iter()
+        .map(|(id, owner, path)| (id, (owner, path)))
         .collect())
 }
 
@@ -370,12 +405,19 @@ mod tests {
         let kept = validate_ownership(
             &database,
             "item-1",
-            vec![chat("run-chat"), chat("run-terminal"), chat("run-missing")],
+            vec![
+                chat("run-chat"),
+                chat("run-terminal"),
+                chat("run-missing"),
+                chat("remote"),
+            ],
+            &json!([{"kind":"chat","id":"remote"}]),
         )
         .await
         .unwrap();
-        assert_eq!(kept, vec![chat("run-chat")]);
-        let foreign = validate_ownership(&database, "item-1", vec![chat("run-foreign")]).await;
+        assert_eq!(kept, vec![chat("run-chat"), chat("remote")]);
+        let foreign =
+            validate_ownership(&database, "item-1", vec![chat("run-foreign")], &json!([])).await;
         assert!(matches!(foreign, Err(CommandError::ForeignScope(_))));
     }
 

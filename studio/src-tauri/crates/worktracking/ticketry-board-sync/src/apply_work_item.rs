@@ -203,7 +203,7 @@ pub(crate) async fn delete(
             NewStatusEvent {
                 event_id: &event_id,
                 project_id: &row.project_id,
-                event_kind: "work_item.changed",
+                event_kind: "work_item.deleted",
                 payload_version: 1,
                 subject_kind: "work_item",
                 subject_id: &row.id,

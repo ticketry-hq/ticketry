@@ -41,9 +41,11 @@ mod run_presence;
 mod schema;
 mod session;
 mod snapshot;
+mod sprint_start;
 mod work_item_state_stamp;
 mod workspace_presence;
 mod workspace_remote;
+mod workspace_tabs;
 
 pub use apply::replace_board_in;
 pub use apply_attachments::append_attachments_changed;

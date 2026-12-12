@@ -85,6 +85,7 @@ pub async fn ensure_schema(database: &DatabaseConnection) -> Result<(), sea_orm:
                 .not_null()
                 .default("human"),
         )
+        .col(ColumnDef::new(transition_occurrence::Column::AutoStartBinding).json())
         .col(ColumnDef::new(transition_occurrence::Column::RunNowDecisionId).string())
         .col(
             ColumnDef::new(transition_occurrence::Column::CommittedAt)
@@ -133,6 +134,17 @@ pub async fn ensure_schema(database: &DatabaseConnection) -> Result<(), sea_orm:
             )
             .await?;
     }
+    let has_auto_start_binding = columns.iter().any(|row| {
+        row.try_get::<String>("", "name")
+            .is_ok_and(|name| name == "auto_start_binding")
+    });
+    if !has_auto_start_binding {
+        database
+            .execute_unprepared(
+                "ALTER TABLE worktracker_transitionoccurrence ADD COLUMN auto_start_binding json_text",
+            )
+            .await?;
+    }
     let index = Index::create()
         .name("idx_transition_occurrence_pending")
         .table(transition_occurrence::Entity)
@@ -163,7 +175,7 @@ pub struct NewTransitionOccurrence<'a> {
     pub to_group: &'a str,
     pub work_item_revision: i64,
     pub workflow_revision: i32,
-    pub destination_auto_start: bool,
+    pub auto_start_binding: Option<ticketry_entities::launch_binding::Model>,
     pub handoff: bool,
     pub origin: TransitionOrigin,
     pub run_now_decision_id: Option<&'a str>,
@@ -174,6 +186,11 @@ pub async fn append(
     occurrence: NewTransitionOccurrence<'_>,
 ) -> Result<transition_occurrence::Model, CommandError> {
     let occurrence_id = uuid::Uuid::new_v4().simple().to_string();
+    let auto_start_binding = occurrence
+        .auto_start_binding
+        .map(super::launch_policy::snapshot_binding)
+        .transpose()
+        .map_err(|error| CommandError::Storage(error.to_string()))?;
     Ok(transition_occurrence::ActiveModel {
         occurrence_id: Set(occurrence_id.clone()),
         version: Set(1),
@@ -186,7 +203,8 @@ pub async fn append(
         to_group: Set(occurrence.to_group.to_owned()),
         work_item_revision: Set(occurrence.work_item_revision),
         workflow_revision: Set(occurrence.workflow_revision),
-        destination_auto_start: Set(occurrence.destination_auto_start),
+        destination_auto_start: Set(auto_start_binding.is_some()),
+        auto_start_binding: Set(auto_start_binding),
         handoff: Set(occurrence.handoff),
         origin: Set(match occurrence.origin {
             TransitionOrigin::Human => "human".to_owned(),
@@ -301,6 +319,28 @@ mod tests {
         );
     }
 
+    #[tokio::test]
+    async fn legacy_auto_start_remains_pending_without_a_binding_snapshot() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("legacy.db");
+        let connection = Database::connect(format!("sqlite:{}?mode=rwc", path.display()))
+            .await
+            .unwrap();
+        connection.execute_unprepared(LEGACY_TABLE).await.unwrap();
+        connection.execute_unprepared(LEGACY_ROW).await.unwrap();
+
+        ensure_schema(&connection).await.unwrap();
+        ensure_schema(&connection).await.unwrap();
+
+        let stored = transition_occurrence::Entity::find_by_id("legacy".to_owned())
+            .one(&connection)
+            .await
+            .unwrap()
+            .expect("the legacy occurrence survives the upgrade");
+        assert!(stored.destination_auto_start);
+        assert!(stored.auto_start_binding.is_none());
+    }
+
     /// The commit path's flag must reach the durable record; if `append`
     /// dropped it, every later reader would see a handoff transition as ordinary.
     #[tokio::test]
@@ -320,7 +360,7 @@ mod tests {
                 to_group: "started",
                 work_item_revision: 2,
                 workflow_revision: 3,
-                destination_auto_start: false,
+                auto_start_binding: None,
                 handoff: true,
                 origin: TransitionOrigin::Agent,
                 run_now_decision_id: None,

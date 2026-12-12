@@ -1,8 +1,9 @@
 use sea_orm::DatabaseConnection;
+use ticketry_entities::transition_occurrence;
 
 use super::catalog::CatalogReader;
 use super::context::LaunchContextReader;
-use super::rows::{canonical_uuid, PolicyReader};
+use super::rows::{canonical_uuid, BindingRow, PolicyReader};
 use super::skills::validate_skills;
 use super::types::DECISION_VERSION;
 use super::{CallerScope, LaunchPolicyDecision, LaunchPolicyError, LaunchPolicyRequest};
@@ -10,6 +11,12 @@ use super::{CallerScope, LaunchPolicyDecision, LaunchPolicyError, LaunchPolicyRe
 #[derive(Clone)]
 pub struct LaunchPolicyResolver {
     database: DatabaseConnection,
+}
+
+enum PolicySource<'a> {
+    Current,
+    PreflightType(&'a str),
+    AuthoredMove(&'a transition_occurrence::Model),
 }
 
 impl LaunchPolicyResolver {
@@ -55,7 +62,8 @@ impl LaunchPolicyResolver {
         &self,
         request: LaunchPolicyRequest,
     ) -> Result<LaunchPolicyDecision, LaunchPolicyError> {
-        self.resolve_traced(request, None, None).await
+        self.resolve_traced(request, PolicySource::Current, None)
+            .await
     }
 
     /// Resolves the launch the task will have once it is `issue_type_id`.
@@ -67,26 +75,39 @@ impl LaunchPolicyResolver {
         request: LaunchPolicyRequest,
         issue_type_id: &str,
     ) -> Result<LaunchPolicyDecision, LaunchPolicyError> {
-        self.resolve_traced(request, Some(issue_type_id), None).await
+        self.resolve_traced(request, PolicySource::PreflightType(issue_type_id), None)
+            .await
     }
 
     /// A verified remote request resolves its initiating Person's preferences
     /// and this backend's WorkItem and Module folder.
     pub async fn resolve_for_person(
-        &self, request: LaunchPolicyRequest, person_id: &str,
+        &self,
+        request: LaunchPolicyRequest,
+        person_id: &str,
     ) -> Result<LaunchPolicyDecision, LaunchPolicyError> {
-        self.resolve_traced(request, None, Some(person_id)).await
+        self.resolve_traced(request, PolicySource::Current, Some(person_id))
+            .await
+    }
+
+    pub(super) async fn resolve_auto_start(
+        &self,
+        request: LaunchPolicyRequest,
+        occurrence: &transition_occurrence::Model,
+    ) -> Result<LaunchPolicyDecision, LaunchPolicyError> {
+        self.resolve_traced(request, PolicySource::AuthoredMove(occurrence), None)
+            .await
     }
 
     async fn resolve_traced(
         &self,
         request: LaunchPolicyRequest,
-        issue_type_id: Option<&str>,
+        source: PolicySource<'_>,
         person_id: Option<&str>,
     ) -> Result<LaunchPolicyDecision, LaunchPolicyError> {
         let scope = request.caller_scope;
         let task_id = request.task_id.clone();
-        let outcome = self.resolve_inner(request, issue_type_id, person_id).await;
+        let outcome = self.resolve_inner(request, source, person_id).await;
         if let Err(error) = &outcome {
             ticketry_diagnostics::requested_by(scope.into(), async {
                 if let Some(attempt) = ticketry_diagnostics::current() {
@@ -106,20 +127,32 @@ impl LaunchPolicyResolver {
     async fn resolve_inner(
         &self,
         request: LaunchPolicyRequest,
-        issue_type_id: Option<&str>,
+        source: PolicySource<'_>,
         person_id: Option<&str>,
     ) -> Result<LaunchPolicyDecision, LaunchPolicyError> {
         let policy = PolicyReader::new(&self.database);
-        if request.chat_environment_id.as_deref().is_some_and(|id|
-            id.trim().is_empty() || id.len() > 255 || id.chars().any(char::is_control)) {
-            return Err(rejected("chat_environment_invalid", "The selected chat environment is invalid."));
+        if request.chat_environment_id.as_deref().is_some_and(|id| {
+            id.trim().is_empty() || id.len() > 255 || id.chars().any(char::is_control)
+        }) {
+            return Err(rejected(
+                "chat_environment_invalid",
+                "The selected chat environment is invalid.",
+            ));
         }
         let mut task = policy.task(&request.task_id).await?;
-        if let Some(issue_type_id) = issue_type_id {
-            let kind = policy.task_type(&task.project_id, issue_type_id).await?;
-            task.issue_type_id = kind.id;
-            task.workflow_revision = kind.workflow_revision;
-        }
+        let authored_binding = match source {
+            PolicySource::Current => None,
+            PolicySource::PreflightType(issue_type_id) => {
+                let kind = policy.task_type(&task.project_id, issue_type_id).await?;
+                task.issue_type_id = kind.id;
+                task.workflow_revision = kind.workflow_revision;
+                None
+            }
+            PolicySource::AuthoredMove(occurrence) => occurrence
+                .auto_start_binding
+                .as_ref()
+                .map(|binding| (occurrence, binding)),
+        };
         let state_id = request
             .destination_state_id
             .as_deref()
@@ -137,10 +170,21 @@ impl LaunchPolicyResolver {
                 "This ticket is closed. Move it to an open state to start an agent.",
             ));
         }
-        let binding = policy
-            .binding(&task.issue_type_id, state_id)
-            .await?
-            .ok_or_else(binding_missing)?;
+        let binding = if let Some((occurrence, snapshot)) = authored_binding {
+            // Only the author has this occurrence. A later catalogue edit cannot
+            // replace the binding it committed. Provider and folder reads below
+            // still use this Mac's current configuration.
+            task.issue_type_id.clone_from(&occurrence.issue_type_id);
+            task.workflow_revision = occurrence.workflow_revision;
+            serde_json::from_value::<BindingRow>(snapshot.clone())
+                .map_err(|error| rejected("launch_policy_storage_failed", error.to_string()))?
+        } else {
+            // Occurrences created before binding snapshots use the current catalogue.
+            policy
+                .binding(&task.issue_type_id, state_id)
+                .await?
+                .ok_or_else(binding_missing)?
+        };
         if !binding.has_policy() {
             return Err(binding_missing());
         }

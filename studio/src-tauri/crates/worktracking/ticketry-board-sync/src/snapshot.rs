@@ -81,7 +81,7 @@ pub async fn snapshot_for_join_in(
         let projection = table
             .fields
             .keys()
-            .map(|field| format!("'{field}', record.\"{field}\""))
+            .map(|field| crate::workspace_tabs::project_column("record", field))
             .collect::<Vec<_>>()
             .join(", ");
         let order = table

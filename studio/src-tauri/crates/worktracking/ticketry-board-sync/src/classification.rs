@@ -179,6 +179,9 @@ impl Table {
     }
 
     pub fn valid_value(&self, field: &str, value: &Value) -> bool {
+        if field == "workspace_tab_order" && self.name == "worktracker_issue" {
+            return crate::workspace_tabs::valid(value);
+        }
         match self.fields.get(field).copied() {
             Some(kind) if value.is_null() => kind.ends_with('?'),
             Some("t" | "t?") => value.is_string(),

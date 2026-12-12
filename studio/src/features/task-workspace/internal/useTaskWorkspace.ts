@@ -242,7 +242,7 @@ export function useTaskWorkspace({
     owner,
   });
   const hasChangesTab = (scratch && moduleId !== null) || hasTaskChangesTab;
-  const savedTabOrder = useWorkspaceTabOrder(workspaceTabWorkItemId);
+  const savedTabOrder = useWorkspaceTabOrder(workspaceTabWorkItemId, workspaceDocuments);
 
   useEffect(() => {
     const request = restoreRequestRef.current;

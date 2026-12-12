@@ -39,6 +39,14 @@ pub async fn stage_integer_order(
     {
         return Ok(());
     }
+    // Leave keeps the schema and local board. Its capture triggers no longer
+    // consume order groups, so never stage one for a departed Mac.
+    let Some(mac) = ticketry_settings::local_board_mac_id(transaction).await? else {
+        return Ok(());
+    };
+    if ticketry_settings::has_departed(transaction, &mac).await? {
+        return Ok(());
+    }
     let table = match order {
         IntegerOrder::States => "worktracker_state",
         IntegerOrder::IssueTypes => "worktracker_issuetype",

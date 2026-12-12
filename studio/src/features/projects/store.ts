@@ -68,7 +68,10 @@ interface StudioState {
   error: string | null;
 
   loadProjects: () => Promise<void>;
-  selectProject: (id: string, options?: { isCurrent?: () => boolean }) => Promise<void>;
+  selectProject: (id: string, options?: {
+    isCurrent?: () => boolean;
+    restore?: { moduleId: string | null; apply: () => void };
+  }) => Promise<void>;
   setView: (view: View) => void;
 
   // Re-fetch + re-sort the selected project's modules (after a create, #919).
@@ -120,16 +123,44 @@ export const useStudioStore = createApolloStore<StudioState>("studio", (set, get
   },
 
   async selectProject(id, options) {
-    if (get().selectedProjectId === id || options?.isCurrent?.() === false) return;
-    const attempt = ++projectSelectionGeneration;
+    const previousProjectId = get().selectedProjectId;
+    if (options?.isCurrent?.() === false) return;
+    const publish = () => {
+      const visit = ++projectSelectionGeneration;
+      set({ selectedProjectId: id, error: null });
+      useClientStore.setState({
+        selectedModuleId: null,
+        selectedTaskId: null,
+        workspaceSelection: { kind: "task" },
+      });
+      return visit;
+    };
+    if (options?.restore) {
+      const { moduleId, apply } = options.restore;
+      const visit = projectSelectionGeneration;
+      const isCurrent = () => visit === projectSelectionGeneration
+        && get().selectedProjectId === previousProjectId && options.isCurrent?.() !== false;
+      const modules = previousProjectId === id ? getModulesSnapshot(id) : await loadModules(id);
+      if (!isCurrent()) return;
+      // Commit the project and its remembered navigation together once
+      // the requested module has finished loading.
+      const commit = () => {
+        if (previousProjectId !== id) publish();
+        apply();
+      };
+      const workspace = useClientStore.getState();
+      if (moduleId === null) {
+        commit();
+        workspace.deselectModule();
+      } else if (modules.some((module) => module.id === moduleId)) {
+        await workspace.selectModule(moduleId, { isCurrent, restore: { projectId: id, apply: commit } });
+      }
+      return;
+    }
+    if (previousProjectId === id) return;
+    const attempt = publish();
     const isCurrent = () => attempt === projectSelectionGeneration && get().selectedProjectId === id
       && options?.isCurrent?.() !== false;
-    set({ selectedProjectId: id, error: null });
-    useClientStore.setState({
-      selectedModuleId: null,
-      selectedTaskId: null,
-      workspaceSelection: { kind: "task" },
-    });
     try {
       await loadModules(id);
       if (!isCurrent()) return;

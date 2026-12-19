@@ -39,7 +39,9 @@ featureSuite("startup-and-service-health", () => {
     await expect(page.getByText("Chat host is not running", { exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
     await page.reload();
+    await expect(module).toHaveAttribute("aria-selected", "true");
     await expect(page.getByTestId("module-workspace-region")).toBeVisible();
+    await expect(page.getByText("Ticketry services could not start", { exact: true })).toHaveCount(0);
     await expect(page.getByText(/chat host/i)).toHaveCount(0);
   });
 

@@ -104,9 +104,9 @@ Suite: studio/e2e/features/startup-and-service-health.spec.ts
 | startup-chat-host-supervision | @case-startup-chat-host-failed-ready | n/a: startup does not wait for the chat host, so there is nothing to cancel | @case-startup-chat-host-failed-ready | desktop-only: an unset chat host executable is a desktop supervisor state; the browser always reports Off | @case-startup-chat-host-failed-ready @case-startup-chat-host-install-absent | n/a: chat host status is live supervisor state and is not stored |
 
 Network aborts and error envelopes exercise unavailable/provisioning recovery;
-successful responses always come from the real Rust adapter. Scratch restoration starts from an existing client navigation preference: the
-current New conversation row launches a run, so it is not a scratch-selection
-control. For the removed-module case, the browser selects a linked module and
+successful responses always come from the real Rust adapter. Scratch restoration starts with a shared Resume point for the module
+without a selected Story and a local scratch preference. A saved Story would
+override that preference. Clicking New conversation launches a run. For the removed-module case, the browser selects a linked module and
 waits for its Resume point to persist. With Studio closed, the test archives
 that module through the same WorkItem update as Module Manager. It verifies
 that the active catalog excludes the module and the saved Resume point still

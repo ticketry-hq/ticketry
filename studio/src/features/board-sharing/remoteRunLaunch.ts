@@ -95,10 +95,10 @@ export async function launchOnBoardMac(
   const requestId = previous?.id ?? crypto.randomUUID();
   if (originMac) persistRequest(key, requestId);
   operations.setState({ [key]: { id: requestId, inFlight: true } });
-  const keep = (message: string, busy = false) => {
+  const keep = (message: string, waiting = false) => {
     operations.setState({ [key]: { id: requestId, inFlight: false } });
     const actions = [{ label: "Retry", run: () => retry(requestId) }];
-    if (busy) toast.warning(message, actions);
+    if (waiting) toast.warning(message, actions);
     else toast.error(message, actions);
     return null;
   };
@@ -118,6 +118,11 @@ export async function launchOnBoardMac(
     const macName = destination.identitySuffix ? label : result.macName;
     if (result.code === "terminal_launch_busy") {
       return keep(`A launch is already starting on ${macName}.`, true);
+    }
+    // The peer resolves the ticket in its own copy of the Board, and refuses
+    // before it records a launch. Retry can succeed once sync catches up.
+    if (result.code === "task_not_found") {
+      return keep(`This ticket hasn’t synced to ${macName} yet.`, true);
     }
     const message = refusal(macName, result.code);
     if (!message) return keep(uncertain);

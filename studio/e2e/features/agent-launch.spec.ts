@@ -44,7 +44,8 @@ featureSuite("agent-launch", { isolation: "case" }, () => {
     }, (input) => {
       requests.push(input);
       if (requests.length === 1) throw new Error("Lost the reply");
-      return { kind: "refused", code: "provider_sign_in_unavailable", macName: "Office Mac" };
+      const code = requests.length === 2 ? "task_not_found" : "provider_sign_in_unavailable";
+      return { kind: "refused", code, macName: "Office Mac" };
     });
     await page.route("**/graphql", async (route) => {
       const operation = route.request().postDataJSON()?.operationName;
@@ -87,15 +88,24 @@ featureSuite("agent-launch", { isolation: "case" }, () => {
       boardMacId: officeId, issueId: item.id, requestId: expect.stringMatching(/^[0-9a-f-]{36}$/),
     });
     await expect(page.getByText("Couldn’t confirm the launch on Office Mac · 11111111.")).toBeVisible();
+    // The toast can show just before the launch settles; the caret ignores keys until then.
+    await expect(caret).not.toHaveAttribute("aria-disabled");
     await caret.press("ArrowDown");
     await office.press("Enter");
     await expect.poll(() => requests.length).toBe(2);
     expect(requests[1]).toEqual(requests[0]);
+    const notSynced = page.getByRole("status").or(page.getByRole("alert"))
+      .filter({ hasText: "This ticket hasn’t synced to Office Mac · 11111111 yet." });
+    await expect(notSynced).toBeVisible();
+    await notSynced.getByRole("button", { name: "Retry" }).click();
+    await expect.poll(() => requests.length).toBe(3);
+    expect(requests[2]).toEqual(requests[0]);
     await expect(page.getByText("Sign in to the agent provider on Office Mac · 11111111 before running there.")).toBeVisible();
     await emitBoardSharingState(page, { peers: {
       [officeId]: { kind: "unreachable", acceptsRemoteLaunches: true },
       [travelId]: { kind: "in-step", acceptsRemoteLaunches: false },
     } });
+    await expect(caret).not.toHaveAttribute("aria-disabled");
     await caret.press("ArrowDown");
     await expect(office).toHaveAttribute("aria-disabled", "true");
     await expect(office).toHaveAccessibleDescription("Office Mac · 11111111 is unreachable. Check that Ticketry is running there.");

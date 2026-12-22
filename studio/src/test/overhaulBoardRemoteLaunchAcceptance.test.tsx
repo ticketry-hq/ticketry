@@ -4,7 +4,9 @@ import { expect, it, vi } from "vitest";
 import { RunItemAction } from "../app/shell/ticket-workspace/selected-ticket/details/NormalRunAction";
 import { useAgentStatusStore } from "../features/agents/status/testStore";
 import type { RunRecord } from "../features/agents/status";
+import type { BoardRunDestination } from "../features/board-sharing/boardRunDestinations";
 import { BoardSharingConnection } from "../features/board-sharing/boardSharingState";
+import { launchOnBoardMac } from "../features/board-sharing/remoteRunLaunch";
 import { documentOperationName } from "../graphql-foundation/typedDocument";
 import type { BoardSharingRuntime, BoardSharingStatus, LaunchOnBoardMacAnswer } from "../runtime/boardSharing";
 import type { WorkItem } from "../shared/api/types";
@@ -144,6 +146,39 @@ it("[overhaul-963] reuses an uncertain launch identity from the menu or Retry un
   expect(screen.getByRole("menuitem", { name: "Run on Office Mac" })).toHaveAttribute("aria-disabled", "true");
   expect(screen.getByRole("menuitem", { name: "Run on Office Mac" }))
     .toHaveAccessibleDescription("Office Mac is unreachable. Check that Ticketry is running there.");
+});
+
+it("says a ticket has not synced to the chosen Mac yet, and Retry repeats the same request", async () => {
+  const launchOnMac = vi.fn<NonNullable<BoardSharingRuntime["launchOnMac"]>>()
+    .mockResolvedValueOnce({ kind: "refused", code: "task_not_found", macName: "Office Mac" })
+    .mockResolvedValueOnce({ kind: "launched", runId: "synced-run", host: "t3_thread" });
+  const http = fixture();
+  http.tree("module-1", { rootIds: [], children: {}, order: [] });
+  mountStudio({
+    http,
+    boardSharing: {
+      subscribe: () => () => {},
+      launchOnMac,
+      activate: async () => {},
+      previewJoin: async () => ({ people: [] }),
+      join: async () => ({ backupPath: "unused" }),
+      leave: async () => {},
+    },
+    children: null,
+  });
+  const destination = { macId: "office", name: "Office Mac" } as BoardRunDestination;
+  const launch = (retryId?: string) => launchOnBoardMac(
+    "unsynced-story", destination, (requestId) => { void launch(requestId); }, retryId,
+  );
+  await act(async () => { await launch(); });
+  const refused = useClientStore.getState().toasts.at(-1)!;
+  expect(refused.message).toBe("This ticket hasn’t synced to Office Mac yet.");
+  expect(refused.actions?.map((action) => action.label)).toEqual(["Retry"]);
+
+  act(() => refused.actions?.[0]?.run());
+  await waitFor(() => expect(launchOnMac).toHaveBeenCalledTimes(2));
+  expect(launchOnMac.mock.calls[1]![0]).toEqual(launchOnMac.mock.calls[0]![0]);
+  await waitFor(() => expect(useClientStore.getState().toasts.at(-1)?.message).toBe("Launch confirmed on Office Mac."));
 });
 
 it("enables Run on only for a Mac that has the Module folder and accepts launches, naming the missing folder", async () => {

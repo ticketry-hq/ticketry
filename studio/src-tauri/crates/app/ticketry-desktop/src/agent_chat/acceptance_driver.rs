@@ -23,6 +23,8 @@ use super::views::ChatTabState;
 use crate::desktop::main_webview::MAIN_WEBVIEW_LABEL;
 use crate::native_terminal::frames::NativeTerminalFrame;
 
+mod voice;
+
 const REPORT_VARIABLE: &str = "TICKETRY_AGENT_CHAT_ACCEPTANCE";
 const LIVE_LIMIT: Duration = Duration::from_secs(20);
 /// Room above the chat for Ticketry's own header and tab strip.
@@ -69,6 +71,9 @@ pub(crate) fn run_agent_chat_acceptance_if_requested<R: Runtime>(app: &AppHandle
 }
 
 async fn drive<R: Runtime>(app: &AppHandle<R>) -> Value {
+    if let Some(socket) = std::env::var_os("TICKETRY_VOICE_PROOF_SOCKET") {
+        return voice::drive(app, socket.into()).await;
+    }
     let runs = match driven_runs(app).await {
         Ok(runs) => runs,
         Err(skipped) => return json!({ "skipped": skipped }),

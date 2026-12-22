@@ -1,0 +1,249 @@
+{
+ "label": "codex",
+ "startedAt": "2026-12-20T05:44:37.786Z",
+ "steps": [
+  {
+   "name": "bound",
+   "at": 1797745481683,
+   "callId": "e5c6699a",
+   "environment": "443f808d",
+   "thread": "eec57bb0",
+   "generation": 1
+  },
+  {
+   "name": "relay.thread",
+   "at": 1797745483841,
+   "role": "tools",
+   "model": "gpt-5.6-luna",
+   "ephemeral": true,
+   "roots": 0,
+   "sandbox": "readOnly",
+   "network": false
+  },
+  {
+   "name": "isolation.preflight",
+   "at": 1797745489148,
+   "role": "tools",
+   "attempt": 1,
+   "ok": true,
+   "mcpTools": 0,
+   "surface": [
+    "functions.exec",
+    "functions.wait"
+   ],
+   "allowedTools": [
+    "read_conversation",
+    "send_user_request"
+   ]
+  },
+  {
+   "name": "relay.thread",
+   "at": 1797745489157,
+   "role": "media",
+   "model": "gpt-5.6-luna",
+   "ephemeral": true,
+   "roots": 0,
+   "sandbox": "readOnly",
+   "network": false
+  },
+  {
+   "name": "isolation.preflight",
+   "at": 1797745494668,
+   "role": "media",
+   "attempt": 1,
+   "ok": true,
+   "mcpTools": 0,
+   "surface": [
+    "functions.exec",
+    "functions.wait"
+   ],
+   "allowedTools": []
+  },
+  {
+   "name": "destination",
+   "at": 1797745494719,
+   "provider": "codex",
+   "model": "gpt-6-luna"
+  },
+  {
+   "name": "context",
+   "at": 1797745494740,
+   "entries": 2,
+   "initialItems": 3,
+   "omitted": 0
+  },
+  {
+   "name": "connected",
+   "at": 1797745497350,
+   "usable": true,
+   "version": "v3",
+   "ice": "connected",
+   "dcOpen": true,
+   "inboundPackets": 32
+  },
+  {
+   "name": "audio.turn",
+   "at": 1797745504347,
+   "speaker": "user",
+   "chars": 51,
+   "receipt": false
+  },
+  {
+   "name": "audio.turn",
+   "at": 1797745508423,
+   "speaker": "assistant",
+   "chars": 35,
+   "receipt": false
+  },
+  {
+   "name": "q1.discuss",
+   "at": 1797745512416,
+   "spoke": true,
+   "mentionsOptions": true,
+   "inboundEnergy": 6.892207712710323e-10,
+   "audioFrames": 0,
+   "peak": 0.0000020230487285229133,
+   "newUserMessages": 0,
+   "sends": 0
+  },
+  {
+   "name": "handoff.bound",
+   "at": 1797745526021,
+   "source": "turn/start"
+  },
+  {
+   "name": "tool.send_user_request",
+   "at": 1797745528635,
+   "status": "sent",
+   "duplicate": false,
+   "mode": "start_immediately",
+   "handoff": "item_Ex4",
+   "chars": 136
+  },
+  {
+   "name": "handoff.feedback",
+   "at": 1797745529515,
+   "status": "sent"
+  },
+  {
+   "name": "handoff.bound",
+   "at": 1797745529532,
+   "source": "turn/start"
+  },
+  {
+   "name": "audio.turn",
+   "at": 1797745530306,
+   "speaker": "user",
+   "chars": 154,
+   "receipt": false
+  },
+  {
+   "name": "tool.send_user_request",
+   "at": 1797745531777,
+   "status": "sent",
+   "duplicate": false,
+   "mode": "start_immediately",
+   "handoff": "item_Ex4",
+   "chars": 136
+  },
+  {
+   "name": "handoff.feedback",
+   "at": 1797745532873,
+   "status": "sent"
+  },
+  {
+   "name": "audio.turn",
+   "at": 1797745533363,
+   "speaker": "assistant",
+   "chars": 30,
+   "receipt": true
+  },
+  {
+   "name": "audio.turn",
+   "at": 1797745536720,
+   "speaker": "assistant",
+   "chars": 30,
+   "receipt": true
+  },
+  {
+   "name": "q2.request",
+   "at": 1797745540461,
+   "inboundEnergy": 5.5417075527873095e-9,
+   "audioFrames": 0,
+   "receipt": "sent",
+   "mode": "start_immediately",
+   "newUserMessages": 2,
+   "messageMatchesReceipt": true,
+   "mentionsB": true,
+   "receiptPhrase": true,
+   "spokeReceipt": false
+  },
+  {
+   "name": "agent.reply",
+   "at": 1797745540475,
+   "got": true,
+   "runStatus": "completed",
+   "runModel": "gpt-6-luna",
+   "preserved": true,
+   "chars": 128
+  },
+  {
+   "name": "audio.turn",
+   "at": 1797745545648,
+   "speaker": "assistant",
+   "chars": 63,
+   "receipt": false
+  },
+  {
+   "name": "audio.turn",
+   "at": 1797745547508,
+   "speaker": "user",
+   "chars": 32,
+   "receipt": false
+  },
+  {
+   "name": "audio.turn",
+   "at": 1797745549296,
+   "speaker": "assistant",
+   "chars": 6,
+   "receipt": false
+  },
+  {
+   "name": "q3.discussReply",
+   "at": 1797745553129,
+   "spoke": true,
+   "matchesAgentColor": true,
+   "inboundEnergy": 0.059892170423072176,
+   "audioFrames": 3,
+   "newUserMessages": 2,
+   "sends": 2
+  },
+  {
+   "name": "stopped",
+   "at": 1797745553239,
+   "mediaReleased": true,
+   "mediaReleasedMs": 43,
+   "realtimeStop": "ok",
+   "relayExited": true
+  }
+ ],
+ "boundary": "incomplete proof",
+ "edition": "pocock",
+ "media": "Studio WKWebView, synthetic speech",
+ "versions": {
+  "t3": "0.1.14",
+  "codex": "codex-cli 0.177.1",
+  "host": "darwin-arm64",
+  "t3Mode": "desktop (scratch server)"
+ },
+ "handoffs": 2,
+ "relayTurns": 3,
+ "rawHandoffRequests": 2,
+ "surfaces": [
+  "functions.exec,functions.wait"
+ ],
+ "unexpectedServerRequests": [],
+ "foreignThreads": 0,
+ "refused": [],
+ "endedAt": "2026-12-20T05:45:53.239Z"
+}

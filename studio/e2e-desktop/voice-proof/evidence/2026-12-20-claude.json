@@ -1,0 +1,151 @@
+{
+ "label": "claude",
+ "startedAt": "2026-12-20T05:29:52.615Z",
+ "steps": [
+  {
+   "name": "bound",
+   "at": 1797744605695,
+   "callId": "f822d044",
+   "environment": "264082b0",
+   "thread": "0b5a8d0f",
+   "generation": 1
+  },
+  {
+   "name": "relay.thread",
+   "at": 1797744609341,
+   "role": "tools",
+   "model": "gpt-5.6-luna",
+   "ephemeral": true,
+   "roots": 0,
+   "sandbox": "readOnly",
+   "network": false
+  },
+  {
+   "name": "isolation.preflight",
+   "at": 1797744615746,
+   "role": "tools",
+   "attempt": 1,
+   "ok": true,
+   "mcpTools": 0,
+   "surface": [
+    "functions.exec",
+    "functions.wait"
+   ],
+   "allowedTools": [
+    "read_conversation",
+    "send_user_request"
+   ]
+  },
+  {
+   "name": "relay.thread",
+   "at": 1797744615801,
+   "role": "media",
+   "model": "gpt-5.6-luna",
+   "ephemeral": true,
+   "roots": 0,
+   "sandbox": "readOnly",
+   "network": false
+  },
+  {
+   "name": "isolation.preflight",
+   "at": 1797744621855,
+   "role": "media",
+   "attempt": 1,
+   "ok": true,
+   "mcpTools": 0,
+   "surface": [
+    "functions.exec",
+    "functions.wait"
+   ],
+   "allowedTools": []
+  },
+  {
+   "name": "context",
+   "at": 1797744621910,
+   "entries": 2,
+   "initialItems": 3,
+   "omitted": 0
+  },
+  {
+   "name": "connected",
+   "at": 1797744625211,
+   "usable": true,
+   "version": "v3",
+   "ice": "connected",
+   "dcOpen": true,
+   "inboundPackets": 28
+  },
+  {
+   "name": "q1.discuss",
+   "at": 1797744640240,
+   "spoke": true,
+   "mentionsOptions": true,
+   "audioFrames": 2,
+   "peak": 0.027787770112021846,
+   "newUserMessages": 0,
+   "sends": 0
+  },
+  {
+   "name": "handoff.bound",
+   "at": 1797744649323,
+   "source": "turn/start"
+  },
+  {
+   "name": "tool.send_user_request",
+   "at": 1797744651069,
+   "status": "sent",
+   "duplicate": false,
+   "mode": "start_immediately",
+   "handoff": "item_Ex3",
+   "chars": 80
+  },
+  {
+   "name": "handoff.feedback",
+   "at": 1797744652171,
+   "status": "sent"
+  },
+  {
+   "name": "q2.request",
+   "at": 1797744655910,
+   "receipt": "sent",
+   "mode": "start_immediately",
+   "newUserMessages": 1,
+   "messageMatchesReceipt": true,
+   "mentionsB": true,
+   "spokeReceipt": true
+  },
+  {
+   "name": "agent.reply",
+   "at": 1797744655931,
+   "got": false,
+   "preserved": false
+  },
+  {
+   "name": "stopped",
+   "at": 1797744656056,
+   "mediaReleased": true,
+   "mediaReleasedMs": 21,
+   "realtimeStop": "ok",
+   "relayExited": true
+  }
+ ],
+ "boundary": "destination run failed",
+ "edition": "pocock",
+ "media": "Studio WKWebView, synthetic speech",
+ "versions": {
+  "t3": "0.1.14",
+  "codex": "codex-cli 0.177.1",
+  "host": "darwin-arm64",
+  "t3Mode": "desktop (scratch server)"
+ },
+ "handoffs": 1,
+ "relayTurns": 2,
+ "rawHandoffRequests": 1,
+ "surfaces": [
+  "functions.exec,functions.wait"
+ ],
+ "unexpectedServerRequests": [],
+ "foreignThreads": 0,
+ "refused": [],
+ "endedAt": "2026-12-20T05:30:56.056Z"
+}

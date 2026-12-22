@@ -3,6 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+mod agent_chat_page_match;
 mod build_provenance;
 
 const GHOSTTY_REVISION: &str = "332b2aefc6e72d363aa93ab6ecfc86eeeeb5ed28";
@@ -10,6 +11,7 @@ const GHOSTTY_REVISION: &str = "332b2aefc6e72d363aa93ab6ecfc86eeeeb5ed28";
 fn main() {
     println!("cargo:rerun-if-changed=../../config/product-identity.json");
     record_build_commit();
+    require_matching_agent_chat_page();
     build_native_libghostty();
 
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
@@ -116,6 +118,40 @@ fn record_build_commit() {
             }
         }
     }
+}
+
+/// Only a build that embeds the page is checked. `tauri dev`, `cargo test` and
+/// clippy load or need no built page, and Tauri reports them as dev builds.
+fn require_matching_agent_chat_page() {
+    if tauri_build::is_dev() {
+        return;
+    }
+    let manifest = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").unwrap());
+    let record = embedded_page_directory(&manifest).join(agent_chat_page_match::PAGE_RECORD);
+    println!("cargo:rerun-if-changed={}", record.display());
+    agent_chat_page_match::require_matching_page(
+        env::var_os("CARGO_FEATURE_AGENT_CHAT").is_some(),
+        fs::read_to_string(&record).ok().as_deref(),
+    )
+    .unwrap_or_else(|error| panic!("Ticketry chat is only half built: {error}"));
+}
+
+/// `frontendDist`, which `tauri build --config` overrides through `TAURI_CONFIG`.
+fn embedded_page_directory(manifest: &Path) -> PathBuf {
+    println!("cargo:rerun-if-env-changed=TAURI_CONFIG");
+    let configuration = fs::read_to_string(manifest.join("tauri.conf.json"))
+        .unwrap_or_else(|error| panic!("read tauri.conf.json: {error}"));
+    env::var("TAURI_CONFIG")
+        .ok()
+        .into_iter()
+        .chain([configuration])
+        .find_map(|json| {
+            serde_json::from_str::<serde_json::Value>(&json)
+                .unwrap_or_else(|error| panic!("parse the Tauri configuration: {error}"))
+                .pointer("/build/frontendDist")
+                .and_then(|directory| directory.as_str().map(|path| manifest.join(path)))
+        })
+        .expect("tauri.conf.json names the built page in build.frontendDist")
 }
 
 fn git(repository: &std::path::Path, arguments: &[&str]) -> Result<String, String> {

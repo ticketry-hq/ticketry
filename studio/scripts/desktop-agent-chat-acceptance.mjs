@@ -28,7 +28,7 @@ const EXPECTED_CHORDS = {
   "⌘→": "workspace-tab-next",
   "⌘←": "workspace-tab-previous",
   "⌘W": "close-tab",
-  "⌘=": null,
+  "⌘=": "zoom-in",
   a: null,
 };
 

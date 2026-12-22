@@ -111,30 +111,54 @@ pub(crate) async fn read_projection(
     bearer: &BearerToken,
     thread_id: &str,
 ) -> ProjectionRead {
+    match read_projection_value(origin, bearer, thread_id).await {
+        RawProjection::Present(projection) => serde_json::from_value(projection)
+            .map_or(ProjectionRead::Unreachable, ProjectionRead::Present),
+        RawProjection::Missing => ProjectionRead::Missing,
+        RawProjection::Unreachable => ProjectionRead::Unreachable,
+    }
+}
+
+/// A thread's whole projection, undecoded, for readers that need fields
+/// [`ThreadProjection`] leaves out (delegation's subagents and lineage).
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum RawProjection {
+    Present(Value),
+    Missing,
+    Unreachable,
+}
+
+pub(crate) async fn read_projection_value(
+    origin: &str,
+    bearer: &BearerToken,
+    thread_id: &str,
+) -> RawProjection {
     let Ok(client) = reqwest::Client::builder()
         .timeout(PROJECTION_TIMEOUT)
         .build()
     else {
-        return ProjectionRead::Unreachable;
+        return RawProjection::Unreachable;
     };
     let Ok(response) = client
-        .get(format!("{origin}/api/orchestration/threads/{thread_id}"))
+        .get(crate::thread_route::thread_route(origin, thread_id))
         .bearer_auth(bearer.expose_for_header())
         .header(PROTOCOL_HEADER, T3_PIN.protocol_text())
         .send()
         .await
     else {
-        return ProjectionRead::Unreachable;
+        return RawProjection::Unreachable;
     };
     let status = response.status().as_u16();
     let Ok(answer) = response.json::<Value>().await else {
-        return ProjectionRead::Unreachable;
+        return RawProjection::Unreachable;
     };
     match status {
-        200 => ThreadProjection::from_answer(&answer)
-            .map_or(ProjectionRead::Unreachable, ProjectionRead::Present),
-        404 if answer["reason"] == "thread_not_found" => ProjectionRead::Missing,
-        _ => ProjectionRead::Unreachable,
+        200 => match answer.get("projection") {
+            Some(projection) if projection.is_object() => RawProjection::Present(projection.clone()),
+            _ => RawProjection::Unreachable,
+        },
+        404 if answer["reason"] == "thread_not_found" => RawProjection::Missing,
+        _ => RawProjection::Unreachable,
     }
 }
 

@@ -35,6 +35,8 @@ const CHAT_REFUSAL_ACTIONS: Record<string, readonly ChatRefusalAction[]> = {
   // The chat host refused the thread; trying the same host again would only
   // be refused again.
   chat_launch_rejected: ["run_in_terminal"],
+  // The running chat refused a Run press's prompt; a terminal run replaces it.
+  chat_follow_up_rejected: ["run_in_terminal"],
 };
 
 /**

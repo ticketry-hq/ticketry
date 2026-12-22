@@ -6,7 +6,7 @@ use sea_orm::{
 
 use ticketry_entities::{agent_model, agent_model_reasoning_level, reasoning_level};
 
-pub(super) async fn apply_model(
+pub(crate) async fn apply_model(
     transaction: &DatabaseTransaction,
     provider_id: &str,
     name: &str,

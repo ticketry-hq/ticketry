@@ -8,6 +8,10 @@
 //! the next reconciliation pass asks again with the same key. An error
 //! before anything was journaled spends the decision and settles the
 //! attempt, retryable only on a root attempt, as the terminal path does.
+//!
+//! An Interactive decision is a person's Run press into the ticket's running
+//! chat (CDN-3634): it has no Automation Attempt, so its key is the decision,
+//! and it is queued behind the turn in progress rather than waiting for idle.
 
 use sea_orm::{DatabaseConnection, EntityTrait};
 use ticketry_entities::automation_attempt;
@@ -18,6 +22,9 @@ use ticketry_work_management::{mark_delivered, CallerScope, LaunchPolicyDecision
 use super::handoff::{self, LiveAgentSession};
 use super::launch_delivery::{record_delivery_mode, settle_handoff_attempt};
 use super::launched_run::LaunchedRun;
+
+/// The code a Run press gets when the running chat refused its prompt.
+pub(crate) const FOLLOW_UP_REJECTED: &str = "chat_follow_up_rejected";
 
 /// The key a chat follow-up is delivered under: the root of the decision's
 /// Automation Attempt (a Retry child shares its root's), else the decision.
@@ -50,7 +57,10 @@ pub(crate) async fn continue_in_chat(
     prompt: String,
 ) -> Result<LaunchedRun, String> {
     let key = delivery_key(database, automation_attempt_id, decision).await?;
-    let delivered = handoff::deliver(database, live, prompt, &key, chat).await;
+    // A person's Run press (CDN-3634) must not wait for the agent's turn to
+    // end: its prompt is queued behind it. A move waits for idle as before.
+    let queue = decision.caller_scope == CallerScope::Interactive;
+    let delivered = handoff::deliver(database, live, prompt, &key, chat, queue).await;
     let launched = LaunchedRun {
         agent_run_id: live.agent_run_id.clone(),
         provider: Some(decision.provider.clone()),
@@ -81,6 +91,10 @@ pub(crate) async fn continue_in_chat(
         failure.as_ref().is_none_or(|(_, retryable)| *retryable),
     )
     .await?;
-    delivered?;
+    let delivered = delivered?;
+    if queue && delivered != Delivery::Sent {
+        // A Run press reports the refusal to the person who pressed.
+        return Err(FOLLOW_UP_REJECTED.to_owned());
+    }
     Ok(launched)
 }

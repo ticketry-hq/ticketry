@@ -181,10 +181,18 @@ async fn a_chat_run_starts_once_in_the_task_worktree() {
     let starts = chat.host.started();
     assert_eq!(starts.len(), 1);
     let ticket = starts[0].ticket.clone().expect("a ticket start");
-    // The host titles the thread '<KEY> · <state>' from these.
+    // The host titles the thread '<KEY> · <name> · <state>' from these.
     assert_eq!(
         (ticket.key.as_str(), ticket.state_name.as_str()),
         ("T893-893", "Todo")
+    );
+    assert!(!ticket.name.trim().is_empty(), "the Work Item's name");
+    assert_eq!(
+        ticketry_launch::ticket_thread_title(&ticket.key, &ticket.name, &ticket.state_name),
+        format!(
+            "T893-893 · {} · Todo",
+            ticket.name.split_whitespace().collect::<Vec<_>>().join(" ")
+        ),
     );
     assert_eq!(
         starts[0].worktree_path,

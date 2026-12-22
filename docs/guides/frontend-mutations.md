@@ -250,9 +250,17 @@ project-switch guard around each call, and reads the refreshed cache instead of
 reloading. On a 409 it still loads the latest settings and shows "Workflow
 changed elsewhere. Latest settings loaded."
 
+### Provider models
+
+Provider-model refresh (quarantined), in
+[`providerModelRefresh.ts`](../../studio/src/features/workflows/providerModelRefresh.ts),
+replaces only the model and reasoning rows of the cached provider catalog
+through `membership`, so a late answer cannot undo a catalog save. It joins a
+refresh that is already running instead of sending a second one.
+
 ### Not migrated
 
-Agent, terminal, worktree, document and Run Now writes keep their domain-specific transports. Provider catalog and ordinary settings writes keep their existing settings seam; Conversations uses the declared `instantLaunchSettingUpdate` mutation. Sprint planning's [`planMutation.ts`](../../studio/src/features/work-items/planMutation.ts) retains its per-id write claim. Module creation uses the declared work-item create, then the project store reloads the module list to adopt presentation order. That sequenced reload keeps its existing read-failure tolerance. The declared create also preserves the committed Module identity through the recovery option above.
+Agent, terminal, worktree, document and Run Now writes keep their domain-specific transports. Provider catalog saves and ordinary settings writes keep their existing settings seam; Conversations uses the declared `instantLaunchSettingUpdate` mutation. Sprint planning's [`planMutation.ts`](../../studio/src/features/work-items/planMutation.ts) retains its per-id write claim. Module creation uses the declared work-item create, then the project store reloads the module list to adopt presentation order. That sequenced reload keeps its existing read-failure tolerance. The declared create also preserves the committed Module identity through the recovery option above.
 
 ## How it is tested
 

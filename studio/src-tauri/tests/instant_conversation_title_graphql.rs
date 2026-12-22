@@ -10,7 +10,7 @@ async fn database(url: &str) -> DatabaseConnection {
           error TEXT, cwd TEXT, provider_session_id TEXT, lifecycle_state TEXT,
           lifecycle_updated_at TEXT, design_dir TEXT, resumed_from TEXT, scope TEXT NOT NULL,
           launch_state TEXT, launch_model TEXT, initial_prompt TEXT, launch_reasoning TEXT,
-          launch_unattended BOOL NOT NULL DEFAULT 0, attention_reason TEXT, conversation_title TEXT, stage_skill_availability TEXT, host TEXT NOT NULL DEFAULT 'terminal', t3_environment_id TEXT, t3_thread_id TEXT, t3_watch_ordinal INTEGER, t3_watch_sequence INTEGER, t3_outside_activity_at TEXT, closed_at TEXT);
+          launch_unattended BOOL NOT NULL DEFAULT 0, attention_reason TEXT, conversation_title TEXT, stage_skill_availability TEXT, host TEXT NOT NULL DEFAULT 'terminal', t3_environment_id TEXT, t3_thread_id TEXT, t3_watch_ordinal INTEGER, t3_watch_sequence INTEGER, t3_outside_activity_at TEXT, closed_at TEXT, closed_by TEXT, reopened_at TEXT);
          CREATE TABLE terminal_launch_material (
           effect_id TEXT PRIMARY KEY, agent_run_id TEXT NOT NULL UNIQUE, schema_version INTEGER NOT NULL,
           request_id TEXT NOT NULL UNIQUE, issue_id TEXT NOT NULL, project_id TEXT NOT NULL,
@@ -91,7 +91,8 @@ async fn title_update_contract_is_identity_bound_and_title_only() {
             "conversationTitle: String",
             "end: Boolean",
             "acknowledgeOutsideActivity: Boolean",
-            "close: Boolean"
+            "close: Boolean",
+            "reopen: Boolean"
         ]
     );
     for protected in [
@@ -100,6 +101,10 @@ async fn title_update_contract_is_identity_bound_and_title_only() {
         "issueId",
         "scope",
         "lifecycleState",
+        "closedBy",
+        "reopenedAt",
+        "t3ThreadId",
+        "t3OutsideActivityAt",
     ] {
         let response = endpoint.execute_json(&serde_json::json!({
             "query": format!("mutation {{ update_agent_run(id: \"instant\", input: {{conversationTitle: \"Title\", {protected}: \"invalid\"}}) {{ id }} }}")
@@ -110,6 +115,28 @@ async fn title_update_contract_is_identity_bound_and_title_only() {
             "protected field {protected} was accepted"
         );
     }
+}
+
+#[tokio::test]
+async fn chat_close_metadata_is_readable_on_the_generated_run() {
+    let db = database("sqlite::memory:").await;
+    db.execute_unprepared(
+        "UPDATE agent_runs SET closed_by = 't3', closed_at = '2026-12-09T02:00:00Z',
+         reopened_at = '2026-12-09T01:00:00Z' WHERE id = 'instant'",
+    )
+    .await
+    .unwrap();
+    let (endpoint, _) = schema(db).await;
+    let request = serde_json::json!({
+        "query": "mutation { run: update_agent_run(id: \"instant\", input: {conversationTitle: \"Title\"}) { closedBy reopenedAt } }"
+    });
+    let response: serde_json::Value =
+        serde_json::from_str(&endpoint.execute_json(&request.to_string()).await).unwrap();
+    assert_eq!(
+        response["data"]["run"],
+        serde_json::json!({"closedBy": "t3", "reopenedAt": "2026-12-09T01:00:00Z"}),
+        "{response}"
+    );
 }
 
 #[tokio::test]
@@ -200,6 +227,12 @@ async fn exactly_one_patch_is_accepted_and_null_or_false_is_invalid() {
         "{close: true, acknowledgeOutsideActivity: true}",
         "{close: false}",
         "{close: null}",
+        "{reopen: true, conversationTitle: \"A\"}",
+        "{reopen: true, end: true}",
+        "{reopen: true, acknowledgeOutsideActivity: true}",
+        "{reopen: true, close: true}",
+        "{reopen: false}",
+        "{reopen: null}",
     ] {
         assert_eq!(
             code_of(&endpoint, input, "instant").await,
@@ -223,5 +256,36 @@ async fn end_close_and_acknowledge_refuse_a_terminal_run() {
     assert_eq!(
         code_of(&endpoint, "{acknowledgeOutsideActivity: true}", "instant").await,
         "agent_run_outside_activity_unsupported"
+    );
+}
+
+#[tokio::test]
+async fn reopening_requires_a_chat_and_an_open_chat_needs_no_host() {
+    let db = database("sqlite::memory:").await;
+    let (endpoint, _) = schema(db.clone()).await;
+    assert_eq!(
+        code_of(&endpoint, "{reopen: true}", "instant").await,
+        "agent_run_reopen_unsupported",
+    );
+    db.execute_unprepared("UPDATE agent_runs SET host = 't3_thread' WHERE id = 'instant'")
+        .await
+        .unwrap();
+    let response = endpoint.execute_json(
+        r#"{"query":"mutation { run: update_agent_run(id: \"instant\", input: {reopen: true}) { id status lifecycleState closedAt reopenedAt } }"}"#,
+    ).await;
+    let response: serde_json::Value = serde_json::from_str(&response).unwrap();
+    assert_eq!(
+        response["data"]["run"],
+        serde_json::json!({"id":"instant","status":"running","lifecycleState":"awaiting_input","closedAt":null,"reopenedAt":null}),
+        "{response}",
+    );
+    db.execute_unprepared(
+        "UPDATE agent_runs SET closed_at = '2026-10-08', closed_by = 'person' WHERE id = 'instant'",
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        code_of(&endpoint, "{reopen: true}", "instant").await,
+        "agent_run_reopen_host_unavailable",
     );
 }

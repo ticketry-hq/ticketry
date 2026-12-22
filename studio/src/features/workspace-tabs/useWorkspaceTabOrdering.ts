@@ -18,6 +18,7 @@ export function useWorkspaceTabOrdering({
   terminalTabs,
   resumableSessions,
   visibleOrder,
+  hostedChatRunIds,
   hasChangesTab,
 }: {
   workItemId: string | null;
@@ -27,6 +28,8 @@ export function useWorkspaceTabOrdering({
   terminalTabs: readonly SessionTab[];
   resumableSessions: readonly ResumableTerminalSession[];
   visibleOrder: readonly WorkspaceTabIdentity[];
+  /** The ticket's chat tabs, saved in the order as `chat:<runId>`. */
+  hostedChatRunIds: ReadonlySet<string>;
   hasChangesTab: boolean;
 }) {
   const toPersistentIdentity = useCallback(
@@ -57,11 +60,12 @@ export function useWorkspaceTabOrdering({
         kind: "terminal" as const,
         id: tab.meta.agentRunId ?? tab.id,
       })),
+      ...[...hostedChatRunIds].map((id) => ({ kind: "chat" as const, id })),
     ];
     return [...new Map(
       identities.map((identity) => [workspaceTabIdentityKey(identity), identity]),
     ).values()];
-  }, [documents, hasChangesTab, resumableSessions, savedOrder.order, terminalTabs]);
+  }, [documents, hasChangesTab, hostedChatRunIds, resumableSessions, savedOrder.order, terminalTabs]);
 
   const reorderDrag = useWorkspaceTabReorderDrag({
     workItemId,
@@ -86,6 +90,7 @@ export function useWorkspaceTabOrdering({
           ? [{ kind: "terminal" as const, id: tab.meta.agentRunId }]
           : [],
       ),
+      ...[...hostedChatRunIds].map((id) => ({ kind: "chat" as const, id })),
     ],
   });
 

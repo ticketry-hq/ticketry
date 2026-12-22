@@ -18,7 +18,7 @@ function passingReport() {
         { key: "⌘→", posted: true, chords: chord("workspace-tab-next") },
         { key: "⌘←", posted: true, chords: chord("workspace-tab-previous") },
         { key: "⌘W", posted: true, chords: chord("close-tab") },
-        { key: "⌘=", posted: true, chords: [] },
+        { key: "⌘=", posted: true, chords: chord("zoom-in") },
         { key: "a", posted: true, chords: [] },
       ],
     },
@@ -46,10 +46,10 @@ test("a chat left visible under an overlay fails the case", () => {
 test("a swallowed page key and a missing tab chord both fail", () => {
   const report = passingReport();
   report.chords.presses[0].chords = [];
-  report.chords.presses[3].chords = chord("zoom-in");
+  report.chords.presses[4].chords = chord("zoom-in");
   const failures = agentChatReportFailures(report).join("\n");
   assert.match(failures, /⌘→ should report workspace-tab-next/);
-  assert.match(failures, /⌘= should reach the page/);
+  assert.match(failures, /a should reach the page/);
 });
 
 test("a drifted page on screen or a new window fails the case", () => {

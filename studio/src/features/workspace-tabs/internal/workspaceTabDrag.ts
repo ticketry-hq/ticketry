@@ -6,7 +6,7 @@ function isWorkspaceTabIdentity(value: unknown): value is WorkspaceTabIdentity {
   const identity = value as { kind?: unknown; id?: unknown };
   if (identity.kind === "details") return identity.id === undefined;
   return (
-    (identity.kind === "doc" || identity.kind === "terminal") &&
+    (identity.kind === "doc" || identity.kind === "terminal" || identity.kind === "chat") &&
     typeof identity.id === "string" &&
     identity.id.length > 0
   );

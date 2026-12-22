@@ -215,7 +215,10 @@ impl FakeServer {
             .route("/api/projects/mutate", post(project_mutate))
             .route("/ws", get(socket))
             .merge(crate::test_auth_fake::routes())
-            .layer(axum::middleware::from_fn_with_state(state.clone(), record_seen))
+            .layer(axum::middleware::from_fn_with_state(
+                state.clone(),
+                record_seen,
+            ))
             .with_state(state.clone());
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = listener.local_addr().unwrap().port();
@@ -270,9 +273,11 @@ async fn environment(State(state): State<Arc<FakeServerState>>) -> Response {
     let version = state.version.lock().unwrap().clone();
     let environment = state.auth.environment_id.lock().unwrap().clone();
     let protocol = state.auth.protocol.lock().unwrap().unwrap_or(2);
-    Json(json!({"environmentId": environment.as_deref().unwrap_or("env-fake"), "label": "fake",
+    Json(
+        json!({"environmentId": environment.as_deref().unwrap_or("env-fake"), "label": "fake",
                 "serverVersion": version, "orchestrationProtocolVersion": protocol,
-                "databaseMigration": 130}))
+                "databaseMigration": 130}),
+    )
     .into_response()
 }
 
@@ -407,7 +412,17 @@ async fn serve_socket(mut socket: WebSocket, state: Arc<FakeServerState>) {
                 failure(json!({"_tag": "Fail", "error":
                     {"_tag": "OrchestrationV2DispatchCommandError", "message": message}}))
             }
+            (
+                Some(
+                    answer @ (crate::test_chat_fake::ChatAnswer::DispatchRefusal(_)
+                    | crate::test_chat_fake::ChatAnswer::PreviouslyRejected(_)),
+                ),
+                _,
+            ) => failure(dispatch_refusal(&frame["payload"], answer)),
             (Some(crate::test_chat_fake::ChatAnswer::Drop), _) => break,
+            (Some(crate::test_chat_fake::ChatAnswer::Die(defect)), _) => {
+                failure(json!({"_tag": "Die", "defect": defect}))
+            }
             (None, tag) => match tag {
                 "test.silent" => continue,
                 "test.close" => break,
@@ -438,6 +453,36 @@ async fn serve_socket(mut socket: WebSocket, state: Arc<FakeServerState>) {
             break;
         }
     }
+}
+
+fn dispatch_refusal(payload: &Value, answer: crate::test_chat_fake::ChatAnswer) -> Value {
+    use crate::test_chat_fake::ChatAnswer;
+    let command_id = payload["commandId"].as_str().unwrap_or_default();
+    let kind = payload["type"].as_str().unwrap_or_default();
+    let (detail, cause) = match answer {
+        ChatAnswer::DispatchRefusal(detail) => {
+            let cause = json!({
+                "name": "OrchestratorDispatchError",
+                "message": format!("Failed to dispatch orchestration command {kind} ({command_id})."),
+                "cause": detail,
+            });
+            (detail, cause)
+        }
+        ChatAnswer::PreviouslyRejected(detail) => {
+            let cause =
+                json!({"name": "OrchestratorCommandPreviouslyRejectedError", "message": detail});
+            (detail, cause)
+        }
+        _ => unreachable!("expected a dispatch refusal"),
+    };
+    json!({"_tag": "Fail", "error": {
+        "_tag": "OrchestrationV2DispatchCommandError",
+        "commandId": command_id,
+        "commandType": kind,
+        "message": detail,
+        "detail": detail,
+        "cause": cause,
+    }})
 }
 
 /// Polls `probe` every 20 ms until it is true or `limit` passes.

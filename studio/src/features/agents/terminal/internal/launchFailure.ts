@@ -37,6 +37,9 @@ const LAUNCH_FAILURE_REASONS: Record<string, string> = {
   // Unsupported or Pending among them), so it names neither (S6 review #7).
   terminal_runtime_start_failed: "The agent's session did not start. Try again.",
   chat_launch_rejected: "The chat host refused to start this run.",
+  // A Run press into the ticket's running chat (CDN-3634) that the chat
+  // host refused: nothing reached the chat.
+  chat_follow_up_rejected: "The running chat refused this state's prompt.",
   chat_launch_failed: "The chat run could not be started.",
   prompt_delivery_failed: "The agent's prompt could not be delivered.",
 };

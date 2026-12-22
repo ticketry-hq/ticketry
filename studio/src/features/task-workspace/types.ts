@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { DormantChatEntry } from "./internal/dormantChatEntry";
 import type { ForegroundOwner } from "../agents/terminal";
 
 /** Taskless scratch run intents offered by the scratch launcher menu. */
@@ -45,4 +46,7 @@ export interface TaskWorkspaceProps {
   /** Enters the existing conversation and selects its session when projected. */
   conversationRunId?: string | null;
   conversationTitle?: string | null;
+  closedChats?: readonly DormantChatEntry[];
+  /** The New conversation selection keeps tab bodies mounted and shows only Resume. */
+  dormantOnly?: boolean;
 }

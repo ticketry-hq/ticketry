@@ -19,13 +19,16 @@ function markedFiles(): string[] {
   return [
     ...sourceFiles(join(process.cwd(), "src", "test"), /\.test\.tsx?$/),
     ...sourceFiles(join(process.cwd(), "src-tauri", "crates"), /\.rs$/),
+    ...sourceFiles(join(process.cwd(), "src-tauri", "tests"), /\.rs$/),
   ];
 }
 
-// Keep the integrated allocation contiguous: missing or unexpected cases fail.
+// Missing or unexpected allocations fail, including accidental duplicate markers.
 // Chat ticket runs (Phase 3) hold 926 to 930, the chat host install (Phase 5)
 // 931 to 935, phone pairing (Phase 4) 936 to 938 and the attached T3
-// server (Phase 6) 939 to 946, each added as its slice lands.
+// server (Phase 6) 939 to 946. Resume adds the authored cases 947 and 949. Subtask
+// delegation (CDN-4087) holds 950, in the root package's MCP acceptance tests.
+// Provider-model refresh (CDN-4069) holds 951 to 958.
 const acceptanceIds = [
   ...Array.from({ length: 930 }, (_, index) =>
 
@@ -47,6 +50,17 @@ const acceptanceIds = [
   "944",
   "945",
   "946",
+  "947",
+  "949",
+  "950",
+  "951",
+  "952",
+  "953",
+  "954",
+  "955",
+  "956",
+  "957",
+  "958",
 ];
 
 describe("overhaul acceptance gate", () => {

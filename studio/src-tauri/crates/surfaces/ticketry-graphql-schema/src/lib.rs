@@ -14,6 +14,7 @@
 //! frontend talks to.
 
 mod graphql_foundation;
+mod provider_model_source;
 mod query_root;
 
 // The schema crate deliberately has one flat, named public contract. The

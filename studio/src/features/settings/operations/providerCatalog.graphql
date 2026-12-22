@@ -47,3 +47,22 @@ mutation UpdateProviderCatalog(
     global_default { provider profile model reasoning }
   }
 }
+
+# A refresh changes models only, so it selects only those. Selecting activation
+# or the default would let a late response overwrite a save made meanwhile.
+mutation RefreshProviderModels {
+  refresh_provider_models {
+    outcomes { provider status detail retained_models }
+    catalog {
+      agent_models {
+        id
+        provider: providerId
+        name
+        reasoning_levels: agentModelReasoningLevel {
+          nodes { id reasoning_level_id: reasoningLevelId }
+        }
+      }
+      reasoning_levels { id name }
+    }
+  }
+}

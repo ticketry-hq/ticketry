@@ -7426,6 +7426,7 @@ dependencies = [
  "ticketry-entities",
  "ticketry-installation",
  "ticketry-launch",
+ "ticketry-provider",
  "ticketry-runs",
  "ticketry-settings",
  "ticketry-terminal",
@@ -7590,6 +7591,7 @@ name = "ticketry-settings"
 version = "0.0.0"
 dependencies = [
  "async-graphql",
+ "async-trait",
  "sea-orm",
  "seaography",
  "seaolim",

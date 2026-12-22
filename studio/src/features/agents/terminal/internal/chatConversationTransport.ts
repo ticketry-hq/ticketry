@@ -2,11 +2,12 @@ import { studioRuntime } from "../../../../runtime";
 import type { WorkTrackerGraphQlExecute } from "../../../../runtime/contract";
 import { graphQlMutationError } from "../../../../shared/api/graphqlError";
 import { ApiError } from "../../../../shared/api/errors";
-import { refreshTerminalHoldings } from "../refresh";
+import { refreshTerminalHoldingsAfterWrite } from "../refresh";
 import { writeEndedRunToTickets } from "../endedRunTickets";
 import { CreateAgentRunDocument } from "../generated/agentRunCreate.documents";
 import { AcknowledgeChatOutsideActivityDocument } from "../generated/acknowledgeOutsideActivity.documents";
 import { CloseChatConversationDocument } from "../generated/closeChatConversation.documents";
+import { ReopenChatConversationDocument } from "../generated/reopenChatConversation.documents";
 import { EndChatConversationDocument } from "../generated/endChatConversation.documents";
 import { writeAgentRunHostFacts } from "../../status/apolloHolding";
 
@@ -41,12 +42,14 @@ export function isChatHostUnavailable(error: unknown): boolean {
 }
 
 /**
- * Refreshes the lists after a committed write. The write already happened,
- * so a failed refresh is logged and never reported as a failed write.
+ * Refreshes the lists after a committed write. Each re-read supersedes any
+ * read that started before the write, so an older answer landing late cannot
+ * bring back a closed or ended row. The write already happened, so a failed
+ * refresh is logged and never reported as a failed write.
  */
 async function refreshAfterWrite(): Promise<void> {
   try {
-    await refreshTerminalHoldings();
+    await refreshTerminalHoldingsAfterWrite();
   } catch (error) {
     console.warn("[agent-chat] lists not refreshed after a chat write", error);
   }
@@ -112,10 +115,28 @@ export async function closeChatConversation(runId: string): Promise<void> {
   await refreshAfterWrite();
 }
 
+/** Reopens a closed chat and makes the authoritative result visible before refetch. */
+export async function reopenChatConversation(runId: string): Promise<void> {
+  const reopened = await writeRun(async (execute) =>
+    (await execute(ReopenChatConversationDocument, { id: runId })).update_agent_run
+  );
+  writeEndedRunToTickets({
+    ...reopened,
+    closedAt: reopened.closedAt ?? null,
+    closedBy: reopened.closedBy ?? null,
+  });
+  writeAgentRunHostFacts(runId, {
+    closed_at: reopened.closedAt ?? null,
+    reopened_at: reopened.reopenedAt ?? null,
+  });
+  void refreshAfterWrite();
+}
+
 /** Clears the "active outside Ticketry" mark once the chat has been opened. */
 export async function acknowledgeChatOutsideActivity(runId: string): Promise<void> {
   await writeRun((execute) =>
     execute(AcknowledgeChatOutsideActivityDocument, { id: runId })
   );
-  await refreshTerminalHoldings();
+  writeAgentRunHostFacts(runId, { outside_activity_at: null });
+  await refreshAfterWrite();
 }

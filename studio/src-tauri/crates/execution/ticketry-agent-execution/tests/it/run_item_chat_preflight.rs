@@ -40,7 +40,7 @@ async fn run_item(
         TerminalCleanupService::new(fixture.database.clone(), Arc::new(SettlingCleanupRuntime));
     launch_run_item(&fixture.database, &launch, &cleanup, TASK.to_owned(), host)
         .await
-        .map(|launched| launched.agent_run_id)
+        .map(|launched| launched.run.agent_run_id)
 }
 
 #[tokio::test]

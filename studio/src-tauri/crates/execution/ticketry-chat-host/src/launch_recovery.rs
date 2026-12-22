@@ -141,6 +141,7 @@ impl ChatLaunchRecovery {
         }
         self.replay_follow_ups(&endpoint, &mut pass).await;
         self.drain_cleanups(&endpoint, &mut pass, None).await;
+        crate::thread_settle_drain::drain(&self.host, &endpoint).await;
         pass
     }
 

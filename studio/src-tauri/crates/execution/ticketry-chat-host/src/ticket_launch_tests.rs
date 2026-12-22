@@ -46,7 +46,7 @@ async fn one_ticket_launch_registers_one_server_creates_one_thread_and_sends_one
         .find(|(_, payload)| payload["type"] == "thread.create")
         .unwrap()
         .1;
-    assert_eq!(create["title"], "CODING-7 · In Progress");
+    assert_eq!(create["title"], "CODING-7 · Title the thread · In Progress");
     assert_eq!(create["branch"], "ticketry-7");
     assert_eq!(create["worktreePath"], fixture.folder());
     assert_eq!(create["runtimeMode"], "auto");
@@ -239,4 +239,47 @@ async fn a_grant_store_failure_leaves_a_live_launch_leased() {
             .await,
         1
     );
+}
+
+/// CDN-3634: "already sent" is read from the rows this host journals, not a
+/// copy of their shape. A ticket launch's first message (preamble, then the
+/// prompt) and a queued follow-up both answer for their prompt, from a move
+/// in the same second onwards; a later move hides them.
+#[tokio::test]
+async fn the_journal_answers_which_prompts_a_ticket_chat_was_sent_since_a_move() {
+    use chrono::{DurationRound, TimeDelta, Utc};
+    use ticketry_runs::chat_prompt_sent_since;
+
+    let fixture = ChatFixture::start_ticketed().await;
+    // A move's `committed_at` is stored at second precision.
+    let moved = Utc::now().duration_trunc(TimeDelta::seconds(1)).unwrap();
+    let prepared = fixture.prepare_ticket("req-ticket").await.unwrap();
+    fixture.launch_ticket(&prepared).await.unwrap();
+    let run = prepared.effect.agent_run_id.clone();
+    let sent = |prompt: &'static str, since| {
+        let database = fixture.database.clone();
+        let run = run.clone();
+        async move {
+            chat_prompt_sent_since(&database, &run, since, prompt)
+                .await
+                .unwrap()
+        }
+    };
+
+    assert!(sent("Implement this Story.", None).await, "first message");
+    assert!(sent("Implement this Story.", Some(moved)).await);
+    assert!(!sent("Review this Story.", Some(moved)).await);
+
+    assert_eq!(
+        fixture
+            .host
+            .queue(&run, "Review this Story.", "decision-1")
+            .await,
+        Ok(ticketry_launch::Delivery::Sent)
+    );
+    assert!(sent("Review this Story.", Some(moved)).await, "a follow-up");
+
+    let later = Utc::now() + TimeDelta::seconds(2);
+    assert!(!sent("Implement this Story.", Some(later)).await);
+    assert!(!sent("Review this Story.", Some(later)).await);
 }

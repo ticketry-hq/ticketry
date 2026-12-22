@@ -8,16 +8,16 @@ import type { TaskWorkspaceProps } from "./types";
 export function TaskWorkspace(props: TaskWorkspaceProps) {
   const {
     bucket, moduleId, owner, workspaceActive = true, details,
-    launchContext = null, conversationTitle = null,
+    launchContext = null, conversationTitle = null, closedChats, dormantOnly = false,
   } = props;
   const {
     paneRef, tabStripRef, launcherTriggerRef, bodyRef, detailsSurfaceRef,
     isEditView, editViewZone, editViewBodyEngaged, navigationModality, setEditViewZone,
     highlightedTab, effActive, activeDoc, activeTermId, openDocs, closedDocs, tabs,
-    navigableTabs, activeTab, chatTabs, workspaceTabReorder, claimPointerZone, selectWorkspaceTab,
+    navigableTabs, activeTab, chatTabs, ticketClosedChats, workspaceTabReorder, claimPointerZone, selectWorkspaceTab,
     activateWorkspaceTerminal, closeWorkspaceDocument, closeWorkspaceTerminal,
     beginTaskAgentLaunch, rememberLaunchedTaskAgent, resumable, dormantChips, resumingRunIds,
-    reopenWorkspaceDocument, resumeWorkspaceTerminal, termIds,
+    reopenWorkspaceDocument, reopenWorkspaceChat, resumeWorkspaceTerminal, termIds,
     requestedSurfaceRef, surfaceFocusSignal, requestedTerminalRef, terminalFocusSignal,
     engageWorkspaceTab, canFocusSurface, canFocusTerminal,
   } = useTaskWorkspace(props);
@@ -67,8 +67,12 @@ export function TaskWorkspace(props: TaskWorkspaceProps) {
         onCloseTerminal={closeWorkspaceTerminal}
         onTaskAgentLaunched={rememberLaunchedTaskAgent}
         onTaskAgentLaunchStarted={beginTaskAgentLaunch}
+        dormantOnly={dormantOnly}
         trailing={
           <DormantWorkspaceTabs
+            key={bucket}
+            closedChats={closedChats ?? ticketClosedChats}
+            onReopenChat={reopenWorkspaceChat}
             closedDocuments={closedDocs}
             resumableSessions={resumable}
             resumableChips={dormantChips.resumable}
@@ -87,6 +91,7 @@ export function TaskWorkspace(props: TaskWorkspaceProps) {
         moduleId={moduleId}
         owner={owner}
         workspaceActive={workspaceActive}
+        hidden={dormantOnly}
         details={details}
         activeKind={effActive}
         activeDocument={activeDoc}

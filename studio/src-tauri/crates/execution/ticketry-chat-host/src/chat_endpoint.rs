@@ -20,6 +20,7 @@ use crate::pairing::{argv_command, run_pairing_command, PairingError, PairingTok
 use crate::run_threads::RunThread;
 use crate::secret::BearerToken;
 use crate::sidecar_process::t3_command;
+use crate::thread_route::encode_component;
 use crate::thread_snapshot::{standing_with_bearer, ThreadStanding};
 
 mod sealed {
@@ -49,9 +50,11 @@ pub trait ChatEndpoint: sealed::EndpointBearer + Send + Sync + fmt::Debug {
     /// A one-time sign-in token for a chat view's URL fragment.
     async fn mint_pairing_token(&self) -> Result<PairingToken, PairingError>;
 
-    /// The route path of a thread on this host: `/<environment>/<thread>`.
+    /// The route path of a thread on this host: `/<environment>/<thread>`,
+    /// the thread id encoded as one segment the way T3's router builds it
+    /// (a delegated child's id holds `:`; CDN-4087).
     fn thread_path(&self, thread_id: &str) -> String {
-        format!("/{}/{}", self.environment_id(), thread_id)
+        format!("/{}/{}", self.environment_id(), encode_component(thread_id))
     }
 
     /// True when `url` is on this host's origin.

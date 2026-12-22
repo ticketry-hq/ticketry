@@ -256,6 +256,7 @@ export const ModelConfigurationPanel = forwardRef<
     <section aria-label="Model configuration" className="min-w-0 space-y-4">
       <ModelProvidersSection
         activated={draft.activated}
+        savedProviders={catalog?.activated_providers}
         saving={status.saving}
         onToggle={toggleProvider}
       />

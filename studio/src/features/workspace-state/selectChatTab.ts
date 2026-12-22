@@ -14,19 +14,24 @@ export function selectChatTab({
   owner,
   runId,
   sessionId,
+  preserveOutsideActivity = false,
 }: {
   bucket: string;
   owner: ForegroundOwner;
   runId: string;
   sessionId: string | null;
+  preserveOutsideActivity?: boolean;
 }): void {
   const workspace = useClientStore.getState();
   if (sessionId) workspace.tabSelected(bucket, sessionId);
-  workspace.selectChatRun(bucket, runId);
+  workspace.selectChatRun(bucket, runId, { preserveOutsideActivity });
   if (owner === "studio") {
     rememberStudioWorkspaceTarget(
       bucket,
-      sessionId ? { kind: "terminal", agentRunId: runId } : { kind: "chat", agentRunId: runId },
+      sessionId ? { kind: "terminal", agentRunId: runId } : {
+        kind: "chat", agentRunId: runId,
+        ...(preserveOutsideActivity ? { preserveOutsideActivity: true } : {}),
+      },
     );
   }
 }

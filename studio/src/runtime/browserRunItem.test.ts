@@ -35,7 +35,8 @@ describe("browser Run item through the adapter", () => {
   it("posts the item and a chosen host, and throws a refusal's code as a launch does", async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(json(200, { agent_run_id: "run-1" }))
-      .mockResolvedValueOnce(json(422, { code: "chat_folder_not_a_checkout" }));
+      .mockResolvedValueOnce(json(422, { code: "chat_folder_not_a_checkout" }))
+      .mockResolvedValueOnce(json(200, { agent_run_id: "run-chat", delivery: "already_sent" }));
     vi.stubGlobal("fetch", fetchMock);
     const runItem = browserRunItem("/graphql");
 
@@ -52,5 +53,10 @@ describe("browser Run item through the adapter", () => {
     // The shape a refused GraphQL launch throws: the refusal copy reads `body.code`.
     expect(refused).toBeInstanceOf(ApiError);
     expect((refused as ApiError).body).toMatchObject({ code: "chat_folder_not_a_checkout" });
+    // CDN-3634: what the press did in the ticket's running chat passes through.
+    await expect(runItem.launch("task-1")).resolves.toEqual({
+      agent_run_id: "run-chat",
+      delivery: "already_sent",
+    });
   });
 });

@@ -24,7 +24,8 @@ pub(crate) use patch_input::PatchInput;
 pub(crate) use typed_tool::{ToolCall, TypedTool, TypedTools};
 
 use super::{
-    attachment_tools, codex_thread_rename, connectivity_tools, dependency_tools, launch_tools,
+    attachment_tools, codex_thread_rename, connectivity_tools, delegation_tools, dependency_tools,
+    launch_tools,
     pipeline_tools, read_tools, run_termination, sprint_tools, work_item_tools,
     workflow_policy_tools,
 };
@@ -51,6 +52,7 @@ impl ToolSurface {
         typed.merge(sprint_tools::typed_tools());
         typed.merge(pipeline_tools::typed_tools());
         typed.merge(codex_thread_rename::typed_tools());
+        typed.merge(delegation_tools::typed_tools());
         Self::compose(typed)
     }
 

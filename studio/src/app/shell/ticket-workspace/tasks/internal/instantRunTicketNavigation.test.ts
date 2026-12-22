@@ -7,6 +7,7 @@ import {
 } from "../../../../../features/agents/terminal";
 import { TEMP_TASK_ID, type TabKind } from "../../../../../features/agents/types";
 import { useClientStore } from "../../../../../state/clientStore";
+import { useClosingChats } from "../../../../../features/agent-chat/closingChats";
 import {
   currentPlanningRowId,
   instantRunPlanningRowId,
@@ -99,6 +100,18 @@ describe("a hosted chat row", () => {
     selectPlanningRowId(instantRunPlanningRowId("chat-1"));
     expect(useClientStore.getState().workspaces[bucket]?.chatPreview).toBe(false);
     expect(listed.acknowledge).not.toHaveBeenCalled();
+  });
+
+  it("is neither opened nor previewed while its close is in flight", () => {
+    useClosingChats.setState({ closing: { "chat-1": true } });
+    try {
+      selectPlanningRowId(instantRunPlanningRowId("chat-1"), { focusTerminal: false });
+      selectPlanningRowId(instantRunPlanningRowId("chat-1"));
+      expect(useClientStore.getState().selectedTaskId).toBe("task-1");
+      expect(useClientStore.getState().workspaces[bucket]).toBeUndefined();
+    } finally {
+      useClosingChats.setState({ closing: {} });
+    }
   });
 
   it("stays the selected row while listed, and falls back to Details' row once it is not", () => {

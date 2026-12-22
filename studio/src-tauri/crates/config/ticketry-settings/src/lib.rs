@@ -22,6 +22,7 @@ mod provider_catalog;
 mod provider_catalog_migrations;
 mod provider_catalog_provisioning;
 mod provider_catalog_read;
+mod provider_model_refresh;
 mod readiness;
 mod schema;
 
@@ -57,6 +58,9 @@ pub use provider_catalog_migrations::{
     install_provider_catalog_migration, provider_catalog_migrations, ProviderCatalogMigration,
 };
 pub use provider_catalog_provisioning::provision as provision_provider_catalog;
+pub use provider_model_refresh::{
+    ProviderModelRefresh, ProviderModelSource, ProviderModelsRefresh,
+};
 pub use readiness::{
     publish as publish_readiness, published_readiness_is_complete, Slice2Readiness,
 };

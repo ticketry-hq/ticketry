@@ -22,7 +22,7 @@ prompted are in "Post-review checks" at the end.
 |---|---|
 | `frames/*.ndjson` | Every HTTP and WebSocket frame the probe client sent and received, one JSON object per line, in order. Bearer tokens, WebSocket tickets and sign-in tokens are replaced by `<bearer>`, `<ws-ticket>` and `<redacted>`. Probe credentials are fake labels (`cred-run-A-0001`) or `<redacted>`. |
 | `snapshots/*.json` | Thread snapshots (`GET /api/orchestration/threads/:id`) saved at the moments the status table below describes. |
-| `probes/` | The throwaway scripts: `t3rpc.mjs` (HTTP and WebSocket client), `launch.mjs`, `g2-launch.mjs`, `g2c-create.mjs` (post-review dedupe and restart checks), `dispatch*.mjs`, `status.mjs`, `settings.mjs`, `identity-mcp.mjs` (the identity probe MCP server), and `t3w.sh` (the guard that refuses to run `t3` without the scratch home). They read the bearer token from a scratch file that is not committed. |
+| `probes/` | The throwaway scripts: `t3rpc.mjs` (HTTP and WebSocket client), `launch.mjs`, `g2-launch.mjs`, `g2c-create.mjs` (post-review dedupe and restart checks), `retitle.mjs` (CDN-3649 rename), `dispatch*.mjs`, `status.mjs`, `settings.mjs`, `identity-mcp.mjs` (the identity probe MCP server), and `t3w.sh` (the guard that refuses to run `t3` without the scratch home). They read the bearer token from a scratch file that is not committed. |
 | `identity/` | Every record the identity probe wrote (0B and G1): one JSON file per MCP child start (`<label>-<pid>.json`) and per tool call (`-call.json`). They hold `T3CODE_*` variable *names* (values only for thread, project, run and environment ids), the canonical cwd, parent commands, and a sha256 prefix (`credentialSha8`) of the planted credential, never the credential. `round1`–`round3` are candidate A, the top level is A′ and folder checks, `round4` is A″ (`X1.sha8`/`X2.sha8` are the prefixes planted for r1 and r2). |
 | `spike0c/` | The 0C standalone Tauri app (Ticketry's pinned Tauri versions, `unstable`), its per-run JSON reports and two screenshots. See "0C" below. |
 | `chrome/` | The chat chrome CSS and document-start init script, tagged `t3-0.1.14` (step 13's output). |
@@ -31,7 +31,17 @@ prompted are in "Post-review checks" at the end.
 The frame files map to steps as follows: `smoke` (0A.4 first contact),
 `g2` and `g2-kill` (G2), `status` (0A.5), `stop` (stop, archive, delete),
 `kill` (0A.6), `0b` and `0b-folder` (0B.7 to 0B.9), `g1b` (G1 candidate A″),
-`g2c` (post-review `thread.create` dedupe and restart dedupe).
+`g2c` (post-review `thread.create` dedupe and restart dedupe), `retitle`
+(CDN-3649, 2026-12-09: one `thread.metadata.update` accepted at line 9–10
+with the shell thread list showing the new title at line 12; a rename of an
+unknown thread is a `Fail` at line 14 and the misspelled `thread.meta.update`
+a `Die` at line 16; probe `probes/retitle.mjs`, run with a copy of
+`t3rpc.mjs` against a scratch home. A thread snapshot read by hand afterwards,
+not recorded in the file, showed `titleRenamed: true`).
+
+`settle` records CDN-3657's settle and unsettle calls against the pinned
+sidecar, including the parent settling while a side chat is still active.
+See [the results and reproduction steps](settle-results.md).
 
 ## 0A — the release and its control surface
 

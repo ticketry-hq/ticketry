@@ -12,25 +12,32 @@ use serde_json::{json, Value};
 use super::{ChatAnswer, ChatFake};
 
 impl ChatFake {
-    /// `GET /api/orchestration/shell`: every thread, none archived.
+    /// `GET /api/orchestration/shell`: every thread and its settlement fields.
     pub(crate) fn shell(&self) -> Response {
         if self.unreadable.load(Ordering::SeqCst) || self.shell_unreadable.load(Ordering::SeqCst) {
             return StatusCode::SERVICE_UNAVAILABLE.into_response();
         }
-        let threads: Vec<Value> = self
-            .threads
-            .lock()
-            .unwrap()
+        let projections = self.threads.lock().unwrap();
+        let (threads, archived): (Vec<_>, Vec<_>) = projections
             .values()
             .map(|projection| {
                 let thread = &projection["thread"];
-                json!({"id": thread["id"], "projectId": "project-fake", "status": "idle",
-                       "archivedAt": null, "toolOverrides": thread["toolOverrides"]})
+                let status = projection["runs"]
+                    .as_array()
+                    .and_then(|runs| runs.last())
+                    .and_then(|run| run["status"].as_str())
+                    .unwrap_or("idle");
+                json!({
+                    "id": thread["id"], "projectId": "project-fake", "status": status,
+                    "archivedAt": thread["archivedAt"], "toolOverrides": thread["toolOverrides"],
+                    "settledOverride": thread["settledOverride"], "settledAt": thread["settledAt"],
+                    "unsettledAt": thread["unsettledAt"],
+                })
             })
-            .collect();
+            .partition(|thread| thread["archivedAt"].is_null());
         Json(
-            json!({"snapshotSequence": self.next_sequence(), "threads": threads,
-                    "archivedThreads": [], "projects": []}),
+            json!({"snapshotSequence": self.snapshot_sequence(), "threads": threads,
+                    "archivedThreads": archived, "projects": []}),
         )
         .into_response()
     }
@@ -38,12 +45,18 @@ impl ChatFake {
     /// `orchestration.getThreadFamily`: the thread and its added members.
     pub(crate) fn family(&self, payload: &Value) -> ChatAnswer {
         let thread_id = payload["threadId"].as_str().unwrap_or_default();
-        if !self.threads.lock().unwrap().contains_key(thread_id) {
+        let threads = self.threads.lock().unwrap();
+        if !threads.contains_key(thread_id) {
             return ChatAnswer::Refuse("Thread not found.".into());
         }
         let mut members = vec![json!({"id": thread_id})];
         if let Some(added) = self.families.lock().unwrap().get(thread_id) {
-            members.extend(added.iter().map(|id| json!({"id": id})));
+            members.extend(added.iter().map(|id| {
+                let lineage = threads
+                    .get(id)
+                    .map(|projection| &projection["thread"]["lineage"]);
+                json!({"id": id, "lineage": lineage})
+            }));
         }
         ChatAnswer::Reply(json!({"threads": members}))
     }

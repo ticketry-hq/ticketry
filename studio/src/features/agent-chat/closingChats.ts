@@ -27,6 +27,11 @@ export const useClosingChats = createApolloStore<ClosingChatsState>(
   }),
 );
 
+/** Whether the run's chat close is in flight, read once (outside React). */
+export function isChatClosing(runId: string): boolean {
+  return runId in useClosingChats.getState().closing;
+}
+
 /** Whether the run's chat close is in flight. */
 export function useChatClosing(runId: string): boolean {
   return useClosingChats((state) => runId in state.closing);

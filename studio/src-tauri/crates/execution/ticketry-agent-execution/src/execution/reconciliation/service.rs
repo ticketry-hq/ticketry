@@ -3,6 +3,7 @@ use std::collections::BTreeSet;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder, QuerySelect};
 
 use crate::execution::graph::{relevant_armed_roots, GraphAccess};
+use crate::execution::thread_retitle::ThreadRetitles;
 use crate::graph_run_service::GraphRunService;
 use ticketry_entities::{
     status_event, transition_occurrence, {graph_run, launch_claim},
@@ -27,6 +28,7 @@ pub struct ExecutionReconciliationService {
     terminal_cleanup: TerminalCleanupService,
     graph_runs: GraphRunService,
     worktree_discard: WorktreeDiscardService,
+    thread_retitles: ThreadRetitles,
 }
 
 impl ExecutionReconciliationService {
@@ -66,6 +68,7 @@ impl ExecutionReconciliationService {
             policy,
             terminal_launch,
             terminal_cleanup,
+            thread_retitles: ThreadRetitles::default(),
         }
     }
 
@@ -121,6 +124,15 @@ impl ExecutionReconciliationService {
         if let Err(error) = prepare_pending_retries(&self.database, &self.policy, limit).await {
             report.automation_failures.push(error.to_string());
         }
+        // Before this pass's deliveries, so a handoff's rename is requested
+        // ahead of its prompt; the renames are spawned and nothing waits.
+        let retitles = self
+            .thread_retitles
+            .request(&self.database, self.terminal_launch.chat_host())
+            .await;
+        report.thread_renames = retitles.renamed;
+        report.thread_renames_awaiting = retitles.awaiting;
+        report.diagnostics.extend(retitles.failures);
         match pending(&self.database, limit).await {
             Ok(decisions) => {
                 report.automation_decisions = decisions.len();

@@ -6,6 +6,7 @@ mod catalog;
 mod claude_state;
 mod codex_global_mcp;
 mod codex_mcp_profile;
+mod codex_model_catalog;
 mod contract;
 mod error;
 mod exec;
@@ -18,7 +19,9 @@ mod providers;
 mod skill_availability;
 mod trust;
 
-pub use catalog::{CatalogRefreshPolicy, InstallationCatalog, ModelDefinition};
+pub use catalog::{
+    CatalogCommand, CatalogRefreshPolicy, DiscoveredModel, InstallationCatalog, ModelDefinition,
+};
 pub use codex_global_mcp::register_codex_global_mcp;
 pub use codex_mcp_profile::prepare_codex_run_mcp_profile;
 pub use contract::{provider_contract, Provider, ProviderContract, ProviderMetadata};

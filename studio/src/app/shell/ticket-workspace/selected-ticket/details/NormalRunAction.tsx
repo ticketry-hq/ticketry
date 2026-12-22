@@ -20,6 +20,7 @@ import {
   startNormalRun,
 } from "../../../../../features/work-items";
 import {
+  announceRunItemOutcome,
   watchNewTaskRunTab,
   type NewTaskRunTabWatch,
 } from "../../../../../features/work-items";
@@ -27,7 +28,6 @@ import type { WorkItem } from "../../../../../shared/api/types";
 import { IconPlay } from "../../../../../shared/ui/icons";
 import { KeyBadge } from "../../../../../shared/ui/KeyChordHint";
 import { useGlobalShortcutLabel } from "../../../../navigation/useGlobalShortcutLabel";
-import { toast } from "../../../../../state/clientStore";
 import { dispatchAgentRunAction } from "../../../../../features/agents/actions/agentRunActions";
 import { LifecycleBadge } from "../../../../../features/agents/terminal";
 import { AGENT_RUN_ACTIONS } from "../../../../../app/navigation/actionIds";
@@ -186,13 +186,19 @@ export function RunItemAction({
       : null;
     runTabWatchRef.current = runTabWatch;
     try {
-      await launchDefaultAgent(
+      const outcome = await launchDefaultAgent(
         task.id,
         moduleId ? { projectId: task.project_id, moduleId } : undefined,
         host,
       );
-      runTabWatch?.acknowledge();
-      toast.success("Agent run started.");
+      if (announceRunItemOutcome(task.id, outcome)) {
+        // The ticket's running chat took the press: no new run will appear
+        // for the watch to open (CDN-3634).
+        runTabWatch?.cancel();
+        if (runTabWatchRef.current === runTabWatch) runTabWatchRef.current = null;
+      } else {
+        runTabWatch?.acknowledge();
+      }
     } catch (error) {
       runTabWatch?.cancel();
       if (runTabWatchRef.current === runTabWatch) runTabWatchRef.current = null;
@@ -215,7 +221,8 @@ export function RunItemAction({
   return (
     <RunSplitButton
       name="Run item"
-      pendingLabel="Starting…"
+      // Neutral: the press may start a run or go to the running chat (CDN-3634).
+      pendingLabel="Running…"
       pending={pending}
       onRun={() => void runLeaf()}
       onChoose={(host) => void runLeaf(host)}
@@ -223,7 +230,7 @@ export function RunItemAction({
       describedBy={chipId}
     >
       <IconPlay size={14} />
-      {pending ? "Starting…" : "Run"}
+      {pending ? "Running…" : "Run"}
       <RunHostChip id={chipId} />
       {registerShortcut && shortcut && !pending ? <KeyBadge>{shortcut}</KeyBadge> : null}
     </RunSplitButton>

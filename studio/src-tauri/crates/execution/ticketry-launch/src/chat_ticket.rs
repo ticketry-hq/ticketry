@@ -9,6 +9,9 @@
 pub struct ChatTicket {
     /// The Work Item's key, such as `CODING-42`, for the thread title.
     pub key: String,
+    /// The Work Item's name, captured once when the launch is prepared, so a
+    /// rename mid-launch never changes the journalled `thread.create`.
+    pub name: String,
     /// The workflow state the run launched for, for the thread title.
     pub state_name: String,
     /// The task worktree's branch, which the thread is created on.
@@ -27,6 +30,7 @@ mod tests {
     fn chat_ticket_compares_by_value() {
         let ticket = ChatTicket {
             key: "CODING-1".into(),
+            name: "Fix the title".into(),
             state_name: "Build".into(),
             branch: "wt/CODING-1".into(),
             reasoning: Some("low".into()),
@@ -34,5 +38,12 @@ mod tests {
         };
         assert_eq!(ticket.clone(), ticket);
         assert!(format!("{ticket:?}").contains("CODING-1"));
+        assert_ne!(
+            ticket,
+            ChatTicket {
+                name: "Renamed".into(),
+                ..ticket.clone()
+            }
+        );
     }
 }

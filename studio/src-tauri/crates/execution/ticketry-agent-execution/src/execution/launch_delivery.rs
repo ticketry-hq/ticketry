@@ -10,13 +10,14 @@ use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 
 use ticketry_entities::automation_attempt;
 use ticketry_launch::{
-    compose_task_prompt, provider_contract, resolve_ticket_host, CreateTerminalSession,
-    LaunchPathsRequest, LaunchPathsService, LaunchScope, TaskPromptSource, TerminalLaunchKind,
+    provider_contract, resolve_ticket_host, CreateTerminalSession, LaunchPathsRequest,
+    LaunchPathsService, LaunchScope, TerminalLaunchKind,
 };
 use ticketry_runs::{AttemptOutcome, DeliveryMode, RunsServices};
 use ticketry_terminal::{TerminalCleanupService, TerminalLaunchService};
 use ticketry_work_management::{mark_delivered, CallerScope, LaunchPolicyDecision};
 
+use super::decision_prompt::{self, launch_attempt_id};
 use super::{
     chat_delivery, chat_handoff, handoff,
     launch_delivery_failure::{log_failure, DeliveryFailure},
@@ -139,34 +140,7 @@ async fn execute_traced(
         CallerScope::Retry => Some(decision.idempotency_key.clone()),
         _ => None,
     };
-    let paths = LaunchPathsService::new(database.clone())
-        .resolve(LaunchPathsRequest {
-            version: 1,
-            scope: LaunchScope::Task,
-            agent_run_id: launch_attempt_id(decision).to_owned(),
-            project_id: decision.project_id.clone(),
-            module_id: Some(decision.module_link.module_id.clone()),
-            task_id: Some(decision.task_id.clone()),
-            document_id: None,
-        })
-        .await
-        .map_err(|error| error.code_str().to_owned())?;
-    let prompt = compose_task_prompt(
-        database,
-        TaskPromptSource {
-            task_id: &decision.task_id,
-            module_id: &decision.module_link.module_id,
-            local_module_folder: decision.module_link.path.as_deref().unwrap_or_default(),
-            state_name: decision.state_name.as_deref(),
-            workflow_prompt: &decision.prompt,
-            stage_skills: &decision.stage_skills,
-            additional_user_input: None,
-            design_directory: paths.design_directory_relative.as_deref(),
-            design_directory_root: paths.design_directory.as_deref(),
-        },
-    )
-    .await
-    .map_err(|error| error.to_string())?;
+    let (paths, prompt) = decision_prompt::compose(database, decision).await?;
     if decision.handoff {
         if let Some(live) = handoff::live_agent_session_in_directory(
             database,
@@ -389,13 +363,6 @@ fn request(
         host: Some(host),
         columns: 120,
         rows: 32,
-    }
-}
-
-fn launch_attempt_id(decision: &LaunchPolicyDecision) -> &str {
-    match decision.caller_scope {
-        CallerScope::RunNow => &decision.decision_id,
-        _ => &decision.idempotency_key,
     }
 }
 

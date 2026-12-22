@@ -21,6 +21,12 @@ pub(super) const PROVIDER_MUTATIONS: &[ProviderMutationRegistration] =
         implementation: "InstantRunTicketTitleService::rename_thread over the one resident CodexAppServerClient, reached through codex_thread_rename.",
         parity_test: "mcp_acceptance::codex_rename::an_authorized_client_renames_a_thread_through_the_resident_app_server",
         safety_test: "mcp_acceptance::codex_rename::rename_refusals_stay_structured_and_private",
+    }, ProviderMutationRegistration {
+        field: "delegate_to_subtask",
+        generated_gap: "T3 owns the delegated task and the child thread it starts from the parent's running turn; Ticketry has no row to create for them, and Seaography-generated model CRUD cannot send T3's delegated_task.request, verify the child against both projections, or bind the child's Agent Run only after that verification. The Ticketry writes (the t3_delegations journal row and the child's run and launch effect) go through the Runs launch transaction, never generated CRUD.",
+        implementation: "delegation_tools::delegate_to_subtask scopes the subtask to the authenticated parent and asks the launch policy; ChatRunHost::delegate_subtask reserves, sends, verifies and binds through delegation_journal and delegation_bind.",
+        parity_test: "mcp_acceptance::delegation::a_ticket_chat_delegates_its_own_subtask_with_identities_from_its_run; ticketry-chat-host delegation_service::tests::a_delegation_binds_one_task_run_to_the_verified_child",
+        safety_test: "mcp_acceptance::delegation::delegation_refuses_targets_and_callers_outside_the_parents_ticket; ticketry-chat-host delegation_service::tests::a_child_that_contradicts_the_request_is_never_bound",
     }];
 
 /// Named orchestration that cannot be expressed as generated model CRUD.
@@ -101,12 +107,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn rename_codex_thread_is_the_only_provider_owned_mutation() {
-        assert_eq!(PROVIDER_MUTATIONS.len(), 1);
-        assert_eq!(PROVIDER_MUTATIONS[0].field, "rename_codex_thread");
-        assert!(PROVIDER_MUTATIONS[0]
-            .generated_gap
-            .contains("Seaography-generated model CRUD"));
+    fn the_codex_rename_and_subtask_delegation_are_the_only_provider_owned_mutations() {
+        let fields: Vec<&str> = PROVIDER_MUTATIONS.iter().map(|row| row.field).collect();
+        assert_eq!(fields, ["rename_codex_thread", "delegate_to_subtask"]);
+        assert!(PROVIDER_MUTATIONS
+            .iter()
+            .all(|row| row.generated_gap.contains("Seaography-generated model CRUD")));
     }
 
     #[test]

@@ -27,6 +27,13 @@ import type { WorkspaceTabIdentity } from "../features/workspace-tabs/types";
 import {
   getDormantItem,
 } from "./dormantTabsFixture";
+import {
+  beginDrag,
+  dispatchDrag,
+  dropOn,
+  visibleTabNames,
+  workspaceTab,
+} from "./workspaceTabDragFixture";
 
 const WORK_ITEM_ID = "8f6aee39-ade4-41ff-9d4c-26f8a504f8de";
 
@@ -208,79 +215,6 @@ function mountWorkspace() {
       />
     </StudioApolloProvider>,
   );
-}
-
-function visibleTabNames(): string[] {
-  return within(screen.getByTestId("workspace-tabs"))
-    .getAllByRole("tab")
-    .map((tab) => tab.getAttribute("aria-label") ?? "");
-}
-
-function workspaceTab(name: string): HTMLElement {
-  return screen.getByRole("tab", { name });
-}
-
-function dataTransfer(): DataTransfer {
-  const values = new Map<string, string>();
-  return {
-    dropEffect: "none",
-    effectAllowed: "none",
-    files: [] as unknown as FileList,
-    items: [] as unknown as DataTransferItemList,
-    get types() { return [...values.keys()]; },
-    clearData: (type?: string) => type ? values.delete(type) : values.clear(),
-    getData: (type: string) => values.get(type) ?? "",
-    setData: (type: string, value: string) => values.set(type, value),
-    setDragImage: () => undefined,
-  };
-}
-
-function dispatchDrag(
-  target: Element,
-  type: string,
-  transfer: DataTransfer,
-  clientX = 0,
-): void {
-  const event = new Event(type, { bubbles: true, cancelable: true });
-  Object.defineProperties(event, {
-    dataTransfer: { value: transfer },
-    clientX: { value: clientX },
-  });
-  fireEvent(target, event);
-}
-
-function beginDrag(
-  sourceName: string,
-  targetName: string,
-  intent: "near" | "far",
-): DataTransfer {
-  const tabs = within(screen.getByTestId("workspace-tabs")).getAllByRole("tab");
-  tabs.forEach((element, index) => {
-    const left = index * 100;
-    Object.defineProperty(element, "getBoundingClientRect", {
-      configurable: true,
-      value: () => ({
-        top: 0,
-        bottom: 28,
-        height: 28,
-        left,
-        right: left + 100,
-        width: 100,
-      }),
-    });
-  });
-  const source = workspaceTab(sourceName);
-  const target = workspaceTab(targetName);
-  const rect = target.getBoundingClientRect();
-  const clientX = intent === "near" ? rect.left + 2 : rect.right - 2;
-  const transfer = dataTransfer();
-  dispatchDrag(source, "dragstart", transfer);
-  dispatchDrag(target, "dragover", transfer, clientX);
-  return transfer;
-}
-
-function dropOn(targetName: string, transfer: DataTransfer): void {
-  dispatchDrag(workspaceTab(targetName), "drop", transfer);
 }
 
 describe("overhaul acceptance, server-owned workspace tab order", () => {

@@ -3,7 +3,9 @@ import { TEMP_TASK_ID } from "../../../../features/agents/types";
 import {
   scratchBucketId,
   useInstantRunTicketTitle,
+  useInstantRunTicketsIncludingClosed,
 } from "../../../../features/agents/terminal";
+import { dormantConversationChats } from "../../../../features/task-workspace";
 import { PaneShell } from "../../PaneShell";
 import { useStudioStore } from "../../../../features/projects";
 import { useClientStore } from "../../../../state/clientStore";
@@ -39,10 +41,18 @@ export function SelectedTicket({ active = true }: { active?: boolean }) {
   const selectedTaskId = currentTaskId ?? dormant?.taskId ?? null;
   const workspaceSelection = useClientStore((s) => s.workspaceSelection);
   const conversationRunId = useSelectedInstantRunId();
-  // The New conversation row is an action, not a workspace: keep its scratch
-  // tabs mounted (terminals stay attached) but show nothing.
+  // The New conversation row keeps viewers mounted and hidden. Resume still
+  // needs to be reachable after the last open conversation is closed.
   const newConversationRowSelected =
     useSelectedPlanningRowId() === TEMP_TASK_ID;
+  const isConversation = currentTaskId === TEMP_TASK_ID;
+  const conversationTickets = useInstantRunTicketsIncludingClosed(
+    isConversation ? selectedProjectId : null,
+    isConversation ? selectedModuleId : null,
+  );
+  const closedChats = dormantConversationChats(conversationTickets);
+  const showDormantOnly = newConversationRowSelected && closedChats.length > 0
+    && workspaceSelection.kind === "task";
   const conversationTitle = useInstantRunTicketTitle(
     selectedProjectId,
     selectedModuleId,
@@ -81,7 +91,7 @@ export function SelectedTicket({ active = true }: { active?: boolean }) {
       titleCasing="preserve"
     >
       <div className="relative h-full min-h-0">
-        <div className="h-full" hidden={newConversationRowSelected || !currentTaskId}>
+        <div className="h-full" hidden={(newConversationRowSelected && !showDormantOnly) || !currentTaskId}>
           <SelectedTicketContent
             bucket={bucket}
             projectId={selectedProjectId}
@@ -92,6 +102,8 @@ export function SelectedTicket({ active = true }: { active?: boolean }) {
             launchContext={launchContext}
             conversationRunId={conversationRunId}
             conversationTitle={conversationTitle}
+            closedChats={isConversation ? closedChats : undefined}
+            dormantOnly={showDormantOnly}
           />
         </div>
         {configuredState ? (

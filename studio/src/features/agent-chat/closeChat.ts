@@ -8,6 +8,7 @@ import { useChangesWorkspace } from "../agents/worktrees";
 import { selectPlanWorkspaceActive, usePlanWorkspace } from "../sprints";
 import { neighbourRunTab, renderedTabOrder } from "../workspace-tabs/renderedTabOrder";
 import { requestWorkspaceSurfaceFocus } from "../workspace-tabs/surfaceFocusHandoff";
+import type { WorkspaceTabIdentity } from "../workspace-tabs/types";
 import { selectChatTab } from "../workspace-state/selectChatTab";
 import { rememberStudioWorkspaceTarget } from "../workspace-state/studioWorkspaceTarget";
 import { closeChatTab } from "./closeChatTab";
@@ -26,7 +27,8 @@ import { useEndChatFailures } from "./endChatFailures";
  *   second close of it is ignored. When the tab was selected, the selection
  *   and the remembered target move at once, as after a terminal closes: the
  *   next run tab in the strip's order, else the previous, else Details. A
- *   Conversations chat is its workspace's only tab and lands on Details.
+ *   Conversations chat is its workspace's only tab and lands on Details,
+ *   with focus on the Conversations tree.
  *   A refused close shows a toast and leaves the tab, row and view.
  *
  * Nothing closes while Plan or Changes owns the window. Resolves true when
@@ -51,6 +53,9 @@ export async function closeChat(bucket: string, runId: string): Promise<boolean>
       return false;
     }
     useEndChatFailures.getState().clearFailure(runId);
+    // Something may have selected the chat again while the close was in
+    // flight (a restore, or a click before the tab left the strip).
+    if (chatSelected(bucket, runId)) moveSelectionOff(bucket, runId);
     void studioRuntime().agentChat?.views?.close(runId).catch((error: unknown) => {
       console.warn("[agent-chat] close failed", error);
     });
@@ -76,7 +81,7 @@ function moveSelectionOff(bucket: string, runId: string): void {
   workspace.invalidateWorkspaceIntent(bucket);
   const next = isScratchBucket(bucket)
     ? null
-    : neighbourRunTab(renderedTabOrder(bucket), { kind: "chat", id: runId });
+    : neighbourRunTab(tabsStillOpen(bucket, runId), { kind: "chat", id: runId });
   const terminal = useTerminalStore.getState();
   if (next?.kind === "chat") {
     selectChatTab({
@@ -100,5 +105,25 @@ function moveSelectionOff(bucket: string, runId: string): void {
   }
   workspace.setActive(bucket, "details");
   rememberStudioWorkspaceTarget(bucket, { kind: "details" });
-  requestWorkspaceSurfaceFocus(bucket, { kind: "details" });
+  // A Conversations chat's workspace hides once Details is selected, so its
+  // surface cannot take focus: the Conversations tree takes it instead.
+  if (isScratchBucket(bucket)) focusConversationsTree();
+  else requestWorkspaceSurfaceFocus(bucket, { kind: "details" });
+}
+
+function focusConversationsTree(): void {
+  document
+    .querySelector<HTMLElement>('[data-pane="tasks"] [role="tree"]')
+    ?.focus({ preventScroll: true });
+}
+
+/**
+ * The strip's order without the other chats whose close is still in flight,
+ * so two quick closes never hand the selection to a chat that is going away.
+ */
+function tabsStillOpen(bucket: string, runId: string): readonly WorkspaceTabIdentity[] {
+  const { closing } = useClosingChats.getState();
+  return renderedTabOrder(bucket).filter(
+    (tab) => !(tab.kind === "chat" && tab.id !== runId && tab.id in closing),
+  );
 }

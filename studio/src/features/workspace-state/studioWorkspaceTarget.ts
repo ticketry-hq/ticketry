@@ -18,7 +18,7 @@ export type StudioWorkspaceTarget =
   | { kind: "doc"; relPath: string }
   | { kind: "terminal"; agentRunId: string }
   /** A run's chat tab, restored as itself. */
-  | { kind: "chat"; agentRunId: string };
+  | { kind: "chat"; agentRunId: string; preserveOutsideActivity?: boolean };
 
 type DurableStudioWorkspaceTarget = Exclude<
   StudioWorkspaceTarget,
@@ -48,11 +48,16 @@ function parseStudioWorkspaceTarget(
   if (target.kind === "doc" && typeof target.relPath === "string") {
     return { kind: "doc", relPath: target.relPath };
   }
-  if (
-    (target.kind === "terminal" || target.kind === "chat") &&
-    typeof target.agentRunId === "string"
-  ) {
-    return { kind: target.kind, agentRunId: target.agentRunId };
+  if (typeof target.agentRunId === "string") {
+    if (target.kind === "terminal") {
+      return { kind: "terminal", agentRunId: target.agentRunId };
+    }
+    if (target.kind === "chat") {
+      return {
+        kind: "chat", agentRunId: target.agentRunId,
+        ...(target.preserveOutsideActivity === true ? { preserveOutsideActivity: true } : {}),
+      };
+    }
   }
   return null;
 }

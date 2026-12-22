@@ -9,6 +9,7 @@ import { launchDefaultAgent, type ChosenRunHost } from "../agents/terminal";
 import { toast } from "../../state/clientStore";
 import type { WorkItem } from "../../shared/api/types";
 import { RunNowRefusalError } from "./internal/runNowTransport";
+import { announceRunItemOutcome } from "./runItemOutcomeNotice";
 
 /** Run now again from Ideas, after a refusal that did not move the Story. */
 export interface RunNowAgain {
@@ -28,12 +29,14 @@ async function runMovedItem(
   host?: ChosenRunHost,
 ): Promise<void> {
   try {
-    await launchDefaultAgent(
+    announceRunItemOutcome(
       item.id,
-      moduleId ? { projectId: item.project_id, moduleId } : undefined,
-      host,
+      await launchDefaultAgent(
+        item.id,
+        moduleId ? { projectId: item.project_id, moduleId } : undefined,
+        host,
+      ),
     );
-    toast.success("Agent run started.");
   } catch (error) {
     toastLaunchRefusal("Agent run could not be started", error, item.id, {
       retry: () => void runMovedItem(item, moduleId, host),

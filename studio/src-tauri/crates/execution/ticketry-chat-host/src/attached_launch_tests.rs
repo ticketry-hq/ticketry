@@ -179,3 +179,84 @@ async fn overhaul_940_a_server_back_on_another_port_is_found_and_the_next_launch
         .any(|(_, payload)| payload["type"] == "thread.create"));
     attached.shutdown().await;
 }
+
+/// CDN-3649: a live ticket run on the user's own server is renamed there,
+/// with the same single `thread.metadata.update` as on the built-in host.
+#[tokio::test]
+async fn a_live_run_on_the_attached_server_is_renamed_there_once() {
+    let data = tempfile::tempdir().unwrap();
+    let mut fixture = ChatFixture::start_ticketed().await;
+    write_server_mode(data.path(), ServerMode::Attached).unwrap();
+    write_record(data.path(), &record_at(fixture.server.origin())).unwrap();
+    let attached = host_from_files(data.path()).await;
+    let authority = fixture.host.ticket_authority.clone();
+    fixture.host = Arc::new(ChatRunHost::with_access(
+        HostAccess::Attached(attached.clone()),
+        fixture.database.clone(),
+        authority,
+    ));
+    fixture.host.names.set();
+    let (run, thread) =
+        crate::thread_retitle::tests::live_ticket_run(&fixture, "req-attached-retitle").await;
+
+    let title = "CODING-7 \u{b7} Title the thread \u{b7} Review";
+    ticketry_launch::RunHost::retitle(&*fixture.host, &run, title)
+        .await
+        .unwrap();
+
+    let sent = crate::thread_retitle::tests::renames(&fixture);
+    assert_eq!(sent.len(), 1, "{sent:?}");
+    assert_eq!(sent[0]["threadId"], thread.as_str());
+    assert_eq!(sent[0]["title"], title);
+    attached.shutdown().await;
+}
+
+/// CDN-3658: a chat closed on the user's own server is settled there, on the
+/// run's own environment, once that server is Ready.
+#[tokio::test]
+async fn a_chat_closed_on_the_attached_server_is_settled_there() {
+    let data = tempfile::tempdir().unwrap();
+    let mut fixture = ChatFixture::start().await;
+    write_server_mode(data.path(), ServerMode::Attached).unwrap();
+    write_record(data.path(), &record_at(fixture.server.origin())).unwrap();
+    let attached = host_from_files(data.path()).await;
+    let authority = fixture.host.ticket_authority.clone();
+    fixture.host = Arc::new(ChatRunHost::with_access(
+        HostAccess::Attached(attached.clone()),
+        fixture.database.clone(),
+        authority,
+    ));
+    fixture.host.names.set();
+    let prepared = fixture.prepare("close", "reply with ok").await.unwrap();
+    fixture.launch(&prepared).await.unwrap();
+    let run = prepared.effect.agent_run_id;
+    let thread = fixture
+        .text(&format!("SELECT t3_thread_id FROM agent_runs WHERE id = '{run}'"))
+        .await
+        .unwrap();
+
+    ticketry_runs::close_chat_run(&fixture.database, &run)
+        .await
+        .unwrap();
+    crate::launch_recovery::ChatLaunchRecovery::new(fixture.host.clone())
+        .pass()
+        .await;
+
+    let settles: Vec<_> = fixture
+        .server
+        .requests()
+        .into_iter()
+        .map(|(_, payload)| payload)
+        .filter(|payload| payload["type"] == "thread.settle")
+        .collect();
+    assert_eq!(settles.len(), 1, "{settles:?}");
+    assert_eq!(settles[0]["threadId"], thread.as_str());
+    assert_eq!(
+        fixture
+            .text("SELECT state FROM t3_thread_settle_journal")
+            .await
+            .as_deref(),
+        Some("settled")
+    );
+    attached.shutdown().await;
+}

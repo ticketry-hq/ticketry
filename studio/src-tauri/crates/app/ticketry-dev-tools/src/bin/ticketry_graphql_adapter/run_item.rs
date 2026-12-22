@@ -73,7 +73,11 @@ async fn run_item(
     )
     .await
     {
-        Ok(run) => Json(serde_json::json!({ "agent_run_id": run.agent_run_id })).into_response(),
+        Ok(launched) => Json(serde_json::json!({
+            "agent_run_id": launched.run.agent_run_id,
+            "delivery": launched.delivery.as_str(),
+        }))
+        .into_response(),
         Err(code) => refused(&code),
     }
 }

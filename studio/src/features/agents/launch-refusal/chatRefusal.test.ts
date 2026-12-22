@@ -112,6 +112,13 @@ describe("chat refusals", () => {
     });
   });
 
+  it("says the running chat refused a Run press's prompt and offers Run in terminal", () => {
+    expect(chatRefusalFor("chat_follow_up_rejected")).toMatchObject({
+      message: "The running chat refused this state's prompt.",
+      actions: ["run_in_terminal"],
+    });
+  });
+
   it("offers Run in terminal for a host start failure only when the run was a chat run", () => {
     expect(chatRefusalFor("terminal_runtime_start_failed")).toBeNull();
     expect(chatRefusalFor("terminal_runtime_start_failed", { chatRun: false })).toBeNull();

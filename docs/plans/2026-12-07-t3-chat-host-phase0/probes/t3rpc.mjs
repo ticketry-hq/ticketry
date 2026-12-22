@@ -4,7 +4,7 @@ import fs from "node:fs";
 
 const S = new URL("..", import.meta.url).pathname;
 const BASE = process.env.T3_BASE ?? "http://127.0.0.1:47313";
-const TOKEN = JSON.parse(fs.readFileSync(S + "secret/session.json", "utf8")).token;
+const TOKEN = JSON.parse(fs.readFileSync(process.env.T3_SESSION_FILE ?? S + "secret/session.json", "utf8")).token;
 const FRAMES_LOG = process.env.FRAMES_LOG ?? S + "frames.ndjson";
 
 // Bearer token, WS tickets in ticket-endpoint replies, and wsTicket= in URLs.
@@ -20,14 +20,15 @@ export const log = (dir, obj) =>
     redact(JSON.stringify({ at: new Date().toISOString(), dir, ...obj })) + "\n",
   );
 
-export async function http(method, path, body) {
+export async function http(method, path, body, { record = true, ...options } = {}) {
   const headers = {
     authorization: `Bearer ${TOKEN}`,
     "x-t3-orchestration-protocol": "2",
   };
   if (body !== undefined) headers["content-type"] = "application/json";
-  log("http>", { method, path, body });
+  if (record) log("http>", { method, path, body });
   const res = await fetch(BASE + path, {
+    ...options,
     method,
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -39,12 +40,15 @@ export async function http(method, path, body) {
   } catch {
     json = text;
   }
-  log("http<", { status: res.status, path, body: json });
+  if (record) log("http<", { status: res.status, path, body: json });
   return { status: res.status, body: json };
 }
 
-export async function connect() {
-  const t = await http("POST", "/api/auth/websocket-ticket");
+export async function connect({ requestTimeoutMs, redirect } = {}) {
+  const t = await http("POST", "/api/auth/websocket-ticket", undefined, {
+    redirect,
+    signal: requestTimeoutMs === undefined ? undefined : AbortSignal.timeout(requestTimeoutMs),
+  });
   const ticket = t.body.ticket ?? t.body.token ?? t.body.value;
   if (!ticket) throw new Error("no ticket: " + JSON.stringify(t.body));
   const url = `${BASE.replace("http", "ws")}/ws?orchestrationProtocol=2&wsTicket=${encodeURIComponent(ticket)}`;
@@ -74,10 +78,21 @@ export async function connect() {
       }
     }
   });
-  await new Promise((resolve, reject) => {
-    ws.addEventListener("open", resolve, { once: true });
-    ws.addEventListener("error", (e) => reject(new Error("ws error " + e.message)), { once: true });
-  });
+  let timer;
+  try {
+    await new Promise((resolve, reject) => {
+      if (requestTimeoutMs !== undefined) {
+        timer = setTimeout(() => reject(new Error("WebSocket opening timed out")), requestTimeoutMs);
+      }
+      ws.addEventListener("open", resolve, { once: true });
+      ws.addEventListener("error", (e) => reject(new Error("ws error " + e.message)), { once: true });
+    });
+  } catch (error) {
+    ws.close();
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
   const send = (frame) => {
     log("ws>", { frame });
     ws.send(JSON.stringify(frame));

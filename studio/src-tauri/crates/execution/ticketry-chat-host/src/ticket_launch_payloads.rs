@@ -3,7 +3,7 @@
 
 use sea_orm::TransactionTrait;
 use serde_json::Value;
-use ticketry_launch::{ChatTicket, RunHostError};
+use ticketry_launch::{ticket_thread_title, ChatTicket, RunHostError};
 
 use super::TicketSend;
 use crate::command_journal::{CommandJournal, PayloadSave};
@@ -21,7 +21,7 @@ pub(super) fn payloads(
     prompt: &str,
 ) -> (Value, Value) {
     let steps = send.steps;
-    let title = format!("{} · {}", ticket.key, ticket.state_name);
+    let title = ticket_thread_title(&ticket.key, &ticket.name, &ticket.state_name);
     let create = create_thread(&CreateThread {
         command_id: &steps.create.command_id,
         thread_id: &steps.create.thread_id,

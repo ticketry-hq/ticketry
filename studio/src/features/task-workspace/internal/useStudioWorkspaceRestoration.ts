@@ -30,7 +30,10 @@ function sameTarget(left: StudioWorkspaceTarget | null, right: StudioWorkspaceTa
   if (left?.kind !== right.kind) return false;
   if (left.kind === "doc" && right.kind === "doc") return left.relPath === right.relPath;
   if (left.kind === "terminal" && right.kind === "terminal") return left.agentRunId === right.agentRunId;
-  if (left.kind === "chat" && right.kind === "chat") return left.agentRunId === right.agentRunId;
+  if (left.kind === "chat" && right.kind === "chat") {
+    return left.agentRunId === right.agentRunId &&
+      left.preserveOutsideActivity === right.preserveOutsideActivity;
+  }
   return true;
 }
 
@@ -51,7 +54,10 @@ function explicitRunTarget(bucket: string, runId: string): StudioWorkspaceTarget
   const workspace = useClientStore.getState().workspaces[bucket];
   return workspace?.active === "chat" && workspace.activeChatRunId === runId &&
     isListedHostedChat(bucket, runId)
-    ? { kind: "chat", agentRunId: runId }
+    ? {
+      kind: "chat", agentRunId: runId,
+      ...(workspace.preserveChatOutsideActivity ? { preserveOutsideActivity: true } : {}),
+    }
     : { kind: "terminal", agentRunId: runId };
 }
 
@@ -155,7 +161,9 @@ export function useStudioWorkspaceRestoration({
       if (explicitTerminalRunId) return cancelRestoration;
       if (isListedHostedChat(bucket, target.agentRunId)) {
         if (workspace?.active !== "chat" || workspace.activeChatRunId !== target.agentRunId) {
-          useClientStore.getState().selectChatRun(bucket, target.agentRunId);
+          useClientStore.getState().selectChatRun(bucket, target.agentRunId, {
+            preserveOutsideActivity: target.preserveOutsideActivity,
+          });
         }
         return cancelRestoration;
       }

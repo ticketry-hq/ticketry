@@ -54,6 +54,12 @@ pub(crate) struct SnapshotThread {
     archived_at: Option<serde_json::Value>,
     #[serde(default)]
     deleted_at: Option<serde_json::Value>,
+    #[serde(default)]
+    pub(crate) settled_override: Option<String>,
+    #[serde(default)]
+    pub(crate) settled_at: Option<String>,
+    #[serde(default)]
+    pub(crate) unsettled_at: Option<String>,
 }
 
 /// How the host closed a thread, with T3's own time when it gave one.
@@ -65,6 +71,10 @@ pub(crate) enum ThreadClosure {
 }
 
 impl SnapshotThread {
+    pub(crate) fn is_settled(&self) -> bool {
+        self.settled_override.as_deref() == Some("settled")
+    }
+
     pub(crate) fn closure(&self) -> ThreadClosure {
         let set = |value: &Option<serde_json::Value>| match value {
             None | Some(serde_json::Value::Null) => None,
@@ -221,7 +231,7 @@ pub(crate) async fn standing_with_bearer(
     let Ok(client) = reqwest::Client::builder().timeout(SNAPSHOT_TIMEOUT).build() else {
         return ThreadStanding::Unreachable;
     };
-    let url = format!("{origin}/api/orchestration/threads/{thread_id}");
+    let url = crate::thread_route::thread_route(origin, thread_id);
     let Ok(response) = client
         .get(url)
         .bearer_auth(bearer)
@@ -248,7 +258,7 @@ pub(crate) async fn fetch_snapshot(
         return SnapshotRead::Unreachable;
     };
     let Ok(response) = client
-        .get(format!("{origin}/api/orchestration/threads/{thread_id}"))
+        .get(crate::thread_route::thread_route(origin, thread_id))
         .bearer_auth(bearer.expose_for_header())
         .header(PROTOCOL_HEADER, T3_PIN.protocol_text())
         .send()

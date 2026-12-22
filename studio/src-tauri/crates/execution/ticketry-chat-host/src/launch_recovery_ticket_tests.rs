@@ -264,4 +264,18 @@ async fn a_resent_create_already_accepted_goes_on_to_the_first_message() {
     assert_eq!(ticket.creates.load(Ordering::SeqCst), 2);
     assert_eq!(fixture.chat.dispatches.load(Ordering::SeqCst), 1);
     one_thread_one_message(&fixture, &prepared.effect.agent_run_id).await;
+    // The resend is the journalled `thread.create`, verbatim: its title is
+    // the one built from the name captured at preparation, never rebuilt
+    // from the Work Item, so a rename mid-launch cannot change it.
+    let titles: Vec<_> = fixture
+        .server
+        .requests()
+        .iter()
+        .filter(|(_, payload)| payload["type"] == "thread.create")
+        .map(|(_, payload)| payload["title"].clone())
+        .collect();
+    assert_eq!(titles.len(), 2, "the first send and the recovery resend");
+    assert!(titles
+        .iter()
+        .all(|title| title == "CODING-7 · Title the thread · In Progress"));
 }

@@ -53,6 +53,8 @@ pub const AGENT_RUN_COLUMNS: &[&str] = &[
     "mcp_handshake_cwd",
     "t3_first_turn_pending_at",
     "closed_at",
+    "closed_by",
+    "reopened_at",
 ];
 
 /// Additive `agent_runs` columns. The definitions are the exact text both
@@ -81,6 +83,11 @@ pub(crate) const AGENT_RUN_RECONCILED_COLUMNS: &[(&str, &str)] = &[
     // Conversations list and the ticket's Chat tab. Only `t3_thread` runs
     // carry it; outside activity in T3 Code clears it (CDN-3622).
     ("closed_at", "varchar NULL"),
+    (
+        "closed_by",
+        "varchar NULL CHECK (closed_by IN ('person', 't3'))",
+    ),
+    ("reopened_at", "varchar NULL"),
 ];
 
 /// How a copy or digest of `agent_runs` reads a column an older store may
@@ -481,7 +488,9 @@ CREATE TABLE agent_runs__rust (
     mcp_handshake_at varchar NULL,
     mcp_handshake_cwd text NULL,
     t3_first_turn_pending_at varchar NULL,
-    closed_at varchar NULL
+    closed_at varchar NULL,
+    closed_by varchar NULL CHECK (closed_by IN ('person', 't3')),
+    reopened_at varchar NULL
 );
 "#;
 
@@ -537,12 +546,14 @@ mod tests {
         let row = database
             .query_one_raw(Statement::from_string(
                 DbBackend::Sqlite,
-                "SELECT closed_at FROM agent_runs".to_owned(),
+                "SELECT closed_at, closed_by, reopened_at FROM agent_runs".to_owned(),
             ))
             .await
             .unwrap()
             .unwrap();
-        assert_eq!(row.try_get::<Option<String>>("", "closed_at").unwrap(), None);
+        for column in ["closed_at", "closed_by", "reopened_at"] {
+            assert_eq!(row.try_get::<Option<String>>("", column).unwrap(), None);
+        }
     }
 
     #[tokio::test]

@@ -98,8 +98,10 @@ impl T3Client {
         serde_json::from_str(&body).unwrap_or(Value::Null)
     }
 
-    /// `GET /api/orchestration/threads/<id>`: the thread's projection.
+    /// `GET /api/orchestration/threads/<id>`: the thread's projection. The
+    /// id is one encoded segment (a delegated child's holds `:` and `%`).
     pub async fn thread(&self, thread_id: &str) -> Value {
+        let thread_id = thread_id.replace('%', "%25").replace(':', "%3A");
         self.get(&format!("/api/orchestration/threads/{thread_id}"))
             .await
     }

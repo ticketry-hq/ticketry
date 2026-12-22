@@ -1,5 +1,5 @@
 use sea_orm::{
-    ColumnTrait, Condition, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder, QuerySelect,
+    ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder, QuerySelect,
     QueryTrait,
 };
 
@@ -210,13 +210,15 @@ async fn retryable(
 }
 
 /// Auto-start occurrences that have not already produced a decision.
+///
+/// Only the destination's Auto-start setting, as recorded when the move
+/// committed, makes a move launch anything. A Handoff edge into a state with
+/// Auto-start off launches nothing: it neither starts a run nor sends the
+/// state's prompt into a live one. Handoff only decides, for a move that does
+/// launch, whether the live session continues or is replaced.
 fn pending_query() -> sea_orm::Select<transition_occurrence::Entity> {
     transition_occurrence::Entity::find()
-        .filter(
-            Condition::any()
-                .add(transition_occurrence::Column::DestinationAutoStart.eq(true))
-                .add(transition_occurrence::Column::Handoff.eq(true)),
-        )
+        .filter(transition_occurrence::Column::DestinationAutoStart.eq(true))
         .filter(transition_occurrence::Column::RunNowDecisionId.is_null())
         .filter(
             transition_occurrence::Column::OccurrenceId.not_in_subquery(
@@ -288,8 +290,10 @@ mod tests {
         assert_eq!(pending[0].occurrence_id, "ordinary");
     }
 
+    /// The person's Auto-start choice wins over the edge's Handoff flag: a
+    /// Handoff edge into a state with Auto-start off launches nothing.
     #[tokio::test]
-    async fn handoff_is_pending_without_destination_auto_start() {
+    async fn handoff_without_destination_auto_start_launches_nothing() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("state.db");
         Database::connect(format!("sqlite:{}?mode=rwc", path.display()))
@@ -301,9 +305,15 @@ mod tests {
         let database = open_for_commands(&path).await.unwrap();
         occurrence(&database, "handoff", None, false, true).await;
         occurrence(&database, "inactive", None, false, false).await;
+        occurrence(&database, "handoff-auto", None, true, true).await;
 
         let pending = unjudged(&database, 10).await.unwrap();
-        assert_eq!(pending.len(), 1);
-        assert_eq!(pending[0].occurrence_id, "handoff");
+        assert_eq!(
+            pending
+                .iter()
+                .map(|occurrence| occurrence.occurrence_id.as_str())
+                .collect::<Vec<_>>(),
+            ["handoff-auto"]
+        );
     }
 }

@@ -67,6 +67,7 @@ export interface RunRecord {
   outside_activity_at?: string | null;
   /** A person closed this chat; outside activity clears it. */
   closed_at?: string | null;
+  reopened_at?: string | null;
 }
 export interface AgentStatusScope { project_id: string; task_id: string | null }
 export interface AutomationAttemptRecord {

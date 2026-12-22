@@ -16,6 +16,7 @@ use ticketry_entities::{agent_run, launch_material};
 use super::close::close_chat_run;
 use super::end::end_chat_run;
 use super::outside_activity::acknowledge_outside_activity;
+use super::reopen::reopen_chat_run;
 
 /// One input field as the caller sent it: `omitted | null | value`.
 enum Sent<T> {
@@ -75,6 +76,7 @@ struct AgentRunUpdateInput {
     end: SentBool,
     acknowledgeOutsideActivity: SentBool,
     close: SentBool,
+    reopen: SentBool,
 }
 
 struct AgentRunMutations;
@@ -92,10 +94,11 @@ impl AgentRunMutations {
             input.end.0.sent(),
             input.acknowledgeOutsideActivity.0.sent(),
             input.close.0.sent(),
+            input.reopen.0.sent(),
         ];
         if sent.iter().filter(|sent| **sent).count() != 1 {
             return Err(invalid_input(
-                "Send exactly one of conversationTitle, end, acknowledgeOutsideActivity or close.",
+                "Send exactly one of conversationTitle, end, acknowledgeOutsideActivity, close or reopen.",
             ));
         }
         match (
@@ -103,19 +106,24 @@ impl AgentRunMutations {
             input.end.0,
             input.acknowledgeOutsideActivity.0,
             input.close.0,
+            input.reopen.0,
         ) {
-            (Sent::Value(title), _, _, _) => update(database, &id, &title).await,
-            (Sent::Null, _, _, _) => Err(invalid_input("conversationTitle cannot be null.")),
-            (_, Sent::Value(true), _, _) => end_chat_run(database, &id).await,
-            (_, Sent::Null | Sent::Value(false), _, _) => {
+            (Sent::Value(title), _, _, _, _) => update(database, &id, &title).await,
+            (Sent::Null, _, _, _, _) => Err(invalid_input("conversationTitle cannot be null.")),
+            (_, Sent::Value(true), _, _, _) => end_chat_run(database, &id).await,
+            (_, Sent::Null | Sent::Value(false), _, _, _) => {
                 Err(invalid_input("end accepts only true."))
             }
-            (_, _, Sent::Value(true), _) => acknowledge_outside_activity(database, &id).await,
-            (_, _, Sent::Null | Sent::Value(false), _) => Err(invalid_input(
+            (_, _, Sent::Value(true), _, _) => acknowledge_outside_activity(database, &id).await,
+            (_, _, Sent::Null | Sent::Value(false), _, _) => Err(invalid_input(
                 "acknowledgeOutsideActivity accepts only true.",
             )),
-            (_, _, _, Sent::Value(true)) => close_chat_run(database, &id).await,
-            (_, _, _, _) => Err(invalid_input("close accepts only true.")),
+            (_, _, _, Sent::Value(true), _) => close_chat_run(database, &id).await,
+            (_, _, _, Sent::Null | Sent::Value(false), _) => {
+                Err(invalid_input("close accepts only true."))
+            }
+            (_, _, _, _, Sent::Value(true)) => reopen_chat_run(ctx, database, &id).await,
+            _ => Err(invalid_input("reopen accepts only true.")),
         }
     }
 }
@@ -200,6 +208,6 @@ fn invalid_input(message: &'static str) -> Error {
     typed("invalid_input", message)
 }
 
-pub(super) fn typed(code: &'static str, message: &'static str) -> Error {
+pub(super) fn typed(code: &'static str, message: &str) -> Error {
     Error::new(message).extend_with(|_, extension| extension.set("code", code))
 }

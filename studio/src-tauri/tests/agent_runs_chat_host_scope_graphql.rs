@@ -34,7 +34,7 @@ async fn endpoint() -> GraphQlEndpoint {
                 launch_unattended INTEGER NOT NULL DEFAULT 0, attention_reason TEXT,
                 conversation_title TEXT, stage_skill_availability TEXT,
                 host TEXT NOT NULL DEFAULT 'terminal', t3_environment_id TEXT, t3_thread_id TEXT,
-                t3_watch_ordinal INTEGER, t3_watch_sequence INTEGER, t3_outside_activity_at TEXT, closed_at TEXT
+                t3_watch_ordinal INTEGER, t3_watch_sequence INTEGER, t3_outside_activity_at TEXT, closed_at TEXT, closed_by TEXT, reopened_at TEXT
             );
             CREATE TABLE agent_terminal_sessions (
                 agent_run_id TEXT PRIMARY KEY, tmux_session_name TEXT NOT NULL, task_id TEXT NOT NULL,
@@ -64,6 +64,8 @@ async fn endpoint() -> GraphQlEndpoint {
                     't3_thread', 'env-1', 'thread-1'),
                    ('run-chat-foreign-project', '{FOREIGN_ISSUE}', 'codex', 'running',
                     '2026-08-26T00:04:00Z', 'task', 't3_thread', 'env-1', 'thread-2');
+            UPDATE agent_runs SET t3_outside_activity_at = '2026-08-26T01:00:00Z'
+            WHERE id IN ('run-chat', 'run-chat-foreign-project');
             "#
         ))
         .await
@@ -76,6 +78,16 @@ async fn endpoint() -> GraphQlEndpoint {
                '2026-08-26T00:00:00Z', NULL, 'task', NULL, 0, '{namespace}', NULL, 0, NULL, 'codex'),
               ('run-terminal-foreign-namespace', 'pt-foreign', '{ISSUE}', '{ISSUE}', '{PROJECT}',
                '2026-08-26T00:01:00Z', NULL, 'task', NULL, 0, 'other-runtime', NULL, 0, NULL, 'codex');"
+        ))
+        .await
+        .unwrap();
+    database
+        .execute_unprepared(&format!(
+            "UPDATE agent_runs SET ended_at = '2026-08-26T02:00:00Z', status = 'terminated',
+                 reopened_at = '2026-08-26T02:10:00Z' WHERE id IN ('run-chat', 'run-chat-foreign-project');
+             INSERT INTO agent_runs (id, issue_id, status, started_at, ended_at, scope, host, closed_at)
+             VALUES ('run-chat-closed', '{ISSUE}', 'terminated', '2026-08-26T00:05:00Z',
+                 '2026-08-26T02:30:00Z', 'task', 't3_thread', '2026-08-26T03:00:00Z');"
         ))
         .await
         .unwrap();
@@ -99,7 +111,7 @@ async fn endpoint() -> GraphQlEndpoint {
 async fn chat_runs_are_readable_without_a_session_and_other_runs_stay_bound() {
     let endpoint = endpoint().await;
     let request = serde_json::json!({
-        "query": "query { agentRuns(orderBy: { startedAt: ASC }) { nodes { id host } } }"
+        "query": "query { agentRuns(orderBy: { startedAt: ASC }) { nodes { id host t3ThreadId t3OutsideActivityAt } } }"
     });
     let response: serde_json::Value =
         serde_json::from_str(&endpoint.execute_json(&request.to_string()).await).unwrap();
@@ -108,21 +120,50 @@ async fn chat_runs_are_readable_without_a_session_and_other_runs_stay_bound() {
     assert_eq!(
         response["data"]["agentRuns"]["nodes"],
         serde_json::json!([
-            { "id": "run-terminal-local", "host": "terminal" },
-            { "id": "run-chat", "host": "t3_thread" }
+            { "id": "run-terminal-local", "host": "terminal", "t3ThreadId": null, "t3OutsideActivityAt": null },
+            { "id": "run-chat", "host": "t3_thread", "t3ThreadId": "thread-1", "t3OutsideActivityAt": "2026-08-26T01:00:00Z" },
+            { "id": "run-chat-closed", "host": "t3_thread", "t3ThreadId": null, "t3OutsideActivityAt": null }
         ])
     );
 }
 
 #[tokio::test]
-async fn agent_runs_expose_no_chat_host_identity() {
+async fn agent_runs_keep_environment_and_watcher_internals_private() {
     let endpoint = endpoint().await;
-    for field in ["t3ThreadId", "t3EnvironmentId", "t3OutsideActivityAt", "t3WatchOrdinal"] {
+    for field in ["t3EnvironmentId", "t3WatchOrdinal", "t3WatchSequence"] {
         let request = serde_json::json!({
             "query": format!("query {{ agentRuns {{ nodes {{ {field} }} }} }}")
         });
         let response: serde_json::Value =
             serde_json::from_str(&endpoint.execute_json(&request.to_string()).await).unwrap();
-        assert_ne!(response["errors"], serde_json::Value::Null, "{field} is exposed");
+        assert_ne!(
+            response["errors"],
+            serde_json::Value::Null,
+            "{field} is exposed"
+        );
     }
+}
+
+#[tokio::test]
+async fn the_ticket_chat_query_reads_its_ended_and_closed_sections_with_host_facts() {
+    let endpoint = endpoint().await;
+    let request = serde_json::json!({
+        "query": include_str!("../../src/features/agents/terminal/operations/taskChatRuns.graphql"),
+        "variables": {"issueId": ISSUE}
+    });
+    let result: serde_json::Value =
+        serde_json::from_str(&endpoint.execute_json(&request.to_string()).await).unwrap();
+    assert_eq!(result["errors"], serde_json::Value::Null, "{result:#}");
+    assert_eq!(result["data"]["ended"]["nodes"], serde_json::json!([]));
+    let ended = result["data"]["reopened"]["nodes"].as_array().unwrap();
+    assert_eq!(ended.len(), 1);
+    assert_eq!(ended[0]["id"], "run-chat");
+    assert_eq!(ended[0]["reopenedAt"], "2026-08-26T02:10:00Z");
+    assert_eq!(ended[0]["outsideActivityAt"], "2026-08-26T01:00:00Z");
+    let closed = result["data"]["closed"]["nodes"].as_array().unwrap();
+    assert!(closed.is_empty(), "the closed chat has no T3 thread");
+    let latest = result["data"]["latest"]["nodes"].as_array().unwrap();
+    assert_eq!(latest.len(), 1);
+    assert_eq!(latest[0]["id"], "run-chat-closed");
+    assert_eq!(latest[0]["t3ThreadId"], serde_json::Value::Null);
 }

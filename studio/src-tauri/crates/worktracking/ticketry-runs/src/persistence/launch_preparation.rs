@@ -388,6 +388,7 @@ async fn mint_or_validate_run(
         t3_watch_sequence: NotSet,
         t3_outside_activity_at: NotSet,
         closed_at: NotSet,
+        ..Default::default()
     }
     .insert(transaction)
     .await

@@ -26,15 +26,12 @@ export async function generateTerminalEntities({ rawDirectory, outputRoot }) {
     "    #[sea_orm(default_value = \"terminal\")]\n    pub host: String,",
     "Agent Run host default",
   );
-  // The chat-host identity and watch cursor are internal. Only `host` is
-  // part of the read contract; the thread reaches the frontend through the
-  // Instant Run ticket, never through AgentRuns.
+  // Keep the environment identity and watch cursor private. Scoped AgentRuns
+  // reads use the thread and outside-activity time to restore ticket chats.
   for (const field of [
     "t3_environment_id",
-    "t3_thread_id",
     "t3_watch_ordinal",
     "t3_watch_sequence",
-    "t3_outside_activity_at",
   ]) {
     agentRun = replace(
       agentRun,

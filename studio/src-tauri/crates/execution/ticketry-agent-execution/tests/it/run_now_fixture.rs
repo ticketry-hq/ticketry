@@ -182,7 +182,11 @@ pub(crate) async fn fixture_with_chat_host(
                 lifecycle_updated_at text, design_dir text, resumed_from text,
                 scope text NOT NULL, launch_state text, launch_model text,
                 initial_prompt text, launch_reasoning text,
-                launch_unattended bool NOT NULL DEFAULT 0
+                launch_unattended bool NOT NULL DEFAULT 0, attention_reason text,
+                conversation_title text, stage_skill_availability text,
+                host text NOT NULL DEFAULT 'terminal', t3_environment_id text,
+                t3_thread_id text, t3_watch_ordinal integer, t3_watch_sequence integer,
+                t3_outside_activity_at text, closed_at text, closed_by text, reopened_at text
             );
             CREATE TABLE agent_terminal_sessions (
                 agent_run_id text PRIMARY KEY, tmux_session_name text NOT NULL,

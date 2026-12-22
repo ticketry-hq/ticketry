@@ -1,0 +1,82 @@
+# Ticket-only durable reads. Keep closed rows separate so they cannot crowd
+# ended, open chats out of restoration.
+query TaskChatRuns($issueId: String!) {
+  ended: agentRuns(
+    filters: {
+      issueId: { eq: $issueId }
+      scope: { eq: "task" }
+      host: { eq: "t3_thread" }
+      endedAt: { is_null: false }
+      closedAt: { is_null: true }
+      reopenedAt: { is_null: true }
+    }
+    orderBy: { endedAt: DESC }
+    pagination: { offset: { limit: 20, offset: 0 } }
+  ) {
+    nodes {
+      ...TaskChatHistoryFields
+    }
+  }
+  # Seaography orders keys in entity column order. Separate the reopened
+  # partition so it can be prioritized before ordinary ended chats.
+  reopened: agentRuns(
+    filters: {
+      issueId: { eq: $issueId }
+      scope: { eq: "task" }
+      host: { eq: "t3_thread" }
+      endedAt: { is_null: false }
+      closedAt: { is_null: true }
+      reopenedAt: { is_null: false }
+    }
+    orderBy: { reopenedAt: DESC }
+    pagination: { offset: { limit: 20, offset: 0 } }
+  ) {
+    nodes {
+      ...TaskChatHistoryFields
+    }
+  }
+  closed: agentRuns(
+    filters: {
+      issueId: { eq: $issueId }
+      scope: { eq: "task" }
+      host: { eq: "t3_thread" }
+      t3ThreadId: { is_null: false }
+      closedAt: { is_null: false }
+    }
+    orderBy: { closedAt: DESC }
+    pagination: { offset: { limit: 20, offset: 0 } }
+  ) {
+    nodes {
+      ...TaskChatHistoryFields
+    }
+  }
+  # A closed chat with no thread still blocks ordinary predecessors from
+  # becoming the latest tab. It never occupies a Resume slot.
+  latest: agentRuns(
+    filters: {
+      issueId: { eq: $issueId }
+      scope: { eq: "task" }
+      host: { eq: "t3_thread" }
+      endedAt: { is_null: false }
+    }
+    orderBy: { startedAt: DESC }
+    pagination: { offset: { limit: 1, offset: 0 } }
+  ) {
+    nodes {
+      ...TaskChatHistoryFields
+    }
+  }
+}
+fragment TaskChatHistoryFields on AgentRuns {
+  id
+  agent
+  status
+  startedAt
+  endedAt
+  conversationTitle
+  t3ThreadId
+  outsideActivityAt: t3OutsideActivityAt
+  closedAt
+  closedBy
+  reopenedAt
+}

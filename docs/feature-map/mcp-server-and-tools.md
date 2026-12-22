@@ -136,6 +136,13 @@ policy, provider and folder/trust prerequisites; see [Agent launch](agent-launch
   ticket; global callers are refused. A committed handoff returns
   `continued_by_handoff` and keeps the run alive for the queued destination.
   Disconnecting the MCP client alone is not a run cancellation.
+- `delegate_to_subtask` (run-only, both editions, CDN-4087) lets a running
+  ticket Chat hand one of its ticket's direct, unarchived subtasks to a T3
+  child thread and returns the child's Chat run, command, delegated task and
+  child thread, or `pending` until T3 shows the child. Every identity comes
+  from the run; refusals are `{ok:false, target_id, error, detail}` and no
+  workflow state moves. Product behavior and the refusal codes are in
+  [Ticket chat runs](ticket-chat-runs.md) (Delegate a subtask).
 - A chat-hosted ticket run (`host = 't3_thread'`) ends through
   `end_chat_run`; after the response grace the chat host's
   `end_and_confirm` interrupts the thread. The desktop and the development
@@ -179,6 +186,7 @@ After reconnect/restart, read again before retrying an interrupted write.
 | `studio/src-tauri/tests/mcp_acceptance.rs`: CRUD, hierarchy, workflow, blockers and ordered stage skills | `cargo test --manifest-path studio/src-tauri/Cargo.toml --test mcp_acceptance mcp_mutations_cover_crud_hierarchy_workflow_and_blockers_through_rust_commands` and `cargo test --manifest-path studio/src-tauri/Cargo.toml --test mcp_acceptance mcp_stage_skills_use_the_workflow_list_contract` | Rust command/socket fixture coverage. |
 | `studio/src-tauri/tests/mcp_acceptance/sprint_assignment.rs` and `studio/src-tauri/tests/mcp_acceptance/sprint_discovery.rs`: selector assignment, refusal and discovery | `cargo test --manifest-path studio/src-tauri/Cargo.toml --test mcp_acceptance sprint_assignment` and `cargo test --manifest-path studio/src-tauri/Cargo.toml --test mcp_acceptance sprint_discovery` | Temporary database and granted-run fixtures. The sprint suites return early unless the build is core, so run them with `--features edition-core`. |
 | `studio/src-tauri/tests/mcp_acceptance/termination.rs`: reply-before-stop, restart, handoff and ticket preservation | `cargo test --manifest-path studio/src-tauri/Cargo.toml --test mcp_acceptance termination` | Injected terminal/process runtime; response is not independent installed-process termination proof. |
+| `studio/src-tauri/tests/mcp_acceptance/delegation.rs` (overhaul-950): `delegate_to_subtask` takes the parent run, ticket and project from the credential, refuses archived, unrelated, self, worktree, blank, unknown-field, terminal and global calls before the host, leaves both tickets' states alone and publishes a closed schema | `cargo test --manifest-path studio/src-tauri/Cargo.toml --test mcp_acceptance delegation` | A fake run host stands in for the chat host; the reserve, send, verify and bind steps are `cargo test -p ticketry-chat-host delegation` against a fake T3 built from the recorded 0.1.14 shapes. Live T3 is the opt-in `studio/scripts/subtask-delegation-live.sh`, whose provider is scripted. |
 | `studio/src-tauri/tests/mcp_acceptance/chat_termination.rs` and `studio/src-tauri/crates/surfaces/ticketry-mcp/src/tests/connection_handshake_record.rs`: `terminate_current_run` on a chat-hosted run ends it once, answers `already_terminated` again and asks the chat host to confirm cleanup; a run's first handshake records its time and canonical cwd | `cargo test --manifest-path studio/src-tauri/Cargo.toml --test mcp_acceptance chat_termination` and `cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-mcp --lib connection_handshake_record` | A fake run host stands in for the chat host; no T3. |
 | `studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/terminal_launch_composition.rs`: the launch service the desktop and the development adapter lend MCP sees a chat host installed after startup | `cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-graphql-schema --test terminal_launch_composition` | Adopted temporary store; the terminal run host stands in for a chat host. |
 | `studio/src-tauri/crates/execution/ticketry-chat-host/src/first_turn_check_tests.rs` and `watcher_first_turn_tests.rs`: an unreached first turn marks the run pending, the reason survives the next turn, a late handshake from the worktree clears it with an event, one from another folder ends the run, and a recorded handshake is never marked unreached | `cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-chat-host --lib first_turn` | Fixture store and a fake T3 endpoint; no T3. |
@@ -391,6 +399,7 @@ definitions, and `ToolSurface::build` merges them:
 | [`run_termination.rs`](../../studio/src-tauri/crates/surfaces/ticketry-mcp/src/run_termination.rs) | `terminate_current_run` |
 | [`sprint_tools.rs`](../../studio/src-tauri/crates/surfaces/ticketry-mcp/src/sprint_tools.rs) | `get_sprint_goals`, `suggest_sprint_story` |
 | [`codex_thread_rename.rs`](../../studio/src-tauri/crates/surfaces/ticketry-mcp/src/codex_thread_rename.rs) | `rename_codex_thread` |
+| [`delegation_tools.rs`](../../studio/src-tauri/crates/surfaces/ticketry-mcp/src/delegation_tools.rs) | `delegate_to_subtask` |
 
 `ToolCall` carries the database, the authorized `RunPrincipal`, attachment
 storage, launch policy resolver, graph run service, terminal services and
@@ -435,8 +444,8 @@ Tools are listed with
    comes back as a structured result such as
    `reason: "authorization_tool_disallowed"`. A global connection (no bearer)
    runs as `RunPrincipal::global()`. The exception is a **run-only** tool
-   (`TypedTool::run_only()`: `terminate_current_run`, `get_sprint_goals` and
-   `suggest_sprint_story` and `complete_pipeline_step`): it goes through authorization anyway and is refused
+   (`TypedTool::run_only()`: `terminate_current_run`, `get_sprint_goals`,
+   `suggest_sprint_story`, `complete_pipeline_step` and `delegate_to_subtask`): it goes through authorization anyway and is refused
    with `{ok:false, error:"caller_run_unbound", reason:"authorization_missing"}`
    before any argument is read. `RunAuthority` still lets an ended run call
    `terminate_current_run`.

@@ -17,11 +17,15 @@ mod stage_pipeline_chat_incumbent;
 mod post_integration_handoff_chat;
 mod post_integration_workflow;
 mod run_ending;
+mod run_item_chat_follow_up;
 mod run_item_chat_preflight;
 mod run_now_chat_preflight;
 mod run_now_conversion;
 mod run_now_fixture;
 mod run_now_service;
+mod thread_retitle_after_restart;
+mod thread_retitle_on_transition;
+mod thread_retitle_ordering;
 
 mod stage_pipeline_base;
 mod stage_pipeline_fixture;

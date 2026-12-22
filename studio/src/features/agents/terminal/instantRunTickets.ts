@@ -20,11 +20,10 @@ export interface InstantRunTicket {
   endKind: string | null;
   /** A turn started on the chat host after the run ended. */
   outsideActivityAt: string | null;
-  /**
-   * A person closed this chat. Closed rows are read only to count them in
-   * "N ended today"; rows, tabs and restoration never see them.
-   */
+  /** When the chat was closed. */
   closedAt: string | null;
+  /** The source of the close, `person` or `t3`. */
+  closedBy: string | null;
 }
 
 type TicketRow = InstantRunTicketsQuery["tickets"][number];
@@ -42,6 +41,7 @@ function presentTicket(ticket: TicketRow): InstantRunTicket {
     endKind: ticket.end_kind ?? null,
     outsideActivityAt: ticket.outside_activity_at ?? null,
     closedAt: ticket.closed_at ?? null,
+    closedBy: ticket.closed_by ?? null,
   };
 }
 
@@ -72,8 +72,7 @@ export function useInstantRunTicketsRead(
 }
 
 /**
- * Every row the module's read returned, closed chats included. Only for
- * counting what ended; never for rows a person can select.
+ * Every row the module's read returned, including closed chats for Resume.
  */
 export function useInstantRunTicketsIncludingClosed(
   projectId: string | null,

@@ -21,6 +21,22 @@ test("disposable provider answers the resident title protocol without a model", 
   assert.equal(replies[3].result.thread.name, "Renamed fixture");
 });
 
+test("disposable provider lists the models a test wrote and fails without them", () => {
+  const root = mkdtempSync(join(tmpdir(), "ticketry-provider-models-contract-"));
+  const list = () => spawnSync(process.execPath, [
+    new URL("sprint-provider.mjs", import.meta.url).pathname, "debug", "models",
+  ], { env: { ...process.env, TICKETRY_E2E_PROVIDER_DIR: root }, encoding: "utf8", timeout: 5000 });
+  try {
+    assert.notEqual(list().status, 0);
+    writeFileSync(join(root, "models.json"), JSON.stringify({ "gpt-fixture": ["low", "high"] }));
+    const result = list();
+    assert.equal(result.status, 0, result.stderr);
+    const [model] = JSON.parse(result.stdout).models;
+    assert.equal(model.slug, "gpt-fixture");
+    assert.deepEqual(model.supported_reasoning_levels.map(({ effort }) => effort), ["low", "high"]);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
 test("interactive fixture reports real hook events and controlled process failure", () => {
   const root = mkdtempSync(join(tmpdir(), "ticketry-provider-contract-"));
   try {

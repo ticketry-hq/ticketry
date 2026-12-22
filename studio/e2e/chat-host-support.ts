@@ -23,6 +23,7 @@ export interface HostedRow {
   end_kind: string | null;
   outside_activity_at: string | null;
   closed_at: string | null;
+  closed_by: string | null;
 }
 
 /** A live hosted row unless `endedAt` is given; `endKind` defaults to terminated once ended. */
@@ -34,6 +35,7 @@ export function hostedRow(
     endKind?: string | null;
     outsideActivityAt?: string | null;
     closedAt?: string | null;
+    closedBy?: "person" | "t3" | null;
   } = {},
 ): HostedRow {
   const endedAt = options.endedAt ?? null;
@@ -48,6 +50,7 @@ export function hostedRow(
     end_kind: endedAt ? options.endKind ?? "terminated" : null,
     outside_activity_at: options.outsideActivityAt ?? null,
     closed_at: options.closedAt ?? null,
+    closed_by: options.closedBy ?? (options.closedAt ? "person" : null),
   };
 }
 
@@ -93,7 +96,10 @@ export async function mockInstantRunTickets(page: Page, rows: HostedRow[], optio
     envelope.data.tickets = [
       ...rows.filter((row) => !row.ended_at),
       ...envelope.data.tickets,
-      ...rows.filter((row) => row.ended_at),
+      ...rows.filter((row) => row.ended_at && !row.closed_at),
+      ...rows.filter((row) => row.closed_at).sort((a, b) =>
+        (b.closed_at ?? "").localeCompare(a.closed_at ?? "")
+      ),
     ];
     await route.fulfill({ response, json: envelope });
   };

@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 
 import { createApolloStore } from "../../shared/apollo/localState";
 import type { WorkspaceTabIdentity } from "./types";
@@ -46,14 +46,26 @@ export function publishRenderedTabOrder(
   };
 }
 
-/** Publishes `useTaskWorkspace`'s order for `bucket` while it is mounted. */
+/** One string per order, so an equal order built afresh reads as unchanged. */
+function tabOrderKey(tabs: readonly WorkspaceTabIdentity[]): string {
+  return tabs.map((tab) => ("id" in tab ? `${tab.kind}:${tab.id}` : tab.kind)).join("\n");
+}
+
+/**
+ * Publishes `useTaskWorkspace`'s order for `bucket` while it is mounted. The
+ * workspace builds its order afresh on every render, so the order is written
+ * only when its content (or the bucket) changes, not on each render.
+ */
 export function useRenderedTabOrder(
   bucket: string | null,
   tabs: readonly WorkspaceTabIdentity[],
 ): void {
+  const key = tabOrderKey(tabs);
+  // Keyed on the content: a new array with the same tabs keeps the old one.
+  const order = useMemo(() => tabs, [key]);
   useEffect(
-    () => (bucket ? publishRenderedTabOrder(bucket, tabs) : undefined),
-    [bucket, tabs],
+    () => (bucket ? publishRenderedTabOrder(bucket, order) : undefined),
+    [bucket, order],
   );
 }
 

@@ -52,6 +52,7 @@ function installRuntime() {
         end_kind: null,
         outside_activity_at: null,
         closed_at: null,
+        closed_by: null,
       });
       return {
         terminal_session: {

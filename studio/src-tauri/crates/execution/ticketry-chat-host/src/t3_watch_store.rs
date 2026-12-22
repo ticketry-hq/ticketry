@@ -20,6 +20,11 @@ pub(crate) struct WatchedRun {
     pub(crate) lifecycle_state: Option<String>,
     pub(crate) lifecycle_updated_at: Option<String>,
     pub(crate) ended_at: Option<String>,
+    pub(crate) closed_at: Option<String>,
+    pub(crate) reopened_at: Option<String>,
+    pub(crate) settlement_state: Option<String>,
+    pub(crate) settlement_generation: Option<String>,
+    pub(crate) settlement_attempts: Option<i64>,
     pub(crate) outside_activity_at: Option<String>,
     /// The first turn ended before the agent reached Ticketry; the watcher
     /// checks again on every poll until it has (`first_turn_check`).
@@ -28,10 +33,12 @@ pub(crate) struct WatchedRun {
 
 const COLUMNS: &str = "r.id, r.issue_id, e.project_id, r.t3_thread_id, r.t3_watch_ordinal,
      r.t3_watch_sequence, r.lifecycle_state, r.ended_at, r.t3_outside_activity_at,
-     r.lifecycle_updated_at, r.scope, r.t3_first_turn_pending_at IS NOT NULL";
+     r.lifecycle_updated_at, r.scope, r.t3_first_turn_pending_at IS NOT NULL,
+     r.closed_at, r.reopened_at, j.state, j.generation, j.attempts";
 
 const SETTLED: &str = "FROM agent_runs r
      JOIN runs_launch_effects e ON e.agent_run_id = r.id AND e.state = 'applied'
+     LEFT JOIN t3_thread_settle_journal j ON j.agent_run_id = r.id
      WHERE r.host = 't3_thread' AND r.t3_thread_id IS NOT NULL";
 
 /// Every live chat run of `environment_id` whose launch has settled. Runs of
@@ -51,7 +58,7 @@ pub(crate) async fn live_runs(
     .await
 }
 
-/// The `limit` most recently ended chat runs of `environment_id`.
+/// The `limit` most recently ended, closed or reopened chat runs of `environment_id`.
 pub(crate) async fn ended_runs(
     database: &impl ConnectionTrait,
     environment_id: &str,
@@ -61,11 +68,33 @@ pub(crate) async fn ended_runs(
         database,
         format!(
             "SELECT {COLUMNS} {SETTLED} AND r.t3_environment_id = ? AND r.ended_at IS NOT NULL
-             ORDER BY r.ended_at DESC LIMIT ?"
+             ORDER BY MAX(COALESCE(julianday(r.ended_at), 0),
+                          COALESCE(julianday(r.closed_at), 0),
+                          COALESCE(julianday(r.reopened_at), 0)) DESC,
+                      r.id LIMIT ?"
         ),
         vec![environment_id.into(), (limit as i64).into()],
     )
     .await
+}
+
+/// The run a settlement drain must check even outside the watched list.
+pub(crate) async fn ended_run(
+    database: &impl ConnectionTrait,
+    environment_id: &str,
+    run_id: &str,
+) -> Result<Option<WatchedRun>, DbErr> {
+    Ok(select(
+        database,
+        format!(
+            "SELECT {COLUMNS} {SETTLED} AND r.t3_environment_id = ?
+                 AND r.ended_at IS NOT NULL AND r.id = ?"
+        ),
+        vec![environment_id.into(), run_id.into()],
+    )
+    .await?
+    .into_iter()
+    .next())
 }
 
 /// Stores where the watcher stands on `run_id`.
@@ -117,5 +146,10 @@ fn watched(row: &QueryResult) -> Result<WatchedRun, DbErr> {
         lifecycle_updated_at: row.try_get_by_index(9)?,
         scope: row.try_get_by_index(10)?,
         first_turn_pending: row.try_get_by_index(11)?,
+        closed_at: row.try_get_by_index(12)?,
+        reopened_at: row.try_get_by_index(13)?,
+        settlement_state: row.try_get_by_index(14)?,
+        settlement_generation: row.try_get_by_index(15)?,
+        settlement_attempts: row.try_get_by_index(16)?,
     })
 }

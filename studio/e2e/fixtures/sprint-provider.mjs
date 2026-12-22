@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { runWorkspaceProvider } from "./workspace-provider.mjs";
+import { printModels } from "./provider-models.mjs";
 import { runProviderTitles } from "./provider-titles.mjs";
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
@@ -15,6 +16,10 @@ if (args[0] === "--version") {
 const root = process.env.TICKETRY_E2E_PROVIDER_DIR;
 if (args[0] === "app-server") {
   await runProviderTitles();
+  process.exit(0);
+}
+if (args[0] === "debug" && args[1] === "models") {
+  await printModels(root);
   process.exit(0);
 }
 function option(name) {

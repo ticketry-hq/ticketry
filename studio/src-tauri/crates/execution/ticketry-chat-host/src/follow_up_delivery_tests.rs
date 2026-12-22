@@ -52,7 +52,7 @@ async fn keyed_rows(fixture: &ChatFixture, key: &str) -> i64 {
 #[tokio::test]
 async fn two_deliveries_with_one_key_send_one_dispatch() {
     let fixture = ChatFixture::start().await;
-    let (run, _) = idle_run(&fixture).await;
+    let (run, thread) = idle_run(&fixture).await;
     assert_eq!(
         fixture.host.deliver(&run, "go on", "root-1").await,
         Ok(Delivery::Sent)
@@ -63,6 +63,7 @@ async fn two_deliveries_with_one_key_send_one_dispatch() {
     );
     assert_eq!(dispatches(&fixture), 1);
     assert_eq!(keyed_rows(&fixture, "root-1").await, 1);
+    fixture.chat.complete_turn(&thread);
     assert_eq!(
         fixture.host.deliver(&run, "and more", "root-2").await,
         Ok(Delivery::Sent),
@@ -223,4 +224,31 @@ async fn a_settle_that_fails_after_the_send_answers_in_flight() {
         .unwrap()
         .unwrap();
     assert_eq!(row.state, "pending");
+}
+
+/// A person's Run press (CDN-3634): a busy thread is not waited on. The
+/// dispatch goes out at once for T3 to queue behind the turn in progress,
+/// and the key still names one delivery.
+#[tokio::test]
+async fn a_queued_follow_up_is_sent_to_a_busy_thread_at_once() {
+    let fixture = ChatFixture::start().await;
+    let prepared = fixture.prepare("req-1", "reply with ok").await.unwrap();
+    fixture.launch(&prepared).await.unwrap();
+    let run = prepared.effect.agent_run_id.clone();
+    let before = dispatches(&fixture);
+    let asked = Instant::now();
+    assert_eq!(
+        fixture.host.queue(&run, "go on", "decision-1").await,
+        Ok(Delivery::Sent)
+    );
+    assert!(
+        asked.elapsed() < Duration::from_secs(2),
+        "not held for idle"
+    );
+    assert_eq!(
+        fixture.host.queue(&run, "go on", "decision-1").await,
+        Ok(Delivery::Sent)
+    );
+    assert_eq!(dispatches(&fixture), before + 1);
+    assert_eq!(keyed_rows(&fixture, "decision-1").await, 1);
 }

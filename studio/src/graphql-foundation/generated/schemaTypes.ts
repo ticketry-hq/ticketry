@@ -99,6 +99,7 @@ export type AgentRunHolding = {
   outside_activity_at?: Maybe<Scalars['String']['output']>;
   project_id: Scalars['String']['output'];
   provider_session_id?: Maybe<Scalars['String']['output']>;
+  reopened_at?: Maybe<Scalars['String']['output']>;
   scope: Scalars['String']['output'];
   stage_skill_availability?: Maybe<Scalars['String']['output']>;
   started_at: Scalars['String']['output'];
@@ -112,6 +113,7 @@ export type AgentRunUpdateInput = {
   close?: InputMaybe<Scalars['Boolean']['input']>;
   conversationTitle?: InputMaybe<Scalars['String']['input']>;
   end?: InputMaybe<Scalars['Boolean']['input']>;
+  reopen?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
 export type AgentRunViewerLeases = {
@@ -168,6 +170,7 @@ export type AgentRuns = {
   __typename?: 'AgentRuns';
   agent?: Maybe<Scalars['String']['output']>;
   closedAt?: Maybe<Scalars['String']['output']>;
+  closedBy?: Maybe<Scalars['String']['output']>;
   conversationTitle?: Maybe<Scalars['String']['output']>;
   endedAt?: Maybe<Scalars['String']['output']>;
   error?: Maybe<Scalars['String']['output']>;
@@ -184,11 +187,14 @@ export type AgentRuns = {
   lifecycleState?: Maybe<Scalars['String']['output']>;
   lifecycleUpdatedAt?: Maybe<Scalars['String']['output']>;
   providerSessionId?: Maybe<Scalars['String']['output']>;
+  reopenedAt?: Maybe<Scalars['String']['output']>;
   resumedFrom?: Maybe<Scalars['String']['output']>;
   scope: Scalars['String']['output'];
   stageSkillAvailability?: Maybe<Scalars['String']['output']>;
   startedAt: Scalars['String']['output'];
   status: Scalars['String']['output'];
+  t3OutsideActivityAt?: Maybe<Scalars['String']['output']>;
+  t3ThreadId?: Maybe<Scalars['String']['output']>;
   terminalSession: AgentTerminalSessionsConnection;
   ticketSeq?: Maybe<Scalars['Int']['output']>;
 };
@@ -218,6 +224,7 @@ export type AgentRunsFilterInput = {
   agent?: InputMaybe<StringFilterInput>;
   and?: InputMaybe<Array<AgentRunsFilterInput>>;
   closedAt?: InputMaybe<StringFilterInput>;
+  closedBy?: InputMaybe<StringFilterInput>;
   conversationTitle?: InputMaybe<StringFilterInput>;
   endedAt?: InputMaybe<StringFilterInput>;
   error?: InputMaybe<StringFilterInput>;
@@ -235,11 +242,14 @@ export type AgentRunsFilterInput = {
   not?: InputMaybe<AgentRunsFilterInput>;
   or?: InputMaybe<Array<AgentRunsFilterInput>>;
   providerSessionId?: InputMaybe<StringFilterInput>;
+  reopenedAt?: InputMaybe<StringFilterInput>;
   resumedFrom?: InputMaybe<StringFilterInput>;
   scope?: InputMaybe<StringFilterInput>;
   stageSkillAvailability?: InputMaybe<StringFilterInput>;
   startedAt?: InputMaybe<StringFilterInput>;
   status?: InputMaybe<StringFilterInput>;
+  t3OutsideActivityAt?: InputMaybe<StringFilterInput>;
+  t3ThreadId?: InputMaybe<StringFilterInput>;
   ticketSeq?: InputMaybe<IntegerFilterInput>;
 };
 
@@ -251,6 +261,7 @@ export type AgentRunsHavingInput = {
 export type AgentRunsOrderInput = {
   agent?: InputMaybe<OrderByEnum>;
   closedAt?: InputMaybe<OrderByEnum>;
+  closedBy?: InputMaybe<OrderByEnum>;
   conversationTitle?: InputMaybe<OrderByEnum>;
   endedAt?: InputMaybe<OrderByEnum>;
   error?: InputMaybe<OrderByEnum>;
@@ -266,11 +277,14 @@ export type AgentRunsOrderInput = {
   lifecycleState?: InputMaybe<OrderByEnum>;
   lifecycleUpdatedAt?: InputMaybe<OrderByEnum>;
   providerSessionId?: InputMaybe<OrderByEnum>;
+  reopenedAt?: InputMaybe<OrderByEnum>;
   resumedFrom?: InputMaybe<OrderByEnum>;
   scope?: InputMaybe<OrderByEnum>;
   stageSkillAvailability?: InputMaybe<OrderByEnum>;
   startedAt?: InputMaybe<OrderByEnum>;
   status?: InputMaybe<OrderByEnum>;
+  t3OutsideActivityAt?: InputMaybe<OrderByEnum>;
+  t3ThreadId?: InputMaybe<OrderByEnum>;
   ticketSeq?: InputMaybe<OrderByEnum>;
 };
 
@@ -573,6 +587,7 @@ export type InstantRunTicket = {
   __typename?: 'InstantRunTicket';
   agent_run_id: Scalars['String']['output'];
   closed_at?: Maybe<Scalars['String']['output']>;
+  closed_by?: Maybe<Scalars['String']['output']>;
   end_kind?: Maybe<Scalars['String']['output']>;
   ended_at?: Maybe<Scalars['String']['output']>;
   host: Scalars['String']['output'];
@@ -811,6 +826,7 @@ export type Mutation = {
   module_checkout_commit_push: RepositoryCommandResult;
   module_checkout_pull_request_create: PullRequestCreationResult;
   module_checkout_push: RepositoryCommandResult;
+  refresh_provider_models: ProviderModelsRefresh;
   refresh_scratch_document_registry: Array<DesignDocuments>;
   refresh_task_document_registry: Array<DesignDocuments>;
   remove_state_from_issue_type_workflow: Scalars['Boolean']['output'];
@@ -1420,6 +1436,20 @@ export type ProviderCatalog = {
   global_default?: Maybe<GlobalLaunchDefault>;
   providers: Array<WorktrackerProvider>;
   reasoning_levels: Array<WorktrackerReasoninglevel>;
+};
+
+export type ProviderModelRefresh = {
+  __typename?: 'ProviderModelRefresh';
+  detail?: Maybe<Scalars['String']['output']>;
+  provider: Scalars['String']['output'];
+  retained_models: Array<Scalars['String']['output']>;
+  status: Scalars['String']['output'];
+};
+
+export type ProviderModelsRefresh = {
+  __typename?: 'ProviderModelsRefresh';
+  catalog: ProviderCatalog;
+  outcomes: Array<ProviderModelRefresh>;
 };
 
 export type PullRequestCreationResult = {

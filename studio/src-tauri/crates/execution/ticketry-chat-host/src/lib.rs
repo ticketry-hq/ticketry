@@ -49,8 +49,16 @@ mod attached_sign_in;
 mod blocking_work;
 mod auth_session;
 mod chat_endpoint;
+mod chat_reopen;
+mod chat_close_turn;
 mod chat_host_executable;
 mod child_threads;
+mod delegation_bind;
+mod delegation_commands;
+mod delegation_journal;
+mod delegation_projection;
+mod delegation_service;
+mod delegation_verify;
 mod command_journal;
 mod dev_endpoint;
 mod download_partial;
@@ -76,6 +84,7 @@ mod lifecycle_mapping;
 mod model_selection;
 mod orchestration_commands;
 mod outside_activity;
+mod ended_chat_watch;
 mod pairing;
 mod pairing_link;
 mod phone_access;
@@ -115,7 +124,10 @@ mod t3_connect_status;
 mod t3_project;
 mod t3_watch_store;
 mod thread_projection;
+mod thread_retitle;
+mod thread_route;
 mod thread_snapshot;
+mod thread_settle_drain;
 mod ticket_launch;
 mod tree_digest;
 mod watcher;
@@ -125,6 +137,8 @@ mod ws_ticket;
 mod test_auth_fake;
 #[cfg(test)]
 mod test_chat_fake;
+#[cfg(test)]
+mod test_delegation_fixture;
 #[cfg(test)]
 mod test_phone_fake;
 #[cfg(test)]

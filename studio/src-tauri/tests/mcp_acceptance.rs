@@ -12,6 +12,8 @@ use tokio::time::{timeout, Duration};
 
 #[path = "mcp_acceptance/chat_termination.rs"]
 mod chat_termination;
+#[path = "mcp_acceptance/delegation.rs"]
+mod delegation;
 #[path = "mcp_acceptance/codex_rename.rs"]
 mod codex_rename;
 mod common;

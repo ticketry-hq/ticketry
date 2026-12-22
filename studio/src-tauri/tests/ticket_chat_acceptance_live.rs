@@ -16,9 +16,15 @@
 //! Steps that need an agent turn are reported as `not_exercised` with the
 //! reason; each case prints one `P3-LIVE <case> <json>` line, with no
 //! bearer, grant or connect URL in it.
+//!
+//! The delegation case (CDN-4087) needs a turn, so it runs only under its own
+//! launcher, which puts a scripted Codex on PATH:
+//! `studio/scripts/subtask-delegation-live.sh`.
 
 mod common;
 
+#[path = "ticket_chat_acceptance_live/delegation.rs"]
+mod delegation;
 #[path = "chat_host_g1_live/fixture.rs"]
 #[allow(dead_code)]
 mod fixture;

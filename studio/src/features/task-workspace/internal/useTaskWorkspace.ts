@@ -34,7 +34,7 @@ import {
 import { useWorkspaceFocusAuthority } from "./useWorkspaceFocusAuthority";
 import { useWorkspacePresentationReturnFocus } from "./useWorkspacePresentationReturnFocus";
 import { useWorkspaceTabPresentation } from "./useWorkspaceTabPresentation";
-import { useChatTabs } from "../../agent-chat";
+import { useChatTabs, useTaskChatHistory } from "../../agent-chat";
 import { useWorkItemName } from "../../work-items";
 import { useWorkspaceTabOrdering } from "../../workspace-tabs/useWorkspaceTabOrdering";
 import { useWorkspaceTabOrder } from "../../workspace-tabs/queries";
@@ -207,8 +207,26 @@ export function useTaskWorkspace({
     setActive,
     setActiveDoc,
   });
+  const workspaceTabWorkItemId = bucket && !isScratchBucket(bucket) ? bucket : null;
+  const ticketTitle = useWorkItemName(workspaceTabWorkItemId);
+  const chatHistory = useTaskChatHistory(workspaceTabWorkItemId, projectId, moduleId, ticketTitle);
+  const chatTabs = useChatTabs({
+    terminalTabs: tabs,
+    projectId,
+    moduleId,
+    conversationRunId,
+    taskId: workspaceTabWorkItemId,
+    ticketTitle,
+    taskHistory: chatHistory.runs,
+  });
+  const chatRunIds = useMemo(() => new Set(chatTabs.keys()), [chatTabs]);
+  const hostedChatRunIds = useMemo(
+    () => new Set([...chatTabs.values()].filter((chat) => chat.hosted).map((chat) => chat.runId)),
+    [chatTabs],
+  );
   useChatTargetRestoration({
     bucket, projectId, moduleId, owner, runsResolved, restorationEntry,
+    ticketChatIds: chatRunIds, ticketChatsResolved: chatHistory.resolved,
     restoreRequestRef, restoreGenerationRef, isCurrentRestoration, restoreTerminalTarget,
   });
 
@@ -234,7 +252,6 @@ export function useTaskWorkspace({
   ]);
 
   const sessionByRun = useTerminalStore((s) => s.sessionByRun);
-  const workspaceTabWorkItemId = bucket && !isScratchBucket(bucket) ? bucket : null;
   const hasTaskChangesTab = useTaskWorktreeChangesTabLifecycle({
     taskId: workspaceTabWorkItemId,
     owner,
@@ -267,16 +284,6 @@ export function useTaskWorkspace({
     requestTerminalFocus,
     focusAuthorized,
   });
-  const ticketTitle = useWorkItemName(workspaceTabWorkItemId);
-  const chatTabs = useChatTabs({
-    terminalTabs: tabs,
-    projectId,
-    moduleId,
-    conversationRunId,
-    taskId: workspaceTabWorkItemId,
-    ticketTitle,
-  });
-  const chatRunIds = useMemo(() => new Set(chatTabs.keys()), [chatTabs]);
   const {
     terminalIds: termIds,
     openDocuments: openDocs,
@@ -300,6 +307,7 @@ export function useTaskWorkspace({
     hasChangesTab,
     terminalOnly: Boolean(conversationRunId),
     chatRunIds,
+    hostedChatRunIds,
   });
   // Keyboard and chat-view closes choose the next tab from this order.
   useRenderedTabOrder(bucket, navigableTabs);
@@ -310,12 +318,13 @@ export function useTaskWorkspace({
     openDocuments: openDocs,
     terminalTabs: tabs,
     resumableSessions,
-    // A development chat follows its terminal and is never saved. Hosted
-    // chats show only in Conversations, which saves no order; keeping them
-    // here readies Phase 3 ticket chats, whose order the server already keeps.
+    // A development chat follows its terminal and is never saved. A hosted
+    // chat (a ticket's Chat tab) moves and is saved like a terminal tab; a
+    // Conversation's chat has no work item, so nothing there is draggable.
     visibleOrder: navigableTabs.filter(
-      (tab) => tab.kind !== "chat" || chatTabs.get(tab.id)?.hosted === true,
+      (tab) => tab.kind !== "chat" || hostedChatRunIds.has(tab.id),
     ),
+    hostedChatRunIds,
     hasChangesTab,
   });
 
@@ -361,6 +370,7 @@ export function useTaskWorkspace({
     claimPointerZone,
     closeWorkspaceDocument,
     reopenWorkspaceDocument,
+    reopenWorkspaceChat,
     closeWorkspaceTerminal,
     resumeWorkspaceTerminal,
     rememberLaunchedTaskAgent,
@@ -422,10 +432,10 @@ export function useTaskWorkspace({
     paneRef, tabStripRef, launcherTriggerRef, bodyRef, detailsSurfaceRef,
     isEditView, editViewZone, editViewBodyEngaged, navigationModality, setEditViewZone,
     highlightedTab, effActive, activeDoc, activeTermId, openDocs, closedDocs, tabs,
-    navigableTabs, activeTab, chatTabs, workspaceTabReorder, claimPointerZone, selectWorkspaceTab,
+    navigableTabs, activeTab, chatTabs, ticketClosedChats: chatHistory.closedChats, workspaceTabReorder, claimPointerZone, selectWorkspaceTab,
     activateWorkspaceTerminal, closeWorkspaceDocument, closeWorkspaceTerminal,
     rememberLaunchedTaskAgent, beginTaskAgentLaunch, resumable, dormantChips, resumingRunIds,
-    reopenWorkspaceDocument, resumeWorkspaceTerminal, termIds,
+    reopenWorkspaceDocument, reopenWorkspaceChat, resumeWorkspaceTerminal, termIds,
     requestedSurfaceRef, surfaceFocusSignal, requestedTerminalRef, terminalFocusSignal,
     canFocusSurface: surfaceFocusAuthorityRef.current,
     canFocusTerminal: terminalFocusAuthorityRef.current,

@@ -4,6 +4,7 @@ import {
   scratchBucketId,
 } from "../../../../../features/agents/terminal";
 import { CHAT_RUN_HOST } from "../../../../../features/agents/status";
+import { isChatClosing } from "../../../../../features/agent-chat";
 import { TEMP_TASK_ID, type TabKind } from "../../../../../features/agents/types";
 import { useClientStore } from "../../../../../state/clientStore";
 import { rememberStudioWorkspaceTarget } from "../../../../../features/workspace-state/studioWorkspaceTarget";
@@ -64,7 +65,8 @@ export function instantRunPlanningRowId(runId: string): string {
  * only select the row, exactly as they do for work items. Right then engages
  * the terminal and Cmd+Escape leaves it. A hosted chat row behaves the same:
  * a click opens its chat with the keyboard in it, a keyboard move only
- * previews it, and Right engages it.
+ * previews it, and Right engages it. A chat whose close is in flight is
+ * neither opened nor previewed.
  */
 export function selectPlanningRowId(
   rowId: string,
@@ -85,6 +87,7 @@ export function selectPlanningRowId(
   }
 
   if (!moduleId) return;
+  if (isChatClosing(runId)) return;
   ui.selectTask(TEMP_TASK_ID);
   const ticket = instantRunTicketFor(runId);
   if (ticket?.host === CHAT_RUN_HOST) {

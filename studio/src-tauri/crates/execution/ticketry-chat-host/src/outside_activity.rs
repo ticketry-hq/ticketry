@@ -12,9 +12,15 @@
 //! Ticketry's own, however late T3 ran it, and never marks the chat.
 
 use chrono::{DateTime, Utc};
-use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, TransactionTrait};
+use sea_orm::{
+    ConnectionTrait, DatabaseConnection, DatabaseTransaction, DbBackend, Statement,
+    TransactionTrait,
+};
 use serde_json::json;
-use ticketry_runs::{run_holding_in, NewStatusEvent, RunsPersistenceError, RunsServices};
+use ticketry_runs::{
+    reopen_chat_run_in, run_holding_in, NewStatusEvent, ReopenChatCondition, RunsPersistenceError,
+    RunsServices, ThreadSettlement,
+};
 
 use crate::lifecycle_mapping::{parse, stored_time, WatchCursor};
 use crate::t3_watch_store::{save_cursor, WatchedRun};
@@ -62,38 +68,85 @@ pub(crate) fn outside_turn(
     (latest.map(|(_, text)| text), cursor)
 }
 
-/// Saves the cursor and, when `at` is set, the mark and its
-/// `agent_run.terminal_activity` event in one transaction.
-pub(crate) async fn record(
+/// Stores the cursor and any outside activity within the ended watcher's
+/// transaction, after the watcher verifies that the observed row still matches.
+pub(crate) async fn record_in(
     runs: &RunsServices,
-    database: &DatabaseConnection,
+    transaction: &DatabaseTransaction,
     run: &WatchedRun,
     at: Option<&str>,
     cursor: &WatchCursor,
 ) -> Result<bool, RunsPersistenceError> {
-    let transaction = database.begin().await?;
-    save_cursor(&transaction, &run.id, cursor).await?;
     let Some(at) = at else {
-        transaction.commit().await?;
+        if *cursor != run.cursor {
+            save_cursor(transaction, &run.id, cursor).await?;
+        }
         return Ok(false);
     };
+    reopen_chat_run_in(transaction, &run.id, at, ReopenChatCondition::AfterClose).await?;
+    mark_in(runs, transaction, run, at, cursor).await?;
+    Ok(true)
+}
+
+/// Applies outside activity only to the close generation the drain read.
+pub(crate) async fn record_for_close(
+    runs: &RunsServices,
+    database: &DatabaseConnection,
+    run: &WatchedRun,
+    at: &str,
+    cursor: &WatchCursor,
+    close: &ThreadSettlement,
+) -> Result<bool, RunsPersistenceError> {
+    let transaction = database.begin().await?;
+    if !reopen_chat_run_in(
+        &transaction,
+        &run.id,
+        at,
+        ReopenChatCondition::Settlement(close),
+    )
+    .await?
+    {
+        return Ok(false);
+    }
+    mark_in(runs, &transaction, run, at, cursor).await?;
+    transaction.commit().await?;
+    runs.lifecycle().events().wake_committed();
+    Ok(true)
+}
+
+async fn mark_in(
+    runs: &RunsServices,
+    transaction: &DatabaseTransaction,
+    run: &WatchedRun,
+    at: &str,
+    cursor: &WatchCursor,
+) -> Result<(), RunsPersistenceError> {
+    save_cursor(transaction, &run.id, cursor).await?;
     transaction
         .execute_raw(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            "UPDATE agent_runs SET t3_outside_activity_at = ?,
-                 closed_at = CASE WHEN julianday(?) > julianday(closed_at) THEN NULL
-                                  ELSE closed_at END
-             WHERE id = ?",
-            [at.into(), at.into(), run.id.clone().into()],
+            "UPDATE agent_runs SET t3_outside_activity_at = ? WHERE id = ?",
+            [at.into(), run.id.clone().into()],
         ))
         .await?;
-    let holding = run_holding_in(&transaction, &run.id, at).await?;
+    append_activity_frame(runs, transaction, run, at).await
+}
+
+/// Publishes the current holding, also used for a T3 unsettle unaccompanied
+/// by an outside turn.
+pub(crate) async fn append_activity_frame(
+    runs: &RunsServices,
+    transaction: &DatabaseTransaction,
+    run: &WatchedRun,
+    at: &str,
+) -> Result<(), RunsPersistenceError> {
+    let holding = run_holding_in(transaction, &run.id, at).await?;
     let payload = json!({"type": "outside_activity", "at": at, "run": holding});
     let event_id = uuid::Uuid::new_v4().simple().to_string();
     runs.lifecycle()
         .events()
         .append(
-            &transaction,
+            transaction,
             NewStatusEvent {
                 event_id: &event_id,
                 project_id: &run.project_id,
@@ -108,7 +161,5 @@ pub(crate) async fn record(
             },
         )
         .await?;
-    transaction.commit().await?;
-    runs.lifecycle().events().wake_committed();
-    Ok(true)
+    Ok(())
 }

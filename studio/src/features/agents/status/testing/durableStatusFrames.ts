@@ -102,5 +102,6 @@ export function statusRunHolding(run: RunRecord): RunHoldingPayload {
     host: run.host ?? "terminal",
     outside_activity_at: run.outside_activity_at ?? null,
     closed_at: run.closed_at ?? null,
+    reopened_at: run.reopened_at ?? null,
   };
 }

@@ -95,6 +95,10 @@ impl ProviderCatalogService {
         )))
     }
 
+    pub(super) fn database(&self) -> &DatabaseConnection {
+        &self.database
+    }
+
     pub async fn load(&self) -> Result<ProviderCatalog, ProviderCatalogError> {
         load_from(&self.database).await
     }

@@ -1,0 +1,10 @@
+mutation ReopenChatConversation($id: String!) {
+  update_agent_run(id: $id, input: { reopen: true }) {
+    id
+    status
+    endedAt
+    closedAt
+    closedBy
+    reopenedAt
+  }
+}

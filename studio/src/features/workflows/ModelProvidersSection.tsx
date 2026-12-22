@@ -1,4 +1,5 @@
 import { CONFIGURABLE_PROVIDERS } from "./launchBindingValidation";
+import { ModelRefreshControl } from "./ModelRefreshControl";
 import type { ConfigurableProvider } from "../../shared/api/types";
 import {
   SETTINGS_CHECKBOX_CLASS,
@@ -7,12 +8,15 @@ import {
 
 interface ModelProvidersSectionProps {
   activated: ConfigurableProvider[];
+  /** The saved activation, or undefined while the catalog has not loaded. */
+  savedProviders: ConfigurableProvider[] | undefined;
   saving: boolean;
   onToggle: (provider: ConfigurableProvider, active: boolean) => void;
 }
 
 export function ModelProvidersSection({
   activated,
+  savedProviders,
   saving,
   onToggle,
 }: ModelProvidersSectionProps) {
@@ -48,6 +52,9 @@ export function ModelProvidersSection({
           );
         })}
       </ul>
+      {savedProviders ? (
+        <ModelRefreshControl savedProviders={savedProviders} saving={saving} />
+      ) : null}
     </SettingsSubsection>
   );
 }

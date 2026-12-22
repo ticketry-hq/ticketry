@@ -315,8 +315,12 @@ export interface AgentChatRuntime {
 export interface BrowserRunItemRuntime {
   /** Whether the adapter has a chat host installed; false when it cannot say. */
   chatHostInstalled(): Promise<boolean>;
-  /** Runs the item where Rust resolves, or on `host` when a person chose. */
-  launch(issueId: string, host?: string): Promise<{ agent_run_id: string }>;
+  /**
+   * Runs the item where Rust resolves, or on `host` when a person chose.
+   * `delivery` says whether a run started or the state's prompt went to (or
+   * had already gone to) the ticket's running chat (CDN-3634).
+   */
+  launch(issueId: string, host?: string): Promise<{ agent_run_id: string; delivery?: string }>;
 }
 
 /** Platform-neutral boundary consumed by the shared Studio application. */

@@ -1,3 +1,4 @@
+import { renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useTerminalStore } from "../../features/agents/terminal/appNavigation";
@@ -7,6 +8,7 @@ import { publishRenderedTabOrder } from "../../features/workspace-tabs/renderedT
 import { useClientStore } from "../../state/clientStore";
 import { closeActiveWorkspaceChat } from "./chatNavigation";
 import { closeActiveWorkspaceTerminal } from "./sharedNavigation";
+import { useGlobalKeymap } from "./useGlobalKeymap";
 
 const chat = vi.hoisted(() => ({ closeChat: vi.fn(async () => true) }));
 const terminal = vi.hoisted(() => ({ closeTerminalTab: vi.fn(async () => {}) }));
@@ -48,10 +50,22 @@ describe("closing the selected chat from the keyboard", () => {
 
   afterEach(() => unpublish());
 
-  it("page Command-W and q reach the one chat-close action for a hosted chat", () => {
-    showHostedChat("chat-1");
-    expect(closeActiveWorkspaceChat()).toBe(true);
-    expect(chat.closeChat).toHaveBeenCalledWith("story-1", "chat-1");
+  it("a pressed page Command-W and a pressed q each reach the one chat-close action for a hosted chat", () => {
+    const keymap = renderHook(() => useGlobalKeymap());
+    try {
+      showHostedChat("chat-1");
+      const commandW = new KeyboardEvent("keydown", { key: "w", metaKey: true, bubbles: true, cancelable: true });
+      window.dispatchEvent(commandW);
+      expect(chat.closeChat).toHaveBeenCalledTimes(1);
+      expect(chat.closeChat).toHaveBeenLastCalledWith("story-1", "chat-1");
+      expect(commandW.defaultPrevented).toBe(true);
+      const q = new KeyboardEvent("keydown", { key: "q", bubbles: true, cancelable: true });
+      window.dispatchEvent(q);
+      expect(chat.closeChat).toHaveBeenCalledTimes(2);
+      expect(chat.closeChat).toHaveBeenLastCalledWith("story-1", "chat-1");
+    } finally {
+      keymap.unmount();
+    }
   });
 
   it("the chat view's Command-W reaches it only for the chat that reported it", () => {

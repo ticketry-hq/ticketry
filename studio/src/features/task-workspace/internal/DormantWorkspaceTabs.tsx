@@ -17,6 +17,10 @@ import {
   type DormantTerminalChip,
 } from "../../agents/terminal";
 
+import { apiErrorMessage } from "../../../shared/api/errors";
+import { DormantChatRow } from "./DormantChatRow";
+import type { DormantChatEntry } from "./dormantChatEntry";
+
 // Everything this workspace is not currently looking at — documents you
 // closed, conversations you can resume, and terminated runs kept as history —
 // folds into one "↻ Resume" dropdown pinned to the tab strip's right end, so
@@ -41,6 +45,8 @@ export function DormantWorkspaceTabs({
   historyChips,
   resumableSessions,
   resumingRunIds,
+  closedChats = [],
+  onReopenChat,
   onReopenDocument,
   onResumeTerminal,
 }: {
@@ -49,6 +55,8 @@ export function DormantWorkspaceTabs({
   historyChips: readonly DormantTerminalChip[];
   resumableSessions: readonly ResumableTerminalSession[];
   resumingRunIds: ReadonlySet<string>;
+  closedChats?: readonly DormantChatEntry[];
+  onReopenChat?: (runId: string) => Promise<boolean>;
   onReopenDocument: (docId: string) => void;
   onResumeTerminal: (session: ResumableTerminalSession) => void;
 }) {
@@ -56,6 +64,24 @@ export function DormantWorkspaceTabs({
   const [position, setPosition] = useState<CSSProperties>({});
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const reopening = useRef(new Set<string>());
+  const [chatStates, setChatStates] = useState<Record<string, { busy: boolean; error?: string }>>({});
+
+  async function reopen(runId: string): Promise<void> {
+    if (!onReopenChat || reopening.current.has(runId)) return;
+    reopening.current.add(runId);
+    setChatStates((states) => ({ ...states, [runId]: { busy: true } }));
+    try {
+      if (await onReopenChat(runId)) setOpen(false);
+      setChatStates(({ [runId]: _done, ...states }) => states);
+    } catch (error) {
+      setChatStates((states) => ({
+        ...states, [runId]: { busy: false, error: apiErrorMessage(error) },
+      }));
+    } finally {
+      reopening.current.delete(runId);
+    }
+  }
 
   const resumable = resumableChips.flatMap((chip) => {
     const session = resumableSessions.find(
@@ -63,7 +89,7 @@ export function DormantWorkspaceTabs({
     );
     return session ? [{ chip, session }] : [];
   });
-  const count = closedDocuments.length + resumable.length + historyChips.length;
+  const count = closedDocuments.length + resumable.length + historyChips.length + closedChats.length;
   const empty = count === 0;
 
   useEffect(() => {
@@ -150,7 +176,7 @@ export function DormantWorkspaceTabs({
         aria-label={`Dormant tabs (${count})`}
         aria-haspopup="menu"
         aria-expanded={open}
-        title="Resume a conversation or reopen a closed document"
+        title="Resume conversations or reopen closed chats and documents"
         data-testid="dormant-tabs-trigger"
         onClick={() => setOpen((value) => !value)}
         className={`flex shrink-0 items-center gap-1.5 border px-2 py-0.5 text-xs transition-colors hover:border-focus-accent hover:text-text-primary ${
@@ -173,6 +199,7 @@ export function DormantWorkspaceTabs({
             ref={menuRef}
             role="menu"
             aria-label="Dormant tabs"
+            data-dormant-tabs-menu
             onKeyDown={onMenuKeyDown}
             style={position}
             className="fixed z-50 flex max-h-[60vh] min-w-[240px] max-w-[380px] flex-col overflow-y-auto border border-pane-border bg-pane-panel py-1 shadow-lg"
@@ -199,6 +226,19 @@ export function DormantWorkspaceTabs({
                 </button>
               );
             })}
+            {closedChats.length > 0 && (
+              <div role="presentation" className={sectionClassName}>Reopen chat</div>
+            )}
+            {closedChats.map((chat) => (
+              <DormantChatRow
+                key={chat.runId}
+                chat={chat}
+                busy={chatStates[chat.runId]?.busy ?? false}
+                error={chatStates[chat.runId]?.error}
+                onReopen={() => { void reopen(chat.runId); }}
+                className={itemClassName}
+              />
+            ))}
             {closedDocuments.length > 0 && (
               <div role="presentation" className={sectionClassName}>
                 Reopen document

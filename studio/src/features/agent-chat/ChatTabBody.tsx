@@ -156,6 +156,7 @@ export function ChatTabBody({
   hosted = false,
   preview = false,
   outsideActivityAt = null,
+  preserveOutsideActivity = false,
 }: {
   runId: string;
   /** This chat is the selected tab of the active workspace. */
@@ -166,6 +167,8 @@ export function ChatTabBody({
   preview?: boolean;
   /** A hosted chat's outside-activity mark, from its ticket row. */
   outsideActivityAt?: string | null;
+  /** An automatic reopen selection preserves the mark until explicit engagement. */
+  preserveOutsideActivity?: boolean;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const views = studioRuntime().agentChat?.views;
@@ -181,7 +184,7 @@ export function ChatTabBody({
   useOutsideActivityAcknowledgement({
     runId,
     outsideActivityAt: hosted ? outsideActivityAt : null,
-    opened: hosted && selected && pageVisible && !preview,
+    opened: hosted && selected && pageVisible && !preview && !preserveOutsideActivity,
   });
   const overlayOpen = useChatOverlayOcclusion({ hostRef, selected, views });
   const status = useChatViewState(runId);

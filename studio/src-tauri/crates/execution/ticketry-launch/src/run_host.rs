@@ -17,6 +17,7 @@ use async_trait::async_trait;
 use ticketry_runs::LaunchPreparationParticipant;
 
 use crate::chat_ticket::ChatTicket;
+use crate::delegation::{DelegationRefusal, DelegationReport, DelegationRequest};
 use crate::run_host_types::{Delivery, RunStanding};
 
 /// What a chat host needs to send the first prompt of a prepared, leased
@@ -68,6 +69,15 @@ impl fmt::Display for RunHostError {
 
 impl std::error::Error for RunHostError {}
 
+/// The failures the chat reopen patch can present to the caller.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum RunReopenError {
+    HostUnavailable,
+    ThreadGone,
+    Refused { message: String },
+    Failed,
+}
+
 /// One place runs live.
 #[async_trait]
 pub trait RunHost: Send + Sync + 'static {
@@ -100,6 +110,11 @@ pub trait RunHost: Send + Sync + 'static {
     /// Ends the run in its host and waits until the host confirms it.
     async fn end_and_confirm(&self, agent_run_id: &str) -> Result<(), RunHostError>;
 
+    /// Unsettles a closed chat and commits its reopen after readback.
+    async fn reopen(&self, _agent_run_id: &str) -> Result<(), RunReopenError> {
+        Err(RunReopenError::HostUnavailable)
+    }
+
     /// The live runs of one Work Item in this host.
     async fn live_runs(&self, work_item_id: &str) -> Result<Vec<String>, RunHostError>;
 
@@ -117,6 +132,48 @@ pub trait RunHost: Send + Sync + 'static {
         text: &str,
         key: &str,
     ) -> Result<Delivery, RunHostError>;
+
+    /// Like [`RunHost::deliver`], but sends at once instead of waiting for
+    /// the thread to go idle: the host queues the message behind a turn in
+    /// progress. A person's Run press uses it so the press never waits for
+    /// an agent's turn to end (CDN-3634). A host that cannot queue delivers.
+    async fn queue(
+        &self,
+        agent_run_id: &str,
+        text: &str,
+        key: &str,
+    ) -> Result<Delivery, RunHostError> {
+        self.deliver(agent_run_id, text, key).await
+    }
+
+    /// Renames the live run's thread, once, best-effort and unjournalled. A
+    /// run with no live thread, or whose thread is not created yet, is left
+    /// alone. An error changes nothing about the run; callers log it and go
+    /// on. Hosts without threads do nothing.
+    async fn retitle(&self, _agent_run_id: &str, _title: &str) -> Result<(), RunHostError> {
+        Ok(())
+    }
+
+    /// Delegates a subtask of the calling ticket Chat run to a child thread
+    /// (CDN-4087). Only the chat host can; every other host refuses.
+    async fn delegate(
+        &self,
+        _request: DelegationRequest,
+    ) -> Result<DelegationReport, DelegationRefusal> {
+        Err(DelegationRefusal::new(
+            "delegation_unsupported",
+            "This run host cannot delegate to a subtask.",
+        ))
+    }
+
+    /// True while the live run's thread is named but its create is not yet
+    /// accepted by the host, so a rename now would reach no thread
+    /// (CDN-3652). A caller that wants the thread renamed asks again later.
+    /// An ended run, a run whose create was refused, and hosts without
+    /// threads answer false.
+    async fn awaits_thread(&self, _agent_run_id: &str) -> Result<bool, RunHostError> {
+        Ok(false)
+    }
 }
 
 /// The late-bound chat host. Empty until the desktop (or a test) installs one;
@@ -425,6 +482,16 @@ mod tests {
         assert_eq!(slot.standing("other").await, RunStanding::Unknown);
         assert!(RunStanding::Ended.is_ended());
         assert!(!RunStanding::Ending.is_ended());
+    }
+
+    #[tokio::test]
+    async fn the_default_retitle_answers_ok_and_does_nothing() {
+        let host = FakeHost::default();
+        assert_eq!(
+            RunHost::retitle(&host, "run", "KEY \u{b7} Name \u{b7} Done").await,
+            Ok(())
+        );
+        assert_eq!(host.starts.load(Ordering::SeqCst), 0, "nothing else was asked");
     }
 
     #[tokio::test]

@@ -204,6 +204,7 @@ fn map_provider_error(error: ProviderError) -> LaunchPlanningError {
         | ProviderErrorCode::InvalidProfile
         | ProviderErrorCode::UnregisteredProfile
         | ProviderErrorCode::ProfileConflict
+        | ProviderErrorCode::InvalidModelCatalog
         | ProviderErrorCode::UnsupportedModel => LaunchPlanningErrorCode::UnsupportedModel,
     };
     LaunchPlanningError::new(code, error.message)

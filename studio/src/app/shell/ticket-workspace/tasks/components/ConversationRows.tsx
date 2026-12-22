@@ -19,6 +19,7 @@ import {
   EndChatControl,
   endedChatState,
   OutsideActivityMark,
+  useChatClosing,
   useEndChatFailed,
 } from "../../../../../features/agent-chat";
 
@@ -63,6 +64,9 @@ export function InstantRunPlanningRow({
   const live = !row.ended && isLiveAgentRunState(runState);
   // A refused End stays on its row after the selection moves on.
   const endFailed = useEndChatFailed(row.runId);
+  // While its close is in flight the row says so and takes no clicks; the
+  // keyboard steps past it (`navigationContext.ts`).
+  const closing = useChatClosing(row.runId);
   const untitled = row.name === FALLBACK_TITLE;
   const started = startedAtLabel(row.startedAt);
   return (
@@ -80,6 +84,7 @@ export function InstantRunPlanningRow({
       dragSourceProps={dragSourceProps}
       descendantIds={[]}
       showAgentBadges={false}
+      busy={closing}
       label={
         <span
           data-task-label
@@ -106,7 +111,15 @@ export function InstantRunPlanningRow({
       trailing={
         <>
           <ClaudeStartupAttentionAction runId={row.runId} />
-          {row.hosted && !row.ended && (isSelected || endFailed) ? (
+          {closing ? (
+            <span
+              data-conversation-closing
+              className="ml-2 shrink-0 text-xs text-text-muted"
+            >
+              Closing…
+            </span>
+          ) : null}
+          {!closing && row.hosted && !row.ended && (isSelected || endFailed) ? (
             <EndChatControl runId={row.runId} title={row.name} />
           ) : null}
           {row.outsideActivityAt ? <OutsideActivityMark /> : null}

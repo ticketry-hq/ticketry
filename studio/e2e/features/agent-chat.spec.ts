@@ -1,8 +1,9 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { featureSuite } from "./featureSuite";
 import { createConversationModule, fixtureConversation, observeConversationLaunch, releaseConversation, removeConversationModule } from "../conversation-support";
-import { chatHostCases, hostedRow } from "../chat-host-support";
+import { chatHostCases, hostedRow, mockChatHost } from "../chat-host-support";
 import { chatHostInstallCases } from "../chat-host-install-support";
+import { chordsSeenByT3, openT3ThreadFixture } from "../t3-details-card-support";
 
 const ORIGIN = "http://127.0.0.1:3773";
 const ENVIRONMENT = "env-e2e";
@@ -33,6 +34,8 @@ async function serveHostedChats(page: Page, moduleId: string) {
   const closes: string[] = [];
   const closed = new Set<string>();
   let refuseClose = true;
+  // When set, the next close waits for the test to release it.
+  let heldClose: Promise<void> | null = null;
   let outsideActivity = true;
   // The first End is refused, as a database error would be; the next ends the live chat.
   let refuseEnd = true;
@@ -57,6 +60,11 @@ async function serveHostedChats(page: Page, moduleId: string) {
         refuseClose = false;
         await route.fulfill({ contentType: "application/json", body: JSON.stringify({ errors: [{ message: "Fixture close refused" }] }) });
         return;
+      }
+      if (heldClose) {
+        const held = heldClose;
+        heldClose = null;
+        await held;
       }
       closed.add(id);
       if (id === LIVE_CHAT) liveEnded = true;
@@ -84,7 +92,12 @@ async function serveHostedChats(page: Page, moduleId: string) {
     await route.fulfill({ response, json: envelope });
   };
   await page.route("**/graphql", handler);
-  return { acknowledged, ends, closes };
+  const holdNextClose = (): (() => void) => {
+    let release!: () => void;
+    heldClose = new Promise<void>((resolve) => { release = resolve; });
+    return release;
+  };
+  return { acknowledged, ends, closes, holdNextClose };
 }
 
 featureSuite("agent-chat", { isolation: "case" }, () => {
@@ -336,7 +349,7 @@ featureSuite("agent-chat", { isolation: "case" }, () => {
       .toEqual({ kind: "details" });
   });
 
-  test("closes a development chat tab only, and closes a hosted chat for good", { tag: "@case-agent-chat-close" }, async ({ page }) => {
+  test("hides a development chat tab and closes a hosted chat with the host off", { tag: "@case-agent-chat-close" }, async ({ page }) => {
     await serveChatEndpoint(page, { status: 200, threads: { [runId]: "thread-e2e" } });
     const tabs = await openConversation(page, "?agent-chat=1");
     const chat = tabs.getByRole("tab", { name: /^Chat for / });
@@ -358,10 +371,11 @@ featureSuite("agent-chat", { isolation: "case" }, () => {
     await expect(tabs.getByRole("tab")).toHaveAttribute("aria-selected", "true");
     expect(await fixtureConversation(runId)).toMatchObject({ runId });
 
-    // A hosted chat closes for good. A refused close says so and keeps the
-    // tab and the row; closing again ends and closes it, its row leaves and
-    // Conversations lands on Details (New conversation), which is saved.
+    // A hosted chat can close with the host off. The browser checks the
+    // Ticketry close; chat-host tests check the queued work on reconnect.
     const hosted = await serveHostedChats(page, context.module.id);
+    await page.unroute("**/agent-chat-dev");
+    await mockChatHost(page, "off");
     await page.goto("/");
     await page.getByRole("tab", { name: context.module.name, exact: true }).click();
     const liveRow = page.locator(`[data-task-id="__instant_run__:${LIVE_CHAT}"]`);
@@ -369,6 +383,7 @@ featureSuite("agent-chat", { isolation: "case" }, () => {
     await liveRow.click();
     const liveChat = tabs.getByRole("tab", { name: "Chat for Live hosted chat" });
     await expect(liveChat).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("agent-chat-state")).toHaveAttribute("data-state", "browser-hosted");
     await page.getByRole("button", { name: "Close chat for Live hosted chat" }).click();
     // The selection moved off when the close was sent; the row stays to reselect.
     await expect(page.getByText(/^Chat could not be closed: /)).toBeVisible();
@@ -379,17 +394,35 @@ featureSuite("agent-chat", { isolation: "case" }, () => {
     await page.getByRole("button", { name: "Close chat for Live hosted chat" }).click();
     await expect(liveRow).toHaveCount(0);
     await expect(liveChat).toHaveCount(0);
-    await expect(page.getByRole("treeitem", { name: /^New conversation/ })).toHaveAttribute("aria-selected", "true");
+    const newConversation = page.getByRole("treeitem", { name: /^New conversation/ });
+    await expect(newConversation).toHaveAttribute("aria-selected", "true");
+    // The workspace hides, so the keyboard lands on the Conversations tree.
+    const conversationsTree = page.locator('[data-pane="tasks"] [role="tree"]');
+    await expect(conversationsTree).toBeFocused();
     const bucket = `__scratch__:${context.module.id}`;
-    await expect.poll(() => page.evaluate((key) =>
-      JSON.parse(localStorage.getItem("studio.activeWorkspaceByBucket:v2") ?? "{}")[key], bucket))
-      .toEqual({ kind: "details" });
+    const rememberedTarget = () => page.evaluate((key) =>
+      JSON.parse(localStorage.getItem("studio.activeWorkspaceByBucket:v2") ?? "{}")[key], bucket);
+    await expect.poll(rememberedTarget).toEqual({ kind: "details" });
 
-    // Command-W closes the selected ended chat the same way.
+    // Command-W closes the selected ended chat the same way. While the close
+    // is in flight its row reads Closing…, is busy and takes no click, and
+    // the selection, the saved target and the keyboard have already moved.
     await endedRow.click();
     await expect(tabs.getByRole("tab", { name: "Chat for Ended hosted chat" })).toHaveAttribute("aria-selected", "true");
+    await expect.poll(rememberedTarget).toEqual({ kind: "chat", agentRunId: ENDED_CHAT });
+    const releaseClose = hosted.holdNextClose();
     await page.keyboard.press("Meta+w");
+    await expect(endedRow).toHaveAttribute("aria-busy", "true");
+    await expect(endedRow).toContainText("Closing…");
+    await expect(newConversation).toHaveAttribute("aria-selected", "true");
+    await expect.poll(rememberedTarget).toEqual({ kind: "details" });
+    await expect(conversationsTree).toBeFocused();
+    // Forced: the busy row is aria-disabled, and the click must do nothing.
+    await endedRow.click({ force: true });
+    await expect(newConversation).toHaveAttribute("aria-selected", "true");
+    releaseClose();
     await expect(endedRow).toHaveCount(0);
+    await expect(newConversation).toHaveAttribute("aria-selected", "true");
     expect(hosted.closes).toEqual([LIVE_CHAT, LIVE_CHAT, ENDED_CHAT]);
 
     // A reload lists neither closed chat.
@@ -433,5 +466,49 @@ featureSuite("agent-chat", { isolation: "case" }, () => {
     await expect(tabs.getByRole("tab")).toHaveCount(1);
     await expect(tabs.getByRole("tab")).toHaveAttribute("aria-selected", "true");
     await expect(page.getByTestId("terminal-host-wrapper")).toBeVisible();
+  });
+
+  test("keeps only the Workspace rows of T3's details card and its toggle, lets Cmd+Shift+B through, and hides both when narrow", { tag: "@case-agent-chat-details-card" }, async ({ page }) => {
+    // The desktop chat view's init script on a T3-shaped thread page (the desktop
+    // WKWebView itself is checked by hand; see the feature map).
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await openT3ThreadFixture(page, "wide");
+    const card = page.locator("[data-thread-details-card]");
+    const block = (id: string) => page.locator(`[data-thread-details-block-id="${id}"]`);
+    for (const id of ["environment", "openIn", "scripts"]) await expect(block(id)).toBeVisible();
+    for (const id of ["branch", "git", "repositories", "relationships"]) await expect(block(id)).toBeHidden();
+    await expect(card.locator('section[aria-label="Version Control"]')).toBeHidden();
+    await expect(card.locator('section[aria-label="Lineage"]')).toBeHidden();
+    await expect(card).toHaveCSS("background-color", "rgb(17, 19, 23)");
+    await expect(card).toHaveCSS("border-top-color", "rgb(42, 47, 58)");
+    await expect(card).toHaveCSS("border-top-left-radius", "0px");
+
+    // The header is collapsed; of its controls only the details toggle shows.
+    const toggle = page.getByRole("button", { name: "Toggle thread details panel" });
+    await expect(toggle).toBeVisible();
+    for (const name of ["Maximize panel", "Toggle terminal drawer", "Toggle right panel", "New thread in repo"])
+      await expect(page.getByRole("button", { name })).toBeHidden();
+    await expect(page.locator("[data-chat-header]")).toHaveCSS("height", "0px");
+    const toggleBox = (await toggle.boundingBox())!;
+    const cardBox = (await card.boundingBox())!;
+    expect(cardBox.y).toBeGreaterThanOrEqual(toggleBox.y + toggleBox.height);
+
+    // Cmd+Shift+B reaches T3; the left sidebar's Cmd+B and other variants do not.
+    await page.getByLabel("Composer").focus();
+    await page.keyboard.press("Meta+Shift+B");
+    await page.keyboard.press("Meta+B");
+    await page.keyboard.press("Meta+Alt+Shift+B");
+    expect(await chordsSeenByT3(page)).toEqual(["Shift+KeyB"]);
+
+    // Narrow: T3 makes the card a popover; it and its trigger stay hidden, and so does the chord.
+    const narrow = await page.context().newPage();
+    await narrow.setViewportSize({ width: 900, height: 900 });
+    await openT3ThreadFixture(narrow, "narrow");
+    await expect(narrow.locator('[data-thread-details-panel="popover"]')).toBeHidden();
+    await expect(narrow.getByRole("button", { name: "Toggle thread details panel" })).toBeHidden();
+    await narrow.getByLabel("Composer").focus();
+    await narrow.keyboard.press("Meta+Shift+B");
+    expect(await chordsSeenByT3(narrow)).toEqual([]);
+    await narrow.close();
   });
 });

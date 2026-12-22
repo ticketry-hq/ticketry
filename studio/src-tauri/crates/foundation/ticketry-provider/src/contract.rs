@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     providers, CatalogRefreshPolicy, DirectoryTrustApproval, DirectoryTrustContext,
-    DirectoryTrustInspection, DirectoryTrustPreparation, InstallationCatalog,
+    DirectoryTrustInspection, DirectoryTrustPreparation, DiscoveredModel, InstallationCatalog,
     LaunchConstructionRequest, ProfileSelection, ProviderError, ProviderErrorCode, ProviderLaunch,
     ProviderLaunchMetadata,
 };
@@ -61,6 +61,16 @@ pub trait ProviderContract: Sync {
     fn launch_metadata(&self) -> &'static ProviderLaunchMetadata;
     fn installation_catalog(&self) -> &'static InstallationCatalog;
     fn refresh_policy(&self) -> CatalogRefreshPolicy;
+    /// Read the output of this provider's [`CatalogRefreshPolicy::ProviderCommand`].
+    ///
+    /// An unreadable or empty catalog is an error, so that a caller never
+    /// replaces known models with nothing.
+    fn parse_model_catalog(&self, _output: &[u8]) -> Result<Vec<DiscoveredModel>, ProviderError> {
+        Err(ProviderError::new(
+            ProviderErrorCode::InvalidModelCatalog,
+            "This provider does not publish a model list.",
+        ))
+    }
     fn efforts_for_model(&self, model: &str) -> Option<&'static [&'static str]>;
     fn profile_defaults(&self) -> &'static [&'static str];
     fn normalize_profiles(&self, profiles: &[String]) -> Result<Vec<String>, ProviderError>;

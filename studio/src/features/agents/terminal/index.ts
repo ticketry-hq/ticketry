@@ -123,6 +123,7 @@ export {
   acknowledgeChatOutsideActivity,
   closeChatConversation,
   endChatConversation,
+  reopenChatConversation,
 } from "./internal/chatConversationTransport";
 export { useInstantRunTicketTitle } from "./instantRunTicketTitle";
 export { UpdateInstantConversationTitleDocument } from "./generated/updateInstantConversationTitle.documents";
@@ -157,7 +158,11 @@ export {
   isTerminalInputElement,
 } from "./internal/terminalInputFocus";
 export { launchFailureMessage } from "./internal/launchFailure";
-export { launchDefaultAgent, type ChosenRunHost } from "./internal/launchDefaultAgent";
+export {
+  launchDefaultAgent,
+  type ChosenRunHost,
+  type RunItemOutcome,
+} from "./internal/launchDefaultAgent";
 export { createWorkItemShell } from "./workItemShell";
 export { refreshTerminalHoldings } from "./refresh";
 export {

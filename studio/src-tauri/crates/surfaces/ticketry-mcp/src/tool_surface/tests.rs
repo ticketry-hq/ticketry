@@ -60,9 +60,9 @@ fn provider_operations_are_every_published_tool_plus_lifecycle() {
     assert_eq!(
         expected.len(),
         if ticketry_edition::has(ticketry_edition::EditionCapability::SprintPlanning) {
-            39
+            40
         } else {
-            34
+            35
         }
     );
     assert_eq!(allowed_provider_operations(), expected);

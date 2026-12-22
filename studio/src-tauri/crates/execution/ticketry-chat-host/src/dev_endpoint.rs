@@ -153,12 +153,9 @@ impl DevEndpoint {
         if file
             .threads
             .iter()
-            .any(|(run, thread)| run.is_empty() || !is_route_segment(thread))
+            .any(|(run, thread)| run.is_empty() || !is_thread_id(thread))
         {
-            return Err(invalid(
-                "threads",
-                "must map run ids to single URL path segments",
-            ));
+            return Err(invalid("threads", "must map run ids to T3 thread ids"));
         }
         if !file.bearer_token_file.is_absolute() {
             return Err(invalid("bearerTokenFile", "must be an absolute path"));
@@ -195,9 +192,14 @@ impl DevEndpoint {
         self.threads.get(agent_run_id).map(String::as_str)
     }
 
-    /// The route path of a thread on this host: `/<environment>/<thread>`.
+    /// The route path of a thread on this host: `/<environment>/<thread>`,
+    /// the thread id encoded as one segment (see `ChatEndpoint::thread_path`).
     pub fn thread_path(&self, thread_id: &str) -> String {
-        format!("/{}/{}", self.environment_id, thread_id)
+        format!(
+            "/{}/{}",
+            self.environment_id,
+            crate::thread_route::encode_component(thread_id)
+        )
     }
 
     /// True when `url` is on this sidecar's origin.
@@ -239,6 +241,12 @@ fn is_route_segment(value: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
         && value != "."
         && value != ".."
+}
+
+/// A route segment, or T3's id for a delegated child, which also holds `:`
+/// and `%`. [`DevEndpoint::thread_path`] encodes both.
+fn is_thread_id(value: &str) -> bool {
+    is_route_segment(&value.replace([':', '%'], "-"))
 }
 
 trait ClassifyReason {

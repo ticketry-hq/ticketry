@@ -368,3 +368,6 @@ mod first_turn;
 
 #[path = "watcher_reopen_tests.rs"]
 mod reopen;
+
+#[path = "watcher_ended_settlement_tests.rs"]
+mod ended_settlement;

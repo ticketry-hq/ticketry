@@ -57,6 +57,12 @@ async fn both_endpoints_satisfy_the_contract() {
     for endpoint in [&fixture.dev, &fixture.supervised] {
         assert_eq!(endpoint.origin(), server.origin());
         assert_eq!(endpoint.thread_path("t"), "/env-fake/t");
+        // A delegated child's id is one segment, encoded as T3's router
+        // builds it, so the route lock never reads the page as drifting.
+        assert_eq!(
+            endpoint.thread_path("thread:delegated-task:ticketry-delegate-1"),
+            "/env-fake/thread%3Adelegated-task%3Aticketry-delegate-1"
+        );
         assert!(endpoint.is_on_origin(&format!("{}/env-fake/t", server.origin())));
         assert!(!endpoint.is_on_origin(&format!("{}0/x", server.origin())));
         let debug = format!("{endpoint:?} {:?}", endpoint.public_view());

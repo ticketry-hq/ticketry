@@ -231,6 +231,33 @@ async fn count(database: &DatabaseConnection, table: &str) -> i64 {
         .unwrap()
 }
 
+/// The claimed child's Work Item name, as the fixture seeded it.
+async fn child_name(database: &DatabaseConnection) -> String {
+    database
+        .query_one_raw(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "SELECT name FROM worktracker_issue WHERE id = ?",
+            [CLAIMED_CHILD.replace('-', "").into()],
+        ))
+        .await
+        .unwrap()
+        .expect("the claimed child's Work Item")
+        .try_get::<String>("", "name")
+        .unwrap()
+}
+
+async fn rename_child(database: &DatabaseConnection, name: &str) {
+    let renamed = database
+        .execute_raw(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "UPDATE worktracker_issue SET name = ? WHERE id = ?",
+            [name.into(), CLAIMED_CHILD.replace('-', "").into()],
+        ))
+        .await
+        .unwrap();
+    assert_eq!(renamed.rows_affected(), 1);
+}
+
 async fn written(database: &DatabaseConnection) -> (i64, i64) {
     (
         count(database, "runs_launch_effects").await,
@@ -306,11 +333,43 @@ mod chat_ticket_launch {
         assert_eq!(start.model.as_deref(), Some("slice6-model"));
         let ticket = start.ticket.clone().expect("ticket material");
         assert_eq!(ticket.key, "T893-893");
+        assert_eq!(ticket.name, child_name(&fixture.database).await);
         assert_eq!(ticket.state_name, "Todo");
         assert_eq!(ticket.branch, "ticketry-893");
         assert_eq!(ticket.reasoning.as_deref(), Some("low"));
         assert!(!start.worktree_path.is_empty());
         assert_eq!(start.prompt, "Implement this Story.");
+    }
+
+    /// The name is captured at preparation: a rename before the start, or
+    /// between a start and its resend, never reaches the ticket material, so
+    /// the journalled `thread.create` title cannot change mid-launch.
+    #[tokio::test]
+    async fn a_rename_after_preparation_does_not_change_the_ticket_material() {
+        let fixture = fixture().await;
+        fixture.host.accepting.store(true, Ordering::SeqCst);
+        let decision = decision("codex", None);
+        let original = child_name(&fixture.database).await;
+        let prepared = fixture
+            .service
+            .prepare_chat_ticket(request(&decision), &decision, None)
+            .await
+            .unwrap();
+        rename_child(&fixture.database, "Renamed mid-launch").await;
+        fixture
+            .service
+            .start_chat_ticket(prepared.clone())
+            .await
+            .unwrap();
+        rename_child(&fixture.database, "Renamed again").await;
+        fixture.service.start_chat_ticket(prepared).await.unwrap();
+        let starts = fixture.host.starts.lock().unwrap().clone();
+        assert_eq!(starts.len(), 2);
+        for start in &starts {
+            let ticket = start.ticket.as_ref().expect("ticket material");
+            assert_eq!(ticket.name, original);
+        }
+        assert_eq!(starts[0], starts[1], "a resend carries the same material");
     }
 
     /// Once the lease is held, recovery sends or settles the launch, so a

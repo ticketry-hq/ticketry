@@ -277,3 +277,46 @@ mod launch_end_settlement {
         assert_eq!(end.launch, EndedLaunch::None);
     }
 }
+
+#[tokio::test]
+async fn closing_an_ended_chat_records_its_author_and_owes_settlement_only_with_a_thread() {
+    use ticketry_runs::{close_chat_run, due_thread_settlements};
+
+    let (_directory, database) = store().await;
+    for (seed, thread) in [("with-thread", "'t'"), ("no-thread", "NULL")] {
+        let run = ticket_launch(&database, seed).await;
+        database
+            .execute_unprepared(&format!(
+                "UPDATE agent_runs SET ended_at = '2026-12-09T00:00:00Z',
+             t3_environment_id = 'env', t3_thread_id = {thread} WHERE id = '{run}'"
+            ))
+            .await
+            .unwrap();
+        close_chat_run(&database, &run).await.unwrap();
+        assert_eq!(
+            rows(
+                &database,
+                &format!(
+                    "SELECT closed_by FROM agent_runs WHERE id = '{run}' AND closed_at IS NOT NULL"
+                )
+            )
+            .await,
+            ["person"]
+        );
+    }
+    let debt = due_thread_settlements(&database, "env").await.unwrap();
+    assert_eq!(debt.len(), 1);
+    assert_eq!(debt[0].agent_run_id, "run-with-thread");
+    assert_eq!(debt[0].thread_id, "t");
+    assert_eq!(debt[0].attempts, 0);
+    close_chat_run(&database, "run-with-thread").await.unwrap();
+    assert_eq!(
+        due_thread_settlements(&database, "env").await.unwrap(),
+        debt
+    );
+    assert!(
+        rows(&database, "SELECT agent_run_id FROM t3_cleanup_journal")
+            .await
+            .is_empty()
+    );
+}

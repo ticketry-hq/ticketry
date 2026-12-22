@@ -7,3 +7,4 @@ export type {
   TicketLaunchContext,
   WorkspaceLauncherContext,
 } from "./types";
+export { dormantConversationChats, type DormantChatEntry } from "./internal/dormantChatEntry";

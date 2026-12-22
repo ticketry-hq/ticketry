@@ -17,6 +17,54 @@ fn a_live_thread_is_present() {
 }
 
 #[test]
+fn an_older_snapshot_has_no_settlement_fields() {
+    let SnapshotRead::Present(snapshot) = snapshot_from_answer(200, &snapshot("null", "null"))
+    else {
+        panic!("older snapshot did not parse");
+    };
+    let thread = snapshot.projection.thread;
+    assert_eq!(thread.settled_override, None);
+    assert_eq!(thread.settled_at, None);
+    assert_eq!(thread.unsettled_at, None);
+    assert!(!thread.is_settled());
+}
+
+#[test]
+fn a_null_override_does_not_read_as_settled() {
+    let body = br#"{"projection":{"thread":{"settledOverride":null,"settledAt":null,"unsettledAt":null}}}"#;
+    let SnapshotRead::Present(snapshot) = snapshot_from_answer(200, body) else {
+        panic!("snapshot with a null override did not parse");
+    };
+    assert!(!snapshot.projection.thread.is_settled());
+}
+
+#[test]
+fn the_settle_and_unsettle_recordings_keep_their_overrides_and_timestamps() {
+    const RECORDING: &str = include_str!(
+        "../../../../../../docs/plans/2026-12-07-t3-chat-host-phase0/frames/settle.ndjson"
+    );
+    for (line, override_value, settled_at, unsettled_at, is_settled) in [
+        (22, "settled", Some("2026-12-09T20:08:07.486Z"), None, true),
+        (40, "active", None, Some("2026-12-09T20:08:07.549Z"), false),
+    ] {
+        let entry: serde_json::Value =
+            serde_json::from_str(RECORDING.lines().nth(line - 1).unwrap()).unwrap();
+        assert_eq!(entry["dir"], "http<");
+        assert_eq!(entry["status"], 200);
+        let body = serde_json::to_vec(&entry["body"]).unwrap();
+        let SnapshotRead::Present(snapshot) = snapshot_from_answer(200, &body) else {
+            panic!("recorded snapshot on line {line} did not parse");
+        };
+        let thread = snapshot.projection.thread;
+        assert_eq!(thread.settled_override.as_deref(), Some(override_value));
+        assert_eq!(thread.settled_at.as_deref(), settled_at);
+        assert_eq!(thread.unsettled_at.as_deref(), unsettled_at);
+        assert_eq!(thread.is_settled(), is_settled);
+        assert_eq!(thread.closure(), ThreadClosure::Open);
+    }
+}
+
+#[test]
 fn archived_and_deleted_are_read_from_their_timestamps() {
     let at = "\"2026-12-07T10:00:00.000Z\"";
     assert_eq!(
@@ -83,7 +131,9 @@ const SNAPSHOTS: &str = concat!(
 );
 
 /// `codex-shell-after.json` is a list of thread summaries, not a snapshot.
-const NOT_SNAPSHOTS: &[&str] = &["codex-shell-after.json"];
+/// `delegation-0.1.14.json` is a request with three trimmed projections
+/// (CDN-4086), read by `test_delegation_fixture.rs`.
+const NOT_SNAPSHOTS: &[&str] = &["codex-shell-after.json", "delegation-0.1.14.json"];
 
 #[test]
 fn every_phase_zero_snapshot_parses_with_its_runs_and_requests() {

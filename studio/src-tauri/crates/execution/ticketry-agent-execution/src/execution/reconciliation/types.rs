@@ -13,6 +13,12 @@ pub struct ExecutionReconciliationReport {
     pub diagnostics: Vec<String>,
     pub roots: Vec<RootReconciliation>,
     pub next_root_id: Option<String>,
+    /// The live chat runs whose threads were asked to take their ticket's
+    /// new state as their title (CDN-3650). Best-effort; never a failure.
+    pub thread_renames: Vec<String>,
+    /// The live chat runs not renamed yet because their host has not created
+    /// their threads; a later pass renames them (CDN-3652).
+    pub thread_renames_awaiting: Vec<String>,
 }
 
 impl ExecutionReconciliationReport {
@@ -31,6 +37,9 @@ impl ExecutionReconciliationReport {
             .append(&mut other.automation_failures);
         self.diagnostics.append(&mut other.diagnostics);
         self.roots.append(&mut other.roots);
+        self.thread_renames.append(&mut other.thread_renames);
+        self.thread_renames_awaiting
+            .append(&mut other.thread_renames_awaiting);
         self.next_root_id = other.next_root_id;
     }
 }

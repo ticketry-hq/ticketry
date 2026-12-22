@@ -2,9 +2,10 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use ticketry_provider::{
-    provider_contract, CatalogRefreshPolicy, DirectoryTrustContext, DirectoryTrustInspection,
-    DirectoryTrustPreparation, LaunchConstructionRequest, ProfileSelection, Provider,
-    ProviderErrorCode, ProviderLaunch, ProviderLaunchKind, ProviderOptions,
+    provider_contract, CatalogCommand, CatalogRefreshPolicy, DirectoryTrustContext,
+    DirectoryTrustInspection, DirectoryTrustPreparation, LaunchConstructionRequest,
+    ProfileSelection, Provider, ProviderErrorCode, ProviderLaunch, ProviderLaunchKind,
+    ProviderOptions,
 };
 
 #[test]
@@ -60,7 +61,10 @@ fn registered_providers_publish_the_shipping_installation_catalog() {
                     "gpt-5.4",
                     &["minimal", "low", "medium", "high", "xhigh"][..]
                 )],
-                CatalogRefreshPolicy::PersistedDatabase,
+                CatalogRefreshPolicy::ProviderCommand(CatalogCommand {
+                    args: &["debug", "models"],
+                    retained_models: &["glm-5.3-flash"],
+                }),
             ),
             (
                 "gemini",

@@ -1,9 +1,9 @@
 use crate::{
-    catalog::efforts_for, launch, profile, trust, CatalogRefreshPolicy, DirectoryTrustApproval,
-    DirectoryTrustContext, DirectoryTrustInspection, DirectoryTrustPreparation,
-    InstallationCatalog, LaunchConstructionRequest, ModelDefinition, ProfileSelection, Provider,
-    ProviderContract, ProviderError, ProviderLaunch, ProviderLaunchMetadata, ProviderMetadata,
-    TimeoutUnit,
+    catalog::efforts_for, codex_model_catalog, launch, profile, trust, CatalogCommand,
+    CatalogRefreshPolicy, DirectoryTrustApproval, DirectoryTrustContext, DirectoryTrustInspection,
+    DirectoryTrustPreparation, DiscoveredModel, InstallationCatalog, LaunchConstructionRequest,
+    ModelDefinition, ProfileSelection, Provider, ProviderContract, ProviderError, ProviderLaunch,
+    ProviderLaunchMetadata, ProviderMetadata, TimeoutUnit,
 };
 
 pub(crate) struct Codex;
@@ -46,6 +46,12 @@ const CATALOG: InstallationCatalog = InstallationCatalog {
     default_effort: None,
 };
 
+// GLM runs through a Codex model provider, so Codex never lists it.
+const MODEL_CATALOG_COMMAND: CatalogCommand = CatalogCommand {
+    args: &["debug", "models"],
+    retained_models: &["glm-5.3-flash"],
+};
+
 impl ProviderContract for Codex {
     fn metadata(&self) -> &'static ProviderMetadata {
         &METADATA
@@ -57,7 +63,10 @@ impl ProviderContract for Codex {
         &CATALOG
     }
     fn refresh_policy(&self) -> CatalogRefreshPolicy {
-        CatalogRefreshPolicy::PersistedDatabase
+        CatalogRefreshPolicy::ProviderCommand(MODEL_CATALOG_COMMAND)
+    }
+    fn parse_model_catalog(&self, output: &[u8]) -> Result<Vec<DiscoveredModel>, ProviderError> {
+        codex_model_catalog::parse(output)
     }
     fn efforts_for_model(&self, model: &str) -> Option<&'static [&'static str]> {
         efforts_for(&CATALOG, model)

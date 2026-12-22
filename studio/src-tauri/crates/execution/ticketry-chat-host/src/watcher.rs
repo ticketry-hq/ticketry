@@ -16,13 +16,13 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use sea_orm::TransactionTrait;
-use ticketry_runs::{LifecycleFact, RunsPersistenceError};
+use ticketry_runs::{end_live_chat_for_settlement, LifecycleFact, RunsPersistenceError};
 use tokio::sync::{watch, Notify};
 use tokio::task::JoinHandle;
 use tokio::time::{Instant, MissedTickBehavior};
 
-use crate::chat_endpoint::ChatEndpoint;
-use crate::command_journal::CommandJournal;
+use crate::chat_endpoint::{ChatEndpoint, SupervisedEndpoint};
+use crate::ended_chat_watch::observe_ended_chat;
 use crate::first_turn_check::check_first_turn;
 use crate::host_status::ChatHostStatus;
 use crate::launch_participant::TICKET_SCOPE;
@@ -30,7 +30,6 @@ use crate::launch_recovery::ChatLaunchRecovery;
 use crate::launch_service::ChatRunHost;
 use crate::lifecycle_mapping::stored_time;
 use crate::lifecycle_mapping::{map_snapshot, state_of, MappedFact, WatchCursor};
-use crate::outside_activity::{outside_turn, record};
 use crate::run_end::end_by_host;
 use crate::t3_watch_store::{ended_runs, live_runs, save_cursor, WatchedRun};
 use crate::thread_snapshot::{fetch_snapshot, SnapshotRead, ThreadClosure, ThreadStanding};
@@ -191,7 +190,7 @@ impl Watcher {
         for run in runs {
             let read = fetch_snapshot(endpoint.origin(), &bearer, &run.thread_id).await;
             pass.polled += 1;
-            if let Err(error) = self.follow(&run, read, &mut pass).await {
+            if let Err(error) = self.follow(&endpoint, &run, read, &mut pass).await {
                 log("run", error);
             }
         }
@@ -200,6 +199,7 @@ impl Watcher {
 
     async fn follow(
         &self,
+        endpoint: &SupervisedEndpoint,
         run: &WatchedRun,
         read: SnapshotRead,
         pass: &mut WatchPass,
@@ -209,6 +209,26 @@ impl Watcher {
             SnapshotRead::Unreachable => return Ok(()),
             SnapshotRead::Missing => (ThreadStanding::Missing, None),
             SnapshotRead::Present(snapshot) => {
+                let thread = &snapshot.projection.thread;
+                if thread.closure() == ThreadClosure::Open && thread.is_settled() {
+                    if self
+                        .host
+                        .ready_endpoint()
+                        .ok()
+                        .is_some_and(|current| std::ptr::eq(current.as_ref(), endpoint))
+                        && end_live_chat_for_settlement(
+                            &self.host.database,
+                            &run.id,
+                            endpoint.environment_id(),
+                            &run.thread_id,
+                            thread.settled_at.as_deref(),
+                        )
+                        .await?
+                    {
+                        pass.ended += 1;
+                    }
+                    return Ok(());
+                }
                 let (facts, cursor) = map_snapshot(&run.cursor, &snapshot);
                 pass.facts += self.apply(run, facts, &cursor).await?;
                 if first_turn_due(run, &snapshot, &cursor) {
@@ -291,19 +311,20 @@ impl Watcher {
         Ok(applied)
     }
 
-    /// The most recent ended chats: a turn started after the end marks them.
+    /// The most recently ended, closed or reopened chats.
     pub(crate) async fn poll_ended(&self) -> WatchPass {
         let mut pass = WatchPass::default();
         let Ok(endpoint) = self.host.ready_endpoint() else {
             return pass;
         };
-        let runs = match ended_runs(&self.host.database, endpoint.environment_id(), ENDED_CHATS).await {
-            Ok(runs) => runs,
-            Err(error) => {
-                log("ended scan", error);
-                return pass;
-            }
-        };
+        let runs =
+            match ended_runs(&self.host.database, endpoint.environment_id(), ENDED_CHATS).await {
+                Ok(runs) => runs,
+                Err(error) => {
+                    log("ended scan", error);
+                    return pass;
+                }
+            };
         let bearer = endpoint.bearer_token();
         for run in runs {
             let SnapshotRead::Present(snapshot) =
@@ -312,30 +333,10 @@ impl Watcher {
                 continue;
             };
             pass.polled += 1;
-            let journaled =
-                match CommandJournal::journaled_message_ids(&self.host.database, &run.id).await {
-                    Ok(ids) => ids,
-                    Err(error) => {
-                        log("outside activity", error);
-                        continue;
-                    }
-                };
-            let (at, cursor) = outside_turn(&run, &snapshot, &journaled);
-            if at.is_none() && cursor == run.cursor {
-                continue;
-            }
-            match record(
-                &self.host.runs,
-                &self.host.database,
-                &run,
-                at.as_deref(),
-                &cursor,
-            )
-            .await
-            {
+            match observe_ended_chat(&self.host, endpoint.environment_id(), &run, &snapshot).await {
                 Ok(true) => pass.marked += 1,
                 Ok(false) => {}
-                Err(error) => log("outside activity", error),
+                Err(error) => log("ended chat", error),
             }
         }
         pass
@@ -376,3 +377,7 @@ fn passed_first_run(
 #[cfg(test)]
 #[path = "watcher_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "watcher_live_settlement_tests.rs"]
+mod live_settlement_tests;

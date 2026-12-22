@@ -180,10 +180,12 @@ impl TerminalLaunchService {
         }
     }
 
-    /// The ticket's key, branch and repository root, read before anything
-    /// is written. The thread is created on the branch checked out in the
-    /// ticket's folder: its task worktree, or the module checkout when the
-    /// ticket has none (D-33). A folder that is not a Git checkout on a
+    /// The ticket's key, name, branch and repository root, read before
+    /// anything is written. The name is captured here once: the journalled
+    /// `thread.create` title is built from this copy, never re-read. The
+    /// thread is created on the branch checked out in the ticket's folder:
+    /// its task worktree, or the module checkout when the ticket has none
+    /// (D-33). A folder that is not a Git checkout on a
     /// branch is refused rather than run elsewhere.
     async fn ticket_material(
         &self,
@@ -210,6 +212,7 @@ impl TerminalLaunchService {
         .await?;
         Ok(ChatTicket {
             key: format!("{slug}-{}", task.sequence_id),
+            name: task.name,
             state_name: decision.state_name.clone().unwrap_or_default(),
             branch: checkout.branch,
             reasoning: decision.reasoning.clone(),

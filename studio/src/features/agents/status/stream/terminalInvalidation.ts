@@ -1,7 +1,7 @@
 import { useTerminalStore } from "../../terminal/internal/sessionStore";
 import { refreshTerminalHoldings } from "../../terminal/refresh";
 
-export { refreshTerminalHoldings } from "../../terminal/refresh";
+export { refreshTerminalHoldings, refreshTerminalHoldingsAfterWrite } from "../../terminal/refresh";
 
 export function settleTerminalHolding(agentRunId: string): void {
   settleTerminalHoldings([agentRunId]);

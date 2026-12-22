@@ -8,6 +8,12 @@
 //! Only the call that journaled the row sends it; a reply lost after
 //! journaling answers `InFlight`, and recovery resends the row with its
 //! saved ids.
+//!
+//! A person's Run press (CDN-3634) does not wait for idle: T3 queues a
+//! dispatch behind the thread's active run and starts it at once when there
+//! is none (pinned T3 0.1.14 treats `start_immediately` and
+//! `queue_after_active` alike for a busy thread), so the press returns as
+//! soon as T3 answers and the row is journaled before it does.
 
 use std::time::Duration;
 
@@ -28,6 +34,15 @@ use crate::run_cleanup::idle_bound;
 use crate::thread_projection::{read_projection, ProjectionRead};
 
 const IDLE_POLL: Duration = Duration::from_millis(250);
+
+/// Whether a follow-up waits for the thread to go idle before it is sent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum IdleWait {
+    /// A handoff move: wait for the turn in progress, up to the idle bound.
+    UntilIdle,
+    /// A Run press: send now; T3 queues it behind a turn in progress.
+    Queue,
+}
 
 /// The answer a keyed row already gives.
 fn recorded(command: &JournaledCommand) -> Delivery {
@@ -51,6 +66,7 @@ impl ChatRunHost {
         agent_run_id: &str,
         text: &str,
         key: &str,
+        wait: IdleWait,
     ) -> Result<Delivery, RunHostError> {
         if let Some(command) = CommandJournal::dispatch_for_key(&self.database, agent_run_id, key)
             .await
@@ -60,7 +76,9 @@ impl ChatRunHost {
         }
         let endpoint = self.ready_endpoint()?;
         let thread_id = self.live_thread(agent_run_id).await?;
-        wait_for_idle(&endpoint, &thread_id, idle_bound()).await?;
+        if wait == IdleWait::UntilIdle {
+            wait_for_idle(&endpoint, &thread_id, idle_bound()).await?;
+        }
         let command_id = mint_id("ticketry-message-command");
         let message_id = mint_id("ticketry-message");
         let command = dispatch_message(&command_id, &thread_id, &message_id, text);

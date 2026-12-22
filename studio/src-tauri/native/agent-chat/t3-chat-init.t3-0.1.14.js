@@ -24,7 +24,7 @@
     localStorage.setItem("t3code:theme-follow-system", "false");
   } catch (e) {}
 
-  // Chrome CSS. Runtime: header, sidebar, control and details panel report hidden; the
+  // Chrome CSS. Runtime: header, sidebar and control report hidden; the
   // sidebar gap is inferred from the 1100 px chat column, not queried.
   // The hiding rules are Phase 0's t3-chat-chrome.t3-0.1.14.css (docs/plans/…-phase0/chrome,
   // kept as evidence); this file is now the one source.
@@ -38,15 +38,48 @@
   // html[data-theme-id] block would otherwise point the tokens at a T3 theme's colours.
   // The composer sets its own --chat-composer-* tokens by class on its element, so those,
   // the grain texture and the radii are set on every element, not only inherited from root.
+  //
+  // The thread details card (CDN-3616) stays: T3 shows it inline at the top right when the
+  // view is wide enough (about 1050 px and up in a probe). It keeps only the Workspace rows:
+  // the machine, Open in <editor> and Add project script. Branch, Publish repository,
+  // Changes and the rest act on a worktree Ticketry owns, or open other threads, so their
+  // blocks are hidden by their data-thread-details-block-id (the order list in T3's
+  // threadDetailsItems). Below that width T3 makes the card a popover; it is hidden
+  // instead, so the narrow chat keeps its whole width.
+  //
+  // The header stays out of sight but is collapsed, not display:none, so its fixed titlebar
+  // controls survive. Of those only T3's own "Toggle thread details panel" button shows; the
+  // card is moved below it, where T3 puts it when its header shows. In popover mode that
+  // button becomes the popover's trigger (aria-haspopup), and is hidden with the popover.
   const css = `
 [data-slot="sidebar"][data-side="left"] { display: none !important; }
 [data-slot="sidebar-gap"]               { display: none !important; }
 [data-slot="sidebar-restore-edge"]      { display: none !important; }
 [data-sidebar-control]                  { display: none !important; }
-[data-chat-header] { display: none !important; }
-[data-chat-column] { --chat-header-height: 0px !important; }
-[data-thread-details-panel] { display: none !important; }
 [data-slot="sidebar"][data-mobile="true"] { display: none !important; }
+
+[data-chat-header] {
+  height: 0 !important; min-height: 0 !important; padding: 0 !important;
+  border: 0 !important; overflow: visible !important; visibility: hidden !important;
+}
+[data-chat-column] { --chat-header-height: 0px !important; }
+[data-workspace-titlebar-controls] > :not(:has([data-panel-layout-controls])) { display: none !important; }
+[data-panel-layout-controls] > :not([data-thread-panel-toggle]) { display: none !important; }
+[data-thread-panel-toggle] { visibility: visible !important; }
+[data-thread-panel-toggle]:has([aria-haspopup]) { display: none !important; }
+
+[data-thread-details-panel="inline"] { margin-top: 40px !important; }
+[data-thread-details-card] {
+  background-color: #111317 !important; border-color: #2a2f3a !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}
+[data-thread-details-panel="popover"] { display: none !important; }
+[data-thread-details-block-id]:not([data-thread-details-block-id="environment"]):not([data-thread-details-block-id="openIn"]):not([data-thread-details-block-id="scripts"]) {
+  display: none !important;
+}
+[data-thread-details-card] section:not(:has([data-thread-details-block-id="environment"], [data-thread-details-block-id="openIn"], [data-thread-details-block-id="scripts"])) {
+  display: none !important;
+}
 
 :root {
   color-scheme: dark !important;
@@ -150,6 +183,9 @@ html, body { background-color: #111317 !important; }
   // mod+shift+t reopen closed, mod+z thread undo (can undo an archive), mod+alt+enter send and
   // new thread, mod+j T3 terminal, mod+shift+x / g / l workspace, branch, previous worktree.
   // Known cost: blocking mod+b also blocks composer bold.
+  // Let through: Cmd+Shift+B exactly (mod+shift+b, threadPanel.toggle), which opens and
+  // closes the thread details card. Studio's own chat chords do not use it (Module
+  // Manager is Cmd+Shift+M), and the left sidebar's mod+b stays blocked.
   const letters = new Set(["k", "p", "n", "o", "u", "b"]);
   const brackets = new Set(["[", "]", "{", "}"]);
   window.addEventListener("keydown", (e) => {
@@ -159,10 +195,14 @@ html, body { background-color: #111317 !important; }
     const keyIsLetter = /^[a-z]$/.test(key);
     const physical = !keyIsLetter && codeLetter ? codeLetter[1].toLowerCase() : "";
     const isLetter = (l) => key === l || physical === l;
-    const blocked =
+    // While the view is narrow the toggle is the popover's trigger and the popover is hidden;
+    // opening it would put the keyboard in a dialog nobody can see, so the chord stays blocked.
+    const threadDetailsToggle = e.shiftKey && !e.altKey && !e.ctrlKey && key === "b" &&
+      !document.querySelector("[data-thread-panel-toggle] [aria-haspopup]");
+    const blocked = !threadDetailsToggle && (
       [...letters].some(isLetter) ||
       brackets.has(key) || e.code === "BracketLeft" || e.code === "BracketRight" ||
-      (e.shiftKey && isLetter("f")); // plain Cmd+F stays free
+      (e.shiftKey && isLetter("f"))); // plain Cmd+F stays free
     if (blocked) {
       e.stopImmediatePropagation();
       e.preventDefault();

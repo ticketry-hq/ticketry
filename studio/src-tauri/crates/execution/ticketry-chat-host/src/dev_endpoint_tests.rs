@@ -76,6 +76,19 @@ fn thread_ids_must_be_single_path_segments() {
 }
 
 #[test]
+fn a_delegated_child_id_is_accepted_and_encoded_as_one_segment() {
+    let child = "thread:delegated-task:ticketry-delegate%3A7f0c";
+    let (_dir, path) = write(&VALID.replace("g1c-cl-r1", child));
+    let endpoint = DevEndpoint::from_file(&path).unwrap();
+    assert_eq!(endpoint.thread_for_run("run-1"), Some(child));
+    assert_eq!(
+        endpoint.thread_path(child),
+        "/bd74c290-b7f0-4a05-99c7-6df315954b43/\
+         thread%3Adelegated-task%3Aticketry-delegate%253A7f0c"
+    );
+}
+
+#[test]
 fn a_malformed_file_never_echoes_its_contents() {
     let (_dir, path) = write(r#"{"origin": "http://127.0.0.1:1", "secretish": "s3cr3t"}"#);
     let error = DevEndpoint::from_file(&path).unwrap_err().to_string();

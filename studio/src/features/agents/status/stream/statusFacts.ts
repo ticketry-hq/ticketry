@@ -57,6 +57,7 @@ export interface AgentRunFact {
 export interface AgentRunActivityFact {
   readonly family: "agent_run_activity";
   readonly run: RunRecord;
+  readonly occurredAt: string;
 }
 
 export interface WorkItemFact {
@@ -246,6 +247,7 @@ export function readStatusFact(frame: RunStatusEventFrame): StatusFact | null {
       return {
         family: "agent_run_activity",
         run,
+        occurredAt: text(payload.at) ?? frame.committed_at,
       };
     }
     case WORK_ITEM_CHANGED:

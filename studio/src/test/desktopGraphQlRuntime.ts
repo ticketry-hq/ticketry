@@ -194,6 +194,10 @@ export function terminalSessionReadExecutor(
         },
       } as never;
     }
+    if (operation === "TaskChatRuns") {
+      const empty = { __typename: "AgentRunsConnection", nodes: [] };
+      return { ended: empty, reopened: empty, closed: empty, latest: empty } as never;
+    }
     if (operation === "TaskTerminalSessions") {
       const sessions = await fixture.readTaskTerminalSessions(input.taskId);
       return {

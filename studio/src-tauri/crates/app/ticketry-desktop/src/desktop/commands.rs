@@ -52,7 +52,7 @@ pub async fn desktop_launch_default_coding_agent(
         .clone()
         .ok_or_else(|| "terminal launch is unavailable".to_owned())?;
     let cleanup = ticketry_terminal::TerminalCleanupService::with_tmux(database.clone());
-    let session = ticketry_agent_execution::launch_run_item(
+    let launched = ticketry_agent_execution::launch_run_item(
         database,
         &terminal_launch,
         &cleanup,
@@ -60,7 +60,12 @@ pub async fn desktop_launch_default_coding_agent(
         host,
     )
     .await?;
-    Ok(serde_json::json!({ "agent_run_id": session.agent_run_id }))
+    // `delivery` says whether a run started or the state's prompt went to
+    // the ticket's running chat (CDN-3634), so the page selects that chat.
+    Ok(serde_json::json!({
+        "agent_run_id": launched.run.agent_run_id,
+        "delivery": launched.delivery.as_str(),
+    }))
 }
 
 /// The host a person chose, allowlisted; an unknown value is refused.

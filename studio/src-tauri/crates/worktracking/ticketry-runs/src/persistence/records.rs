@@ -55,6 +55,7 @@ pub struct AgentRunHolding {
     /// When a person closed this chat-hosted run. A closed run gets no
     /// ticket Chat tab; outside activity clears it.
     pub closed_at: Option<String>,
+    pub reopened_at: Option<String>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

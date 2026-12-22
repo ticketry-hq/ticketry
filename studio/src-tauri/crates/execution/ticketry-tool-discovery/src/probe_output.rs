@@ -1,32 +1,44 @@
-//! Collect version output under one deadline, including inherited pipes.
+//! Collect a tool's output under one deadline, including inherited pipes.
 
 use std::io::{self, Read};
 use std::process::{Child, Command, Output};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-const MAX_OUTPUT: usize = 64 * 1024;
 const POLL_INTERVAL: Duration = Duration::from_millis(10);
 
-pub(super) fn collect(command: &mut Command, timeout: Duration) -> Result<Output, String> {
+/// How long a tool may run, and how much of each stream is kept.
+#[derive(Clone, Copy)]
+pub(super) struct OutputLimits {
+    pub timeout: Duration,
+    pub max_bytes: usize,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum CollectError {
+    NotStarted,
+    Unreadable,
+    TimedOut,
+}
+
+pub(super) fn collect(command: &mut Command, limits: OutputLimits) -> Result<Output, CollectError> {
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
         command.process_group(0);
     }
-    let deadline = Instant::now() + timeout;
-    let mut process = ProbeProcess(
-        command
-            .spawn()
-            .map_err(|_| "version probe could not start")?,
-    );
-    let stdout = reader(process.0.stdout.take().ok_or("missing probe stdout")?)?;
-    let stderr = reader(process.0.stderr.take().ok_or("missing probe stderr")?)?;
+    let deadline = Instant::now() + limits.timeout;
+    let mut process = ProbeProcess(command.spawn().map_err(|_| CollectError::NotStarted)?);
+    let stdout = reader(
+        process.0.stdout.take().ok_or(CollectError::Unreadable)?,
+        limits.max_bytes,
+    )?;
+    let stderr = reader(
+        process.0.stderr.take().ok_or(CollectError::Unreadable)?,
+        limits.max_bytes,
+    )?;
     loop {
-        let status = process
-            .0
-            .try_wait()
-            .map_err(|_| "version probe could not be read")?;
+        let status = process.0.try_wait().map_err(|_| CollectError::Unreadable)?;
         if let Some(status) = status {
             if stdout.is_finished() && stderr.is_finished() {
                 return Ok(Output {
@@ -37,15 +49,18 @@ pub(super) fn collect(command: &mut Command, timeout: Duration) -> Result<Output
             }
         }
         if Instant::now() >= deadline {
-            return Err("version probe timed out".to_owned());
+            return Err(CollectError::TimedOut);
         }
         thread::sleep(POLL_INTERVAL);
     }
 }
 
-fn reader(mut pipe: impl Read + Send + 'static) -> Result<JoinHandle<io::Result<Vec<u8>>>, String> {
+fn reader(
+    mut pipe: impl Read + Send + 'static,
+    max_bytes: usize,
+) -> Result<JoinHandle<io::Result<Vec<u8>>>, CollectError> {
     thread::Builder::new()
-        .name("tool-version-output".to_owned())
+        .name("tool-output".to_owned())
         .spawn(move || {
             let mut output = Vec::new();
             let mut buffer = [0; 8192];
@@ -54,18 +69,18 @@ fn reader(mut pipe: impl Read + Send + 'static) -> Result<JoinHandle<io::Result<
                 if count == 0 {
                     return Ok(output);
                 }
-                let keep = count.min(MAX_OUTPUT.saturating_sub(output.len()));
+                let keep = count.min(max_bytes.saturating_sub(output.len()));
                 output.extend_from_slice(&buffer[..keep]);
             }
         })
-        .map_err(|_| "version probe reader could not start".to_owned())
+        .map_err(|_| CollectError::NotStarted)
 }
 
-fn finish(reader: JoinHandle<io::Result<Vec<u8>>>) -> Result<Vec<u8>, String> {
+fn finish(reader: JoinHandle<io::Result<Vec<u8>>>) -> Result<Vec<u8>, CollectError> {
     reader
         .join()
-        .map_err(|_| "version probe reader failed")?
-        .map_err(|_| "version probe could not be read".to_owned())
+        .map_err(|_| CollectError::Unreadable)?
+        .map_err(|_| CollectError::Unreadable)
 }
 
 struct ProbeProcess(Child);

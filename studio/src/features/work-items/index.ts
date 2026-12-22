@@ -129,6 +129,7 @@ export {
   type FindingLocation,
 } from "./findingLocation";
 export { watchNewTaskRunTab, type NewTaskRunTabWatch } from "./taskRunTabActivation";
+export { announceRunItemOutcome } from "./runItemOutcomeNotice";
 export { consumeLocalWorkItemConvergence } from "./workItemConvergence";
 export { usePlanWorkItem } from "./planMutation";
 export { usePlanWritePending } from "./planWriteGuard";

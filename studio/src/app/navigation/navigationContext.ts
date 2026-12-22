@@ -22,6 +22,7 @@ import {
   selectPlanningRowId,
 } from "../shell/ticket-workspace/tasks/internal/instantRunTicketNavigation";
 import { recordSelectionProfilePoint } from "../../shared/utilities/selectionProfile";
+import { isChatClosing } from "../../features/agent-chat";
 
 type Direction = 1 | -1;
 
@@ -148,7 +149,11 @@ function taskIndexFrom(
 ): number {
   let index = start + direction;
   while (index >= 0 && index < rows.length) {
-    if (isPlanningRow(rows[index])) return index;
+    const row = rows[index];
+    // A Conversations chat whose close is in flight is stepped past.
+    if (isPlanningRow(row) && !(row.kind === "instant-run" && isChatClosing(row.runId))) {
+      return index;
+    }
     index += direction;
   }
   return -1;

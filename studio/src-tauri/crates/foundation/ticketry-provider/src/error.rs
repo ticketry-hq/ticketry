@@ -9,6 +9,7 @@ pub enum ProviderErrorCode {
     UnsupportedEffort,
     InvalidResumeIdentity,
     InvalidLaunchInput,
+    InvalidModelCatalog,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

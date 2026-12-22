@@ -3,12 +3,13 @@ import {
   applyAgentRunActivity,
   applyAgentRunState,
   upsertAgentRun,
+  retainRestoredAgentRun,
   writeAgentRunHostFacts,
 } from "../apolloHolding";
 import { isChatHostedRun } from "../holdingRunHost";
 import { readStatusFact, type StatusFact } from "./statusFacts";
 import {
-  refreshTerminalHoldings,
+  refreshTerminalHoldingsAfterWrite,
   settleTerminalHolding,
 } from "./terminalInvalidation";
 
@@ -19,18 +20,17 @@ export function applyRunStatusFact(fact: StatusFact | null): RunStatusApplyResul
     return "not_run_fact";
   }
   if (fact.family === "agent_run_activity") {
-    // A chat run's activity is the watcher's "active outside Ticketry" mark,
-    // usually on an ended run the holding does not keep. The Conversations
-    // list is the authority for ended chats, so it is read again instead of
-    // resyncing over a run the holding never had. A ticket chat the holding
-    // does keep takes the mark and its reopening (closed_at cleared) as is.
     if (isChatHostedRun(fact.run)) {
       applyAgentRunActivity(fact.run);
-      writeAgentRunHostFacts(fact.run.agent_run_id, {
+      const found = writeAgentRunHostFacts(fact.run.agent_run_id, {
         outside_activity_at: fact.run.outside_activity_at ?? null,
         closed_at: fact.run.closed_at ?? null,
-      });
-      void refreshTerminalHoldings();
+        reopened_at: fact.run.reopened_at ?? null,
+      }, fact.occurredAt);
+      if (!found) retainRestoredAgentRun(fact.run);
+      void refreshTerminalHoldingsAfterWrite().catch((error: unknown) =>
+        console.error("[chat] Could not refresh chat lists after host activity", error)
+      );
       return "applied";
     }
     if (!applyAgentRunActivity(fact.run)) return "unknown_run";

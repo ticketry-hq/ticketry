@@ -7,6 +7,8 @@
 //! byte; a launch is rebuilt from its launch material and checked against its
 //! digest. `t3_cleanup_journal` records that an ended chat run still needs its T3
 //! work interrupted; the end transaction writes it, the chat host drains it.
+//! `t3_thread_settle_journal` records a closed chat's settlement debt. Its
+//! generation fences replies and retries from earlier closes of the same chat.
 //! `t3_run_servers` is the ledger of per-run MCP server names: AUTOINCREMENT
 //! never hands a deleted seq out again, so a name is never reused, and
 //! tombstone rows raise the floor past names found in T3's settings. A ticket
@@ -14,6 +16,8 @@
 //! `launch_thread`) and 2 (its first message), so follow-up replay skips them.
 //! A keyed follow-up carries its caller's `delivery_key` (the root Automation
 //! Attempt); the partial unique index keeps one row per key and run.
+//! `t3_delegations` holds each subtask delegation
+//! (`delegation_journal_schema`).
 //! None of these tables is in the Runs ownership manifest: the chat-journal
 //! installation step owns them.
 
@@ -55,6 +59,19 @@ CREATE INDEX IF NOT EXISTS t3_cleanup_journal_run_state
     ON t3_cleanup_journal (agent_run_id, state);
 ";
 
+const T3_THREAD_SETTLE_JOURNAL_DDL: &str = "
+CREATE TABLE IF NOT EXISTS t3_thread_settle_journal (
+    agent_run_id TEXT PRIMARY KEY NOT NULL REFERENCES agent_runs(id) ON DELETE CASCADE,
+    generation TEXT NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('owed', 'settled', 'failed')),
+    attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+    next_attempt_at TEXT,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS t3_thread_settle_journal_due
+    ON t3_thread_settle_journal (state, next_attempt_at);
+";
+
 pub(crate) const T3_RUN_SERVERS_DDL: &str = "
 CREATE TABLE IF NOT EXISTS t3_run_servers (
     seq INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -79,7 +96,13 @@ CREATE UNIQUE INDEX IF NOT EXISTS t3_thread_commands_delivery_key
 pub async fn install_chat_journal_schema(database: &DatabaseConnection) -> Result<(), DbErr> {
     database.execute_unprepared(T3_THREAD_COMMANDS_DDL).await?;
     database.execute_unprepared(T3_CLEANUP_JOURNAL_DDL).await?;
+    database
+        .execute_unprepared(T3_THREAD_SETTLE_JOURNAL_DDL)
+        .await?;
     database.execute_unprepared(T3_RUN_SERVERS_DDL).await?;
+    database
+        .execute_unprepared(super::delegation_journal_schema::T3_DELEGATIONS_DDL)
+        .await?;
     add_column(
         database,
         "launch_step",
@@ -181,7 +204,7 @@ mod tests {
         install_chat_journal_schema(&database).await.unwrap();
         let first = tables(&database).await;
         install_chat_journal_schema(&database).await.unwrap();
-        assert_eq!(first.len(), 6, "three tables and three indexes");
+        assert_eq!(first.len(), 11, "five tables and six indexes");
         assert_eq!(tables(&database).await, first);
     }
 
@@ -215,7 +238,13 @@ mod tests {
             .map(|(table, _)| *table)
             .chain(super::super::schema::AUTHORED_TABLES.iter().copied())
             .collect::<Vec<_>>();
-        for journal in ["t3_thread_commands", "t3_cleanup_journal", "t3_run_servers"] {
+        for journal in [
+            "t3_thread_commands",
+            "t3_cleanup_journal",
+            "t3_run_servers",
+            "t3_thread_settle_journal",
+            "t3_delegations",
+        ] {
             assert!(!manifest.contains(&journal), "{journal} is in the manifest");
         }
     }

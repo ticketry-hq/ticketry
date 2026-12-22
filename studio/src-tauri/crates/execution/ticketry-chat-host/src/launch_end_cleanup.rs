@@ -21,6 +21,7 @@ impl ChatLaunchRecovery {
         let mut pass = RecoveryPass::default();
         if let Ok(endpoint) = self.host.ready_endpoint() {
             self.drain_cleanups(&endpoint, &mut pass, Some(base)).await;
+            crate::thread_settle_drain::drain(&self.host, &endpoint).await;
         }
         pass
     }

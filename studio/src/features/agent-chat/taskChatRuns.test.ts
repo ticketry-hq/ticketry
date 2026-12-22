@@ -77,18 +77,44 @@ describe("a ticket's chat runs", () => {
     }]);
   });
 
-  it("gives a closed run no tab and never falls back to it", () => {
-    const fallback = selectTaskChatRuns(holding(
+  it("gives a closed run no tab and never brings an older ended run back in its place", () => {
+    const latestClosed = selectTaskChatRuns(holding(
       run("run-1", { state: "exited" }),
       run("run-2", { state: "lost", closed_at: "2026-12-08T11:00:00Z" }),
     ), TASK);
-    expect(fallback.map((entry) => entry.runId)).toEqual(["run-1"]);
+    expect(latestClosed).toEqual([]);
+    const olderClosed = selectTaskChatRuns(holding(
+      run("run-1", { state: "exited", closed_at: "2026-12-08T11:00:00Z" }),
+      run("run-2", { state: "lost" }),
+    ), TASK);
+    expect(olderClosed.map((entry) => entry.runId)).toEqual(["run-2"]);
+    const liveBesideClosed = selectTaskChatRuns(holding(
+      run("run-1"),
+      run("run-2", { state: "exited", closed_at: "2026-12-08T11:00:00Z" }),
+    ), TASK);
+    expect(liveBesideClosed.map((entry) => entry.runId)).toEqual(["run-1"]);
     const allClosed = selectTaskChatRuns(holding(
       run("run-1", { state: "exited", closed_at: "2026-12-08T11:00:00Z" }),
       run("run-2", { state: "lost", closed_at: "2026-12-08T11:01:00Z" }),
     ), TASK);
     expect(allClosed).toEqual([]);
     expect(chatTabsFor({ ...none, taskChatRuns: allClosed }).size).toBe(0);
+  });
+
+  it("restores every reopened ended chat beside live runs and ignores closed predecessors", () => {
+    const reopened = "2026-12-10T10:00:00Z";
+    const outside = "2026-12-10T10:03:00Z";
+    const history = [
+      run("run-1", { state: "exited", reopened_at: reopened, outside_activity_at: outside }),
+      run("run-2", { state: "exited", reopened_at: reopened }),
+      run("run-3", { state: "exited" }),
+      run("run-4", { state: "exited", reopened_at: reopened, closed_at: "2026-12-10T10:20:00Z" }),
+    ];
+    const noLive = selectTaskChatRuns(holding(), TASK, history);
+    expect(noLive.map(({ runId }) => runId)).toEqual(["run-1", "run-2"]);
+    expect(noLive[0]?.outsideActivityAt).toBe(outside);
+    expect(selectTaskChatRuns(holding(run("run-5")), TASK, history).map(({ runId }) => runId))
+      .toEqual(["run-1", "run-2", "run-5"]);
   });
 
   it("names a ticket's Chat tab after its ticket", () => {

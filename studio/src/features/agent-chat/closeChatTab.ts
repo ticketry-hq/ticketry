@@ -11,8 +11,9 @@ import { dismissChatTab } from "./chatTabDismissals";
  * run's terminal tab becomes the selected tab with the keyboard in it;
  * closing a chat tab that is not selected leaves the selection where it is.
  *
- * A hosted chat has no terminal tab, so this returns false without changing
- * anything and `closeChat` closes it on the server instead.
+ * A hosted chat (a run with no terminal) never comes here: `closeChat`
+ * closes it on the server. Called for such a run anyway, this returns false
+ * and changes nothing.
  */
 export function closeChatTab(bucket: string, runId: string): boolean {
   const sessionId = useTerminalStore.getState().sessionByRun[runId];

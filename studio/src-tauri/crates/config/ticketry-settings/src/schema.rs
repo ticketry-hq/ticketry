@@ -1,5 +1,7 @@
 #![allow(non_snake_case)]
 
+use std::sync::Arc;
+
 use seaography::{
     async_graphql::{Context, Error, ErrorExtensions, Result},
     CustomFields,
@@ -8,7 +10,8 @@ use seaography::{
 use super::{
     app_setting, global_mcp_setup, instant_launch, keybindings, AppSettingRepository,
     GlobalLaunchDefault, ProviderCatalog, ProviderCatalogError, ProviderCatalogService,
-    ProviderCatalogUpdate, SettingsPersistenceError,
+    ProviderCatalogUpdate, ProviderModelRefresh, ProviderModelSource, ProviderModelsRefresh,
+    SettingsPersistenceError,
 };
 use ticketry_entities::StringList;
 
@@ -82,22 +85,39 @@ impl SettingsMutations {
             .await
             .map_err(catalog_error)
     }
+
+    /// Ask every activated provider for the models it offers now and save them.
+    /// A provider that cannot answer keeps its saved models.
+    async fn refresh_provider_models(ctx: &Context<'_>) -> Result<ProviderModelsRefresh> {
+        let source = ctx
+            .data::<Arc<dyn ProviderModelSource>>()
+            .map_err(|_| catalog_unavailable())?;
+        provider_catalog(ctx)?
+            .refresh_models(source.as_ref())
+            .await
+            .map_err(catalog_error)
+    }
 }
 
 pub fn register(builder: seaography::Builder) -> seaography::Builder {
     let mut builder = app_setting::register(builder);
     builder.register_custom_output::<GlobalLaunchDefault>();
     builder.register_custom_output::<ProviderCatalog>();
+    builder.register_custom_output::<ProviderModelRefresh>();
+    builder.register_custom_output::<ProviderModelsRefresh>();
     builder.register_custom_query::<SettingsQueries>();
     builder.register_custom_mutation::<SettingsMutations>();
     builder
 }
 
 fn provider_catalog<'a>(ctx: &'a Context<'a>) -> Result<&'a ProviderCatalogService> {
-    ctx.data::<ProviderCatalogService>().map_err(|_| {
-        Error::new("The provider catalog is unavailable.")
-            .extend_with(|_, extension| extension.set("code", "provider_catalog_unavailable"))
-    })
+    ctx.data::<ProviderCatalogService>()
+        .map_err(|_| catalog_unavailable())
+}
+
+fn catalog_unavailable() -> Error {
+    Error::new("The provider catalog is unavailable.")
+        .extend_with(|_, extension| extension.set("code", "provider_catalog_unavailable"))
 }
 
 fn repository<'a>(ctx: &'a Context<'a>) -> Result<&'a AppSettingRepository> {

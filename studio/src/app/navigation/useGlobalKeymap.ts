@@ -58,6 +58,13 @@ function hasModifier(event: KeyboardEvent): boolean {
   return event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
 }
 
+function isDormantWorkspaceMenuKey(event: KeyboardEvent): boolean {
+  return !hasModifier(event) &&
+    (event.key === "ArrowUp" || event.key === "ArrowDown" || event.key === "Escape") &&
+    event.target instanceof HTMLElement &&
+    event.target.closest("[data-dormant-tabs-menu]") !== null;
+}
+
 function isConversationRenameActivation(event: KeyboardEvent): boolean {
   return !hasModifier(event) &&
     (event.key === "Enter" || event.key === " ") &&
@@ -149,7 +156,7 @@ export function useGlobalKeymap(taskRows: TreeRow[] = EMPTY_TASK_ROWS): void {
         return;
       }
       if (isLaunchMenuTarget(event.target)) return;
-      if (isRunHostMenuKey(event)) return;
+      if (isRunHostMenuKey(event) || isDormantWorkspaceMenuKey(event)) return;
       if (isChangesEntryActivation(event)) return;
       if (isWorkspaceTabNavigation(event)) return;
       if (isRadioGroupNavigation(event)) return;

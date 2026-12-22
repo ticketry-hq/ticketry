@@ -377,6 +377,7 @@ fn build_schema(
         schema = schema.data(ticketry_settings::ProviderCatalogService::new(
             worktracker_database.clone(),
         ));
+        schema = schema.data(crate::provider_model_source::installed_provider_commands());
         schema = schema.data(ticketry_work_management::ReadDatabase(worktracker_database));
     }
     if let Some(worktracker_commands) = worktracker_commands {

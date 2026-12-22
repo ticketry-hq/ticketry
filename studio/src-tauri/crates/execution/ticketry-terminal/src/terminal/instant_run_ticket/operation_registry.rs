@@ -10,7 +10,7 @@ pub struct CustomReadRegistration {
 pub const CUSTOM_QUERIES: &[CustomReadRegistration] = &[
     CustomReadRegistration {
         field: "instant_run_tickets",
-        reason: "Project one safe title and the chat facts (host, thread id, end kind, ended and outside-activity times) from private launch material for live Instant Agent Runs and the most recent ended chat runs; registering the launch-material model would expose filesystem context, policy instructions, and the full prompt.",
+        reason: "Project one safe title and chat facts for live Instant Agent Runs, the most recent ended chat runs and the most recently closed chats. The three bounded parts share one snapshot and the title comes from private launch material, whose registered model would expose filesystem context, policy instructions, and the full prompt.",
         implementation: "SeaORM entities in terminal::instant_run_ticket::query",
         parity_test: "instant_run_ticket_graphql::active_instant_runs_are_projected_as_titled_tickets",
         safety_test: "instant_run_ticket_graphql::launch_material_stays_out_of_the_public_contract",

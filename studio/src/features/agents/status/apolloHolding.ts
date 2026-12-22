@@ -1,5 +1,5 @@
 import { gql } from "@apollo/client";
-import { cachedRunHost, recordRunHost } from "./holdingRunHost";
+import { cachedRunHost, chatCloseStamp, preserveNewerChatHostFacts, recordRunHost, type RunHostFacts } from "./holdingRunHost";
 
 import { studioApolloClient } from "../../../shared/apollo/client";
 import { stageSkillObservationGeneration } from "../../../shared/apollo/agentRunStageSkillGuardLink";
@@ -44,8 +44,9 @@ const ActiveProjectRunStatusDocument = gql`
         outputSequence @client
         lastOutputAt @client
         host
-        outsideActivityAt @client
+        outsideActivityAt: t3OutsideActivityAt
         closedAt @client
+        reopenedAt @client
       }
       automationAttempts {
         __typename
@@ -88,8 +89,9 @@ const AgentRunStatusFragment = gql`
     outputSequence @client
     lastOutputAt @client
     host
-    outsideActivityAt @client
+    outsideActivityAt: t3OutsideActivityAt
     closedAt @client
+    reopenedAt @client
   }
 `;
 
@@ -117,6 +119,7 @@ interface CachedRun {
   host: string;
   outsideActivityAt: string | null;
   closedAt: string | null;
+  reopenedAt: string | null;
 }
 
 interface CachedAttempt {
@@ -317,7 +320,7 @@ export function readAgentRun(runId: string): RunRecord | null {
   if (held) return held;
   const client = studioApolloClient();
   const cached = client.cache.readFragment<CachedRun>({
-    id: client.cache.identify({ __typename: "AgentRuns", id: runId }),
+    id: client.cache.identify({ __typename: "AgentRuns", id: compactWorktrackerId(runId) }),
     fragment: AgentRunStatusFragment,
   });
   return cached ? runRecord(cached) : null;
@@ -332,7 +335,8 @@ export function readAgentRun(runId: string): RunRecord | null {
  */
 export function retainRestoredAgentRun(run: RunRecord): void {
   if (readAgentStatusHolding().runs[run.agent_run_id]) return;
-  writeRun(run);
+  const existing = readAgentRun(run.agent_run_id);
+  writeRun(existing ? preserveNewerChatHostFacts(existing, run) : run);
 }
 
 export function subscribeAgentStatusHolding(onChange: () => void): () => void {
@@ -367,7 +371,10 @@ export function replaceAgentStatusSnapshot(
     projectId,
     complete: true,
     stallEpoch: current.stallEpoch,
-    runs: runs.map((run) => cacheRun(run)),
+    runs: runs.map((run) => {
+      const held = readAgentRun(run.agent_run_id);
+      return cacheRun(held ? preserveNewerChatHostFacts(held, run) : run);
+    }),
     automationAttempts: attempts.map(cacheAttempt),
   });
   return true;
@@ -439,10 +446,14 @@ export function applyAgentRunActivity(incoming: RunRecord): boolean {
  */
 export function writeAgentRunHostFacts(
   runId: string,
-  facts: Partial<Pick<RunRecord, "outside_activity_at" | "closed_at">>,
+  facts: Partial<Omit<RunHostFacts, "host">>,
+  observedAt?: string,
 ): boolean {
-  const current = readAgentStatusHolding().runs[compactWorktrackerId(runId)];
+  const current = readAgentRun(runId);
   if (!current) return false;
+  if (facts.closed_at !== undefined && chatCloseStamp(facts, observedAt) < chatCloseStamp(current)) {
+    return true;
+  }
   writeRun({ ...current, ...facts });
   return true;
 }
@@ -465,14 +476,16 @@ export function upsertAgentRun(incoming: RunRecord): void {
     }
     return;
   }
+  const known = held ?? readAgentRun(incoming.agent_run_id);
+  const withHostFacts = known ? preserveNewerChatHostFacts(known, incoming) : incoming;
   const merged = held && (incoming.output_sequence ?? 0) < (held.output_sequence ?? 0)
     ? {
-        ...incoming,
+        ...withHostFacts,
         effective_state: incoming.state,
         output_sequence: held.output_sequence,
         last_output_at: held.last_output_at,
       }
-    : incoming;
+    : withHostFacts;
   if (held) {
     writeRun(merged, true);
     return;

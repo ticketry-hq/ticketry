@@ -16,6 +16,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { featureSuite } from "./featureSuite";
+import { mockTaskChatHistory, taskChatHistoryRow } from "../task-chat-history-support";
 import { chatHostCases } from "../chat-host-support";
 import { expect, test } from "@playwright/test";
 import {
@@ -53,6 +54,8 @@ featureSuite("ticket-workspace-tabs", () => {
   let moduleRow!: ModuleRow;
   let workItem!: WorkItemRow;
   let isolationWorkItem!: WorkItemRow;
+  /** No documents: its strip is Details and its Chat tab only. */
+  let chatOrderWorkItem!: WorkItemRow;
 
   test.beforeEach(async ({ page }) => {
     legacyProductApiRequests = captureLegacyProductApiRequests(page);
@@ -94,6 +97,11 @@ featureSuite("ticket-workspace-tabs", () => {
     });
     isolationWorkItem = await createWorkItem(request, project.id, {
       name: "Workspace tab isolation task",
+      parent_id: moduleRow.id,
+      issue_type_id: storyType!.id,
+    });
+    chatOrderWorkItem = await createWorkItem(request, project.id, {
+      name: "Chat tab order task",
       parent_id: moduleRow.id,
       issue_type_id: storyType!.id,
     });
@@ -686,6 +694,91 @@ featureSuite("ticket-workspace-tabs", () => {
 
   test("opens a hosted chat tab with no terminal session and remembers it as a chat", { tag: "@case-workspace-chat-tab-no-session" }, async ({ page }) => {
     await chatHostCases.workspaceChatTabNoSession(page, { moduleId: moduleRow.id, open: () => openModule(page, moduleRow.name) });
+  });
+
+  test("reopens a ticket's existing chat in Resume and restores the selected tab after reload",
+    { tag: "@case-ticket-tabs-reopen-chat" }, async ({ page }) => {
+      const runId = "dormant-ticket-chat";
+      const host = await mockTaskChatHistory(page, workItem.id, [
+        taskChatHistoryRow("ordinary-predecessor", "An older transcript"),
+        taskChatHistoryRow(runId, "Fix ticket transcript", { startedAt: "2026-12-08T10:00:00Z" }),
+      ], "2026-12-09T09:30:00Z");
+      await openModule(page, moduleRow.name);
+      await openWorkItem(page, workItem.name);
+      const chatTab = page.getByRole("tab", { name: `Chat for ${workItem.name}`, exact: true });
+      await expect(chatTab).toHaveCount(1);
+      await chatTab.click();
+      await page.getByRole("button", { name: `Close chat for ${workItem.name}`, exact: true }).click();
+      await expect(chatTab).toHaveCount(0);
+      expect(host.closed).toEqual([runId]);
+      await page.getByTestId("dormant-tabs-trigger").click();
+      const entry = page.getByRole("menuitem", { name: "Reopen chat Fix ticket transcript" });
+      await expect(entry.locator("time")).toHaveAttribute("datetime", "2026-12-09T09:55:00Z");
+      await entry.click();
+      await expect(chatTab).toHaveAttribute("aria-selected", "true");
+      await expect(page.getByRole("menuitem", { name: "Reopen chat Fix ticket transcript" })).toHaveCount(0);
+      await expect(chatTab.locator("[data-chat-outside-activity]")).toHaveAttribute("aria-label", "Active outside Ticketry");
+      expect(host.reopened).toEqual([runId]);
+      expect(host.acknowledged).toEqual([]);
+
+      await page.reload();
+      await expect(chatTab).toHaveAttribute("aria-selected", "true");
+      await expect(chatTab.locator("[data-chat-outside-activity]")).toHaveAttribute("aria-label", "Active outside Ticketry");
+      expect(host.reopened).toEqual([runId]);
+      expect(host.acknowledged).toEqual([]);
+    });
+
+  // #3942. The browser has no chat host, so the ticket's chat run is mocked
+  // and has no agent_runs row; the server drops an unknown chat run from a
+  // saved order. The save is answered with the order it was sent so the strip
+  // shows the saved result. The server keeping a real chat run in the order is
+  // covered by `keeps_only_the_items_own_chat_runs` (workspace_tab_order.rs).
+  test("drags a ticket's Chat tab like a terminal tab and saves its place", { tag: "@case-ticket-tabs-chat-reorder" }, async ({ page }) => {
+    await mockTaskChatHistory(page, chatOrderWorkItem.id, [
+      taskChatHistoryRow("chat-order-run", "Chat order transcript"),
+    ]);
+    const sent: unknown[] = [];
+    await page.route("**/graphql", async (route) => {
+      const body = route.request().postDataJSON();
+      if (
+        body?.operationName !== "UpdateWorkTrackerWorkspaceTabOrder" ||
+        body.variables?.id?.replace(/-/g, "") !== chatOrderWorkItem.id.replace(/-/g, "")
+      ) return route.fallback();
+      sent.push(body.variables.workspaceTabOrder);
+      const response = await route.fetch();
+      const envelope = await response.json();
+      if (envelope.data?.update_work_item) {
+        envelope.data.update_work_item.workspace_tab_order = body.variables.workspaceTabOrder;
+      }
+      await route.fulfill({ response, json: envelope });
+    });
+    await openModule(page, moduleRow.name);
+    await openWorkItem(page, chatOrderWorkItem.name);
+
+    const workspaceTabs = page.getByRole("tablist", { name: "Workspace tabs" });
+    const chatName = `Chat for ${chatOrderWorkItem.name}`;
+    const chatTab = workspaceTabs.getByRole("tab", { name: chatName, exact: true });
+    const details = workspaceTabs.getByRole("tab", { name: "Details", exact: true });
+    const tabNames = () => workspaceTabs.getByRole("tab")
+      .evaluateAll((tabs) => tabs.map((tab) => tab.getAttribute("aria-label")));
+    await expect.poll(tabNames).toEqual(["Details", chatName]);
+    await expect(chatTab).toHaveAttribute("draggable", "true");
+    await expect(details).toHaveAttribute("aria-selected", "true");
+
+    const target = await details.boundingBox();
+    expect(target).toBeTruthy();
+    const saved = page.waitForResponse((response) =>
+      response.url().endsWith("/graphql") &&
+      response.request().postDataJSON()?.operationName === "UpdateWorkTrackerWorkspaceTabOrder" &&
+      JSON.stringify(response.request().postDataJSON()?.variables?.workspaceTabOrder ?? [])
+        .startsWith('[{"kind":"chat"'));
+    await chatTab.dragTo(details, { targetPosition: { x: 2, y: target!.height / 2 } });
+    await saved;
+
+    expect(sent.at(-1)).toEqual([{ kind: "chat", id: "chat-order-run" }, { kind: "details" }]);
+    await expect.poll(tabNames).toEqual([chatName, "Details"]);
+    // The drag's trailing click did not select the chat.
+    await expect(details).toHaveAttribute("aria-selected", "true");
   });
 
   test("restores a saved v2 chat target and drops one whose run is no longer listed", { tag: "@case-workspace-chat-tab-restore" }, async ({ page }) => {

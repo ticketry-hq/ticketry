@@ -10,11 +10,15 @@ use std::process::{Command, Stdio};
 use std::time::Duration;
 
 use super::diagnostics::{display_path, ToolDiagnostic, ToolHealth};
+use super::probe_output::{collect, CollectError, OutputLimits};
 use super::supported_tools::SupportedTool;
 
 // Bounds a hung tool. A healthy launcher (Node-based CLIs especially) can take
 // seconds to answer on a heavily loaded machine, so the bound leaves headroom.
-const VERSION_PROBE_TIMEOUT: Duration = Duration::from_secs(5);
+const VERSION_PROBE_LIMITS: OutputLimits = OutputLimits {
+    timeout: Duration::from_secs(5),
+    max_bytes: 64 * 1024,
+};
 
 pub(super) fn inspect_candidate<F>(
     candidate: &Path,
@@ -59,7 +63,14 @@ pub(super) fn version_probe(candidate: &Path, flag: &str) -> Result<String, Stri
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    let output = super::probe_output::collect(&mut command, VERSION_PROBE_TIMEOUT)?;
+    let output = collect(&mut command, VERSION_PROBE_LIMITS).map_err(|error| {
+        match error {
+            CollectError::NotStarted => "version probe could not start",
+            CollectError::Unreadable => "version probe could not be read",
+            CollectError::TimedOut => "version probe timed out",
+        }
+        .to_owned()
+    })?;
     if !output.status.success() {
         return Err("version probe returned a failure status".to_owned());
     }
@@ -71,7 +82,7 @@ pub(super) fn version_probe(candidate: &Path, flag: &str) -> Result<String, Stri
     String::from_utf8(value).map_err(|_| "version probe returned non-text output".to_owned())
 }
 
-fn safe_probe_path(candidate: &Path) -> String {
+pub(super) fn safe_probe_path(candidate: &Path) -> String {
     let mut paths = candidate
         .parent()
         .map(Path::to_path_buf)

@@ -3,8 +3,9 @@
 //! Trusted executable discovery for the desktop shell.
 //!
 //! Discovery deliberately never asks a shell to resolve a command.  It walks
-//! a small, inspectable set of directories and runs a validated candidate only
-//! with its version flag and an empty environment.
+//! a small, inspectable set of directories and probes a validated candidate only
+//! with its version flag and an empty environment.  [`read_tool_output`] then
+//! runs a discovered tool's own read-only command.
 
 mod approved_paths;
 mod candidate_paths;
@@ -13,6 +14,7 @@ mod diagnostics;
 mod probe;
 mod probe_output;
 mod supported_tools;
+mod tool_output;
 
 use std::env;
 use std::path::{Path, PathBuf};
@@ -34,6 +36,7 @@ pub use approved_paths::approve_executable_path;
 pub use consulted::{consulted_discovery, ConsultedDiscovery};
 pub use diagnostics::{AccessHint, PreflightReport, ToolDiagnostic, ToolHealth};
 pub use supported_tools::SupportedTool;
+pub use tool_output::{read_tool_output, ToolOutputError};
 
 pub fn discover_tool(tool: SupportedTool) -> ToolDiagnostic {
     discovery_service().discover(tool)
@@ -107,3 +110,5 @@ impl DiscoveryService {
 mod probe_output_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tool_output_tests;

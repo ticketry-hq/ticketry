@@ -37,6 +37,7 @@ featureSuite("conversations", { isolation: "case" }, () => {
         agent_run_id: "chat-e2e-lost", title: "Lost hosted chat", user_title: null,
         started_at: "2026-12-08T09:00:00Z", host: "t3_thread", t3_thread_id: "thread-lost",
         ended_at: new Date().toISOString(), end_kind: "lost", outside_activity_at: null,
+        closed_at: null, closed_by: null,
       }];
       await route.fulfill({ response, json: envelope });
     });
@@ -81,6 +82,91 @@ featureSuite("conversations", { isolation: "case" }, () => {
     await expect(ended).toHaveAttribute("aria-selected", "true");
     await expect(tab).toHaveAttribute("aria-selected", "true");
     await expect(ended.locator("[data-conversation-ended]")).toContainText("Ended");
+    await expect(page.getByRole("treeitem", { name: /Closed listed chat/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "2 ended today", exact: true })).toBeVisible();
+  });
+
+  test("reopens a closed Conversation from Resume and keeps the selection after reload", { tag: "@case-conversations-reopen-chat" }, async ({ page }) => {
+    test.setTimeout(60_000);
+    const at = new Date().toISOString();
+    const chat = hostedRow("chat-e2e-resume", "Reopenable chat");
+    const other = hostedRow("chat-e2e-settled", "Previously settled chat", {
+      endedAt: chat.started_at, closedAt: chat.started_at, closedBy: "t3",
+    });
+    await mockChatHost(page, "off");
+    const hosted = await mockInstantRunTickets(page, [other, chat], { moduleId: context.module.id });
+    let unavailable = true;
+    const reopened: string[] = [];
+    await page.route("**/graphql", async (route) => {
+      const body = route.request().postDataJSON();
+      const id = body?.variables?.id;
+      const operation = body?.operationName;
+      if (id !== chat.agent_run_id || !["CloseChatConversation", "ReopenChatConversation"].includes(operation)) {
+        await route.fallback();
+        return;
+      }
+      if (operation === "ReopenChatConversation") {
+        reopened.push(id);
+        if (unavailable) {
+          await route.fulfill({ json: { errors: [{
+            message: "T3 Code cannot be reached. The chat stays closed. Try again when it is connected.",
+            extensions: { code: "agent_run_reopen_host_unavailable" },
+          }] } });
+          return;
+        }
+        chat.closed_at = null;
+        chat.closed_by = null;
+      } else {
+        chat.ended_at = at;
+        chat.end_kind = "terminated";
+        chat.closed_at = at;
+        chat.closed_by = "person";
+        chat.outside_activity_at = at;
+      }
+      await route.fulfill({ json: { data: { update_agent_run: {
+        __typename: "AgentRuns", id, status: "terminated", endedAt: at, closedAt: chat.closed_at,
+        closedBy: chat.closed_by, reopenedAt: operation === "ReopenChatConversation" ? at : null,
+      } } } });
+    });
+
+    await page.reload();
+    const row = page.locator('[data-task-id="__instant_run__:chat-e2e-resume"]');
+    await row.click();
+    await page.getByRole("button", { name: "Close chat for Reopenable chat" }).click();
+    await expect(row).toHaveCount(0);
+    const trigger = page.getByRole("button", { name: "Dormant tabs (2)" });
+    await trigger.click();
+    const menu = page.getByRole("menu", { name: "Dormant tabs" });
+    const entries = menu.getByRole("menuitem", { name: /^Reopen chat / });
+    await expect(entries.first()).toHaveAccessibleName("Reopen chat Reopenable chat");
+    await expect(entries.first()).toBeFocused();
+    await expect(entries.nth(1)).toContainText("Settled in T3");
+    await entries.first().press("ArrowDown");
+    await expect(entries.nth(1)).toBeFocused();
+    await entries.nth(1).press("ArrowUp");
+    await expect(entries.first()).toBeFocused();
+
+    await entries.first().press("Enter");
+    await expect(menu.getByRole("alert")).toContainText("T3 Code cannot be reached");
+    await expect(entries.first()).toBeFocused();
+    await expect(row).toHaveCount(0);
+
+    unavailable = false;
+    await entries.first().press("Enter");
+    await expect(menu).toHaveCount(0);
+    const tab = page.getByRole("tab", { name: "Chat for Reopenable chat" });
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+    await expect(row).toHaveAttribute("aria-selected", "true");
+    await expect(row.getByRole("img", { name: "Active outside Ticketry" })).toBeVisible();
+    expect(hosted.acknowledged).toEqual([]);
+
+    await page.reload();
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+    await expect(row).toHaveAttribute("aria-selected", "true");
+    await expect(row.getByRole("img", { name: "Active outside Ticketry" })).toBeVisible();
+    await row.click();
+    await expect.poll(() => hosted.acknowledged).toEqual([chat.agent_run_id]);
+    expect(reopened).toEqual([chat.agent_run_id, chat.agent_run_id]);
   });
 
   test("marks a chat active outside Ticketry and clears it once opened, retrying a refused clear", { tag: "@case-conversations-outside-activity" }, async ({ page }) => {

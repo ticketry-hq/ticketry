@@ -8,9 +8,10 @@
 //! interrupted and the effect settled `run_ended_before_launch` under the
 //! held lease. A grant that could not be issued for a live run stops the
 //! launch pending. A step whose row is already accepted, resent after a
-//! crash, goes on. Recovery (`launch_recovery_ticket.rs`) resumes from the
-//! same steps with the saved ids. Conversations keep `send_launch` (Phase 2
-//! D-13).
+//! crash, goes on. A send that finds both payloads already saved sends
+//! them as journalled, so a Work Item renamed meanwhile changes nothing.
+//! Recovery (`launch_recovery_ticket.rs`) resumes from the same steps with
+//! the saved ids. Conversations keep `send_launch` (Phase 2 D-13).
 
 use serde_json::Value;
 use ticketry_launch::{ChatStartRequest, RunHostError};
@@ -322,7 +323,15 @@ pub(crate) async fn send_ticket_launch(
             return Err(send.refuse("chat_project_rejected", message).await)
         }
     };
-    let (create, first_message) = payloads(&send, ticket, &project, &selection, &inputs.prompt);
+    // A resend sends what the first send journalled, as recovery does, so a
+    // Work Item renamed meanwhile never turns into `chat_launch_changed`.
+    let (create, first_message) = match (
+        saved_payload(steps.create.payload.as_deref()),
+        saved_payload(steps.first_message.payload.as_deref()),
+    ) {
+        (Some(create), Some(first_message)) => (create, first_message),
+        _ => payloads(&send, ticket, &project, &selection, &inputs.prompt),
+    };
     match save_payloads(&send, &create, &first_message).await? {
         PayloadSave::Conflict => {
             let message = "The launch no longer matches what was journaled.".to_owned();
@@ -355,3 +364,7 @@ pub(crate) use server::ServerStep;
 #[cfg(test)]
 #[path = "ticket_launch_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "ticket_launch_rename_tests.rs"]
+mod rename_tests;

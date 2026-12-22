@@ -1,4 +1,6 @@
 import { execFileSync } from "node:child_process";
+import { rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, type Locator, type Page } from "@playwright/test";
 
@@ -45,6 +47,18 @@ export function readPersistedModelSettings(expected: {
 function profileArguments(): string[] {
   const dataDirectory = process.env.TICKETRY_E2E_DATA_DIR;
   return dataDirectory ? ["--data-dir", dataDirectory] : ["--temp-profile"];
+}
+
+const providerModels = () => join(process.env.TICKETRY_E2E_PROVIDER_DIR!, "models.json");
+
+/** Set what the stub Codex answers when asked for its models. */
+export async function setLiveCodexModels(models: Record<string, string[]>): Promise<void> {
+  await writeFile(providerModels(), JSON.stringify(models));
+}
+
+/** Make the stub Codex fail when asked for its models. */
+export async function failLiveCodexModels(): Promise<void> {
+  await rm(providerModels(), { force: true });
 }
 
 /** Open the singleton Settings dialog from the footer of a loaded module. */

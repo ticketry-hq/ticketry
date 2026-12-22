@@ -1,3 +1,4 @@
+import { reopenChat } from "../../agent-chat/reopenChat";
 import { useRef, useState, type MutableRefObject } from "react";
 import type {
   DesignDoc,
@@ -218,6 +219,12 @@ export function useWorkspaceTabActions({
     void closeTerminalTab(sessionId, bucket);
   }
 
+  async function reopenWorkspaceChat(runId: string): Promise<boolean> {
+    if (!bucket) return false;
+    cancelRestoration();
+    return reopenChat({ bucket, owner, runId, isCurrent: captureIntent() });
+  }
+
   async function resumeWorkspaceTerminal(
     resumableSession: ResumableTerminalSession,
   ): Promise<void> {
@@ -287,6 +294,7 @@ export function useWorkspaceTabActions({
     claimPointerZone,
     closeWorkspaceDocument,
     reopenWorkspaceDocument,
+    reopenWorkspaceChat,
     closeWorkspaceTerminal,
     resumeWorkspaceTerminal,
     beginTaskAgentLaunch,

@@ -121,4 +121,31 @@ describe("default agent launch worktree trust", () => {
       });
     });
   });
+
+  // CDN-3634: the press reports whether it reached the ticket's running chat.
+  it("reports what the press did, and a start when no chat run is named", async () => {
+    tauri.isTauri.mockReturnValue(true);
+    tauri.invoke
+      .mockResolvedValueOnce({ agent_run_id: "run-chat", delivery: "sent_to_chat" })
+      .mockResolvedValueOnce({ agent_run_id: "run-chat", delivery: "already_sent" })
+      .mockResolvedValueOnce({ agent_run_id: "run-2" })
+      .mockResolvedValueOnce({ delivery: "already_sent" });
+
+    await expect(launchDefaultAgent(TASK)).resolves.toEqual({
+      delivery: "sent_to_chat",
+      agentRunId: "run-chat",
+    });
+    await expect(launchDefaultAgent(TASK)).resolves.toEqual({
+      delivery: "already_sent",
+      agentRunId: "run-chat",
+    });
+    await expect(launchDefaultAgent(TASK)).resolves.toEqual({
+      delivery: "started",
+      agentRunId: "run-2",
+    });
+    await expect(launchDefaultAgent(TASK)).resolves.toEqual({
+      delivery: "started",
+      agentRunId: null,
+    });
+  });
 });

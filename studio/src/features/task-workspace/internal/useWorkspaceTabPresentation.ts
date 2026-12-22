@@ -32,6 +32,7 @@ export function useWorkspaceTabPresentation({
   hasChangesTab,
   terminalOnly = false,
   chatRunIds = NO_CHAT_TABS,
+  hostedChatRunIds = NO_CHAT_TABS,
 }: {
   bucket: string | null;
   projectId: string | null;
@@ -45,8 +46,14 @@ export function useWorkspaceTabPresentation({
   savedTabOrder: readonly TaskWorkspaceTabIdentity[];
   hasChangesTab: boolean;
   terminalOnly?: boolean;
-  /** Runs whose chat tab is shown beside their terminal tab. */
+  /** Runs with a chat tab: hosted chats and development chats alike. */
   chatRunIds?: ReadonlySet<string>;
+  /**
+   * The hosted chats among `chatRunIds` (a ticket's chat-hosted runs, or a
+   * Conversation's chat). They stand alone, so they take a place in the saved
+   * order like terminals; a development chat follows its terminal tab instead.
+   */
+  hostedChatRunIds?: ReadonlySet<string>;
 }) {
   const workspaces = useTicketWorkspaceStore((state) => state.workspaces);
   const workspace = bucket
@@ -114,12 +121,18 @@ export function useWorkspaceTabPresentation({
       kind: "terminal" as const,
       id: tab.meta.agentRunId ?? tab.id,
     })),
+    ...[...hostedChatRunIds]
+      .filter((runId) => chatRunIds.has(runId))
+      .map((runId) => ({ kind: "chat" as const, id: runId })),
   ];
   const orderedPersistentTabs = orderVisibleWorkspaceTabs(
     persistentDefaultTabs,
     savedTabOrder,
   );
   const navigableTabs: TaskWorkspaceTabIdentity[] = [];
+  const developmentChatRunIds = new Set(
+    [...chatRunIds].filter((runId) => !hostedChatRunIds.has(runId)),
+  );
   for (const identity of orderedPersistentTabs) {
     if (identity.kind !== "terminal") {
       navigableTabs.push(identity);
@@ -139,7 +152,7 @@ export function useWorkspaceTabPresentation({
     dormantChips,
     activeDocument,
     activeKind,
-    navigableTabs: withChatTabs(navigableTabs, runIdForTerminal, chatRunIds),
+    navigableTabs: withChatTabs(navigableTabs, runIdForTerminal, developmentChatRunIds),
     activeTab,
   };
 }

@@ -43,6 +43,7 @@ describe("durable terminal activity facts", () => {
   it("carries the independently ordered output axis into Studio", () => {
     expect(readStatusFact(activity)).toEqual({
       family: "agent_run_activity",
+      occurredAt: activity.committed_at,
       run: {
         agent_run_id: "run-1",
         project_id: "project-1",
@@ -66,6 +67,7 @@ describe("durable terminal activity facts", () => {
         host: "terminal",
         outside_activity_at: null,
         closed_at: null,
+        reopened_at: null,
       },
     });
   });

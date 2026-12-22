@@ -14,6 +14,11 @@
 //! created in its worktree with the run's server switched on for it alone,
 //! and its first message follows as `message.dispatch`. Conversations keep
 //! asking for approval; ticket runs run in `auto` mode.
+//!
+//! CDN-3649 adds `thread.metadata.update` with a title only, recorded in
+//! `frames/retitle.ndjson`: T3 sets the title and `titleRenamed: true`.
+//! CDN-3657 records `thread.settle` and `thread.unsettle` in
+//! `frames/settle.ndjson`.
 #![allow(dead_code)]
 
 use serde_json::{json, Value};
@@ -153,6 +158,24 @@ pub(crate) fn set_tool_override(
     }
 }
 
+/// Renames one thread. Only the title is sent: no `regenerateTitle`,
+/// branch, worktree or continuation fields.
+pub(crate) fn update_thread_title(
+    command_id: &str,
+    thread_id: &str,
+    title: &str,
+) -> OrchestrationCommand {
+    OrchestrationCommand {
+        tag: DISPATCH_COMMAND,
+        payload: json!({
+            "type": "thread.metadata.update",
+            "commandId": command_id,
+            "threadId": thread_id,
+            "title": title,
+        }),
+    }
+}
+
 pub(crate) fn dispatch_message(
     command_id: &str,
     thread_id: &str,
@@ -171,6 +194,39 @@ pub(crate) fn dispatch_message(
             "messageId": message_id,
             "text": text,
             "dispatchMode": {"type": "start_immediately"},
+        }),
+    }
+}
+
+/// Settles a thread, optionally requiring the latest run to match a prior read.
+pub(crate) fn settle_thread(
+    command_id: &str,
+    thread_id: &str,
+    expected_latest_run_id: Option<&str>,
+) -> OrchestrationCommand {
+    let mut payload = json!({
+        "type": "thread.settle",
+        "commandId": command_id,
+        "threadId": thread_id,
+    });
+    if let Some(run_id) = expected_latest_run_id {
+        payload["expectedLatestRunId"] = json!(run_id);
+    }
+    OrchestrationCommand {
+        tag: DISPATCH_COMMAND,
+        payload,
+    }
+}
+
+/// Reopens a thread on the user's request.
+pub(crate) fn unsettle_thread(command_id: &str, thread_id: &str) -> OrchestrationCommand {
+    OrchestrationCommand {
+        tag: DISPATCH_COMMAND,
+        payload: json!({
+            "type": "thread.unsettle",
+            "commandId": command_id,
+            "threadId": thread_id,
+            "reason": "user",
         }),
     }
 }
@@ -204,6 +260,13 @@ mod tests {
         "../../../../../../docs/plans/2026-12-07-t3-chat-host-phase0/frames/0b-folder.ndjson"
     );
 
+    const RETITLE: &str = include_str!(
+        "../../../../../../docs/plans/2026-12-07-t3-chat-host-phase0/frames/retitle.ndjson"
+    );
+    const SETTLE: &str = include_str!(
+        "../../../../../../docs/plans/2026-12-07-t3-chat-host-phase0/frames/settle.ndjson"
+    );
+
     fn frame(text: &str, line: usize) -> Value {
         let entry: Value = serde_json::from_str(text.lines().nth(line - 1).unwrap()).unwrap();
         entry["frame"].clone()
@@ -224,6 +287,20 @@ mod tests {
     }
 
     #[test]
+    fn thread_metadata_update_matches_the_accepted_recording() {
+        let recorded = frame(RETITLE, 9);
+        let accepted = frame(RETITLE, 10);
+        assert_eq!(accepted["exit"]["_tag"], "Success", "T3 accepted it");
+        let built = update_thread_title(
+            "c3649-cmd-retitle-1",
+            "c3649-thread-1",
+            "CDN-3649 \u{b7} Chat host can rename a live run's T3 thread \u{b7} Implement",
+        );
+        assert_eq!(built.tag, recorded["tag"]);
+        assert_eq!(built.payload, recorded["payload"]);
+    }
+
+    #[test]
     fn run_interrupt_matches_the_accepted_recording() {
         let recorded = frame(STOP, 51);
         let payload = &recorded["payload"];
@@ -235,6 +312,46 @@ mod tests {
         );
         assert_eq!(built.tag, recorded["tag"]);
         assert_eq!(&built.payload, payload);
+    }
+
+    #[test]
+    fn thread_settle_matches_the_accepted_recording() {
+        let recorded = frame(SETTLE, 18);
+        assert_eq!(frame(SETTLE, 19)["exit"]["_tag"], "Success");
+        let built = settle_thread("cdn3657-p1-settle", "cdn3657-idle", None);
+        assert_eq!(built.tag, recorded["tag"]);
+        assert_eq!(built.payload, recorded["payload"]);
+    }
+
+    #[test]
+    fn guarded_thread_settle_matches_the_stale_run_recording() {
+        let recorded = frame(SETTLE, 78);
+        let cause = &frame(SETTLE, 79)["exit"]["cause"][0];
+        assert_eq!(cause["_tag"], "Fail");
+        assert_eq!(
+            cause["error"]["_tag"],
+            "OrchestrationV2DispatchCommandError"
+        );
+        assert_eq!(
+            cause["error"]["detail"],
+            "The thread received another run before settlement."
+        );
+        let built = settle_thread(
+            "cdn3657-p6-stale-run",
+            "cdn3657-idle",
+            Some("run:thread:cdn3657-idle:ordinal:1"),
+        );
+        assert_eq!(built.tag, recorded["tag"]);
+        assert_eq!(built.payload, recorded["payload"]);
+    }
+
+    #[test]
+    fn thread_unsettle_matches_the_accepted_recording() {
+        let recorded = frame(SETTLE, 36);
+        assert_eq!(frame(SETTLE, 37)["exit"]["_tag"], "Success");
+        let built = unsettle_thread("cdn3657-p2-unsettle", "cdn3657-idle");
+        assert_eq!(built.tag, recorded["tag"]);
+        assert_eq!(built.payload, recorded["payload"]);
     }
 
     #[test]

@@ -9,7 +9,7 @@ use super::*;
 
 /// Every tool both editions publish, in registry order. Core inserts its
 /// sprint tools at the marked positions.
-const POCOCK_TOOLS: [&str; 33] = [
+const POCOCK_TOOLS: [&str; 34] = [
     "mcp_ping",
     "terminate_current_run",
     "add_issue_type_workflow_transition",
@@ -22,6 +22,7 @@ const POCOCK_TOOLS: [&str; 33] = [
     "create_review_finding",
     "create_sub_task",
     "create_task",
+    "delegate_to_subtask",
     "execute_dependency_graph",
     "get_dependency_graph",
     "get_issue_type_workflow_settings",
@@ -45,7 +46,7 @@ const POCOCK_TOOLS: [&str; 33] = [
     "upsert_issue_type_workflow_launch_binding",
 ];
 
-const CORE_TOOLS: [&str; 38] = [
+const CORE_TOOLS: [&str; 39] = [
     "mcp_ping",
     "terminate_current_run",
     "add_issue_type_workflow_transition",
@@ -59,6 +60,7 @@ const CORE_TOOLS: [&str; 38] = [
     "create_review_finding",
     "create_sub_task",
     "create_task",
+    "delegate_to_subtask",
     "execute_dependency_graph",
     "get_dependency_graph",
     "get_issue_type_workflow_settings",

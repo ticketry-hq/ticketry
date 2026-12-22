@@ -17,7 +17,7 @@ import { applyRunStatusFrame } from "./runStatusHolding";
 
 vi.mock("./terminalInvalidation", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./terminalInvalidation")>()),
-  refreshTerminalHoldings: vi.fn(async () => {}),
+  refreshTerminalHoldingsAfterWrite: vi.fn(async () => {}),
 }));
 
 const ENDED_AT = "2026-12-08T10:05:00.000Z";
@@ -82,5 +82,25 @@ describe("a ticket chat's close on the status stream", () => {
       run: statusRunHolding({ ...chat, closed_at: CLOSED_AT }),
     }));
     expect(readAgentStatusHolding().runs["chat-run-1"]).toMatchObject({ closed_at: CLOSED_AT });
+  });
+
+  it("keeps a committed reopen when stale close and lifecycle frames arrive", () => {
+    const reopenedAt = "2026-12-08T10:07:00.000Z";
+    writeAgentRunHostFacts("chat-run-1", { closed_at: null, reopened_at: reopenedAt });
+    applyRunStatusFrame(terminalActivityStatusFrame({
+      ...options, at: CLOSED_AT, cursor: 8,
+      run: statusRunHolding({ ...chat, closed_at: CLOSED_AT }),
+    }));
+    const lateLifecycle = lifecycleStatusFrame({ ...options, at: ENDED_AT, cursor: 9, state: "exited" });
+    applyRunStatusFrame({
+      ...lateLifecycle,
+      payload: {
+        ...lateLifecycle.payload,
+        run: statusRunHolding({ ...chat, updated_at: "2026-12-08T10:05:55.000Z", closed_at: CLOSED_AT }),
+      },
+    });
+    expect(readAgentStatusHolding().runs["chat-run-1"]).toMatchObject({
+      closed_at: null, reopened_at: reopenedAt,
+    });
   });
 });

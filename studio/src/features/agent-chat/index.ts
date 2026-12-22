@@ -51,7 +51,10 @@ export { LiveStatusText } from "./LiveStatusText";
 export { useInstallFocus } from "./useInstallFocus";
 export { usePageVisible } from "./usePageVisible";
 export { closeChat } from "./closeChat";
-export { useClosingChatRuns } from "./closingChats";
+export { reopenChat } from "./reopenChat";
+export { isChatClosing, useChatClosing, useClosingChatRuns } from "./closingChats";
 export { EndChatControl } from "./EndChatControl";
 export { useEndChatFailed } from "./endChatFailures";
 export { endedChatState, OutsideActivityMark, OUTSIDE_ACTIVITY_LABEL } from "./chatRunBadge";
+
+export { useTaskChatHistory } from "./useTaskChatHistory";

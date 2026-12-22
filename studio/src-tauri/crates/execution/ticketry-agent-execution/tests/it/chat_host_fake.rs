@@ -1,9 +1,10 @@
 //! A fake chat run host for agent-execution tests: readiness, each run's
 //! standing, whether its end confirms and each follow-up's answer are
-//! scripted; every start, end and delivery is recorded. No network.
+//! scripted; every start, end, delivery and thread rename is recorded. No
+//! network.
 
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
@@ -29,6 +30,20 @@ pub struct FakeChatRunHost {
     pub deliveries: Mutex<Vec<(String, String, String)>>,
     /// The next follow-ups' answers, in order; once empty, `Unsupported`.
     pub answers: Mutex<VecDeque<Result<Delivery, RunHostError>>>,
+    /// How many follow-ups were asked to be queued behind a busy turn
+    /// rather than wait for the thread to go idle.
+    pub queued: AtomicUsize,
+    /// Every thread rename that landed, as `(run, title)`, in the order
+    /// they landed.
+    pub renames: Mutex<Vec<(String, String)>>,
+    /// The next rename signals `.0` on entry, then waits for `.1` before it
+    /// lands, as a rename to a slow chat server would.
+    pub rename_gate: Mutex<Option<(Arc<tokio::sync::Notify>, Arc<tokio::sync::Notify>)>>,
+    /// Whether renames fail, as a T3 that refuses the command would.
+    pub refuse_renames: AtomicBool,
+    /// Runs whose thread create is not accepted yet, as between a ticket
+    /// launch's preparation and its accepted `thread.create`.
+    pub awaiting_threads: Mutex<HashSet<String>>,
 }
 
 impl FakeChatRunHost {
@@ -76,6 +91,38 @@ impl FakeChatRunHost {
             .iter()
             .map(|(_, _, key)| key.clone())
             .collect()
+    }
+
+    /// The renames asked for once at least `count` have arrived. Renames
+    /// are spawned, so this waits a little for them.
+    pub async fn renamed(&self, count: usize) -> Vec<(String, String)> {
+        for _ in 0..200 {
+            let renames = self.renames.lock().unwrap().clone();
+            if renames.len() >= count {
+                return renames;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        self.renames.lock().unwrap().clone()
+    }
+
+    /// Holds the next rename until the returned release is notified; the
+    /// first returned notify fires once that rename has started.
+    pub fn slow_next_rename(&self) -> (Arc<tokio::sync::Notify>, Arc<tokio::sync::Notify>) {
+        let entered = Arc::new(tokio::sync::Notify::new());
+        let release = Arc::new(tokio::sync::Notify::new());
+        *self.rename_gate.lock().unwrap() = Some((entered.clone(), release.clone()));
+        (entered, release)
+    }
+
+    /// `run`'s thread is named but not created yet.
+    pub fn await_thread(&self, run: &str) {
+        self.awaiting_threads.lock().unwrap().insert(run.to_owned());
+    }
+
+    /// `run`'s thread create is accepted.
+    pub fn create_thread(&self, run: &str) {
+        self.awaiting_threads.lock().unwrap().remove(run);
     }
 
     /// `run` reads `standing` until its end is confirmed.
@@ -162,6 +209,38 @@ impl RunHost for FakeChatRunHost {
             .unwrap()
             .pop_front()
             .unwrap_or(Err(RunHostError::Unsupported))
+    }
+
+    async fn queue(
+        &self,
+        agent_run_id: &str,
+        text: &str,
+        key: &str,
+    ) -> Result<Delivery, RunHostError> {
+        self.queued.fetch_add(1, Ordering::SeqCst);
+        self.deliver(agent_run_id, text, key).await
+    }
+
+    async fn awaits_thread(&self, agent_run_id: &str) -> Result<bool, RunHostError> {
+        Ok(self.awaiting_threads.lock().unwrap().contains(agent_run_id))
+    }
+
+    async fn retitle(&self, agent_run_id: &str, title: &str) -> Result<(), RunHostError> {
+        let gate = self.rename_gate.lock().unwrap().take();
+        if let Some((entered, release)) = gate {
+            entered.notify_one();
+            release.notified().await;
+        }
+        self.renames
+            .lock()
+            .unwrap()
+            .push((agent_run_id.to_owned(), title.to_owned()));
+        if self.refuse_renames.load(Ordering::SeqCst) {
+            return Err(RunHostError::Rejected {
+                message: "unknown command thread.metadata.update".to_owned(),
+            });
+        }
+        Ok(())
     }
 }
 

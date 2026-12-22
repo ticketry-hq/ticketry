@@ -69,7 +69,7 @@ export interface ClientState {
    * marks a keyboard row move: the chat is shown without taking the keyboard
    * or acknowledging outside activity. Any other selection clears it.
    */
-  selectChatRun: (bucket: string, runId: string, options?: { preview?: boolean }) => void;
+  selectChatRun: (bucket: string, runId: string, options?: { preview?: boolean; preserveOutsideActivity?: boolean }) => void;
   setActiveDoc: (bucket: string, docId: string) => void;
   openDoc: (bucket: string, docId: string, select?: boolean) => void;
   closeDoc: (bucket: string, docId: string) => void;
@@ -137,6 +137,7 @@ export interface TicketWorkspaceViewState {
    * mark until it is opened (a click, Right or Enter-to-engage).
    */
   chatPreview?: boolean;
+  preserveChatOutsideActivity?: boolean;
 }
 
 export type WorkspaceSelection =

@@ -24,6 +24,7 @@ use crate::chat_endpoint::ChatEndpoint;
 use crate::attached_host::AttachedHost;
 use crate::chat_endpoint::SupervisedEndpoint;
 use crate::command_journal::CommandJournal;
+use crate::follow_up_delivery::IdleWait;
 use crate::host_access::HostAccess;
 use crate::launch_participant::ChatLaunchParticipant;
 use crate::launch_send::{pending, storage};
@@ -192,6 +193,13 @@ impl RunHost for ChatRunHost {
         self.switch.get().is_some_and(SwitchPending::is_set)
     }
 
+    async fn delegate(
+        &self,
+        request: ticketry_launch::DelegationRequest,
+    ) -> Result<ticketry_launch::DelegationReport, ticketry_launch::DelegationRefusal> {
+        self.delegate_subtask(request).await
+    }
+
     fn preparation_participant(&self) -> Result<&dyn LaunchPreparationParticipant, RunHostError> {
         Ok(&self.participant)
     }
@@ -272,7 +280,35 @@ impl RunHost for ChatRunHost {
         text: &str,
         key: &str,
     ) -> Result<Delivery, RunHostError> {
-        self.deliver_keyed(agent_run_id, text, key).await
+        self.deliver_keyed(agent_run_id, text, key, IdleWait::UntilIdle)
+            .await
+    }
+
+    /// Sends one follow-up per key at once; T3 queues it behind a turn in
+    /// progress. See [`crate::follow_up_delivery`].
+    async fn queue(
+        &self,
+        agent_run_id: &str,
+        text: &str,
+        key: &str,
+    ) -> Result<Delivery, RunHostError> {
+        self.deliver_keyed(agent_run_id, text, key, IdleWait::Queue)
+            .await
+    }
+
+    /// Renames the run's live thread once; see [`crate::thread_retitle`].
+    async fn reopen(&self, agent_run_id: &str) -> Result<(), ticketry_launch::RunReopenError> {
+        crate::chat_reopen::reopen(self, agent_run_id).await
+    }
+
+    async fn retitle(&self, agent_run_id: &str, title: &str) -> Result<(), RunHostError> {
+        self.retitle_thread(agent_run_id, title).await
+    }
+
+    /// Whether the run's thread create is still unanswered; see
+    /// [`crate::thread_retitle`].
+    async fn awaits_thread(&self, agent_run_id: &str) -> Result<bool, RunHostError> {
+        self.thread_create_pending(agent_run_id).await
     }
 }
 

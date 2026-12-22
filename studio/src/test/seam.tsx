@@ -865,6 +865,10 @@ class BoundaryFixture implements StudioFixture {
         },
       } as TResult;
     }
+    if (documentOperationName(document) === "TaskChatRuns") {
+      const empty = { __typename: "AgentRunsConnection", nodes: [] };
+      return { ended: empty, reopened: empty, closed: empty, latest: empty } as TResult;
+    }
     const id = fixtureKey(this.items, input.rootId) ?? input.rootId;
     if (!id) throw new Error(`${documentOperationName(document)} requires rootId.`);
     if (documentOperationName(document) === "ExecutionGraphRunHolding") {

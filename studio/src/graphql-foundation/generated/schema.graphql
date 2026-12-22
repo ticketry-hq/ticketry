@@ -89,6 +89,7 @@ type AgentRunHolding {
 	host: String!
 	outside_activity_at: String
 	closed_at: String
+	reopened_at: String
 }
 
 input AgentRunUpdateInput {
@@ -96,6 +97,7 @@ input AgentRunUpdateInput {
 	end: Boolean
 	acknowledgeOutsideActivity: Boolean
 	close: Boolean
+	reopen: Boolean
 }
 
 type AgentRunViewerLeases {
@@ -168,7 +170,11 @@ type AgentRuns {
 	conversationTitle: String
 	stageSkillAvailability: String
 	host: String!
+	t3ThreadId: String
+	t3OutsideActivityAt: String
 	closedAt: String
+	closedBy: String
+	reopenedAt: String
 	issue: WorktrackerIssue
 	terminalSession(filters: AgentTerminalSessionsFilterInput, orderBy: AgentTerminalSessionsOrderInput, pagination: PaginationInput): AgentTerminalSessionsConnection!
 }
@@ -208,7 +214,11 @@ input AgentRunsFilterInput {
 	conversationTitle: StringFilterInput
 	stageSkillAvailability: StringFilterInput
 	host: StringFilterInput
+	t3ThreadId: StringFilterInput
+	t3OutsideActivityAt: StringFilterInput
 	closedAt: StringFilterInput
+	closedBy: StringFilterInput
+	reopenedAt: StringFilterInput
 	and: [AgentRunsFilterInput!]
 	or: [AgentRunsFilterInput!]
 	not: AgentRunsFilterInput
@@ -242,7 +252,11 @@ input AgentRunsOrderInput {
 	conversationTitle: OrderByEnum
 	stageSkillAvailability: OrderByEnum
 	host: OrderByEnum
+	t3ThreadId: OrderByEnum
+	t3OutsideActivityAt: OrderByEnum
 	closedAt: OrderByEnum
+	closedBy: OrderByEnum
+	reopenedAt: OrderByEnum
 }
 
 type AgentTerminalSessions {
@@ -534,6 +548,7 @@ type InstantRunTicket {
 	end_kind: String
 	outside_activity_at: String
 	closed_at: String
+	closed_by: String
 }
 
 input IntegerFilterInput {
@@ -776,6 +791,7 @@ type Mutation {
 	update_instant_launch_setting(initial_prompt: String!, auto_close: Boolean!, default_host: String): KeybindingSetting!
 	update_keybinding_setting(value: Json!): KeybindingSetting!
 	update_provider_catalog(activated_providers: [String!]!, codex_profiles: [String!]!, default_provider: String, default_profile: String, default_model: String, default_reasoning: String): ProviderCatalog!
+	refresh_provider_models: ProviderModelsRefresh!
 	retry_automation_attempt(attempt_id: String!): AutomationAttemptProjection!
 	dismiss_automation_attempt(attempt_id: String!): AutomationAttemptProjection!
 	ingest_agent_lifecycle(agent_run_id: String!, kind: String!, occurred_at: String!, provider_session_id: String): LifecycleAccepted!
@@ -840,6 +856,18 @@ type ProviderCatalog {
 	reasoning_levels: [WorktrackerReasoninglevel!]!
 	codex_profiles: [String!]!
 	global_default: GlobalLaunchDefault
+}
+
+type ProviderModelRefresh {
+	provider: String!
+	status: String!
+	detail: String
+	retained_models: [String!]!
+}
+
+type ProviderModelsRefresh {
+	outcomes: [ProviderModelRefresh!]!
+	catalog: ProviderCatalog!
 }
 
 type PullRequestCreationResult {

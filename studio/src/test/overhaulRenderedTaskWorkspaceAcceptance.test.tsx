@@ -1,19 +1,23 @@
 import { installWorkspaceViewerTransport, workspaceViewerInvocations } from "./renderedTaskWorkspaceTerminalFixture";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { SelectedTicketContent } from "../app/shell/ticket-workspace/selected-ticket/SelectedTicketContent";
 import { TaskWorkspace } from "../features/task-workspace";
 import { useAgentStatusStore } from "../features/agents/status/testStore";
 import { ChangesWorkspace, useChangesWorkspace } from "../features/agents/worktrees";
+import { loadXtermTerminal } from "../features/agents/terminal/xtermTerminalLoader";
 import { useTerminalForegroundStore, useTerminalStore, type SessionMeta } from "../features/agents/terminal";
 import { useStudioStore } from "../features/projects/store";
 import { rememberStudioWorkspaceTarget, readStudioWorkspaceTarget } from "../features/workspace-state/studioWorkspaceTarget";
+import type { TaskChatHistoryFieldsFragment } from "../features/agents/terminal/generated/taskChatRuns.documents";
 import { documentOperationName } from "../graphql-foundation/typedDocument";
 import { useClientStore } from "../state/clientStore";
 import { installDesktopGraphQlRuntime, terminalSessionReadExecutor } from "./desktopGraphQlRuntime";
 
 let includeDocument = false;
 let includeWorktree = false;
+type FixtureChat = TaskChatHistoryFieldsFragment & { __typename: "AgentRuns" };
+let chatHistory: FixtureChat[] = [];
 
 function WorkspaceAndChanges() {
   const changesActive = useChangesWorkspace((state) => state.active);
@@ -42,10 +46,16 @@ const existingSession: SessionMeta = {
 };
 
 describe("overhaul acceptance — rendered task workspace public entry", () => {
+  beforeAll(async () => {
+    // Renderer loading is separate from the first-press focus assertion below.
+    await loadXtermTerminal();
+  }, 20_000);
+
   beforeEach(() => {
     installWorkspaceViewerTransport();
     includeDocument = false;
     includeWorktree = false;
+    chatHistory = [];
     useChangesWorkspace.setState(useChangesWorkspace.getInitialState(), true);
     const terminalReads = terminalSessionReadExecutor({
       readTaskTerminalSessions: async () => [],
@@ -54,6 +64,14 @@ describe("overhaul acceptance — rendered task workspace public entry", () => {
       readScratchResumableTerminalSessions: async () => [],
     });
     installDesktopGraphQlRuntime(async (document, variables) => {
+      if (documentOperationName(document) === "TaskChatRuns") {
+        return {
+          ended: { __typename: "AgentRunsConnection", nodes: chatHistory.filter((row) => !row.closedAt && !row.reopenedAt) },
+          reopened: { __typename: "AgentRunsConnection", nodes: chatHistory.filter((row) => !row.closedAt && row.reopenedAt) },
+          closed: { __typename: "AgentRunsConnection", nodes: chatHistory.filter((row) => row.closedAt && row.t3ThreadId) },
+          latest: { __typename: "AgentRunsConnection", nodes: [...chatHistory].sort((a, b) => b.startedAt.localeCompare(a.startedAt)).slice(0, 1) },
+        } as never;
+      }
       if (documentOperationName(document) === "WorktreeStatus") {
         return { worktree_status: {
           __typename: "WorktreeStatusView", base_commit: null, kind: includeWorktree ? "worktree" : "none", task_id: "story-1",
@@ -208,5 +226,40 @@ describe("overhaul acceptance — rendered task workspace public entry", () => {
     expect(useChangesWorkspace.getState()).toMatchObject({ active: true, moduleId: "module-1", taskId: "story-1" });
     expect(readStudioWorkspaceTarget("story-1")).toEqual({ kind: "terminal", agentRunId: "run-existing" });
     expect(useTerminalStore.getState().sessionByRun).toEqual({ "run-existing": "session-existing" });
+  });
+
+  it("[overhaul-949] restores a reopened ticket chat from durable history and keeps the ordinary predecessor hidden", async () => {
+    const prior: FixtureChat = {
+      __typename: "AgentRuns", id: "ordinary-chat", agent: "codex", status: "terminated",
+      startedAt: "2026-10-09T07:00:00Z", endedAt: "2026-10-09T07:05:00Z",
+      conversationTitle: null, t3ThreadId: "thread-ordinary", outsideActivityAt: null,
+      closedAt: null, closedBy: null, reopenedAt: null,
+    };
+    chatHistory = [
+      prior,
+      {
+        ...prior, id: "reopened-chat", t3ThreadId: "thread-reopened",
+        startedAt: "2026-10-09T08:00:00Z", reopenedAt: "2026-10-10T08:05:00Z",
+        outsideActivityAt: "2026-10-10T08:04:00Z",
+      },
+      {
+        ...prior, id: "latest-closed", t3ThreadId: null, startedAt: "2026-10-09T09:00:00Z",
+        closedAt: "2026-10-10T09:30:00Z", closedBy: "person",
+      },
+    ];
+    rememberStudioWorkspaceTarget("story-1", {
+      kind: "chat", agentRunId: "reopened-chat", preserveOutsideActivity: true,
+    });
+    render(<TaskWorkspace bucket="story-1" projectId="project-1" moduleId="module-1"
+      owner="studio" details={<div>Issue details</div>} />);
+
+    const tab = await screen.findByRole("tab", { name: /^Chat for / });
+    await waitFor(() => expect(tab).toHaveAttribute("aria-selected", "true"));
+    expect(screen.getAllByRole("tab", { name: /^Chat for / })).toHaveLength(1);
+    expect(tab.querySelector("[data-chat-outside-activity]"))
+      .toHaveAttribute("aria-label", "Active outside Ticketry");
+    expect(readStudioWorkspaceTarget("story-1")).toEqual({
+      kind: "chat", agentRunId: "reopened-chat", preserveOutsideActivity: true,
+    });
   });
 });

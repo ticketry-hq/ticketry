@@ -58,7 +58,11 @@ pub(crate) async fn child_threads(
 }
 
 /// The union of the override criterion and the family, minus the run thread.
-pub(crate) fn children(run: &RunServerThread, shell: &[ShellThread], family: Vec<String>) -> Vec<String> {
+pub(crate) fn children(
+    run: &RunServerThread,
+    shell: &[ShellThread],
+    family: Vec<String>,
+) -> Vec<String> {
     let mut found: BTreeSet<String> = shell
         .iter()
         .filter(|thread| thread.enabled_servers.contains(&run.server_name))
@@ -71,15 +75,43 @@ pub(crate) fn children(run: &RunServerThread, shell: &[ShellThread], family: Vec
 
 /// The thread ids in a `getThreadFamily` answer, wrapped or not.
 fn family_ids(answer: &Value) -> Vec<String> {
-    let threads = answer
-        .get("threads")
-        .or_else(|| answer.pointer("/value/threads"));
-    threads
-        .and_then(Value::as_array)
+    family_members(answer)
         .into_iter()
         .flatten()
         .filter_map(|thread| thread["id"].as_str().map(str::to_owned))
         .collect()
+}
+
+fn family_members(answer: &Value) -> Option<&[Value]> {
+    answer
+        .get("threads")
+        .or_else(|| answer.pointer("/value/threads"))
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+}
+
+/// Direct side chats of the parent. An unreadable family is different from
+/// an empty one: the close cannot finish without knowing every target.
+pub(crate) async fn side_chats(
+    connection: &RpcConnection,
+    parent: &str,
+) -> Result<Vec<String>, ChildThreadError> {
+    let answer = connection
+        .call(GET_THREAD_FAMILY, json!({"threadId": parent}))
+        .await
+        .map_err(|_| ChildThreadError)?;
+    let members = family_members(&answer).ok_or(ChildThreadError)?;
+    let mut ids = BTreeSet::new();
+    for thread in members {
+        let lineage = &thread["lineage"];
+        if lineage["sideChat"] == true && lineage["parentThreadId"] == parent {
+            let id = thread["id"].as_str().ok_or(ChildThreadError)?;
+            if id != parent {
+                ids.insert(id.to_owned());
+            }
+        }
+    }
+    Ok(ids.into_iter().collect())
 }
 
 #[cfg(test)]

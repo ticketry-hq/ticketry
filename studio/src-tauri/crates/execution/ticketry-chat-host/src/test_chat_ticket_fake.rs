@@ -119,7 +119,8 @@ impl TicketFake {
                     "thread": {"id": thread_id, "worktreePath": payload["worktreePath"],
                                "branch": payload["branch"], "title": payload["title"],
                                "toolOverrides": payload["toolOverrides"],
-                               "createdAt": "2026-12-07T10:00:00.000Z"},
+                               "createdAt": "2026-12-07T10:00:00.000Z",
+                               "archivedAt": null, "settledOverride": null, "settledAt": null},
                     "runs": [],
                     "messages": [],
                 }),
@@ -202,6 +203,7 @@ impl ChatFixture {
     pub(crate) fn forget_threads(&self) {
         self.chat.threads.lock().unwrap().clear();
         self.chat.ticket.create_sequences.lock().unwrap().clear();
+        self.chat.settlement.clear_receipts();
     }
 
     pub(crate) async fn prepare_ticket(
@@ -225,6 +227,7 @@ impl ChatFixture {
             prompt: "Implement this Story.".into(),
             ticket: Some(ChatTicket {
                 key: "CODING-7".into(),
+                name: "Title  the\nthread".into(),
                 state_name: "In Progress".into(),
                 branch: "ticketry-7".into(),
                 reasoning: Some("high".into()),

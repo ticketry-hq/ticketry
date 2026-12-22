@@ -1,6 +1,6 @@
 use sea_orm::{
-    ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder, QuerySelect, SelectTwo,
-    TransactionTrait,
+    sea_query::Expr, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder,
+    QuerySelect, SelectTwo, TransactionTrait,
 };
 
 use ticketry_entities::{agent_run, launch_material};
@@ -27,13 +27,9 @@ impl InstantRunTicketQuery {
         Self { database }
     }
 
-    /// Live Instant runs (newest first), then the most recently ended chat
-    /// runs that are not closed, then the most recently ended closed ones,
-    /// flagged by `closed_at`. Closed rows are returned only so "N ended
-    /// today" keeps counting them; the page hides them. Ended terminal
-    /// Conversations are not listed. The three parts are read in one
-    /// transaction, so an end, close or reopen committing meanwhile cannot
-    /// list a run twice or drop it.
+    /// Live Instant runs first, followed by open ended chats ordered by their
+    /// latest end or reopen time, then closed chats with a thread ordered by
+    /// close time. One snapshot keeps concurrent moves between parts consistent.
     pub async fn list(
         &self,
         project_id: &str,
@@ -49,10 +45,26 @@ impl InstantRunTicketQuery {
             .await?;
         let ended = ended_chat_rows(project_id, module_id)
             .filter(agent_run::Column::ClosedAt.is_null())
+            .order_by_desc(Expr::cust_with_exprs(
+                "MAX(COALESCE(julianday(?), 0), COALESCE(julianday(?), 0))",
+                [
+                    Expr::col((agent_run::Entity, agent_run::Column::EndedAt)),
+                    Expr::col((agent_run::Entity, agent_run::Column::ReopenedAt)),
+                ],
+            ))
+            .order_by_desc(launch_material::Column::AgentRunId)
+            .limit(ENDED_CHAT_TICKET_LIMIT)
             .all(&snapshot)
             .await?;
         let closed = ended_chat_rows(project_id, module_id)
             .filter(agent_run::Column::ClosedAt.is_not_null())
+            .filter(agent_run::Column::T3ThreadId.is_not_null())
+            .order_by_desc(Expr::cust_with_expr(
+                "julianday(?)",
+                Expr::col((agent_run::Entity, agent_run::Column::ClosedAt)),
+            ))
+            .order_by_desc(launch_material::Column::AgentRunId)
+            .limit(ENDED_CHAT_TICKET_LIMIT)
             .all(&snapshot)
             .await?;
         snapshot.commit().await?;
@@ -85,9 +97,6 @@ fn ended_chat_rows(
     instant_rows(project_id, module_id)
         .filter(agent_run::Column::Host.eq(CHAT_HOST))
         .filter(agent_run::Column::EndedAt.is_not_null())
-        .order_by_desc(agent_run::Column::EndedAt)
-        .order_by_desc(launch_material::Column::AgentRunId)
-        .limit(ENDED_CHAT_TICKET_LIMIT)
 }
 
 fn ticket(material: launch_material::Model, run: agent_run::Model) -> InstantRunTicket {
@@ -106,5 +115,6 @@ fn ticket(material: launch_material::Model, run: agent_run::Model) -> InstantRun
         end_kind,
         outside_activity_at: run.t3_outside_activity_at,
         closed_at: run.closed_at,
+        closed_by: run.closed_by,
     }
 }

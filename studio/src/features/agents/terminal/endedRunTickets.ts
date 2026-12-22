@@ -6,19 +6,20 @@ import {
   type InstantRunTicketsQueryVariables,
 } from "./generated/instantRunTickets.documents";
 
-/** The run an end or a close returned: its status and when it ended. */
+/** The run an end, close or reopen returned. */
 export interface EndedRun {
   readonly id: string;
   readonly status: string;
   readonly endedAt: string | null;
-  /** Set when the run was closed: its row leaves the list at once. */
+  /** A close time hides the row; a returned null brings it back. */
   readonly closedAt?: string | null;
+  readonly closedBy?: string | null;
 }
 
 const instantRunTicketsOperationName = documentOperationName(InstantRunTicketsDocument);
 
 /**
- * Writes a committed end or close into every cached ticket list that holds
+ * Writes a committed end, close or reopen into every cached ticket list that holds
  * the run, so its row reads ended (or leaves the rows, when closed) from the
  * authoritative result and not only after a refetch. A ticket's end kind is
  * its run's status once it has ended. A closed row stays cached, flagged, so
@@ -50,7 +51,8 @@ export function writeEndedRunToTickets(run: EndedRun): void {
               ...ticket,
               ended_at: run.endedAt,
               end_kind: run.status,
-              ...(run.closedAt ? { closed_at: run.closedAt } : {}),
+              ...(run.closedAt !== undefined ? { closed_at: run.closedAt } : {}),
+              ...(run.closedBy !== undefined ? { closed_by: run.closedBy } : {}),
             }
             : ticket
         ),

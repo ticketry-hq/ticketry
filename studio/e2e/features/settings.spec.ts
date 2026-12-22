@@ -18,7 +18,12 @@ import {
   seedProject,
 } from "../work-items-migration-support";
 import { failGraphqlOperation, holdGraphqlOperation } from "../graphql-failure-injection";
-import { openSettings, readPersistedModelSettings } from "../settings-support";
+import {
+  failLiveCodexModels,
+  openSettings,
+  readPersistedModelSettings,
+  setLiveCodexModels,
+} from "../settings-support";
 import { chatHostCases } from "../chat-host-support";
 import { chatHostInstallCases } from "../chat-host-install-support";
 
@@ -524,6 +529,82 @@ featureSuite("settings", { isolation: "case" }, () => {
     await page.reload();
     const reopened = await openSettings(page);
     await expect(reopened.getByRole("combobox", { name: "Model", exact: true })).toHaveValue(initial);
+  });
+
+  test("refreshes Codex models from Settings and keeps the unsaved draft and saved default", { tag: "@case-settings-model-refresh" }, async ({ page, request }) => {
+    await setLiveCodexModels({ "gpt-5.4": ["medium", "high"], "gpt-fixture-new": ["high"] });
+    await openModule(page, names.module);
+    let dialog = await openSettings(page);
+    // Onboarding saved both Claude and Codex as activated.
+    await expect(dialog.getByRole("checkbox", { name: "Activate claude" })).toBeChecked();
+
+    let model = dialog.getByRole("combobox", { name: "Model", exact: true });
+    await expect(model.getByRole("option", { name: "gpt-fixture-new" })).toHaveCount(0);
+    await dialog.getByRole("checkbox", { name: "Activate gemini" }).setChecked(true);
+    await expect(dialog.getByText("1 unsaved change", { exact: true })).toBeVisible();
+
+    const refresh = dialog.getByRole("button", { name: /^Refresh/ });
+    const pending = await holdGraphqlOperation(page, "RefreshProviderModels");
+    await refresh.focus();
+    await page.keyboard.press("Enter");
+    await pending.held;
+    await expect(refresh).toHaveText("Refreshing…");
+    await expect(refresh).toBeDisabled();
+    await expect(refresh).toBeFocused();
+    await expect(dialog.getByText("Refreshing models for claude and codex…")).toBeVisible();
+    await pending.release();
+
+    await expect(dialog.getByText("Refreshed models for codex.")).toBeVisible();
+    await expect(dialog.getByText("No refresh available for claude. Saved models are unchanged."))
+      .toBeVisible();
+    await expect(refresh).toHaveText("Refresh models");
+    await expect(refresh).toBeEnabled();
+    await expect(model.getByRole("option", { name: "gpt-fixture-new" })).toHaveCount(1);
+    await expect(model).toHaveValue("gpt-5.4");
+    await expect(dialog.getByRole("checkbox", { name: "Activate gemini" })).toBeChecked();
+    await expect(dialog.getByText("1 unsaved change", { exact: true })).toBeVisible();
+
+    const saved = await getProviderCatalog(request);
+    expect(saved.agent_models.map((row) => row.name)).toContain("gpt-fixture-new");
+    expect(saved.global_default).toMatchObject({ provider: "codex", model: "gpt-5.4", reasoning: "medium" });
+    expect(saved.configurable_providers.find((row) => row.slug === "gemini")?.activated).toBe(false);
+
+    await page.reload();
+    dialog = await openSettings(page);
+    model = dialog.getByRole("combobox", { name: "Model", exact: true });
+    await expect(model).toHaveValue("gpt-5.4");
+    await expect(model.getByRole("option", { name: "gpt-fixture-new" })).toHaveCount(1);
+  });
+
+  test("reports a Codex refresh failure, keeps its models and refreshes on retry", { tag: "@case-settings-model-refresh-failure" }, async ({ page, request }) => {
+    await failLiveCodexModels();
+    const before = (await getProviderCatalog(request)).agent_models.map((row) => row.name).sort();
+    await openModule(page, names.module);
+    const dialog = await openSettings(page);
+    const refresh = dialog.getByRole("button", { name: /^Refresh/ });
+    await refresh.click();
+    await expect(dialog.getByRole("alert")).toContainText("codex was not refreshed:");
+    await expect(refresh).toBeEnabled();
+    expect((await getProviderCatalog(request)).agent_models.map((row) => row.name).sort())
+      .toEqual(before);
+
+    const releaseRefresh = await failGraphqlOperation(page, "RefreshProviderModels");
+    await refresh.click();
+    await expect(dialog.getByRole("alert")).toContainText("Models were not refreshed:");
+    await releaseRefresh();
+
+    // The saved default's model is gone from the new list. It stays selected
+    // and is marked, never replaced.
+    await setLiveCodexModels({ "gpt-fixture-new": ["high"] });
+    await refresh.click();
+    await expect(dialog.getByText("Refreshed models for codex.")).toBeVisible();
+    await expect(dialog.getByText("Models were not refreshed:")).toHaveCount(0);
+    const model = dialog.getByRole("combobox", { name: "Model", exact: true });
+    await expect(model).toHaveValue("gpt-5.4");
+    await expect(model.getByRole("option", { name: "gpt-5.4 (unsupported)" })).toHaveCount(1);
+    await expect(dialog.getByRole("alert"))
+      .toContainText("Model 'gpt-5.4' is not compatible with agent/provider 'codex'.");
+    expect((await getProviderCatalog(request)).global_default?.model).toBe("gpt-5.4");
   });
 
   test("records pending Models changes in the ledger and commits them after a failed save is retried", { tag: "@case-settings-change-ledger" }, async ({

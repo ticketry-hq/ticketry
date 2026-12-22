@@ -24,26 +24,36 @@ vi.mock("../../../../../features/settings", () => ({
   refreshSubtreeRunCapabilities: vi.fn(),
   useLaunchBindingStatesQuery: () => ({ data: {} }),
 }));
-vi.mock("../../../../../features/work-items", () => ({
+const runTabWatch = { acknowledge: vi.fn(), cancel: vi.fn() };
+vi.mock("../../../../../features/work-items", async () => ({
+  // The real notice, over the mocked toast and workspace store below.
+  ...(await vi.importActual<
+    typeof import("../../../../../features/work-items/runItemOutcomeNotice")
+  >("../../../../../features/work-items/runItemOutcomeNotice")),
   registerNormalRunCommand: () => () => undefined,
   runWorkItem: vi.fn(),
   startNormalRun: vi.fn(),
-  watchNewTaskRunTab: () => null,
+  watchNewTaskRunTab: () => runTabWatch,
 }));
 vi.mock("../../../../navigation/useGlobalShortcutLabel", () => ({
   useGlobalShortcutLabel: () => null,
 }));
+const toast = vi.hoisted(() => ({ success: vi.fn(), info: vi.fn(), error: vi.fn() }));
+const selectChatRun = vi.hoisted(() => vi.fn());
 vi.mock("../../../../../state/clientStore", () => ({
-  toast: { success: vi.fn(), error: vi.fn() },
+  toast,
+  useClientStore: { getState: () => ({ selectChatRun }) },
 }));
 
 const { RunItemAction } = await import("./NormalRunAction");
 
 const task = { id: "item-1", project_id: "project-1" } as WorkItem;
+const STARTED = { delivery: "started", agentRunId: "run-new" };
 
 beforeEach(() => {
+  vi.clearAllMocks();
   launchDefaultAgent.mockReset();
-  launchDefaultAgent.mockResolvedValue(undefined);
+  launchDefaultAgent.mockResolvedValue(STARTED);
   override = { offered: true, defaultHost: "t3_thread", chatNote: null };
   chip = "Chat";
 });
@@ -67,13 +77,15 @@ describe("Run item host override", () => {
     expect(launchDefaultAgent).toHaveBeenCalledWith("item-1", undefined, "terminal");
   });
 
-  it("reads 'Starting…' and holds both parts while the launch is in flight", async () => {
+  it("reads 'Running…' and holds both parts while the launch is in flight", async () => {
     let finish!: () => void;
-    launchDefaultAgent.mockReturnValue(new Promise<void>((resolve) => { finish = resolve; }));
+    launchDefaultAgent.mockReturnValue(
+      new Promise((resolve) => { finish = () => resolve(STARTED); }),
+    );
     render(<RunItemAction task={task} moduleId={null} registerShortcut={false} />);
     const main = screen.getByRole("button", { name: "Run item" });
     fireEvent.click(main);
-    expect(main.textContent).toContain("Starting…");
+    expect(main.textContent).toContain("Running…");
     expect(main.getAttribute("aria-disabled")).toBe("true");
     expect(
       screen.getByRole("button", { name: "Choose where to run" }).getAttribute("aria-disabled"),
@@ -105,5 +117,42 @@ describe("Run item host override", () => {
     render(<RunItemAction task={task} moduleId={null} registerShortcut={false} />);
     expect(screen.getByRole("button", { name: "Run item" }).textContent).toContain("Terminal");
     expect(screen.queryByRole("button", { name: "Choose where to run" })).toBeNull();
+  });
+});
+
+// CDN-3634: a ticket with a running chat takes the press into that chat.
+describe("Run item with a running chat", () => {
+  async function press() {
+    render(<RunItemAction task={task} moduleId="module-1" registerShortcut={false} />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Run item" }));
+    });
+  }
+
+  it("a started run keeps the new-tab watch and says the run started", async () => {
+    await press();
+    expect(runTabWatch.acknowledge).toHaveBeenCalled();
+    expect(selectChatRun).not.toHaveBeenCalled();
+    expect(toast.success).toHaveBeenCalledWith("Agent run started.");
+  });
+
+  it("a prompt sent into the chat shows that chat's tab and says so", async () => {
+    launchDefaultAgent.mockResolvedValue({ delivery: "sent_to_chat", agentRunId: "run-chat" });
+    await press();
+    expect(runTabWatch.cancel).toHaveBeenCalled();
+    expect(runTabWatch.acknowledge).not.toHaveBeenCalled();
+    expect(selectChatRun).toHaveBeenCalledWith("item-1", "run-chat");
+    expect(toast.success).toHaveBeenCalledWith("Sent this state's prompt to the running chat.");
+  });
+
+  it("a prompt the chat already had shows that chat's tab and says nothing was sent", async () => {
+    launchDefaultAgent.mockResolvedValue({ delivery: "already_sent", agentRunId: "run-chat" });
+    await press();
+    expect(selectChatRun).toHaveBeenCalledWith("item-1", "run-chat");
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(toast.info).toHaveBeenCalledWith(
+      "Nothing sent: the running chat already has this state's prompt since the ticket last moved.",
+    );
+    expect(toastLaunchRefusal).not.toHaveBeenCalled();
   });
 });

@@ -1,0 +1,357 @@
+{
+ "_note": "Recorded from t3 0.1.14 by probes/delegation/run.sh (CDN-4086) on 2026-12-21: the delegated_task.request, its reply, and the parent and child projections once the child had started. Trimmed to the keys Ticketry reads.",
+ "request": {
+  "type": "delegated_task.request",
+  "commandId": "act:/% #東京",
+  "createdBy": "agent",
+  "creationSource": "server",
+  "parentThreadId": "parent-4086",
+  "parentRunId": "run:thread:parent-4086:ordinal:1",
+  "parentNodeId": "node:run:run%3Athread%3Aparent-4086%3Aordinal%3A1:root",
+  "completionWake": "always",
+  "task": "[Delegated by the parent agent in Ticketry] Shared fixture",
+  "modelSelection": {
+   "instanceId": "codex",
+   "model": "gpt-5.4"
+  },
+  "runtimeMode": "auto",
+  "interactionMode": "default"
+ },
+ "ack": {
+  "sequence": 30
+ },
+ "before": {
+  "projection": {
+   "thread": {
+    "createdBy": "user",
+    "creationSource": "server",
+    "id": "parent-4086",
+    "projectId": "c4086000-0000-4000-8000-000000000002",
+    "title": "Parent",
+    "providerInstanceId": "codex",
+    "modelSelection": {
+     "instanceId": "codex",
+     "model": "gpt-5.4"
+    },
+    "runtimeMode": "auto",
+    "interactionMode": "default",
+    "branch": "main",
+    "worktreePath": "/private/tmp/cdn4086.knR772/repo",
+    "pullRequests": [],
+    "activeProviderThreadId": "provider-thread:provider:codex:native-thread:pending%3Arun%3Athread%3Aparent-4086%3Aordinal%3A1",
+    "lineage": {
+     "parentThreadId": null,
+     "relationshipToParent": null,
+     "rootThreadId": "parent-4086"
+    },
+    "forkedFrom": null,
+    "createdAt": "2026-12-21T04:42:09.802Z",
+    "updatedAt": "2026-12-21T04:42:10.055Z",
+    "archivedAt": null,
+    "settledOverride": null,
+    "settledAt": null,
+    "snoozedUntil": null,
+    "snoozedAt": null,
+    "toolOverrides": {
+     "mcpServers": {
+      "ticketry-r1": true
+     }
+    },
+    "lastVisitedAt": "2026-12-21T04:42:09.826Z",
+    "deletedAt": null
+   },
+   "runs": [
+    {
+     "id": "run:thread:parent-4086:ordinal:1",
+     "threadId": "parent-4086",
+     "ordinal": 1,
+     "providerInstanceId": "codex",
+     "modelSelection": {
+      "instanceId": "codex",
+      "model": "gpt-5.4"
+     },
+     "providerThreadId": "provider-thread:provider:codex:native-thread:pending%3Arun%3Athread%3Aparent-4086%3Aordinal%3A1",
+     "userMessageId": "parent-message",
+     "rootNodeId": "node:run:run%3Athread%3Aparent-4086%3Aordinal%3A1:root",
+     "activeAttemptId": "run-attempt:run:run%3Athread%3Aparent-4086%3Aordinal%3A1:attempt:1",
+     "status": "running",
+     "queuePosition": null,
+     "requestedAt": "2026-12-21T04:42:09.828Z",
+     "startedAt": "2026-12-21T04:42:10.037Z",
+     "completedAt": null,
+     "checkpointId": null,
+     "contextHandoffId": null
+    }
+   ],
+   "subagents": [],
+   "messages": [
+    {
+     "id": "parent-message",
+     "role": "user",
+     "senderThreadId": null,
+     "runId": "run:thread:parent-4086:ordinal:1",
+     "text": "Hold parent",
+     "createdBy": "user"
+    }
+   ],
+   "contextTransfers": []
+  }
+ },
+ "parent": {
+  "projection": {
+   "thread": {
+    "createdBy": "user",
+    "creationSource": "server",
+    "id": "parent-4086",
+    "projectId": "c4086000-0000-4000-8000-000000000002",
+    "title": "Parent",
+    "providerInstanceId": "codex",
+    "modelSelection": {
+     "instanceId": "codex",
+     "model": "gpt-5.4"
+    },
+    "runtimeMode": "auto",
+    "interactionMode": "default",
+    "branch": "main",
+    "worktreePath": "/private/tmp/cdn4086.knR772/repo",
+    "pullRequests": [],
+    "activeProviderThreadId": "provider-thread:provider:codex:native-thread:pending%3Arun%3Athread%3Aparent-4086%3Aordinal%3A1",
+    "lineage": {
+     "parentThreadId": null,
+     "relationshipToParent": null,
+     "rootThreadId": "parent-4086"
+    },
+    "forkedFrom": null,
+    "createdAt": "2026-12-21T04:42:09.802Z",
+    "updatedAt": "2026-12-21T04:42:10.303Z",
+    "archivedAt": null,
+    "settledOverride": null,
+    "settledAt": null,
+    "snoozedUntil": null,
+    "snoozedAt": null,
+    "toolOverrides": {
+     "mcpServers": {
+      "ticketry-r1": true
+     }
+    },
+    "lastVisitedAt": "2026-12-21T04:42:09.826Z",
+    "deletedAt": null
+   },
+   "runs": [
+    {
+     "id": "run:thread:parent-4086:ordinal:1",
+     "threadId": "parent-4086",
+     "ordinal": 1,
+     "providerInstanceId": "codex",
+     "modelSelection": {
+      "instanceId": "codex",
+      "model": "gpt-5.4"
+     },
+     "providerThreadId": "provider-thread:provider:codex:native-thread:pending%3Arun%3Athread%3Aparent-4086%3Aordinal%3A1",
+     "userMessageId": "parent-message",
+     "rootNodeId": "node:run:run%3Athread%3Aparent-4086%3Aordinal%3A1:root",
+     "activeAttemptId": "run-attempt:run:run%3Athread%3Aparent-4086%3Aordinal%3A1:attempt:1",
+     "status": "running",
+     "queuePosition": null,
+     "requestedAt": "2026-12-21T04:42:09.828Z",
+     "startedAt": "2026-12-21T04:42:10.037Z",
+     "completedAt": null,
+     "checkpointId": null,
+     "contextHandoffId": null
+    }
+   ],
+   "subagents": [
+    {
+     "id": "node:delegated-task:act%3A%2F%25%20%23%E6%9D%B1%E4%BA%AC",
+     "threadId": "parent-4086",
+     "runId": "run:thread:parent-4086:ordinal:1",
+     "parentNodeId": "node:run:run%3Athread%3Aparent-4086%3Aordinal%3A1:root",
+     "origin": "app_owned",
+     "createdBy": "user",
+     "driver": "codex",
+     "providerInstanceId": "codex",
+     "providerThreadId": null,
+     "childThreadId": "thread:delegated-task:act%3A%2F%25%20%23%E6%9D%B1%E4%BA%AC",
+     "nativeTaskRef": null,
+     "prompt": "[Delegated by the parent agent in Ticketry] Shared fixture",
+     "title": null,
+     "model": "gpt-5.4",
+     "modelSelection": {
+      "instanceId": "codex",
+      "model": "gpt-5.4"
+     },
+     "completionWake": "always",
+     "status": "running",
+     "result": null,
+     "startedAt": "2026-12-21T04:42:10.303Z",
+     "completedAt": null,
+     "updatedAt": "2026-12-21T04:42:10.303Z"
+    }
+   ],
+   "messages": [
+    {
+     "id": "parent-message",
+     "role": "user",
+     "senderThreadId": null,
+     "runId": "run:thread:parent-4086:ordinal:1",
+     "text": "Hold parent",
+     "createdBy": "user"
+    }
+   ],
+   "contextTransfers": [
+    {
+     "id": "context-transfer:type:subagent_spawn:source-thread:parent-4086:target-thread:thread%3Adelegated-task%3Aact%253A%252F%2525%2520%2523%25E6%259D%25B1%25E4%25BA%25AC:bfbf909a-d0cc-4f60-8e70-2f5268a4c20d",
+     "type": "subagent_spawn",
+     "sourceThreadId": "parent-4086",
+     "targetThreadId": "thread:delegated-task:act%3A%2F%25%20%23%E6%9D%B1%E4%BA%AC",
+     "sourcePoint": {
+      "threadId": "parent-4086",
+      "runId": "run:thread:parent-4086:ordinal:1",
+      "turnItemId": "turn-item:delegated-task:act%3A%2F%25%20%23%E6%9D%B1%E4%BA%AC",
+      "providerThreadRef": {
+       "driver": "codex",
+       "nativeId": "fff8388c-8b45-488d-b68a-2bf97c294446",
+       "strength": "strong"
+      },
+      "providerTurnRef": {
+       "driver": "codex",
+       "nativeId": "bd373e4f-17fd-4771-9af1-617592c1eae0",
+       "strength": "strong"
+      }
+     },
+     "basePoint": null,
+     "sourceProviderInstanceId": "codex",
+     "targetProviderInstanceId": "codex",
+     "targetRunId": "run:thread:thread%3Adelegated-task%3Aact%253A%252F%2525%2520%2523%25E6%259D%25B1%25E4%25BA%25AC:ordinal:1",
+     "status": "consumed",
+     "resolution": null,
+     "createdBy": "user",
+     "error": null,
+     "createdAt": "2026-12-21T04:42:10.303Z",
+     "updatedAt": "2026-12-21T04:42:10.303Z",
+     "consumedAt": "2026-12-21T04:42:10.303Z"
+    }
+   ]
+  }
+ },
+ "child": {
+  "projection": {
+   "thread": {
+    "createdBy": "user",
+    "creationSource": "server",
+    "id": "thread:delegated-task:act%3A%2F%25%20%23%E6%9D%B1%E4%BA%AC",
+    "projectId": "c4086000-0000-4000-8000-000000000002",
+    "title": "[Delegated by the parent agent in Ticketry] Shared fixture",
+    "providerInstanceId": "codex",
+    "modelSelection": {
+     "instanceId": "codex",
+     "model": "gpt-5.4"
+    },
+    "runtimeMode": "auto",
+    "interactionMode": "default",
+    "branch": "main",
+    "worktreePath": "/private/tmp/cdn4086.knR772/repo",
+    "linkedPullRequest": null,
+    "pullRequests": [],
+    "activeProviderThreadId": "provider-thread:provider:codex:native-thread:pending%3Arun%3Athread%3Athread%253Adelegated-task%253Aact%25253A%25252F%252525%252520%252523%2525E6%25259D%2525B1%2525E4%2525BA%2525AC%3Aordinal%3A1",
+    "lineage": {
+     "parentThreadId": "parent-4086",
+     "relationshipToParent": "subagent",
+     "rootThreadId": "parent-4086"
+    },
+    "forkedFrom": {
+     "type": "node",
+     "nodeId": "node:delegated-task:act%3A%2F%25%20%23%E6%9D%B1%E4%BA%AC"
+    },
+    "createdAt": "2026-12-21T04:42:10.303Z",
+    "updatedAt": "2026-12-21T04:42:10.341Z",
+    "archivedAt": null,
+    "settledOverride": null,
+    "settledAt": null,
+    "snoozedUntil": null,
+    "snoozedAt": null,
+    "guestShare": null,
+    "pinnedAt": null,
+    "autoSettleDisabledAt": null,
+    "pinOrderKey": null,
+    "toolOverrides": {
+     "mcpServers": {
+      "ticketry-r1": true
+     }
+    },
+    "lastVisitedAt": "2026-12-21T04:42:10.302Z",
+    "titleRegeneration": null,
+    "titleRenamed": false,
+    "deletedAt": null
+   },
+   "runs": [
+    {
+     "id": "run:thread:thread%3Adelegated-task%3Aact%253A%252F%2525%2520%2523%25E6%259D%25B1%25E4%25BA%25AC:ordinal:1",
+     "threadId": "thread:delegated-task:act%3A%2F%25%20%23%E6%9D%B1%E4%BA%AC",
+     "ordinal": 1,
+     "providerInstanceId": "codex",
+     "modelSelection": {
+      "instanceId": "codex",
+      "model": "gpt-5.4"
+     },
+     "providerThreadId": "provider-thread:provider:codex:native-thread:pending%3Arun%3Athread%3Athread%253Adelegated-task%253Aact%25253A%25252F%252525%252520%252523%2525E6%25259D%2525B1%2525E4%2525BA%2525AC%3Aordinal%3A1",
+     "userMessageId": "message:delegated-task:act%3A%2F%25%20%23%E6%9D%B1%E4%BA%AC",
+     "rootNodeId": "node:run:run%3Athread%3Athread%253Adelegated-task%253Aact%25253A%25252F%252525%252520%252523%2525E6%25259D%2525B1%2525E4%2525BA%2525AC%3Aordinal%3A1:root",
+     "activeAttemptId": "run-attempt:run:run%3Athread%3Athread%253Adelegated-task%253Aact%25253A%25252F%252525%252520%252523%2525E6%25259D%2525B1%2525E4%2525BA%2525AC%3Aordinal%3A1:attempt:1",
+     "status": "starting",
+     "queuePosition": null,
+     "requestedAt": "2026-12-21T04:42:10.315Z",
+     "startedAt": null,
+     "completedAt": null,
+     "checkpointId": null,
+     "contextHandoffId": null
+    }
+   ],
+   "subagents": [],
+   "messages": [
+    {
+     "id": "message:delegated-task:act%3A%2F%25%20%23%E6%9D%B1%E4%BA%AC",
+     "role": "user",
+     "senderThreadId": "parent-4086",
+     "runId": "run:thread:thread%3Adelegated-task%3Aact%253A%252F%2525%2520%2523%25E6%259D%25B1%25E4%25BA%25AC:ordinal:1",
+     "text": "[Delegated by the parent agent in Ticketry] Shared fixture",
+     "createdBy": "user"
+    }
+   ],
+   "contextTransfers": [
+    {
+     "id": "context-transfer:type:subagent_spawn:source-thread:parent-4086:target-thread:thread%3Adelegated-task%3Aact%253A%252F%2525%2520%2523%25E6%259D%25B1%25E4%25BA%25AC:bfbf909a-d0cc-4f60-8e70-2f5268a4c20d",
+     "type": "subagent_spawn",
+     "sourceThreadId": "parent-4086",
+     "targetThreadId": "thread:delegated-task:act%3A%2F%25%20%23%E6%9D%B1%E4%BA%AC",
+     "sourcePoint": {
+      "threadId": "parent-4086",
+      "runId": "run:thread:parent-4086:ordinal:1",
+      "turnItemId": "turn-item:delegated-task:act%3A%2F%25%20%23%E6%9D%B1%E4%BA%AC",
+      "providerThreadRef": {
+       "driver": "codex",
+       "nativeId": "fff8388c-8b45-488d-b68a-2bf97c294446",
+       "strength": "strong"
+      },
+      "providerTurnRef": {
+       "driver": "codex",
+       "nativeId": "bd373e4f-17fd-4771-9af1-617592c1eae0",
+       "strength": "strong"
+      }
+     },
+     "basePoint": null,
+     "sourceProviderInstanceId": "codex",
+     "targetProviderInstanceId": "codex",
+     "targetRunId": "run:thread:thread%3Adelegated-task%3Aact%253A%252F%2525%2520%2523%25E6%259D%25B1%25E4%25BA%25AC:ordinal:1",
+     "status": "consumed",
+     "resolution": null,
+     "createdBy": "user",
+     "error": null,
+     "createdAt": "2026-12-21T04:42:10.303Z",
+     "updatedAt": "2026-12-21T04:42:10.303Z",
+     "consumedAt": "2026-12-21T04:42:10.303Z"
+    }
+   ]
+  }
+ }
+}

@@ -16,6 +16,7 @@ import {
   useClientStore,
   type EditViewZone,
 } from "../../../state/clientStore";
+import { selectChatTab } from "../../workspace-state/selectChatTab";
 import type { TaskWorkspaceTabIdentity } from "./useTaskWorkspaceTabNavigation";
 import { isTerminalInputElement } from "../../agents/terminal";
 import { DetailsSurfaceActiveContext } from "./detailsSurfaceContext";
@@ -33,6 +34,7 @@ export function WorkspaceTabBody({
   moduleId = null,
   owner,
   workspaceActive = true,
+  hidden = false,
   details,
   activeKind,
   activeDocument,
@@ -62,6 +64,7 @@ export function WorkspaceTabBody({
   owner: ForegroundOwner;
   /** False while another main workspace is presented over this retained host. */
   workspaceActive?: boolean;
+  hidden?: boolean;
   details: ReactNode;
   activeKind: TabKind;
   activeDocument: DesignDoc | null;
@@ -106,6 +109,9 @@ export function WorkspaceTabBody({
   const chatPreview = useClientStore(
     (state) => state.workspaces[bucket]?.chatPreview === true,
   );
+  const preserveChatOutsideActivity = useClientStore(
+    (state) => state.workspaces[bucket]?.preserveChatOutsideActivity === true,
+  );
   const terminalEngaged = bodyEngaged && activeKind === "terminal";
   const terminalRingBox =
     activeKind === "terminal" ? "top-0 bottom-0 -left-2 -right-2" : "inset-0";
@@ -113,11 +119,17 @@ export function WorkspaceTabBody({
   return (
     <div
       ref={bodyRef}
+      hidden={hidden}
       data-navigation-zone={isEditView ? "active-tab-body" : undefined}
       tabIndex={isEditView ? -1 : undefined}
       onMouseDown={(event) => {
         if (isEditView) onClaimPointerZone("active-tab-body");
-        if (workspaceActive && event.target instanceof HTMLElement) onEngageTab(activeTab);
+        if (workspaceActive && event.target instanceof HTMLElement) {
+          if (activeTab.kind === "chat" && preserveChatOutsideActivity) {
+            selectChatTab({ bucket, owner, runId: activeTab.id, sessionId: null });
+          }
+          onEngageTab(activeTab);
+        }
       }}
       onFocus={
         isEditView ? () => onSetEditViewZone("active-tab-body") : undefined
@@ -204,6 +216,7 @@ export function WorkspaceTabBody({
           hosted={chatTabs.get(activeTab.id)?.hosted ?? false}
           preview={chatPreview && editViewZone !== "active-tab-body"}
           outsideActivityAt={chatTabs.get(activeTab.id)?.outsideActivityAt ?? null}
+          preserveOutsideActivity={preserveChatOutsideActivity}
         />
       ) : null}
       {pendingNativeHides.size > 0 ? (

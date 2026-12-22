@@ -22,16 +22,23 @@ pub(crate) async fn live_agent_session(
 /// sends a second message. An error means nothing was sent. With no chat
 /// host installed the key is answered from the journal alone: a row means a
 /// delivery may already have gone out, so only a key with none is refused.
+/// `queue` sends a chat follow-up at once, for the host to queue behind a
+/// turn in progress, instead of waiting for the thread to go idle.
 pub(crate) async fn deliver(
     database: &DatabaseConnection,
     live: &LiveAgentSession,
     prompt: String,
     key: &str,
     chat: &ChatHostSlot,
+    queue: bool,
 ) -> Result<Delivery, String> {
     match live.host {
         RunHostKind::Terminal => type_into(live, prompt).await.map(|()| Delivery::Sent),
         RunHostKind::T3Thread => match chat.host() {
+            Some(host) if queue => host
+                .queue(&live.agent_run_id, &prompt, key)
+                .await
+                .map_err(|error| error.to_string()),
             Some(host) => host
                 .deliver(&live.agent_run_id, &prompt, key)
                 .await

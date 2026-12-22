@@ -28,6 +28,19 @@ Callers must not resolve remembered targets, cancel restoration, reconcile run
 tabs or sequence focus. Architecture lint prevents production callers from
 importing the private implementation.
 
+One action outside this feature does repair them, through narrow seams this
+feature publishes: closing a chat. A chat can be closed from the keyboard
+(page Command-W, `q`, or Command-W inside the native chat view) while no
+strip event is in progress, so `closeChat` (`features/agent-chat/closeChat.ts`)
+moves the selection and the remembered target itself, as `closeWorkspaceTerminal`
+does for a terminal. It reads the strip's order from `renderedTabOrder`
+(`features/workspace-tabs/renderedTabOrder.ts`, published by `useTaskWorkspace`
+only when the order changes) to pick the next run tab, and asks for Details
+focus through `surfaceFocusHandoff` (`features/workspace-tabs/surfaceFocusHandoff.ts`),
+which this feature's focus authority answers. A Conversations chat focuses the
+Conversations tree instead, because its workspace hides. Nothing else may use
+these seams to steer the workspace.
+
 ## Private responsibilities
 
 The feature owns restoration request/generation refs, pending surface and

@@ -43,6 +43,11 @@ export interface PlanningRowViewProps {
   label?: React.ReactNode;
   /** Indicators after the label, before any run state. */
   trailing?: React.ReactNode;
+  /**
+   * The row's subject is going away (a Conversations chat whose close is in
+   * flight): dimmed, announced busy, and a click does nothing.
+   */
+  busy?: boolean;
 }
 
 export function PlanningRowView({
@@ -63,6 +68,7 @@ export function PlanningRowView({
   runState,
   label,
   trailing,
+  busy = false,
 }: PlanningRowViewProps) {
   const caret = expandable ? (expanded ? "▾" : "▸") : " ";
 
@@ -71,6 +77,8 @@ export function PlanningRowView({
       role="treeitem"
       aria-expanded={expandable ? expanded : undefined}
       aria-selected={isSelected}
+      aria-busy={busy || undefined}
+      aria-disabled={busy || undefined}
       data-task-id={id}
       data-module-manager-story={inspectionModuleId ? id : undefined}
       data-module-manager-story-module={inspectionModuleId}
@@ -82,14 +90,15 @@ export function PlanningRowView({
         beginTaskDetailFromClick(id, event.timeStamp);
       }}
       onClick={(event) => {
+        if (busy) return;
         recordTaskDetailClick(id, event.timeStamp);
         onClick(id);
       }}
       onPointerEnter={preloadDescriptionEditor}
-      className={`flex min-w-0 cursor-pointer items-center px-1 py-0.5 outline-none focus-visible:outline focus-visible:outline-focus-accent ${
+      className={`flex min-w-0 ${busy ? "cursor-default opacity-50" : "cursor-pointer"} items-center px-1 py-0.5 outline-none focus-visible:outline focus-visible:outline-focus-accent ${
         isSelected
           ? "bg-selection-bg text-text-primary"
-          : "text-text-primary hover:bg-pane-title"
+          : `text-text-primary ${busy ? "" : "hover:bg-pane-title"}`
       }`}
       style={{ paddingLeft: `${depth * 2}ch` }}
     >

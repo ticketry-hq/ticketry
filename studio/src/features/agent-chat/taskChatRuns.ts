@@ -3,6 +3,7 @@ import {
   isLiveAgentRunState,
   selectRunState,
   type AgentStatusData,
+  type RunRecord,
 } from "../agents/status";
 import { compactWorktrackerId } from "../../shared/api/generatedWorktracker";
 
@@ -15,38 +16,44 @@ export interface TaskChatRun {
 }
 
 /**
- * A ticket's task-scoped chat-hosted runs that get a Chat tab (D-22, AC-12): each live
- * one, or, when none is live, the latest, so its transcript stays readable
- * after it ends. A replaced run gives way to its replacement. A closed run
- * never gets a tab and is never the ended fallback, so when every ended run
- * is closed there is no Chat tab. Task ids match in either form.
+ * Every live chat and every open chat that was reopened gets a tab. When
+ * none is live, the latest ordinary ended chat stays readable, unless the
+ * latest chat was closed. Its predecessors do not take its place.
  */
 export function selectTaskChatRuns(
   holding: AgentStatusData,
   taskId: string | null,
+  history: readonly RunRecord[] = [],
 ): TaskChatRun[] {
   if (!taskId) return [];
   const task = compactWorktrackerId(taskId);
-  const runs = Object.values(holding.runs)
+  const byId = new Map(history.map((run) => [run.agent_run_id, run]));
+  for (const run of Object.values(holding.runs)) byId.set(run.agent_run_id, run);
+  const runs = [...byId.values()]
     .filter((run) =>
       run.scope === "task" &&
       run.host === CHAT_RUN_HOST &&
       run.task_id !== null &&
-      compactWorktrackerId(run.task_id) === task &&
-      !run.closed_at)
+      compactWorktrackerId(run.task_id) === task)
     .sort((a, b) => (a.started_at ?? a.updated_at).localeCompare(b.started_at ?? b.updated_at))
-    .map((run): TaskChatRun => {
-      const state = selectRunState(holding, run.agent_run_id);
+    .map((run): TaskChatRun & { closed: boolean; reopened: boolean } => {
+      const state = holding.runs[run.agent_run_id] ? selectRunState(holding, run.agent_run_id) : run.state;
       const ended = !isLiveAgentRunState(state);
       return {
         runId: run.agent_run_id,
         ended,
         endKind: ended ? state : null,
         outsideActivityAt: run.outside_activity_at ?? null,
+        closed: Boolean(run.closed_at),
+        reopened: Boolean(run.reopened_at),
       };
     });
-  const live = runs.filter((run) => !run.ended);
-  return live.length > 0 ? live : runs.slice(-1);
+  const latest = runs.at(-1);
+  const hasLive = runs.some((run) => !run.closed && !run.ended);
+  return runs.flatMap(({ closed, reopened, ...run }) => (
+    !closed && (!run.ended || reopened || (!hasLive && latest?.runId === run.runId))
+      ? [run] : []
+  ));
 }
 
 /** Equal when the same runs present the same way: the selection stays stable. */

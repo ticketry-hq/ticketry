@@ -34,6 +34,14 @@ describe("studio workspace target", () => {
     });
   });
 
+  it("round-trips a reopened chat's preserved mark and drops the flag on explicit selection", () => {
+    const reopened = { kind: "chat", agentRunId: "run-1", preserveOutsideActivity: true } as const;
+    rememberStudioWorkspaceTarget("bucket", reopened);
+    expect(readStudioWorkspaceTarget("bucket")).toEqual(reopened);
+    rememberStudioWorkspaceTarget("bucket", { kind: "chat", agentRunId: reopened.agentRunId });
+    expect(readStudioWorkspaceTarget("bucket")).toEqual({ kind: "chat", agentRunId: reopened.agentRunId });
+  });
+
   it("reads the v1 key once and moves it to v2", () => {
     localStorage.setItem(
       V1_KEY,

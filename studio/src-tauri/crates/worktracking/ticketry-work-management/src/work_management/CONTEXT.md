@@ -25,9 +25,11 @@ A per-workflow-edge flag. When a transition takes a handoff edge, the
 destination state's composed prompt, including its Stage skills, is submitted
 once to the work item's still-live agent session instead of spawning a fresh
 agent.
-Configured beside the edge's origin permission in the workflow editor. A
-handoff edge requests destination delivery even when ordinary auto-start is
-off; without a live, input-capable session, it falls back to a fresh launch.
+Configured beside the edge's origin permission in the workflow editor. Handoff
+never launches on its own: only the destination's auto-start makes a move
+launch. With auto-start off, a move over a handoff edge sends nothing and
+starts nothing. With auto-start on, a handoff edge continues the live session,
+and without a live, input-capable session it falls back to a fresh launch.
 _Avoid_: resume-on-transition, carry-over, handoff mode
 
 **Delivery mode**:

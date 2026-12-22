@@ -61,6 +61,7 @@ export function WorkspaceTabStrip({
   onTaskAgentLaunched,
   onTaskAgentLaunchStarted,
   trailing,
+  dormantOnly = false,
 }: {
   tabStripRef: RefObject<HTMLDivElement>;
   launcherTriggerRef: RefObject<HTMLButtonElement>;
@@ -93,6 +94,7 @@ export function WorkspaceTabStrip({
   onTaskAgentLaunchStarted: () => ((sessionId: string) => void) | void;
   /** Pinned to the strip's right end, outside the scrolling tabs. */
   trailing?: ReactNode;
+  dormantOnly?: boolean;
 }) {
   const tabRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const registerTabRef = useCallback(
@@ -141,14 +143,14 @@ export function WorkspaceTabStrip({
   return (
     <div
       ref={tabStripRef}
-      role="tablist"
-      aria-label="Workspace tabs"
+      role={dormantOnly ? undefined : "tablist"}
+      aria-label={dormantOnly ? undefined : "Workspace tabs"}
       data-testid="workspace-tabs"
       data-navigation-zone={isEditView ? "tab-strip" : undefined}
       tabIndex={isEditView ? -1 : undefined}
       onMouseDown={isEditView ? () => onClaimPointerZone("tab-strip") : undefined}
       onFocus={isEditView ? () => onSetEditViewZone("tab-strip") : undefined}
-      className={`mb-1 flex min-w-0 shrink-0 flex-nowrap gap-1 border-b border-pane-border pb-1 outline-none transition-opacity duration-150 motion-reduce:transition-none ${
+      className={`mb-1 flex min-w-0 shrink-0 flex-nowrap gap-1 border-b border-pane-border pb-1 outline-none transition-opacity duration-150 motion-reduce:transition-none ${dormantOnly ? "justify-end" : ""} ${
         isEditView
           ? `min-h-10 items-center px-1 py-1 ${
               showZoneChrome
@@ -163,7 +165,9 @@ export function WorkspaceTabStrip({
       <div
         role="presentation"
         data-testid="workspace-tab-scroll"
-        className="flex min-w-0 flex-1 flex-nowrap gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className={dormantOnly
+          ? "hidden"
+          : "flex min-w-0 flex-1 flex-nowrap gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"}
       >
         {orderedTabs.map((identity) => {
         if (identity.kind === "details") {
@@ -243,6 +247,10 @@ export function WorkspaceTabStrip({
           const terminal = terminalByRun.get(identity.id) ?? null;
           const active = activeKind === "chat" && activeTab.kind === "chat" &&
             activeTab.id === identity.id;
+          // A hosted chat (a ticket's Chat tab) stands alone and moves like a
+          // terminal tab. A development chat follows its terminal tab and only
+          // shows that terminal's far drop marker.
+          const movable = chat.hosted;
           return (
             <ChatWorkspaceTab
               key={`chat:${identity.id}`}
@@ -260,19 +268,30 @@ export function WorkspaceTabStrip({
                   active={active}
                   highlighted={showTabHighlight && isHighlighted(highlightedTab, identity)}
                   allowHoverEmphasis={allowTabHoverEmphasis}
-                  onClick={() => onSelectTab(identity)}
+                  onClick={(event) => {
+                    if (!reorderDrag.consumePostDropClick(event)) onSelectTab(identity);
+                  }}
                   // A development chat hides; a hosted chat closes (ending it when live).
-                  onClose={() => void closeChat(bucket, identity.id)}
+                  onClose={(event) => {
+                    if (!reorderDrag.consumePostDropClick(event)) void closeChat(bucket, identity.id);
+                  }}
                   closeLabel={presented.closeLabel}
                   closing={presented.closing}
-                  dropIntent={terminal
-                    ? chatTabDropMarker(
-                      reorderDrag.dropIntentFor({ kind: "terminal", id: terminal.tab.id }),
-                    )
-                    : null}
+                  dropIntent={movable
+                    ? reorderDrag.dropIntentFor(identity)
+                    : terminal
+                      ? chatTabDropMarker(
+                        reorderDrag.dropIntentFor({ kind: "terminal", id: terminal.tab.id }),
+                      )
+                      : null}
                   registerRef={(node) => registerTabRef(identity, node)}
-                  dragSourceProps={INERT_DRAG_SOURCE}
-                  dropTargetProps={INERT_DROP_TARGET}
+                  // A chat whose close is in flight neither moves nor takes a drop.
+                  dragSourceProps={movable && !presented.closing
+                    ? reorderDrag.dragSourcePropsFor(identity)
+                    : INERT_DRAG_SOURCE}
+                  dropTargetProps={movable && !presented.closing
+                    ? reorderDrag.dropTargetPropsFor(identity)
+                    : INERT_DROP_TARGET}
                 />
               )}
             />

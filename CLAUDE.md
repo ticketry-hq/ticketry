@@ -99,7 +99,8 @@ Ticketry's Rust GraphQL surface is migration-first and generated-contract-first:
   reason in the route/operation registry; keep that registry exactly equal to
   the live GraphQL mutation surface. The current exceptions are work-item
   reorder, module-presentation reorder, sprint reorder, state reorder, issue-type reorder,
-  remove-state-from-workflow, and onboarding acknowledgement.
+  remove-state-from-workflow, onboarding acknowledgement, and provider-model
+  refresh.
 - **Require evidence for deviations.** Stop before adding replacement CRUD,
   per-field/per-relationship RPCs, a DAO or repository that mirrors SeaORM,
   mirrored DTOs, `mutation: false`, or generated-file patches. Record the exact

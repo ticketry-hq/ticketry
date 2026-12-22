@@ -88,6 +88,7 @@ const SANCTIONED_MUTATIONS = [
   "dismiss_automation_attempt",
   // Settings and documents.
   "update_provider_catalog",
+  "refresh_provider_models",
   "update_instant_launch_setting",
   "update_global_mcp_setup_setting",
   "update_keybinding_setting",

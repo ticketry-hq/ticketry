@@ -28,10 +28,12 @@ mod chat_checkout;
 mod chat_ticket;
 mod paths;
 mod planning;
+mod delegation;
 mod run_host;
 mod run_host_types;
 mod stage_skill_warning;
 mod terminal_session;
+mod ticket_thread_title;
 mod trace_reasons;
 
 pub use authority::{
@@ -53,10 +55,14 @@ pub use planning::{
     ProviderContract, ProviderOptions, RuntimeSettings, StartupScreen, TaskPromptFacts,
     TaskPromptInput, TaskSummary, TimeoutUnit, WorkspaceIdentity,
 };
-pub use run_host::{ChatHostSlot, ChatStartRequest, RunHost, RunHostError, RunHosts};
+pub use delegation::{
+    DelegationRefusal, DelegationReport, DelegationRequest, DelegationState,
+};
+pub use run_host::{ChatHostSlot, ChatStartRequest, RunHost, RunHostError, RunHosts, RunReopenError};
 pub use run_host_types::{Delivery, RunStanding};
 pub use stage_skill_warning::stage_skill_warning;
 pub use terminal_session::{
     CreateTerminalSession, TerminalLaunchError, TerminalLaunchErrorCode, TerminalLaunchKind,
 };
+pub use ticket_thread_title::ticket_thread_title;
 pub use trace_reasons::{authority_reason, planning_reason};

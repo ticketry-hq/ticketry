@@ -349,6 +349,56 @@
     "name": "create_task"
   },
   {
+    "description": "Delegate one existing subtask of your ticket to a T3 child thread and open the child's Chat on that subtask.\n\nOnly a ticket Chat run may call this, from a running turn. ``subtask`` is the UUID or key of a direct, unarchived child of your own ticket. ``brief`` is the child's instructions. ``client_request_id`` is your stable id for this request: call again with the same id and brief to learn how it ended (a ``pending`` answer means T3 has not shown the child yet), never with a new id for the same work. The child runs on your thread's provider and model; ``model`` may only repeat it. ``workspace`` is ``shared`` (your checkout); ``worktree`` is refused.\n\nReturns ``{ok, state: \"launched\"|\"pending\", target_id, target_key, agent_run_id, command_id, delegated_task_id, child_thread_id}``, or ``{ok: false, error, detail}``. Neither ticket's workflow state changes. To delegate work that is not a subtask, use T3's own delegation instead.",
+    "inputSchema": {
+      "$defs": {
+        "Workspace": {
+          "enum": [
+            "shared",
+            "worktree"
+          ],
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "brief": {
+          "type": "string"
+        },
+        "client_request_id": {
+          "type": "string"
+        },
+        "model": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "subtask": {
+          "type": "string"
+        },
+        "workspace": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Workspace"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "subtask",
+        "brief",
+        "client_request_id"
+      ],
+      "type": "object"
+    },
+    "name": "delegate_to_subtask"
+  },
+  {
     "description": "Launch eligible direct children of a root task.\n\nOnly direct children participate. Each child launches once after every\nblocker reaches a satisfying workflow state; a durable ledger prevents\nlater re-launches.\n\nPassing ``reset=True`` clears that root's ledger first, then executes\nnewly launchable direct children. The default leaves the ledger intact.\n\nReturns ``root_id`` and task ids launched by this call.",
     "inputSchema": {
       "properties": {

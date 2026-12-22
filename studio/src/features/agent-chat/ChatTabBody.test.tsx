@@ -332,6 +332,23 @@ describe("ChatTabBody for a hosted chat", () => {
     expect(fake.acknowledge).toHaveBeenCalledTimes(1);
   });
 
+  it("focuses a reopened chat without clearing its mark until it is explicitly opened", async () => {
+    const view = render(
+      <ChatTabBody runId="chat-1" selected hosted preserveOutsideActivity outsideActivityAt="2026-12-08T01:00:00Z" />,
+    );
+    await act(async () => {});
+    host("ready");
+    act(() => fake.emit({ runId: "chat-1", selection: lastSelection(), state: "live" }));
+    expect(fake.views.focus).toHaveBeenCalledTimes(1);
+    expect(fake.acknowledge).not.toHaveBeenCalled();
+
+    view.rerender(
+      <ChatTabBody runId="chat-1" selected hosted outsideActivityAt="2026-12-08T01:00:00Z" />,
+    );
+    await act(async () => {});
+    expect(fake.acknowledge).toHaveBeenCalledWith("chat-1");
+  });
+
   it("does not clear the mark of a chat whose tab is not shown", async () => {
     render(<ChatTabBody runId="chat-1" selected={false} hosted outsideActivityAt="2026-12-08T01:00:00Z" />);
     await act(async () => {});

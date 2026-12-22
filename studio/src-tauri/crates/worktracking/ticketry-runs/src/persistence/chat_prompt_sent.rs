@@ -67,7 +67,12 @@ fn sent_at_or_after(created_at: &str, since: Option<DateTime<Utc>>) -> bool {
 fn carries(payload: &str, prompt: &str) -> bool {
     serde_json::from_str::<serde_json::Value>(payload)
         .ok()
-        .and_then(|value| value.get("text")?.as_str().map(|text| text.ends_with(prompt)))
+        .and_then(|value| {
+            value
+                .get("text")?
+                .as_str()
+                .map(|text| text.ends_with(prompt))
+        })
         .unwrap_or(false)
 }
 
@@ -96,13 +101,26 @@ mod tests {
         database
     }
 
-    async fn row(database: &DatabaseConnection, id: &str, kind: &str, text: &str, state: &str, at: &str) {
+    async fn row(
+        database: &DatabaseConnection,
+        id: &str,
+        kind: &str,
+        text: &str,
+        state: &str,
+        at: &str,
+    ) {
         let payload = serde_json::json!({"type": "message.dispatch", "text": text}).to_string();
         database
             .execute_raw(Statement::from_sql_and_values(
                 DbBackend::Sqlite,
                 "INSERT INTO t3_thread_commands VALUES (?, 'run-1', ?, ?, ?, ?)",
-                [id.into(), kind.into(), payload.into(), state.into(), at.into()],
+                [
+                    id.into(),
+                    kind.into(),
+                    payload.into(),
+                    state.into(),
+                    at.into(),
+                ],
             ))
             .await
             .unwrap();
@@ -115,35 +133,107 @@ mod tests {
     #[tokio::test]
     async fn a_first_message_after_the_move_counts_through_its_preamble() {
         let database = journal().await;
-        row(&database, "c1", "dispatch_message", "Tools are on r7.\n\nDo it.", "accepted", "2026-12-09T13:00:00.120Z").await;
-        assert!(chat_prompt_sent_since(&database, "run-1", moved(), "Do it.").await.unwrap());
-        assert!(!chat_prompt_sent_since(&database, "run-1", moved(), "Do another.").await.unwrap());
-        assert!(!chat_prompt_sent_since(&database, "run-2", moved(), "Do it.").await.unwrap());
+        row(
+            &database,
+            "c1",
+            "dispatch_message",
+            "Tools are on r7.\n\nDo it.",
+            "accepted",
+            "2026-12-09T13:00:00.120Z",
+        )
+        .await;
+        assert!(
+            chat_prompt_sent_since(&database, "run-1", moved(), "Do it.")
+                .await
+                .unwrap()
+        );
+        assert!(
+            !chat_prompt_sent_since(&database, "run-1", moved(), "Do another.")
+                .await
+                .unwrap()
+        );
+        assert!(
+            !chat_prompt_sent_since(&database, "run-2", moved(), "Do it.")
+                .await
+                .unwrap()
+        );
     }
 
     #[tokio::test]
     async fn a_follow_up_from_before_the_move_does_not_count() {
         let database = journal().await;
-        row(&database, "c1", "dispatch_message", "Do it.", "accepted", "2026-12-09T12:59:59.900Z").await;
-        assert!(!chat_prompt_sent_since(&database, "run-1", moved(), "Do it.").await.unwrap());
-        assert!(chat_prompt_sent_since(&database, "run-1", None, "Do it.").await.unwrap());
+        row(
+            &database,
+            "c1",
+            "dispatch_message",
+            "Do it.",
+            "accepted",
+            "2026-12-09T12:59:59.900Z",
+        )
+        .await;
+        assert!(
+            !chat_prompt_sent_since(&database, "run-1", moved(), "Do it.")
+                .await
+                .unwrap()
+        );
+        assert!(chat_prompt_sent_since(&database, "run-1", None, "Do it.")
+            .await
+            .unwrap());
     }
 
     #[tokio::test]
     async fn a_pending_follow_up_counts_and_a_rejected_one_does_not() {
         let database = journal().await;
-        row(&database, "c1", "dispatch_message", "Do it.", "rejected", "2026-12-09T13:01:00.000Z").await;
-        assert!(!chat_prompt_sent_since(&database, "run-1", moved(), "Do it.").await.unwrap());
-        row(&database, "c2", "dispatch_message", "Do it.", "pending", "2026-12-09T13:02:00.000Z").await;
-        assert!(chat_prompt_sent_since(&database, "run-1", moved(), "Do it.").await.unwrap());
+        row(
+            &database,
+            "c1",
+            "dispatch_message",
+            "Do it.",
+            "rejected",
+            "2026-12-09T13:01:00.000Z",
+        )
+        .await;
+        assert!(
+            !chat_prompt_sent_since(&database, "run-1", moved(), "Do it.")
+                .await
+                .unwrap()
+        );
+        row(
+            &database,
+            "c2",
+            "dispatch_message",
+            "Do it.",
+            "pending",
+            "2026-12-09T13:02:00.000Z",
+        )
+        .await;
+        assert!(
+            chat_prompt_sent_since(&database, "run-1", moved(), "Do it.")
+                .await
+                .unwrap()
+        );
     }
 
     #[tokio::test]
     async fn interrupts_never_count_and_no_journal_answers_false() {
         let database = journal().await;
-        row(&database, "c1", "interrupt_run", "Do it.", "accepted", "2026-12-09T13:01:00.000Z").await;
-        assert!(!chat_prompt_sent_since(&database, "run-1", moved(), "Do it.").await.unwrap());
+        row(
+            &database,
+            "c1",
+            "interrupt_run",
+            "Do it.",
+            "accepted",
+            "2026-12-09T13:01:00.000Z",
+        )
+        .await;
+        assert!(
+            !chat_prompt_sent_since(&database, "run-1", moved(), "Do it.")
+                .await
+                .unwrap()
+        );
         let empty = Database::connect("sqlite::memory:").await.unwrap();
-        assert!(!chat_prompt_sent_since(&empty, "run-1", None, "Do it.").await.unwrap());
+        assert!(!chat_prompt_sent_since(&empty, "run-1", None, "Do it.")
+            .await
+            .unwrap());
     }
 }

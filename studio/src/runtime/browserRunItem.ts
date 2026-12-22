@@ -46,7 +46,7 @@ export function browserRunItem(graphQlApi: string): BrowserRunItemRuntime {
         body: JSON.stringify(host ? { issueId, host } : { issueId }),
       });
       const body = (await response.json().catch(() => null)) as
-        | { agent_run_id?: unknown; code?: unknown }
+        | { agent_run_id?: unknown; delivery?: unknown; code?: unknown }
         | null;
       if (!response.ok || typeof body?.agent_run_id !== "string") {
         const code = typeof body?.code === "string" ? body.code : "terminal_launch_unavailable";
@@ -54,7 +54,9 @@ export function browserRunItem(graphQlApi: string): BrowserRunItemRuntime {
         // copy and its 'Run in terminal' read the code unchanged.
         throw new ApiError(response.status, code, { code, detail: code });
       }
-      return { agent_run_id: body.agent_run_id };
+      return typeof body.delivery === "string"
+        ? { agent_run_id: body.agent_run_id, delivery: body.delivery }
+        : { agent_run_id: body.agent_run_id };
     },
   });
 }

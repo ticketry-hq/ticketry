@@ -40,11 +40,16 @@ async fn closed_frame(database: &DatabaseConnection) -> (Option<String>, bool) {
 async fn a_close_puts_its_mark_on_the_status_stream_after_the_end() {
     let (_directory, database) = open().await;
     let live = close_chat_run(&database, CHAT).await.unwrap();
-    assert_eq!(closed_frame(&database).await, (live.closed_at.clone(), true));
+    assert_eq!(
+        closed_frame(&database).await,
+        (live.closed_at.clone(), true)
+    );
 
     // An ended run appends no terminal frame, but its close is still streamed.
     database
-        .execute_unprepared(&format!("UPDATE agent_runs SET closed_at = NULL WHERE id = '{CHAT}'"))
+        .execute_unprepared(&format!(
+            "UPDATE agent_runs SET closed_at = NULL WHERE id = '{CHAT}'"
+        ))
         .await
         .unwrap();
     let ended = close_chat_run(&database, CHAT).await.unwrap();
@@ -113,7 +118,9 @@ async fn closing_a_terminal_run_is_refused_with_ends_code() {
     assert_eq!(
         text(
             &database,
-            &format!("SELECT COALESCE(ended_at, closed_at) FROM agent_runs WHERE id = '{TERMINAL}'")
+            &format!(
+                "SELECT COALESCE(ended_at, closed_at) FROM agent_runs WHERE id = '{TERMINAL}'"
+            )
         )
         .await,
         None
@@ -131,5 +138,8 @@ async fn an_unknown_run_is_not_found() {
 fn a_storage_failure_gives_a_reason_and_a_next_step() {
     let error = write_failed("database is locked");
     assert_eq!(code(&error), "agent_run_close_failed");
-    assert_eq!(error.message, "Ticketry could not save the close. Try again.");
+    assert_eq!(
+        error.message,
+        "Ticketry could not save the close. Try again."
+    );
 }

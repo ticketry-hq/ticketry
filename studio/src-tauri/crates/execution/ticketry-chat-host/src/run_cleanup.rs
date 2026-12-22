@@ -147,7 +147,7 @@ pub(crate) async fn confirm_idle(
 }
 
 /// Interrupts one thread's active runs; a thread T3 no longer has is idle.
-async fn stop_one_thread(
+pub(crate) async fn stop_one_thread(
     host: &ChatRunHost,
     endpoint: &SupervisedEndpoint,
     agent_run_id: &str,

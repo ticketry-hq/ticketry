@@ -23,9 +23,11 @@ ticketry-documents.workspace = true
 ticketry-entities.workspace = true
 ticketry-installation.workspace = true
 ticketry-launch.workspace = true
+ticketry-provider.workspace = true
 ticketry-runs.workspace = true
 ticketry-settings.workspace = true
 ticketry-terminal.workspace = true
+ticketry-tool-discovery.workspace = true
 ticketry-work-management.workspace = true
 ticketry-workspace-runtime.workspace = true
 tokio.workspace = true
@@ -33,4 +35,3 @@ uuid.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
-ticketry-tool-discovery.workspace = true

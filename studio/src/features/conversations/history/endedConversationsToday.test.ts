@@ -19,6 +19,7 @@ function chat(agentRunId: string, endedAt: string | null, host = "t3_thread"): I
     endKind: endedAt ? "terminated" : null,
     outsideActivityAt: null,
     closedAt: null,
+    closedBy: null,
   };
 }
 

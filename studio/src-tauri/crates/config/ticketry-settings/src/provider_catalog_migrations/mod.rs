@@ -2,6 +2,7 @@
 
 mod catalog_handler;
 mod catalog_reconciliation;
+pub(crate) use catalog_reconciliation::apply_model;
 mod catalog_registry;
 mod catalog_runner;
 mod catalog_surface;

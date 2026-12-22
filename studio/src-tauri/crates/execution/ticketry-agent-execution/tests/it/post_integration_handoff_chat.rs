@@ -4,6 +4,7 @@
 //! unsettled for the next pass; `Sent` settles it once; `Rejected` and an
 //! error before journaling spend the decision.
 
+use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
 use sea_orm::{ConnectionTrait, DatabaseConnection};
@@ -297,5 +298,44 @@ async fn without_a_chat_host_a_journaled_follow_up_is_answered_from_its_row() {
     assert!(
         handoff.host.deliveries.lock().unwrap().is_empty(),
         "never asked a host"
+    );
+}
+
+/// A person's Run press into the running chat (CDN-3634) is recorded as an
+/// Interactive handoff with no Automation Attempt: its follow-up is queued
+/// behind any turn in progress under the decision's own key, and a replay of
+/// the undelivered decision continues the same chat under that key instead
+/// of ending it.
+#[tokio::test]
+async fn a_run_press_queues_its_follow_up_under_its_decision_and_a_replay_keeps_the_chat() {
+    let handoff = Handoff::start().await;
+    handoff
+        .host
+        .answer([Ok(Delivery::InFlight), Ok(Delivery::Sent)]);
+    let decision = handoff
+        .decision("decision-run-press", CallerScope::Interactive)
+        .await;
+
+    assert_eq!(handoff.deliver(&decision).await, Ok(continued()));
+    assert!(
+        handoff.is_pending("decision-run-press").await,
+        "replayed later"
+    );
+    assert_eq!(handoff.deliver(&decision).await, Ok(continued()));
+    assert!(!handoff.is_pending("decision-run-press").await);
+
+    assert_eq!(
+        handoff.host.delivery_keys(),
+        ["decision-run-press", "decision-run-press"]
+    );
+    assert_eq!(
+        handoff.host.queued.load(Ordering::SeqCst),
+        2,
+        "never waits for idle"
+    );
+    assert!(handoff.host.started().is_empty() && handoff.host.ended().is_empty());
+    assert!(
+        handoff.attempt_is(ROOT, "pending", "").await,
+        "the move's attempt is not the press's"
     );
 }

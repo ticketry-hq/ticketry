@@ -17,8 +17,15 @@ mod attempt_delivery;
 mod attempt_queries;
 mod chat_journal_schema;
 mod chat_launch_withdrawal;
+mod chat_prompt_sent;
+mod chat_run_close;
 mod chat_run_end;
+mod chat_run_reopen;
+mod thread_settlement;
+mod watched_chat_settlement;
 use ticketry_entities as entities;
+mod delegated_launch;
+mod delegation_journal_schema;
 mod delivery_mode;
 mod end_of_life;
 mod error;
@@ -37,6 +44,7 @@ mod launch_reconciliation;
 mod launch_scan;
 mod launch_unstarted_failure;
 mod lifecycle;
+mod live_chat_settlement;
 mod lifecycle_types;
 mod mcp_handshake;
 mod ownership_manifest;
@@ -66,7 +74,11 @@ pub use adoption::{
     SourceClassification,
 };
 pub use chat_journal_schema::{install_chat_journal_schema, record_chat_cleanup_in};
-pub use chat_run_end::{close_chat_run, end_chat_run, ChatRunEnd};
+pub use chat_prompt_sent::chat_prompt_sent_since;
+pub use chat_run_close::close_chat_run;
+pub use chat_run_end::{end_chat_run, ChatRunEnd};
+pub use delegated_launch::apply_delegated_effect_in;
+pub use chat_run_reopen::{record_chat_reopen_in, reopen_chat_run_in, ReopenChatCondition};
 pub use delivery_mode::DeliveryMode;
 pub use end_of_life::{record_run_ended, record_sweep_ended, terminating_signal, EndOfLifeOrigin};
 pub use error::{RunsPersistenceError, RunsPersistenceErrorCode};
@@ -89,6 +101,7 @@ pub use launch_reconciliation::{
 pub use lifecycle_types::{
     LifecycleAcceptance, LifecycleFact, TerminalAcceptance, TerminalFact, TerminalOutcome,
 };
+pub use live_chat_settlement::end_live_chat_for_settlement;
 pub use mcp_handshake::record_first_mcp_handshake;
 pub use ownership_manifest::{
     owned_tables as owned_run_tables, ADOPTED_TABLES, ATTEMPT_COLUMNS,
@@ -125,6 +138,11 @@ pub use status_frames::{
     RunStatusSnapshot, StatusEventPayload, SUPPORTED_PAYLOAD_VERSION,
 };
 pub use status_stream::{StatusStreamRequest, MAX_REPLAY_BYTES, MAX_REPLAY_EVENTS};
+pub use thread_settlement::{
+    complete_thread_settlement, due_thread_settlements, refuse_thread_settlement,
+    remove_thread_settlement, thread_settlement_is_current, ThreadSettlement,
+};
+pub use watched_chat_settlement::record_confirmed_chat_settlement_in;
 pub use work_item_scope::work_item_id_forms;
 
 pub fn register_status_graphql(builder: seaography::Builder) -> seaography::Builder {

@@ -37,6 +37,14 @@ const WORKTREE_GIT_OPERATION_EXCEPTIONS = {
   worktree_push: "Push committed task-worktree work to its Git remote.",
 };
 
+// The new values come from the providers' own commands, not from the caller, so
+// no model update can express this. It writes model rows only: activation,
+// Codex profiles and the global default stay with update_provider_catalog.
+const PROVIDER_CATALOG_OPERATION_EXCEPTIONS = {
+  refresh_provider_models:
+    "Ask each activated provider for its current models and replace that provider's saved model rows, reporting one outcome per provider.",
+};
+
 const PRODUCT_MUTATIONS = [
   "agent_execution_create",
   "agent_execution_update",
@@ -60,6 +68,7 @@ const PRODUCT_MUTATIONS = [
   "graph_run_update",
   "ingest_agent_lifecycle",
   ...Object.keys(WORKTREE_GIT_OPERATION_EXCEPTIONS),
+  ...Object.keys(PROVIDER_CATALOG_OPERATION_EXCEPTIONS),
   "refresh_scratch_document_registry",
   "refresh_task_document_registry",
   "remove_state_from_issue_type_workflow",

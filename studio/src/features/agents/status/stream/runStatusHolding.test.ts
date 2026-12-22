@@ -15,7 +15,7 @@ vi.mock("../apolloHolding", async (importOriginal) => ({
 
 vi.mock("./terminalInvalidation", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./terminalInvalidation")>()),
-  refreshTerminalHoldings: vi.fn(async () => {
+  refreshTerminalHoldingsAfterWrite: vi.fn(async () => {
     holding.refreshes += 1;
   }),
 }));
@@ -48,20 +48,20 @@ describe("run activity facts", () => {
   });
 
   it("an ended chat's outside activity re-reads the Conversations list instead of resyncing", () => {
-    expect(applyRunStatusFact({ family: "agent_run_activity", run: run("t3_thread") }))
+    expect(applyRunStatusFact({ family: "agent_run_activity", occurredAt: "2026-12-08T10:06:00Z", run: run("t3_thread") }))
       .toBe("applied");
     expect(holding.refreshes).toBe(1);
   });
 
   it("a terminal run the holding does not know still asks for a resync", () => {
-    expect(applyRunStatusFact({ family: "agent_run_activity", run: run("terminal") }))
+    expect(applyRunStatusFact({ family: "agent_run_activity", occurredAt: "2026-12-08T10:06:00Z", run: run("terminal") }))
       .toBe("unknown_run");
     expect(holding.refreshes).toBe(0);
   });
 
   it("a known terminal run's activity applies without a list read", () => {
     holding.knownRuns.add("run-1");
-    expect(applyRunStatusFact({ family: "agent_run_activity", run: run("terminal") }))
+    expect(applyRunStatusFact({ family: "agent_run_activity", occurredAt: "2026-12-08T10:06:00Z", run: run("terminal") }))
       .toBe("applied");
     expect(holding.refreshes).toBe(0);
   });

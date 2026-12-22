@@ -27,6 +27,7 @@ mod codex_thread_rename;
 mod connection_handshake;
 mod connection_serving;
 mod connectivity_tools;
+mod delegation_tools;
 mod dependency_tools;
 mod edition_arguments;
 mod launch_tools;

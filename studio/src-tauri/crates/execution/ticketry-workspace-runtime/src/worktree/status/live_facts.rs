@@ -44,6 +44,7 @@ pub(super) async fn observe(
     git: &GitPort,
     checkout: &Path,
     base_branch: &str,
+    base_commit: &str,
     recorded_conflict: bool,
 ) -> Result<LiveFacts, WorktreeStatusError> {
     if !checkout.is_dir() {
@@ -69,7 +70,7 @@ pub(super) async fn observe(
     }
     let dirty = !porcelain.trimmed_stdout().is_empty();
 
-    let (behind, ahead) = divergence(git, checkout, base_branch).await?;
+    let (behind, ahead) = divergence(git, checkout, base_branch, base_commit).await?;
 
     let unmerged = git
         .run(&["diff", "--name-only", "--diff-filter=U"], checkout)
@@ -89,14 +90,27 @@ pub(super) async fn observe(
 
 /// `(behind, ahead)` relative to the recorded base. A base ref that no longer
 /// resolves yields no counts rather than a guess.
+///
+/// The commit the checkout was cut from is excluded: it can be newer than the
+/// local base branch, and those commits are not this ticket's work.
 async fn divergence(
     git: &GitPort,
     checkout: &Path,
     base_branch: &str,
+    base_commit: &str,
 ) -> Result<(i32, i32), WorktreeStatusError> {
     let range = format!("{base_branch}...HEAD");
     let counts = git
-        .run(&["rev-list", "--left-right", "--count", &range], checkout)
+        .run(
+            &[
+                "rev-list",
+                "--left-right",
+                "--count",
+                &range,
+                &format!("^{base_commit}"),
+            ],
+            checkout,
+        )
         .await?;
     if !counts.succeeded {
         return Ok((0, 0));
@@ -125,6 +139,7 @@ mod tests {
             &GitPort::new(),
             &directory.path().join("removed"),
             "main",
+            "base",
             true,
         )
         .await

@@ -31,8 +31,8 @@ pub enum CheckoutObservation {
     Conflicting { code: String, detail: String },
 }
 
-/// The committed HEAD a new checkout is cut from, and the base it integrates
-/// back into. A detached HEAD records the commit itself as the base, so
+/// The commit a new checkout is cut from, and the base it integrates back
+/// into. A detached HEAD records the commit itself as the base, so
 /// creation stays defined without a named branch.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RepositoryHead {
@@ -121,7 +121,7 @@ pub async fn observe(
     Ok(CheckoutObservation::Clear)
 }
 
-/// Create the checkout: one branch, cut from the committed HEAD, in one
+/// Create the checkout: one branch, cut from the recorded base, in one
 /// command. Uncommitted changes in the primary checkout are deliberately not
 /// carried over, because the commit — not the working tree — is the base.
 pub async fn create(

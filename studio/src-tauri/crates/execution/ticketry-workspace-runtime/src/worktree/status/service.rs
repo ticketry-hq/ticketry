@@ -92,6 +92,7 @@ impl WorktreeStatusService {
             &self.git,
             std::path::Path::new(&row.path),
             &row.base_branch,
+            &row.base_commit,
             row.status == "conflict",
         )
         .await?;

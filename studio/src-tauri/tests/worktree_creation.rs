@@ -1150,3 +1150,6 @@ async fn the_only_public_worktree_write_is_the_restricted_create() {
 
 #[path = "worktree_creation/run_creation.rs"]
 mod run_creation;
+
+#[path = "worktree_creation/remote_base.rs"]
+mod remote_base;

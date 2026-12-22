@@ -306,20 +306,33 @@ async fn verified_origin(
     {
         return Ok(false);
     }
-    for branch in [branch, source_branch] {
-        let branch_ref = format!("refs/heads/{branch}");
-        if !git
-            .run(
-                &["merge-base", "--is-ancestor", base_commit, &branch_ref],
-                repository,
-            )
-            .await?
-            .succeeded
-        {
-            return Ok(false);
-        }
+    let source = format!("refs/heads/{source_branch}");
+    if !git
+        .run(
+            &["merge-base", "--is-ancestor", base_commit, &source],
+            repository,
+        )
+        .await?
+        .succeeded
+    {
+        return Ok(false);
     }
-    Ok(true)
+    // A ticket starts from the fetched remote branch, which the local branch
+    // of the same name may not have caught up with yet. Either one proves it.
+    let containing = git
+        .run(
+            &[
+                "for-each-ref",
+                "--contains",
+                base_commit,
+                "--format=%(refname)",
+                &format!("refs/heads/{branch}"),
+                &format!("refs/remotes/*/{branch}"),
+            ],
+            repository,
+        )
+        .await?;
+    Ok(containing.succeeded && !containing.trimmed_stdout().is_empty())
 }
 
 async fn local_destinations(

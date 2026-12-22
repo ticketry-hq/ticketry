@@ -10,6 +10,9 @@ use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use serde_json::{json, Value};
 use ticketry_entities::worktree;
 
+const REMOTE: &str =
+    "https://fixture-user:fixture-password@git.example/project/repo.git?token=fixture-token";
+
 const OBSERVED: &str = r#"{
     boardWorktreePresence { nodes { boardMacId worktreeId taskId moduleId available branch headCommit origin } }
     boardModuleFolderPresence { nodes { boardMacId moduleId available repositoryAddress } }
@@ -67,9 +70,13 @@ async fn create_checkout(
     std::fs::create_dir_all(repo).unwrap();
     git(repo, &["init", "-q", "-b", "main"]);
     git(repo, &["commit", "-q", "--allow-empty", "-m", tag]);
-    git(repo, &[
-        "remote", "add", "origin", "https://fixture-user:fixture-password@git.example/project/repo.git?token=fixture-token",
-    ]);
+    git(repo, &["remote", "add", "origin", REMOTE]);
+    // Creation fetches the remote. Keep the recorded address, but answer it
+    // from an empty local repository instead of the network.
+    let bare = repo.with_extension("git");
+    let bare = bare.to_str().unwrap();
+    git(repo, &["init", "-q", "--bare", bare]);
+    git(repo, &["config", &format!("url.{bare}.insteadOf"), REMOTE]);
     field(
         board,
         "mutation($module:String!,$path:String!){set_module_link(module_id:$module,link:{path:$path}){moduleId}}",

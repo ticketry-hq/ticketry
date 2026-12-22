@@ -14,7 +14,7 @@
 //!   current trusted state and then *compared* with the intent. A module now
 //!   pointing at a different repository is a conflict, not a second checkout.
 //! * **Git is asked before it is told.** An exact matching checkout is
-//!   adopted, a clear repository is cut from its committed HEAD, and anything
+//!   adopted, a clear repository is cut from the recorded base, and anything
 //!   else — an occupied path, a branch checked out elsewhere, a pre-existing
 //!   branch — becomes a durable conflict that is never force-removed.
 //! * **The database only ever follows Git.** The row and its fact are written
@@ -78,6 +78,10 @@ impl CreateExecutor {
 
     pub fn git(&self) -> &GitPort {
         &self.git
+    }
+
+    pub(super) fn locks(&self) -> &RepositoryLocks {
+        &self.locks
     }
 
     pub fn journal(&self) -> &WorkspaceOperationJournal {
@@ -240,7 +244,7 @@ impl CreateExecutor {
         }
     }
 
-    /// Cut the branch from the repository's committed HEAD and prove the
+    /// Cut the branch from the intent's recorded base commit and prove the
     /// result before anything is written.
     async fn cut(
         &self,

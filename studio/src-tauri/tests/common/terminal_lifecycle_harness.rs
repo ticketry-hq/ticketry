@@ -29,13 +29,14 @@ pub const DOCUMENT_RUN_ID: &str = "terminal-harness-document";
 pub const DOCUMENT_PATH: &str = "T864--terminal-harness/SPEC.md";
 
 pub struct TerminalLifecycleHarness {
-    _environment_lock: MutexGuard<'static, ()>,
-    _environment: TmuxEnvironmentOverride,
     directory: tempfile::TempDir,
     pub tmux: IsolatedTmux,
     pub runtime_namespace: String,
     api: TransportApiImpl,
     runtime: Option<ComposedCommandRuntime>,
+    // Restore process configuration while the shared environment lock is held.
+    _environment: TmuxEnvironmentOverride,
+    _environment_lock: MutexGuard<'static, ()>,
 }
 
 impl TerminalLifecycleHarness {

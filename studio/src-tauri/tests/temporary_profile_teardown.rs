@@ -5,7 +5,7 @@
 //! an unconfirmed kill leaves durable, retryable evidence instead of dying
 //! with the database.
 
-mod common;
+use crate::common;
 
 use std::sync::{Arc, Mutex};
 

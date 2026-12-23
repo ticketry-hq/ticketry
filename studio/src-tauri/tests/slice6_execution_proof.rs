@@ -10,7 +10,7 @@
 //! Recovery, restart, adoption, and shutdown are proved in
 //! `slice6_execution_recovery`.
 
-mod common;
+use crate::common;
 
 use common::execution_fixture as fixture;
 use common::execution_harness::{public_id, ExecutionHarness};

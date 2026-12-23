@@ -290,7 +290,7 @@ include `State catalog`, `State name`, `State group`, `State color for <name>`,
   core `core_project_create_seeds_only_the_module_type` and
   `core_fresh_install_and_created_projects_hold_only_the_module_type` read the
   catalog back through public GraphQL. Run
-  `cargo test --manifest-path studio/src-tauri/Cargo.toml --features edition-core --test work_management_schema_contract --test reviewed_default_colors`.
+  `cargo test --manifest-path studio/src-tauri/Cargo.toml --features edition-core --test it -- work_management_schema_contract:: reviewed_default_colors::`.
 - Edition startup adoption: `final_schema_migration_chain` runs the startup
   chain on a recorded Django fixture and on the fresh production entry in both
   editions. Its shared `assert_final` checks the migrated tables, columns, rows
@@ -314,8 +314,8 @@ include `State catalog`, `State name`, `State group`, `State color for <name>`,
   `core_production_startup_keeps_former_reviewed_colors` and
   `core_entry_skill_checkpoint_leaves_every_binding_unchanged` return early
   under Pocock. Run `cargo test --manifest-path studio/src-tauri/Cargo.toml
-  --test final_schema_migration_chain --test workflow_color_adoption --test
-  work_management_adoption`, then again with `--features edition-core`.
+  --test it -- final_schema_migration_chain:: workflow_color_adoption::
+  work_management_adoption::`, then again with `--features edition-core`.
 - `studio/src/test/overhaulCoreEmptyWorkflowAcceptance.test.tsx` covers the core
   `No workflow yet` Stories state and idea capture staying disabled for states
   plus task types without `Story` until `Story` is added (CODING-2932); run `bun run --cwd studio test -- src/test/overhaulCoreEmptyWorkflowAcceptance.test.tsx`.

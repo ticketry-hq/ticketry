@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 use sea_orm::{ConnectionTrait, DbBackend, Statement};
 use ticketry_terminal::{AttachmentOutcome, TerminalAttachment, TerminalAttachmentError};
 
-mod common;
+use crate::common;
 use common::terminal_lifecycle_harness::{
     LifecycleBoundary, StopController, TerminalLifecycleHarness, DOCUMENT_PATH, DOCUMENT_RUN_ID,
     MODULE_ID, PROJECT_ID, TASK_ID, TASK_RUN_ID,

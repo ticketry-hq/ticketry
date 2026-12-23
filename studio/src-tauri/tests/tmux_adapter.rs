@@ -8,7 +8,7 @@ use ticketry_terminal::{
 };
 use ticketry_tool_discovery::SupportedTool;
 
-mod common;
+use crate::common;
 
 fn identity(run_id: &str) -> RuntimeIdentity {
     RuntimeIdentity::new(run_id, "tmux-characterization").unwrap()

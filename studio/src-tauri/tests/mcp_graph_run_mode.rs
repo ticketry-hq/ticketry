@@ -5,7 +5,7 @@
 //! composed runtime's real MCP socket, so registry, dispatch and the Graph Run
 //! service are the shipped ones.
 
-mod common;
+use crate::common;
 
 use common::execution_fixture as fixture;
 use common::execution_harness::{public_id, ExecutionHarness};

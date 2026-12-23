@@ -5,7 +5,7 @@
 //! request it was handed. The T3 side (journal, send, settle, recovery) is
 //! covered in ticketry-chat-host.
 
-mod common;
+use crate::common;
 
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};

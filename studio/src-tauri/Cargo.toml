@@ -1,6 +1,7 @@
 [package]
 name = "ticketry"
 autobins = false
+autotests = false
 default-run = "ticketry"
 version = "0.2.0"
 description = "Least-privilege desktop shell for Ticketry"
@@ -44,6 +45,103 @@ edition-core = ["ticketry-edition/edition-core"]
 [[bin]]
 name = "ticketry"
 path = "src/main.rs"
+
+# Each test target links the whole application (100 MB or more apiece), so the
+# cross-slice tests share two: `it`, and `terminal` for tests that hold the tmux
+# environment lock. Their `main.rs` lists their files. The other targets need a
+# process of their own or are run by name. `autotests` is off, so
+# `tests/test_target_layout.rs` fails when a file belongs to no target.
+[[test]]
+name = "it"
+path = "tests/it/main.rs"
+
+[[test]]
+name = "terminal"
+path = "tests/terminal/main.rs"
+
+[[test]]
+name = "agent_run_create_live"
+path = "tests/agent_run_create_live.rs"
+
+[[test]]
+name = "board_sync_tracer"
+path = "tests/board_sync_tracer.rs"
+
+[[test]]
+name = "board_workspace_presence"
+path = "tests/board_workspace_presence.rs"
+
+[[test]]
+name = "chat_host_g1_live"
+path = "tests/chat_host_g1_live.rs"
+
+[[test]]
+name = "chat_watch_live"
+path = "tests/chat_watch_live.rs"
+
+[[test]]
+name = "graph_run_service"
+path = "tests/graph_run_service.rs"
+
+[[test]]
+name = "issue_agent_runs_graphql"
+path = "tests/issue_agent_runs_graphql.rs"
+
+[[test]]
+name = "launch_trace_report"
+path = "tests/launch_trace_report.rs"
+
+[[test]]
+name = "mcp_acceptance"
+path = "tests/mcp_acceptance.rs"
+
+[[test]]
+name = "public_api_boundary_contract"
+path = "tests/public_api_boundary_contract.rs"
+
+[[test]]
+name = "public_api_external_compile"
+path = "tests/public_api_external_compile.rs"
+
+[[test]]
+name = "public_api_fixture_contract"
+path = "tests/public_api_fixture_contract.rs"
+
+[[test]]
+name = "public_api_generated_compile"
+path = "tests/public_api_generated_compile.rs"
+
+[[test]]
+name = "public_api_workspace_macro_compile"
+path = "tests/public_api_workspace_macro_compile.rs"
+
+[[test]]
+name = "ticket_chat_acceptance_live"
+path = "tests/ticket_chat_acceptance_live.rs"
+
+[[test]]
+name = "worktree_changes_commands"
+path = "tests/worktree_changes_commands.rs"
+
+[[test]]
+name = "worktree_changes_concurrency"
+path = "tests/worktree_changes_concurrency.rs"
+
+[[test]]
+name = "worktree_completion"
+path = "tests/worktree_completion.rs"
+
+[[test]]
+name = "worktree_creation"
+path = "tests/worktree_creation.rs"
+
+[[test]]
+name = "worktree_discard"
+path = "tests/worktree_discard.rs"
+
+[[test]]
+name = "worktree_pull_requests"
+path = "tests/worktree_pull_requests.rs"
 
 [dependencies]
 # The root package is the shell's entry point and nothing else: `src/lib.rs`
@@ -191,6 +289,10 @@ uuid = { version = "1.24", features = ["v4", "v5"] }
 # size costs tens of gigabytes and dominates link time; line tables still name
 # the file and line in every panic and backtrace, which is what the test suite
 # and the desktop crash reports actually read.
+#
+# Keep every local build on these settings. Overriding them from the shell
+# (`CARGO_PROFILE_DEV_*`, `CARGO_INCREMENTAL`, `RUSTFLAGS`) compiles a second
+# copy of the workspace beside this one; to free disk, use `bun run target:prune`.
 [profile.dev]
 debug = "line-tables-only"
 # The workspace crates form one deep dependency chain, so an edit recompiles

@@ -1,6 +1,6 @@
 #[path = "terminal_launch/beside_live_run.rs"]
 mod beside_live_run;
-mod common;
+use crate::common;
 
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};

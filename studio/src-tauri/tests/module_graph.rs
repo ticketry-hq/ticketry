@@ -84,7 +84,7 @@ fn tauri_commands_live_only_in_the_desktop_shell() {
 }
 
 /// Not an assertion: prints the current graph for crate-split work.
-/// `cargo test --test module_graph -- --ignored --nocapture print_module_graph`
+/// `cargo test --test it -- --ignored --nocapture print_module_graph`
 #[test]
 #[ignore = "diagnostic printer for the crate-split migration"]
 fn print_module_graph() {

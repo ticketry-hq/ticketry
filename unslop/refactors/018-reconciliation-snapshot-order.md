@@ -10,7 +10,7 @@ Acceptance: create and verify live tmux during snapshot acquisition, then commit
 the session. This sweep must not end it; the next must report Running without
 changing run or tmux identities. Genuinely missing sessions must still become Lost.
 
-Validation: `cargo test --locked --test terminal_reconciliation` passes all 9
+Validation: `cargo test --locked --test terminal terminal_reconciliation::` passes all 9
 tests, including exited cleanup and tombstone recovery. The strengthened race
 test fails with `lost` instead of `working` when the old snapshot-first order
 is restored, and passes with recorded rows read first. Real tmux requires

@@ -17,8 +17,10 @@ use crate::chat_endpoint::{ChatEndpoint, SupervisedEndpoint};
 use crate::host_bring_up::RunningHost;
 use crate::host_config::ChatHostConfig;
 use crate::host_status::ChatHostStatus;
+use crate::rest_state::RestState;
 use crate::runtime_record::{identify, AdoptDecision};
 use crate::sidecar_process::pid_alive;
+use crate::sidecar_use::UseWatch;
 
 /// What the supervisor task is asked to do.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,6 +34,8 @@ pub(crate) enum Control {
 pub(crate) enum HealthEnd {
     Died,
     Unresponsive,
+    /// Nobody has used it for a while: it may rest.
+    Unused,
     Restart,
     Shutdown,
 }
@@ -43,6 +47,7 @@ pub(crate) struct HostSignals {
     /// How many times the host has become Ready. A subscriber can miss a
     /// flap (the channel keeps only the latest status); the count cannot.
     ready_epoch: AtomicU64,
+    rest: RestState,
     #[cfg(test)]
     pub(crate) history: Mutex<Vec<ChatHostStatus>>,
 }
@@ -53,6 +58,7 @@ impl HostSignals {
             status: watch::Sender::new(initial),
             endpoint: Mutex::new(None),
             ready_epoch: AtomicU64::new(0),
+            rest: RestState::running(),
             #[cfg(test)]
             history: Mutex::default(),
         }
@@ -87,6 +93,11 @@ impl HostSignals {
     pub(crate) fn not_ready(&self, status: ChatHostStatus) {
         *self.endpoint.lock().unwrap() = None;
         self.send(status);
+    }
+
+    /// Whether the sidecar behind a Ready status is resting.
+    pub(crate) fn rest(&self) -> RestState {
+        self.rest.clone()
     }
 
     pub(crate) fn status(&self) -> ChatHostStatus {
@@ -127,6 +138,7 @@ pub(crate) async fn watch_health(
     ledger: &SessionLedger,
     signals: &HostSignals,
     control: &mut mpsc::UnboundedReceiver<Control>,
+    uses: &mut Option<UseWatch>,
 ) -> HealthEnd {
     let timing = config.timing;
     let mut failed_polls = 0;
@@ -158,11 +170,24 @@ pub(crate) async fn watch_health(
         if running.issued_at.elapsed() >= timing.session_reissue_after {
             reissue_session(running, config, ledger, signals).await;
         }
+        if signals.rest.is_in_use() {
+            continue;
+        }
+        if let Some(uses) = uses {
+            let environment_id = running.endpoint.environment_id();
+            if uses
+                .unused_long_enough(config, running.pid, environment_id)
+                .await
+            {
+                return HealthEnd::Unused;
+            }
+        }
     }
 }
 
-/// Replaces the session before it lapses, then revokes the old one.
-async fn reissue_session(
+/// Replaces the session before it lapses, then revokes the old one. The CLI
+/// writes T3's store itself, so this also works while the sidecar rests.
+pub(crate) async fn reissue_session(
     running: &mut RunningHost,
     config: &ChatHostConfig,
     ledger: &SessionLedger,
@@ -172,12 +197,13 @@ async fn reissue_session(
         return;
     };
     let previous = running.endpoint.clone();
-    running.endpoint = Arc::new(SupervisedEndpoint::new(
+    let endpoint = SupervisedEndpoint::new(
         config.clone(),
         previous.environment_id().to_owned(),
         session.session_id.clone(),
         session.token.clone(),
-    ));
+    );
+    running.endpoint = Arc::new(endpoint.following(signals.rest()));
     running.issued_at = Instant::now();
     signals.ready(running.endpoint.clone());
     if let Some(session_id) = previous.session_id() {

@@ -17,10 +17,12 @@ use sea_orm::DatabaseConnection;
 use crate::dev_endpoint::{DevEndpoint, PublicChatEndpoint};
 use crate::host_config::ChatHostConfig;
 use crate::pairing::{PairingError, PairingToken, argv_command, run_pairing_command};
+use crate::rest_state::RestState;
 use crate::run_threads::RunThread;
 use crate::secret::BearerToken;
 use crate::sidecar_process::t3_command;
-use crate::thread_snapshot::{ThreadStanding, standing_with_bearer};
+use crate::snapshot_request::standing_with_bearer;
+use crate::thread_snapshot::ThreadStanding;
 
 pub(crate) mod sealed {
     use crate::secret::BearerToken;
@@ -136,6 +138,8 @@ pub struct SupervisedEndpoint {
     bearer: BearerToken,
     run_store: Option<DatabaseConnection>,
     pairing: PairingSource,
+    /// Whether the sidecar behind this endpoint is resting.
+    rest: RestState,
 }
 
 impl SupervisedEndpoint {
@@ -153,7 +157,14 @@ impl SupervisedEndpoint {
             bearer,
             run_store: config.run_store().cloned(),
             pairing: PairingSource::Command(config),
+            rest: RestState::running(),
         }
+    }
+
+    /// Follows the supervisor's sidecar through its rests.
+    pub(crate) fn following(mut self, rest: RestState) -> Self {
+        self.rest = rest;
+        self
     }
 
     /// The user's own server's endpoint, signed in with the root bearer.
@@ -173,14 +184,16 @@ impl SupervisedEndpoint {
             pairing: PairingSource::Http {
                 label: format!("ticketry-chat-{tag}"),
             },
+            rest: RestState::running(),
         }
     }
 
     /// Verify the attached origin's public identity immediately before a
     /// credentialed operation. A healthy poll can predate a port replacement.
+    /// The built-in sidecar is Ticketry's own; it is only woken when it rests.
     pub(crate) async fn environment_is_current(&self) -> bool {
         if !matches!(&self.pairing, PairingSource::Http { .. }) {
-            return true;
+            return self.rest.awake().await;
         }
         matches!(
             crate::attached_auth_http::read_descriptor(&self.origin).await,

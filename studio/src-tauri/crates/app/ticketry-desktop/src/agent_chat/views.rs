@@ -3,7 +3,8 @@
 //! One view per open chat tab, keyed by agent run and labelled
 //! `agent-chat-<seq>`. At most [`LIVE_VIEW_CAP`] views exist: creating one more
 //! closes the least recently selected view that is not selected, and that chat
-//! reloads when it is selected again. Nothing here shows a view. The guard
+//! reloads when it is selected again. A view left unselected for long is closed
+//! the same way ([`ChatViews::take_unused`]). Nothing here shows a view. The guard
 //! asks [`ChatViews::decide`] what a sample means and shows a view only when
 //! the answer is [`GuardStep::Show`] for the current selection with no overlay
 //! open, and reports Live only once it has shown it ([`ChatViews::begin_show`]).
@@ -21,6 +22,7 @@ mod guard_steps;
 mod remote_recovery;
 mod select_steps;
 mod show_steps;
+mod unused_views;
 pub(crate) use guard_steps::GuardStep;
 
 /// Chat web views alive at once.
@@ -133,6 +135,8 @@ pub(crate) struct ChatView {
     pub(crate) state: ChatTabState,
     pub(crate) shown: bool,
     last_selected: u64,
+    /// When a sweep first found the view unselected since it was last selected.
+    unused_since: Option<Instant>,
     loading_since: Option<Instant>,
     sign_in_attempts: u8,
     sign_in_until: Option<Instant>,

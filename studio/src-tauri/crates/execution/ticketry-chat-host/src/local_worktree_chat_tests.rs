@@ -221,9 +221,9 @@ fn references_have_strict_routes_and_keep_literal_escapes_in_v2_ids() {
     assert!(parsed.decoded_fallback.is_none());
     for invalid in [
         "https:example.invalid",
-        "http://127.0.0.1:3773/fake/../env-fake/thread",
-        "http://127.0.0.1:3773/env-fake/%2F",
-        "http://127.0.0.1:3773/env-fake/%00",
+        "http://127.0.0.1:41773/fake/../env-fake/thread",
+        "http://127.0.0.1:41773/env-fake/%2F",
+        "http://127.0.0.1:41773/env-fake/%00",
         "https://app.t3.codes/threads/env-fake/thread%bad",
         "t3-thread://v2/env-fake/thread#fragment",
         "t3-thread://v1/thread",

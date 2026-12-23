@@ -18,6 +18,7 @@ use tokio::sync::oneshot;
 
 use super::control::hide_returning_keyboard;
 use super::state::AgentChatState;
+use super::unused_view_sweep;
 use super::view_builder::thread_url;
 use super::view_placement::place_view;
 use super::views::{BoundRoute, ChatTabState, GuardStep};
@@ -60,8 +61,8 @@ pub(crate) fn emit_state<R: Runtime>(
 pub(crate) fn wake_guard<R: Runtime>(app: &AppHandle<R>) {
     let state = app.state::<AgentChatState>();
     if state.claim_guard_start() {
-        let app = app.clone();
-        tauri::async_runtime::spawn(async move { run_guard(app).await });
+        tauri::async_runtime::spawn(run_guard(app.clone()));
+        tauri::async_runtime::spawn(unused_view_sweep::sweep(app.clone()));
     }
     state.wake.notify_one();
 }

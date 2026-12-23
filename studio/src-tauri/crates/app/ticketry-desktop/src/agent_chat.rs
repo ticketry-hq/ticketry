@@ -23,7 +23,19 @@ mod acceptance_probe;
     feature = "agent-chat",
     feature = "desktop-acceptance"
 ))]
+mod acceptance_reading_position;
+#[cfg(all(
+    target_os = "macos",
+    feature = "agent-chat",
+    feature = "desktop-acceptance"
+))]
 mod acceptance_scenarios;
+#[cfg(all(
+    target_os = "macos",
+    feature = "agent-chat",
+    feature = "desktop-acceptance"
+))]
+mod acceptance_unused_view;
 #[cfg(all(target_os = "macos", feature = "agent-chat"))]
 mod channel_payloads;
 #[cfg(all(target_os = "macos", feature = "agent-chat"))]
@@ -57,7 +69,11 @@ mod state;
 #[cfg(all(target_os = "macos", feature = "agent-chat"))]
 mod store;
 #[cfg(all(target_os = "macos", feature = "agent-chat"))]
+mod unused_view_sweep;
+#[cfg(all(target_os = "macos", feature = "agent-chat"))]
 mod view_builder;
+#[cfg(all(target_os = "macos", feature = "agent-chat"))]
+mod view_ending;
 #[cfg(all(target_os = "macos", feature = "agent-chat"))]
 mod view_placement;
 #[cfg(all(target_os = "macos", feature = "agent-chat"))]

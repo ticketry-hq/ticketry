@@ -1,20 +1,12 @@
-//! A thread's standing, runs and runtime requests on the chat host, read
-//! from T3's snapshot route.
+//! A thread's standing, runs and runtime requests on the chat host, as T3's
+//! snapshot routes (`snapshot_request`) answer them.
 //!
-//! `GET /api/orchestration/threads/<id>` with the bearer and
-//! `x-t3-orchestration-protocol: 2` answers
-//! `{snapshotSequence, projection: {thread: {archivedAt, deletedAt, …}, …}}`, or
+//! The answer is `{snapshotSequence, projection: {thread: {archivedAt, deletedAt, …}, …}}`, or
 //! 404 `{"code": "not_found", "reason": "thread_not_found"}` (Phase 0, t3@0.1.14).
-
-use std::time::Duration;
 
 use serde::Deserialize;
 
 use crate::chat_endpoint::ChatEndpoint;
-use crate::pin::{PROTOCOL_HEADER, T3_PIN};
-use crate::secret::BearerToken;
-
-const SNAPSHOT_TIMEOUT: Duration = Duration::from_secs(3);
 
 /// What the host says about one thread.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -34,6 +26,9 @@ pub enum ThreadStanding {
 pub(crate) struct ThreadSnapshot {
     #[serde(rename = "snapshotSequence", default)]
     pub(crate) sequence: i64,
+    /// Set on a bounded snapshot that leaves out older history.
+    #[serde(default)]
+    pub(crate) has_more_history: bool,
     pub(crate) projection: SnapshotProjection,
 }
 
@@ -212,57 +207,6 @@ pub async fn fetch_thread_standing<E: ChatEndpoint + ?Sized>(
     endpoint.thread_standing(thread_id).await
 }
 
-/// One snapshot read with `bearer`.
-pub(crate) async fn standing_with_bearer(
-    origin: &str,
-    bearer: &str,
-    thread_id: &str,
-) -> ThreadStanding {
-    let Ok(client) = reqwest::Client::builder().timeout(SNAPSHOT_TIMEOUT).build() else {
-        return ThreadStanding::Unreachable;
-    };
-    let url = format!("{origin}/api/orchestration/threads/{thread_id}");
-    let Ok(response) = client
-        .get(url)
-        .bearer_auth(bearer)
-        .header(PROTOCOL_HEADER, T3_PIN.protocol_text())
-        .send()
-        .await
-    else {
-        return ThreadStanding::Unreachable;
-    };
-    let status = response.status().as_u16();
-    match response.bytes().await {
-        Ok(body) => standing_from_answer(status, &body),
-        Err(_) => ThreadStanding::Unreachable,
-    }
-}
-
-/// The whole snapshot of `thread_id`, read with `bearer`.
-pub(crate) async fn fetch_snapshot(
-    origin: &str,
-    bearer: &BearerToken,
-    thread_id: &str,
-) -> SnapshotRead {
-    let Ok(client) = reqwest::Client::builder().timeout(SNAPSHOT_TIMEOUT).build() else {
-        return SnapshotRead::Unreachable;
-    };
-    let Ok(response) = client
-        .get(format!("{origin}/api/orchestration/threads/{thread_id}"))
-        .bearer_auth(bearer.expose_for_header())
-        .header(PROTOCOL_HEADER, T3_PIN.protocol_text())
-        .send()
-        .await
-    else {
-        return SnapshotRead::Unreachable;
-    };
-    let status = response.status().as_u16();
-    match response.bytes().await {
-        Ok(body) => snapshot_from_answer(status, &body),
-        Err(_) => SnapshotRead::Unreachable,
-    }
-}
-
 /// Maps one HTTP answer to a snapshot read.
 pub(crate) fn snapshot_from_answer(status: u16, body: &[u8]) -> SnapshotRead {
     match status {
@@ -276,9 +220,9 @@ pub(crate) fn snapshot_from_answer(status: u16, body: &[u8]) -> SnapshotRead {
     }
 }
 
-/// Maps one HTTP answer to a standing.
-fn standing_from_answer(status: u16, body: &[u8]) -> ThreadStanding {
-    match snapshot_from_answer(status, body) {
+/// The standing a snapshot read shows.
+pub(crate) fn standing_of(read: SnapshotRead) -> ThreadStanding {
+    match read {
         SnapshotRead::Present(snapshot) => match snapshot.projection.thread.closure() {
             ThreadClosure::Open => ThreadStanding::Present,
             ThreadClosure::Archived(_) => ThreadStanding::Archived,

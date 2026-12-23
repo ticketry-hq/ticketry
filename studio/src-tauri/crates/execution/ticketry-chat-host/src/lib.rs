@@ -18,6 +18,9 @@
 //! [`ChatEndpoint`]. It also decides what a chat tab shows from one
 //! route-guard sample.
 //!
+//! A sidecar nobody uses rests: it is stopped, and the first use starts it
+//! again, with its status and endpoint unchanged throughout.
+//!
 //! Chat launches run through [`ChatRunHost`], the chat host's
 //! `ticketry_launch::RunHost`: it joins the Terminal Launch preparation
 //! transaction with every T3 id journaled before the first send, sends and
@@ -86,6 +89,7 @@ mod model_selection;
 mod move_conversation;
 mod orchestration_commands;
 mod outside_activity;
+mod owed_chat_work;
 mod pairing;
 mod pairing_link;
 mod phone_access;
@@ -100,6 +104,7 @@ mod private_file;
 mod quarantine_attribute;
 mod release_pin;
 mod remote_chat_view;
+mod rest_state;
 mod remote_chat_endpoint;
 mod route_verdict;
 mod rpc_connection;
@@ -120,16 +125,21 @@ mod settings_access;
 mod settings_patch;
 mod shell_snapshot;
 mod sidecar_process;
+mod sidecar_rest;
+mod sidecar_use;
+mod snapshot_request;
 mod supervisor;
 mod supervisor_hold;
 mod switch_pending;
 mod t3_connect_status;
 mod t3_project;
+mod t3_store_activity;
 mod t3_watch_store;
 mod thread_projection;
 mod thread_snapshot;
 mod ticket_launch;
 mod tree_digest;
+mod wake_listener;
 mod watcher;
 mod ws_ticket;
 

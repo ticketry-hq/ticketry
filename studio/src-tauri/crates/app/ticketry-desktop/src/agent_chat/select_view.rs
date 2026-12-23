@@ -11,6 +11,7 @@ use super::remote_chat_unavailable::{has_remote_view, show_unavailable, unavaila
 use super::route_guard::{emit_state, wake_guard};
 use super::state::AgentChatState;
 use super::view_builder::build_chat_view;
+use super::view_ending::close_with_page;
 use super::view_placement::main_native_view;
 use super::views::{BoundRoute, ChatTabState, RemoteRoute};
 use crate::desktop::board_chat::{self, BoardChatResolution};
@@ -103,7 +104,7 @@ pub(super) async fn select_for<R: Runtime>(
         match build_chat_view(app, label, endpoint.clone(), &thread_id, store).await {
             // Closed or evicted while it was being built: nothing owns it now.
             Ok(view) if state.views().view(label).is_none() => {
-                let _ = view.close();
+                let _ = close_with_page(&view);
                 return Ok(());
             }
             Ok(view) => key_monitor::register_chat_view(app, &view).await,

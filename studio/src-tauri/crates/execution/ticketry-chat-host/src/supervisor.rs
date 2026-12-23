@@ -13,12 +13,15 @@
 //! Ready, every other installed version is removed.
 //! Status is the host's own and never Studio's service health.
 //!
+//! A Ready sidecar nobody uses rests (`sidecar_rest`): it is stopped while
+//! the status and endpoint stay, and the first use starts it again.
+//!
 //! Every session dies with the watch that used it: it is revoked when the
 //! sidecar dies, stops answering, is restarted or Ticketry stops, and after a
 //! bring-up that was cancelled or failed.
 //!
 //! [`ChatHostSupervisor::shutdown`] stops the task and revokes the sessions
-//! but leaves the sidecar running, so the next start adopts it.
+//! but leaves a running sidecar running, so the next start adopts it.
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -30,12 +33,14 @@ use crate::auth_session::{AuthError, IssuedSession, Scopes, SessionLedger};
 use crate::chat_endpoint::SupervisedEndpoint;
 use crate::host_bring_up::{bring_up, BringUpError, RunningHost, SpawnSlot};
 use crate::host_config::{ChatHostConfig, SupervisorTiming};
-use crate::host_health::{watch_health, Control, HealthEnd, HostSignals};
+use crate::host_health::{Control, HealthEnd, HostSignals};
 use crate::host_status::{ChatHostStatus, ChatHostStatusReason};
 use crate::phone_access::PhoneAccess;
+use crate::rest_state::SidecarInUse;
 use crate::runtime_record::read_runtime_record;
 use crate::install_layout::{remove_other_versions, RuntimeLayout};
 use crate::sidecar_process::{is_our_sidecar, stop_owned, stop_recorded, SidecarIdentity};
+use crate::sidecar_rest::watch_and_rest;
 use crate::supervisor_hold::{wait_while_held, HoldGate, SupervisorHold};
 
 /// How long quitting waits for the concurrent revokes. A session still
@@ -112,6 +117,17 @@ impl ChatHostSupervisor {
     /// How many times the host has become Ready (see `HostSignals`).
     pub(crate) fn ready_epoch(&self) -> u64 {
         self.signals.ready_epoch()
+    }
+
+    /// True while the Ready host's unused sidecar is stopped; the first use
+    /// starts it again.
+    pub(crate) fn is_resting(&self) -> bool {
+        self.signals.rest().is_resting()
+    }
+
+    /// Keeps the sidecar from resting until the returned value is dropped.
+    pub(crate) fn use_sidecar(&self) -> SidecarInUse {
+        self.signals.rest().use_sidecar()
     }
 
     /// Issues a session on this host's ledger, so the watch's revokes cover
@@ -216,7 +232,7 @@ async fn supervise(
         signals.not_ready(ChatHostStatus::Starting);
         let spawned = SpawnSlot::default();
         let outcome = tokio::select! {
-            outcome = bring_up(&config, &ledger, &spawned) => outcome,
+            outcome = bring_up(&config, &ledger, &spawned, signals.rest()) => outcome,
             command = control.recv() => {
                 // The cancelled attempt may have issued sessions.
                 ledger.revoke_all(&config).await;
@@ -241,7 +257,8 @@ async fn supervise(
                     remove_other_installed_versions(&config).await;
                 }
                 let end =
-                    watch_health(&mut running, &config, &ledger, &signals, &mut control).await;
+                    watch_and_rest(&mut running, &config, &ledger, &signals, &mut control, &holds)
+                        .await;
                 signals.not_ready(ChatHostStatus::Unreachable);
                 // The session lives no longer than this watch, whatever ended it.
                 ledger.revoke_all(&config).await;
@@ -258,7 +275,7 @@ async fn supervise(
                         continue;
                     }
                     HealthEnd::Unresponsive => stop_unresponsive(&config, &mut running).await,
-                    HealthEnd::Died => {}
+                    HealthEnd::Died | HealthEnd::Unused => {}
                 }
                 Failure::Retry(ChatHostStatusReason::GaveUp)
             }

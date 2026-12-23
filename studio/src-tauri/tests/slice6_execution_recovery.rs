@@ -5,7 +5,7 @@
 //! and observes what converged. Recovery is never invoked directly: it is what
 //! startup does, so every assertion here is about a real reopen.
 
-mod common;
+use crate::common;
 
 use common::execution_fixture as fixture;
 use common::execution_harness::{public_id, ExecutionHarness, HarnessOptions};

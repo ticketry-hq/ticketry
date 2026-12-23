@@ -4,11 +4,13 @@ use std::time::{Duration, Instant};
 use ticketry_launch::Provider;
 use ticketry_terminal::{current_runtime_namespace, PromptDelivery, TmuxPromptDelivery};
 
-mod common;
+use crate::common;
 
 #[test]
 fn submits_text_through_a_real_tmux_pane_without_a_viewer() {
-    let _environment_lock = TMUX_ENV_LOCK.lock().expect("lock TMUX_TMPDIR");
+    let _environment_lock = TMUX_ENV_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let server = IsolatedTmux::start_empty();
     server.create_hosted(
         RUN_ID,
@@ -46,7 +48,9 @@ fn submits_text_through_a_real_tmux_pane_without_a_viewer() {
 /// proving the embedded newline survives the buffer and the paste.
 #[test]
 fn submits_a_multi_line_payload_through_a_real_tmux_pane() {
-    let _environment_lock = TMUX_ENV_LOCK.lock().expect("lock TMUX_TMPDIR");
+    let _environment_lock = TMUX_ENV_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let server = IsolatedTmux::start_empty();
     server.create_hosted(
         RUN_ID,

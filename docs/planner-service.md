@@ -27,8 +27,8 @@ Verification:
 
 ```sh
 cargo test --offline --manifest-path studio/src-tauri/Cargo.toml -p ticketry-planner
-cargo test --manifest-path studio/src-tauri/Cargo.toml --test sprint_discovery_edition
-cargo test --manifest-path studio/src-tauri/Cargo.toml --features edition-core --test sprint_discovery_edition
+cargo test --manifest-path studio/src-tauri/Cargo.toml --test it sprint_discovery_edition::
+cargo test --manifest-path studio/src-tauri/Cargo.toml --features edition-core --test it sprint_discovery_edition::
 TICKETRY_EDITION=core bun run --cwd studio test:planner:desktop
 ```
 

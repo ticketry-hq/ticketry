@@ -7,11 +7,13 @@ use ticketry_terminal::{
     AttachmentOutcome, TerminalAttachment, TerminalAttachmentError, TerminalScrollDirection,
 };
 
-mod common;
+use crate::common;
 
 #[test]
 fn attaches_exchanges_input_resizes_and_detaches_without_killing_the_session() {
-    let _environment_lock = TMUX_ENV_LOCK.lock().expect("lock TMUX_TMPDIR");
+    let _environment_lock = TMUX_ENV_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let server = IsolatedTmux::start();
     let _environment = TmuxEnvironmentOverride::set(&server.socket_dir);
 
@@ -71,7 +73,9 @@ fn attaches_exchanges_input_resizes_and_detaches_without_killing_the_session() {
 
 #[test]
 fn reports_a_missing_session_as_a_typed_error() {
-    let _environment_lock = TMUX_ENV_LOCK.lock().expect("lock TMUX_TMPDIR");
+    let _environment_lock = TMUX_ENV_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let server = IsolatedTmux::start();
     let _environment = TmuxEnvironmentOverride::set(&server.socket_dir);
 
@@ -87,7 +91,9 @@ fn reports_a_missing_session_as_a_typed_error() {
 
 #[test]
 fn rejects_unbounded_input_without_ending_the_session() {
-    let _environment_lock = TMUX_ENV_LOCK.lock().expect("lock TMUX_TMPDIR");
+    let _environment_lock = TMUX_ENV_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let server = IsolatedTmux::start();
     let _environment = TmuxEnvironmentOverride::set(&server.socket_dir);
     let viewer = TerminalAttachment::attach(RUN_ID, 80, 24).expect("attach terminal");
@@ -103,7 +109,9 @@ fn rejects_unbounded_input_without_ending_the_session() {
 
 #[test]
 fn scrolls_copy_mode_history_back_to_the_live_prompt_without_ending_the_session() {
-    let _environment_lock = TMUX_ENV_LOCK.lock().expect("lock TMUX_TMPDIR");
+    let _environment_lock = TMUX_ENV_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let server = IsolatedTmux::start();
     let _environment = TmuxEnvironmentOverride::set(&server.socket_dir);
     let viewer = TerminalAttachment::attach(RUN_ID, 80, 12).expect("attach terminal");
@@ -204,7 +212,9 @@ fn scrolls_copy_mode_history_back_to_the_live_prompt_without_ending_the_session(
 
 #[test]
 fn delivers_wheel_scroll_to_alternate_screen_programs_instead_of_copy_mode() {
-    let _environment_lock = TMUX_ENV_LOCK.lock().expect("lock TMUX_TMPDIR");
+    let _environment_lock = TMUX_ENV_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let server = IsolatedTmux::start();
     let _environment = TmuxEnvironmentOverride::set(&server.socket_dir);
     let viewer = TerminalAttachment::attach(RUN_ID, 80, 24).expect("attach terminal");

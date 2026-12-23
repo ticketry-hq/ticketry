@@ -85,7 +85,7 @@ async fn appended_catalog_model_and_ledger_are_installed() {
 
   const cases = [
     ["-p", "ticketry-installation", "--test", "sprint_migration_chain", "installation_chain_reaches_sprints_and_preserves_backlog"],
-    ["-p", "ticketry", "--no-default-features", "--test", "final_schema_migration_chain", "fresh_production_entry_reaches_the_final_leaf"],
+    ["-p", "ticketry", "--no-default-features", "--test", "it", "final_schema_migration_chain::fresh_production_entry_reaches_the_final_leaf"],
     ["-p", "ticketry-installation", "--test", "sprint_migration_chain", "appended_catalog_model_and_ledger_are_installed"],
     ["-p", "ticketry-installation", "--lib", "final_schema_migrations::tests::"],
   ];

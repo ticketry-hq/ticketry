@@ -176,7 +176,7 @@ After reconnect/restart, read again before retrying an interrupted write.
 | --- | --- | --- |
 | `studio/src-tauri/crates/surfaces/ticketry-mcp/src/tests.rs`: owned/private socket, collisions, scoped reads, handshake, restart authority and readiness | `cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-mcp --lib` | Real socket/service fixtures; no installed provider. |
 | `studio/src-tauri/crates/surfaces/ticketry-mcp/src/edition_tests.rs`: exact ordered global and run tool lists, `sprint` argument withheld and refused | `cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-mcp --lib edition_tests` and the same with `--features ticketry-edition/edition-core` | Real socket/service fixture; each run proves only the compiled edition. |
-| `studio/src-tauri/tests/mcp_graph_run_mode.rs`: `execute_dependency_graph` arms a serial Graph Run in Pocock and a parallel one in core | `cargo test --manifest-path studio/src-tauri/Cargo.toml --test mcp_graph_run_mode` and the same with `--features edition-core` | Execution harness with an injected terminal runtime. |
+| `studio/src-tauri/tests/mcp_graph_run_mode.rs`: `execute_dependency_graph` arms a serial Graph Run in Pocock and a parallel one in core | `cargo test --manifest-path studio/src-tauri/Cargo.toml --test terminal mcp_graph_run_mode::` and the same with `--features edition-core` | Execution harness with an injected terminal runtime. |
 | `studio/src-tauri/crates/app/ticketry-hook/tests/cli.rs`: incompatible modes and no run-to-global fallback | `cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-hook --test cli` | Helper process/CLI seam. |
 | `studio/src-tauri/crates/app/ticketry-hook/tests/mcp_global_runtime.rs`: cross-project reads, human-only refusal with state readback, run-termination refusal and offline recovery | `cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-hook --test mcp_global_runtime` | Real bridge/listener plus temporary database; no provider configuration discovery. |
 | `studio/src-tauri/tests/mcp_acceptance.rs`: CRUD, hierarchy, workflow, blockers and ordered stage skills | `cargo test --manifest-path studio/src-tauri/Cargo.toml --test mcp_acceptance mcp_mutations_cover_crud_hierarchy_workflow_and_blockers_through_rust_commands` and `cargo test --manifest-path studio/src-tauri/Cargo.toml --test mcp_acceptance mcp_stage_skills_use_the_workflow_list_contract` | Rust command/socket fixture coverage. |
@@ -210,7 +210,7 @@ available for a later acceptance; development exclusions win over acceptance) an
 `studio/src-tauri/tests/global_mcp_setup_settings_graphql.rs` (A1–A3: the
 persisted decision desktop startup reads). Run
 `cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-desktop global_mcp_registration`
-and `cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry --test global_mcp_setup_settings_graphql`.
+and `cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry --test it global_mcp_setup_settings_graphql::`.
 These cover configuration writes, not live CLI discovery. Installed global
 checks are separately recorded in the [release evidence](../plans/CODING-2684-global-mcp-release-evidence.md).
 CODING-2893's
@@ -284,7 +284,7 @@ work-item fact, so an open ticket never refetched. The append now records an
 `updated` fact with the revision it wrote, like every other WorkItem edit. The
 regression test is `tests/work_management_status_facts.rs`,
 **appending_to_a_description_publishes_the_version_it_wrote** (`cargo test
---manifest-path studio/src-tauri/Cargo.toml --test work_management_status_facts`). The human-only case waits for each manual move to
+--manifest-path studio/src-tauri/Cargo.toml --test it work_management_status_facts::`). The human-only case waits for each manual move to
 show in `status-row` before reopening the state picker. The
 review-finding tools are proven by the [Review findings](review-findings.md) suite,
 and `execute_dependency_graph` by [Dependency-graph runs](dependency-graph-runs.md).
@@ -649,8 +649,8 @@ Run them with:
 
 ```bash
 cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-mcp -p ticketry-hook -p ticketry-launch
-cargo test --manifest-path studio/src-tauri/Cargo.toml --test mcp_acceptance --test mcp_kill_failure \
-  --test public_api_boundary_contract --test crate_tier_layout
+cargo test --manifest-path studio/src-tauri/Cargo.toml --test mcp_acceptance --test public_api_boundary_contract
+cargo test --manifest-path studio/src-tauri/Cargo.toml --test it -- mcp_kill_failure:: crate_tier_layout::
 ```
 
 Related docs: [`docs/sprint-suggestion-mcp.md`](../sprint-suggestion-mcp.md) and

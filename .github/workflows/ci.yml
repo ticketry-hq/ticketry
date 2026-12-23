@@ -41,6 +41,7 @@ jobs:
         run: |
           bun run logs:test
           bun run e2e:verify:test
+          bun run target:test
 
       - name: Install generated-contract prerequisite
         run: |

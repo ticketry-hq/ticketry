@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 
 use common::terminal_lifecycle_harness::{
     TerminalLifecycleHarness, MODULE_ID, PROJECT_ID, TASK_ID,

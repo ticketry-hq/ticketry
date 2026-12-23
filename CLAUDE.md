@@ -178,6 +178,24 @@ bun run --cwd studio build
 
 Keep the runtime facts here and in [`AGENTS.md`](AGENTS.md) consistent.
 
+## Rust builds and disk use
+
+- **Use the checked-in build settings.** `[profile.dev]` in
+  `studio/src-tauri/Cargo.toml` already limits debug information. Do not set
+  `CARGO_PROFILE_*`, `CARGO_INCREMENTAL` or `RUSTFLAGS` for local builds: each
+  combination makes Cargo keep another full copy of the workspace. Only CI sets
+  `CARGO_INCREMENTAL=0`.
+- **Free disk with `bun run target:prune`.** It deletes intermediate build
+  output once `target/` passes 20 GB (`--limit-gb N` or `--force` to override),
+  keeps built binaries and app bundles, and refuses while a build, a test run or
+  a program from `target/` is running. `bun run target:size` only reports.
+- **Add root integration tests to a shared binary.** Every test target links the
+  whole application, so `studio/src-tauri/tests/*.rs` files are modules of
+  `tests/it/main.rs`, or of `tests/terminal/main.rs` when they hold the tmux
+  environment lock. Run one file with `cargo test --test it <file>::`. Only a
+  test that needs its own process gets a `[[test]]` in `Cargo.toml`;
+  `tests/test_target_layout.rs` enforces this.
+
 ## Feature-map maintenance
 
 When building or changing a feature, update its feature-map entry and its

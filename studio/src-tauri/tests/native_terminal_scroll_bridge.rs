@@ -13,13 +13,15 @@ use ticketry_desktop::{
 };
 use ticketry_terminal::{TerminalAttachment, TerminalCommandAttachment};
 
-mod common;
+use crate::common;
 
 const MARKER: &[u8] = b"POSMARK";
 
 #[test]
 fn native_gestures_enter_history_and_return_to_the_live_prompt() {
-    let _environment_lock = TMUX_ENV_LOCK.lock().expect("lock TMUX_TMPDIR");
+    let _environment_lock = TMUX_ENV_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let server = IsolatedTmux::start();
     let _environment = TmuxEnvironmentOverride::set(&server.socket_dir);
 
@@ -132,7 +134,9 @@ fn native_gestures_enter_history_and_return_to_the_live_prompt() {
 
 #[test]
 fn a_replaced_viewers_late_gesture_cannot_scroll_its_replacement() {
-    let _environment_lock = TMUX_ENV_LOCK.lock().expect("lock TMUX_TMPDIR");
+    let _environment_lock = TMUX_ENV_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let server = IsolatedTmux::start();
     let _environment = TmuxEnvironmentOverride::set(&server.socket_dir);
 

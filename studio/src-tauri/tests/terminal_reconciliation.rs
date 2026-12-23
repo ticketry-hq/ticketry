@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 #[path = "terminal_reconciliation/recovery.rs"]
 mod recovery;
 #[path = "terminal_reconciliation/snapshot_race.rs"]

@@ -371,7 +371,7 @@ Update the capability/permission lists in
 
 **Exit criterion for Phase 1: met.** `ALLOWED_BACK_EDGES` in
 `tests/module_graph_support/mod.rs` is empty and
-`cargo test --test module_graph` passes, so the target slice graph is a DAG.
+`cargo test --test it module_graph::` passes, so the target slice graph is a DAG.
 Every step exported the foundation SDL and diffed it against the pre-Phase-1
 baseline; the diff was empty throughout, and no test that passed before a step
 failed after it.

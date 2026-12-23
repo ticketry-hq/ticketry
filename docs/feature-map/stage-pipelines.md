@@ -122,7 +122,7 @@ This runtime regression does not establish browser launch-error rendering.
 integrated child entering Review in the shared checkout with sibling work and
 authoritative Agent Run working-directory readback, plus a Review pipeline
 replacing a live agent in the integrated checkout. Run
-`RUST_MIN_STACK=16777216 CARGO_INCREMENTAL=0 cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-agent-execution --features ticketry-edition/edition-core --test it post_integration_handoff`. The debug pipeline regression requires a 16 MiB worker stack.
+`RUST_MIN_STACK=16777216 cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-agent-execution --features ticketry-edition/edition-core --test it post_integration_handoff`. The debug pipeline regression requires a 16 MiB worker stack.
 This runtime regression does not establish native rendering or browser delivery.
 
 `ticketry-agent-execution/tests/it/post_integration_success_recovery.rs` exercises
@@ -133,10 +133,10 @@ Run item delivery with a disposable provider boundary and real Git worktree.
 It covers first Workflow kickoff, Added runs beside running and held ownership,
 and explicit Merge Retry. `stage_pipeline_restart.rs` verifies direct pipeline
 creation preserves a completed hold and its integration evidence.
-Run `RUST_MIN_STACK=16777216 CARGO_INCREMENTAL=0 cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-agent-execution --features ticketry-edition/edition-core --test it`.
+Run `RUST_MIN_STACK=16777216 cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-agent-execution --features ticketry-edition/edition-core --test it`.
 These runtime cases do not establish native provider execution.
 
-Merge recovery is exercised through the public service in `ticketry-agent-execution/tests/it/stage_pipeline_{recovery,startup,base,orphan,cleanup,lifecycle,schema_upgrade}.rs`: injected-clock leases and hold ceilings, composition restart, applied-effect adoption, dirty-base interruption, lifecycle races, cleanup failure and schema upgrades. Run `CARGO_INCREMENTAL=0 cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-agent-execution --features ticketry-edition/edition-core --test it stage_pipeline`. These runtime tests do not establish browser or native provider acceptance.
+Merge recovery is exercised through the public service in `ticketry-agent-execution/tests/it/stage_pipeline_{recovery,startup,base,orphan,cleanup,lifecycle,schema_upgrade}.rs`: injected-clock leases and hold ceilings, composition restart, applied-effect adoption, dirty-base interruption, lifecycle races, cleanup failure and schema upgrades. Run `cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-agent-execution --features ticketry-edition/edition-core --test it stage_pipeline`. These runtime tests do not establish browser or native provider acceptance.
 
 `ticketry-agent-execution/tests/it/stage_pipeline_shell_recovery.rs` exercises
 real Shell execution through the public pipeline service across a cancelled
@@ -144,20 +144,20 @@ waiter, service recomposition, startup and periodic sweeps. It checks automatic
 agent delivery and durable attempt readback. Its restart case drops the execution
 runtime, confirms the Shell descendants stop, then verifies startup
 records interruption and retries at the same attempt number. Run
-`RUST_MIN_STACK=16777216 CARGO_INCREMENTAL=0 cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-agent-execution --features ticketry-edition/edition-core --test it stage_pipeline_shell_recovery`.
+`RUST_MIN_STACK=16777216 cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-agent-execution --features ticketry-edition/edition-core --test it stage_pipeline_shell_recovery`.
 `studio/src-tauri/tests/graph_run_service/shell_deadline.rs` additionally drives
 a late child through the public graph-run service and production reconciliation
 composition. `late_child_shell_first_survives_pass_deadline_and_production_recomposition`
 checks automatic shell-first advancement after the pass deadline and service
 recomposition. Run
-`RUST_MIN_STACK=16777216 CARGO_INCREMENTAL=0 cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry --features edition-core --test graph_run_service late_child_shell_first`.
+`RUST_MIN_STACK=16777216 cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry --features edition-core --test graph_run_service late_child_shell_first`.
 The mapped browser suite below does not exercise Shell execution, reconciliation
 deadlines or composition restart; these remain runtime-service regressions.
 
 `stage_pipeline_base.rs` also drives three real base commits through the public
 pipeline service, checking moved-base failure output, numbered retries, released
 Merge turns, and Held exhaustion with the checkout retained. Run
-`RUST_MIN_STACK=16777216 CARGO_INCREMENTAL=0 cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-agent-execution --features ticketry-edition/edition-core --test it stage_pipeline_base`.
+`RUST_MIN_STACK=16777216 cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-agent-execution --features ticketry-edition/edition-core --test it stage_pipeline_base`.
 
 `studio/src/test/overhaulPipelineMergeNoteAcceptance.test.tsx` mounts the production launch
 configuration and checks both edition branches and absence of writes. The

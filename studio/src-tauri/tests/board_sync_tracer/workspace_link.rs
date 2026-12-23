@@ -14,6 +14,7 @@ async fn run(board: &BoardBackend, peer_mac_id: &str, stream: &mut Box<dyn LinkS
         &documents,
         &blobs,
         peer_mac_id,
+        ticketry_workspace_runtime::BOARD_ROUND_INTERVAL,
         stream,
     )
     .await

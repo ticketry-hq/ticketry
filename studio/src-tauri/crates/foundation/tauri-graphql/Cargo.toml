@@ -15,5 +15,11 @@ taurpc.workspace = true
 tokio.workspace = true
 ticketry-shared-features.workspace = true
 
+# Not used here; see the workspace's `objc2-*` entries.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit.workspace = true
+objc2-core-foundation.workspace = true
+objc2-foundation.workspace = true
+
 [dev-dependencies]
 tauri = { workspace = true, features = ["test"] }

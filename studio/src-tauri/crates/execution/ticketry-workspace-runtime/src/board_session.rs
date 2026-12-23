@@ -10,7 +10,8 @@ use tokio::io::{AsyncRead, AsyncWrite};
 
 use crate::{reconcile_board_design_files, refresh_workspace_presence};
 
-const ROUND_INTERVAL: Duration = Duration::from_secs(5);
+/// The time between regular sync rounds, well inside T3 Preview's idle limit.
+pub const BOARD_ROUND_INTERVAL: Duration = Duration::from_secs(5);
 
 /// Keep one admitted Board link active through regular sync rounds. Empty
 /// rounds keep the Preview tunnel active while both boards are quiet. The
@@ -21,12 +22,13 @@ pub async fn run_board_workspace_link<S>(
     documents: &DocumentsService,
     files: &BoardBlobStore,
     peer_mac_id: &str,
+    round_interval: Duration,
     mut stream: S,
 ) -> Result<(), DbErr>
 where
     S: AsyncRead + AsyncWrite + Unpin,
 {
-    let mut interval = tokio::time::interval(ROUND_INTERVAL);
+    let mut interval = tokio::time::interval(round_interval);
     interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
         interval.tick().await;

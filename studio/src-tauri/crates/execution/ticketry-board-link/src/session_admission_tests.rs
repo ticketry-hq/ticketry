@@ -6,7 +6,7 @@ use futures_util::future::{join, FutureExt};
 use tokio::io::{duplex, AsyncReadExt, AsyncWriteExt};
 use tokio::sync::oneshot;
 
-use super::{admit, ADMISSION_TIMEOUT, GREETING, MAX_TICKET_BYTES};
+use super::{admit, admit_within, ADMISSION_TIMEOUT, GREETING, MAX_TICKET_BYTES};
 use crate::LinkDirection;
 
 #[tokio::test]
@@ -88,20 +88,17 @@ async fn maximum_size_ticket_can_reach_verification_but_refusal_sends_no_greetin
 
 #[tokio::test]
 async fn stalled_ticket_or_session_check_expires() {
-    tokio::time::pause();
+    let limit = Duration::from_millis(100);
     for line in [&b"partial"[..], b"complete\n"] {
         let (mut dialer, listener) = duplex(64);
         dialer.write_all(line).await.unwrap();
         let started = tokio::time::Instant::now();
-        let error = admit(listener, |_| std::future::pending())
+        let error = admit_within(listener, |_| std::future::pending(), limit)
             .await
             .err()
             .unwrap();
         assert_eq!(error.kind(), ErrorKind::TimedOut);
-        assert!(
-            (ADMISSION_TIMEOUT..=ADMISSION_TIMEOUT + Duration::from_millis(2))
-                .contains(&started.elapsed())
-        );
+        assert!((limit..ADMISSION_TIMEOUT).contains(&started.elapsed()));
         assert_eq!(
             dialer.read_u8().await.unwrap_err().kind(),
             ErrorKind::UnexpectedEof

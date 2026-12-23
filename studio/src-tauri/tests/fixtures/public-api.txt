@@ -1550,6 +1550,7 @@ ticketry-work-management|watch_module_folder_changes
 ticketry-work-management|work_item
 ticketry-work-management|work_items
 ticketry-workspace-runtime|AdoptionEvidence
+ticketry-workspace-runtime|BOARD_ROUND_INTERVAL
 ticketry-workspace-runtime|ChangedFile
 ticketry-workspace-runtime|ClaimedOperation
 ticketry-workspace-runtime|CleanupProgress

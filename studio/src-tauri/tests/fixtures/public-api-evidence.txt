@@ -1619,6 +1619,7 @@ ticketry-work-management|watch_module_folder_changes|fn|
 ticketry-work-management|work_item|fn|
 ticketry-work-management|work_items|fn|
 ticketry-workspace-runtime|AdoptionEvidence|struct|
+ticketry-workspace-runtime|BOARD_ROUND_INTERVAL|const|
 ticketry-workspace-runtime|ChangedFile|struct|
 ticketry-workspace-runtime|ClaimedOperation|struct|
 ticketry-workspace-runtime|CleanupProgress|enum|

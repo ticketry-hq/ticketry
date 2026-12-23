@@ -16,6 +16,3 @@ tokio = { workspace = true, features = ["io-util", "net"] }
 tokio-tungstenite.workspace = true
 zeroize = "=1.9.0"
 ticketry-shared-features.workspace = true
-
-[dev-dependencies]
-tokio = { workspace = true, features = ["test-util"] }

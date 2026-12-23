@@ -104,6 +104,8 @@ mod runs_graphql_contract;
 mod runs_persistence;
 #[path = "../settings_persistence.rs"]
 mod settings_persistence;
+#[path = "../shared_build_settings.rs"]
+mod shared_build_settings;
 #[path = "../ship_record_persistence.rs"]
 mod ship_record_persistence;
 #[path = "../slice3_ownership_handoff.rs"]

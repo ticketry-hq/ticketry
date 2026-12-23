@@ -87,7 +87,7 @@ CODING-2968's `ticketry-agent-execution/tests/it/post_integration_handoff.rs`
 covers an integrated child entering Review with sibling work present in the
 shared checkout, reads the new Agent Run's persisted working directory, and
 covers a Review pipeline replacing a session in the integrated checkout. Run
-`RUST_MIN_STACK=16777216 CARGO_INCREMENTAL=0 cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-agent-execution --features ticketry-edition/edition-core --test it post_integration_handoff`. The debug pipeline regression requires a 16 MiB worker stack.
+`RUST_MIN_STACK=16777216 cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-agent-execution --features ticketry-edition/edition-core --test it post_integration_handoff`. The debug pipeline regression requires a 16 MiB worker stack.
 This composed runtime coverage does not establish browser or native rendering.
 `ticketry-runs/tests/it/runtime_cwd.rs` verifies runtime directory replacement and
 readback through Runs services; it does not exercise native spawning.

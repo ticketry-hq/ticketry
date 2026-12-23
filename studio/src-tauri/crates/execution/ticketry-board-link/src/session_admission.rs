@@ -23,13 +23,26 @@ impl<S: AsyncRead + AsyncWrite + Unpin> SessionVerifiedStream<S> {
     }
 }
 
-async fn admit<S, V, F>(mut stream: S, verify: V) -> io::Result<SessionVerifiedStream<S>>
+async fn admit<S, V, F>(stream: S, verify: V) -> io::Result<SessionVerifiedStream<S>>
 where
     S: AsyncRead + AsyncWrite + Unpin,
     V: FnOnce(Zeroizing<String>) -> F,
     F: Future<Output = bool>,
 {
-    tokio::time::timeout(ADMISSION_TIMEOUT, async {
+    admit_within(stream, verify, ADMISSION_TIMEOUT).await
+}
+
+async fn admit_within<S, V, F>(
+    mut stream: S,
+    verify: V,
+    limit: Duration,
+) -> io::Result<SessionVerifiedStream<S>>
+where
+    S: AsyncRead + AsyncWrite + Unpin,
+    V: FnOnce(Zeroizing<String>) -> F,
+    F: Future<Output = bool>,
+{
+    tokio::time::timeout(limit, async {
         let ticket = read_ticket(&mut stream).await?;
         if !verify(ticket).await {
             return Err(io::Error::new(

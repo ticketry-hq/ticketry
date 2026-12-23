@@ -22,7 +22,9 @@ mod workspace;
 mod workspace_presence;
 mod worktree;
 
-pub use board_session::{run_board_workspace_link, synchronize_board_workspace};
+pub use board_session::{
+    run_board_workspace_link, synchronize_board_workspace, BOARD_ROUND_INTERVAL,
+};
 pub use workspace_presence::{
     refresh as refresh_workspace_presence, schema::install as install_workspace_presence,
     schema::MIGRATION_ID as WORKSPACE_PRESENCE_MIGRATION_ID,

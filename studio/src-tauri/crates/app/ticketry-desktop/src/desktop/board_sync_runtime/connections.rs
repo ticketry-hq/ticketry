@@ -296,6 +296,7 @@ fn start_sync(
             &backend.documents,
             &backend.files,
             &candidate.peer,
+            ticketry_workspace_runtime::BOARD_ROUND_INTERVAL,
             BoardIoDeadline::new(candidate.stream),
         )
         .await

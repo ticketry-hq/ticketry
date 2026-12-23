@@ -189,7 +189,7 @@ covers that retention and live status convergence through generated reads.
 
 ## Verifying it
 
-Merge restart, queue position, attempt budgets, timeout cleanup and retained-worktree resume are covered by the public-service tests under `studio/src-tauri/crates/execution/ticketry-agent-execution/tests/it/`, including `stage_pipeline_recovery.rs`, `stage_pipeline_merge.rs` and `stage_pipeline_lifecycle.rs`. Run `CARGO_INCREMENTAL=0 cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-agent-execution --features ticketry-edition/edition-core --test it stage_pipeline`. Browser graph cases do not simulate an in-flight Git integration crash.
+Merge restart, queue position, attempt budgets, timeout cleanup and retained-worktree resume are covered by the public-service tests under `studio/src-tauri/crates/execution/ticketry-agent-execution/tests/it/`, including `stage_pipeline_recovery.rs`, `stage_pipeline_merge.rs` and `stage_pipeline_lifecycle.rs`. Run `cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-agent-execution --features ticketry-edition/edition-core --test it stage_pipeline`. Browser graph cases do not simulate an in-flight Git integration crash.
 
 Edition preservation is covered by `execution_graph_facts::edition_controls_run_worktree_dependency_gates`, `execution_graph_facts::edition_controls_archived_run_owner_scheduling_visibility`, and `stage_pipeline_startup::pocock_public_pipeline_commands_preserve_retained_core_run`. The scheduling tests run in both editions; the Pocock pipeline case reopens retained Core records and proves public advance/completion refuse while startup and periodic reconciliation preserve them. These service tests do not establish browser or native execution.
 

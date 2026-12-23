@@ -16,6 +16,7 @@ ticketry-settings.workspace = true
 tokio = { workspace = true, features = ["io-util", "fs"] }
 url = "=2.5.8"
 uuid.workspace = true
+ticketry-shared-features.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

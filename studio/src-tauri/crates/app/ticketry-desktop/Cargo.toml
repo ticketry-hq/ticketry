@@ -68,6 +68,7 @@ ticketry-work-management.workspace = true
 ticketry-workspace-runtime.workspace = true
 tokio.workspace = true
 uuid.workspace = true
+ticketry-shared-features.workspace = true
 
 [dev-dependencies]
 async-graphql.workspace = true

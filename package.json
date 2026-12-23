@@ -37,6 +37,8 @@
     "logs:startup": "node scripts/dev-logs.mjs startup",
     "logs:test": "node --test scripts/dev-logs.test.mjs scripts/launch-trace-report.test.mjs scripts/launch-trace-harness-report.test.mjs scripts/startup-trace-report.test.mjs scripts/startup-trace-regression.test.mjs",
     "serve:dmg": "node scripts/serve-dmg.mjs",
+    "features:sync": "cd studio/src-tauri && cargo hakari generate && cargo hakari manage-deps --yes && cargo metadata --format-version 1 > /dev/null",
+    "features:check": "cd studio/src-tauri && cargo hakari generate --diff && cargo hakari manage-deps --dry-run",
     "target:size": "node scripts/rust-target.mjs size",
     "target:prune": "node scripts/rust-target.mjs prune",
     "target:test": "node --test scripts/rust-target.test.mjs",

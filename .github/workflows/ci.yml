@@ -51,6 +51,11 @@ jobs:
               --no-default-features --features codegen,sqlx-sqlite,runtime-tokio-rustls
           fi
 
+      - name: Shared Rust feature set is current
+        run: |
+          cargo install cargo-hakari --version 0.9.39 --locked
+          bun run features:check
+
       - name: Reuse and boundary gates
         run: |
           bun run reuse:check

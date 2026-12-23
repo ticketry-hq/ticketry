@@ -30,6 +30,7 @@ ticketry-runs.workspace = true
 ticketry-settings.workspace = true
 tokio.workspace = true
 uuid.workspace = true
+ticketry-shared-features.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

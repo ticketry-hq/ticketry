@@ -31,6 +31,7 @@ ticketry-runs.workspace = true
 tokio = { workspace = true, features = ["process", "net", "time", "sync", "macros"] }
 tokio-tungstenite = { workspace = true, features = ["rustls-tls-native-roots"] }
 uuid.workspace = true
+ticketry-shared-features.workspace = true
 
 [[test]]
 name = "pinned_t3_recovery"

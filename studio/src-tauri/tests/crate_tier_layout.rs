@@ -11,7 +11,7 @@ const TIERS: [(&str, u8); 6] = [
     ("app", 5),
 ];
 
-const EXPECTED_CRATES: [&str; 26] = [
+const EXPECTED_CRATES: [&str; 27] = [
     "tauri-graphql",
     "ticketry-agent-execution",
     "ticketry-board-link",
@@ -34,11 +34,14 @@ const EXPECTED_CRATES: [&str; 26] = [
     "ticketry-provider",
     "ticketry-runs",
     "ticketry-settings",
+    "ticketry-shared-features",
     "ticketry-terminal",
     "ticketry-tool-discovery",
     "ticketry-work-management",
     "ticketry-workspace-runtime",
 ];
+
+const SHARED_FEATURES: &str = "ticketry-shared-features";
 
 #[derive(Debug)]
 struct WorkspaceCrate {
@@ -174,5 +177,56 @@ fn workspace_crates_follow_the_tier_layout() {
         violations.is_empty(),
         "crate tier dependencies must stay within a tier or point downward:\n{}",
         violations.join("\n")
+    );
+}
+
+/// Cargo picks third-party features from the packages a command names, so a
+/// crate outside the shared set builds its own copies of the dependencies.
+#[test]
+fn every_crate_but_the_hook_uses_the_shared_feature_set() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
+    let root = fs::read_to_string(&root).expect("read the root manifest");
+    let mut dependencies: BTreeMap<String, BTreeSet<String>> = workspace_crates()
+        .into_iter()
+        .map(|(name, workspace_crate)| (name, workspace_crate.dependencies))
+        .collect();
+    dependencies.insert("ticketry".to_owned(), dependency_names(&root));
+    dependencies.remove(SHARED_FEATURES);
+
+    let outside: Vec<&str> = dependencies
+        .iter()
+        .filter(|(_, names)| !names.contains(&format!("{SHARED_FEATURES}.workspace")))
+        .map(|(name, _)| name.as_str())
+        .collect();
+    assert_eq!(
+        outside,
+        ["ticketry-hook"],
+        "run `bun run features:sync` after adding a crate; the hook helper stays out"
+    );
+}
+
+/// The application depends on the shared set, so whatever it asks for ships.
+#[test]
+fn the_shared_feature_set_asks_for_no_test_only_features() {
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("crates/foundation")
+        .join(SHARED_FEATURES)
+        .join("Cargo.toml");
+    let source = fs::read_to_string(&manifest).expect("read the shared feature manifest");
+    let offenders: Vec<&str> = source
+        .lines()
+        .filter(|line| !line.starts_with('#'))
+        .filter(|line| {
+            line.starts_with("tauri =")
+                || ["\"mock\"", "\"test\"", "\"test-util\"", "\"test-support\""]
+                    .iter()
+                    .any(|feature| line.contains(feature))
+        })
+        .collect();
+    assert!(
+        offenders.is_empty(),
+        "leave these to the crates that need them (`final-excludes` in \
+         .config/hakari.toml):\n{}",
+        offenders.join("\n")
     );
 }

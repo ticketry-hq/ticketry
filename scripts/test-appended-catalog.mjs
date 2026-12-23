@@ -53,7 +53,7 @@ const ACCEPTANCE_APPEND: CatalogEntry = CatalogEntry {
   await writeFile(registry, source.replace(declaration, (match, entries) =>
     `pub(super) const REGISTRY: &[&CatalogEntry] = &[${entries}\n    &ACCEPTANCE_APPEND,\n];`) + synthetic);
 
-  const sprintTests = path.join(workspace, "crates/execution/ticketry-installation/tests/sprint_migration_chain.rs");
+  const sprintTests = path.join(workspace, "crates/execution/ticketry-installation/tests/it/sprint_migration_chain.rs");
   await writeFile(sprintTests, (await readFile(sprintTests, "utf8"))
     .replace('Some(&"0069_stage_pipeline_merge_recovery")', `Some(&"${migrationId}")`) + `
 #[tokio::test]
@@ -84,9 +84,9 @@ async fn appended_catalog_model_and_ledger_are_installed() {
     .replace('Some(&"0069_stage_pipeline_merge_recovery")', `Some(&"${migrationId}")`));
 
   const cases = [
-    ["-p", "ticketry-installation", "--test", "sprint_migration_chain", "installation_chain_reaches_sprints_and_preserves_backlog"],
+    ["-p", "ticketry-installation", "--test", "it", "sprint_migration_chain::installation_chain_reaches_sprints_and_preserves_backlog"],
     ["-p", "ticketry", "--no-default-features", "--test", "it", "final_schema_migration_chain::fresh_production_entry_reaches_the_final_leaf"],
-    ["-p", "ticketry-installation", "--test", "sprint_migration_chain", "appended_catalog_model_and_ledger_are_installed"],
+    ["-p", "ticketry-installation", "--test", "it", "sprint_migration_chain::appended_catalog_model_and_ledger_are_installed"],
     ["-p", "ticketry-installation", "--lib", "final_schema_migrations::tests::"],
   ];
   for (const test of cases) {

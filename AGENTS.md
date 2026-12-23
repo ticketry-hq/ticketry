@@ -165,7 +165,8 @@ overhaul gate current and run `bun run --cwd studio test:overhaul` before handin
   `tests/it/main.rs`, or of `tests/terminal/main.rs` when they hold the tmux
   environment lock. Run one file with `cargo test --test it <file>::`. Only a
   test that needs its own process gets a `[[test]]` in `Cargo.toml`;
-  `tests/test_target_layout.rs` enforces this.
+  `tests/test_target_layout.rs` enforces this. Crates do the same in Cargo's own
+  layout: tests go in the crate's `tests/it/`, listed in its `main.rs`.
 
 ## Feature-map maintenance
 

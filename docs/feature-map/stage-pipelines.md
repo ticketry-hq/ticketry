@@ -219,4 +219,4 @@ An expired turn lease does not itself authorize a second process to mutate Git.
 The current UI retains the existing single-agent launch editor; a complete
 pipeline configuration editor is separate work.
 
-The [engine evidence write audit](../seaography-overrides/stage-pipeline-evidence.md) records the four private write families. Recovery retains a checkout without immutable integration intent, and cleanup verifies the recorded tip remains in the current base. `ticketry-workspace-runtime/tests/run_worktree_integration/recovery.rs` and `tests/integrated_run_cleanup.rs` cover an already-landed integration followed by new child commits and a base moved away from the landed tip.
+The [engine evidence write audit](../seaography-overrides/stage-pipeline-evidence.md) records the four private write families. Recovery retains a checkout without immutable integration intent, and cleanup verifies the recorded tip remains in the current base. `ticketry-workspace-runtime/tests/it/run_worktree_integration/recovery.rs` and `tests/it/integrated_run_cleanup.rs` cover an already-landed integration followed by new child commits and a base moved away from the landed tip.

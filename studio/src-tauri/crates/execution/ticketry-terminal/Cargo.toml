@@ -36,3 +36,11 @@ tokio.workspace = true
 tokio-util.workspace = true
 uuid.workspace = true
 ticketry-shared-features.workspace = true
+
+# Not used here. This is what the application's dialog and updater plugins add to
+# the system libraries under Tauri; without it, testing this crate or one above
+# it builds Tauri a second time.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit = { version = "0.3", default-features = false, features = ["NSAlert", "NSColorPanel", "NSController", "NSInputManager", "NSKeyValueBinding", "NSLayoutManager", "NSSpellProtocol", "NSText", "NSTextContainer", "NSTextContent", "NSTextInputClient", "NSWorkspace"] }
+objc2-core-foundation = { version = "0.3", default-features = false, features = ["CFBase", "CFString", "CFUserNotification"] }
+objc2-foundation = { version = "0.3" }

@@ -979,8 +979,8 @@ Cases 793–801 cover workflow-configuration Stage skill availability at the
 `LaunchConfigurationForm` seam with an injected host check, plus one reachable
 `StateConfigurationPanel` case over the real `LaunchSkillAvailability` GraphQL
 transport. The filesystem contract itself is covered by Rust tests in
-`ticketry-provider/tests/skill_availability.rs` and
-`ticketry-work-management/tests/launch_skill_availability.rs`.
+`ticketry-provider/tests/it/skill_availability.rs` and
+`ticketry-work-management/tests/it/launch_skill_availability.rs`.
 
 ## Required skill availability (CODING-2723, 2026-10-10)
 

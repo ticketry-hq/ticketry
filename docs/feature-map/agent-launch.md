@@ -89,7 +89,7 @@ shared checkout, reads the new Agent Run's persisted working directory, and
 covers a Review pipeline replacing a session in the integrated checkout. Run
 `RUST_MIN_STACK=16777216 CARGO_INCREMENTAL=0 cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-agent-execution --features ticketry-edition/edition-core --test it post_integration_handoff`. The debug pipeline regression requires a 16 MiB worker stack.
 This composed runtime coverage does not establish browser or native rendering.
-`ticketry-runs/tests/runtime_cwd.rs` verifies runtime directory replacement and
+`ticketry-runs/tests/it/runtime_cwd.rs` verifies runtime directory replacement and
 readback through Runs services; it does not exercise native spawning.
 
 Browser feature cases live in `studio/e2e/features/agent-launch.spec.ts`;
@@ -169,4 +169,4 @@ The initial migration probe found the historical Cmd+Enter picker trigger stale:
 - A Run item binding projection or visible activated provider does not prove an executable is installed, a directory is trusted, or prompt delivery will succeed. Keep launch refusal distinct from an acknowledged run and wait for its durable identity before attaching.
 - The context map's older concrete module links predate the crate layout; its Agent Execution ownership description has no standalone Agent Execution CONTEXT link. The existing graph-run context is the linked execution glossary; current source/test paths above establish behavior. The desktop harness README's browser-unavailable statement is a proof limit, not a promise that every browser adapter rejects every request before reaching Rust.
 
-- Shared Runs launch preparation reserves the SQLite writer before reading identities, preventing deferred-snapshot contention from being reported as a duplicate run. The public-service regression is `studio/src-tauri/crates/worktracking/ticketry-runs/tests/launch_preparation_contention.rs`; it preserves idempotent replay after the writer releases.
+- Shared Runs launch preparation reserves the SQLite writer before reading identities, preventing deferred-snapshot contention from being reported as a duplicate run. The public-service regression is `studio/src-tauri/crates/worktracking/ticketry-runs/tests/it/launch_preparation_contention.rs`; it preserves idempotent replay after the writer releases.

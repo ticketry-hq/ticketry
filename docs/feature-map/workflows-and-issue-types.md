@@ -256,9 +256,9 @@ include `State catalog`, `State name`, `State group`, `State color for <name>`,
   collapse on save, missing-skill saves, and the reachable panel over the real
   `LaunchSkillAvailability` query. Run
   `bun run --cwd studio test -- src/test/overhaulWorkflowStageSkillAvailabilityAcceptance.test.tsx`.
-  The Rust contract is `cargo test -p ticketry-provider --test skill_availability`
+  The Rust contract is `cargo test -p ticketry-provider --test it skill_availability::`
   (roots, overrides, `.system`, symlinks, case matching, unreadable roots, no
-  writes) and `cargo test -p ticketry-work-management --test launch_skill_availability`
+  writes) and `cargo test -p ticketry-work-management --test it launch_skill_availability::`
   (agent/profile/default provider resolution, unlinked module), run from
   `studio/src-tauri`.
 - `studio/src/test/overhaulStoryWorkflowGuideAcceptance.test.tsx` covers

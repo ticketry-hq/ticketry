@@ -7279,6 +7279,7 @@ dependencies = [
  "ticketry-entities",
  "ticketry-launch",
  "ticketry-runs",
+ "ticketry-settings",
  "ticketry-workspace-runtime",
  "tokio",
  "tokio-tungstenite",
@@ -7703,6 +7704,7 @@ name = "ticketry-work-management"
 version = "0.0.0"
 dependencies = [
  "async-graphql",
+ "async-trait",
  "chrono",
  "num-bigint",
  "rand 0.8.7",

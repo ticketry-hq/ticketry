@@ -128,6 +128,19 @@ impl ExecutionReconciliationService {
             Ok(decisions) => {
                 report.automation_decisions = decisions.len();
                 for decision in decisions {
+                    if decision.run_on_mac.is_some() {
+                        let started = super::start_on_mac::deliver(
+                            &self.database,
+                            self.policy.picked_launches(),
+                            &decision,
+                        );
+                        if let Err(error) = Box::pin(started).await {
+                            report
+                                .automation_failures
+                                .push(format!("decision {}: {error}", decision.decision_id));
+                        }
+                        continue;
+                    }
                     // A delivery future holds the whole terminal launch,
                     // hundreds of KB of poll frames in debug builds. Boxing it
                     // keeps this pass, and the startup that awaits it, within

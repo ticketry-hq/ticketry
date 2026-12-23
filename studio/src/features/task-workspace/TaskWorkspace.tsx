@@ -7,7 +7,7 @@ import type { TaskWorkspaceProps } from "./types";
 /** Rendered task workspace; viewers stay mounted while only visibility changes. */
 export function TaskWorkspace(props: TaskWorkspaceProps) {
   const {
-    bucket, moduleId, owner, workspaceActive = true, details,
+    bucket, moduleId, owner, workspaceActive = true, details, startBox = null,
     launchContext = null, conversationTitle = null,
   } = props;
   const {
@@ -16,7 +16,7 @@ export function TaskWorkspace(props: TaskWorkspaceProps) {
     highlightedTab, effActive, activeDoc, activeTermId, openDocs, closedDocs, tabs,
     navigableTabs, activeTab, chatTabs, workspaceTabReorder, claimPointerZone, selectWorkspaceTab,
     activateWorkspaceTerminal, closeWorkspaceDocument, closeWorkspaceTerminal,
-    beginTaskAgentLaunch, rememberLaunchedTaskAgent, resumable, dormantChips, resumingRunIds,
+    beginScratchLaunch, resumable, dormantChips, resumingRunIds,
     reopenWorkspaceDocument, resumeWorkspaceTerminal, termIds,
     requestedSurfaceRef, surfaceFocusSignal, requestedTerminalRef, terminalFocusSignal,
     engageWorkspaceTab, canFocusSurface, canFocusTerminal,
@@ -65,8 +65,7 @@ export function TaskWorkspace(props: TaskWorkspaceProps) {
         onActivateTerminal={activateWorkspaceTerminal}
         onCloseDocument={closeWorkspaceDocument}
         onCloseTerminal={closeWorkspaceTerminal}
-        onTaskAgentLaunched={rememberLaunchedTaskAgent}
-        onTaskAgentLaunchStarted={beginTaskAgentLaunch}
+        onScratchLaunchStarted={beginScratchLaunch}
         trailing={
           <DormantWorkspaceTabs
             closedDocuments={closedDocs}
@@ -88,6 +87,7 @@ export function TaskWorkspace(props: TaskWorkspaceProps) {
         owner={owner}
         workspaceActive={workspaceActive}
         details={details}
+        startBox={startBox}
         activeKind={effActive}
         activeDocument={activeDoc}
         openDocuments={openDocs}

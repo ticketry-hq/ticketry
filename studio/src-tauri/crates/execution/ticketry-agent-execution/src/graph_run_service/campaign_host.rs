@@ -27,7 +27,8 @@ pub(super) async fn campaign_host(
     root_id: &str,
 ) -> Result<RunHostKind, GraphRunServiceError> {
     let settings = ticketry_settings::load_instant_launch_settings(database).await?;
-    let host = resolve_ticket_host(None, &settings, terminal_launch.chat_host(), None)
+    let choice = decision.host.as_deref().and_then(RunHostKind::parse);
+    let host = resolve_ticket_host(choice, &settings, terminal_launch.chat_host(), None)
         .unwrap_or(RunHostKind::T3Thread);
     if host != RunHostKind::T3Thread {
         return Ok(host);
@@ -41,6 +42,7 @@ pub(super) async fn campaign_host(
         decision.model.as_deref(),
         decision.reasoning.as_deref(),
         decision.profile.as_deref(),
+        decision.picked,
     )
     .await
     .map_err(|error| {

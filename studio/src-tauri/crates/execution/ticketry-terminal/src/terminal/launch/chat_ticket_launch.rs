@@ -105,6 +105,7 @@ impl TerminalLaunchService {
             decision.model.as_deref(),
             decision.reasoning.as_deref(),
             decision.profile.as_deref(),
+            decision.picked,
         )
         .await
         .map_err(authority_error)?;
@@ -243,6 +244,7 @@ impl TerminalLaunchService {
             state_name: decision.state_name.clone().unwrap_or_default(),
             branch: checkout.branch,
             reasoning: decision.reasoning.clone(),
+            account: decision.account.clone(),
             repository_root: checkout.repository_root,
         })
     }

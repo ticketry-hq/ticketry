@@ -1,0 +1,17 @@
+query LoadLaunchChoices {
+  launch_choice_setting {
+    scope
+    key
+    value
+    updated_at
+  }
+}
+
+mutation UpdateLaunchChoice($target: String!, $value: Json!) {
+  update_launch_choice_setting(target: $target, value: $value) {
+    scope
+    key
+    value
+    updated_at
+  }
+}

@@ -68,6 +68,7 @@ mod install_record;
 mod install_status;
 mod installed_runtime_check;
 mod launch_fence;
+mod launch_options;
 mod launch_participant;
 mod launch_recovery;
 mod launch_send;
@@ -167,6 +168,7 @@ pub use install_status::{
     ChatHostInstallStatus, InstallFailureReason, InstallRefusal, RetryReason,
 };
 pub use installed_runtime_check::{LaunchCheck, verify_installation_at_launch};
+pub use launch_options::{LaunchAccountOptions, LaunchEffortOption, LaunchModelOption};
 pub use launch_recovery::ChatLaunchRecovery;
 #[cfg(feature = "test-checkpoints")]
 pub use launch_service::AfterReplyCheckpoint;

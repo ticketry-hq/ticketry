@@ -51,7 +51,7 @@ describe("Pocock acceptance — serial-only subtree execution", () => {
 
     // A leaf keeps its own direct run; it never becomes a campaign.
     useClientStore.getState().selectTask("child-1");
-    await within(details).findByRole("button", { name: "Run item" });
+    await within(details).findByRole("button", { name: /^Run (?!subtree)/ });
     expect(
       within(details).queryByRole("button", { name: "Run subtree serially" }),
     ).toBeNull();

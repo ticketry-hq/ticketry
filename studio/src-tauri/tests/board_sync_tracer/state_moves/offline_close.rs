@@ -41,6 +41,7 @@ async fn a_close_made_while_apart_ends_the_away_macs_runs_after_catch_up() {
         board.id.as_str().unwrap().into(),
         Some(RunHostKind::Terminal),
         None,
+        Default::default(),
     )
     .await
     .unwrap()
@@ -249,6 +250,7 @@ async fn start_terminal(
         board.id.as_str().unwrap().into(),
         Some(RunHostKind::Terminal),
         None,
+        Default::default(),
     )
     .await
     .unwrap()

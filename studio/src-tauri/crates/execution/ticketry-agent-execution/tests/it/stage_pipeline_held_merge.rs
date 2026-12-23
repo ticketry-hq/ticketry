@@ -119,6 +119,7 @@ async fn run_item_adds_beside_active_and_held_pipeline_in_the_retained_run_workt
             TASK.into(),
             Some(RunHostKind::Terminal),
             None,
+            Default::default(),
         )
     };
     let kickoff = run_item().await.unwrap();

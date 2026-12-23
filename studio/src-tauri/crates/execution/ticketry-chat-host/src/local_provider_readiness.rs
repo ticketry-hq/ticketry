@@ -5,6 +5,7 @@ use serde_json::json;
 
 use crate::model_selection::provider_instance;
 use crate::provider_account::enabled_account;
+use crate::rpc_connection::RpcConnection;
 use crate::run_servers::GET_SETTINGS;
 use crate::{AttachedHost, ChatEndpoint, LinkedPeerError};
 
@@ -29,13 +30,8 @@ struct ProviderAuth {
 }
 
 impl AttachedHost {
-    /// Read the provider instance a Ticketry chat would use on this Mac. No
-    /// project is known yet, so a project's own switches are not considered.
-    /// The reply contains local configuration. Keep only readiness facts.
-    pub async fn local_provider_signed_in(&self, provider: &str) -> Result<bool, LinkedPeerError> {
-        let Some(provider) = provider_instance(provider) else {
-            return Ok(false);
-        };
+    /// A connection to the T3 server on this Mac, never another one.
+    pub(crate) async fn open_local_rpc(&self) -> Result<RpcConnection, LinkedPeerError> {
         let endpoint = self
             .endpoint()
             .ok_or(LinkedPeerError::AttachedHostUnavailable)?;
@@ -46,6 +42,17 @@ impl AttachedHost {
         if !std::sync::Arc::ptr_eq(&endpoint, &verified) {
             return Err(LinkedPeerError::AttachedHostUnavailable);
         }
+        Ok(rpc)
+    }
+
+    /// Read the provider instance a Ticketry chat would use on this Mac. No
+    /// project is known yet, so a project's own switches are not considered.
+    /// The reply contains local configuration. Keep only readiness facts.
+    pub async fn local_provider_signed_in(&self, provider: &str) -> Result<bool, LinkedPeerError> {
+        let Some(provider) = provider_instance(provider) else {
+            return Ok(false);
+        };
+        let rpc = self.open_local_rpc().await?;
         let settings = rpc
             .call(GET_SETTINGS, json!({}))
             .await

@@ -11,8 +11,10 @@ import { ChatTabBody } from "../features/agent-chat/ChatTabBody";
 import { resetChatEndpointForTests } from "../features/agent-chat/chatEndpoint";
 import { resetChatOverlayForTests } from "../features/agent-chat/useChatOverlayOcclusion";
 import { resetChatViewStateForTests } from "../features/agent-chat/useChatViewState";
-import { RunSplitButton } from "../features/agents/run-host/RunSplitButton";
-import { useRunHostOverride } from "../features/agents/run-host/useRunHostOverride";
+import { nameChatDevices } from "../features/agent-chat/server-mode/useChatDeviceChoices";
+import { HostChoice } from "../features/agent-start/StartChoices";
+import type { AgentStart } from "../features/agent-start/useAgentStart";
+import { useRunHostOverride } from "../features/agents/run-host";
 import { ConversationComposer } from "../features/conversations/composer/ConversationComposer";
 import {
   IDLE_CHAT_LAUNCH,
@@ -128,20 +130,18 @@ function openComposer() {
   );
 }
 
-function RunItem({ onChoose = () => {} }: { onChoose?: (host: string, environmentId?: string) => void }) {
+/** The start box's "Where it runs", on one unshared Mac, with this desktop's own chat devices. */
+function WhereItRuns({ onChoose = () => {} }: { onChoose?: (host: string, environmentId?: string) => void }) {
   const override = useRunHostOverride();
-  return (
-    <RunSplitButton
-      name="Run item"
-      pendingLabel="Starting…"
-      pending={false}
-      onRun={() => {}}
-      onChoose={onChoose}
-      override={override}
-    >
-      Run
-    </RunSplitButton>
-  );
+  if (!override.offered) return null;
+  const { chatDevices } = override;
+  const start = {
+    plan: { host: "t3_thread", chatOnly: null, mac: { isLocal: true } },
+    draft: {}, starting: undefined, chatOffered: true, chatNote: override.chatNote,
+    devices: chatDevices && nameChatDevices(chatDevices) ? chatDevices : null,
+    chooseHost: onChoose,
+  };
+  return <HostChoice start={start as unknown as AgentStart} />;
 }
 
 /** No install state, panel, note or Download anywhere on the page. */
@@ -221,7 +221,7 @@ describe("overhaul acceptance — an attached launch (the person's own T3 Code)"
     render(
       <StudioApolloProvider>
         <ChatServerBlock />
-        <RunItem onChoose={onChoose} />
+        <WhereItRuns onChoose={onChoose} />
         <ChatTabBody runId="chat-on-built-in" selected hosted />
       </StudioApolloProvider>,
     );
@@ -249,17 +249,17 @@ describe("overhaul acceptance — an attached launch (the person's own T3 Code)"
     fireEvent.click(within(attachedRow).getByRole("button", { name: "Check again" }));
     await waitFor(() => expect(check).toHaveBeenCalledWith("env-attached"));
 
-    const caret = screen.getByRole("button", { name: "Choose where to run" });
+    const caret = screen.getByRole("button", { name: "Runs in chat · My T3 Code" });
     fireEvent.keyDown(caret, { key: "ArrowUp" });
-    const expired = screen.getByRole("menuitem", { name: "Run in chat · My T3 Code (default)" });
+    const expired = screen.getByRole("menuitemradio", { name: "In chat · My T3 Code" });
     expect(expired).toHaveFocus();
     expect(expired).toHaveAttribute("aria-disabled", "true");
-    fireEvent.keyDown(expired, { key: "Enter" });
+    fireEvent.click(expired);
     expect(onChoose).not.toHaveBeenCalled();
     fireEvent.keyDown(expired, { key: "ArrowUp" });
-    const builtInChoice = screen.getByRole("menuitem", { name: "Run in chat · Built into Ticketry" });
+    const builtInChoice = screen.getByRole("menuitemradio", { name: "In chat · Built into Ticketry" });
     expect(builtInChoice).toHaveFocus();
-    fireEvent.keyDown(builtInChoice, { key: "Enter" });
+    fireEvent.click(builtInChoice);
     expect(onChoose).toHaveBeenCalledWith("t3_thread", "env-built-in");
     expect(caret).toHaveFocus();
 
@@ -271,10 +271,9 @@ describe("overhaul acceptance — an attached launch (the person's own T3 Code)"
       changed?.();
     });
     fireEvent.click(caret);
-    const genericChat = screen.getByRole("menuitem", { name: "Run in chat (default)" });
+    const genericChat = screen.getByRole("menuitemradio", { name: "In chat" });
     expect(genericChat).toBeVisible();
-    genericChat.focus();
-    fireEvent.keyDown(genericChat, { key: "Enter" });
+    fireEvent.click(genericChat);
     expect(onChoose).toHaveBeenLastCalledWith("t3_thread");
 
     await act(async () => {
@@ -285,10 +284,10 @@ describe("overhaul acceptance — an attached launch (the person's own T3 Code)"
       changed?.();
     });
     fireEvent.click(caret);
-    const menu = screen.getByRole("menu", { name: "Run item: where to run" });
-    const absent = within(menu).getByRole("menuitem", { name: "Run in chat · My T3 Code · -device1 (default)" });
+    const menu = screen.getByRole("menu", { name: "Where it runs" });
+    const absent = within(menu).getByRole("menuitemradio", { name: "In chat · My T3 Code · -device1" });
     expect(absent).toHaveAttribute("aria-disabled", "true");
-    expect(within(menu).getByRole("menuitem", { name: "Run in chat · My T3 Code" })).not.toHaveAttribute("aria-disabled");
+    expect(within(menu).getByRole("menuitemradio", { name: "In chat · My T3 Code" })).not.toHaveAttribute("aria-disabled");
     fireEvent.keyDown(absent, { key: "Escape" });
     await waitFor(() => expect(views.select).toHaveBeenCalled());
     const selection = views.select.mock.calls.at(-1)?.[1] ?? 0;
@@ -368,18 +367,18 @@ describe("overhaul acceptance — an attached launch (the person's own T3 Code)"
     expectNoInstallSurface();
   });
 
-  it("overhaul-946: with T3 Code Ready and nothing installed, the run-host menu offers Run in chat", async () => {
+  it("overhaul-946: with T3 Code Ready and nothing installed, the start box offers chat", async () => {
     tauri.desktop = true;
     attachedDesktop(READY);
     render(
       <StudioApolloProvider>
-        <RunItem />
+        <WhereItRuns />
       </StudioApolloProvider>,
     );
     await flush();
-    const caret = await screen.findByRole("button", { name: "Choose where to run" });
+    const caret = await screen.findByRole("button", { name: "Runs in chat" });
     fireEvent.click(caret);
-    const chat = await screen.findByRole("menuitem", { name: /^Run in chat/ });
+    const chat = await screen.findByRole("menuitemradio", { name: "In chat" });
     expect(chat).not.toHaveAttribute("aria-disabled");
     expect(chat.textContent).not.toMatch(/not running|T3 Code/);
     expectNoInstallSurface();

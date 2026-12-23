@@ -37,21 +37,19 @@ function isLaunchMenuTarget(target: EventTarget | null): boolean {
     target.closest('[role="menu"][aria-label="Launch agent"]') !== null;
 }
 
-const RUN_HOST_MENU_KEYS = new Set(["ArrowUp", "ArrowDown", "Home", "End", "Enter", " ", "Escape", "Tab"]);
+const START_MENU_KEYS = new Set(["ArrowUp", "ArrowDown", "Home", "End", "Enter", " ", "Escape", "Tab"]);
 
 /**
- * The Run item / Run now host menu (S6) owns its own keys while it is open
- * (Shift+Tab included), and its closed caret owns Up and Down, which open it.
- * Shift+Tab on the closed caret still cycles the zone, as on any other body
- * button, and app chords (Meta, Ctrl) keep their global meaning.
+ * The start box's menus and model picker own their own keys while they are
+ * open (Shift+Tab included), and a menu's closed button owns Up and Down,
+ * which open it. Shift+Tab on the closed button still cycles the zone, as on
+ * any other body button, and app chords (Meta, Ctrl) keep their global meaning.
  */
-function isRunHostMenuKey(event: KeyboardEvent): boolean {
+function isStartMenuKey(event: KeyboardEvent): boolean {
   if (!(event.target instanceof HTMLElement) || event.ctrlKey || event.metaKey) return false;
-  if (event.target.closest('[data-run-host-menu] [role="menu"]')) {
-    return RUN_HOST_MENU_KEYS.has(event.key);
-  }
+  if (event.target.closest('[data-start-menu="open"]')) return START_MENU_KEYS.has(event.key);
   return (event.key === "ArrowUp" || event.key === "ArrowDown") && !event.shiftKey &&
-    event.target.closest('[data-run-host-menu] [aria-haspopup="menu"]') !== null;
+    event.target.closest('[data-start-menu="button"]') !== null;
 }
 
 function hasModifier(event: KeyboardEvent): boolean {
@@ -149,7 +147,7 @@ export function useGlobalKeymap(taskRows: TreeRow[] = EMPTY_TASK_ROWS): void {
         return;
       }
       if (isLaunchMenuTarget(event.target)) return;
-      if (isRunHostMenuKey(event)) return;
+      if (isStartMenuKey(event)) return;
       if (isChangesEntryActivation(event)) return;
       if (isWorkspaceTabNavigation(event)) return;
       if (isRadioGroupNavigation(event)) return;
@@ -210,6 +208,7 @@ export function useGlobalKeymap(taskRows: TreeRow[] = EMPTY_TASK_ROWS): void {
         return;
       }
       if (isConversationRenameActivation(event)) return;
+      if (isStartMenuKey(event)) return;
       if (isWorkspaceTabNavigation(event)) return;
       if (isRadioGroupNavigation(event)) return;
       if (isButtonActivation(event)) return;

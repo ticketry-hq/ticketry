@@ -1,3 +1,4 @@
+import { runStageButton } from "./start-box-support";
 import { spawn, spawnSync } from "node:child_process";
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import net from "node:net";
@@ -38,12 +39,12 @@ export async function writeFixtureControl(control: FixtureControl) {
   await writeFile(join(providerDirectory(), "agent-control.json"), JSON.stringify(control));
 }
 
-/** Launch one work item through Run item with the disposable provider's control. */
+/** Launch one work item through the start box with the disposable provider's control. */
 export async function launchFixtureRun(page: Page, itemName: string, control: FixtureControl): Promise<string> {
   await writeFixtureControl(control);
   await openFeatureModule(page, names.module);
   await openWorkItem(page, itemName);
-  const launch = await observeConversationLaunch(page, () => page.getByRole("button", { name: "Run item", exact: true }).click());
+  const launch = await observeConversationLaunch(page, () => runStageButton(page).click());
   await fixtureLaunchEvidence(launch.runId);
   return launch.runId;
 }

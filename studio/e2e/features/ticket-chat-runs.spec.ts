@@ -1,3 +1,4 @@
+import { clickRunNow, runStageButton, startBox } from "../start-box-support";
 import { checkoutBlocked, cloneFailed, mockBoardFolderRuntime, pushFailed } from "../board-folder-support";
 import { tmpdir } from "node:os";
 import { exerciseMultipleTicketChats } from "../ticket-chats-support";
@@ -187,11 +188,11 @@ featureSuite("ticket-chat-runs", { isolation: "case" }, () => {
     }
   });
 
-  test("names the terminal beside Run item and sends no host for the default", { tag: "@case-ticket-chat-run-item-host" }, async ({ page, request }) => {
+  test("names the terminal in the start box and sends no host for the default", { tag: "@case-ticket-chat-run-item-host" }, async ({ page, request }) => {
     const item = await prepareLaunch(page, request, "chat host chip");
-    const runItem = page.getByRole("button", { name: "Run item", exact: true });
+    const runItem = runStageButton(page);
     // The browser has no chat host: every run there is a terminal run.
-    await expect(runItem).toHaveAccessibleDescription("Terminal");
+    await expect(startBox(page).getByText("In terminal", { exact: true })).toBeVisible();
     const response = observeLaunch(page);
     await runItem.click();
     const launched = await response;
@@ -201,13 +202,13 @@ featureSuite("ticket-chat-runs", { isolation: "case" }, () => {
     await assertTaskLaunch(page, request, item.id);
   });
 
-  test("offers only ways out that can pass when Chat refuses Run item", { tag: "@case-ticket-chat-run-item-refusal" }, async ({ page, request }) => {
+  test("offers only ways out that can pass when Chat refuses the run", { tag: "@case-ticket-chat-run-item-refusal" }, async ({ page, request }) => {
     const item = await prepareLaunch(page, request, "chat refusal");
     const sent = await refuseOnce(page, "CreateTerminalSession", [
       launchRefused("chat_host_unavailable"),
       launchRefused("chat_profile_unsupported"),
     ]);
-    await page.getByRole("button", { name: "Run item", exact: true }).click();
+    await runStageButton(page).click();
 
     const hostDown = page.getByRole("alert").filter({ hasText: "Agent run could not be started" });
     await expect(hostDown).toContainText("Chat host is not running.");
@@ -229,7 +230,7 @@ featureSuite("ticket-chat-runs", { isolation: "case" }, () => {
   test("explains a closed ticket launch refusal without offering a host change or retry", { tag: "@case-ticket-chat-run-closed-refusal" }, async ({ page, request }) => {
     await prepareLaunch(page, request, "closed ticket refusal");
     const sent = await refuseOnce(page, "CreateTerminalSession", [launchRefused("ticket_closed")]);
-    await page.getByRole("button", { name: "Run item", exact: true }).click();
+    await runStageButton(page).click();
 
     const alert = page.getByRole("alert").filter({ hasText: "This ticket is closed." });
     await expect(alert).toContainText("Move it to an open state to start an agent.");
@@ -246,7 +247,7 @@ featureSuite("ticket-chat-runs", { isolation: "case" }, () => {
     const sent = await refuseOnce(page, "RunWorkTrackerWorkItemNow", [
       runNowRefused("chat_provider_unsupported", "provider gemini"),
     ]);
-    await page.getByRole("button", { name: "Run now", exact: true }).click();
+    await clickRunNow(page);
 
     const refused = page.getByRole("alert").filter({ hasText: "Run now could not be started" });
     await expect(refused).toContainText(
@@ -268,7 +269,7 @@ featureSuite("ticket-chat-runs", { isolation: "case" }, () => {
     const sent = await refuseOnce(page, "CreateTerminalSession", [
       launchRefused("chat_host_unavailable"),
     ]);
-    await page.getByRole("button", { name: "Run item", exact: true }).click();
+    await runStageButton(page).click();
     const refused = page.getByRole("alert").filter({ hasText: "Chat host is not running." });
     await expect(refused).toBeVisible();
     await refused.getByRole("button", { name: "Dismiss" }).click();

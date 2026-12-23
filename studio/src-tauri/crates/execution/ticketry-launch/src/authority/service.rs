@@ -201,6 +201,7 @@ impl LaunchAuthorityService {
                 idempotency_key: request.client_request_id.clone(),
                 handoff: false,
                 host: None,
+                pick: Default::default(),
             })
             .await?;
         let paths = launch_paths(&self.paths, request).await?;

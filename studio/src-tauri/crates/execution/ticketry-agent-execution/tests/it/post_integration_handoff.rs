@@ -108,6 +108,10 @@ pub(super) fn decision(id: &str, repo: &Path) -> LaunchPolicyDecision {
                 step("merge", StagePipelineStepKind::Merge),
             ],
         }),
+        picked: false,
+        account: None,
+        note: None,
+        run_on_mac: None,
     }
 }
 pub(super) async fn database(root: &Path, repo: &Path) -> DatabaseConnection {

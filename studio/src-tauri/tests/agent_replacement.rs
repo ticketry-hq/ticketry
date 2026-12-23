@@ -515,6 +515,10 @@ async fn recorded_decision(
                 module_id: MODULE_ID.to_owned(),
                 path: Some(directory.display().to_string()),
             },
+            picked: false,
+            account: None,
+            note: None,
+            run_on_mac: None,
         },
     )
     .await

@@ -54,13 +54,33 @@ pub(crate) struct OrchestrationCommand {
 pub(crate) enum ProviderInstance {
     ClaudeAgent,
     Codex,
+    Antigravity,
 }
 
 impl ProviderInstance {
+    /// The provider's name in messages.
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Self::ClaudeAgent => "Claude",
+            Self::Codex => "Codex",
+            Self::Antigravity => "Antigravity",
+        }
+    }
+
+    /// The model option T3 takes the effort in.
+    pub(crate) fn effort_option(self) -> &'static str {
+        match self {
+            Self::ClaudeAgent => "effort",
+            Self::Codex => "reasoningEffort",
+            Self::Antigravity => "thought_level",
+        }
+    }
+
     pub(crate) fn as_str(self) -> &'static str {
         match self {
             Self::ClaudeAgent => "claudeAgent",
             Self::Codex => "codex",
+            Self::Antigravity => "antigravity",
         }
     }
 }

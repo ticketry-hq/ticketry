@@ -1,13 +1,12 @@
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ChatWorkspaceTab } from "../features/agent-chat/ChatWorkspaceTab";
-import { TaskChatSummary, useHasLiveTaskChat } from "../features/agent-chat/TaskChatSummary";
+import { TaskChatSummary } from "../features/agent-chat/TaskChatSummary";
 import { useChatTabs } from "../features/agent-chat/useChatTabs";
 import { useAgentStatusStore } from "../features/agents/status/testStore";
 import type { RunRecord } from "../features/agents/status";
 import { applyRunStatusFrame } from "../features/agents/status/stream/runStatusHolding";
 import { lifecycleStatusFrame, statusRunHolding } from "../features/agents/status/testing/durableStatusFrames";
-import { RunSplitButton } from "../features/agents/run-host/RunSplitButton";
 
 vi.mock("../features/agent-chat/chatEndpoint", () => ({
   useChatEndpoint: () => null,
@@ -31,7 +30,6 @@ function Workspace({ onAdd }: { onAdd: () => void }) {
     terminalTabs: [], projectId: null, moduleId: null, conversationRunId: null,
     taskId: issue, ticketTitle: "Sketch road",
   });
-  const adding = useHasLiveTaskChat(issue);
   return (
     <>
       <TaskChatSummary taskId={issue} />
@@ -49,17 +47,7 @@ function Workspace({ onAdd }: { onAdd: () => void }) {
           />
         ))}
       </div>
-      <RunSplitButton
-        name={adding ? "Add chat" : "Run item"}
-        addingChat={adding}
-        pending={false}
-        pendingLabel="Starting…"
-        onRun={onAdd}
-        onChoose={onAdd}
-        override={{ offered: true, defaultHost: "t3_thread", chatNote: null }}
-      >
-        {adding ? "Add chat" : "Run"}
-      </RunSplitButton>
+      <button type="button" onClick={onAdd}>Start another</button>
     </>
   );
 }
@@ -76,8 +64,7 @@ it("[overhaul-947] adds separately named task chats, identifies attention, and k
   render(<Workspace onAdd={vi.fn(() => useAgentStatusStore.getState().upsertRun(second))} />);
   const workflow = screen.getByRole("tab", { name: "Chat 00000001 · Workflow for Sketch road" });
   expect(workflow).toBeVisible();
-  fireEvent.click(screen.getByRole("button", { name: "Choose where to run" }));
-  fireEvent.click(within(screen.getByRole("menu")).getByRole("menuitem", { name: "Add chat (default)" }));
+  fireEvent.click(screen.getByRole("button", { name: "Start another" }));
   const added = screen.getByRole("tab", { name: "Chat 00000002 for Sketch road" });
   expect(screen.getByTestId("task-chat-summary")).toHaveTextContent("2 chats · Chat 00000002 needs attention");
 

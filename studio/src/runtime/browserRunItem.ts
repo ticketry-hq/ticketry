@@ -1,5 +1,6 @@
 import { ApiError } from "../shared/api/errors";
 import type { BrowserRunItemRuntime } from "./contract";
+import { launchPickFields, type LaunchPick } from "./launchOptions";
 
 const RUNTIME_CONFIGURATION_PATH = "/runtime-configuration";
 const RUN_ITEM_PATH = "/run-item";
@@ -39,11 +40,11 @@ export function browserRunItem(graphQlApi: string): BrowserRunItemRuntime {
       });
       return installed;
     },
-    launch: async (issueId: string, host?: string) => {
+    launch: async (issueId: string, host?: string, pick?: LaunchPick) => {
       const response = await fetch(runItemUrl, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(host ? { issueId, host } : { issueId }),
+        body: JSON.stringify({ issueId, ...(host ? { host } : {}), ...launchPickFields(pick) }),
       });
       const body = (await response.json().catch(() => null)) as
         | { agent_run_id?: unknown; code?: unknown }

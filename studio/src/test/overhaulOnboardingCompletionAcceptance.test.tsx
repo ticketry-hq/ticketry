@@ -185,7 +185,7 @@ describe("completed onboarding workspace acceptance", () => {
       name: "Your first story is ready",
     });
     await waitFor(() => {
-      expect(handoff).toHaveTextContent(/Run item starts configured work.*current stage/i);
+      expect(handoff).toHaveTextContent(/The box at the top of the Story runs its current stage/i);
     });
     expect(handoff).toHaveTextContent(/launch binding is configured/i);
     expect(handoff).toHaveTextContent(/executable.*login.*profile.*backend checks/i);

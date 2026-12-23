@@ -36,6 +36,11 @@ pub(super) async fn start(
                 idempotency_key: launch_key.clone(),
                 handoff: false,
                 host: Some(RunHostKind::T3_THREAD.into()),
+                // The code is already on this Mac, whatever the ticket saved.
+                pick: ticketry_work_management::LaunchPick {
+                    here: true,
+                    ..Default::default()
+                },
             },
             &permit.scope.requester_person_id,
         )

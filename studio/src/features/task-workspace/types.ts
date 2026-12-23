@@ -16,12 +16,11 @@ export interface ScratchLaunchContext {
 }
 
 /**
- * The tab strip's `＋ Agent` capability, discriminated by workspace kind
- * (CODIN-1020): a task workspace opens the shared agent picker, which lists
- * providers and launches the task-bound run; a scratch workspace asks for the
- * run mode first in an inline menu and hands mode selection back to its host,
- * which owns module choice and the shared folder → prompt → provider create
- * flow.
+ * How a workspace starts an agent, by kind (CODIN-1020). A task workspace has
+ * its host's start box. A scratch workspace gets the tab strip's `＋ Agent`,
+ * which asks for the run mode in an inline menu and hands it back to its
+ * host, which owns module choice and the shared folder → prompt → provider
+ * create flow.
  */
 export type WorkspaceLauncherContext =
   | ({ kind: "task" } & TicketLaunchContext)
@@ -36,6 +35,8 @@ export interface TaskWorkspaceProps {
   /** Whether this host may present and focus its retained workspace. Defaults to true. */
   workspaceActive?: boolean;
   details: ReactNode;
+  /** Starts an agent on the ticket; pinned over an open document. */
+  startBox?: ReactNode;
   launchContext?: WorkspaceLauncherContext | null;
   /** A nonzero Details-entry signal, preserving the existing host entry behavior. */
   entrySignal?: number;

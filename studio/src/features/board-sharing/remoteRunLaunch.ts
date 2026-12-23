@@ -1,4 +1,5 @@
 import { studioRuntime } from "../../runtime";
+import { launchPickFields, type LaunchPick } from "../../runtime/launchOptions";
 import { compactWorktrackerId } from "../../shared/api/generatedWorktracker";
 import { createApolloStore } from "../../shared/apollo/localState";
 import { toast, useClientStore } from "../../state/clientStore";
@@ -47,6 +48,9 @@ function refusal(mac: string, code: string): string | null {
     case "remote_launch_destination_unavailable": return `Ticketry couldn’t connect to ${mac}.`;
     case "remote_launch_person_mismatch": return `Check this Mac’s Board Person before starting a run on ${mac}.`;
     case "remote_launch_invalid_request": return `Ticketry couldn’t identify this ticket for ${mac}.`;
+    case "launch_model_unavailable": return `${mac} doesn’t have the chosen model. Choose another model or Mac.`;
+    case "chat_account_unavailable": return `The chosen account is switched off or signed out in T3 Code on ${mac}.`;
+    case "remote_launch_ticket_behind": return `${mac} doesn’t have this ticket’s latest changes yet. Try again in a moment.`;
     case "remote_launch_request_conflict": return `This launch request conflicts with an earlier request on ${mac}.`;
     default: return null;
   }
@@ -84,6 +88,7 @@ function openObservedChat(issueId: string, macId: string, sourceRunId: string): 
 export async function launchOnBoardMac(
   issueId: string, destination: BoardRunDestination,
   retry: (requestId: string) => void, retryId?: string,
+  { pick, onLaunched }: { readonly pick?: LaunchPick; readonly onLaunched?: () => void } = {},
 ): Promise<(() => void) | null> {
   const runtime = studioRuntime().boardSharing;
   if (!runtime?.launchOnMac) return null;
@@ -110,7 +115,7 @@ export async function launchOnBoardMac(
   const uncertain = `Couldn’t confirm the launch on ${label}.`;
   let result;
   try {
-    result = await runtime.launchOnMac({ issueId, boardMacId: destination.macId, requestId });
+    result = await runtime.launchOnMac({ issueId, boardMacId: destination.macId, requestId, ...launchPickFields(pick) });
   } catch {
     return keep(uncertain);
   }
@@ -131,6 +136,7 @@ export async function launchOnBoardMac(
     return null;
   }
   finish();
+  onLaunched?.();
   toast.success(previous
     ? `Launch confirmed on ${label}.`
     : `Agent run started on ${label}.`);

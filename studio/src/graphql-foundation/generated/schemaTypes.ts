@@ -1032,6 +1032,7 @@ export type Mutation = {
   update_issue_type: WorktrackerIssuetype;
   update_issue_type_transition: WorktrackerIssuetypetransition;
   update_keybinding_setting: KeybindingSetting;
+  update_launch_choice_setting: KeybindingSetting;
   update_module_presentation: WorktrackerModulepresentation;
   update_person: BoardPeople;
   update_project: WorktrackerProject;
@@ -1420,6 +1421,12 @@ export type MutationUpdate_Keybinding_SettingArgs = {
 };
 
 
+export type MutationUpdate_Launch_Choice_SettingArgs = {
+  target: Scalars['String']['input'];
+  value?: InputMaybe<Scalars['Json']['input']>;
+};
+
+
 export type MutationUpdate_Module_PresentationArgs = {
   module_id: Scalars['String']['input'];
   tab_hidden: Scalars['Boolean']['input'];
@@ -1711,6 +1718,7 @@ export type Query = {
   instant_run_ticket_title?: Maybe<Scalars['String']['output']>;
   instant_run_tickets: Array<InstantRunTicket>;
   keybinding_setting?: Maybe<KeybindingSetting>;
+  launch_choice_setting?: Maybe<KeybindingSetting>;
   launch_skill_availability: LaunchSkillAvailabilityPayload;
   migrationProbes: MigrationProbesConnection;
   moduleLinks: ModuleLinksConnection;

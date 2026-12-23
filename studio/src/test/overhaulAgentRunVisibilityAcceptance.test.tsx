@@ -8,6 +8,7 @@ import { useTerminalStore } from "../features/agents/terminal";
 import { documentOperationName } from "../graphql-foundation/typedDocument";
 import { studioApolloClient } from "../shared/apollo/client";
 import { fixture, mountStudio, workItem } from "./seam";
+import { chooseRunNow, findRunNow, pendingRunNow } from "./runNowMenu";
 
 vi.mock(
   "../features/task-workspace/terminals/SelectedTicketTerminal",
@@ -171,15 +172,15 @@ describe("overhaul acceptance - acknowledged Agent Run visibility", () => {
       cursor: 10,
     });
 
-    const runNow = await screen.findByRole("button", { name: "Run now" });
+    const details = await screen.findByRole("region", { name: "Details" });
+    await findRunNow(details);
     const acknowledge = http.holdRunNow();
-    fireEvent.click(runNow);
-    fireEvent.click(runNow);
+    chooseRunNow(details);
+    fireEvent.click(pendingRunNow(details));
     await vi.advanceTimersByTimeAsync(0);
 
     expect(http.runNowCount(TASK)).toBe(1);
-    expect(runNow).toHaveAttribute("aria-disabled", "true");
-    expect(runNow).toHaveAttribute("aria-busy", "true");
+    expect(pendingRunNow(details)).toBeDisabled();
     expect(readAgentStatusHolding().runs[RUN]).toBeUndefined();
     expect(screen.queryAllByRole("tab", { name: /terminal$/ })).toHaveLength(0);
 
@@ -224,8 +225,7 @@ describe("overhaul acceptance - acknowledged Agent Run visibility", () => {
     expect(Object.values(readAgentStatusHolding().runs)).toEqual([
       expect.objectContaining({ agent_run_id: RUN, state: "starting" }),
     ]);
-    expect(runNow).toHaveAttribute("aria-disabled", "true");
-    expect(runNow).toHaveAttribute("aria-busy", "true");
+    expect(pendingRunNow(details)).toBeDisabled();
     const pendingTabs = screen.getAllByRole("tab", { name: /terminal$/ });
     expect(pendingTabs).toHaveLength(1);
     expect(pendingTabs[0]).toHaveAttribute("aria-selected", "true");

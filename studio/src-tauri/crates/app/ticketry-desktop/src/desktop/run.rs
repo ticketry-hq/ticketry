@@ -33,6 +33,8 @@ macro_rules! native_invoke_handler {
             super::board_join_commands::desktop_board_join_preview,
             super::board_join_commands::desktop_board_join,
             super::board_launch_command::desktop_launch_on_board_mac,
+            super::launch_options_command::desktop_launch_options,
+            super::launch_options_command::desktop_waiting_launch,
             super::board_move_command::desktop_board_chat_move_targets,
             super::board_move_command::desktop_move_board_chat,
             super::board_sharing_commands::desktop_activate_board_sharing,

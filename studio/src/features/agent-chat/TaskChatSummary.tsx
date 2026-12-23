@@ -1,11 +1,6 @@
 import { useAgentStatusSelection } from "../agents/status";
 import { chatAvailable } from "./chatTabGate";
-import { hasLiveTaskChat, sameTaskChatRuns, selectTaskChatRuns, taskChatName } from "./taskChatRuns";
-
-export function useHasLiveTaskChat(taskId: string): boolean {
-  const available = chatAvailable();
-  return useAgentStatusSelection((holding) => available && hasLiveTaskChat(holding, taskId));
-}
+import { sameTaskChatRuns, selectTaskChatRuns, taskChatName } from "./taskChatRuns";
 
 export function TaskChatSummary({ taskId }: { taskId: string }) {
   const available = chatAvailable();

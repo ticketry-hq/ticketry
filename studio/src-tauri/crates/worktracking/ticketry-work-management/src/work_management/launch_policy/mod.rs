@@ -4,6 +4,8 @@ mod compatibility;
 mod context;
 mod decisions;
 mod launch_surface;
+mod pick;
+mod picked_launches;
 mod rejections;
 mod resolver;
 mod retry;
@@ -16,6 +18,10 @@ mod rejection_tests;
 
 pub use auto_start::prepare_pending_auto_starts;
 pub use decisions::{load_by_identity, mark_delivered, pending, record};
+pub use pick::LaunchPick;
+pub use picked_launches::{
+    NotStartedOnMac, PickUnavailable, PickedLaunchSlot, PickedLaunches, StartedOnMac,
+};
 pub use rejections::{for_work_item as rejections_for_work_item, LaunchPolicyRejection};
 pub use resolver::LaunchPolicyResolver;
 pub use retry::prepare_pending_retries;

@@ -49,6 +49,7 @@ async fn a_stored_workflow_profile_refuses_the_global_model_default_through_plan
             idempotency_key: "profile-launch".to_owned(),
             handoff: false,
             host: None,
+            pick: Default::default(),
         })
         .await
         .expect("resolve an automated launch against a profile binding");
@@ -140,6 +141,7 @@ async fn an_explicit_workflow_model_survives_a_profiled_global_default() {
             idempotency_key: "explicit-model".to_owned(),
             handoff: false,
             host: None,
+            pick: Default::default(),
         })
         .await
         .expect("resolve a manual launch against an explicit model binding");
@@ -205,6 +207,7 @@ async fn a_provider_override_drops_the_stored_codex_profile() {
             idempotency_key: "profile-override".to_owned(),
             handoff: false,
             host: None,
+            pick: Default::default(),
         })
         .await
         .expect("a provider override drops the profile instead of being refused");

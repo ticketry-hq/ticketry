@@ -142,3 +142,6 @@ export async function assertNativeRendererOwnsTheRun(browser) {
     }
   }
 }
+
+/** The start box's main button, named for the ticket's current stage. */
+export const RUN_STAGE_BUTTON = '[data-testid="agent-start-box"] button[aria-label^="Run "]:not([aria-haspopup])';

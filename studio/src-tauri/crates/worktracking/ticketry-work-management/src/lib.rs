@@ -160,8 +160,9 @@ pub use work_management::launch_binding_stage_skills_migration::{
 pub use work_management::launch_policy::{
     append_run_worktree_merge, load_by_identity, mark_delivered, pending,
     prepare_pending_auto_starts, prepare_pending_retries, record, rejections_for_work_item,
-    CallerScope, LaunchPolicyDecision, LaunchPolicyError, LaunchPolicyRejection,
-    LaunchPolicyRequest, LaunchPolicyResolver, ModuleLinkInput,
+    CallerScope, LaunchPick, LaunchPolicyDecision, LaunchPolicyError, LaunchPolicyRejection,
+    LaunchPolicyRequest, LaunchPolicyResolver, ModuleLinkInput, NotStartedOnMac, PickUnavailable,
+    PickedLaunchSlot, PickedLaunches, StartedOnMac,
 };
 pub use work_management::module_presentation_migration::{
     install as install_module_presentation_schema,

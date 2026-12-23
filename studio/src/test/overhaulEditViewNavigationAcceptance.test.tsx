@@ -20,7 +20,6 @@ import {
   type SessionMeta,
 } from "../features/agents/terminal";
 import { setStatesSorted } from "../features/projects";
-import { setProviderCapabilities } from "../features/workflows";
 import { useClientStore, type EditViewZone } from "../state/clientStore";
 import {
   leaveChangesWorkspace,
@@ -495,21 +494,9 @@ describe("overhaul acceptance — Edit view navigation zones", () => {
         disconnect() {}
       },
     );
-    setProviderCapabilities([
-      {
-        agent: "codex",
-        accepts_model: true,
-        accepts_any_model: false,
-        model_aliases: [],
-        model_prefixes: [],
-        reasoning_levels: [],
-      },
-    ]);
     await renderEditViewWorkspace(EXPANDED_ROWS, {
-      kind: "task",
-      taskId: "story-1",
-      projectId: "project-1",
-      moduleId: "module-1",
+      kind: "scratch",
+      onChooseMode: vi.fn(),
     });
     const launcher = screen.getByRole("button", { name: "＋ Agent" });
 
@@ -520,10 +507,7 @@ describe("overhaul acceptance — Edit view navigation zones", () => {
     expect(launcher).toHaveFocus();
 
     press("Enter");
-    const picker = await screen.findByRole("dialog", { name: "Select Agent" });
-    expect(picker).toHaveTextContent("codex");
-    expect(screen.queryByRole("menu", { name: "Launch agent" }))
-      .not.toBeInTheDocument();
+    expect(await screen.findByRole("menu", { name: "Launch agent" })).toBeVisible();
   });
 
   it("returns terminal input to Studio navigation with Cmd+Escape", async () => {

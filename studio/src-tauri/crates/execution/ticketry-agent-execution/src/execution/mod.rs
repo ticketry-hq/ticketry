@@ -23,7 +23,7 @@ mod stage_skills;
 
 pub use remote_launch::{
     BoardLaunchAccepted, BoardLaunchDestination, BoardLaunchRefusal, BoardLaunchRequest,
-    LocalProviderSignIn,
+    LocalProviderSignIn, REMOTE_LAUNCH_BEHIND,
 };
 
 pub use remote_workflow::{

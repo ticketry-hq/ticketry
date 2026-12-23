@@ -17,6 +17,8 @@ use ticketry_desktop::{
     __cmd__desktop_board_sharing_status,
     __cmd__desktop_check_global_mcp_connections,
     __cmd__desktop_latest_crash_collection_outcome, __cmd__desktop_launch_default_coding_agent,
+    __cmd__desktop_launch_options, __cmd__desktop_waiting_launch,
+    __tauri_command_name_desktop_launch_options, __tauri_command_name_desktop_waiting_launch,
     __cmd__desktop_pick_folder, __cmd__desktop_preflight_report,
     __cmd__desktop_prepare_board_module_folder,
     __cmd__desktop_prepare_directory_trust, __cmd__desktop_retry_services,

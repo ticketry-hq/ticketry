@@ -12,15 +12,18 @@ use ticketry_runs::{
 };
 use ticketry_settings::{
     board_actor_for_mac, has_departed, load_instant_launch_settings_for_person, local_board_actor,
-    require_remote_launch_consent, BoardActor,
+    require_remote_launch_consent, BoardActor, LaunchAccount,
 };
 use ticketry_terminal::{TerminalCleanupService, TerminalLaunchService};
 use ticketry_work_management::{
-    load_by_identity, record, CallerScope, LaunchPolicyDecision, LaunchPolicyRequest,
+    load_by_identity, record, CallerScope, LaunchPick, LaunchPolicyDecision, LaunchPolicyRequest,
     LaunchPolicyResolver,
 };
 
 use super::{launch_delivery, run_now::chat_preflight};
+
+/// The destination's copy of the ticket has not reached the state yet.
+pub const REMOTE_LAUNCH_BEHIND: &str = "remote_launch_ticket_behind";
 
 mod operation_registry;
 mod request;
@@ -30,6 +33,9 @@ pub use request::{BoardLaunchAccepted, BoardLaunchRefusal, BoardLaunchRequest};
 #[async_trait::async_trait]
 pub trait LocalProviderSignIn: Send + Sync {
     async fn usable(&self, provider: &str, profile: Option<&str>) -> bool;
+
+    /// Whether this Mac has a picked model on its account now.
+    async fn offers(&self, provider: &str, account: Option<&LaunchAccount>, model: &str) -> bool;
 }
 
 pub struct BoardLaunchDestination<'a> {
@@ -173,6 +179,12 @@ impl<'a> BoardLaunchDestination<'a> {
                     idempotency_key: key.to_owned(),
                     handoff: false,
                     host: request.host.map(|host| host.as_str().to_owned()),
+                    pick: LaunchPick {
+                        choice: request.choice.clone(),
+                        note: request.note.clone(),
+                        just_chat: request.just_chat,
+                        here: true,
+                    },
                 },
                 &person.person_id,
             )
@@ -183,7 +195,23 @@ impl<'a> BoardLaunchDestination<'a> {
         if decision.pipeline.is_some() {
             return Err("remote_launch_pipeline_unsupported".into());
         }
-        if !self
+        if request
+            .state_id
+            .as_deref()
+            .is_some_and(|state| compact(state) != compact(&decision.state_id))
+        {
+            return Err(REMOTE_LAUNCH_BEHIND.into());
+        }
+        if decision.picked {
+            let model = decision.model.as_deref().unwrap_or_default();
+            if !self
+                .sign_in
+                .offers(&decision.provider, decision.account.as_ref(), model)
+                .await
+            {
+                return Err("launch_model_unavailable".into());
+            }
+        } else if !self
             .sign_in
             .usable(&decision.provider, decision.profile.as_deref())
             .await
@@ -307,6 +335,10 @@ fn compare_receipt(
     Ok(receipt)
 }
 
+fn compact(id: &str) -> String {
+    id.replace('-', "").to_ascii_lowercase()
+}
+
 fn storage(_: impl std::fmt::Display) -> String {
     "remote_launch_storage_failed".into()
 }
@@ -317,6 +349,7 @@ fn launch_error(code: String) -> String {
         | "chat_host_unavailable"
         | "chat_provider_unsupported"
         | "chat_profile_unsupported"
+        | "chat_account_unavailable"
         | "chat_folder_not_a_checkout"
         | "terminal_launch_busy" => code,
         _ => "remote_launch_failed".into(),

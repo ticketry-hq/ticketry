@@ -5,10 +5,7 @@ import { useInstantLaunchSettingQuery } from "../../settings/instant/instantLaun
 import { useBrowserChatHostInstalled } from "./browserChatHost";
 import { runHostChipFor, type RunHostChip as RunHostChipState } from "./runHostChipModel";
 
-const CHIP_CLASS =
-  "border border-pane-border px-1 text-[10px] leading-4 text-text-muted";
-
-/** The default launch host as presented by both the button and its chip. */
+/** The host a plain start uses, as the start box shows it. */
 export function useRunHostChip(): RunHostChipState {
   const browser = !isTauri();
   const hostState = useChatHostStatus().state;
@@ -29,20 +26,4 @@ export function useRunHostChip(): RunHostChipState {
     loading: setting.loading,
     failed: Boolean(setting.error),
   });
-}
-
-export function RunHostChip({ id, chip }: { id: string; chip: RunHostChipState }) {
-  if (chip.kind === "hidden") return null;
-  if (chip.kind === "loading") {
-    return (
-      <span id={id} aria-label="Loading default host" data-run-host="loading" className={CHIP_CLASS}>
-        …
-      </span>
-    );
-  }
-  return (
-    <span id={id} data-run-host={chip.label} className={CHIP_CLASS}>
-      {chip.label}
-    </span>
-  );
 }

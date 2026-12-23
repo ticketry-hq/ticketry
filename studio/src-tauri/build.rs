@@ -21,6 +21,8 @@ fn main() {
             "desktop_board_join_preview",
             "desktop_board_join",
             "desktop_launch_on_board_mac",
+            "desktop_launch_options",
+            "desktop_waiting_launch",
             "desktop_board_chat_move_targets",
             "desktop_move_board_chat",
             "desktop_activate_board_sharing",

@@ -1,6 +1,7 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 
 import { studioRuntime } from "../../../../runtime";
+import { launchPickFields, type LaunchPick } from "../../../../runtime/launchOptions";
 import { browserChatHostInstalled } from "../../run-host/browserChatHost";
 import { clearWorktreeTrustDeferral } from "../../worktrees/worktreeTrustDeferrals";
 import { refreshTerminalHoldings } from "../refresh";
@@ -23,29 +24,32 @@ export type ChosenRunHost = "terminal" | "t3_thread";
  * Desktop launches keep Rust launch-policy resolution behind the Tauri command.
  * In the browser, an adapter running a chat host takes the same Rust path
  * through its Run item route, so the run goes where Rust resolves (D-9);
- * without one every run is a terminal, launched through the model-shaped
- * GraphQL terminal_session_create seam. Either way no caller-supplied
- * provider, model, reasoning, or prompt reaches the run: a default
- * interactive launch belongs to launch authority.
+ * without one a plain run is a terminal, launched through the model-shaped
+ * GraphQL terminal_session_create seam. A `pick` is what the person chose in
+ * the start box: Rust checks it and still resolves the stage's own prompt.
  */
 export async function launchDefaultAgent(
   issueId: string,
   context?: DefaultAgentLaunchContext,
   host?: ChosenRunHost,
   chatEnvironmentId?: string,
+  pick?: LaunchPick,
 ): Promise<void> {
+  const picked = launchPickFields(pick);
   clearWorktreeTrustDeferral(issueId);
   if (isTauri()) {
     await invoke("desktop_launch_default_coding_agent", {
       issueId,
       ...(host ? { host } : {}),
       ...(chatEnvironmentId ? { chatEnvironmentId } : {}),
+      ...picked,
     });
     return;
   }
   const runItem = studioRuntime().browserRunItem;
-  if (runItem && await browserChatHostInstalled()) {
-    await runItem.launch(issueId, host);
+  const hasPick = Object.keys(picked).length > 0;
+  if (runItem && (hasPick || await browserChatHostInstalled())) {
+    await runItem.launch(issueId, host, ...(hasPick ? [picked] : []));
     await refreshTerminalHoldings();
     return;
   }

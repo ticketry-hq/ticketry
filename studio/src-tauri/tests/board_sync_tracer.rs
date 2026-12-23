@@ -305,6 +305,8 @@ mod preview_keepalive;
 #[path = "board_sync_tracer/reorder.rs"]
 mod reorder;
 
+#[path = "board_sync_tracer/launch_choices.rs"]
+mod launch_choices;
 #[path = "board_sync_tracer/resume_point.rs"]
 mod resume_point;
 

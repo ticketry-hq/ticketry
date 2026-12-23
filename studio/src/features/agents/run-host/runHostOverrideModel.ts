@@ -18,14 +18,14 @@ const ATTACHED_FAILED_NOTES: Readonly<Record<string, string>> = {
   [CHAT_HOST_SERVER_CHANGED]: T3_CODE_SERVER_CHANGED_NOTE,
 };
 
-/** Whether Run item and Run now offer the per-run host menu (S6, D-22). */
+/** Whether the start box offers a choice of host (S6, D-22). */
 export type RunHostOverride =
   | { readonly offered: false }
   | {
       readonly offered: true;
-      /** The stored default, marked '(default)'; null while loading or after a failed read. */
+      /** The stored default; null while loading or after a failed read. */
       readonly defaultHost: ChosenRunHost | null;
-      /** Why 'Run in chat' cannot be chosen now; null when it can. */
+      /** Why chat cannot be chosen now; null when it can. */
       readonly chatNote: string | null;
       readonly chatDevices?: ChatDeviceChoices;
     };
@@ -70,8 +70,7 @@ function chatNoteFor(state: ChatHostState, reason: string | null, attached: bool
 
 /**
  * The host menu is offered on desktop whenever a chat host is installed,
- * whether or not the stored default could be read: a failed read only drops
- * the '(default)' mark. With no chat host (Off, or not installed or not yet
+ * whether or not the stored default could be read. With no chat host (Off, or not installed or not yet
  * read) every run is on the terminal, so there is nothing to choose.
  */
 export function runHostOverrideFor(sources: RunHostOverrideSources): RunHostOverride {

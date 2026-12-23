@@ -1,4 +1,5 @@
 // Launch editor autosaves retain the current skill inspection and policy contracts through the shared lifecycle.
+import { runStageButton } from "../start-box-support";
 import { expect, test, type Locator, type Route } from "@playwright/test";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -1652,7 +1653,7 @@ featureSuite("workflows-and-issue-types", { profile: "first-run", isolation: "ca
     };
     const launchAndVerify = async (skills: string[]) => {
       const launched = observeLaunch(page);
-      await page.getByRole("button", { name: "Run item", exact: true }).click();
+      await runStageButton(page).click();
       const envelope = await (await launched).json();
       expect(envelope.errors).toBeUndefined();
       const runId = envelope.data.terminal_session.agent_run_id;
@@ -1872,7 +1873,7 @@ featureSuite("workflows-and-issue-types", { profile: "first-run", isolation: "ca
     await expect(guide.getByText("No outgoing transitions configured.").first()).toBeVisible();
     await expect(guide).toContainText("This guide does not start work.");
     // CODING-2939: name the subtree action this edition actually offers.
-    const subtreeGuidance = guide.getByRole("listitem").filter({ hasText: "Run item starts" });
+    const subtreeGuidance = guide.getByRole("listitem").filter({ hasText: "Run subtree" });
     if (parallelSubtreeRuns) {
       await expect(subtreeGuidance).toContainText("Run subtree is a separate action for a Story and its descendants.");
       await expect(subtreeGuidance).not.toContainText("Run subtree serially");

@@ -1,3 +1,4 @@
+import { runStageButton } from "../start-box-support";
 import { exerciseMultipleTicketChats } from "../ticket-chats-support";
 import { createWorkItem } from "../support";
 import { expect, test } from "@playwright/test";
@@ -93,7 +94,7 @@ featureSuite("agent-lifecycle-and-status", { isolation: "case" }, () => {
     await prepareAgentProvider("success", ["Review"]);
     await openFeatureModule(page, names.module);
     await openWorkItem(page, names.parent);
-    const launch = await observeConversationLaunch(page, () => page.getByRole("button", { name: "Run item", exact: true }).click());
+    const launch = await observeConversationLaunch(page, () => runStageButton(page).click());
     await waitForAgent(request, fixture.project.id, fixture.parent.id);
     const row = page.getByRole("treeitem", { name: new RegExp(fixture.parent.key) });
     await expect(row.getByTestId("agent-state-badge")).toHaveAttribute("data-state", "active").catch(async error => { console.log("LIFECYCLE_CANONICAL", JSON.stringify(await agentStatus(request, fixture.project.id))); throw error; });
@@ -120,7 +121,7 @@ featureSuite("agent-lifecycle-and-status", { isolation: "case" }, () => {
     await openWorkItem(page, names.moving);
     test.setTimeout(60_000);
     await prepareAgentProvider();
-    const launch = await observeConversationLaunch(page, () => page.getByRole("button", { name: "Run item", exact: true }).click());
+    const launch = await observeConversationLaunch(page, () => runStageButton(page).click());
     await waitForAgent(request, fixture.project.id, fixture.moving.id);
     await page.getByRole("tablist", { name: "Workspace tabs" }).getByRole("tab", { name: "Details", exact: true }).click();
     await context.setOffline(true);
@@ -148,7 +149,7 @@ featureSuite("agent-lifecycle-and-status", { isolation: "case" }, () => {
     const destination = await configureReviewDelivery(request, true, true);
     await openFeatureModule(page, names.module);
     await openWorkItem(page, names.parent);
-    const launch = await observeConversationLaunch(page, () => page.getByRole("button", { name: "Run item", exact: true }).click());
+    const launch = await observeConversationLaunch(page, () => runStageButton(page).click());
     await waitForAgent(request, fixture.project.id, fixture.parent.id);
     await openWorkItem(page, names.parent);
     await page.getByRole("tablist", { name: "Workspace tabs" }).getByRole("tab", { name: "Details", exact: true }).click();
@@ -183,7 +184,7 @@ featureSuite("agent-lifecycle-and-status", { isolation: "case" }, () => {
     await prepareAgentProvider("failure", [], true);
     await openFeatureModule(page, names.module);
     await openWorkItem(page, names.parent);
-    const launch = await observeConversationLaunch(page, () => page.getByRole("button", { name: "Run item", exact: true }).click());
+    const launch = await observeConversationLaunch(page, () => runStageButton(page).click());
     await waitForAgent(request, fixture.project.id, fixture.parent.id);
     await page.getByRole("tablist", { name: "Workspace tabs" }).getByRole("tab", { name: "Details", exact: true }).click();
     await selectState(page, destination.name);

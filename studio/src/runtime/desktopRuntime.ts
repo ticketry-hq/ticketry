@@ -16,6 +16,7 @@ import { desktopAgentChat } from "./desktopAgentChat";
 import type { LaunchkeyMidiRuntime } from "./launchkey";
 import { desktopChatMove } from "./desktopChatMove";
 import { desktopT3WorktreeAdoption } from "./desktopT3WorktreeAdoption";
+import { desktopLaunchOptions } from "./desktopLaunchOptions";
 import { desktopBoardSharing } from "./desktopBoardSharing";
 
 type DesktopCommand =
@@ -24,6 +25,8 @@ type DesktopCommand =
   | "desktop_activate_board_sharing"
   | "desktop_leave_board"
   | "desktop_launch_on_board_mac"
+  | "desktop_launch_options"
+  | "desktop_waiting_launch"
   | "desktop_board_chat_move_targets"
   | "desktop_move_board_chat"
   | "desktop_preview_t3_worktree_adoption"
@@ -166,6 +169,7 @@ export async function createDesktopRuntime({
     agentChat: desktopAgentChat(invoke, listen),
     chatMove: desktopChatMove(invoke, listen, subscribeToMembershipRefresh),
     t3WorktreeAdoption: desktopT3WorktreeAdoption(invoke),
+    launchOptions: desktopLaunchOptions(invoke),
     boardSharing,
     readBoardSharingStatus,
     pickFolder: async () =>

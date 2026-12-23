@@ -962,6 +962,7 @@ type Mutation {
 	update_global_mcp_setup_setting(decision: String!): KeybindingSetting!
 	update_instant_launch_setting(initial_prompt: String!, auto_close: Boolean!, default_host: String): KeybindingSetting!
 	update_keybinding_setting(value: Json!): KeybindingSetting!
+	update_launch_choice_setting(target: String!, value: Json): KeybindingSetting!
 	update_resume_point_setting(value: Json!): KeybindingSetting!
 	update_remote_launch_setting(enabled: Boolean!): KeybindingSetting!
 	update_person(id: String!, name: String!): BoardPeople!
@@ -1104,6 +1105,7 @@ type Query {
 	remote_launch_setting: KeybindingSetting
 	background_setting: KeybindingSetting
 	resume_point_setting: KeybindingSetting
+	launch_choice_setting: KeybindingSetting
 	provider_catalog: ProviderCatalog!
 	automation_attempts(project_id: String!, task_id: String): [AutomationAttemptProjection!]!
 	agent_run_holdings(project_id: String!, task_id: String): [AgentRunHolding!]!

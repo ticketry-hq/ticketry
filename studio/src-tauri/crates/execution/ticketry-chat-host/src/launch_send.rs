@@ -131,10 +131,10 @@ impl ChatRunHost {
             .open_connection(&endpoint)
             .await
             .map_err(pending)?;
-        let account = match account_for(&connection, &project, provider).await {
+        let account = match account_for(&connection, &project, provider, None).await {
             Ok(account) => account,
             Err(AccountError::Transport(error)) => return Err(pending(error)),
-            Err(AccountError::AllOff(message)) => {
+            Err(AccountError::AllOff(message) | AccountError::ChosenUnavailable(message)) => {
                 return fail("chat_provider_disabled", message, true).await
             }
         };

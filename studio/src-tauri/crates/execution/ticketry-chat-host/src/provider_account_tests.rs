@@ -68,6 +68,29 @@ fn a_projects_own_switch_wins_over_the_accounts() {
     }
 }
 
+#[test]
+fn a_chosen_account_is_found_by_id_then_by_name_and_never_swapped() {
+    let mut settings = two_accounts();
+    settings["providerInstances"]["claudeAgent_2"]["displayName"] = json!("Team");
+    let pick = |id: &str, name: &str| {
+        let chosen = LaunchAccount {
+            id: Some(id.to_owned()),
+            name: name.to_owned(),
+        };
+        chosen_account(&settings, None, ProviderInstance::ClaudeAgent, &chosen)
+    };
+    assert_eq!(
+        pick("claudeAgent_eds", "EDS").as_deref(),
+        Some("claudeAgent_eds")
+    );
+    assert_eq!(
+        pick("claudeAgent_team", " team ").as_deref(),
+        Some("claudeAgent_2")
+    );
+    assert_eq!(pick("claudeAgent", "Claude"), None, "it is turned off");
+    assert_eq!(pick("codex", "Codex"), None, "another provider's account");
+}
+
 fn sent_instance(fixture: &ChatFixture) -> Value {
     fixture
         .server
@@ -94,6 +117,41 @@ async fn a_ticket_chat_starts_on_the_enabled_account() {
     let prepared = fixture.prepare_ticket("req-account").await.unwrap();
     fixture.launch_ticket(&prepared).await.unwrap();
     assert_eq!(sent_instance(&fixture), "claudeAgent_2");
+}
+
+#[tokio::test]
+async fn a_ticket_chat_keeps_its_chosen_account_or_is_refused() {
+    let choose = |fixture: &ChatFixture, prepared: &_, id: &str| {
+        let mut start = fixture.ticket_start(prepared);
+        start.ticket.as_mut().unwrap().account = Some(LaunchAccount {
+            id: Some(id.to_owned()),
+            name: id.to_owned(),
+        });
+        start
+    };
+    let fixture = ChatFixture::start_ticketed().await;
+    *fixture.chat.ticket.providers.lock().unwrap() = two_accounts();
+    let prepared = fixture.prepare_ticket("req-chosen").await.unwrap();
+    fixture.claim(&prepared).await;
+    let start = choose(&fixture, &prepared, "claudeAgent_eds");
+    ticketry_launch::RunHost::start(&*fixture.host, start)
+        .await
+        .unwrap();
+    assert_eq!(sent_instance(&fixture), "claudeAgent_eds");
+
+    let fixture = ChatFixture::start_ticketed().await;
+    *fixture.chat.ticket.providers.lock().unwrap() = two_accounts();
+    let prepared = fixture.prepare_ticket("req-missing").await.unwrap();
+    fixture.claim(&prepared).await;
+    let start = choose(&fixture, &prepared, "claudeAgent");
+    let refused = ticketry_launch::RunHost::start(&*fixture.host, start)
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(refused, RunHostError::Rejected { .. }),
+        "{refused:?}"
+    );
+    assert_eq!(fixture.chat.ticket.creates.load(Ordering::SeqCst), 0);
 }
 
 #[tokio::test]

@@ -4,7 +4,7 @@ import { useChatDeviceChoices } from "../../agent-chat/server-mode/useChatDevice
 import { useInstantLaunchSettingQuery } from "../../settings/instant/instantLaunchSettingQuery";
 import { runHostOverrideFor, type RunHostOverride } from "./runHostOverrideModel";
 
-/** The per-run host menu's inputs from the chat host status and the stored default. */
+/** The start box's host choices, from the chat host status and the stored default. */
 export function useRunHostOverride(): RunHostOverride {
   const host = useChatHostStatus();
   const install = useChatHostInstall();

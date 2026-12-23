@@ -27,6 +27,7 @@ impl<'a> Changes<'a> {
                 let key = match change.row["key"].as_str() {
                     Some("keybindings") => "keybindings",
                     Some("instant_launch") => "instant_launch",
+                    Some("launch_choices") => "launch_choices",
                     Some("provider_activation" | "global_launch_default") => "provider_catalog",
                     _ => return,
                 };

@@ -234,6 +234,7 @@ impl ChatFixture {
                 state_name: "In Progress".into(),
                 branch: "ticketry-7".into(),
                 reasoning: Some("high".into()),
+                account: None,
                 repository_root: self.folder(),
             }),
         }

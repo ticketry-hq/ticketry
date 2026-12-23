@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use ticketry_runs::{BoardLaunchReceipt, RunHostKind};
+use ticketry_settings::LaunchChoice;
 use uuid::Uuid;
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -10,6 +11,17 @@ pub struct BoardLaunchRequest {
     pub work_item_id: String,
     pub person_id: String,
     pub host: Option<RunHostKind>,
+    /// The model the person picked; none takes what this Mac resolves.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub choice: Option<LaunchChoice>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub just_chat: bool,
+    /// The state an automatic start is for. The destination waits until its
+    /// own copy of the ticket has reached it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub state_id: Option<String>,
 }
 
 impl BoardLaunchRequest {

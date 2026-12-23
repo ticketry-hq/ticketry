@@ -7,6 +7,7 @@ import {
   terminalApi,
   workspaceView,
 } from "./taskAgentLaunchAcceptanceHarness";
+import { openTicketAgentPicker } from "./openTicketAgentPicker";
 
 const context = {
   kind: "task" as const,
@@ -16,7 +17,7 @@ const context = {
 };
 
 function pickCodex() {
-  fireEvent.click(screen.getByRole("button", { name: "＋ Agent" }));
+  openTicketAgentPicker(context);
   return screen.findByRole("dialog", { name: "Select Agent" }).then((picker) =>
     fireEvent.click(within(picker).getByText("codex")),
   );

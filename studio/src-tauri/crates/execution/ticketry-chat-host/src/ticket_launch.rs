@@ -339,12 +339,21 @@ pub(crate) async fn send_ticket_launch(
             return Err(send.refuse("chat_project_rejected", message).await)
         }
     };
-    selection.instance_id = match account_for(&send.connection, &project, selection.provider).await
+    selection.instance_id = match account_for(
+        &send.connection,
+        &project,
+        selection.provider,
+        ticket.account.as_ref(),
+    )
+    .await
     {
         Ok(account) => account,
         Err(AccountError::Transport(error)) => return Err(pending(error)),
         Err(AccountError::AllOff(message)) => {
             return Err(send.refuse("chat_provider_disabled", message).await)
+        }
+        Err(AccountError::ChosenUnavailable(message)) => {
+            return Err(send.refuse("chat_account_unavailable", message).await)
         }
     };
     let (create, first_message) = payloads(&send, ticket, &project, &selection, &inputs.prompt);

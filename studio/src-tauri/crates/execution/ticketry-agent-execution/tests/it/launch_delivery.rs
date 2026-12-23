@@ -93,6 +93,10 @@ pub(super) fn decision() -> LaunchPolicyDecision {
             module_id: MODULE.to_owned(),
             path: None,
         },
+        picked: false,
+        account: None,
+        note: None,
+        run_on_mac: None,
     }
 }
 

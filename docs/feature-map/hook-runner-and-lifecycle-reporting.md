@@ -28,7 +28,7 @@ UI control to report a hook. Hook mode can also obtain its run ID from
 
 For manual verification, use a disposable configured provider/run and its actual
 hook command, then observe Ticketry's lifecycle indicators. The desktop harness
-exercises this path through **Run item**; that launch UI is mapped in
+exercises this path through **Run <stage>**; that launch UI is mapped in
 [Agent launch](agent-launch.md), and indicator behavior is mapped in
 [Agent lifecycle and status](agent-lifecycle-and-status.md).
 
@@ -123,7 +123,7 @@ Suite: studio/e2e/features/hook-runner-and-lifecycle-reporting.spec.ts
 | `hook-map-startup-and-shutdown` | desktop-only: startup and final drains run only when the owning runtime starts or stops; the browser suite cannot restart the shared adapter, and the desktop harness restart covers it | n/a: shutdown draining has no cancel step | desktop-only: rejecting a removed or symlinked spool root happens at runtime startup, proven by `ticketry-runs` directory-layout tests and desktop startup | desktop-only: a startup drain over an empty spool needs a runtime restart | desktop-only: drains on runtime start and stop, which only the desktop restart drives | desktop-only: deliveries retained across a restart need the runtime to restart |
 | `hook-map-status-observation` | @case-hook-launch-lifecycle @case-hook-provider-event-mapping | n/a: lifecycle chips are read-only | @case-hook-silent-failures | @case-hook-launch-lifecycle | @case-hook-provider-event-mapping | @case-hook-launch-lifecycle @case-hook-provider-event-mapping |
 
-Cases launch the disposable Codex-compatible provider through **Run item** and
+Cases launch the disposable Codex-compatible provider through **Run <stage>** and
 read the production hook command from the launch arguments. They publish
 payloads by piping them to that exact command, as a provider does, then observe
 the spool, its quarantine, authoritative holdings and the row and module-tab

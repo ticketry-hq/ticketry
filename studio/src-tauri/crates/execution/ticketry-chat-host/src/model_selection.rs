@@ -1,6 +1,7 @@
 //! Maps a launch binding's provider, model and reasoning to T3's
-//! `modelSelection` (D-8): claude runs on `claudeAgent` with option `effort`,
-//! codex on `codex` with option `reasoningEffort`, values passed verbatim. A
+//! `modelSelection` (D-8): claude takes option `effort` and codex
+//! `reasoningEffort`, values passed verbatim. The instance is the driver's
+//! default until the launch picks an account (`provider_account`). A
 //! binding with no model gets the per-provider default Phase 0 ran on.
 //! Provider and profile refusals come earlier (`admit_chat_ticket`).
 
@@ -23,7 +24,9 @@ impl std::fmt::Display for ChatMaterialError {
 /// T3's `modelSelection` for one thread.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct ModelSelection {
-    pub(crate) instance: ProviderInstance,
+    pub(crate) provider: ProviderInstance,
+    /// The T3 instance of `provider` it runs on.
+    pub(crate) instance_id: String,
     pub(crate) model: String,
     /// `(id, value)` pairs, in order.
     pub(crate) options: Vec<(String, String)>,
@@ -32,7 +35,7 @@ pub(crate) struct ModelSelection {
 impl ModelSelection {
     /// The wire form; `options` is left out when there is none.
     pub(crate) fn to_value(&self) -> Value {
-        let mut value = json!({"instanceId": self.instance.as_str(), "model": self.model});
+        let mut value = json!({"instanceId": self.instance_id, "model": self.model});
         if !self.options.is_empty() {
             value["options"] = self
                 .options
@@ -73,7 +76,8 @@ pub(crate) fn model_selection(
         ProviderInstance::Codex => "reasoningEffort",
     };
     Ok(ModelSelection {
-        instance,
+        provider: instance,
+        instance_id: instance.as_str().to_owned(),
         model: model
             .filter(|model| !model.trim().is_empty())
             .unwrap_or_else(|| default_model(instance))

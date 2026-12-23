@@ -97,6 +97,7 @@ mod phone_qr;
 mod phone_route;
 mod pin;
 mod private_file;
+mod provider_account;
 mod quarantine_attribute;
 mod release_pin;
 mod remote_chat_view;

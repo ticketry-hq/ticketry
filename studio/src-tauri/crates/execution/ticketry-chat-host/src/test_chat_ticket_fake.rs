@@ -38,6 +38,8 @@ pub(crate) struct TicketFake {
     pub(crate) register_refusals: AtomicUsize,
     /// Run once, after the next registration is applied.
     pub(crate) on_register: Mutex<Option<Hook>>,
+    /// Further settings T3 answers, such as its provider accounts.
+    pub(crate) providers: Mutex<Value>,
     create_sequences: Mutex<HashMap<String, usize>>,
 }
 
@@ -65,7 +67,11 @@ impl TicketFake {
                 }
             }
         }
-        json!({"mcpServers": servers})
+        let mut settings = json!({"mcpServers": servers});
+        if let Some(providers) = self.providers.lock().unwrap().as_object() {
+            settings.as_object_mut().unwrap().extend(providers.clone());
+        }
+        settings
     }
 
     fn update(&self, payload: &Value) -> Option<ChatAnswer> {

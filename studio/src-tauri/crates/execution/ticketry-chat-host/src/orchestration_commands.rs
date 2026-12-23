@@ -48,7 +48,8 @@ pub(crate) struct OrchestrationCommand {
     pub(crate) payload: Value,
 }
 
-/// The provider instance a thread runs on.
+/// The provider a thread runs on; `as_str` names both T3's driver and that
+/// driver's default instance.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ProviderInstance {
     ClaudeAgent,
@@ -70,7 +71,8 @@ pub(crate) struct LaunchThread<'a> {
     pub(crate) thread_id: &'a str,
     pub(crate) project_id: &'a str,
     pub(crate) title: &'a str,
-    pub(crate) provider: ProviderInstance,
+    /// The T3 provider instance, as `provider_account` picked it.
+    pub(crate) instance_id: &'a str,
     pub(crate) model: &'a str,
     pub(crate) runtime_mode: RuntimeMode,
     pub(crate) worktree_path: &'a str,
@@ -84,7 +86,7 @@ pub(crate) fn launch_thread(launch: &LaunchThread<'_>) -> OrchestrationCommand {
         "threadId": launch.thread_id,
         "projectId": launch.project_id,
         "title": launch.title,
-        "modelSelection": {"instanceId": launch.provider.as_str(), "model": launch.model},
+        "modelSelection": {"instanceId": launch.instance_id, "model": launch.model},
         "runtimeMode": launch.runtime_mode.as_str(),
         "interactionMode": "default",
         "workspaceStrategy": {"type": "existing_worktree", "worktreePath": launch.worktree_path},
@@ -246,7 +248,7 @@ mod tests {
             thread_id: "f-existing-wt",
             project_id: payload["projectId"].as_str().unwrap(),
             title: "PROBE f-existing-wt",
-            provider: ProviderInstance::ClaudeAgent,
+            instance_id: ProviderInstance::ClaudeAgent.as_str(),
             model: "claude-haiku-5-5",
             runtime_mode: RuntimeMode::ApprovalRequired,
             worktree_path: payload["workspaceStrategy"]["worktreePath"]
@@ -307,7 +309,7 @@ mod tests {
             thread_id: "t",
             project_id: "p",
             title: "x",
-            provider: ProviderInstance::Codex,
+            instance_id: ProviderInstance::Codex.as_str(),
             model: "m",
             runtime_mode: RuntimeMode::Auto,
             worktree_path: "/w",

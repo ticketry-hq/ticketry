@@ -28,13 +28,17 @@ export interface LaunchAccountOption {
   readonly models: readonly LaunchModelOption[];
 }
 
+/** This Mac's own T3 Code, the other Mac's T3 Code, or Ticketry there. */
+export type SilentApp = "thisMac" | "t3Code" | "ticketry";
+
 export interface MacLaunchOptions {
   /** Null on a Mac that shares no Board. */
   readonly macId: string | null;
   readonly name: string;
   readonly isLocal: boolean;
-  /** False when that Mac's T3 Code did not answer. */
+  /** False when that Mac did not answer; `unanswered` says which app was silent. */
   readonly reachable: boolean;
+  readonly unanswered?: SilentApp | null;
   readonly acceptsLaunches: boolean;
   readonly accounts: readonly LaunchAccountOption[];
 }

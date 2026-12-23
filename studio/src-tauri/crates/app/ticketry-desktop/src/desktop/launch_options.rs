@@ -6,7 +6,8 @@ use std::{collections::HashMap, path::Path, sync::Arc, time::Duration};
 
 use sea_orm::DatabaseConnection;
 use serde::{Deserialize, Serialize};
-use ticketry_chat_host::{AttachedHost, LaunchAccountOptions};
+use ticketry_board_link::EstablishedPair;
+use ticketry_chat_host::{AttachedHost, LaunchAccountOptions, LinkedPeerError};
 use ticketry_settings::FavoriteModel;
 
 use super::board_commands::{BoardCommand, BoardCommandOutcome};
@@ -14,6 +15,10 @@ use super::board_commands::{BoardCommand, BoardCommandOutcome};
 /// The start box waits this long for one Mac before showing it as not
 /// reachable.
 const ASK_TIMEOUT: Duration = Duration::from_secs(10);
+/// How long to look for the silent app once a Mac did not answer.
+const PROBE_TIMEOUT: Duration = Duration::from_secs(5);
+/// The refusal a Mac sends when its own T3 Code gives it no list.
+pub(super) const T3_CODE_UNAVAILABLE: &str = "launch_options_unavailable";
 
 /// One Mac's own answer.
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
@@ -24,6 +29,18 @@ pub(super) struct MacOffer {
     pub(super) accepts_launches: bool,
 }
 
+/// What kept a Mac from answering, so the start box names the right app.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) enum Unanswered {
+    /// This Mac's own T3 Code, which every question goes through.
+    ThisMac,
+    /// The other Mac's T3 Code, or that Mac itself.
+    T3Code,
+    /// The other Mac's T3 Code answers, but Ticketry there does not.
+    Ticketry,
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct MacLaunchOptions {
@@ -32,6 +49,8 @@ pub(crate) struct MacLaunchOptions {
     pub(super) name: String,
     pub(super) is_local: bool,
     pub(super) reachable: bool,
+    /// Set when `reachable` is false.
+    pub(super) unanswered: Option<Unanswered>,
     #[serde(flatten)]
     pub(super) offer: MacOffer,
 }
@@ -66,15 +85,14 @@ pub(super) async fn local_offer(
     ))
 }
 
-/// Another Mac's offer over the Board command link; `None` when it did not
-/// answer.
+/// Another Mac's offer over the Board command link, or what did not answer.
 pub(super) async fn ask(
     host: &AttachedHost,
     environment: &str,
     data_directory: &Path,
     local_mac: &str,
     peer: &str,
-) -> Option<MacOffer> {
+) -> Result<MacOffer, Unanswered> {
     let asked = async {
         super::board_transport::dial_command(host, environment, data_directory, local_mac, peer)
             .await?
@@ -82,8 +100,32 @@ pub(super) async fn ask(
             .await
     };
     match tokio::time::timeout(ASK_TIMEOUT, asked).await {
-        Ok(Ok(BoardCommandOutcome::LaunchOptions(offer))) => Some(offer),
-        _ => None,
+        Ok(Ok(BoardCommandOutcome::LaunchOptions(offer))) => Ok(offer),
+        // Ticketry there answered, and could not read its own T3 Code.
+        Ok(Ok(BoardCommandOutcome::Refused(code))) if code == T3_CODE_UNAVAILABLE => {
+            Err(Unanswered::T3Code)
+        }
+        Ok(Ok(_)) => Err(Unanswered::Ticketry),
+        _ => Err(silent_app(host, data_directory, local_mac, peer).await),
+    }
+}
+
+/// Which app is silent, after a question got no answer. Pairing for Preview
+/// needs that Mac's T3 Code and nothing from its Ticketry.
+async fn silent_app(
+    host: &AttachedHost,
+    data_directory: &Path,
+    local_mac: &str,
+    peer: &str,
+) -> Unanswered {
+    let Ok(Some(environment)) = EstablishedPair::peer_environment(data_directory, local_mac, peer)
+    else {
+        return Unanswered::Ticketry;
+    };
+    match tokio::time::timeout(PROBE_TIMEOUT, host.pair_linked_peer(&environment)).await {
+        Ok(Ok(_)) => Unanswered::Ticketry,
+        Ok(Err(LinkedPeerError::AttachedHostUnavailable)) => Unanswered::ThisMac,
+        _ => Unanswered::T3Code,
     }
 }
 
@@ -127,6 +169,7 @@ pub(super) async fn read(
         name: actor.map_or_else(|| "This Mac".to_owned(), |actor| actor.mac_name),
         is_local: true,
         reachable,
+        unanswered: (!reachable).then_some(Unanswered::ThisMac),
         offer,
     }];
     macs.extend(others?);
@@ -158,7 +201,7 @@ async fn other_macs(
                 Some((host, environment)) => {
                     ask(host, environment, data_directory, local_mac, &peer.id).await
                 }
-                None => None,
+                None => Err(Unanswered::ThisMac),
             };
             MacLaunchOptions {
                 mac_id: Some(peer.id.clone()),
@@ -167,7 +210,8 @@ async fn other_macs(
                     .cloned()
                     .unwrap_or_else(|| "Another Mac".to_owned()),
                 is_local: false,
-                reachable: offer.is_some(),
+                reachable: offer.is_ok(),
+                unanswered: offer.as_ref().err().copied(),
                 offer: offer.unwrap_or_default(),
             }
         }))

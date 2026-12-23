@@ -103,7 +103,7 @@ Suite: studio/e2e/features/board-sharing.spec.ts
 - `studio/src-tauri/crates/worktracking/ticketry-board-sync` owns the classification, capture triggers, wire format, and transactional replica applier.
 - `studio/src-tauri/crates/app/ticketry-desktop/src/desktop/board_readiness.rs` reads membership and existing local T3 Code facts for read-only desktop Settings.
 - `studio/src-tauri/crates/app/ticketry-desktop/src/desktop/board_peer_link_view.rs` asks each Board member for its side of the link and answers the same question for peers.
-- `studio/src-tauri/crates/app/ticketry-desktop/src/desktop/board_sync_runtime.rs` owns the active listener, repairs enrolled links, and stops before the data-directory guard releases.
+- `studio/src-tauri/crates/app/ticketry-desktop/src/desktop/board_sync_runtime.rs` owns the active listener, repairs enrolled links, and stops before the data-directory guard releases. Its `link_watchdog.rs` replaces a link whose loop has been stuck on one step for a minute, logs that step as `board-link.restarted` in `ticketry.log`, and ends a pending connection after ten minutes. `cargo test -p ticketry-desktop --lib board_sync_runtime` covers it.
 - `studio/src-tauri/crates/config/ticketry-settings/src/board_people` owns Board Mac association, Person naming, and preference scope.
 - `studio/src-tauri/tests/common/board_backend` runs disposable backends with production GraphQL startup and a revocable byte stream.
 

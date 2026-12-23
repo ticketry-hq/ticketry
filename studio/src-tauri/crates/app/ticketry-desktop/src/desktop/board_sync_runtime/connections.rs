@@ -12,6 +12,7 @@ use tokio::{
 };
 
 use super::{
+    link_watchdog::{bounded, LinkWatchdog, PENDING_LINK_LIMIT},
     one_link_per_peer::{self, ActiveLink},
     BoardSyncBackend, CHECK_INTERVAL,
 };
@@ -56,6 +57,7 @@ pub(super) async fn serve<R: Runtime>(
     environment: &str,
     host: &Arc<ticketry_chat_host::AttachedHost>,
     stopped: &mut watch::Receiver<bool>,
+    watchdog: &LinkWatchdog,
 ) {
     let mut check = tokio::time::interval(CHECK_INTERVAL);
     check.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
@@ -74,12 +76,16 @@ pub(super) async fn serve<R: Runtime>(
     let mut introduction_pass = 0;
     let mut next_introduction_check = Instant::now();
     loop {
+        watchdog.enter("wait for work");
         tokio::select! {
             _ = stopped.changed() => break,
             _ = check.tick() => {
                 if !selected_local_host(app).is_ok_and(|(current, id)| &id == environment && Arc::ptr_eq(&current, host)) {
                     break;
                 }
+                #[cfg(test)]
+                super::stalled_link_tests::stall_when_asked(app).await;
+                watchdog.enter("read Board membership");
                 match is_sharing(&backend.database, local).await {
                     Ok(true) => {},
                     Ok(false) => break,
@@ -88,6 +94,7 @@ pub(super) async fn serve<R: Runtime>(
                         continue;
                     }
                 }
+                watchdog.enter("read the Board Macs");
                 let Ok(peers) = roster(&backend.database, &backend.data_directory, local).await else { continue };
                 let Ok(departed) = ticketry_settings::departed_board_mac_ids(&backend.database).await else { continue };
                 // An introduced Mac can prove its pair before its membership
@@ -100,6 +107,7 @@ pub(super) async fn serve<R: Runtime>(
                 for id in interrupted {
                     if let Some(link) = active.remove(&id) {
                         link.abort();
+                        watchdog.enter("mark a removed Mac unreachable");
                         backend.mark_unreachable(&id).await;
                     }
                 }
@@ -115,6 +123,7 @@ pub(super) async fn serve<R: Runtime>(
                         failures.remove(&peer.id);
                     }
                 }
+                watchdog.enter("publish Board health");
                 backend.publish_with_journal(app, project(local, &peers, linked.clone(), |id| active.contains_key(id), &failures)).await;
                 if introductions.is_empty() && now >= next_introduction_check {
                     let mut sponsors: Vec<_> = peers.iter()
@@ -159,10 +168,10 @@ pub(super) async fn serve<R: Runtime>(
                     let transport = transport.clone();
                     let backend = backend.clone();
                     let local = local.to_owned();
-                    let task = pending.spawn(async move {
+                    let task = pending.spawn(bounded(PENDING_LINK_LIMIT, async move {
                         transport.reconnect(&backend.database, &backend.data_directory, &local, &peer.id).await
                             .map(|(peer, stream)| Some(Candidate { peer, stream, dialed: true }))
-                    });
+                    }));
                     dialing.insert(task.id(), peer_id);
                 }
             }
@@ -196,7 +205,7 @@ pub(super) async fn serve<R: Runtime>(
                     .attached_hosts.lock().expect("attached host lock poisoned")
                     .get(&environment)
                     .is_some_and(|runtime| Arc::ptr_eq(&runtime.host, &host));
-                pending.spawn(async move {
+                pending.spawn(bounded(PENDING_LINK_LIMIT, async move {
                     let stream = admission.admit().await?;
                     match transport.accept(stream, &backend.database, &backend.data_directory, &local).await? {
                         AcceptedBoardLink::Enrolled(link) => Ok(Some(Candidate::new(link, false))),
@@ -219,7 +228,7 @@ pub(super) async fn serve<R: Runtime>(
                         }
                         _ => Ok(None),
                     }
-                });
+                }));
             }
             Some(entry) = pending.join_next_with_id(), if !pending.is_empty() => {
                 match entry {
@@ -253,6 +262,7 @@ pub(super) async fn serve<R: Runtime>(
                 let peer = one_link_per_peer::ended(&active, id);
                 if let Some(peer) = peer {
                     active.remove(&peer);
+                    watchdog.enter("mark an ended link unreachable");
                     backend.mark_unreachable(&peer).await;
                     let wait = if matches!(&failure, PeerFailure::Version(_) | PeerFailure::Protected) {
                         RETRY_AFTER_VERSION_MISMATCH
@@ -265,6 +275,7 @@ pub(super) async fn serve<R: Runtime>(
             }
         }
     }
+    watchdog.enter("close the Board link");
     introductions.shutdown().await;
     pending.shutdown().await;
     syncing.shutdown().await;

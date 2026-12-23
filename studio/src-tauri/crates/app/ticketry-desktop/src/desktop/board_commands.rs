@@ -223,7 +223,7 @@ pub(super) async fn answer(
         BoardCommand::ReadLaunchOptions => {
             match super::launch_options::local_offer(database, host).await {
                 Some((offer, _)) => BoardCommandOutcome::LaunchOptions(offer),
-                None => BoardCommandOutcome::Refused("launch_options_unavailable".into()),
+                None => BoardCommandOutcome::Refused(super::launch_options::T3_CODE_UNAVAILABLE.into()),
             }
         }
         BoardCommand::RefreshIntroductions(request) => BoardCommandOutcome::Introductions(

@@ -83,6 +83,7 @@ impl DesktopPickedLaunches {
             mac,
         )
         .await
+        .ok()
     }
 
     async fn mac_name(&self, mac: &str) -> String {

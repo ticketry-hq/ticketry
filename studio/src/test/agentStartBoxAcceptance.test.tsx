@@ -8,7 +8,7 @@ import { readStartOptions } from "../features/agent-start/startOptions";
 import { BoardSharingConnection } from "../features/board-sharing/boardSharingState";
 import { documentOperationName } from "../graphql-foundation/typedDocument";
 import type { BoardSharingRuntime, BoardSharingStatus } from "../runtime/boardSharing";
-import type { WaitingLaunch } from "../runtime/launchOptions";
+import type { LaunchOptions, SilentApp, WaitingLaunch } from "../runtime/launchOptions";
 import type { WorkItem } from "../shared/api/types";
 import { fixture, mountStudio } from "./seam";
 import { launchOptions } from "./startOptionsFixture";
@@ -26,7 +26,9 @@ const STATUS: BoardSharingStatus = {
 const task = { id: "story-1", project_id: "project-1", issue_type: "story", state: "state-1" } as WorkItem;
 
 function mount(
-  { children, saved = {}, waiting = null }: { children?: ReactNode; saved?: object; waiting?: WaitingLaunch | null } = {},
+  { children, saved = {}, waiting = null, options = async () => launchOptions }: {
+    children?: ReactNode; saved?: object; waiting?: WaitingLaunch | null; options?: () => Promise<LaunchOptions>;
+  } = {},
 ) {
   const launchOnMac = vi.fn<NonNullable<BoardSharingRuntime["launchOnMac"]>>()
     .mockResolvedValue({ kind: "launched", runId: "run-1", host: "t3_thread" });
@@ -49,7 +51,7 @@ function mount(
       join: async () => ({ backupPath: "unused" }),
       leave: async () => {},
     },
-    runtimeExtensions: { launchOptions: { read: async () => launchOptions, waiting: async () => waiting } },
+    runtimeExtensions: { launchOptions: { read: options, waiting: async () => waiting } },
     children: (
       <>
         <BoardSharingConnection />
@@ -143,6 +145,22 @@ describe("the start box", () => {
       choice: { provider: "claude", account: { id: "claude_team", name: "team" }, model: "claude-opus-5-5", reasoning: "max" },
     });
     await waitFor(() => expect(screen.getByRole("textbox", { name: "Note for the agent" })).toHaveValue(""));
+  });
+
+  it.each<[SilentApp, string]>([
+    ["ticketry", "Ticketry on Mac mini isn’t answering. Check that it’s open there."],
+    ["t3Code", "T3 Code on Mac mini isn’t answering."],
+    ["thisMac", "T3 Code on this Mac isn’t answering."],
+  ])("names the app that is silent on a Mac that gave no answer (%s)", async (unanswered, reason) => {
+    mount({
+      options: async () => ({
+        ...launchOptions,
+        macs: launchOptions.macs.map((mac) => (mac.isLocal ? mac : { ...mac, reachable: false, unanswered, accounts: [] })),
+      }),
+    });
+    await ready();
+    fireEvent.click(button(/^Run on/));
+    expect(await screen.findByText(reason, { exact: false })).toBeInTheDocument();
   });
 
   it("goes back to this Mac in one press", async () => {

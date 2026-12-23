@@ -8,6 +8,7 @@ import {
 import { useBoardSharingStatus } from "../board-sharing/boardSharingState";
 import { useProviderCapabilitiesQuery } from "../workflows";
 import { catalogueAccounts, type StartMac } from "./startModel";
+import { silentMacReason } from "./silentMacReason";
 import { useStartOptions } from "./startOptions";
 
 const THIS_MAC = "This Mac";
@@ -36,7 +37,7 @@ function otherMac(
   if (asked.loading || (!answer && !asked.failed)) return { ...mac, models: "loading", accounts: [], blocked: null };
   return {
     ...mac, models: "unknown", accounts: [],
-    blocked: { reason: `T3 Code on ${name} isn’t answering.`, waiting: false },
+    blocked: { reason: silentMacReason(name, asked.failed ? null : answer?.unanswered), waiting: false },
   };
 }
 

@@ -104,14 +104,27 @@ impl EstablishedPair {
 
     pub(super) async fn authenticate_operation<S>(
         &self,
-        mut verified: SessionVerifiedStream<S>,
+        verified: SessionVerifiedStream<S>,
         operation: PairOperation,
     ) -> io::Result<AuthenticatedBoardLink<S>>
     where
         S: AsyncRead + AsyncWrite + Unpin,
     {
+        self.authenticate_within(verified, operation, HANDSHAKE_TIMEOUT)
+            .await
+    }
+
+    async fn authenticate_within<S>(
+        &self,
+        mut verified: SessionVerifiedStream<S>,
+        operation: PairOperation,
+        limit: Duration,
+    ) -> io::Result<AuthenticatedBoardLink<S>>
+    where
+        S: AsyncRead + AsyncWrite + Unpin,
+    {
         tokio::time::timeout(
-            HANDSHAKE_TIMEOUT,
+            limit,
             self.prove(&mut verified.stream, verified.direction, operation),
         )
         .await

@@ -39,11 +39,19 @@ impl<S: AsyncRead + AsyncWrite + Unpin> BoardCommandConnection<S> {
         self,
         request: &Req,
     ) -> io::Result<Res> {
+        self.request_within(request, RESPONSE_TIMEOUT).await
+    }
+
+    async fn request_within<Req: Serialize, Res: DeserializeOwned>(
+        self,
+        request: &Req,
+        response_limit: Duration,
+    ) -> io::Result<Res> {
         let (_, mut stream) = self.0.into_parts();
         timeout(FRAME_TIMEOUT, write_frame(&mut stream, REQUEST, request))
             .await
             .map_err(|_| timed_out())??;
-        timeout(RESPONSE_TIMEOUT, read_frame(&mut stream, RESPONSE))
+        timeout(response_limit, read_frame(&mut stream, RESPONSE))
             .await
             .map_err(|_| timed_out())?
     }

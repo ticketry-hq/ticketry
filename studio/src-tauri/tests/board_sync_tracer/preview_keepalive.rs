@@ -1,6 +1,9 @@
 //! Quiet sync rounds keep a Board link inside T3 Preview's idle limit. T3
 //! closes a tunnel after 125 s with no bytes in either direction; the round
 //! loop must carry traffic well within that, even when nothing changes.
+//!
+//! These run on the real clock with every duration divided by `SCALE`, so the
+//! shipped round interval is still what is checked against the shipped limit.
 
 use std::{
     sync::{Arc, Mutex},
@@ -11,16 +14,17 @@ use ticketry_board_sync::BoardBlobStore;
 use ticketry_documents::DocumentsService;
 use tokio::{
     io::{duplex, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, DuplexStream},
-    task::yield_now,
-    time::{advance, sleep_until, timeout, Instant},
+    time::{sleep, sleep_until, timeout, Instant},
 };
 
 use super::{edit, pair, read, BoardBackend};
 
-/// T3 Code closes a Preview tunnel after this long without traffic.
-const T3_IDLE_LIMIT: Duration = Duration::from_secs(125);
-/// Virtual time the quiet boards run for: more than two idle limits.
-const QUIET_PERIOD: Duration = Duration::from_secs(300);
+/// How much faster than production these tests run.
+const SCALE: u32 = 50;
+/// T3 Code closes a Preview tunnel after 125 s without traffic.
+const IDLE_LIMIT: Duration = Duration::from_millis(125_000 / SCALE as u64);
+/// How long the quiet boards run for: more than two idle limits.
+const QUIET_PERIOD: Duration = Duration::from_millis(300_000 / SCALE as u64);
 
 #[derive(Debug, PartialEq)]
 enum RelayEnd {
@@ -32,8 +36,6 @@ enum RelayEnd {
 
 struct Traffic {
     last: Instant,
-    /// Wall-clock time of the last chunk, for pacing the paused clock.
-    last_real: std::time::Instant,
     chunks: usize,
     longest_gap: Duration,
 }
@@ -49,9 +51,9 @@ async fn idle_closing_relay(
     let (right_reader, right_writer) = tokio::io::split(right);
     let idle = async {
         loop {
-            let deadline = traffic.lock().unwrap().last + T3_IDLE_LIMIT;
+            let deadline = traffic.lock().unwrap().last + IDLE_LIMIT;
             sleep_until(deadline).await;
-            if traffic.lock().unwrap().last + T3_IDLE_LIMIT <= Instant::now() {
+            if traffic.lock().unwrap().last + IDLE_LIMIT <= Instant::now() {
                 return RelayEnd::IdleClosed;
             }
         }
@@ -80,7 +82,6 @@ async fn pump(
         let now = Instant::now();
         traffic.longest_gap = traffic.longest_gap.max(now - traffic.last);
         traffic.last = now;
-        traffic.last_real = std::time::Instant::now();
         traffic.chunks += 1;
     }
 }
@@ -88,7 +89,6 @@ async fn pump(
 fn traffic() -> Arc<Mutex<Traffic>> {
     Arc::new(Mutex::new(Traffic {
         last: Instant::now(),
-        last_real: std::time::Instant::now(),
         chunks: 0,
         longest_gap: Duration::ZERO,
     }))
@@ -103,37 +103,11 @@ async fn run(board: &BoardBackend, peer_mac_id: &str, stream: DuplexStream) -> s
         &documents,
         &blobs,
         peer_mac_id,
+        ticketry_workspace_runtime::BOARD_ROUND_INTERVAL / SCALE,
         stream,
     )
     .await
     .unwrap_err()
-}
-
-/// Let the database threads finish in real time while the paused clock
-/// stands still: at least 25 ms, and until no bytes have crossed for 15 ms.
-/// Yielding keeps the runtime busy, so it never auto-advances. The clock
-/// still moves while a slow round waits on SQLite between messages, so a
-/// loaded machine stretches the measured silences.
-async fn settle(traffic: &Mutex<Traffic>) {
-    let started = std::time::Instant::now();
-    loop {
-        let quiet_since = traffic.lock().unwrap().last_real;
-        let now = std::time::Instant::now();
-        if now >= started + Duration::from_millis(25)
-            && now >= quiet_since + Duration::from_millis(15)
-        {
-            return;
-        }
-        yield_now().await;
-    }
-}
-
-/// Move the paused clock in one-second steps, letting each step's rounds run.
-async fn pass(duration: Duration, traffic: &Mutex<Traffic>) {
-    for _ in 0..duration.as_secs() {
-        advance(Duration::from_secs(1)).await;
-        settle(traffic).await;
-    }
 }
 
 #[tokio::test]
@@ -148,29 +122,19 @@ async fn quiet_sync_rounds_keep_the_link_inside_t3_idle_limit() {
         .await
         .unwrap();
     }
-    // SQLite answers on its own threads, which do not stop a paused runtime
-    // from auto-advancing to the next timer. A task that always yields keeps
-    // the runtime busy, so only `advance` moves the clock.
-    let busy = tokio::spawn(async {
-        loop {
-            yield_now().await;
-        }
-    });
-    tokio::time::pause();
-
     let (left_stream, left_tunnel) = duplex(64 * 1024);
     let (right_tunnel, right_stream) = duplex(64 * 1024);
     let traffic = traffic();
     let quiet_then_edit = async {
-        pass(QUIET_PERIOD, &traffic).await;
+        sleep(QUIET_PERIOD).await;
         edit(&left, &issue, Some("Renamed after a quiet spell"), None).await;
-        for _ in 0..30 {
-            if read(&right, &issue).await["name"] == "Renamed after a quiet spell" {
-                return;
+        timeout(Duration::from_secs(12), async {
+            while read(&right, &issue).await["name"] != "Renamed after a quiet spell" {
+                sleep(Duration::from_millis(20)).await;
             }
-            pass(Duration::from_secs(1), &traffic).await;
-        }
-        panic!("the next round after a quiet spell delivers the change");
+        })
+        .await
+        .expect("the next round after a quiet spell delivers the change");
     };
     tokio::select! {
         error = run(&left, right.mac_id(), left_stream) => panic!("first Board link failed: {error}"),
@@ -180,16 +144,15 @@ async fn quiet_sync_rounds_keep_the_link_inside_t3_idle_limit() {
         }
         () = quiet_then_edit => {}
     }
-    busy.abort();
 
     let traffic = traffic.lock().unwrap();
     assert!(
-        traffic.longest_gap < T3_IDLE_LIMIT,
+        traffic.longest_gap < IDLE_LIMIT,
         "the longest silence, {:?}, reached T3's idle limit",
         traffic.longest_gap
     );
-    // A round every 5 s over 300 s, each with bytes both ways; slow rounds on
-    // a loaded machine stretch the schedule, so this only proves they kept on.
+    // Sixty rounds, each with bytes both ways; slow rounds on a loaded machine
+    // stretch the schedule, so this only proves they kept on.
     assert!(
         traffic.chunks >= 30,
         "only {} chunks crossed",
@@ -198,7 +161,7 @@ async fn quiet_sync_rounds_keep_the_link_inside_t3_idle_limit() {
 }
 
 /// The relay's idle limit is real: a link that stops sending is closed.
-#[tokio::test(start_paused = true)]
+#[tokio::test]
 async fn a_silent_link_is_closed_at_t3_idle_limit() {
     let (mut left, left_tunnel) = duplex(1024);
     let (right_tunnel, mut right) = duplex(1024);
@@ -206,13 +169,11 @@ async fn a_silent_link_is_closed_at_t3_idle_limit() {
     let relay = idle_closing_relay(left_tunnel, right_tunnel, traffic());
     tokio::pin!(relay);
     assert!(
-        timeout(T3_IDLE_LIMIT - Duration::from_secs(1), &mut relay)
-            .await
-            .is_err(),
+        timeout(IDLE_LIMIT / 2, &mut relay).await.is_err(),
         "the tunnel stays open short of the idle limit"
     );
     assert_eq!(relay.await, RelayEnd::IdleClosed);
-    assert_eq!(started.elapsed(), T3_IDLE_LIMIT);
+    assert!(started.elapsed() >= IDLE_LIMIT);
     let mut byte = [0];
     assert_eq!(left.read(&mut byte).await.unwrap(), 0);
     assert_eq!(right.read(&mut byte).await.unwrap(), 0);

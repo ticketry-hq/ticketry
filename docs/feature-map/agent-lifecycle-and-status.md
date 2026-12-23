@@ -53,7 +53,7 @@ The post-integration handoff regression in
 replacement when the live checkout differs from the Review destination, with
 persisted Agent Run working-directory readback and sibling work in the shared
 checkout. Run
-`RUST_MIN_STACK=16777216 CARGO_INCREMENTAL=0 cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-agent-execution --features ticketry-edition/edition-core --test it post_integration_handoff`. The debug pipeline regression requires a 16 MiB worker stack.
+`RUST_MIN_STACK=16777216 cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-agent-execution --features ticketry-edition/edition-core --test it post_integration_handoff`. The debug pipeline regression requires a 16 MiB worker stack.
 It proves runtime checkout selection; the browser delivery cases below remain
 the evidence for chip rendering and reload persistence.
 

@@ -107,18 +107,19 @@ async fn dialer_proof_cannot_be_reflected_as_listener_proof() {
 
 #[tokio::test]
 async fn incomplete_handshake_expires_without_exposing_stream() {
-    tokio::time::pause();
     let pair = enrolled(B, A, 7);
     let (_from, to) = duplex(64);
+    let limit = Duration::from_millis(100);
     let started = tokio::time::Instant::now();
     let result = pair
-        .authenticate(admitted(to, LinkDirection::Listener))
+        .authenticate_within(
+            admitted(to, LinkDirection::Listener),
+            crate::pair_identity::PairOperation::Sync,
+            limit,
+        )
         .await;
     assert_eq!(result.err().unwrap().kind(), ErrorKind::TimedOut);
-    assert!(
-        (HANDSHAKE_TIMEOUT..=HANDSHAKE_TIMEOUT + Duration::from_millis(2))
-            .contains(&started.elapsed())
-    );
+    assert!((limit..HANDSHAKE_TIMEOUT).contains(&started.elapsed()));
 }
 
 #[tokio::test]

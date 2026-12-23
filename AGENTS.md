@@ -144,18 +144,20 @@ overhaul gate current and run `bun run --cwd studio test:overhaul` before handin
 
 ## Rust builds and disk use
 
-- **Use the checked-in build settings.** `[profile.dev]` in
-  `studio/src-tauri/Cargo.toml` already limits debug information. Do not set
-  `CARGO_PROFILE_*`, `CARGO_INCREMENTAL` or `RUSTFLAGS` for local builds: each
-  combination makes Cargo keep another full copy of the workspace. Only CI sets
-  `CARGO_INCREMENTAL=0`.
+- **There is one set of build settings.** `[profile.dev]` in
+  `studio/src-tauri/Cargo.toml` already limits debug information. A build with
+  `CARGO_PROFILE_*`, `CARGO_INCREMENTAL` or `RUSTFLAGS` set fails, because each
+  combination makes Cargo keep another full copy of the workspace; the check is
+  `ticketry-shared-features/build.rs`. Only CI may set `CARGO_INCREMENTAL=0`.
 - **Keep one third-party feature set.** `ticketry-shared-features` asks for the
   features the application uses, so `cargo test -p <crate>` reuses its builds.
   After changing a dependency or adding a crate, run `bun run features:sync`
   (needs `cargo install cargo-hakari --locked`) and read its diff: hakari also
   copies features only tests ask for, and the application would ship them. Put
   those crates under `final-excludes` in `studio/src-tauri/.config/hakari.toml`.
-  `ticketry-hook` stays outside.
+  `ticketry-hook` stays outside. Do not turn on extra features of shipped
+  third-party crates for tests, such as tokio's `test-util`;
+  `tests/shared_build_settings.rs` fails when tests need a second copy.
 - **Free disk with `bun run target:prune`.** It deletes intermediate build
   output once `target/` passes 20 GB (`--limit-gb N` or `--force` to override),
   keeps built binaries and app bundles, and refuses while a build, a test run or

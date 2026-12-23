@@ -206,8 +206,7 @@ ticketry-terminal.workspace = true
 ticketry-tool-discovery.workspace = true
 ticketry-work-management = { workspace = true, features = ["test-support"] }
 ticketry-workspace-runtime.workspace = true
-# test-util: the board sync tracer's paused-clock keepalive test.
-tokio = { workspace = true, features = ["io-util", "test-util"] }
+tokio = { workspace = true, features = ["io-util"] }
 # The opt-in G1 live gate's second T3 client (tests/chat_host_g1_live).
 tokio-tungstenite.workspace = true
 uuid.workspace = true
@@ -231,6 +230,12 @@ futures-util = "=0.3.32"
 http = "=1.4.2"
 libc = "0.2"
 notify = "=8.2.0"
+# What the application's dialog and updater plugins add to the system libraries
+# under Tauri. The crates that use Tauri directly ask for it too; without it,
+# testing them or a crate above them builds Tauri a second time.
+objc2-app-kit = { version = "0.3", default-features = false, features = ["NSAlert", "NSColorPanel", "NSController", "NSInputManager", "NSKeyValueBinding", "NSLayoutManager", "NSSpellProtocol", "NSText", "NSTextContainer", "NSTextContent", "NSTextInputClient", "NSWorkspace"] }
+objc2-core-foundation = { version = "0.3", default-features = false, features = ["CFBase", "CFString", "CFUserNotification"] }
+objc2-foundation = { version = "0.3" }
 portable-pty = "0.9"
 qrcodegen = "=1.8.0"
 rand = "0.8"
@@ -292,9 +297,10 @@ uuid = { version = "1.24", features = ["v4", "v5"] }
 # the file and line in every panic and backtrace, which is what the test suite
 # and the desktop crash reports actually read.
 #
-# Keep every local build on these settings. Overriding them from the shell
-# (`CARGO_PROFILE_DEV_*`, `CARGO_INCREMENTAL`, `RUSTFLAGS`) compiles a second
-# copy of the workspace beside this one; to free disk, use `bun run target:prune`.
+# Every build uses these settings. Overriding them from the shell
+# (`CARGO_PROFILE_DEV_*`, `CARGO_INCREMENTAL`, `RUSTFLAGS`) would compile a second
+# copy of the workspace beside this one, so `ticketry-shared-features/build.rs`
+# refuses to. To free disk, use `bun run target:prune`.
 [profile.dev]
 debug = "line-tables-only"
 # The workspace crates form one deep dependency chain, so an edit recompiles

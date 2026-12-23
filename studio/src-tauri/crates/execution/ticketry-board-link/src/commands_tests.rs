@@ -112,7 +112,6 @@ async fn a_sync_proof_cannot_authenticate_a_command_connection() {
 
 #[tokio::test]
 async fn a_peer_that_accepts_a_command_but_never_replies_times_out() {
-    tokio::time::pause();
     let directory = tempfile::tempdir().unwrap();
     let dialer = pairs(directory.path());
     let (outbound, inbound) = duplex(64);
@@ -126,19 +125,19 @@ async fn a_peer_that_accepts_a_command_but_never_replies_times_out() {
         panic!("expected admitted command connection");
     };
     let (_, mut stream) = incoming.0.into_parts();
-    let message = Request { work_item_id: "work-item".into() };
+    let message = Request {
+        work_item_id: "work-item".into(),
+    };
+    let limit = Duration::from_millis(100);
     let started = tokio::time::Instant::now();
     let (reply, received) = futures_util::future::join(
-        outgoing.request::<_, Outcome>(&message),
+        outgoing.request_within::<_, Outcome>(&message, limit),
         read_frame::<Request>(&mut stream, REQUEST),
     )
     .await;
     assert_eq!(received.unwrap(), message);
     assert_eq!(reply.unwrap_err().kind(), ErrorKind::TimedOut);
-    assert!(
-        (RESPONSE_TIMEOUT..=RESPONSE_TIMEOUT + Duration::from_millis(1))
-            .contains(&started.elapsed())
-    );
+    assert!((limit..RESPONSE_TIMEOUT).contains(&started.elapsed()));
 }
 
 #[tokio::test]

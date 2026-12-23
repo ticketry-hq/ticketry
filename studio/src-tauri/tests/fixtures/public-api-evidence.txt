@@ -642,6 +642,7 @@ ticketry-entities|app_settings|generated-namespace|
 ticketry-entities|append_ship_receipt|fn|
 ticketry-entities|attachment|generated-namespace|
 ticketry-entities|automation_attempt|generated-namespace|
+ticketry-entities|bound_sqlite_connection_memory|fn|
 ticketry-entities|cleanup_effect|generated-namespace|
 ticketry-entities|design_document|generated-namespace|
 ticketry-entities|graph_run|generated-namespace|

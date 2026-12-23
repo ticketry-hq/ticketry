@@ -1,20 +1,19 @@
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
 use std::sync::{Arc, Weak};
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use serde::Deserialize;
 use serde_json::{json, Value};
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-use tokio::process::{Child, ChildStdin, ChildStdout, Command};
 use tokio::sync::{broadcast, Mutex};
 
+use crate::connection::Connection;
 use crate::{CodexAppServerError, CodexThreadTitles};
 
-const RESPONSE_TIMEOUT: Duration = Duration::from_secs(5);
 const RESTART_POLL_INTERVAL: Duration = Duration::from_millis(100);
 const HEALTH_POLL_INTERVAL: Duration = Duration::from_secs(1);
+/// How long the child is kept without a request. A start takes under a second.
+const UNUSED_LIMIT: Duration = Duration::from_secs(60);
 const MAX_RESTART_ATTEMPTS: u32 = 5;
 const MAX_RESTART_DELAY: Duration = Duration::from_millis(1_600);
 
@@ -26,8 +25,15 @@ pub struct CodexAppServerClient {
 
 impl CodexAppServerClient {
     pub async fn start(executable: impl AsRef<Path>) -> Result<Self, CodexAppServerError> {
+        Self::start_with(executable.as_ref(), UNUSED_LIMIT).await
+    }
+
+    async fn start_with(
+        executable: &Path,
+        unused_limit: Duration,
+    ) -> Result<Self, CodexAppServerError> {
         let restarts = broadcast::channel(1).0;
-        let mut resident = Resident::new(executable.as_ref().to_path_buf(), restarts.clone());
+        let mut resident = Resident::new(executable.to_path_buf(), restarts.clone(), unused_limit);
         resident.connect().await?;
         let resident = Arc::new(Mutex::new(resident));
         tokio::spawn(supervise(Arc::downgrade(&resident)));
@@ -91,10 +97,14 @@ struct Resident {
     unavailable: bool,
     notify_when_verified: bool,
     recovery_probe_pending: bool,
+    unused_limit: Duration,
+    last_used: Instant,
+    /// The child was stopped for want of use: the next request starts it.
+    resting: bool,
 }
 
 impl Resident {
-    fn new(executable: PathBuf, restarts: broadcast::Sender<()>) -> Self {
+    fn new(executable: PathBuf, restarts: broadcast::Sender<()>, unused_limit: Duration) -> Self {
         Self {
             executable,
             connection: None,
@@ -105,6 +115,9 @@ impl Resident {
             unavailable: false,
             notify_when_verified: false,
             recovery_probe_pending: false,
+            unused_limit,
+            last_used: Instant::now(),
+            resting: false,
         }
     }
 
@@ -126,6 +139,29 @@ impl Resident {
             .await?;
         self.connection = Some(connection);
         Ok(())
+    }
+
+    /// Starting a resting child again is not a restart: nobody is told, and
+    /// only a failure to start counts toward giving up.
+    async fn wake_or_recover(&mut self) -> Result<(), CodexAppServerError> {
+        if !std::mem::take(&mut self.resting) {
+            return self.recover().await;
+        }
+        let woken = self.connect().await;
+        if woken.is_err() {
+            self.record_connection_loss();
+        }
+        woken
+    }
+
+    /// Stops a healthy child nobody has asked anything for `unused_limit`.
+    fn rest_if_unused(&mut self) {
+        if self.last_used.elapsed() >= self.unused_limit
+            && !self.recovery_probe_pending
+            && self.connection.take().is_some()
+        {
+            self.resting = true;
+        }
     }
 
     async fn recover(&mut self) -> Result<(), CodexAppServerError> {
@@ -156,8 +192,9 @@ impl Resident {
         method: &'static str,
         params: Value,
     ) -> Result<Value, CodexAppServerError> {
+        self.last_used = Instant::now();
         if self.connection.is_none() {
-            self.recover().await?;
+            self.wake_or_recover().await?;
         }
         let request_id = self.take_request_id();
         let result = self
@@ -220,6 +257,9 @@ impl Resident {
         if self.unavailable {
             return false;
         }
+        if self.resting {
+            return true;
+        }
         if let Some(connection) = self.connection.as_mut() {
             if !connection.has_exited().unwrap_or(true) {
                 self.recovery_probe_pending = false;
@@ -227,6 +267,7 @@ impl Resident {
                     self.notify_when_verified = false;
                     let _ = self.restarts.send(());
                 }
+                self.rest_if_unused();
                 return true;
             }
             self.record_connection_loss();
@@ -238,6 +279,9 @@ impl Resident {
     fn next_poll_delay(&self) -> Option<Duration> {
         if self.unavailable {
             return None;
+        }
+        if self.resting {
+            return Some(HEALTH_POLL_INTERVAL);
         }
         match self.connection.as_ref() {
             Some(_) if self.recovery_probe_pending => Some(RESTART_POLL_INTERVAL),
@@ -272,129 +316,6 @@ fn restart_delay(attempt: u32) -> Duration {
         .min(MAX_RESTART_DELAY)
 }
 
-struct Connection {
-    child: Child,
-    stdin: ChildStdin,
-    stdout: BufReader<ChildStdout>,
-    failure_logged: bool,
-    served_request: bool,
-}
-
-impl Connection {
-    fn has_exited(&mut self) -> Result<bool, CodexAppServerError> {
-        self.child
-            .try_wait()
-            .map(|status| status.is_some())
-            .map_err(|error| CodexAppServerError::transport(error.to_string()))
-    }
-
-    async fn spawn(executable: &Path) -> Result<Self, CodexAppServerError> {
-        let mut command = Command::new(executable);
-        // The empty table merges rather than replacing user configuration.
-        command.args(["app-server", "--stdio", "-c", "mcp_servers={}"]);
-        if let Some(mcp_override) = crate::mcp_configuration::user_mcp_override()? {
-            command.args(["-c", &mcp_override]);
-        }
-        let mut child = command
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .kill_on_drop(true)
-            .spawn()
-            .map_err(|error| CodexAppServerError::transport(error.to_string()))?;
-        let stdin = child
-            .stdin
-            .take()
-            .ok_or_else(|| CodexAppServerError::transport("app-server stdin was not piped"))?;
-        let stdout = child
-            .stdout
-            .take()
-            .ok_or_else(|| CodexAppServerError::transport("app-server stdout was not piped"))?;
-        Ok(Self {
-            child,
-            stdin,
-            stdout: BufReader::new(stdout),
-            failure_logged: false,
-            served_request: false,
-        })
-    }
-
-    fn log_failure(&mut self, error: &CodexAppServerError) {
-        if !self.failure_logged {
-            eprintln!("Ticketry could not complete a Codex thread request: {error}");
-            self.failure_logged = true;
-        }
-    }
-
-    async fn request(
-        &mut self,
-        request_id: u64,
-        method: &'static str,
-        params: Value,
-    ) -> Result<Value, CodexAppServerError> {
-        tokio::time::timeout(
-            RESPONSE_TIMEOUT,
-            self.request_without_timeout(request_id, method, params),
-        )
-        .await
-        .map_err(|_| CodexAppServerError::timeout(method))?
-    }
-
-    async fn request_without_timeout(
-        &mut self,
-        request_id: u64,
-        method: &'static str,
-        params: Value,
-    ) -> Result<Value, CodexAppServerError> {
-        let request = json!({"id": request_id, "method": method, "params": params});
-        let mut bytes = serde_json::to_vec(&request)
-            .map_err(|error| CodexAppServerError::protocol(error.to_string()))?;
-        bytes.push(b'\n');
-        self.stdin
-            .write_all(&bytes)
-            .await
-            .map_err(|error| CodexAppServerError::transport(error.to_string()))?;
-        self.stdin
-            .flush()
-            .await
-            .map_err(|error| CodexAppServerError::transport(error.to_string()))?;
-
-        loop {
-            let mut line = String::new();
-            let read = self
-                .stdout
-                .read_line(&mut line)
-                .await
-                .map_err(|error| CodexAppServerError::transport(error.to_string()))?;
-            if read == 0 {
-                return Err(CodexAppServerError::transport(
-                    "app-server closed stdout before replying",
-                ));
-            }
-            let response: Value = serde_json::from_str(&line)
-                .map_err(|error| CodexAppServerError::protocol(error.to_string()))?;
-            if response.get("id") != Some(&json!(request_id)) {
-                continue;
-            }
-            if let Some(error) = response.get("error") {
-                let error: RpcError = serde_json::from_value(error.clone())
-                    .map_err(|error| CodexAppServerError::protocol(error.to_string()))?;
-                return Err(CodexAppServerError::provider(error.code, error.message));
-            }
-            return response
-                .get("result")
-                .cloned()
-                .ok_or_else(|| CodexAppServerError::protocol("app-server response has no result"));
-        }
-    }
-}
-
-#[derive(Deserialize)]
-struct RpcError {
-    code: Option<i64>,
-    message: String,
-}
-
 #[derive(Deserialize)]
 struct ThreadReadResponse {
     thread: ThreadSummary,
@@ -404,3 +325,7 @@ struct ThreadReadResponse {
 struct ThreadSummary {
     name: Option<String>,
 }
+
+#[cfg(all(test, unix))]
+#[path = "client_rest_tests.rs"]
+mod rest_tests;

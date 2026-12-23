@@ -19,6 +19,7 @@ mod foundation;
 mod graphql_scalars;
 mod runs;
 mod settings;
+mod sqlite_connection_memory;
 mod terminals;
 mod ticket_number;
 mod work_management;
@@ -59,6 +60,7 @@ pub use runs::{
     stage_pipeline_run, stage_pipeline_step_attempt, status_event,
 };
 pub use settings::{app_settings, module_link, MODULE_LINK_OBJECT};
+pub use sqlite_connection_memory::bound_sqlite_connection_memory;
 pub use terminals::{cleanup_effect, launch_material, session, viewer_lease};
 pub use ticket_number::{TicketNumber, TICKET_NUMBER_OVERFLOW};
 pub type TicketHistoryActiveModel = work_management::ticket_history::ActiveModel;

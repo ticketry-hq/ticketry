@@ -573,6 +573,7 @@ ticketry-entities|app_settings
 ticketry-entities|append_ship_receipt
 ticketry-entities|attachment
 ticketry-entities|automation_attempt
+ticketry-entities|bound_sqlite_connection_memory
 ticketry-entities|cleanup_effect
 ticketry-entities|design_document
 ticketry-entities|graph_run

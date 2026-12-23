@@ -8,6 +8,7 @@ publish = false
 serde.workspace = true
 serde_json.workspace = true
 ticketry-data-directory.workspace = true
+ticketry-shared-features.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true

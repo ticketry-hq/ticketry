@@ -13,6 +13,7 @@ specta.workspace = true
 tauri.workspace = true
 taurpc.workspace = true
 tokio.workspace = true
+ticketry-shared-features.workspace = true
 
 [dev-dependencies]
 tauri = { workspace = true, features = ["test"] }

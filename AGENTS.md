@@ -149,6 +149,13 @@ overhaul gate current and run `bun run --cwd studio test:overhaul` before handin
   `CARGO_PROFILE_*`, `CARGO_INCREMENTAL` or `RUSTFLAGS` for local builds: each
   combination makes Cargo keep another full copy of the workspace. Only CI sets
   `CARGO_INCREMENTAL=0`.
+- **Keep one third-party feature set.** `ticketry-shared-features` asks for the
+  features the application uses, so `cargo test -p <crate>` reuses its builds.
+  After changing a dependency or adding a crate, run `bun run features:sync`
+  (needs `cargo install cargo-hakari --locked`) and read its diff: hakari also
+  copies features only tests ask for, and the application would ship them. Put
+  those crates under `final-excludes` in `studio/src-tauri/.config/hakari.toml`.
+  `ticketry-hook` stays outside.
 - **Free disk with `bun run target:prune`.** It deletes intermediate build
   output once `target/` passes 20 GB (`--limit-gb N` or `--force` to override),
   keeps built binaries and app bundles, and refuses while a build, a test run or

@@ -1,0 +1,149 @@
+# One feature set for the third-party crates the workspace shares.
+#
+# Cargo picks features from the packages named in a command, so `cargo test -p`
+# for two crates would otherwise build two copies of the same dependencies.
+# Every crate except `ticketry-hook` depends on this one, which asks for the
+# features the application already uses. It has no code of its own.
+#
+# `cargo hakari` writes the section below; settings are in `.config/hakari.toml`.
+# After changing a dependency, run `bun run features:sync`.
+
+[package]
+name = "ticketry-shared-features"
+version = "0.0.0"
+description = "Shared third-party feature set for the Ticketry workspace"
+edition = "2021"
+publish = false
+
+# By hand: the generated line would include `test-util`, which must not ship.
+[target.'cfg(all())'.dependencies]
+tokio = { workspace = true, features = ["full"] }
+
+### BEGIN HAKARI SECTION
+[dependencies]
+async-graphql = { version = "7", features = ["chrono", "dataloader", "dynamic-schema"] }
+byteorder = { version = "1" }
+bytes = { version = "1", features = ["serde"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "serde"] }
+crypto-common = { version = "0.1", default-features = false, features = ["std"] }
+deranged = { version = "0.5", features = ["serde"] }
+derive_more = { version = "2", features = ["debug"] }
+digest = { version = "0.10", features = ["mac", "std"] }
+either = { version = "1", features = ["use_std"] }
+fastrand = { version = "2" }
+form_urlencoded = { version = "1" }
+futures-channel = { version = "0.3", features = ["sink"] }
+futures-io = { version = "0.3" }
+futures-sink = { version = "0.3" }
+futures-util = { version = "0.3", features = ["channel", "io", "sink"] }
+getrandom-468e82937335b1c9 = { package = "getrandom", version = "0.3", default-features = false, features = ["std"] }
+getrandom-6f8ce4dd05d13bba = { package = "getrandom", version = "0.2", default-features = false, features = ["std"] }
+indexmap = { version = "2", features = ["serde"] }
+libc = { version = "0.2", features = ["extra_traits"] }
+memchr = { version = "2" }
+miniz_oxide = { version = "0.8", default-features = false, features = ["simd", "with-alloc"] }
+num-traits = { version = "0.2", features = ["i128"] }
+once_cell = { version = "1" }
+percent-encoding = { version = "2" }
+phf_shared = { version = "0.13", default-features = false, features = ["std"] }
+proc-macro2 = { version = "1" }
+quote = { version = "1" }
+rand = { version = "0.8" }
+regex-automata = { version = "0.4", default-features = false, features = ["dfa-build", "dfa-onepass", "hybrid", "meta", "nfa-backtrack", "perf-inline", "perf-literal", "std", "unicode"] }
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "rustls-no-provider", "stream"] }
+rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "aws_lc_rs", "ring", "std", "tls12"] }
+rustls-webpki = { version = "0.103", default-features = false, features = ["aws-lc-rs", "ring", "std"] }
+schemars = { version = "1", features = ["chrono04"] }
+sea-orm = { version = "2", features = ["runtime-tokio-rustls", "schema-sync", "seaography", "sqlx-postgres", "sqlx-sqlite"] }
+sea-query = { version = "1", default-features = false, features = ["backend-mysql", "backend-postgres", "backend-sqlite", "derive", "hashable-value", "postgres-array", "sea-orm", "thread-safe", "with-chrono", "with-json", "with-rust_decimal", "with-time", "with-uuid"] }
+sea-query-sqlx = { version = "0.9", default-features = false, features = ["postgres-array", "runtime-tokio-rustls", "sqlx-postgres", "sqlx-sqlite", "with-chrono", "with-json", "with-rust_decimal", "with-time", "with-uuid"] }
+sea-schema = { version = "0.18", default-features = false, features = ["discovery", "probe", "runtime-tokio-rustls", "sqlx-postgres", "sqlx-sqlite", "writer"] }
+semver = { version = "1", features = ["serde"] }
+serde = { version = "1", features = ["alloc", "derive", "rc"] }
+serde_core = { version = "1", features = ["alloc", "rc"] }
+serde_json = { version = "1", features = ["alloc", "preserve_order", "raw_value"] }
+sha2 = { version = "0.10" }
+smallvec = { version = "1", default-features = false, features = ["const_new"] }
+specta = { version = "2.0.0-rc.25", features = ["derive", "function"] }
+spin = { version = "0.9" }
+syn-f595c2ba2a3f28df = { package = "syn", version = "2", features = ["full", "visit"] }
+sync_wrapper = { version = "1", default-features = false, features = ["futures"] }
+tauri-utils = { version = "2", default-features = false, features = ["compression", "resources"] }
+time = { version = "0.3", features = ["formatting", "macros", "parsing", "serde"] }
+tokio-tungstenite = { version = "0.29", features = ["rustls-tls-native-roots"] }
+tokio-util = { version = "0.7", features = ["codec"] }
+toml_datetime = { version = "1", features = ["serde"] }
+toml_edit = { version = "0.25" }
+toml_parser = { version = "1" }
+toml_writer = { version = "1" }
+tracing = { version = "0.1", features = ["log"] }
+tungstenite = { version = "0.29", default-features = false, features = ["__rustls-tls", "handshake"] }
+typenum = { version = "1", default-features = false, features = ["const-generics"] }
+url = { version = "2", features = ["serde"] }
+uuid = { version = "1", features = ["serde", "v4", "v5"] }
+winnow = { version = "1" }
+
+[build-dependencies]
+byteorder = { version = "1" }
+bytes = { version = "1", features = ["serde"] }
+cc = { version = "1", default-features = false, features = ["parallel"] }
+crypto-common = { version = "0.1", default-features = false, features = ["std"] }
+darling = { version = "0.20" }
+darling_core = { version = "0.20", default-features = false, features = ["suggestions"] }
+deranged = { version = "0.5" }
+derive_more = { version = "2", features = ["add", "add_assign"] }
+derive_more-impl = { version = "2", features = ["add", "add_assign", "debug"] }
+digest = { version = "0.10", features = ["std"] }
+either = { version = "1", default-features = false, features = ["use_std"] }
+foldhash = { version = "0.2" }
+form_urlencoded = { version = "1", default-features = false, features = ["std"] }
+getrandom-6f8ce4dd05d13bba = { package = "getrandom", version = "0.2", default-features = false, features = ["std"] }
+indexmap = { version = "2", features = ["serde"] }
+memchr = { version = "2" }
+miniz_oxide = { version = "0.8", features = ["simd"] }
+once_cell = { version = "1" }
+percent-encoding = { version = "2", default-features = false, features = ["std"] }
+phf_shared = { version = "0.13" }
+proc-macro2 = { version = "1", features = ["span-locations"] }
+quote = { version = "1" }
+rand = { version = "0.8", features = ["small_rng"] }
+regex-automata = { version = "0.4", default-features = false, features = ["dfa-onepass", "hybrid", "meta", "nfa-backtrack", "perf-inline", "perf-literal", "std", "unicode"] }
+semver = { version = "1", features = ["serde"] }
+serde = { version = "1", features = ["alloc", "derive"] }
+serde_core = { version = "1", features = ["alloc"] }
+serde_json = { version = "1", features = ["alloc", "unbounded_depth"] }
+sha2 = { version = "0.10" }
+simd-adler32 = { version = "0.3" }
+smallvec = { version = "1", default-features = false, features = ["const_generics"] }
+specta-macros = { version = "2.0.0-rc.25", features = ["DO_NOT_USE_function", "serde"] }
+stable_deref_trait = { version = "1" }
+syn-7b89eefb6aaa9bf3 = { package = "syn", version = "3", features = ["full", "visit-mut"] }
+syn-f595c2ba2a3f28df = { package = "syn", version = "2", features = ["extra-traits", "fold", "full", "visit", "visit-mut"] }
+tauri-build = { version = "2" }
+tauri-utils = { version = "2", default-features = false, features = ["build", "build-2", "compression", "resources"] }
+time = { version = "0.3", features = ["formatting", "parsing"] }
+time-macros = { version = "0.2", default-features = false, features = ["formatting", "parsing", "serde"] }
+toml_datetime = { version = "1", features = ["serde"] }
+toml_edit = { version = "0.25", default-features = false, features = ["parse"] }
+toml_parser = { version = "1" }
+toml_writer = { version = "1", default-features = false, features = ["std"] }
+url = { version = "2", features = ["serde"] }
+uuid = { version = "1", features = ["serde", "v4"] }
+winnow = { version = "1" }
+
+[target.aarch64-apple-darwin.dependencies]
+bitflags = { version = "2", default-features = false, features = ["serde", "std"] }
+core-foundation-sys = { version = "0.8" }
+errno = { version = "0.3" }
+getrandom-9fbad63c4bcf4a8f = { package = "getrandom", version = "0.4", default-features = false, features = ["std", "sys_rng"] }
+hyper = { version = "1", features = ["client", "http1", "server"] }
+hyper-util = { version = "0.1", features = ["client-legacy", "client-proxy", "http1", "server", "service"] }
+miniz_oxide = { version = "0.8" }
+simd-adler32 = { version = "0.3" }
+tokio-util = { version = "0.7", default-features = false, features = ["io"] }
+tower = { version = "0.5", default-features = false, features = ["log", "make", "retry", "timeout"] }
+
+[target.aarch64-apple-darwin.build-dependencies]
+libc = { version = "0.2" }
+
+### END HAKARI SECTION

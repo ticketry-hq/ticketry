@@ -26,6 +26,7 @@ ticketry-terminal.workspace = true
 ticketry-work-management.workspace = true
 ticketry-workspace-runtime.workspace = true
 uuid.workspace = true
+ticketry-shared-features.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

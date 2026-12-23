@@ -11,6 +11,7 @@ serde_json = { workspace = true, features = ["preserve_order"] }
 toml_edit.workspace = true
 tokio = { workspace = true, features = ["process", "io-util"] }
 uuid.workspace = true
+ticketry-shared-features.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

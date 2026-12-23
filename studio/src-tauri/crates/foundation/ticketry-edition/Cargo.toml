@@ -12,3 +12,6 @@ edition-core = []
 
 [dev-dependencies]
 serde_json.workspace = true
+
+[dependencies]
+ticketry-shared-features.workspace = true

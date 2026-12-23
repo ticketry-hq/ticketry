@@ -11,6 +11,7 @@ serde_json.workspace = true
 tauri-graphql.workspace = true
 tokio = { workspace = true, features = ["io-util"] }
 uuid.workspace = true
+ticketry-shared-features.workspace = true
 
 [dev-dependencies]
 async-graphql.workspace = true

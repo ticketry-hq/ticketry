@@ -35,3 +35,4 @@ ticketry-workspace-runtime.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true
 uuid.workspace = true
+ticketry-shared-features.workspace = true

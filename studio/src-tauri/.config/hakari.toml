@@ -1,0 +1,30 @@
+# Settings for `cargo hakari`, which writes the generated part of
+# `crates/foundation/ticketry-shared-features/Cargo.toml`.
+# After changing a dependency, run `bun run features:sync` from the repository root.
+hakari-package = "ticketry-shared-features"
+dep-format-version = "4"
+workspace-hack-line-style = "workspace-dotted"
+resolver = "2"
+platforms = ["aarch64-apple-darwin"]
+# Build tools ask for features the application must not gain.
+unify-target-host = "none"
+
+# The hook helper ships as its own small binary and is built before the
+# application; sharing would make it build every dependency of the workspace.
+[traversal-excludes]
+workspace-members = ["ticketry-hook"]
+
+# Left to the crates that name them, because the shared set would otherwise add
+# test-only features (tauri, tokio) or unused system bindings to the application.
+[final-excludes]
+third-party = [
+    { name = "block2" },
+    { name = "objc2" },
+    { name = "objc2-app-kit" },
+    { name = "objc2-core-foundation" },
+    { name = "objc2-foundation" },
+    { name = "objc2-web-kit" },
+    { name = "tauri" },
+    { name = "tauri-runtime-wry" },
+    { name = "tokio" },
+]

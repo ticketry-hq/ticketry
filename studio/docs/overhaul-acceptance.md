@@ -413,7 +413,7 @@ named gate before the full Studio suite, typecheck, and build.
 | 404 | Tab within a compact rich description list still indents the list item. |
 | 405 | A stacked task action that commits and pushes but fails PR creation shows the provider error and retries Create PR without another commit. |
 | 406 | Conversation and work-item selection, module switches, and project switches exit Conversation configuration. The header can reopen it in a module with no selected ticket. Conversation selection opens that run's exact terminal session. |
-| 407 | Model configuration offers GPT-6.1 Sol for Codex with low through ultra reasoning and keeps the saved launch default on reopening. |
+| 407 | Model configuration offers GPT-6.3 Astra with persistent reasoning and GPT-6.1 Sol with low through ultra reasoning and keeps the saved launch default on reopening. |
 | 408 | Restores the exact origin after selecting a story in another module. |
 | 409 | Starts a planned sprint when the project has no active sprint. |
 | 410 | Completes an active sprint with unfinished stories carried to a planned sprint. |

@@ -93,6 +93,10 @@ pub fn expected_contents(step: u32) -> Vec<(String, Vec<String>)> {
         57 => &[("glm-5.3-flash", &[])],
         61 => &[("gpt-6-luna", with_none), ("gpt-6-sol", with_none)],
         62 => &[("gpt-6.1-sol", six)],
+        92 => &[(
+            "gpt-6.3-astra",
+            &["high", "low", "max", "medium", "persistent", "ultra", "xhigh"],
+        )],
         _ => panic!("add independent catalog expectations for step {step}"),
     };
     models

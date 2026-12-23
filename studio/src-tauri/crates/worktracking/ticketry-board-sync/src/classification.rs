@@ -280,3 +280,21 @@ pub(crate) async fn verify(database: &impl ConnectionTrait) -> Result<(), DbErr>
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn provider_catalog_ledgers_are_per_mac() {
+        for migration in ticketry_settings::provider_catalog_migrations().unwrap() {
+            let table = &super::TABLES[migration.ledger_table()];
+            assert!(table.fields.is_empty(), "{}", table.name);
+            assert!(table.deferred.is_empty(), "{}", table.name);
+            assert_eq!(
+                table.local,
+                ["singleton", "version", "migration_id", "source_commit", "applied_at"],
+                "{}",
+                table.name
+            );
+        }
+    }
+}

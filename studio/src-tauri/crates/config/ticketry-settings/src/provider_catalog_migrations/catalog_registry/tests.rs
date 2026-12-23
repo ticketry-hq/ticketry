@@ -6,7 +6,7 @@ use super::REGISTRY;
 fn codex_6_identities_are_unchanged() {
     let identities = REGISTRY
         .iter()
-        .filter(|entry| entry.step >= 61)
+        .filter(|entry| matches!(entry.step, 61 | 62))
         .map(|entry| {
             (
                 entry.step,
@@ -50,6 +50,8 @@ fn codex_6_content_is_unchanged() {
         })
         .collect::<Vec<_>>();
     let none_to_max: &[&str] = &["none", "low", "medium", "high", "xhigh", "max"];
+    let low_to_persistent: &[&str] =
+        &["low", "medium", "high", "xhigh", "max", "ultra", "persistent"];
     let low_to_ultra: &[&str] = &["low", "medium", "high", "xhigh", "max", "ultra"];
     assert_eq!(
         content,
@@ -63,6 +65,11 @@ fn codex_6_content_is_unchanged() {
                 "codex",
                 super::MissingProvider::Fail,
                 vec![("gpt-6.1-sol", low_to_ultra)]
+            ),
+            (
+                "codex",
+                super::MissingProvider::Fail,
+                vec![("gpt-6.3-astra", low_to_persistent)]
             ),
         ]
     );
@@ -125,6 +132,12 @@ fn all_historical_catalog_identities_are_unchanged() {
                 "0062_codex_6_1_sol_model_catalog",
                 "ticketry_codex_6_1_sol_catalog_migration",
                 "d34566a9cc3d343d521781df6e07c65dab585a88"
+            ),
+            (
+                92,
+                "0092_codex_6_3_astra_model_catalog",
+                "ticketry_codex_6_3_astra_catalog_migration",
+                "a5cd5947c271e859d16fb60584c982ad9d616de8"
             ),
         ]
     );

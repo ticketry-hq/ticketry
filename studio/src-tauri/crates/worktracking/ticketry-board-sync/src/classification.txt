@@ -73,6 +73,7 @@ terminal_launch_material||||effect_id agent_run_id schema_version request_id iss
 terminal_launch_requests||||effect_id agent_run_id issue_id project_id module_id task_id scope doc_rel_path command working_directory environment columns rows created_at agent
 ticketry_codex_5_6_catalog_migration||||singleton version migration_id source_commit applied_at
 ticketry_codex_6_1_sol_catalog_migration||||singleton version migration_id source_commit applied_at
+ticketry_codex_6_3_astra_catalog_migration||||singleton version migration_id source_commit applied_at
 ticketry_codex_6_astra_catalog_migration||||singleton version migration_id source_commit applied_at
 ticketry_codex_6_sol_luna_catalog_migration||||singleton version migration_id source_commit applied_at
 ticketry_codex_astra_catalog_migration||||singleton version migration_id source_commit applied_at

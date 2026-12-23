@@ -10,6 +10,7 @@ import {
   upsertAutomationAttempt,
   readAgentStatusHolding,
   replaceAgentStatusSnapshot,
+  subscribeAgentStatusHolding,
   switchAgentStatusProject,
 } from "./apolloHolding";
 
@@ -120,5 +121,39 @@ describe("Apollo status holding", () => {
     expect(isNewestAutomationAttempt("attempt-2")).toBe(true);
     dropAutomationAttempt("attempt-1", "attempt-2");
     expect(readAgentStatusHolding().automationAttempts["attempt-1"]).toBeUndefined();
+  });
+
+  it("adds each attempt as the newest without rewriting the rows already held", () => {
+    switchAgentStatusProject(PROJECT);
+    replaceAgentStatusSnapshot(PROJECT, [run()], []);
+    const attempt = (root: string, taskId: string): AutomationAttemptRecord => ({
+      attempt_id: root,
+      root_attempt_id: root,
+      retry_of_attempt_id: null,
+      work_item_id: taskId,
+      status: "failed",
+      error: null,
+      failure: null,
+      retryable: true,
+      delivery_mode: null,
+      agent_run_id: null,
+      updated_at: "2026-12-08T10:00:00Z",
+    });
+    upsertAutomationAttempt(attempt("root-1", "task-1"));
+    upsertAutomationAttempt(attempt("root-2", "task-1"));
+    const rows = () => studioApolloClient().cache.extract() as Record<string, unknown>;
+    const heldRun = rows()['AgentRuns:{"id":"run-1"}'];
+    const heldAttempt = rows()['AutomationAttemptStatus:{"rootAttemptId":"root-2"}'];
+    let notified = 0;
+    const stop = subscribeAgentStatusHolding(() => { notified += 1; });
+
+    upsertAutomationAttempt({ ...attempt("root-1", "task-1"), attempt_id: "retry-1" });
+    stop();
+
+    expect(notified).toBe(1);
+    expect(readAgentStatusHolding().automationByTask["task-1"]).toEqual(["root-2", "root-1"]);
+    expect(readAgentStatusHolding().automationAttempts["root-1"]?.attempt_id).toBe("retry-1");
+    expect(rows()['AgentRuns:{"id":"run-1"}']).toBe(heldRun);
+    expect(rows()['AutomationAttemptStatus:{"rootAttemptId":"root-2"}']).toBe(heldAttempt);
   });
 });

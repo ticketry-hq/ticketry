@@ -248,6 +248,44 @@ featureSuite("worktrees-and-changes", () => {
     expect(await exists(status.path!)).toBe(false);
   });
 
+  test("starts a ticket worktree from the latest remote main", { tag: "@case-worktree-remote-main-base" }, async ({ page, request }) => {
+    const remoteFolder = await createRepository("worktree-remote-base");
+    const remote = await mkdtemp(join(tmpdir(), "ticketry-worktree-remote-"));
+    const teammate = await mkdtemp(join(tmpdir(), "ticketry-worktree-teammate-"));
+    let item: WorkItemRow | undefined;
+    try {
+      await git(remote, "init", "--bare", "-b", "main");
+      await git(remoteFolder, "remote", "add", "origin", remote);
+      await git(remoteFolder, "push", "--set-upstream", "origin", "main");
+      await git(teammate, "clone", remote, ".");
+      await commitFile(teammate, "teammate.txt", "merged elsewhere\n", "Merged elsewhere");
+      await git(teammate, "push", "origin", "main");
+      await git(remoteFolder, "switch", "-c", "unrelated");
+      await commitFile(remoteFolder, "unrelated.txt", "unpushed\n", "Unrelated local work");
+
+      const remoteModule = await fixture.module(`Remote base ${run}`, remoteFolder, request);
+      item = await fixture.story("Start from remote main", remoteModule.id, undefined, request);
+      await openModuleTab(page, remoteModule.name);
+      await openWorkItem(page, item.name);
+      const worktree = page.getByTestId("worktree-block");
+      const created = graphqlResponse(page, "WorktreeCreate");
+      await worktree.getByRole("button", { name: "+ Worktree" }).click();
+      await created;
+      await worktree.getByRole("button", { name: "Show worktree details" }).click();
+      await expect(worktree.getByTestId("worktree-details")).toContainText("↑0 ↓0 vs main");
+
+      const status = await worktreeStatus(request, item.id);
+      expect((await git(status.path!, "rev-parse", "HEAD")).trim())
+        .toBe((await git(remote, "rev-parse", "main")).trim());
+      expect(await exists(join(status.path!, "unrelated.txt"))).toBe(false);
+    } finally {
+      if (item) await discardWorktrees(request, [item.id]);
+      await removeRepository(remoteFolder);
+      await removeRepository(remote);
+      await removeRepository(teammate);
+    }
+  });
+
   test("keeps a top-level worktree when a sharing child reaches Done", { tag: "@case-worktree-shared-child-done" }, async ({ page, request }) => {
     await openModuleTab(page, names.module);
     await openWorkItem(page, names.hierarchyParent);

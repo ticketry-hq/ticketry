@@ -2,7 +2,7 @@
 //!
 //! Studio submits a Work Item identity and an operation identity, and receives
 //! the authoritative status of the checkout that now exists. Everything
-//! between those two facts — ownership, repository, committed HEAD, base ref,
+//! between those two facts — ownership, repository, base commit, base ref,
 //! branch, checkout path, the durable operation, the Git effect, the index
 //! row, and the published fact — is derived and performed here.
 //!
@@ -208,7 +208,7 @@ impl WorktreeCreateService {
         let (base_ref, base_commit) = match recorded {
             Some(intent) => (intent.base_ref, intent.base_commit),
             None => {
-                let origin = git_effects::head(self.executor.git(), &plan.base_checkout).await?;
+                let origin = self.origin(&plan, move_commit.is_some()).await?;
                 let commit = move_commit.map(str::to_owned).unwrap_or(origin.commit);
                 (origin.base_ref, commit)
             }
@@ -245,6 +245,23 @@ impl WorktreeCreateService {
                 Err(failure(&code, &message))
             }
         }
+    }
+
+    /// Where a new checkout starts. A ticket starts from the fetched remote
+    /// default branch. A parallel run instead starts from the checkout it
+    /// lands back into, which holds its predecessors' unpushed work, and a
+    /// Move already carries the exact commit it verified.
+    async fn origin(
+        &self,
+        plan: &plan::CreatePlan,
+        moved: bool,
+    ) -> Result<git_effects::RepositoryHead, WorktreeCreateError> {
+        let git = self.executor.git();
+        if plan.ephemeral || moved {
+            return git_effects::head(git, &plan.base_checkout).await;
+        }
+        let _guard = self.executor.locks().acquire(&plan.repository).await;
+        super::remote_base::resolve(git, &plan.repository).await
     }
 
     /// The durable answer for an operation identity that is already settled.

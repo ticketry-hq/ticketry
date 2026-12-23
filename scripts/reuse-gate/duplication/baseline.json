@@ -461,7 +461,7 @@
   {
     "files": [
       "studio/src-tauri/crates/app/ticketry-desktop/src/desktop/commands/directory_trust.rs",
-      "studio/src-tauri/crates/foundation/ticketry-provider/tests/directory_trust.rs"
+      "studio/src-tauri/crates/foundation/ticketry-provider/tests/it/directory_trust.rs"
     ],
     "fragmentHash": "40e49206936df6d6",
     "tokens": 88,
@@ -560,7 +560,7 @@
   {
     "files": [
       "studio/src-tauri/crates/app/ticketry-dev-tools/src/bin/ticketry_graphql_adapter/planner.rs",
-      "studio/src-tauri/crates/surfaces/ticketry-planner/tests/lifecycle.rs"
+      "studio/src-tauri/crates/surfaces/ticketry-planner/tests/it/lifecycle.rs"
     ],
     "fragmentHash": "30a709914790dd42",
     "tokens": 55,
@@ -569,7 +569,7 @@
   {
     "files": [
       "studio/src-tauri/crates/app/ticketry-dev-tools/src/bin/ticketry_graphql_adapter/planner.rs",
-      "studio/src-tauri/crates/surfaces/ticketry-planner/tests/lifecycle.rs"
+      "studio/src-tauri/crates/surfaces/ticketry-planner/tests/it/lifecycle.rs"
     ],
     "fragmentHash": "7d05f4bb23c33003",
     "tokens": 62,
@@ -703,8 +703,8 @@
   },
   {
     "files": [
-      "studio/src-tauri/crates/app/ticketry-hook/tests/mcp_bridge.rs",
-      "studio/src-tauri/crates/app/ticketry-hook/tests/mcp_bridge.rs"
+      "studio/src-tauri/crates/app/ticketry-hook/tests/it/mcp_bridge.rs",
+      "studio/src-tauri/crates/app/ticketry-hook/tests/it/mcp_bridge.rs"
     ],
     "fragmentHash": "1c4462ff9b53ac8c",
     "tokens": 53,
@@ -712,8 +712,8 @@
   },
   {
     "files": [
-      "studio/src-tauri/crates/app/ticketry-hook/tests/mcp_bridge.rs",
-      "studio/src-tauri/crates/app/ticketry-hook/tests/mcp_bridge.rs"
+      "studio/src-tauri/crates/app/ticketry-hook/tests/it/mcp_bridge.rs",
+      "studio/src-tauri/crates/app/ticketry-hook/tests/it/mcp_bridge.rs"
     ],
     "fragmentHash": "4a3797b2a912e247",
     "tokens": 57,
@@ -721,8 +721,8 @@
   },
   {
     "files": [
-      "studio/src-tauri/crates/app/ticketry-hook/tests/mcp_bridge.rs",
-      "studio/src-tauri/crates/app/ticketry-hook/tests/mcp_bridge.rs"
+      "studio/src-tauri/crates/app/ticketry-hook/tests/it/mcp_bridge.rs",
+      "studio/src-tauri/crates/app/ticketry-hook/tests/it/mcp_bridge.rs"
     ],
     "fragmentHash": "54509a9835e69512",
     "tokens": 106,
@@ -730,8 +730,8 @@
   },
   {
     "files": [
-      "studio/src-tauri/crates/app/ticketry-hook/tests/mcp_bridge.rs",
-      "studio/src-tauri/crates/app/ticketry-hook/tests/mcp_bridge.rs"
+      "studio/src-tauri/crates/app/ticketry-hook/tests/it/mcp_bridge.rs",
+      "studio/src-tauri/crates/app/ticketry-hook/tests/it/mcp_bridge.rs"
     ],
     "fragmentHash": "7866ba881d001254",
     "tokens": 60,
@@ -739,8 +739,8 @@
   },
   {
     "files": [
-      "studio/src-tauri/crates/app/ticketry-hook/tests/mcp_bridge.rs",
-      "studio/src-tauri/crates/app/ticketry-hook/tests/mcp_bridge.rs"
+      "studio/src-tauri/crates/app/ticketry-hook/tests/it/mcp_bridge.rs",
+      "studio/src-tauri/crates/app/ticketry-hook/tests/it/mcp_bridge.rs"
     ],
     "fragmentHash": "7dd882d6a059f6c6",
     "tokens": 57,
@@ -748,8 +748,8 @@
   },
   {
     "files": [
-      "studio/src-tauri/crates/app/ticketry-hook/tests/mcp_bridge.rs",
-      "studio/src-tauri/crates/app/ticketry-hook/tests/mcp_bridge.rs"
+      "studio/src-tauri/crates/app/ticketry-hook/tests/it/mcp_bridge.rs",
+      "studio/src-tauri/crates/app/ticketry-hook/tests/it/mcp_bridge.rs"
     ],
     "fragmentHash": "d0d79da9eb20d358",
     "tokens": 105,
@@ -757,8 +757,8 @@
   },
   {
     "files": [
-      "studio/src-tauri/crates/app/ticketry-hook/tests/mcp_bridge.rs",
-      "studio/src-tauri/crates/app/ticketry-hook/tests/mcp_bridge/fragmented_response.rs"
+      "studio/src-tauri/crates/app/ticketry-hook/tests/it/mcp_bridge.rs",
+      "studio/src-tauri/crates/app/ticketry-hook/tests/it/mcp_bridge/fragmented_response.rs"
     ],
     "fragmentHash": "7dd882d6a059f6c6",
     "tokens": 64,
@@ -766,8 +766,8 @@
   },
   {
     "files": [
-      "studio/src-tauri/crates/app/ticketry-hook/tests/mcp_bridge.rs",
-      "studio/src-tauri/crates/app/ticketry-hook/tests/mcp_bridge/initialized_write_failure.rs"
+      "studio/src-tauri/crates/app/ticketry-hook/tests/it/mcp_bridge.rs",
+      "studio/src-tauri/crates/app/ticketry-hook/tests/it/mcp_bridge/initialized_write_failure.rs"
     ],
     "fragmentHash": "7dd882d6a059f6c6",
     "tokens": 64,
@@ -775,8 +775,8 @@
   },
   {
     "files": [
-      "studio/src-tauri/crates/app/ticketry-hook/tests/mcp_bridge.rs",
-      "studio/src-tauri/crates/app/ticketry-hook/tests/mcp_bridge/initialized_write_failure.rs"
+      "studio/src-tauri/crates/app/ticketry-hook/tests/it/mcp_bridge.rs",
+      "studio/src-tauri/crates/app/ticketry-hook/tests/it/mcp_bridge/initialized_write_failure.rs"
     ],
     "fragmentHash": "dd106a5e64755c6e",
     "tokens": 57,
@@ -784,8 +784,8 @@
   },
   {
     "files": [
-      "studio/src-tauri/crates/app/ticketry-hook/tests/mcp_bridge.rs",
-      "studio/src-tauri/crates/app/ticketry-hook/tests/mcp_bridge/repeated_initialize.rs"
+      "studio/src-tauri/crates/app/ticketry-hook/tests/it/mcp_bridge.rs",
+      "studio/src-tauri/crates/app/ticketry-hook/tests/it/mcp_bridge/repeated_initialize.rs"
     ],
     "fragmentHash": "7dd882d6a059f6c6",
     "tokens": 64,
@@ -793,8 +793,8 @@
   },
   {
     "files": [
-      "studio/src-tauri/crates/app/ticketry-hook/tests/mcp_bridge.rs",
-      "studio/src-tauri/crates/app/ticketry-hook/tests/mcp_bridge/repeated_initialize.rs"
+      "studio/src-tauri/crates/app/ticketry-hook/tests/it/mcp_bridge.rs",
+      "studio/src-tauri/crates/app/ticketry-hook/tests/it/mcp_bridge/repeated_initialize.rs"
     ],
     "fragmentHash": "d3aa04d81fce0be7",
     "tokens": 85,
@@ -802,8 +802,8 @@
   },
   {
     "files": [
-      "studio/src-tauri/crates/app/ticketry-hook/tests/mcp_bridge/fragmented_response.rs",
-      "studio/src-tauri/crates/app/ticketry-hook/tests/mcp_bridge/repeated_initialize.rs"
+      "studio/src-tauri/crates/app/ticketry-hook/tests/it/mcp_bridge/fragmented_response.rs",
+      "studio/src-tauri/crates/app/ticketry-hook/tests/it/mcp_bridge/repeated_initialize.rs"
     ],
     "fragmentHash": "451de43134631922",
     "tokens": 64,
@@ -811,8 +811,8 @@
   },
   {
     "files": [
-      "studio/src-tauri/crates/app/ticketry-hook/tests/mcp_runtime.rs",
-      "studio/src-tauri/crates/app/ticketry-hook/tests/mcp_typed_tools.rs"
+      "studio/src-tauri/crates/app/ticketry-hook/tests/it/mcp_runtime.rs",
+      "studio/src-tauri/crates/app/ticketry-hook/tests/it/mcp_typed_tools.rs"
     ],
     "fragmentHash": "6a5f7bc653c081b2",
     "tokens": 57,
@@ -820,8 +820,8 @@
   },
   {
     "files": [
-      "studio/src-tauri/crates/app/ticketry-hook/tests/mcp_runtime.rs",
-      "studio/src-tauri/crates/app/ticketry-hook/tests/mcp_typed_tools.rs"
+      "studio/src-tauri/crates/app/ticketry-hook/tests/it/mcp_runtime.rs",
+      "studio/src-tauri/crates/app/ticketry-hook/tests/it/mcp_typed_tools.rs"
     ],
     "fragmentHash": "a1dc545795069ed9",
     "tokens": 81,
@@ -1316,7 +1316,7 @@
   {
     "files": [
       "studio/src-tauri/crates/execution/ticketry-agent-execution/src/sprint_suggestions/test_fixture.rs",
-      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/sprint_planning_support/mod.rs"
+      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/it/sprint_planning_support/mod.rs"
     ],
     "fragmentHash": "d131d8a9f5d26cae",
     "tokens": 70,
@@ -1756,8 +1756,8 @@
   },
   {
     "files": [
-      "studio/src-tauri/crates/execution/ticketry-codex-app-server/tests/resident_client.rs",
-      "studio/src-tauri/crates/execution/ticketry-codex-app-server/tests/resident_client.rs"
+      "studio/src-tauri/crates/execution/ticketry-codex-app-server/tests/it/resident_client.rs",
+      "studio/src-tauri/crates/execution/ticketry-codex-app-server/tests/it/resident_client.rs"
     ],
     "fragmentHash": "4e8cef94eb8ec985",
     "tokens": 55,
@@ -1765,8 +1765,8 @@
   },
   {
     "files": [
-      "studio/src-tauri/crates/execution/ticketry-codex-app-server/tests/resident_client.rs",
-      "studio/src-tauri/crates/execution/ticketry-codex-app-server/tests/resident_client.rs"
+      "studio/src-tauri/crates/execution/ticketry-codex-app-server/tests/it/resident_client.rs",
+      "studio/src-tauri/crates/execution/ticketry-codex-app-server/tests/it/resident_client.rs"
     ],
     "fragmentHash": "cd6254f307abeefb",
     "tokens": 58,
@@ -1774,7 +1774,7 @@
   },
   {
     "files": [
-      "studio/src-tauri/crates/execution/ticketry-codex-app-server/tests/resident_client.rs",
+      "studio/src-tauri/crates/execution/ticketry-codex-app-server/tests/it/resident_client.rs",
       "studio/src-tauri/tests/mcp_acceptance/codex_rename.rs"
     ],
     "fragmentHash": "07b2d881158da5af",
@@ -1972,7 +1972,7 @@
   },
   {
     "files": [
-      "studio/src-tauri/crates/execution/ticketry-installation/tests/sprint_migration_chain.rs",
+      "studio/src-tauri/crates/execution/ticketry-installation/tests/it/sprint_migration_chain.rs",
       "studio/src-tauri/tests/final_schema_migration_chain.rs"
     ],
     "fragmentHash": "1865ab25420c0061",
@@ -4528,8 +4528,8 @@
   },
   {
     "files": [
-      "studio/src-tauri/crates/foundation/ticketry-provider/tests/claude_directory_trust.rs",
-      "studio/src-tauri/crates/foundation/ticketry-provider/tests/codex_directory_trust.rs"
+      "studio/src-tauri/crates/foundation/ticketry-provider/tests/it/claude_directory_trust.rs",
+      "studio/src-tauri/crates/foundation/ticketry-provider/tests/it/codex_directory_trust.rs"
     ],
     "fragmentHash": "5b7192db0bf23269",
     "tokens": 120,
@@ -4537,8 +4537,8 @@
   },
   {
     "files": [
-      "studio/src-tauri/crates/foundation/ticketry-provider/tests/claude_directory_trust.rs",
-      "studio/src-tauri/crates/foundation/ticketry-provider/tests/codex_directory_trust.rs"
+      "studio/src-tauri/crates/foundation/ticketry-provider/tests/it/claude_directory_trust.rs",
+      "studio/src-tauri/crates/foundation/ticketry-provider/tests/it/codex_directory_trust.rs"
     ],
     "fragmentHash": "654edf1b12f2f2f9",
     "tokens": 96,
@@ -4546,8 +4546,8 @@
   },
   {
     "files": [
-      "studio/src-tauri/crates/foundation/ticketry-provider/tests/claude_directory_trust.rs",
-      "studio/src-tauri/crates/foundation/ticketry-provider/tests/codex_directory_trust.rs"
+      "studio/src-tauri/crates/foundation/ticketry-provider/tests/it/claude_directory_trust.rs",
+      "studio/src-tauri/crates/foundation/ticketry-provider/tests/it/codex_directory_trust.rs"
     ],
     "fragmentHash": "9058491df617651a",
     "tokens": 50,
@@ -4555,8 +4555,8 @@
   },
   {
     "files": [
-      "studio/src-tauri/crates/foundation/ticketry-provider/tests/claude_directory_trust.rs",
-      "studio/src-tauri/crates/foundation/ticketry-provider/tests/codex_directory_trust.rs"
+      "studio/src-tauri/crates/foundation/ticketry-provider/tests/it/claude_directory_trust.rs",
+      "studio/src-tauri/crates/foundation/ticketry-provider/tests/it/codex_directory_trust.rs"
     ],
     "fragmentHash": "9f1464ba4b7ba66d",
     "tokens": 90,
@@ -4564,8 +4564,8 @@
   },
   {
     "files": [
-      "studio/src-tauri/crates/foundation/ticketry-provider/tests/claude_directory_trust.rs",
-      "studio/src-tauri/crates/foundation/ticketry-provider/tests/codex_directory_trust.rs"
+      "studio/src-tauri/crates/foundation/ticketry-provider/tests/it/claude_directory_trust.rs",
+      "studio/src-tauri/crates/foundation/ticketry-provider/tests/it/codex_directory_trust.rs"
     ],
     "fragmentHash": "a101fc488bf8781b",
     "tokens": 56,
@@ -4573,8 +4573,8 @@
   },
   {
     "files": [
-      "studio/src-tauri/crates/foundation/ticketry-provider/tests/claude_directory_trust.rs",
-      "studio/src-tauri/crates/foundation/ticketry-provider/tests/codex_directory_trust.rs"
+      "studio/src-tauri/crates/foundation/ticketry-provider/tests/it/claude_directory_trust.rs",
+      "studio/src-tauri/crates/foundation/ticketry-provider/tests/it/codex_directory_trust.rs"
     ],
     "fragmentHash": "b6c96004be817cba",
     "tokens": 77,
@@ -4582,8 +4582,8 @@
   },
   {
     "files": [
-      "studio/src-tauri/crates/foundation/ticketry-provider/tests/claude_directory_trust.rs",
-      "studio/src-tauri/crates/foundation/ticketry-provider/tests/codex_directory_trust.rs"
+      "studio/src-tauri/crates/foundation/ticketry-provider/tests/it/claude_directory_trust.rs",
+      "studio/src-tauri/crates/foundation/ticketry-provider/tests/it/codex_directory_trust.rs"
     ],
     "fragmentHash": "e818b4cdc630094d",
     "tokens": 63,
@@ -4591,8 +4591,8 @@
   },
   {
     "files": [
-      "studio/src-tauri/crates/foundation/ticketry-provider/tests/claude_directory_trust.rs",
-      "studio/src-tauri/crates/foundation/ticketry-provider/tests/codex_directory_trust.rs"
+      "studio/src-tauri/crates/foundation/ticketry-provider/tests/it/claude_directory_trust.rs",
+      "studio/src-tauri/crates/foundation/ticketry-provider/tests/it/codex_directory_trust.rs"
     ],
     "fragmentHash": "f64c461d0d847e9e",
     "tokens": 88,
@@ -4600,8 +4600,8 @@
   },
   {
     "files": [
-      "studio/src-tauri/crates/foundation/ticketry-provider/tests/directory_trust.rs",
-      "studio/src-tauri/crates/foundation/ticketry-provider/tests/directory_trust.rs"
+      "studio/src-tauri/crates/foundation/ticketry-provider/tests/it/directory_trust.rs",
+      "studio/src-tauri/crates/foundation/ticketry-provider/tests/it/directory_trust.rs"
     ],
     "fragmentHash": "9c382d25f2ed6846",
     "tokens": 54,
@@ -4627,8 +4627,8 @@
   },
   {
     "files": [
-      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/sprint_goal_crud.rs",
-      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/sprint_goal_crud.rs"
+      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/it/sprint_goal_crud.rs",
+      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/it/sprint_goal_crud.rs"
     ],
     "fragmentHash": "7e555cef8bbfb355",
     "tokens": 65,
@@ -4636,8 +4636,8 @@
   },
   {
     "files": [
-      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/sprint_goal_crud.rs",
-      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/sprint_run_identity.rs"
+      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/it/sprint_goal_crud.rs",
+      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/it/sprint_run_identity.rs"
     ],
     "fragmentHash": "9095d0bc986835d1",
     "tokens": 56,
@@ -4645,8 +4645,8 @@
   },
   {
     "files": [
-      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/sprint_goal_crud.rs",
-      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/sprint_suggestion_transitions.rs"
+      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/it/sprint_goal_crud.rs",
+      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/it/sprint_suggestion_transitions.rs"
     ],
     "fragmentHash": "bae6556f6eb6239f",
     "tokens": 54,
@@ -4654,8 +4654,8 @@
   },
   {
     "files": [
-      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/sprint_planning_support/mod.rs",
-      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/sprint_run_identity.rs"
+      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/it/sprint_planning_support/mod.rs",
+      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/it/sprint_run_identity.rs"
     ],
     "fragmentHash": "08050389f088519c",
     "tokens": 54,
@@ -4663,7 +4663,7 @@
   },
   {
     "files": [
-      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/sprint_planning_support/mod.rs",
+      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/it/sprint_planning_support/mod.rs",
       "studio/src-tauri/tests/agent_run_lifecycle.rs"
     ],
     "fragmentHash": "ab9dbca8b9dc006f",
@@ -4672,7 +4672,7 @@
   },
   {
     "files": [
-      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/sprint_planning_support/mod.rs",
+      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/it/sprint_planning_support/mod.rs",
       "studio/src-tauri/tests/document_save.rs"
     ],
     "fragmentHash": "263f398d62c29903",
@@ -4681,7 +4681,7 @@
   },
   {
     "files": [
-      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/sprint_planning_support/mod.rs",
+      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/it/sprint_planning_support/mod.rs",
       "studio/src-tauri/tests/terminal_output_activity.rs"
     ],
     "fragmentHash": "263f398d62c29903",
@@ -4690,7 +4690,7 @@
   },
   {
     "files": [
-      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/sprint_planning_support/mod.rs",
+      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/it/sprint_planning_support/mod.rs",
       "studio/src-tauri/tests/work_management_schema/state_views.rs"
     ],
     "fragmentHash": "263f398d62c29903",
@@ -4699,7 +4699,7 @@
   },
   {
     "files": [
-      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/sprint_planning_support/mod.rs",
+      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/it/sprint_planning_support/mod.rs",
       "studio/src-tauri/tests/work_management_status_facts.rs"
     ],
     "fragmentHash": "263f398d62c29903",
@@ -4708,7 +4708,7 @@
   },
   {
     "files": [
-      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/sprint_run_identity.rs",
+      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/it/sprint_run_identity.rs",
       "studio/src-tauri/tests/work_management_schema/project_aggregate_create.rs"
     ],
     "fragmentHash": "a3f9b45941776337",
@@ -4717,8 +4717,8 @@
   },
   {
     "files": [
-      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/sprint_suggestion_eligibility.rs",
-      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/sprint_suggestion_recording.rs"
+      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/it/sprint_suggestion_eligibility.rs",
+      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/it/sprint_suggestion_recording.rs"
     ],
     "fragmentHash": "fd8943230efad2e9",
     "tokens": 58,
@@ -4726,8 +4726,8 @@
   },
   {
     "files": [
-      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/sprint_suggestion_eligibility.rs",
-      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/sprint_suggestion_transitions.rs"
+      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/it/sprint_suggestion_eligibility.rs",
+      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/it/sprint_suggestion_transitions.rs"
     ],
     "fragmentHash": "a45ca11cb86fe1e9",
     "tokens": 76,
@@ -4735,8 +4735,8 @@
   },
   {
     "files": [
-      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/sprint_suggestion_eligibility.rs",
-      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/sprint_suggestion_transitions.rs"
+      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/it/sprint_suggestion_eligibility.rs",
+      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/it/sprint_suggestion_transitions.rs"
     ],
     "fragmentHash": "aa0d115cf1c961cf",
     "tokens": 55,
@@ -4744,8 +4744,8 @@
   },
   {
     "files": [
-      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/sprint_suggestion_recording.rs",
-      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/sprint_suggestion_transitions.rs"
+      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/it/sprint_suggestion_recording.rs",
+      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/it/sprint_suggestion_transitions.rs"
     ],
     "fragmentHash": "6ae6319f5adaf4d9",
     "tokens": 65,
@@ -4753,8 +4753,8 @@
   },
   {
     "files": [
-      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/sprint_suggestion_transitions.rs",
-      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/sprint_suggestion_transitions.rs"
+      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/it/sprint_suggestion_transitions.rs",
+      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/it/sprint_suggestion_transitions.rs"
     ],
     "fragmentHash": "0bfbd2fdb3a8103c",
     "tokens": 64,
@@ -4762,8 +4762,8 @@
   },
   {
     "files": [
-      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/sprint_suggestion_transitions.rs",
-      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/sprint_suggestion_transitions.rs"
+      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/it/sprint_suggestion_transitions.rs",
+      "studio/src-tauri/crates/surfaces/ticketry-graphql-schema/tests/it/sprint_suggestion_transitions.rs"
     ],
     "fragmentHash": "f45ed9305f1642ca",
     "tokens": 50,
@@ -5077,8 +5077,8 @@
   },
   {
     "files": [
-      "studio/src-tauri/crates/surfaces/ticketry-planner/tests/live_database.rs",
-      "studio/src-tauri/crates/surfaces/ticketry-planner/tests/live_database.rs"
+      "studio/src-tauri/crates/surfaces/ticketry-planner/tests/it/live_database.rs",
+      "studio/src-tauri/crates/surfaces/ticketry-planner/tests/it/live_database.rs"
     ],
     "fragmentHash": "0e0ec0442a68f8e7",
     "tokens": 89,

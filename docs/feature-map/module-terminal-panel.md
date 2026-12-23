@@ -93,4 +93,4 @@ Do not assert native output by reading `terminal-host` text. Shell tabs belong t
 
 The renderer-strategy link is explicitly historical: its WASM-first title and old decision are not shipping policy. No live walkthrough was performed for this entry; runnable native module-panel recovery and the source-only states named above remain unverified at the end-to-end level.
 
-- Runs reserves the SQLite writer before reading launch identities, matching launch settlement. `studio/src-tauri/crates/worktracking/ticketry-runs/tests/launch_preparation_contention.rs` holds a competing writer and proves launch preparation waits, commits once, and replays the same identity. This guards a false identity-conflict refusal when opening a second shell.
+- Runs reserves the SQLite writer before reading launch identities, matching launch settlement. `studio/src-tauri/crates/worktracking/ticketry-runs/tests/it/launch_preparation_contention.rs` holds a competing writer and proves launch preparation waits, commits once, and replays the same identity. This guards a false identity-conflict refusal when opening a second shell.

@@ -21,7 +21,7 @@ tokio = { workspace = true, features = ["full"] }
 
 ### BEGIN HAKARI SECTION
 [dependencies]
-async-graphql = { version = "7", features = ["chrono", "dataloader", "dynamic-schema"] }
+async-graphql = { version = "7", default-features = false, features = ["chrono", "dataloader", "dynamic-schema"] }
 byteorder = { version = "1" }
 bytes = { version = "1", features = ["serde"] }
 chrono = { version = "0.4", default-features = false, features = ["clock", "serde"] }
@@ -88,8 +88,6 @@ byteorder = { version = "1" }
 bytes = { version = "1", features = ["serde"] }
 cc = { version = "1", default-features = false, features = ["parallel"] }
 crypto-common = { version = "0.1", default-features = false, features = ["std"] }
-darling = { version = "0.20" }
-darling_core = { version = "0.20", default-features = false, features = ["suggestions"] }
 deranged = { version = "0.5" }
 derive_more = { version = "2", features = ["add", "add_assign"] }
 derive_more-impl = { version = "2", features = ["add", "add_assign", "debug"] }

@@ -88,7 +88,7 @@ releases its merge turn transactionally.
 
 ## Verifying it
 
-Real-Git recovery and dirty/rebasing-base tests live in `studio/src-tauri/crates/execution/ticketry-workspace-runtime/tests/run_worktree_integration/`; run `CARGO_INCREMENTAL=0 cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-workspace-runtime --test run_worktree_integration`. Composed live-agent discard refusal and pipeline cancellation are covered by `studio/src-tauri/tests/worktree_discard.rs`. `studio/src/test/overhaulWorktreeDiscardRuntimeAcceptance.test.tsx` checks the visible refusal reason; the browser refusal case injects that response and does not prove the backend live-agent guard.
+Real-Git recovery and dirty/rebasing-base tests live in `studio/src-tauri/crates/execution/ticketry-workspace-runtime/tests/it/run_worktree_integration/`; run `CARGO_INCREMENTAL=0 cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-workspace-runtime --test it run_worktree_integration::`. Composed live-agent discard refusal and pipeline cancellation are covered by `studio/src-tauri/tests/worktree_discard.rs`. `studio/src/test/overhaulWorktreeDiscardRuntimeAcceptance.test.tsx` checks the visible refusal reason; the browser refusal case injects that response and does not prove the backend live-agent guard.
 
 Observe `worktree-block`, `worktree-details`, `workspace-tab-changes`, `independent-changes-workspace`, `module-version-control`, `task-worktree-changes`, `changes-worktree-switcher`, `changes-branch-inspector`, `changes-workspace-scroll`, `changes-workspace`, `changes-files-column`, `changes-diff-column`, `changes-diff-resize-handle`, `changes-diff-scroll-region`, `patch-viewer` and `raw-patch`. Accessible controls include **Choose checkout**, listbox **Current worktree checkouts**, file lists **Module changed files** / **Cumulative changed files**, region **File diff content**, separator **Resize changed files and diff**, and toolbar **Changes commands**. Inspect `aria-selected` on checkout options, `aria-pressed` on file buttons and Branch, directory `aria-expanded`, and separator `aria-valuenow`; these are production selectors from the Relevant code, not fixture IDs.
 
@@ -120,23 +120,23 @@ For durable proof, read back `WorktreeStatus`, `WorktreeChanges`, `ModuleVersion
 | `studio/e2e/features/worktrees-and-changes.spec.ts`: `@case-overhaul-web-15`, current checkout-switcher/inspector DOM order, keyboard cancel and confirmation against a real dirty checkout. | `bun run --cwd studio test:e2e:feature worktrees-and-changes` |
 | `studio/e2e/features/worktrees-and-changes.spec.ts`: long-diff keyboard reading/resizing, raw fallback and short-window cases (`@case-changes-long-diff-keyboard`, `@case-changes-raw-diff-fallback`, `@case-changes-columns-resize-narrow`, `@case-changes-short-window-column`, `@case-changes-short-window-last-checkout`). | `bun run --cwd studio test:e2e:feature worktrees-and-changes` |
 
-`studio/src-tauri/crates/execution/ticketry-workspace-runtime/tests/post_integration_status.rs`
+`studio/src-tauri/crates/execution/ticketry-workspace-runtime/tests/it/post_integration_status.rs`
 executes the production generated GraphQL schema with an unfiltered, limit-one
 Worktree query. Its mandatory edition filter excludes Core rows before pagination
 in Pocock, while Core returns the retained run row. The same file checks status
 for indexed active, conflict and integrated rows through a freshly composed public
-service. Run `cargo +1.95.0 test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-workspace-runtime --test post_integration_status`
+service. Run `cargo +1.95.0 test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-workspace-runtime --test it post_integration_status::`
 and repeat with `--features ticketry-edition/edition-core`.
 
 Automatic core run cleanup and post-integration status have dedicated Rust real-Git
-coverage in `studio/src-tauri/crates/execution/ticketry-workspace-runtime/tests/integrated_run_cleanup.rs`
-and `studio/src-tauri/crates/execution/ticketry-workspace-runtime/tests/post_integration_status.rs`.
+coverage in `studio/src-tauri/crates/execution/ticketry-workspace-runtime/tests/it/integrated_run_cleanup.rs`
+and `studio/src-tauri/crates/execution/ticketry-workspace-runtime/tests/it/post_integration_status.rs`.
 The public-service two-repository regressions in
-`studio/src-tauri/crates/execution/ticketry-workspace-runtime/tests/integrated_run_cleanup/isolation.rs`
+`studio/src-tauri/crates/execution/ticketry-workspace-runtime/tests/it/integrated_run_cleanup/isolation.rs`
 remove the first repository or fail its journal settlement, then verify that the
 unrelated repository's eligible checkout, branch and row are removed and that the
 failed subject remains recoverable with a diagnostic. Run
-`cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-workspace-runtime --features ticketry-edition/edition-core --test integrated_run_cleanup isolation`.
+`cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-workspace-runtime --features ticketry-edition/edition-core --test it integrated_run_cleanup::isolation`.
 These background-service regressions do not claim browser coverage. The mounted
 `overhaul-848` case verifies the displayed status and retained discard/cancel
 controls. `studio/src-tauri/crates/execution/ticketry-agent-execution/tests/it/integrated_cleanup_reconciliation.rs`

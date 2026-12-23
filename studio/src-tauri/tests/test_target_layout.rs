@@ -3,10 +3,14 @@
 //! `autotests` is off so the cross-slice tests can share one binary, which
 //! means Cargo no longer notices a new file by itself. This contract does, and
 //! it keeps tests that need their own process out of the shared one.
+//!
+//! Workspace crates follow the same rule in Cargo's own layout: tests live in
+//! `tests/it/`, one binary per crate, and only a test that needs its own
+//! process is a file directly in `tests/`.
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// Source text that changes process-wide state, or a fixture that does.
 const NEEDS_OWN_PROCESS: &[&str] = &[
@@ -23,6 +27,13 @@ const NEEDS_OWN_PROCESS: &[&str] = &[
     "PlacementEnvironment",
     "worktree_completion_git",
 ];
+
+/// Crates whose test files stay separate for another reason: scripts and docs
+/// select the chat host's live and pinned-runtime tests by target name.
+const SEPARATE_CRATE_TARGETS: &[&str] = &["ticketry-chat-host"];
+
+/// The one file per shared crate binary that may install its process logger.
+const SHARED_CRATE_LOGGERS: &[&str] = &["ticketry-agent-execution/launch_delivery"];
 
 fn read(path: &Path) -> String {
     fs::read_to_string(path).unwrap_or_else(|error| panic!("read {}: {error}", path.display()))
@@ -129,5 +140,91 @@ fn terminal_tests_share_one_environment_lock() {
             second_copy, None,
             "tests/{name}.rs must `use crate::common` instead of compiling its own copy"
         );
+    }
+}
+
+/// Every workspace crate's `tests/` directory.
+fn crate_test_directories() -> Vec<(String, PathBuf)> {
+    let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("crates");
+    let mut directories = Vec::new();
+    for tier in fs::read_dir(crates).expect("read crates/") {
+        let Ok(tier) = fs::read_dir(tier.expect("read crates/ entry").path()) else {
+            continue;
+        };
+        for package in tier {
+            let package = package.expect("read crate tier entry");
+            let tests = package.path().join("tests");
+            if tests.is_dir() {
+                let name = package.file_name().into_string().expect("UTF-8 crate name");
+                directories.push((name, tests));
+            }
+        }
+    }
+    assert!(!directories.is_empty(), "no crate tests found");
+    directories
+}
+
+/// The `.rs` files directly in `directory`, by stem.
+fn rust_files(directory: &Path) -> Vec<String> {
+    let Ok(entries) = fs::read_dir(directory) else {
+        return Vec::new();
+    };
+    entries
+        .map(|entry| entry.expect("read test directory entry").file_name())
+        .filter_map(|name| Some(name.to_str()?.strip_suffix(".rs")?.to_owned()))
+        .collect()
+}
+
+#[test]
+fn crate_tests_share_one_binary_per_crate() {
+    let needs_own_process = |file: &str, source: &str| {
+        NEEDS_OWN_PROCESS.iter().copied().find(|text| {
+            let own_logger =
+                *text == "configure_process_file_log(" && SHARED_CRATE_LOGGERS.contains(&file);
+            source.contains(text) && !own_logger
+        })
+    };
+    for (package, tests) in crate_test_directories() {
+        let separate = rust_files(&tests);
+        let shared = tests.join("it");
+        let has_shared = shared.join("main.rs").is_file();
+        if (has_shared || separate.len() > 1) && !SEPARATE_CRATE_TARGETS.contains(&package.as_str())
+        {
+            for name in &separate {
+                assert!(
+                    needs_own_process(name, &sources(&tests, name)).is_some(),
+                    "{package}: move tests/{name}.rs into tests/it/ and list it in \
+                     tests/it/main.rs; it links another binary for no reason"
+                );
+            }
+        }
+        if !has_shared {
+            continue;
+        }
+
+        let files = rust_files(&shared);
+        let all: String = files
+            .iter()
+            .map(|name| read(&shared.join(format!("{name}.rs"))))
+            .collect();
+        for name in files.iter().filter(|name| *name != "main") {
+            assert!(
+                all.contains(&format!("mod {name};"))
+                    || all.contains(&format!("#[path = \"{name}.rs\"]")),
+                "{package}: tests/it/{name}.rs never runs; list it in tests/it/main.rs"
+            );
+            let source = sources(&shared, name);
+            if let Some(text) = needs_own_process(&format!("{package}/{name}"), &source) {
+                panic!(
+                    "{package}: tests/it/{name}.rs uses `{text}`; move it to tests/{name}.rs \
+                     so it gets its own process"
+                );
+            }
+            // `--exact` with a bare name matches no test here, and that passes.
+            assert!(
+                !source.contains("current_exe()") || source.contains(&format!("\"{name}::")),
+                "{package}: tests/it/{name}.rs reruns itself; name the test \"{name}::<test>\""
+            );
+        }
     }
 }

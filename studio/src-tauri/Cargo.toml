@@ -220,7 +220,7 @@ members = [
 resolver = "2"
 
 [workspace.dependencies]
-async-graphql = { version = "=7.0.19", features = ["dynamic-schema"] }
+async-graphql = { version = "=7.0.19", default-features = false, features = ["dynamic-schema"] }
 async-trait = "=0.1.92"
 axum = { version = "=0.8.9", features = ["ws"] }
 base64 = "0.22"
@@ -240,7 +240,7 @@ rustls-pki-types = "=1.15.1"
 rustls-platform-verifier = "=0.7.0"
 rmcp = { version = "=3.0.0" }
 sea-orm = { version = "=2.0.1", features = ["runtime-tokio-rustls", "seaography", "sqlx-postgres", "sqlx-sqlite"] }
-sea-orm-migration = { version = "=2.0.1", features = ["runtime-tokio-rustls", "sqlx-sqlite"] }
+sea-orm-migration = { version = "=2.0.1", default-features = false, features = ["runtime-tokio-rustls", "sqlx-sqlite"] }
 seaography = { version = "=2.0.0-rc.9", default-features = false, features = ["field-camel-case", "macros", "with-chrono", "with-json"] }
 seaolim = { git = "https://github.com/charleeagni/seaolim", rev = "29f24172be1ab423e9b8b14b11ba1fa73452f1cd" }
 serde = { version = "=1.0.229", features = ["derive"] }
@@ -304,6 +304,11 @@ debug = "line-tables-only"
 incremental = true
 
 [profile.dev.package."*"]
+debug = false
+
+# Fifty generated database entities: their debug information is over half of the
+# crate and is copied into the incremental cache. Panics still name their line.
+[profile.dev.package.ticketry-entities]
 debug = false
 
 [profile.release]

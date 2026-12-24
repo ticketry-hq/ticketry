@@ -58,7 +58,7 @@ fn target_slice_graph_is_acyclic() {
 }
 
 #[test]
-fn tauri_commands_live_only_in_the_desktop_shell() {
+fn tauri_commands_live_only_in_the_window_shells() {
     let declaring = modules_declaring_tauri_commands();
 
     let stale: Vec<_> = ALLOWED_COMMAND_MODULES_OUTSIDE_DESKTOP
@@ -73,13 +73,14 @@ fn tauri_commands_live_only_in_the_desktop_shell() {
 
     let offenders: Vec<_> = declaring
         .iter()
-        .filter(|module| slice_of(module).as_deref() != Some("desktop"))
+        // The desktop window and the phone window are the two shells.
+        .filter(|module| !matches!(slice_of(module).as_deref(), Some("desktop" | "phone")))
         .filter(|module| !ALLOWED_COMMAND_MODULES_OUTSIDE_DESKTOP.contains(&module.as_str()))
         .collect();
     assert!(
         offenders.is_empty(),
         "`#[tauri::command]` is shell composition and belongs to the desktop \
-         slice; found declarations in: {offenders:?}"
+         or phone slice; found declarations in: {offenders:?}"
     );
 }
 

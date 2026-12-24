@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  ATTIC, binding, BUG, CANCELLED, DONE, IMPLEMENT, PHONE, READY, REVIEW,
+  ATTIC, binding, BUG, CANCELLED, DONE, IDEAS, IMPLEMENT, PHONE, rawId, READY, REVIEW,
   sampleId, sampleLinks, sampleProjectOpen, sampleTicket, SITE, STORY,
   type SampleProjectChange,
 } from "../testing/sampleProject";
 import type { PhoneTicketFieldsFragment } from "../generated/phoneTickets.documents";
+import {
+  NO_LAUNCH_CHOICES, type LaunchChoices, type SavedLaunch,
+} from "../../../features/settings/launch-choices/launchChoices";
 import { onlyRun, type PhoneRun } from "../phoneData";
 import { moveOptions } from "./moveOptions";
 import { boardWithoutRuns, boardWithRuns } from "./phoneBoard";
@@ -140,6 +143,24 @@ describe("starting", () => {
     expect(start([sampleTicket(1, { state: IMPLEMENT })], { activated: ["claude", "gemini"] }))
       .toMatchObject({ agents: ["claude"], suggestedAgent: "claude" });
     expect(start([sampleTicket(1)], { defaultAgent: "gemini" }).suggestedAgent).toBe("claude");
+  });
+
+  it("offers the model saved for the ticket, its closest parent or its state", () => {
+    const { board, catalog } = sampleBoard([sampleTicket(1, { parent: 2 }), sampleTicket(2)]);
+    const offer = (launchChoices: Partial<LaunchChoices>) => {
+      const { savedModel, suggestedAgent } = startOptions(
+        board, { ...catalog, launchChoices: { ...NO_LAUNCH_CHOICES, ...launchChoices } }, ticketId(1),
+      );
+      return [savedModel, suggestedAgent];
+    };
+    const saved = (provider: string, model: string) => ({ choice: { provider, model } }) as SavedLaunch;
+    const stages = { [`${rawId("type", STORY)}:${rawId("state", IDEAS)}`]: saved("codex", "gpt-6.3-astra") };
+    const parent = { [rawId("ticket", 2)]: saved("claude", "claude-opus-5-6") };
+    expect(offer({})).toEqual([null, "claude"]);
+    expect(offer({ stages })).toEqual(["GPT-6.3 Astra", "codex"]);
+    expect(offer({ stages, tickets: parent })).toEqual(["Opus 5.6", "claude"]);
+    expect(offer({ tickets: { ...parent, [rawId("ticket", 1)]: saved("codex", "gpt-6.3-astra") } }))
+      .toEqual(["GPT-6.3 Astra", "codex"]);
   });
 
   it.each([

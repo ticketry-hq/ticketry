@@ -2,6 +2,8 @@ import {
   isRunNowEligible,
   RUN_NOW_TARGET_STATE,
 } from "../../../features/work-items/runNowEligibility";
+import { modelDisplayName } from "../../../features/agent-start/modelNames";
+import { resolveSavedLaunch, savedForStage } from "../../../features/settings/launch-choices/launchChoices";
 import { isResolved } from "../../../shared/utilities/display";
 import type { PhoneBoard, PhoneTicket, StartOptions } from "../phoneData";
 import { PHONE_AGENTS, type PhoneCatalog } from "./phoneCatalog";
@@ -40,9 +42,18 @@ const NOT_ON_THE_BOARD: StartOptions = {
   waitingFor: [],
   agents: [],
   suggestedAgent: PHONE_AGENTS[0],
+  savedModel: null,
   buildNow: null,
   group: null,
 };
+
+/** The ticket, then its parents, closest first. */
+function lineageOf(board: PhoneBoard, ticket: PhoneTicket): string[] {
+  const ids: string[] = [];
+  for (let at: PhoneTicket | undefined = ticket; at && !ids.includes(at.id);
+    at = at.parentId ? board.ticketById.get(at.parentId) : undefined) ids.push(at.id);
+  return ids;
+}
 
 /** How an agent can start on this ticket, or why none can. */
 export function startOptions(
@@ -53,6 +64,11 @@ export function startOptions(
   const ticket = board.ticketById.get(ticketId);
   if (!ticket) return NOT_ON_THE_BOARD;
   const binding = stageBinding(catalog, ticket, ticket.stateId);
+  const saved = resolveSavedLaunch(
+    catalog.launchChoices,
+    lineageOf(board, ticket),
+    savedForStage(catalog.launchChoices, ticket.typeId, ticket.stateId),
+  ).choice;
   const children = board.childrenOf.get(ticket.id) ?? [];
   const openChildren = children.filter((child) => !isSatisfied(board, child.id)).length;
   const canBuildNow = isRunNowEligible(
@@ -67,7 +83,8 @@ export function startOptions(
       .filter((id) => !isSatisfied(board, id))
       .flatMap((id) => board.ticketById.get(id) ?? []),
     agents: catalog.agents,
-    suggestedAgent: suggestedAgent(catalog, binding?.agent),
+    suggestedAgent: suggestedAgent(catalog, saved?.provider ?? binding?.agent),
+    savedModel: saved ? modelDisplayName(saved.model) : null,
     buildNow: canBuildNow ? { targetState: RUN_NOW_TARGET_STATE } : null,
     group: binding?.subtree_run_enabled && openChildren > 0 ? { count: openChildren } : null,
   };

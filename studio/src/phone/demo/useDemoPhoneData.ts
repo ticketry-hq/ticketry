@@ -3,7 +3,7 @@ import { useMemo, useSyncExternalStore } from "react";
 import type { Loaded, MoveOption, PhoneData, StartOptions, TicketDetail } from "../data/phoneData";
 import type { RunConversation } from "../link/runConversation";
 import type { DemoMac, DemoState } from "./demoMac";
-import { DEMO_STATES, type DemoTicket } from "./demoTickets";
+import { DEMO_STATES, demoId, type DemoTicket } from "./demoTickets";
 
 const isMet = (ticket: DemoTicket | undefined) =>
   !ticket || ["review", "done", "cancelled"].includes(ticket.stateId);
@@ -21,6 +21,7 @@ function startOptions(state: DemoState, ticketId: string): StartOptions {
     waitingFor: ticket.blockedBy.map(find).filter((other): other is DemoTicket => !isMet(other)),
     agents: ["claude", "codex"],
     suggestedAgent: "claude",
+    savedModel: ticketId === demoId(915) ? "Opus 5.6" : null,
     buildNow: ticket.stateId === "ideas" && !children.length ? { targetState: "Implement" } : null,
     group: open.length ? { count: open.length } : null,
   };

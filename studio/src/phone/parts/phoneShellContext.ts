@@ -20,10 +20,11 @@ export interface StartInput {
   readonly ticket: PhoneTicket;
   readonly agent: "claude" | "codex";
   /**
-   * `build` moves the ticket on and lets its new state choose the agent. `mac`
-   * only waits: a move already had Ticketry start one.
+   * `build` moves the ticket on and lets its new state choose the agent. `own`
+   * uses what is saved for the ticket. `mac` only waits: a move already had
+   * Ticketry start one.
    */
-  readonly how: "start" | "build" | "mac";
+  readonly how: "start" | "build" | "own" | "mac";
   /** With `mac`, the ticket's newest run before the move: by now that may be the new one. */
   readonly newestBefore?: string | null;
 }

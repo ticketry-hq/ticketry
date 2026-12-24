@@ -22,6 +22,7 @@ const AGENT_SETTINGS = "This state's agent settings do not work. Fix them in Tic
 const NO_CHAT_HOST = "Chat is not running on your Mac. Open Ticketry there and turn it on.";
 const BOARD_CHANGED = "The ticket changed meanwhile. Look at it and try again.";
 const OTHER_MAC = "This ticket's agent runs on another Mac, which has not answered. Wake that Mac, then try again.";
+const SAVED_MODEL = "The model saved for this ticket cannot run on your Mac now. Pick an agent here instead.";
 const DID_NOT_START = "The agent did not start on your Mac. Try again.";
 
 const SENTENCES: Readonly<Record<string, string>> = {
@@ -48,6 +49,10 @@ const SENTENCES: Readonly<Record<string, string>> = {
   previous_run_unconfirmed: "The agent before this one is still stopping. Try again in a moment.",
   terminal_launch_busy: "An agent is already starting on this ticket. Wait a moment.",
   terminal_launch_conflict: "An agent is already starting on this ticket. Wait a moment.",
+  launch_set_to_other_mac: "This ticket is set to run on another Mac. Start it there, or change that in Ticketry.",
+  launch_choice_invalid: SAVED_MODEL,
+  launch_model_unavailable: SAVED_MODEL,
+  antigravity_chat_only: SAVED_MODEL,
   chat_host_unavailable: NO_CHAT_HOST,
   chat_provider_unsupported: "This agent cannot be steered from the phone. Start it in Ticketry on the Mac.",
   chat_profile_unsupported: "This state uses a Codex profile, which only runs on the Mac. Start it there.",

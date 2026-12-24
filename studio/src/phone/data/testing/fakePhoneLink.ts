@@ -43,6 +43,8 @@ export class FakeMac {
   descriptions = new Map<string, string>();
   project = sampleProjectOpen();
   links = sampleLinks();
+  /** The value of the person's saved launch choices, as the Mac stores it. */
+  launchChoices: unknown = {};
   readonly streams: FakeStream[] = [];
   /** Every GraphQL call, in order. */
   readonly calls: { readonly name: string; readonly variables: Record<string, unknown> }[] = [];
@@ -61,6 +63,12 @@ export class FakeMac {
     }),
     WorkTrackerProjectOpen: () => this.project,
     LoadModuleLinks: () => this.links,
+    LoadLaunchChoices: () => ({
+      launch_choice_setting: {
+        __typename: "AppSetting", scope: "person", key: "launch_choices",
+        value: this.launchChoices, updated_at: "2026-08-22T10:00:00Z",
+      },
+    }),
     PhoneTickets: () => ({ tickets: { __typename: "Connection", nodes: this.tickets } }),
     WorkTrackerWorkItem: ({ id }) => ({
       work_item: {

@@ -56,13 +56,14 @@ function StartChoices({ ticket, options }: { ticket: PhoneTicket; options: Start
   const mode = chosenMode && offered[chosenMode] ? chosenMode : firstMode(options);
   const agent =
     chosenAgent && options.agents.includes(chosenAgent) ? chosenAgent : options.suggestedAgent;
+  const savedModel = chosenAgent ? null : options.savedModel;
   const stateName = board.stateById.get(ticket.stateId)?.name ?? "its state";
   const count = options.group?.count ?? 0;
 
   const go = () => {
     closeSheet();
     if (mode === "group") startGroup(ticket, count);
-    else start({ ticket, agent, how: mode === "build" ? "build" : "start" });
+    else start({ ticket, agent, how: mode === "build" ? "build" : savedModel ? "own" : "start" });
   };
 
   return (
@@ -101,12 +102,23 @@ function StartChoices({ ticket, options }: { ticket: PhoneTicket; options: Start
       )}
       {mode === "one" ? (
         <div className="two agents">
+          {options.savedModel && (
+            <button
+              type="button"
+              className="opt saved"
+              aria-pressed={savedModel !== null}
+              onClick={() => setAgent(null)}
+            >
+              {options.savedModel}
+              <small className="mut">Saved for this ticket</small>
+            </button>
+          )}
           {options.agents.map((name) => (
             <button
               key={name}
               type="button"
               className="opt"
-              aria-pressed={agent === name}
+              aria-pressed={!savedModel && agent === name}
               onClick={() => setAgent(name)}
             >
               {agentName(name)}
@@ -123,7 +135,7 @@ function StartChoices({ ticket, options }: { ticket: PhoneTicket; options: Start
           ? "Move and start"
           : mode === "group"
             ? "Start 1 agent"
-            : `Start ${agentName(agent)}`}
+            : `Start ${savedModel ?? agentName(agent)}`}
       </button>
     </>
   );

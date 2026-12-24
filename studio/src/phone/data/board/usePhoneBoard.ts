@@ -5,6 +5,8 @@ import { useAgentStatusSelection } from "../../../features/agents/status/hooks";
 import { LoadModuleLinksDocument } from "../../../features/module-links/generated/moduleLinks.documents";
 import { WorkTrackerProjectOpenDocument } from "../../../features/projects/generated/projects.documents";
 import type { WorkTrackerProjectOpenQuery } from "../../../features/projects/generated/projects.documents";
+import { LoadLaunchChoicesDocument } from "../../../features/settings/generated/launchChoices.documents";
+import { decodeLaunchChoices } from "../../../features/settings/launch-choices/launchChoices";
 import { compactWorktrackerId } from "../../../shared/api/generatedWorktracker";
 import { studioApolloClient } from "../../../shared/apollo/client";
 import type { AgentStatusData } from "../../../features/agents/status/types";
@@ -30,11 +32,13 @@ export function usePhoneBoard(projectId: string | null): PhoneBoardData | null {
   const open = useQuery(WorkTrackerProjectOpenDocument, byProject).data;
   const tickets = useQuery(PhoneTicketsDocument, byProject).data;
   const links = useQuery(LoadModuleLinksDocument, shared).data;
+  // Not saved with the board: without it the phone offers the state's own agent.
+  const choices = useQuery(LoadLaunchChoicesDocument, shared).data?.launch_choice_setting?.value;
   const runs = useAgentStatusSelection(selectRuns, sameRuns);
 
   const catalog = useMemo(
-    () => open && links ? phoneCatalog(open as WorkTrackerProjectOpenQuery, links) : null,
-    [open, links],
+    () => open && links ? phoneCatalog(open as WorkTrackerProjectOpenQuery, links, decodeLaunchChoices(choices)) : null,
+    [open, links, choices],
   );
   const rows = tickets?.tickets.nodes;
   const withoutRuns = useMemo(

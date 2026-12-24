@@ -24,6 +24,21 @@ describe("starting", () => {
     await waitFor(() => expect(mac.read().runs.get("t-803")?.label).toBe("working"));
   });
 
+  it("starts the model saved for the ticket, unless another agent is picked", async () => {
+    const { mac } = renderDemoPhone(ticket(915));
+    tap(button("Start…"));
+    expect(sheet().getByRole("button", { name: /^Opus 5.6/ })).toHaveAttribute("aria-pressed", "true");
+    expect(sheet().getByRole("button", { name: "Claude" })).toHaveAttribute("aria-pressed", "false");
+    tap(sheet().getByRole("button", { name: "Codex" }));
+    expect(sheet().getByRole("button", { name: "Start Codex" })).toBeVisible();
+    tap(sheet().getByRole("button", { name: /^Opus 5.6/ }));
+    tap(sheet().getByRole("button", { name: "Start Opus 5.6" }));
+    await waitFor(() => expect(mac.read().runs.has("t-915")).toBe(true));
+    expect(mac.calls).toEqual([
+      { action: "start", input: { requestId: expect.any(String), ticketId: "t-915", agent: null } },
+    ]);
+  });
+
   it("offers to explore an idea or build it now", async () => {
     const { mac } = renderDemoPhone(ticket(716));
     tap(button("Start…"));

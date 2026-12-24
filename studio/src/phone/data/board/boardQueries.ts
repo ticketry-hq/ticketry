@@ -3,6 +3,7 @@ import type { LoadModuleLinksQuery } from "../../../features/module-links/genera
 import { WorkTrackerProjectOpenDocument } from "../../../features/projects/generated/projects.documents";
 import type { WorkTrackerProjectOpenQuery } from "../../../features/projects/generated/projects.documents";
 import { readProjectOpen, readProjects } from "../../../features/projects/queries/readTransport";
+import { LoadLaunchChoicesDocument } from "../../../features/settings/generated/launchChoices.documents";
 import { compactWorktrackerId } from "../../../shared/api/generatedWorktracker";
 import { studioApolloClient } from "../../../shared/apollo/client";
 import { PhoneTicketsDocument, type PhoneTicketsQuery } from "../generated/phoneTickets.documents";
@@ -21,11 +22,12 @@ export async function loadTickets(projectId: string): Promise<void> {
   });
 }
 
-/** States, types, modules, agents, and which modules have a folder. */
+/** States, types, modules, agents, saved models, and which modules have a folder. */
 export async function loadCatalog(projectId: string): Promise<void> {
   await Promise.all([
     readProjectOpen(projectId),
     studioApolloClient().query({ query: LoadModuleLinksDocument, fetchPolicy: "network-only" }),
+    studioApolloClient().query({ query: LoadLaunchChoicesDocument, fetchPolicy: "network-only" }),
   ]);
 }
 

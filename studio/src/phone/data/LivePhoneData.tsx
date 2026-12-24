@@ -16,6 +16,7 @@ const NOTHING_LOADED: StartOptions = {
   waitingFor: [],
   agents: [],
   suggestedAgent: "claude",
+  savedModel: null,
   buildNow: null,
   group: null,
 };

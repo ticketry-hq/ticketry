@@ -2,6 +2,7 @@ import type { LoadModuleLinksQuery } from "../../../features/module-links/genera
 import type { WorkTrackerProjectOpenQuery } from "../../../features/projects/generated/projects.documents";
 import { visibleModules } from "../../../features/projects/modulePresentation";
 import { modulesFromProjectOpen } from "../../../features/projects/queries/readTransport";
+import { NO_LAUNCH_CHOICES, type LaunchChoices } from "../../../features/settings/launch-choices/launchChoices";
 import { issueType, normalizedCatalog } from "../../../features/workflows/queries/projectCatalog";
 import { assembleScopedWorkflowSettings } from "../../../features/workflows/queries/scopedWorkflowSettings";
 import { publicWorktrackerId } from "../../../shared/api/generatedWorktracker";
@@ -31,6 +32,8 @@ export interface PhoneCatalog {
   readonly agents: readonly PhoneAgent[];
   /** The agent of a stage that names none. */
   readonly defaultAgent: string | null;
+  /** The models the person saved on tickets and states, on the Mac. */
+  readonly launchChoices: LaunchChoices;
 }
 
 export function phoneState(state: State): PhoneState {
@@ -45,6 +48,7 @@ export function phoneState(state: State): PhoneState {
 export function phoneCatalog(
   open: WorkTrackerProjectOpenQuery,
   links: LoadModuleLinksQuery,
+  launchChoices: LaunchChoices = NO_LAUNCH_CHOICES,
 ): PhoneCatalog | null {
   const project = open.project.nodes[0];
   if (!project) return null;
@@ -100,5 +104,6 @@ export function phoneCatalog(
     ])),
     agents: PHONE_AGENTS.filter((agent) => activated.has(agent)),
     defaultAgent: catalog.globalDefault?.provider ?? null,
+    launchChoices,
   };
 }

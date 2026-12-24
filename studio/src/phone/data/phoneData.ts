@@ -124,6 +124,8 @@ export interface StartOptions {
   readonly waitingFor: readonly PhoneTicket[];
   readonly agents: readonly ("claude" | "codex")[];
   readonly suggestedAgent: "claude" | "codex";
+  /** The model saved for this ticket on the Mac, which a start uses unless the person picks an agent. */
+  readonly savedModel: string | null;
   /** Present for a Story in Ideas with no sub-tickets. */
   readonly buildNow: { readonly targetState: string } | null;
   /** Present when it has open sub-tickets that can run one at a time. */

@@ -10,6 +10,7 @@ import { PhoneApp } from "./PhoneApp";
 import { createBrowserPhoneLink } from "./link/browserPhoneLink";
 import type { PhoneLink } from "./link/phoneLink";
 import { createTauriPhoneLink } from "./link/tauriPhoneLink";
+import { stayAboveKeyboard } from "./parts/aboveKeyboard";
 import { StartupFailure, StartupFailureBoundary } from "./startupFailure";
 
 function createPhoneLink(): PhoneLink {
@@ -26,6 +27,8 @@ async function phonePage(): Promise<React.ReactElement> {
   }
   return <PhoneApp link={createPhoneLink()} />;
 }
+
+stayAboveKeyboard();
 
 const root = ReactDOM.createRoot(document.getElementById("root")!);
 

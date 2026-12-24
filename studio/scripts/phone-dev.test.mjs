@@ -99,7 +99,7 @@ test("the build makes the page before the app that contains it", () => {
 test("the phone scripts exist and none prepares libghostty", () => {
   const { scripts } = JSON.parse(readFileSync(path.join(studioRoot, "package.json"), "utf8"));
   const root = JSON.parse(readFileSync(path.join(studioRoot, "../package.json"), "utf8")).scripts;
-  for (const name of ["phone:dev", "phone:build", "phone:page"]) {
+  for (const name of ["phone:dev", "phone:build", "phone:iphone", "phone:page"]) {
     assert.ok(scripts[name], name);
     assert.equal(scripts[`pre${name}`], undefined);
     assert.equal(root[name], `bun run --cwd studio ${name}`);

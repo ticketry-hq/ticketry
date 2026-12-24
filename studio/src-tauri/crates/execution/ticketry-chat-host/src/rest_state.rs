@@ -61,12 +61,14 @@ impl RestState {
     }
 
     pub(crate) fn is_in_use(&self) -> bool {
-        let needed_until = *self
-            .needed_until
+        self.in_use.load(Ordering::SeqCst) > 0 || self.is_needed_at(Instant::now())
+    }
+
+    fn is_needed_at(&self, now: Instant) -> bool {
+        self.needed_until
             .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        self.in_use.load(Ordering::SeqCst) > 0
-            || needed_until.is_some_and(|until| Instant::now() < until)
+            .unwrap_or_else(PoisonError::into_inner)
+            .is_some_and(|until| now < until)
     }
 
     /// True from just before the sidecar is stopped until it answers again.
@@ -137,17 +139,17 @@ mod tests {
         assert!(early.is_err());
     }
 
-    #[tokio::test(start_paused = true)]
-    async fn a_reader_that_calls_again_and_again_keeps_the_sidecar_in_use() {
+    #[test]
+    fn a_reader_that_calls_again_and_again_keeps_the_sidecar_in_use() {
         let state = RestState::running();
         assert!(!state.is_in_use());
+        let read = Instant::now();
         state.need_for(Duration::from_secs(20));
-        tokio::time::advance(Duration::from_secs(19)).await;
         assert!(state.is_in_use());
-        state.need_for(Duration::from_secs(20));
-        tokio::time::advance(Duration::from_secs(19)).await;
-        assert!(state.is_in_use(), "a later read counts from its own time");
-        tokio::time::advance(Duration::from_secs(2)).await;
-        assert!(!state.is_in_use());
+        assert!(state.is_needed_at(read + Duration::from_secs(19)));
+        assert!(!state.is_needed_at(read + Duration::from_secs(25)));
+        // A later read counts from its own time.
+        state.need_for(Duration::from_secs(40));
+        assert!(state.is_needed_at(read + Duration::from_secs(25)));
     }
 }

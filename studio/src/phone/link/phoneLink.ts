@@ -7,8 +7,9 @@
  */
 import type { GraphQlTransportProxy } from "../../graphql-foundation/generated/taurpc";
 
-/** The phone link's fixed loopback port. */
-export const PHONE_LINK_DEFAULT_ADDRESS = "http://127.0.0.1:45210";
+/** The phone link's fixed loopback port, or the Mac an iPhone was built for. */
+export const PHONE_LINK_DEFAULT_ADDRESS =
+  import.meta.env.VITE_PHONE_MAC_ADDRESS || "http://127.0.0.1:45210";
 
 export interface PairedMac {
   readonly address: string;

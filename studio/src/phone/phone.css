@@ -27,7 +27,7 @@ html:has(.phone) body {
   position: fixed;
   inset: 0 0 auto;
   height: 100vh;
-  height: 100dvh;
+  height: var(--visible-height, 100dvh);
   max-width: 560px;
   margin: 0 auto;
   padding-top: env(safe-area-inset-top);
@@ -40,6 +40,11 @@ html:has(.phone) body {
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+}
+
+/* The keyboard covers the home bar, so there is nothing to keep clear of. */
+.keyboard-up .phone {
+  --edge-bottom: 8px;
 }
 
 @media (min-width: 370px) {

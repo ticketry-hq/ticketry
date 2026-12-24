@@ -34,4 +34,3 @@ ticketry-entities.workspace = true
 ticketry-graphql-schema.workspace = true
 ticketry-settings.workspace = true
 ticketry-workspace-runtime.workspace = true
-tokio = { workspace = true, features = ["test-util"] }

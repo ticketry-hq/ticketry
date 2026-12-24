@@ -13,10 +13,18 @@ pub(crate) fn event_stream(
     frames: impl Stream<Item = String> + Send + Unpin + 'static,
     ended: impl Future<Output = ()> + Send + 'static,
 ) -> impl Stream<Item = Result<String, Infallible>> + Send {
-    stream::unfold(frames, |mut frames| async move {
+    beating_stream(frames, ended, KEEP_ALIVE)
+}
+
+fn beating_stream(
+    frames: impl Stream<Item = String> + Send + Unpin + 'static,
+    ended: impl Future<Output = ()> + Send + 'static,
+    silence: Duration,
+) -> impl Stream<Item = Result<String, Infallible>> + Send {
+    stream::unfold(frames, move |mut frames| async move {
         let event = tokio::select! {
             frame = frames.next() => format!("data: {}\n\n", frame?),
-            () = tokio::time::sleep(KEEP_ALIVE) => ": keep-alive\n\n".to_owned(),
+            () = tokio::time::sleep(silence) => ": keep-alive\n\n".to_owned(),
         };
         Some((Ok(event), frames))
     })
@@ -31,18 +39,18 @@ mod tests {
     use super::*;
 
     #[tokio::test]
-    async fn a_silent_stream_says_it_is_alive_every_fifteen_seconds() {
-        tokio::time::pause();
+    async fn a_silent_stream_says_it_is_alive_after_every_silence() {
+        let silence = Duration::from_millis(20);
         let started = Instant::now();
-        let mut events = Box::pin(event_stream(
+        let mut events = Box::pin(beating_stream(
             stream::pending::<String>(),
             std::future::pending(),
+            silence,
         ));
         for beat in 1..=3 {
             let event = events.next().await.unwrap().unwrap();
             assert_eq!(event, ": keep-alive\n\n");
-            // A timer rounds up to its next millisecond.
-            assert_eq!(started.elapsed().as_secs(), 15 * beat);
+            assert!(started.elapsed() >= silence * beat);
         }
     }
 

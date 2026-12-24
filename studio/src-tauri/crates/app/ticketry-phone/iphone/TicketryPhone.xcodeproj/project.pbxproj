@@ -1,0 +1,360 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		033175DCE1923419713BEBF8 /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6C468DEFCBB5E66F7D13E361 /* WebKit.framework */; };
+		2DBD4372B25A7AA6AD17D764 /* main.mm in Sources */ = {isa = PBXBuildFile; fileRef = E91B413C9BF8299DBA880A0E /* main.mm */; };
+		3AF86EE010C12E1A466E71D9 /* AppIcon60x60@3x.png in Resources */ = {isa = PBXBuildFile; fileRef = FCC1937B50D060FB8AEE1950 /* AppIcon60x60@3x.png */; };
+		6F0D72B07AF1FAB94E2B660A /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 68F418EE6E0884DB5B5B91C2 /* Metal.framework */; };
+		7F2059F71B0829468C68AB20 /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = EAD66BF3356ABF3DB3963967 /* Security.framework */; };
+		97F60FC2B386E642F6CABBC0 /* SystemConfiguration.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 97875FC58B8DA16B3D30C384 /* SystemConfiguration.framework */; };
+		9B7A51158CFCC4525F54F9B0 /* AppIcon60x60@2x.png in Resources */ = {isa = PBXBuildFile; fileRef = 733D3528041ED6C0C4C8D4D4 /* AppIcon60x60@2x.png */; };
+		A02144C3A6F154CCC6AAC695 /* QuartzCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E2F7D5D6B14216FAC355B561 /* QuartzCore.framework */; };
+		AD4FDC2D9F7436C01C5372DF /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = EB987714BEFA0F4F67177D38 /* UIKit.framework */; };
+		DC4EA9D34B7527A8CA6BDBEE /* CoreGraphics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 67FA30AE5D649A0C56807131 /* CoreGraphics.framework */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		67FA30AE5D649A0C56807131 /* CoreGraphics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreGraphics.framework; path = System/Library/Frameworks/CoreGraphics.framework; sourceTree = SDKROOT; };
+		68F418EE6E0884DB5B5B91C2 /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = System/Library/Frameworks/Metal.framework; sourceTree = SDKROOT; };
+		6C468DEFCBB5E66F7D13E361 /* WebKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WebKit.framework; path = System/Library/Frameworks/WebKit.framework; sourceTree = SDKROOT; };
+		733D3528041ED6C0C4C8D4D4 /* AppIcon60x60@2x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "AppIcon60x60@2x.png"; sourceTree = "<group>"; };
+		97875FC58B8DA16B3D30C384 /* SystemConfiguration.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SystemConfiguration.framework; path = System/Library/Frameworks/SystemConfiguration.framework; sourceTree = SDKROOT; };
+		E2F7D5D6B14216FAC355B561 /* QuartzCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = QuartzCore.framework; path = System/Library/Frameworks/QuartzCore.framework; sourceTree = SDKROOT; };
+		E91B413C9BF8299DBA880A0E /* main.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = main.mm; sourceTree = "<group>"; };
+		EAD66BF3356ABF3DB3963967 /* Security.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Security.framework; path = System/Library/Frameworks/Security.framework; sourceTree = SDKROOT; };
+		EB987714BEFA0F4F67177D38 /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = System/Library/Frameworks/UIKit.framework; sourceTree = SDKROOT; };
+		F3A275E735B2D76DD30C8C3D /* TicketryPhone.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = TicketryPhone.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		FCC1937B50D060FB8AEE1950 /* AppIcon60x60@3x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "AppIcon60x60@3x.png"; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		FBDAB171A4EDD2671D9E638D /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DC4EA9D34B7527A8CA6BDBEE /* CoreGraphics.framework in Frameworks */,
+				6F0D72B07AF1FAB94E2B660A /* Metal.framework in Frameworks */,
+				A02144C3A6F154CCC6AAC695 /* QuartzCore.framework in Frameworks */,
+				7F2059F71B0829468C68AB20 /* Security.framework in Frameworks */,
+				97F60FC2B386E642F6CABBC0 /* SystemConfiguration.framework in Frameworks */,
+				AD4FDC2D9F7436C01C5372DF /* UIKit.framework in Frameworks */,
+				033175DCE1923419713BEBF8 /* WebKit.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		8C7CDE016F6A47F87D9706E5 = {
+			isa = PBXGroup;
+			children = (
+				E91B413C9BF8299DBA880A0E /* main.mm */,
+				9EB776E66805C5CA842DD655 /* icons */,
+				FE70BCF82A749608C33D9147 /* Frameworks */,
+				A367855FC392AB2D3CB90E81 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		9EB776E66805C5CA842DD655 /* icons */ = {
+			isa = PBXGroup;
+			children = (
+				733D3528041ED6C0C4C8D4D4 /* AppIcon60x60@2x.png */,
+				FCC1937B50D060FB8AEE1950 /* AppIcon60x60@3x.png */,
+			);
+			name = icons;
+			path = generated/icons;
+			sourceTree = "<group>";
+		};
+		A367855FC392AB2D3CB90E81 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				F3A275E735B2D76DD30C8C3D /* TicketryPhone.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		FE70BCF82A749608C33D9147 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				67FA30AE5D649A0C56807131 /* CoreGraphics.framework */,
+				68F418EE6E0884DB5B5B91C2 /* Metal.framework */,
+				E2F7D5D6B14216FAC355B561 /* QuartzCore.framework */,
+				EAD66BF3356ABF3DB3963967 /* Security.framework */,
+				97875FC58B8DA16B3D30C384 /* SystemConfiguration.framework */,
+				EB987714BEFA0F4F67177D38 /* UIKit.framework */,
+				6C468DEFCBB5E66F7D13E361 /* WebKit.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A79D008D0AE43F35EB94E012 /* TicketryPhone */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = BBF3BFBAC5A32AB39DEBE208 /* Build configuration list for PBXNativeTarget "TicketryPhone" */;
+			buildPhases = (
+				39685C2144CED31C82385F9D /* Sources */,
+				FA403A8B21B37768DF1F62EC /* Resources */,
+				FBDAB171A4EDD2671D9E638D /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = TicketryPhone;
+			packageProductDependencies = (
+			);
+			productName = TicketryPhone;
+			productReference = F3A275E735B2D76DD30C8C3D /* TicketryPhone.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		8495DBF4D1032CAF2BC4AFFC /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					A79D008D0AE43F35EB94E012 = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 1860A391C45FAB3D143412F0 /* Build configuration list for PBXProject "TicketryPhone" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 8C7CDE016F6A47F87D9706E5;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = A367855FC392AB2D3CB90E81 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A79D008D0AE43F35EB94E012 /* TicketryPhone */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		FA403A8B21B37768DF1F62EC /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9B7A51158CFCC4525F54F9B0 /* AppIcon60x60@2x.png in Resources */,
+				3AF86EE010C12E1A466E71D9 /* AppIcon60x60@3x.png in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		39685C2144CED31C82385F9D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2DBD4372B25A7AA6AD17D764 /* main.mm in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		09BAD7052F25FEC4ED15C8C7 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		117DB132B15DB8F5E443432E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				INFOPLIST_FILE = generated/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				LIBRARY_SEARCH_PATHS = "$(inherited) $(PROJECT_DIR)/generated $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos";
+				OTHER_LDFLAGS = "$(inherited) -lticketry_phone_lib -lc++";
+				PRODUCT_BUNDLE_IDENTIFIER = com.ticketry.phone;
+				PRODUCT_NAME = "Ticketry Phone";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		4AB782DABBA6F824DAEA9731 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				INFOPLIST_FILE = generated/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				LIBRARY_SEARCH_PATHS = "$(inherited) $(PROJECT_DIR)/generated $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos";
+				OTHER_LDFLAGS = "$(inherited) -lticketry_phone_lib -lc++";
+				PRODUCT_BUNDLE_IDENTIFIER = com.ticketry.phone;
+				PRODUCT_NAME = "Ticketry Phone";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		5994E19008446C47DBC61A92 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		1860A391C45FAB3D143412F0 /* Build configuration list for PBXProject "TicketryPhone" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				09BAD7052F25FEC4ED15C8C7 /* Debug */,
+				5994E19008446C47DBC61A92 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		BBF3BFBAC5A32AB39DEBE208 /* Build configuration list for PBXNativeTarget "TicketryPhone" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4AB782DABBA6F824DAEA9731 /* Debug */,
+				117DB132B15DB8F5E443432E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 8495DBF4D1032CAF2BC4AFFC /* Project object */;
+}

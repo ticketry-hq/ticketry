@@ -144,6 +144,7 @@ impl ChatFixture {
             endpoint: Arc::new(endpoint),
             ready_epoch: 1,
             down: false,
+            resting: false,
             names: RunServerNames::BuiltIn,
         }));
         let host = Arc::new(ChatRunHost::with_access(

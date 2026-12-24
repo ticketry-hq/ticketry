@@ -21,6 +21,8 @@ const PAIRING: &str = "a-one-shot-pairing";
 const BEARER: &str = "a-preview-bearer";
 const RPC: &str = "a-rpc-ticket";
 const MEDIA: &str = "a-media-ticket";
+/// Stands in for T3 Code's own port, which tests never name (plan D19).
+const T3_CODE_PORTS: RangeInclusive<u16> = 41_000..=41_000;
 
 struct DestinationState {
     environment_id: &'static str,
@@ -206,6 +208,11 @@ async fn attached_host_pairs_and_uses_separate_preview_credentials() {
             "media ticket"
         ]
     );
+    // The host's own T3 Code ports are refused before anything is dialled.
+    assert_eq!(
+        tickets.open(*T3_CODE_PORTS.start()).await.unwrap_err(),
+        LinkedPeerError::TunnelPortRefused
+    );
     host.shutdown().await;
 }
 
@@ -222,7 +229,7 @@ async fn attach_source(source: &FakeServer) -> (tempfile::TempDir, Arc<AttachedH
     .unwrap()
     .save(data.path())
     .unwrap();
-    let host = AttachedHost::start(AttachedHostConfig::new(data.path().to_owned(), None, 1..=0));
+    let host = AttachedHost::start(AttachedHostConfig::new(data.path().to_owned(), None, T3_CODE_PORTS));
     let mut status = host.subscribe_status();
     tokio::time::timeout(
         Duration::from_secs(5),
@@ -304,7 +311,7 @@ async fn the_verified_origin_cannot_redirect_the_one_shot_exchange() {
     let reply = pair_reply(&[&redirect.origin, &target.origin]);
 
     assert_eq!(
-        redeem_peer_reply(reply, "", "remote", &[PREVIEW_SCOPE])
+        redeem_peer_reply(reply, "", "remote", &[PREVIEW_SCOPE], &T3_CODE_PORTS)
             .await
             .unwrap_err(),
         LinkedPeerError::ExchangeFailed
@@ -321,6 +328,7 @@ async fn a_remote_server_must_provide_distinct_tickets() {
         "",
         "remote",
         &[PREVIEW_SCOPE],
+        &T3_CODE_PORTS,
     )
     .await
     .unwrap();
@@ -341,7 +349,7 @@ async fn a_pair_reply_for_another_environment_is_refused_before_any_exchange() {
             "credential": PAIRING
         });
         assert_eq!(
-            redeem_peer_reply(reply, "", "remote", &[PREVIEW_SCOPE])
+            redeem_peer_reply(reply, "", "remote", &[PREVIEW_SCOPE], &T3_CODE_PORTS)
                 .await
                 .unwrap_err(),
             LinkedPeerError::EnvironmentMismatch
@@ -358,7 +366,7 @@ async fn neither_missing_permission_nor_a_redirected_ticket_qualifies() {
     let reply = pair_reply(&[&target.origin]);
     *target.state.exchange_scope.lock().unwrap() = "orchestration:read";
     assert_eq!(
-        redeem_peer_reply(reply.clone(), "", "remote", &[PREVIEW_SCOPE])
+        redeem_peer_reply(reply.clone(), "", "remote", &[PREVIEW_SCOPE], &T3_CODE_PORTS)
             .await
             .unwrap_err(),
         LinkedPeerError::ExchangeFailed,
@@ -369,7 +377,7 @@ async fn neither_missing_permission_nor_a_redirected_ticket_qualifies() {
         "{}/api/auth/websocket-ticket/media",
         outside.origin
     ));
-    let session = redeem_peer_reply(reply, "", "remote", &[PREVIEW_SCOPE])
+    let session = redeem_peer_reply(reply, "", "remote", &[PREVIEW_SCOPE], &T3_CODE_PORTS)
         .await
         .unwrap();
     assert_eq!(

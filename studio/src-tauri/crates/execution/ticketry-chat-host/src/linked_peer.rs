@@ -2,6 +2,7 @@
 
 use std::fmt;
 use std::net::IpAddr;
+use std::ops::RangeInclusive;
 use std::sync::Arc;
 
 use reqwest::Url;
@@ -174,7 +175,14 @@ impl AttachedHost {
             .await
             .map_err(|_| LinkedPeerError::RpcFailed)?;
         drop(rpc);
-        redeem_peer_reply(reply, endpoint.origin(), environment_id, scopes).await
+        redeem_peer_reply(
+            reply,
+            endpoint.origin(),
+            environment_id,
+            scopes,
+            self.t3_code_ports(),
+        )
+        .await
     }
 
     pub(crate) async fn open_peer_rpc(
@@ -211,6 +219,7 @@ async fn redeem_peer_reply(
     local_origin: &str,
     expected_environment: &str,
     scopes: &[&str],
+    t3_code_ports: &RangeInclusive<u16>,
 ) -> Result<LinkedPeerSession, LinkedPeerError> {
     let reply = serde_json::from_value(reply).map_err(|_| LinkedPeerError::Unreadable)?;
     let (environment_id, credential, urls) = match reply {
@@ -251,6 +260,7 @@ async fn redeem_peer_reply(
                     origin,
                     environment_id,
                     bearer,
+                    t3_code_ports: t3_code_ports.clone(),
                 });
             }
             Err(error) => refusal = error,
@@ -300,6 +310,7 @@ pub struct LinkedPeerSession {
     pub(crate) origin: String,
     pub(crate) environment_id: String,
     pub(crate) bearer: BearerToken,
+    pub(crate) t3_code_ports: RangeInclusive<u16>,
 }
 
 impl fmt::Debug for LinkedPeerSession {
@@ -326,6 +337,7 @@ impl LinkedPeerSession {
             self.environment_id.clone(),
             rpc,
             media,
+            self.t3_code_ports.clone(),
         ))
     }
 }

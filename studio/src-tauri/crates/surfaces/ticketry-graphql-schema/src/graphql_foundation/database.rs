@@ -24,13 +24,13 @@ pub(crate) async fn open(path: &Path) -> Result<DatabaseConnection, FoundationIn
     options
         .max_connections(4)
         .min_connections(1)
-        .sqlx_logging(cfg!(debug_assertions))
-        .map_sqlx_sqlite_opts(move |options| {
-            options
-                .filename(&database_path)
-                .create_if_missing(true)
-                .foreign_keys(true)
-        });
+        .sqlx_logging(cfg!(debug_assertions));
+    ticketry_entities::bound_sqlite_connection_memory(&mut options, move |options| {
+        options
+            .filename(&database_path)
+            .create_if_missing(true)
+            .foreign_keys(true)
+    });
 
     let database = Database::connect(options).await.map_err(|error| {
         FoundationInitializationError::new(

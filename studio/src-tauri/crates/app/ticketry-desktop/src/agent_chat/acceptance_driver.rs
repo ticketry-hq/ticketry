@@ -17,6 +17,7 @@ use tauri::{AppHandle, Manager, Runtime, Webview};
 
 use super::acceptance_probe::view_address;
 use super::acceptance_scenarios as scenarios;
+use super::acceptance_unused_view::unused_view;
 use super::control;
 use super::state::AgentChatState;
 use super::views::ChatTabState;
@@ -102,6 +103,8 @@ async fn drive<R: Runtime>(app: &AppHandle<R>) -> Value {
         "chords": scenarios::chords(app, &chats, frame, &mut selections).await,
         "drift": scenarios::drift(app, &chats[0], frame, &mut selections).await,
         "newWindow": scenarios::new_window(app, &chats[0], webviews_before).await,
+        // Last: the chat it leaves comes back in a view of its own.
+        "unusedView": unused_view(app, &chats[0], &chats[1], frame, &mut selections).await,
     });
     for chat in &chats {
         control::close(app, &chat.run_id);
@@ -162,7 +165,7 @@ fn chat_frame<R: Runtime>(app: &AppHandle<R>) -> Option<NativeTerminalFrame> {
     })
 }
 
-async fn open_chat<R: Runtime>(
+pub(crate) async fn open_chat<R: Runtime>(
     app: &AppHandle<R>,
     run_id: &str,
     frame: NativeTerminalFrame,

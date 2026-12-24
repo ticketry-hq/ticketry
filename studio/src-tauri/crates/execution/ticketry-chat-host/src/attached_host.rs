@@ -85,6 +85,7 @@ pub struct AttachedHost {
     data_dir: PathBuf,
     environment_id: Option<String>,
     run_store: Option<DatabaseConnection>,
+    t3_code_ports: RangeInclusive<u16>,
     names: RunServerNames,
     signals: Arc<HostSignals>,
     /// The bearer a connection reported expired; cleared when the record's
@@ -125,6 +126,7 @@ impl AttachedHost {
         let tag = install_tag(&config.data_dir);
         let data_dir = config.data_dir.clone();
         let run_store = config.run_store.clone();
+        let t3_code_ports = config.search_range.clone();
         let task = tokio::spawn(poll_loop(
             config,
             environment_id.clone(),
@@ -137,6 +139,7 @@ impl AttachedHost {
             data_dir,
             environment_id,
             run_store,
+            t3_code_ports,
             names,
             signals,
             expired,
@@ -151,6 +154,11 @@ impl AttachedHost {
 
     pub fn subscribe_status(&self) -> watch::Receiver<ChatHostStatus> {
         self.signals.subscribe()
+    }
+
+    /// Where the user's own T3 Code listens; a Preview is never on these.
+    pub(crate) fn t3_code_ports(&self) -> &RangeInclusive<u16> {
+        &self.t3_code_ports
     }
 
     /// The endpoint while Ready.

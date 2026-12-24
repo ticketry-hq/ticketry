@@ -10,7 +10,8 @@
 //! unreachable one again after [`LIVE_POLL`], twice that, four times that,
 //! then only on the slow tick. A slow live poll delays the next live poll and
 //! never the slow tick. While the host is not Ready nothing is polled and
-//! nothing ends. Errors are logged per run and never propagate.
+//! nothing ends. While its unused sidecar rests nothing is polled either,
+//! unless Ticketry owes a run work. Errors are logged per run and never propagate.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -31,9 +32,11 @@ use crate::launch_service::ChatRunHost;
 use crate::lifecycle_mapping::stored_time;
 use crate::lifecycle_mapping::{MappedFact, WatchCursor, map_snapshot, state_of};
 use crate::outside_activity::{outside_turn, record};
+use crate::owed_chat_work::owes_chat_work;
 use crate::run_end::end_by_host;
 use crate::t3_watch_store::{WatchedRun, ended_runs, live_runs, save_cursor};
-use crate::thread_snapshot::{SnapshotRead, ThreadClosure, ThreadStanding, fetch_snapshot};
+use crate::snapshot_request::fetch_snapshot;
+use crate::thread_snapshot::{SnapshotRead, ThreadClosure, ThreadStanding};
 
 /// Proposed live poll interval, and the first End cleanup retry's wait.
 const LIVE_POLL: Duration = Duration::from_secs(2);
@@ -102,7 +105,7 @@ impl ChatWatcherRuntime {
                 // Checked on every turn of the loop, so live polls that run
                 // longer than their interval cannot starve the slow tick.
                 if Instant::now() >= next_slow {
-                    if ready {
+                    if ready && watcher.has_reason_to_poll().await {
                         watcher.slow_pass().await;
                     }
                     next_slow = Instant::now() + slow_every;
@@ -112,7 +115,9 @@ impl ChatWatcherRuntime {
                     _ = stop.notified() => break,
                     changed = status.changed() => if changed.is_err() { break },
                     _ = tokio::time::sleep_until(next_slow) => {}
-                    _ = live.tick() => if ready { watcher.live_pass().await; },
+                    _ = live.tick() => if ready && !watcher.host.access.is_resting() {
+                        watcher.live_pass().await;
+                    },
                 }
             }
         });
@@ -155,8 +160,28 @@ impl Watcher {
         self
     }
 
+    /// Always while the host's sidecar runs. While it rests no thread can
+    /// change, so only work Ticketry owes is a reason to poll, and the poll
+    /// wakes it.
+    async fn has_reason_to_poll(&self) -> bool {
+        if !self.host.access.is_resting() {
+            return true;
+        }
+        let Some(endpoint) = self.host.access.endpoint() else {
+            return false;
+        };
+        match owes_chat_work(&self.host.database, endpoint.environment_id()).await {
+            Ok(owes) => owes,
+            Err(error) => {
+                log("owed work", error);
+                false
+            }
+        }
+    }
+
     /// Recovery, then a reconcile poll of every live run, then the ended chats.
     pub(crate) async fn on_ready(&self) -> WatchPass {
+        let _in_use = self.host.access.use_sidecar();
         self.recovery.reconcile().await;
         let mut pass = self.reconcile_once().await;
         pass.marked += self.poll_ended().await.marked;
@@ -189,7 +214,8 @@ impl Watcher {
         };
         let bearer = endpoint.bearer_token();
         for run in runs {
-            let read = fetch_snapshot(endpoint.origin(), &bearer, &run.thread_id).await;
+            let from = run.cursor.ordinal;
+            let read = fetch_snapshot(endpoint.origin(), &bearer, &run.thread_id, from).await;
             pass.polled += 1;
             if let Err(error) = self.follow(&run, read, &mut pass).await {
                 log("run", error);
@@ -307,8 +333,9 @@ impl Watcher {
             };
         let bearer = endpoint.bearer_token();
         for run in runs {
+            // Only the runs are read here, and every snapshot has them all.
             let SnapshotRead::Present(snapshot) =
-                fetch_snapshot(endpoint.origin(), &bearer, &run.thread_id).await
+                fetch_snapshot(endpoint.origin(), &bearer, &run.thread_id, i64::MAX).await
             else {
                 continue;
             };

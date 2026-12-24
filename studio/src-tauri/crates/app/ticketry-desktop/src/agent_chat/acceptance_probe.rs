@@ -14,6 +14,8 @@ use ticketry_chat_host::RouteReport;
 
 extern "C" {
     fn muxed_chat_probe_view_hidden(view: *mut c_void) -> bool;
+    fn muxed_chat_probe_page_process(view: *mut c_void) -> i32;
+    fn muxed_chat_probe_process_runs(process: i32) -> bool;
     fn muxed_chat_probe_post_key(
         view: *mut c_void,
         key_code: u16,
@@ -49,7 +51,7 @@ pub(crate) const COMMAND_W: Key = Key {
     character: b'w' as u16,
     command: true,
 };
-/// Zoom is a Studio chord that deliberately stays with the chat page.
+/// Zoom is reported to Studio, but the keyboard stays with the chat page.
 pub(crate) const COMMAND_EQUALS: Key = Key {
     name: "⌘=",
     key_code: 0x18,
@@ -82,6 +84,21 @@ async fn on_main<R: Runtime, T: Send + 'static>(
 /// The native view behind a web view, as an address the probes accept.
 pub(crate) async fn view_address<R: Runtime>(webview: &Webview<R>) -> Option<usize> {
     native_view(webview).await
+}
+
+/// The process running the page of the chat view at `address`.
+pub(crate) async fn page_process<R: Runtime>(app: &AppHandle<R>, address: usize) -> Option<i32> {
+    // SAFETY: runs on AppKit's main thread while the driver's chat is open.
+    on_main(app, move || unsafe {
+        muxed_chat_probe_page_process(address as *mut c_void)
+    })
+    .await
+    .filter(|process| *process > 0)
+}
+
+pub(crate) fn process_runs(process: i32) -> bool {
+    // SAFETY: signal 0 only asks whether the process exists.
+    unsafe { muxed_chat_probe_process_runs(process) }
 }
 
 /// Whether AppKit shows the view; `None` when the question could not be asked.

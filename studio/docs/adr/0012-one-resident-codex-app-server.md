@@ -4,7 +4,9 @@ Ticketry reads Codex thread names through one `codex app-server` child owned by
 the Rust GraphQL service. A child peaks near 80 MB and answers a read in under
 one second. Spawning one child per read would multiply that memory cost when
 several conversations refresh together. One resident child keeps the cost
-bounded, stays alive with the service, and restarts after it exits.
+bounded and restarts after it exits. The child is stopped after a minute without
+a request, and the next request starts it again; that is not a restart, so no
+restart notice is sent.
 
 Ticketry sends only `initialize`, `thread/read` with `includeTurns: false`, and
 `thread/name/set` through the registered `rename_codex_thread(thread_id, name)`

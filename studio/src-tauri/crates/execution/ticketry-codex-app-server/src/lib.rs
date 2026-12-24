@@ -9,6 +9,7 @@
 //! starting Codex.
 
 mod client;
+mod connection;
 mod error;
 mod mcp_configuration;
 mod thread_titles;

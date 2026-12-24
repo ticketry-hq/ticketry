@@ -67,14 +67,14 @@ impl AppSettingRepository {
         options
             .max_connections(8)
             .min_connections(1)
-            .sqlx_logging(cfg!(debug_assertions))
-            .map_sqlx_sqlite_opts(move |options| {
-                options
-                    .filename(database_path.clone())
-                    .create_if_missing(false)
-                    .busy_timeout(Duration::from_secs(5))
-                    .pragma("foreign_keys", "ON")
-            });
+            .sqlx_logging(cfg!(debug_assertions));
+        ticketry_entities::bound_sqlite_connection_memory(&mut options, move |options| {
+            options
+                .filename(database_path.clone())
+                .create_if_missing(false)
+                .busy_timeout(Duration::from_secs(5))
+                .pragma("foreign_keys", "ON")
+        });
         Ok(Self {
             database: Database::connect(options).await?,
         })

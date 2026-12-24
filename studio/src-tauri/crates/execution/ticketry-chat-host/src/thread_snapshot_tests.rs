@@ -1,6 +1,10 @@
 use super::*;
 use crate::DevEndpoint;
 
+fn standing_from_answer(status: u16, body: &[u8]) -> ThreadStanding {
+    standing_of(snapshot_from_answer(status, body))
+}
+
 fn snapshot(archived: &str, deleted: &str) -> Vec<u8> {
     format!(
         r#"{{"snapshotSequence":7,"projection":{{"thread":{{"id":"t","projectId":"p","title":"x","archivedAt":{archived},"deletedAt":{deleted}}},"runs":[],"messages":[]}}}}"#

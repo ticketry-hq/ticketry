@@ -5,6 +5,7 @@
 
 use std::env;
 use std::fs;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
@@ -15,6 +16,10 @@ use super::supported_tools::SupportedTool;
 // Bounds a hung tool. A healthy launcher (Node-based CLIs especially) can take
 // seconds to answer on a heavily loaded machine, so the bound leaves headroom.
 const VERSION_PROBE_TIMEOUT: Duration = Duration::from_secs(5);
+
+// The architecture check reads no further than the ELF machine field. Provider
+// executables are hundreds of megabytes, so the whole file is never loaded.
+const HEADER_LENGTH: usize = 20;
 
 pub(super) fn inspect_candidate<F>(
     candidate: &Path,
@@ -114,10 +119,19 @@ fn is_executable(candidate: &Path) -> Result<bool, String> {
     }
 }
 
+/// At most the first [`HEADER_LENGTH`] bytes; fewer when the file is shorter.
+fn read_header(candidate: &Path) -> std::io::Result<Vec<u8>> {
+    let mut header = Vec::with_capacity(HEADER_LENGTH);
+    fs::File::open(candidate)?
+        .take(HEADER_LENGTH as u64)
+        .read_to_end(&mut header)?;
+    Ok(header)
+}
+
 pub(super) fn architecture_status(candidate: &Path) -> Result<String, String> {
-    let bytes = fs::read(candidate).map_err(|_| "could not read candidate header".to_owned())?;
+    let bytes = read_header(candidate).map_err(|_| "could not read candidate header".to_owned())?;
     // Scripts are architecture-neutral: their interpreter is selected by the OS.
-    if bytes.starts_with(b"#!") || bytes.len() < 20 {
+    if bytes.starts_with(b"#!") || bytes.len() < HEADER_LENGTH {
         return Ok("script".to_owned());
     }
     if bytes.starts_with(b"\x7fELF") {

@@ -5,7 +5,19 @@
 
 #import <AppKit/AppKit.h>
 #include <stdbool.h>
+#include <signal.h>
 #include <stdint.h>
+
+// The process running `view`'s page, or 0 when WebKit does not say.
+int32_t muxed_chat_probe_page_process(void *view) {
+  NSView *web = (__bridge NSView *)view;
+  if (![web respondsToSelector:NSSelectorFromString(@"_webProcessIdentifier")]) return 0;
+  return [[web valueForKey:@"_webProcessIdentifier"] intValue];
+}
+
+bool muxed_chat_probe_process_runs(int32_t process) {
+  return kill(process, 0) == 0;
+}
 
 bool muxed_chat_probe_view_hidden(void *view) {
   return ((__bridge NSView *)view).isHiddenOrHasHiddenAncestor;

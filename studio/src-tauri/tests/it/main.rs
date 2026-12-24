@@ -36,6 +36,8 @@ mod document_discovery;
 mod document_save;
 #[path = "../edition_feature_guard.rs"]
 mod edition_feature_guard;
+#[path = "../execution_claim_runtime_evidence.rs"]
+mod execution_claim_runtime_evidence;
 #[path = "../execution_persistence_adoption.rs"]
 mod execution_persistence_adoption;
 #[path = "../final_schema_migration_chain.rs"]

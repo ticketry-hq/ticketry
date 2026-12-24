@@ -40,7 +40,8 @@ steered.
 
 - The phone's sign-in is in an owner-only file, not the Keychain.
 - A paired phone may send any GraphQL operation. There is no allowlist.
-- Pairing is by typed code. A QR code comes with the iPhone build.
+- Pairing is by typed code. The iPhone build already knows its Mac's address, so
+  only the code is typed; there is no QR code.
 - Agents on T3's host can still use the global Ticketry MCP server (question Q8 in
   the [chat host plan](../../../docs/plans/2026-12-07-t3-chat-host-plan.md), an
   accepted risk). A phone that directs such an agent has that reach too.

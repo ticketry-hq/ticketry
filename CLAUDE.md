@@ -30,7 +30,8 @@ frontend with the supporting Rust GraphQL adapter.
 The phone app is a second entry over the same shared code: `studio/phone.html` →
 `studio/src/phone/main.tsx`, in the Tauri shell
 `studio/src-tauri/crates/app/ticketry-phone`. `bun run phone:dev` opens it as a
-window. It reaches its own Mac through the phone link (`ticketry-phone-link`),
+window; `bun run phone:iphone` builds it for a connected iPhone (needs Xcode with
+an Apple account and `xcodegen`, not the simulator). It reaches its own Mac through the phone link (`ticketry-phone-link`),
 which is off by default and listens on `127.0.0.1:45210`; see
 [ADR 0018](studio/docs/adr/0018-the-phone-is-a-client-of-your-own-mac.md).
 

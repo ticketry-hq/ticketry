@@ -135,6 +135,7 @@ It is a second entry in this repository: `studio/phone.html` →
 bun run phone:dev     # the phone window, with its page on 127.0.0.1:5190
 bun run phone:page    # only the page, for a browser
 bun run phone:build   # a debug build of Ticketry Phone.app
+bun run phone:iphone  # build for a connected iPhone and install it there
 ```
 
 The phone talks to the phone link inside the desktop app. The link is off until

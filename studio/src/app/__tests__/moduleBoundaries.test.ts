@@ -111,6 +111,8 @@ const PHONE_ENTRYPOINTS = new Set([
   "features/agents/terminal/generated/endChatConversation.documents",
   "features/agents/terminal/generated/terminalSessions.documents",
   "features/projects/modulePresentation",
+  "features/settings/generated/launchChoices.documents",
+  "features/settings/launch-choices/launchChoices",
   "features/work-items/generated/workItems.documents",
   "features/work-items/internal/runNowTransport",
   "features/work-items/issueAdapter",

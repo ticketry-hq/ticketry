@@ -164,6 +164,16 @@ pub fn launch_rust_runtime(
         terminal_launch.clone(),
         composed.worktree_operations().cloned(),
     );
+    crate::desktop::phone_link_runtime::start_phone_link(
+        application,
+        data_directory.clone(),
+        ticketry_phone_link::PhoneLinkHost {
+            api: graphql_api.clone(),
+            database: database.clone(),
+            terminal_launch: terminal_launch.clone(),
+            cleanup: ticketry_terminal::TerminalCleanupService::with_tmux(database.clone()),
+        },
+    );
     *state
         .configuration
         .lock()

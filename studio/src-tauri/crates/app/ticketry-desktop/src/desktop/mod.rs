@@ -91,6 +91,8 @@ pub(crate) mod mcp_runtime;
 #[cfg(target_os = "macos")]
 pub(crate) mod microphone_permission;
 pub(crate) mod packaged_binaries;
+mod phone_link_commands;
+pub(crate) mod phone_link_runtime;
 pub(crate) mod planner_runtime;
 pub(crate) mod readiness_publication;
 pub(crate) mod run;

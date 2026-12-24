@@ -1,0 +1,50 @@
+import { useQuery } from "@apollo/client/react";
+import { useMemo } from "react";
+
+import { useAgentStatusSelection } from "../../../features/agents/status/hooks";
+import { LoadModuleLinksDocument } from "../../../features/module-links/generated/moduleLinks.documents";
+import { WorkTrackerProjectOpenDocument } from "../../../features/projects/generated/projects.documents";
+import type { WorkTrackerProjectOpenQuery } from "../../../features/projects/generated/projects.documents";
+import { compactWorktrackerId } from "../../../shared/api/generatedWorktracker";
+import { studioApolloClient } from "../../../shared/apollo/client";
+import type { AgentStatusData } from "../../../features/agents/status/types";
+import { PhoneTicketsDocument } from "../generated/phoneTickets.documents";
+import type { PhoneBoard } from "../phoneData";
+import { boardWithoutRuns, boardWithRuns } from "./phoneBoard";
+import { phoneCatalog, type PhoneCatalog } from "./phoneCatalog";
+import { runsByTicket, sameRuns } from "./runChoice";
+
+export interface PhoneBoardData {
+  readonly board: PhoneBoard;
+  readonly catalog: PhoneCatalog;
+}
+
+const selectRuns = (holding: AgentStatusData) => runsByTicket(holding.runs);
+
+/** The board as the cache holds it, or null before the first load. It never fetches. */
+export function usePhoneBoard(projectId: string | null): PhoneBoardData | null {
+  const shared = { client: studioApolloClient(), fetchPolicy: "cache-only" } as const;
+  const byProject = projectId
+    ? { ...shared, variables: { projectId: compactWorktrackerId(projectId) } }
+    : { ...shared, skip: true, variables: { projectId: "" } };
+  const open = useQuery(WorkTrackerProjectOpenDocument, byProject).data;
+  const tickets = useQuery(PhoneTicketsDocument, byProject).data;
+  const links = useQuery(LoadModuleLinksDocument, shared).data;
+  const runs = useAgentStatusSelection(selectRuns, sameRuns);
+
+  const catalog = useMemo(
+    () => open && links ? phoneCatalog(open as WorkTrackerProjectOpenQuery, links) : null,
+    [open, links],
+  );
+  const rows = tickets?.tickets.nodes;
+  const withoutRuns = useMemo(
+    () => catalog && rows ? boardWithoutRuns(rows, catalog) : null,
+    [catalog, rows],
+  );
+  return useMemo(
+    () => catalog && withoutRuns
+      ? { catalog, board: boardWithRuns(withoutRuns, runs) }
+      : null,
+    [catalog, withoutRuns, runs],
+  );
+}

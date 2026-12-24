@@ -24,11 +24,17 @@ export async function selectFrontendPort(requested) {
 /** Inherited E2E switches never get authority over a runner-owned profile. */
 export async function invocationEnvironment(profile, artifactDirectory, frontendPort, parent = process.env) {
   const env = Object.fromEntries(Object.entries(parent).filter(([key]) => !key.startsWith("TICKETRY_E2E_")));
-  let adapterPort;
-  do { adapterPort = await selectFrontendPort(); } while (adapterPort === String(frontendPort));
+  const ports = new Set([String(frontendPort)]);
+  const freePort = async () => {
+    let port;
+    do { port = await selectFrontendPort(); } while (ports.has(port));
+    ports.add(port);
+    return port;
+  };
   const owned = {
     TICKETRY_E2E_FRONTEND_PORT: String(frontendPort),
-    TICKETRY_E2E_ADAPTER_PORT: adapterPort,
+    TICKETRY_E2E_ADAPTER_PORT: await freePort(),
+    TICKETRY_E2E_PHONE_LINK_PORT: await freePort(),
     TICKETRY_E2E_DATA_DIR: profile.dataDirectory,
     CODEX_HOME: join(profile.dataDirectory, "codex-home"),
     MUXED_WORKTREES_DIR: join(profile.dataDirectory, "worktrees"),

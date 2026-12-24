@@ -1,0 +1,55 @@
+import { useLayoutEffect, useRef } from "react";
+
+import { waitingCount, type ModuleCounts } from "../parts/boardSelectors";
+import { usePhoneShell } from "../parts/phoneShellContext";
+
+function Waiting({ count }: { count: number }) {
+  if (!count) return null;
+  return (
+    <span className="count" aria-label={`${count} waiting for you`}>
+      {count}
+    </span>
+  );
+}
+
+export function ModuleTabs({
+  current,
+  counts,
+}: {
+  current: string | null;
+  counts: ReadonlyMap<string, ModuleCounts>;
+}) {
+  const { board, selectModule } = usePhoneShell();
+  const strip = useRef<HTMLElement>(null);
+
+  // Keep the chosen tab in view without moving the strip when it already is.
+  useLayoutEffect(() => {
+    const tabs = strip.current;
+    const tab = tabs?.querySelector<HTMLElement>("[aria-current=true]");
+    if (!tabs || !tab) return;
+    const left = tab.offsetLeft - tabs.offsetLeft;
+    const hidden =
+      left < tabs.scrollLeft || left + tab.offsetWidth > tabs.scrollLeft + tabs.clientWidth;
+    if (hidden) tabs.scrollLeft = left - 60;
+  }, [current]);
+
+  return (
+    <nav className="tabs" aria-label="Modules" ref={strip}>
+      <button type="button" aria-current={current === null} onClick={() => selectModule(null)}>
+        All
+        <Waiting count={waitingCount(board)} />
+      </button>
+      {board.modules.map((module) => (
+        <button
+          key={module.id}
+          type="button"
+          aria-current={current === module.id}
+          onClick={() => selectModule(module.id)}
+        >
+          {module.name}
+          <Waiting count={counts.get(module.id)?.waiting ?? 0} />
+        </button>
+      ))}
+    </nav>
+  );
+}

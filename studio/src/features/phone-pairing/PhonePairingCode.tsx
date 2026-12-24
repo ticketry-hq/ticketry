@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef } from "react";
 import type { PhoneAccessRuntime, PhoneDevice } from "../../runtime";
 import { SETTINGS_EYEBROW_CLASS, settingsButtonClass } from "../../shared/ui/SettingsPrimitives";
-import { PhoneBusyText, PhoneStatusText } from "./PhoneStatusMarks";
-import { compatibilityCopy, expiresInCopy, PHONE_COPY, phoneFailureCopy } from "./phonePairingCopy";
+import { BusyText, StatusText } from "../../shared/ui/StatusText";
+import { expiresInCopy } from "../../shared/utilities/codeCountdown";
+import { compatibilityCopy, PHONE_COPY, phoneFailureCopy } from "./phonePairingCopy";
 import { usePhonePairingCode } from "./usePhonePairingCode";
 
 const COPY = PHONE_COPY.pair;
@@ -80,7 +81,7 @@ export function PhonePairingCode({
             {soon ? <> · {COPY.expiresSoon}</> : null}
           </p>
           {phase.cannotConfirm ? (
-            <PhoneStatusText tone="attention">{COPY.cannotConfirm}</PhoneStatusText>
+            <StatusText tone="attention">{COPY.cannotConfirm}</StatusText>
           ) : null}
           <button ref={cancelButton} type="button" onClick={cancel} className={settingsButtonClass("secondary")}>
             {COPY.cancel}
@@ -90,20 +91,20 @@ export function PhonePairingCode({
         <>
           {phase.kind === "paired" ? (
             <div ref={outcomeLine} tabIndex={-1} className="outline-none">
-              <PhoneStatusText tone="success">{COPY.paired}</PhoneStatusText>
+              <StatusText tone="success">{COPY.paired}</StatusText>
             </div>
           ) : null}
           {phase.kind === "withdrawnElsewhere" ? (
-            <PhoneStatusText tone="neutral">{COPY.withdrawnElsewhere}</PhoneStatusText>
+            <StatusText tone="neutral">{COPY.withdrawnElsewhere}</StatusText>
           ) : null}
           {phase.kind === "failed" ? (
-            <PhoneStatusText tone="danger">{phoneFailureCopy(phase.code)}</PhoneStatusText>
+            <StatusText tone="danger">{phoneFailureCopy(phase.code)}</StatusText>
           ) : null}
           {phase.kind === "expired" ? (
             phase.unconfirmed ? (
-              <PhoneStatusText tone="attention">{COPY.expiredUnconfirmed}</PhoneStatusText>
+              <StatusText tone="attention">{COPY.expiredUnconfirmed}</StatusText>
             ) : (
-              <PhoneStatusText tone="neutral">{COPY.expired}</PhoneStatusText>
+              <StatusText tone="neutral">{COPY.expired}</StatusText>
             )
           ) : null}
           <div className="flex flex-wrap items-center gap-3">
@@ -123,7 +124,7 @@ export function PhonePairingCode({
             >
               {phase.kind === "expired" ? COPY.showNew : phase.kind === "failed" ? COPY.tryAgain : COPY.show}
             </button>
-            <PhoneBusyText busy={creating}>{COPY.making}</PhoneBusyText>
+            <BusyText busy={creating}>{COPY.making}</BusyText>
             {blocked ? (
               <span id={reasonId} className="text-sm text-text-muted">{blockedReason}</span>
             ) : null}

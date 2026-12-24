@@ -9,11 +9,12 @@ import type { TypedDocumentNode } from "../graphql-foundation/typedDocument";
 import type { CreateGraphQlTransportProxy } from "./graphQlTransport";
 import type { LaunchkeyRuntime } from "./launchkey";
 import type { PhoneAccessRuntime } from "./phoneAccess";
+import type { PhoneLinkRuntime } from "./phoneLinkSettings";
 import type { ChatHostInstallAnswer, ChatHostInstallStatus } from "./chatHostInstallPayload";
 import type { ChatServerAnswer, ChatServerDisconnectAnswer, ChatServerMode } from "./chatServerPayload";
 import type { Edition } from "../shared/config/edition";
 
-export type StudioPlatform = "browser" | "desktop";
+export type StudioPlatform = "browser" | "desktop" | "phone";
 
 export interface RuntimeCapabilities {
   /**
@@ -396,6 +397,8 @@ export interface StudioRuntime {
   retryServices(): Promise<void>;
   /** Development T3 chat tabs; absent where the platform offers none. */
   readonly agentChat?: AgentChatRuntime;
+  /** Ticketry's own phone app, set up on this Mac. Desktop only. */
+  readonly phoneLink?: PhoneLinkRuntime;
   /** Browser development only: Run item through the adapter (D-9). */
   readonly browserRunItem?: BrowserRunItemRuntime;
   /** Re-read the current listener after background startup or a service failure. */

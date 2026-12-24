@@ -4,7 +4,7 @@ import { SegmentedControl, type SegmentedOption } from "../../shared/ui/Segmente
 import { SETTINGS_EYEBROW_CLASS, settingsButtonClass } from "../../shared/ui/SettingsPrimitives";
 import { PhoneAddressRoute } from "./PhoneAddressRoute";
 import { loadPhoneAccess, savePhoneRoute } from "./phoneAccessStore";
-import { PhoneStatusText } from "./PhoneStatusMarks";
+import { StatusText } from "../../shared/ui/StatusText";
 import { PHONE_COPY, phoneFailureCopy } from "./phonePairingCopy";
 import { T3ConnectRoute } from "./T3ConnectRoute";
 
@@ -74,7 +74,7 @@ export function PhoneRouteSection({
         busy={saving}
       />
       {saveFailed ? (
-        <PhoneStatusText
+        <StatusText
           tone="danger"
           action={lastAttempt ? (
             <button
@@ -89,7 +89,7 @@ export function PhoneRouteSection({
           {saveFailed === "routeNotSaved"
             ? PHONE_COPY.route.saveFailed
             : `${PHONE_COPY.route.saveFailed} ${phoneFailureCopy(saveFailed)}`}
-        </PhoneStatusText>
+        </StatusText>
       ) : null}
       {mode === "address" ? (
         <PhoneAddressRoute

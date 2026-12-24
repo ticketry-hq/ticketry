@@ -349,7 +349,8 @@ impl RunNowService {
     }
 }
 
-fn valid_request_identity(value: &str) -> bool {
+/// One stable, printable name for a request; Run item takes the same.
+pub(crate) fn valid_request_identity(value: &str) -> bool {
     !value.trim().is_empty() && value.len() <= 255 && !value.chars().any(char::is_control)
 }
 

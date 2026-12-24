@@ -13,6 +13,12 @@
 - **[Desktop Runtime](./studio/src-tauri/crates/app/ticketry-desktop/src/desktop/CONTEXT.md)** owns the
   Tauri/webview boundary, in-process Rust tasks, native terminal renderer, and
   application lifecycle.
+- **Phone App** (`studio/phone.html`, `studio/src/phone`,
+  `studio/src-tauri/crates/app/ticketry-phone`) owns the phone's screens and its
+  sign-in to one Mac. It keeps no board of its own.
+- **Phone Link** (`studio/src-tauri/crates/surfaces/ticketry-phone-link`) owns the
+  loopback entrance on the Mac, off by default on port 45210, and which phones
+  are paired with it.
 
 ## Relationships
 
@@ -24,6 +30,9 @@
 | Studio Experience | opens terminals, documents, and worktrees through GraphQL or narrow native commands | Workspace Runtime |
 | Desktop Runtime | loads the Studio webview and owns Rust service tasks | Studio Experience |
 | Desktop Runtime | embeds the native terminal renderer while tmux retains durable sessions | Workspace Runtime |
+| Desktop Runtime | hosts the phone link and pairs phones from Settings | Phone Link |
+| Phone App | pairs once, then reads and changes the paired Mac's board and directs its chat runs | Phone Link |
+| Phone Link | passes GraphQL through and starts, reads and answers chat runs | Work Management, Agent Execution |
 
 ## Translation risks
 

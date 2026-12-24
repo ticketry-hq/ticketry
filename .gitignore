@@ -47,3 +47,6 @@ studio/src-tauri/binaries/
 
 # Local GitHub CLI state
 /.local/state/gh/
+
+studio/dist-phone/
+studio/src-tauri/crates/app/ticketry-phone/gen/

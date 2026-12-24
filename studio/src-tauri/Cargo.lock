@@ -7136,6 +7136,7 @@ dependencies = [
  "ticketry-graphql-schema",
  "ticketry-launch",
  "ticketry-mcp",
+ "ticketry-phone-link",
  "ticketry-planner",
  "ticketry-provider",
  "ticketry-runs",
@@ -7174,6 +7175,7 @@ dependencies = [
  "ticketry-installation",
  "ticketry-launch",
  "ticketry-mcp",
+ "ticketry-phone-link",
  "ticketry-planner",
  "ticketry-runs",
  "ticketry-settings",
@@ -7366,6 +7368,54 @@ dependencies = [
  "ticketry-shared-features",
  "ticketry-terminal",
  "ticketry-work-management",
+ "tokio",
+ "tokio-util",
+ "uuid",
+]
+
+[[package]]
+name = "ticketry-phone"
+version = "0.0.0"
+dependencies = [
+ "axum",
+ "futures-util",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tempfile",
+ "ticketry-shared-features",
+ "tokio",
+]
+
+[[package]]
+name = "ticketry-phone-link"
+version = "0.0.0"
+dependencies = [
+ "async-graphql",
+ "async-trait",
+ "axum",
+ "chrono",
+ "futures-util",
+ "rand 0.8.7",
+ "reqwest",
+ "sea-orm",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tauri-graphql",
+ "tempfile",
+ "ticketry-agent-execution",
+ "ticketry-data-directory",
+ "ticketry-entities",
+ "ticketry-graphql-schema",
+ "ticketry-launch",
+ "ticketry-runs",
+ "ticketry-settings",
+ "ticketry-shared-features",
+ "ticketry-terminal",
+ "ticketry-workspace-runtime",
  "tokio",
  "tokio-util",
  "uuid",

@@ -18,6 +18,7 @@ mod post_integration_handoff_chat;
 mod post_integration_workflow;
 mod run_ending;
 mod run_item_chat_preflight;
+mod run_item_once_only;
 mod run_now_chat_preflight;
 mod run_now_conversion;
 mod run_now_fixture;

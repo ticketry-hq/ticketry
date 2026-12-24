@@ -6,10 +6,11 @@
 //! wait here instead of finding the port closed while T3 is starting.
 
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use tokio::sync::{watch, Notify};
+use tokio::time::Instant;
 
 /// How long a caller waits for a resting sidecar, past the supervisor's own
 /// ready timeout.
@@ -21,6 +22,7 @@ pub(crate) struct RestState {
     resting: Arc<watch::Sender<bool>>,
     wake: Arc<Notify>,
     in_use: Arc<AtomicUsize>,
+    needed_until: Arc<Mutex<Option<Instant>>>,
 }
 
 /// Work that calls the sidecar more than once, with pauses in which nothing
@@ -40,6 +42,7 @@ impl RestState {
             resting: Arc::new(watch::Sender::new(false)),
             wake: Arc::new(Notify::new()),
             in_use: Arc::default(),
+            needed_until: Arc::default(),
         }
     }
 
@@ -48,8 +51,22 @@ impl RestState {
         SidecarInUse(self.in_use.clone())
     }
 
+    /// Keeps the sidecar from resting for `time` from now: someone who reads
+    /// it with one short call after another is about to call again.
+    pub(crate) fn need_for(&self, time: Duration) {
+        *self
+            .needed_until
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(Instant::now() + time);
+    }
+
     pub(crate) fn is_in_use(&self) -> bool {
+        let needed_until = *self
+            .needed_until
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
         self.in_use.load(Ordering::SeqCst) > 0
+            || needed_until.is_some_and(|until| Instant::now() < until)
     }
 
     /// True from just before the sidecar is stopped until it answers again.
@@ -118,5 +135,19 @@ mod tests {
         state.begin();
         let early = tokio::time::timeout(Duration::from_millis(50), state.wake_requested()).await;
         assert!(early.is_err());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_reader_that_calls_again_and_again_keeps_the_sidecar_in_use() {
+        let state = RestState::running();
+        assert!(!state.is_in_use());
+        state.need_for(Duration::from_secs(20));
+        tokio::time::advance(Duration::from_secs(19)).await;
+        assert!(state.is_in_use());
+        state.need_for(Duration::from_secs(20));
+        tokio::time::advance(Duration::from_secs(19)).await;
+        assert!(state.is_in_use(), "a later read counts from its own time");
+        tokio::time::advance(Duration::from_secs(2)).await;
+        assert!(!state.is_in_use());
     }
 }

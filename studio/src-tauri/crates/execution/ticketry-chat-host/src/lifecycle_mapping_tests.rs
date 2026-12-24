@@ -90,16 +90,16 @@ fn a_run_not_yet_started_owes_a_session_start_first() {
 #[test]
 fn every_phase_zero_snapshot_lands_in_the_state_t3_shows() {
     let cases = [
-        ("approval-before-th-appro.json", "needs_input"),
+        ("approval-before-th-appro.json", "permission_required"),
         ("approval-after-th-appro.json", "turn_complete"),
-        ("codex-approval-before.json", "needs_input"),
+        ("codex-approval-before.json", "permission_required"),
         ("codex-approval-after.json", "turn_complete"),
         ("codex-question-before.json", "needs_input"),
         ("codex-question-after.json", "turn_complete"),
         ("question-th-quest.json", "needs_input"),
         ("codex-failed.json", "error"),
         ("codex-interrupted.json", "turn_complete"),
-        ("codex-stop-pending.json", "needs_input"),
+        ("codex-stop-pending.json", "permission_required"),
         ("codex-stop-after-restart.json", "turn_complete"),
         ("kill-th-kill.json", "working"),
         ("g2-a.json", "working"),
@@ -119,7 +119,7 @@ fn a_lost_approval_maps_to_turn_complete_at_t3s_times() {
     let (facts, next) = map_snapshot(&live(), &snapshot);
     assert_eq!(
         kinds(&facts),
-        ["turn_start", "awaiting_input", "turn_complete"]
+        ["turn_start", "permission_required", "turn_complete"]
     );
     assert_eq!(facts[1].at, "2026-12-07T10:44:17.384Z");
     assert_eq!(
@@ -132,7 +132,7 @@ fn a_lost_approval_maps_to_turn_complete_at_t3s_times() {
 #[test]
 fn an_approval_then_resume_starts_the_turn_again_at_resolved_at() {
     let (before, cursor) = map_snapshot(&live(), &recorded("codex-approval-before.json"));
-    assert_eq!(kinds(&before), ["turn_start", "awaiting_input"]);
+    assert_eq!(kinds(&before), ["turn_start", "permission_required"]);
     assert_eq!(cursor.ordinal, 1, "a running turn keeps the ordinal");
     let after = recorded("codex-approval-after.json");
     let (facts, _) = map_snapshot(&cursor, &after);
@@ -140,13 +140,50 @@ fn an_approval_then_resume_starts_the_turn_again_at_resolved_at() {
         kinds(&facts),
         [
             "turn_start",
-            "awaiting_input",
+            "permission_required",
             "turn_start",
             "turn_complete"
         ]
     );
     let resolved = after.projection.runtime_requests[0].resolved_at.clone();
     assert_eq!(Some(facts[2].at.clone()), resolved);
+}
+
+fn asked(kind: &str, status: &str, second: u32, closed: Option<u32>) -> Value {
+    let at = |second: u32| format!("2026-12-07T10:00:{second:02}.000Z");
+    json!({"id": format!("req-{second}"), "kind": kind, "status": status,
+           "createdAt": at(second), "resolvedAt": closed.map(at)})
+}
+
+#[test]
+fn closing_one_of_two_requests_maps_to_what_the_turn_still_waits_for() {
+    let question = asked("user_input", "pending", 6, None);
+    let both = vec![asked("command", "pending", 5, None), question.clone()];
+    let (facts, cursor) =
+        map_snapshot(&live(), &thread(2, vec![run(1, "running", 0, false)], both));
+    assert_eq!(kinds(&facts), ["turn_start", "permission_required"]);
+    let one = vec![asked("command", "resolved", 5, Some(9)), question];
+    let (facts, _) = map_snapshot(&cursor, &thread(3, vec![run(1, "running", 0, false)], one));
+    assert_eq!(
+        kinds(&facts),
+        ["turn_start", "permission_required", "awaiting_input"]
+    );
+    assert_eq!(facts[2].at, "2026-12-07T10:00:09.000Z");
+}
+
+#[test]
+fn a_waiting_turn_waits_for_its_open_request() {
+    for (kind, fact) in [
+        ("command", "permission_required"),
+        ("user_input", "awaiting_input"),
+    ] {
+        let request = asked(kind, "pending", 5, None);
+        let (facts, _) = map_snapshot(
+            &live(),
+            &thread(2, vec![run(1, "waiting", 0, false)], vec![request]),
+        );
+        assert_eq!(kinds(&facts), ["turn_start", fact], "{kind}");
+    }
 }
 
 #[test]

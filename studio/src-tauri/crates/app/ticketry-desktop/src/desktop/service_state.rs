@@ -14,6 +14,8 @@ pub const USER_NOTICE_EVENT: &str = "desktop-user-notice";
 
 pub struct DesktopServiceState {
     pub planner_runtime: Mutex<Option<ticketry_planner::PlannerService>>,
+    /// The phone link, on or off; empty until startup has read its file.
+    pub(crate) phone_link: Mutex<Option<std::sync::Arc<ticketry_phone_link::PhoneLinkService>>>,
     #[cfg(all(target_os = "macos", feature = "agent-chat"))]
     pub(crate) board_sync_runtime: Mutex<Option<super::board_sync_runtime::BoardSyncRuntime>>,
     /// The supervised chat host; agent-chat builds only.
@@ -71,6 +73,7 @@ impl DesktopServiceState {
     pub fn new() -> Self {
         Self {
             planner_runtime: Mutex::new(None),
+            phone_link: Mutex::new(None),
             #[cfg(all(target_os = "macos", feature = "agent-chat"))]
             board_sync_runtime: Mutex::new(None),
             #[cfg(all(target_os = "macos", feature = "agent-chat"))]

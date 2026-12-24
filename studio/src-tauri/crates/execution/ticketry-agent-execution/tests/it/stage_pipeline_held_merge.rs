@@ -2,7 +2,9 @@
 use std::sync::Arc;
 
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder};
-use ticketry_agent_execution::{execute_launch_delivery, launch_run_item, StagePipelineService};
+use ticketry_agent_execution::{
+    execute_launch_delivery, launch_run_item, RunItemRequest, StagePipelineService,
+};
 use ticketry_entities::{
     agent_run, issue_type, launch_material, stage_pipeline_run, stage_pipeline_step_attempt,
     worktree,
@@ -116,10 +118,11 @@ async fn run_item_adds_beside_active_and_held_pipeline_in_the_retained_run_workt
             &db,
             &launch,
             &cleanup,
-            TASK.into(),
-            Some(RunHostKind::Terminal),
-            None,
-            Default::default(),
+            RunItemRequest {
+                issue_id: TASK.into(),
+                host: Some(RunHostKind::Terminal),
+                ..Default::default()
+            },
         )
     };
     let kickoff = run_item().await.unwrap();

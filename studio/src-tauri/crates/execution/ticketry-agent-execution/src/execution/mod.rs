@@ -13,6 +13,7 @@ pub(crate) mod live_session_prompt_delivery;
 pub(crate) mod merge_preparation_launcher;
 pub(crate) mod persistence;
 pub(crate) mod reconciliation;
+mod recorded_launch;
 mod remote_launch;
 mod remote_workflow;
 mod replacement;

@@ -1,0 +1,47 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Ticketry Phone",
+  "version": "0.0.0",
+  "identifier": "com.ticketry.phone",
+  "build": {
+    "devUrl": "http://127.0.0.1:5190",
+    "frontendDist": "../../../../dist-phone"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Ticketry Phone",
+        "url": "phone.html",
+        "width": 390,
+        "height": 844,
+        "minWidth": 320,
+        "minHeight": 568,
+        "resizable": true,
+        "visible": false,
+        "backgroundThrottling": "disabled",
+        "theme": "Dark",
+        "backgroundColor": "#0a0a0a"
+      }
+    ],
+    "security": {
+      "capabilities": ["phone-main"],
+      "csp": {
+        "default-src": "'self' customprotocol: asset:",
+        "connect-src": "ipc: http://ipc.localhost",
+        "font-src": "'self' data:",
+        "img-src": "'self' data:",
+        "style-src": "'self' 'unsafe-inline'",
+        "script-src": "'self'"
+      }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["app"],
+    "icon": ["../../../icons/icon.icns", "../../../icons/icon.png"],
+    "macOS": {
+      "signingIdentity": "-"
+    }
+  }
+}

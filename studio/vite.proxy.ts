@@ -5,12 +5,14 @@ import type { ProxyOptions } from "vite";
 // /runtime-configuration exposes the adapter's compiled edition and chat host.
 // /agent-chat-dev exposes the T3 chat endpoint's public view (no secrets).
 // /run-item runs Run item through the adapter while it has a chat host.
+// /phone-link reaches a Mac's phone link, for the phone app in a browser.
 //
 // GraphQL subscriptions use an SSE-over-fetch POST. There is
 // no WebSocket entry on that route. Terminal bytes attach through the
 // adapter's /ws/terminal socket, forwarded with WebSocket upgrades enabled.
 export function developmentProxy(
   graphQlOrigin = process.env.MUXED_VITE_GRAPHQL_ORIGIN ?? "http://127.0.0.1:8790",
+  phoneLinkOrigin = process.env.TICKETRY_PHONE_LINK_ORIGIN ?? "http://127.0.0.1:45210",
 ): Record<string, ProxyOptions> {
   return {
     "/graphql/subscribe": {
@@ -35,6 +37,10 @@ export function developmentProxy(
     },
     "/run-item": {
       target: graphQlOrigin,
+      changeOrigin: false,
+    },
+    "/phone-link": {
+      target: phoneLinkOrigin,
       changeOrigin: false,
     },
     "/ws/terminal": {

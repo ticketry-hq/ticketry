@@ -1,0 +1,126 @@
+/* A ticket's own page, and markdown wherever it appears. */
+
+.phone .name {
+  margin: 14px 0 10px;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.phone .md {
+  color: #c3ccda;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.phone .md > :first-child {
+  margin-top: 0;
+}
+
+.phone .md > :last-child {
+  margin-bottom: 0;
+}
+
+.phone .md p,
+.phone .md ul,
+.phone .md ol,
+.phone .md pre,
+.phone .md blockquote,
+.phone .md div {
+  margin: 8px 0;
+}
+
+.phone .md :is(h1, h2, h3, h4, h5, h6) {
+  margin: 14px 0 4px;
+  color: #d6deeb;
+  font-size: 1.05em;
+  font-weight: 650;
+}
+
+.phone .md h1 {
+  font-size: 1.2em;
+}
+
+.phone .md h2 {
+  font-size: 1.12em;
+}
+
+.phone .md strong {
+  color: #d6deeb;
+  font-weight: 650;
+}
+
+.phone .md ul {
+  list-style: disc;
+  padding-left: 20px;
+}
+
+.phone .md ol {
+  list-style: decimal;
+  padding-left: 24px;
+}
+
+.phone .md li {
+  margin: 3px 0;
+}
+
+.phone .md code {
+  padding: 1px 4px;
+  background: #1a1e26;
+  font-family: ui-monospace, "JetBrains Mono Variable", Menlo, monospace;
+  font-size: max(12px, 0.87em);
+}
+
+.phone .md pre {
+  padding: 10px;
+  background: #14171d;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.phone .md pre code {
+  padding: 0;
+  background: none;
+  font-size: 12.5px;
+  overflow-wrap: normal;
+}
+
+.phone .md blockquote {
+  padding-left: 12px;
+  border-left: 2px solid var(--line);
+  color: var(--quiet);
+}
+
+.phone .md hr {
+  margin: 14px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+/* Only tables are wrapped in a div, so that a wide one scrolls by itself. */
+.phone .md div {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.phone .md table {
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.phone .md :is(th, td) {
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: normal;
+}
+
+.phone .md th {
+  color: #d6deeb;
+  font-weight: 600;
+}

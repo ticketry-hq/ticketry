@@ -1,0 +1,266 @@
+/* The phone app's look, after the approved design: square, dark, system type.
+   Every rule sits under .phone, so nothing here can reach the desktop page. */
+@import "./parts/controls.css";
+@import "./screens/lists.css";
+@import "./screens/ticket.css";
+@import "./screens/agent/agent.css";
+@import "./sheets/sheets.css";
+
+html:has(.phone),
+html:has(.phone) body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #0a0a0a;
+}
+
+.phone {
+  --line: #2a2f3a;
+  --accent: #7aa2f7;
+  --amber: #e0af68;
+  --red: #f7768e;
+  --quiet: #9aa5b8;
+  --edge-left: max(16px, env(safe-area-inset-left));
+  --edge-right: max(16px, env(safe-area-inset-right));
+  --edge-bottom: max(12px, env(safe-area-inset-bottom));
+  position: fixed;
+  inset: 0 0 auto;
+  height: 100vh;
+  height: 100dvh;
+  max-width: 560px;
+  margin: 0 auto;
+  padding-top: env(safe-area-inset-top);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #0a0a0a;
+  color: #d6deeb;
+  font: 14px/1.4 -apple-system, system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+@media (min-width: 370px) {
+  .phone {
+    font-size: 15px;
+  }
+}
+
+.phone *,
+.phone *::before,
+.phone *::after {
+  box-sizing: border-box;
+}
+
+.phone button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.phone button:disabled {
+  cursor: not-allowed;
+}
+
+.phone :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* These take focus only so the keyboard has somewhere to start. */
+.phone main:focus,
+.phone .sheet:focus {
+  outline: none;
+}
+
+.phone p,
+.phone h1,
+.phone h2 {
+  margin: 0;
+}
+
+.phone .mono,
+.phone code,
+.phone pre,
+.phone .code {
+  /* A command is read letter by letter: no joined dashes or arrows. */
+  font-variant-ligatures: none;
+}
+
+.phone .mono {
+  font-family: ui-monospace, "JetBrains Mono Variable", Menlo, monospace;
+}
+
+.phone .mut {
+  color: var(--quiet);
+}
+
+.phone .p {
+  color: #c3ccda;
+  margin: 6px 0 10px;
+  overflow-wrap: anywhere;
+}
+
+.phone .p.mut {
+  color: var(--quiet);
+}
+
+.phone .warn {
+  color: var(--amber);
+  font-size: 13px;
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+}
+
+.phone .problem {
+  color: var(--red);
+  font-size: 13px;
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+}
+
+.phone .stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.phone .stage > * {
+  flex: none;
+}
+
+.phone .banner {
+  background: #2a2418;
+  color: var(--amber);
+  font-size: 13px;
+  padding: 7px var(--edge-right) 7px var(--edge-left);
+}
+
+.phone .head {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  min-height: 54px;
+  padding: 0 4px;
+}
+
+.phone .head .title {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  padding: 6px 0;
+  background: none;
+  border: 0;
+  text-align: left;
+}
+
+.phone h1.title {
+  display: grid;
+  align-items: center;
+  font-size: inherit;
+  font-weight: 600;
+}
+
+.phone .head .title b {
+  display: block;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.phone .head .title small {
+  display: block;
+  font-size: 12px;
+  color: var(--quiet);
+}
+
+.phone .head .title.where {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  font-size: 13px;
+}
+
+.phone .icon {
+  width: 44px;
+  height: 48px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: none;
+  border: 0;
+  color: var(--accent);
+}
+
+.phone .stage > .screen,
+.phone .pairing > .screen,
+.phone > .screen {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding: 4px var(--edge-right) 16px var(--edge-left);
+}
+
+.phone .screen::-webkit-scrollbar,
+.phone .tabs::-webkit-scrollbar {
+  display: none;
+}
+
+/* Pairing, loading and failure: one column, nothing to scroll past. */
+.phone .pairing {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.phone .gate {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.phone .gate .btn {
+  flex: none;
+  margin-top: 8px;
+}
+
+@keyframes phone-push {
+  from {
+    transform: translateX(18px);
+    opacity: 0;
+  }
+}
+
+.phone .stage > .screen {
+  animation: phone-push 0.2s ease-out;
+}
+
+@media (hover: hover) {
+  .phone .btn:hover:enabled {
+    filter: brightness(1.08);
+  }
+
+  .phone .head button:hover {
+    background: #14171d;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .phone *,
+  .phone *::before,
+  .phone *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

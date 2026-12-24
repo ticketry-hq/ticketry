@@ -32,6 +32,7 @@ import { BackgroundSettingPanel, InstantSettingsPanel } from "../../settings";
 import { GlobalMcpSettingsPanel } from "../../global-mcp";
 import { AppUpdatesSection, useAppUpdateAvailable } from "../../app-updates";
 import { chatAvailable } from "../../agent-chat";
+import { PhoneLinkPanel, phoneLinkOffered } from "../../phone-link";
 import { PhonePairingPanel } from "../../phone-pairing";
 import { RailGroup, RailItem } from "./SettingsRail";
 
@@ -131,7 +132,7 @@ export function SettingsModal() {
                 label="Global MCP"
                 onClick={() => setActiveSection("global-mcp")}
               />
-              {chatAvailable() ? (
+              {chatAvailable() || phoneLinkOffered() ? (
                 <RailItem
                   active={activeSection === "phone"}
                   label="Phone"
@@ -233,7 +234,8 @@ export function SettingsModal() {
 
           {activeSection === "phone" ? (
             <div className="row-start-2 min-h-0 min-w-0 overflow-x-hidden overflow-y-auto px-5 py-4">
-              <PhonePairingPanel />
+              <PhoneLinkPanel t3SectionBelow={chatAvailable()} />
+              {chatAvailable() ? <PhonePairingPanel besideTicketryPhone={phoneLinkOffered()} /> : null}
             </div>
           ) : null}
 

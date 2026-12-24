@@ -9,6 +9,7 @@ import { resolveEdition } from "./scripts/edition-build-policy.mjs";
 
 const frontendPort = Number(process.env.TICKETRY_E2E_FRONTEND_PORT ?? 4173);
 const adapterPort = process.env.TICKETRY_E2E_ADAPTER_PORT;
+const phoneLinkPort = process.env.TICKETRY_E2E_PHONE_LINK_PORT;
 const artifactDirectory = process.env.TICKETRY_E2E_ARTIFACT_DIR;
 // Workers inherit the runner's directory instead of creating another profile.
 if (!process.env.TICKETRY_E2E_DATA_DIR) {
@@ -48,7 +49,7 @@ export default defineConfig({
     // Queues behind other e2e servers on this machine so memory stays bounded.
     command: "exec node studio/scripts/with-e2e-stack-slot.mjs node scripts/web-dev.mjs",
     cwd: "..",
-    env: stackServerEnvironment({ dataDirectory, providerDirectory, frontendPort, adapterPort, edition: resolveEdition().edition }),
+    env: stackServerEnvironment({ dataDirectory, providerDirectory, frontendPort, adapterPort, phoneLinkPort, edition: resolveEdition().edition }),
     url: `http://127.0.0.1:${frontendPort}`,
     reuseExistingServer: false,
     gracefulShutdown: { signal: "SIGTERM", timeout: 10_000 },

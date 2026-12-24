@@ -1,0 +1,309 @@
+/* An agent's chat. It rests against the reply box, like the end of a page. */
+
+.phone .stage > .screen.out {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding-top: 12px;
+  padding-bottom: 14px;
+}
+
+.phone .centered {
+  max-width: 260px;
+  margin: auto;
+  text-align: center;
+  color: #c3ccda;
+}
+
+.phone .chat {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 12px;
+  min-width: 0;
+}
+
+.phone .agent-name.claude {
+  color: #d97757;
+}
+
+.phone .entry {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.phone .entry.person {
+  padding-left: 12px;
+  border-left: 2px solid var(--accent);
+  color: #9dbbfa;
+}
+
+.phone .entry .asked,
+.phone .entry .waits {
+  display: block;
+  color: var(--quiet);
+  font-size: 12px;
+}
+
+.phone .entry .words {
+  white-space: pre-wrap;
+}
+
+.phone .entry .words.short {
+  max-height: 8.4em;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(#000 60%, transparent);
+  mask-image: linear-gradient(#000 60%, transparent);
+}
+
+.phone .entry .inline {
+  margin: 0;
+  font-size: 13px;
+}
+
+.phone .delivery {
+  margin-left: 8px;
+  color: var(--quiet);
+  font-size: 12px;
+}
+
+.phone .entry.activity,
+.phone .entry.error,
+.phone .entry.notice,
+.phone .entry.tail {
+  color: #8792a6;
+  font-family: ui-monospace, "JetBrains Mono Variable", Menlo, monospace;
+  font-size: 12.5px;
+  font-variant-ligatures: none;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+/* What it did, not the whole script: two lines are enough to recognize a command. */
+.phone .entry.activity {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.phone .entry.activity + .entry.activity {
+  margin-top: -10px;
+}
+
+.phone .entry.activity.running {
+  color: #b6c1d3;
+}
+
+.phone .entry.activity.failed,
+.phone .entry.error {
+  color: var(--red);
+}
+
+.phone .entry .detail {
+  color: #8792a6;
+}
+
+.phone .entry .detail::before {
+  content: " ";
+}
+
+.phone .not-sent {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--red);
+  font-size: 13px;
+}
+
+.phone .not-sent span {
+  flex: 1;
+  min-width: 0;
+}
+
+.phone .not-sent button {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 8px;
+  background: none;
+  border: 0;
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.phone .not-sent button:disabled {
+  opacity: 0.45;
+}
+
+/* What the agent waits for, in the colours Now uses for the same thing. */
+.phone .request {
+  scroll-margin-top: 8px;
+  padding: 12px;
+  background: #1c1810;
+  box-shadow: inset 3px 0 var(--amber);
+}
+
+.phone .request-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--amber);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.phone .asked {
+  margin: 6px 0 10px;
+  font-size: 1.07em;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.phone .request .choice {
+  margin: 0;
+  padding: 8px 0;
+  border-top: 1px solid #2d2616;
+}
+
+.phone .request .opt {
+  background: #0f0f0f;
+}
+
+.phone .request .opt[aria-pressed="true"] {
+  background: #1d2740;
+}
+
+.phone .request .opt:disabled:not([aria-pressed="true"]) {
+  opacity: 0.5;
+}
+
+.phone .tick {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 1px solid #5a6478;
+  color: var(--accent);
+}
+
+.phone .request-foot {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.phone .request-foot:empty {
+  display: none;
+}
+
+.phone .wants {
+  margin: 8px 0 0;
+  color: #d6deeb;
+  font-family: ui-monospace, "JetBrains Mono Variable", Menlo, monospace;
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.phone .decisions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* An odd first answer, or a problem, takes the whole row. */
+.phone .decisions > .not-sent,
+.phone .decisions > .btn:first-of-type:nth-last-of-type(odd) {
+  grid-column: 1 / -1;
+}
+
+.phone .new-output-place {
+  position: relative;
+  height: 0;
+  z-index: 1;
+}
+
+.phone .new-output {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  background: #1f2530;
+  border: 1px solid #3a4252;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 6px 20px #000b;
+}
+
+.phone .new-output:active {
+  background: #2a3242;
+}
+
+.phone .box {
+  display: flex;
+  align-items: flex-end;
+  background: #0a0a0a;
+  border: 1px solid #333a48;
+}
+
+.phone .box-note {
+  margin: 0 0 6px;
+  color: var(--quiet);
+  font-size: 13px;
+}
+
+.phone .box:focus-within {
+  border-color: var(--accent);
+}
+
+.phone .box textarea {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  max-height: 120px;
+  padding: 12px 4px 12px 12px;
+  background: none;
+  border: 0;
+  outline: none;
+  color: #d6deeb;
+  font: inherit;
+  font-size: 16px;
+  line-height: 22px;
+  resize: none;
+  scrollbar-width: none;
+}
+
+.phone .box button {
+  width: 46px;
+  height: 46px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+}
+
+.phone .box button:disabled {
+  opacity: 0.45;
+}
+
+.phone .box .send {
+  background: var(--accent);
+  color: #0a0a0a;
+}
+
+.phone .box .halt {
+  background: #1f2530;
+  color: var(--red);
+}

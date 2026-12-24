@@ -7,7 +7,8 @@
 //! readiness timeout), journals the dispatch under the key, and sends it.
 //! Only the call that journaled the row sends it; a reply lost after
 //! journaling answers `InFlight`, and recovery resends the row with its
-//! saved ids.
+//! saved ids. A person's own reply ([`crate::person_reply`]) shares all of
+//! this but the wait.
 
 use std::time::Duration;
 
@@ -22,7 +23,7 @@ use crate::command_journal::{CommandJournal, CommandKind, JournaledCommand, Keye
 use crate::launch_participant::mint_id;
 use crate::launch_send::{pending, storage};
 use crate::launch_service::ChatRunHost;
-use crate::orchestration_commands::dispatch_message;
+use crate::orchestration_commands::{dispatch_message, OrchestrationCommand};
 use crate::rpc_connection::RpcError;
 use crate::run_cleanup::idle_bound;
 use crate::thread_projection::{ProjectionRead, read_projection};
@@ -38,9 +39,35 @@ fn recorded(command: &JournaledCommand) -> Delivery {
     }
 }
 
-fn refused(message: &str) -> RunHostError {
+pub(crate) fn refused(message: &str) -> RunHostError {
     RunHostError::Rejected {
         message: message.to_owned(),
+    }
+}
+
+/// One message ready to journal and send, with the ids a resend reuses.
+pub(crate) struct KeyedMessage {
+    command_id: String,
+    message_id: String,
+    command: OrchestrationCommand,
+}
+
+impl KeyedMessage {
+    /// Mints the ids and builds the command from them: command id, thread id,
+    /// message id, text.
+    pub(crate) fn new(
+        thread_id: &str,
+        text: &str,
+        build: fn(&str, &str, &str, &str) -> OrchestrationCommand,
+    ) -> Self {
+        let command_id = mint_id("ticketry-message-command");
+        let message_id = mint_id("ticketry-message");
+        let command = build(&command_id, thread_id, &message_id, text);
+        Self {
+            command_id,
+            message_id,
+            command,
+        }
     }
 }
 
@@ -52,18 +79,46 @@ impl ChatRunHost {
         text: &str,
         key: &str,
     ) -> Result<Delivery, RunHostError> {
-        if let Some(command) = CommandJournal::dispatch_for_key(&self.database, agent_run_id, key)
-            .await
-            .map_err(storage)?
-        {
-            return Ok(recorded(&command));
+        if let Some(delivery) = self.recorded_delivery(agent_run_id, key).await? {
+            return Ok(delivery);
         }
         let endpoint = self.checked_endpoint().await?;
         let thread_id = self.live_thread(agent_run_id).await?;
         wait_for_idle(&endpoint, &thread_id, idle_bound()).await?;
-        let command_id = mint_id("ticketry-message-command");
-        let message_id = mint_id("ticketry-message");
-        let command = dispatch_message(&command_id, &thread_id, &message_id, text);
+        let message = KeyedMessage::new(&thread_id, text, dispatch_message);
+        self.send_keyed(&endpoint, agent_run_id, thread_id, message, key)
+            .await
+    }
+
+    /// What `key` was already answered, if it has a row.
+    pub(crate) async fn recorded_delivery(
+        &self,
+        agent_run_id: &str,
+        key: &str,
+    ) -> Result<Option<Delivery>, RunHostError> {
+        Ok(
+            CommandJournal::dispatch_for_key(&self.database, agent_run_id, key)
+                .await
+                .map_err(storage)?
+                .map(|command| recorded(&command)),
+        )
+    }
+
+    /// Journals `message` under `key`, sends it and settles the answer. A key
+    /// another call journaled first answers from that row.
+    pub(crate) async fn send_keyed(
+        &self,
+        endpoint: &SupervisedEndpoint,
+        agent_run_id: &str,
+        thread_id: String,
+        message: KeyedMessage,
+        key: &str,
+    ) -> Result<Delivery, RunHostError> {
+        let KeyedMessage {
+            command_id,
+            message_id,
+            command,
+        } = message;
         let payload = command.payload.to_string();
         let journaled = JournaledCommand {
             command_id: command_id.clone(),
@@ -83,7 +138,7 @@ impl ChatRunHost {
             KeyedRecord::Existing(command) => return Ok(recorded(&command)),
             KeyedRecord::Journaled => {}
         }
-        let Ok(connection) = self.access.open_connection(&endpoint).await else {
+        let Ok(connection) = self.access.open_connection(endpoint).await else {
             return Ok(Delivery::InFlight);
         };
         // The row is journaled: from here an error is not "nothing was
@@ -109,7 +164,7 @@ impl ChatRunHost {
     }
 
     /// The thread of a chat run that has not ended.
-    async fn live_thread(&self, agent_run_id: &str) -> Result<String, RunHostError> {
+    pub(crate) async fn live_thread(&self, agent_run_id: &str) -> Result<String, RunHostError> {
         let run = agent_run::Entity::find_by_id(agent_run_id)
             .one(&self.database)
             .await

@@ -10,6 +10,7 @@
 //! implement it, and [`BearerToken`] is never re-exported.
 
 use std::fmt;
+use std::time::Duration;
 
 use async_trait::async_trait;
 use sea_orm::DatabaseConnection;
@@ -165,6 +166,12 @@ impl SupervisedEndpoint {
     pub(crate) fn following(mut self, rest: RestState) -> Self {
         self.rest = rest;
         self
+    }
+
+    /// Keeps the sidecar from resting for `time`, for a caller that reads it
+    /// with one short call after another.
+    pub(crate) fn need_for(&self, time: Duration) {
+        self.rest.need_for(time);
     }
 
     /// The user's own server's endpoint, signed in with the root bearer.

@@ -163,6 +163,17 @@ pub(crate) struct RuntimeRequest {
     pub(crate) resolved_at: Option<String>,
 }
 
+impl RuntimeRequest {
+    /// The agent wants to do something and needs a yes or no. Everything else
+    /// (a question, or a kind this build does not know) waits for input.
+    pub(crate) fn asks_permission(&self) -> bool {
+        matches!(
+            self.kind.as_str(),
+            "command" | "file-change" | "file-read" | "permission" | "mcp-elicitation"
+        )
+    }
+}
+
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
 #[serde(from = "String")]
 pub(crate) enum RequestStatus {
@@ -212,12 +223,14 @@ pub(crate) fn snapshot_from_answer(status: u16, body: &[u8]) -> SnapshotRead {
     match status {
         200 => serde_json::from_slice::<ThreadSnapshot>(body)
             .map_or(SnapshotRead::Unreachable, SnapshotRead::Present),
-        404 => match serde_json::from_slice::<NotFound>(body) {
-            Ok(answer) if answer.reason == "thread_not_found" => SnapshotRead::Missing,
-            _ => SnapshotRead::Unreachable,
-        },
+        404 if says_thread_not_found(body) => SnapshotRead::Missing,
         _ => SnapshotRead::Unreachable,
     }
+}
+
+/// Whether a 404 body names the thread as missing, rather than the route.
+pub(crate) fn says_thread_not_found(body: &[u8]) -> bool {
+    serde_json::from_slice::<NotFound>(body).is_ok_and(|answer| answer.reason == "thread_not_found")
 }
 
 /// The standing a snapshot read shows.

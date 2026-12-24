@@ -43,6 +43,8 @@ mod runtime_configuration;
 mod agent_chat_dev;
 #[path = "ticketry_graphql_adapter/chat_recovery.rs"]
 mod chat_recovery;
+#[path = "ticketry_graphql_adapter/phone_link.rs"]
+mod phone_link;
 #[path = "ticketry_graphql_adapter/run_item.rs"]
 mod run_item;
 
@@ -165,6 +167,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     )
     .await?;
     publish_development_readiness(&data_directory)?;
+    // After the chat host, so a phone's first call can already reach it.
+    let phone_link = phone_link::start(
+        &data_directory,
+        ticketry_phone_link::PhoneLinkHost {
+            api: api.clone(),
+            database: database.clone(),
+            terminal_launch: adopted.runtime.terminal_launch_service(),
+            cleanup: ticketry_terminal::TerminalCleanupService::with_tmux(database.clone()),
+        },
+    )
+    .await?;
 
     let port = std::env::var("TICKETRY_GRAPHQL_ADAPTER_PORT")
         .unwrap_or_else(|_| "8790".to_owned())
@@ -214,6 +227,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }),
     )
     .await;
+    if let Some(link) = phone_link {
+        link.shutdown().await;
+    }
     recovery.shutdown().await;
     result?;
     Ok(())

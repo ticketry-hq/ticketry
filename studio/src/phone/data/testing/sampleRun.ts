@@ -1,0 +1,54 @@
+import type { RunHoldingPayload, RunRecord } from "../../../features/agents/status/types";
+import { toRunRecord } from "../../../features/agents/status/stream/statusHoldingAdapters";
+import { sampleId } from "./sampleProject";
+
+/** One run on ticket `ticket`, as the status stream sends it. */
+export function sampleRun(
+  id: string,
+  ticket: number,
+  change: Partial<Record<keyof RunHoldingPayload | "board_location", unknown>> = {},
+): RunHoldingPayload {
+  return {
+    __typename: "AgentRunHolding",
+    agent_run_id: id,
+    project_id: sampleId("project", 1),
+    task_id: sampleId("ticket", ticket),
+    module_id: sampleId("module", 1),
+    agent: "claude",
+    scope: "task",
+    launch_state: null,
+    launch_model: null,
+    stage_skill_availability: null,
+    provider_session_id: null,
+    started_at: "2026-08-22T10:00:00Z",
+    state: "working",
+    effective_state: "working",
+    attention_reason: null,
+    updated_at: "2026-08-22T10:05:00Z",
+    output_sequence: 0,
+    last_output_at: null,
+    host: "t3_thread",
+    workflow_chat: false,
+    outside_activity_at: null,
+    closed_at: null,
+    board_location: null,
+    ...change,
+  } as unknown as RunHoldingPayload;
+}
+
+export const onAnotherMac = (macName: string) => ({
+  mac_id: "mac-2",
+  mac_name: macName,
+  person_id: null,
+  person_name: null,
+  source_run_id: "source",
+  remote: true,
+  last_known: false,
+  t3_environment_id: null,
+  t3_thread_id: null,
+});
+
+/** The runs as the board holds them. */
+export function heldRuns(...runs: RunHoldingPayload[]): Record<string, RunRecord> {
+  return Object.fromEntries(runs.map((run) => [run.agent_run_id, toRunRecord(run)]));
+}

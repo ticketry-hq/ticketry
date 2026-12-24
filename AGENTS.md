@@ -26,6 +26,13 @@ Use `bun run desktop:dev` or `bun run dev` from the repository root for local
 desktop development. Both commands rebuild and launch Ticketry. Keep browser-
 only service commands as supporting development tools, not as a separate product.
 
+The phone app is a second entry over the same shared code: `studio/phone.html` →
+`studio/src/phone/main.tsx`, in the Tauri shell
+`studio/src-tauri/crates/app/ticketry-phone`. `bun run phone:dev` opens it as a
+window. It reaches its own Mac through the phone link (`ticketry-phone-link`),
+which is off by default and listens on `127.0.0.1:45210`; see
+[ADR 0018](studio/docs/adr/0018-the-phone-is-a-client-of-your-own-mac.md).
+
 Code structure is a governing constraint, not a preference: keep files small
 and single-purpose, place frontend code in `studio/src/features/<domain>/`
 (with `app/` for the shell and `shared/` for cross-feature plumbing only), and

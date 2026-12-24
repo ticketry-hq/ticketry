@@ -51,6 +51,7 @@ ticketry-agent-execution|RECOVERY_MIGRATION_ID|const|
 ticketry-agent-execution|REMOTE_LAUNCH_BEHIND|const|
 ticketry-agent-execution|ResetGraphRunResult|struct|
 ticketry-agent-execution|RootReconciliation|struct|
+ticketry-agent-execution|RunItemRequest|struct|
 ticketry-agent-execution|RunNowCaller|enum|
 ticketry-agent-execution|RunNowIssueType|struct|
 ticketry-agent-execution|RunNowLauncher|trait|
@@ -349,6 +350,10 @@ ticketry-desktop|__cmd__phone_access_save_route|macro|cfg (all (target_os = "mac
 ticketry-desktop|__cmd__phone_access_save_route|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
 ticketry-desktop|__cmd__phone_device_revoke|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
 ticketry-desktop|__cmd__phone_device_revoke|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
+ticketry-desktop|__cmd__phone_link_create_code|macro|
+ticketry-desktop|__cmd__phone_link_remove_device|macro|
+ticketry-desktop|__cmd__phone_link_set_enabled|macro|
+ticketry-desktop|__cmd__phone_link_status|macro|
 ticketry-desktop|__cmd__phone_pairing_check|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
 ticketry-desktop|__cmd__phone_pairing_check|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
 ticketry-desktop|__cmd__phone_pairing_create|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
@@ -459,6 +464,10 @@ ticketry-desktop|__tauri_command_name_phone_access_save_route|macro|cfg (all (ta
 ticketry-desktop|__tauri_command_name_phone_access_save_route|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
 ticketry-desktop|__tauri_command_name_phone_device_revoke|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
 ticketry-desktop|__tauri_command_name_phone_device_revoke|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
+ticketry-desktop|__tauri_command_name_phone_link_create_code|macro|
+ticketry-desktop|__tauri_command_name_phone_link_remove_device|macro|
+ticketry-desktop|__tauri_command_name_phone_link_set_enabled|macro|
+ticketry-desktop|__tauri_command_name_phone_link_status|macro|
 ticketry-desktop|__tauri_command_name_phone_pairing_check|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
 ticketry-desktop|__tauri_command_name_phone_pairing_check|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
 ticketry-desktop|__tauri_command_name_phone_pairing_create|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
@@ -782,6 +791,10 @@ ticketry-launch|ChatCheckout|struct|
 ticketry-launch|ChatHostSlot|struct|
 ticketry-launch|ChatStartRequest|struct|
 ticketry-launch|ChatTicket|struct|
+ticketry-launch|ConversationEntry|struct|
+ticketry-launch|ConversationEntryKind|enum|
+ticketry-launch|ConversationEntryStatus|enum|
+ticketry-launch|ConversationRead|enum|
 ticketry-launch|CreateTerminalSession|struct|
 ticketry-launch|Delivery|enum|
 ticketry-launch|DocumentChatPrompt|struct|
@@ -804,11 +817,18 @@ ticketry-launch|LaunchScope|enum|
 ticketry-launch|MaterializedLaunch|struct|
 ticketry-launch|McpServerSpec|struct|
 ticketry-launch|ModulePromptFacts|struct|
+ticketry-launch|PermissionDecision|enum|
+ticketry-launch|PersonAnswer|enum|
+ticketry-launch|PersonQuestion|struct|
+ticketry-launch|PersonRequest|struct|
+ticketry-launch|PersonRequestKind|enum|
 ticketry-launch|PlanningPrompt|struct|
 ticketry-launch|Provider|enum|
 ticketry-launch|ProviderContract|struct|
 ticketry-launch|ProviderOptions|struct|
+ticketry-launch|QuestionOption|struct|
 ticketry-launch|ResolvedLaunchMaterial|struct|
+ticketry-launch|RunConversation|struct|
 ticketry-launch|RunHost|trait|
 ticketry-launch|RunHostError|enum|
 ticketry-launch|RunHosts|struct|
@@ -849,6 +869,29 @@ ticketry-mcp|RunPrincipal|struct|
 ticketry-mcp|SocketClient|struct|cfg (any (test , feature = "test-support"))
 ticketry-mcp|allowed_provider_operations|fn|
 ticketry-mcp|mcp_socket_path|fn|
+ticketry-phone|__cmd__phone_call|macro|
+ticketry-phone|__cmd__phone_forget|macro|
+ticketry-phone|__cmd__phone_graphql_execute|macro|
+ticketry-phone|__cmd__phone_graphql_subscribe|macro|
+ticketry-phone|__cmd__phone_graphql_unsubscribe|macro|
+ticketry-phone|__cmd__phone_pair|macro|
+ticketry-phone|__cmd__phone_paired|macro|
+ticketry-phone|__tauri_command_name_phone_call|macro|
+ticketry-phone|__tauri_command_name_phone_forget|macro|
+ticketry-phone|__tauri_command_name_phone_graphql_execute|macro|
+ticketry-phone|__tauri_command_name_phone_graphql_subscribe|macro|
+ticketry-phone|__tauri_command_name_phone_graphql_unsubscribe|macro|
+ticketry-phone|__tauri_command_name_phone_pair|macro|
+ticketry-phone|__tauri_command_name_phone_paired|macro|
+ticketry-phone|run|fn|
+ticketry-phone|start_app|fn|cfg (not (target_os = "android"));cfg(mobile)
+ticketry-phone-link|PHONE_LINK_PORT|const|
+ticketry-phone-link|PairedPhone|struct|
+ticketry-phone-link|PairingCode|struct|
+ticketry-phone-link|PhoneLinkConfig|struct|
+ticketry-phone-link|PhoneLinkHost|struct|
+ticketry-phone-link|PhoneLinkService|struct|
+ticketry-phone-link|PhoneLinkStatus|struct|
 ticketry-planner|PlannerEndpoint|struct|
 ticketry-planner|PlannerFrontendOrigin|struct|
 ticketry-planner|PlannerService|struct|

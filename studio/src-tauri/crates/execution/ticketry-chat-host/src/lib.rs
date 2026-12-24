@@ -28,7 +28,8 @@
 //! follow-up or cleanup left without an answer by reading T3 first.
 //! [`ChatWatcherRuntime`] owns recovery on every Ready transition and tick,
 //! maps each live chat run's T3 snapshot to lifecycle facts, ends a run whose
-//! thread the host closed, and marks activity on ended chats.
+//! thread the host closed, and marks activity on ended chats. A person reads a
+//! run's chat, replies and answers its requests through the same run host.
 //!
 //! A ticket run launches on the chat host with its own MCP server,
 //! `ticketry-r<n>`, registered disabled in T3's settings and switched on for
@@ -55,6 +56,9 @@ mod chat_endpoint;
 mod chat_host_executable;
 mod child_threads;
 mod command_journal;
+mod conversation_entries;
+mod conversation_reading;
+mod conversation_snapshot;
 mod dev_endpoint;
 mod download_partial;
 mod environment_router;
@@ -93,6 +97,9 @@ mod outside_activity;
 mod owed_chat_work;
 mod pairing;
 mod pairing_link;
+mod person_answer;
+mod person_reply;
+mod person_request;
 mod phone_access;
 mod phone_address_check;
 mod phone_app_pin;
@@ -108,6 +115,7 @@ mod release_pin;
 mod remote_chat_view;
 mod rest_state;
 mod remote_chat_endpoint;
+mod request_lifecycle;
 mod route_verdict;
 mod rpc_connection;
 mod rpc_envelope;

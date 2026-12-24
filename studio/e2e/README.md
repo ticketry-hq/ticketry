@@ -17,6 +17,10 @@ automatically created profile; the feature runner owns each explicit
 invocation profile and removes it after server shutdown. The suite never opens the developer or desktop application
 database.
 
+Each stack also serves its own [phone link](../../docs/feature-map/phone-app.md)
+on a free port, or on `TICKETRY_E2E_PHONE_LINK_PORT` when set, with one fixed
+pairing code (`phoneLinkCode` in `scripts/feature-e2e/stackProfile.mjs`).
+
 ### Memory queue and warm servers
 
 Every e2e server first takes a slot in a machine-wide queue

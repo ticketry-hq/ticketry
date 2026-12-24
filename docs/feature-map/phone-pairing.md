@@ -1,6 +1,6 @@
 # Phone pairing
 
-Settings > Phone pairs the T3 phone app with this Mac's chat host, saves and checks the route a phone uses to reach it, and lists and revokes paired phones.
+Settings > Phone pairs the T3 Code phone app with this Mac's chat host, saves and checks the route a phone uses to reach it, and lists and revokes paired phones.
 
 Surfaces: browser, desktop
 Editions: pocock, core
@@ -16,7 +16,7 @@ Editions: pocock, core
 
 ## How to get to it
 
-Open **Studio settings** from the footer **Open Settings** button (or the `settings` keymap action, E by default), then choose **Phone** in the **Settings sections** tablist. The tab appears in builds that offer chat (`chatAvailable()`), after **Global MCP**; see [Settings](settings.md).
+Open **Studio settings** from the footer **Open Settings** button (or the `settings` keymap action, E by default), then choose **Phone** in the **Settings sections** tablist. This section appears in builds that offer chat (`chatAvailable()`); the tab, after **Global MCP**, also appears without chat when the desktop has a phone link. On desktop, Ticketry's own phone app comes first on the tab ([Phone app](phone-app.md)) and this section is headed **T3 Code on your phone** instead of **Phone**. See [Settings](settings.md).
 
 ## Prerequisites
 
@@ -63,7 +63,7 @@ Browser development never runs the supervised chat host, so the browser reaches 
 
 ## Relevant code
 
-- `studio/src/features/phone-pairing`: the Phone panel, route and address sections, pairing code loop, paired phone list, copy and the Apollo-backed `phone-access` store.
+- `studio/src/features/phone-pairing`: the Phone panel, route and address sections, pairing code loop, paired phone list, copy and the Apollo-backed `phone-access` store. The device rows, copyable commands and status lines are shared with [Phone app](phone-app.md) from `studio/src/shared/ui`.
 - `studio/src/runtime/phoneAccess.ts`, `studio/src/runtime/desktopPhoneAccess.ts`, `studio/src/runtime/desktopAgentChat.ts` and `studio/src/runtime/desktopRuntime.ts`: payload types and parsers, the six `phone_*` commands and the `phone-connect-status` event.
 - `studio/src/features/studio/modals/SettingsModal.tsx` and `studio/src/features/studio/modals/SettingsRail.tsx`: the **Phone** rail item and the Escape exemption for confirm strips.
 - `studio/src-tauri/crates/app/ticketry-desktop/src/agent_chat`: `phone_commands.rs`, `phone_pairing_slot.rs`, `phone_connect_cache.rs` and `phone_payloads.rs`.
@@ -71,6 +71,7 @@ Browser development never runs the supervised chat host, so the browser reaches 
 
 ## Gotchas
 
+- This is the T3 Code app. Ticketry's own phone app pairs separately, with a typed code and its own list of phones; see [Phone app](phone-app.md).
 - No real-phone case has run: pairing, scanning and revoking are proven against a fake `t3` and a fake desktop runtime only.
 - The App Store version of the T3 app is not checked; the panel states the protocol and the T3 server version the pin was checked for.
 - Phones approved through T3 Connect (`auth connect-device`) are not listed here; the footnote gives the command instead.

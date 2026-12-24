@@ -6,6 +6,7 @@ import type {
 import { executeGraphQlTransport } from "./graphQlTransport";
 import type { GraphQlTransportProxy } from "../graphql-foundation/generated/taurpc";
 import { encodeDocumentPath } from "./documentAssetUrl";
+import { readEventStream } from "./eventStream";
 import { inertLaunchkeyRuntime } from "./launchkey";
 import { browserAgentChat } from "./browserAgentChat";
 import { browserRunItem } from "./browserRunItem";
@@ -64,36 +65,6 @@ function validSubscriptionId(id: string): boolean {
   return /^[A-Za-z0-9_-]{1,128}$/.test(id);
 }
 
-async function readSubscription(
-  response: Response,
-  onEvent: (response: string) => void,
-  signal: AbortSignal,
-): Promise<void> {
-  const reader = response.body?.getReader();
-  if (!reader) throw new Error("Rust GraphQL development adapter returned no subscription body.");
-  const decoder = new TextDecoder();
-  let buffered = "";
-  while (!signal.aborted) {
-    const { done, value } = await reader.read();
-    buffered += decoder.decode(value, { stream: !done });
-    let boundary = buffered.indexOf("\n\n");
-    while (boundary >= 0) {
-      const event = buffered.slice(0, boundary);
-      buffered = buffered.slice(boundary + 2);
-      const frame = event
-        .split("\n")
-        .filter((line) => line.startsWith("data:"))
-        .map((line) => line.slice(5).trimStart())
-        .join("\n");
-      if (frame) onEvent(frame);
-      boundary = buffered.indexOf("\n\n");
-    }
-    if (done) {
-      return;
-    }
-  }
-}
-
 function browserGraphQlProxy(endpoint: string): GraphQlTransportProxy {
   const subscriptions = new Map<string, AbortController>();
   return {
@@ -133,7 +104,7 @@ function browserGraphQlProxy(endpoint: string): GraphQlTransportProxy {
         if (!response.ok) {
           throw new Error(`Rust GraphQL development adapter returned HTTP ${response.status}.`);
         }
-        void readSubscription(response, onEvent, controller.signal)
+        void readEventStream(response, onEvent, controller.signal)
           .catch(() => {
             if (!controller.signal.aborted) onEvent('{"type":"complete"}');
           })

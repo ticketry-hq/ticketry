@@ -124,6 +124,33 @@ TICKETRY_EDITION=core bun run web
 TICKETRY_EDITION=core bun run desktop:dev
 ```
 
+## Phone app
+
+A phone-sized Tauri app manages tickets and directs agents through your own Mac.
+It is a second entry in this repository: `studio/phone.html` →
+`studio/src/phone/main.tsx`, with its own small Rust shell in
+`studio/src-tauri/crates/app/ticketry-phone`.
+
+```bash
+bun run phone:dev     # the phone window, with its page on 127.0.0.1:5190
+bun run phone:page    # only the page, for a browser
+bun run phone:build   # a debug build of Ticketry Phone.app
+```
+
+The phone talks to the phone link inside the desktop app. The link is off until
+you turn it on in **Settings > Phone > Ticketry on your phone**, and listens on
+`127.0.0.1:45210` only (`TICKETRY_PHONE_LINK_PORT` moves it). Settings shows the
+code that pairs a phone, and the `tailscale serve` command for a phone that is
+not this Mac. Ticketry never runs that command. See
+[ADR 0018](studio/docs/adr/0018-the-phone-is-a-client-of-your-own-mac.md).
+
+To try it without the desktop app, let browser development serve the link. It
+prints a code and the phone page's address:
+
+```bash
+TICKETRY_PHONE_LINK=1 bun run web -- --temp-sqlite
+```
+
 ## Production diagnostics
 
 The installed app records frontend and Rust diagnostics by default, including

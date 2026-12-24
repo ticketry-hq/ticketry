@@ -10,6 +10,7 @@ mod types;
 mod views;
 
 pub(crate) use chat_preflight::chat_preflight;
+pub(crate) use service::valid_request_identity;
 
 pub use launcher::RunNowLauncher;
 pub use operation_registry::{DomainOperationRegistration, DOMAIN_OPERATIONS};

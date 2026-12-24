@@ -44,6 +44,8 @@ function fixtureCheckout(overrides = {}) {
     "studio/src-tauri/crates/app/ticketry-desktop/src/desktop/mcp_runtime.rs": "",
     ...Object.fromEntries(shippingFiles.map((file) => [file, ""])),
     "studio/src/main.tsx": 'import "./runtime/browserRuntime";\nimport "./features/agents/terminal/internal/browserTerminalClient";\n',
+    "studio/src/phone/main.tsx": 'import "./link/browserPhoneLink";\n',
+    "studio/src/phone/link/browserPhoneLink.ts": "",
     "studio/src/runtime/browserRuntime.ts": 'const TERMINAL_WEBSOCKET_PATH = "/ws/terminal";\n',
     [attachClient]: "const ws = new WebSocket(terminalWebSocketUrl());\n",
     "studio/vite.proxy.ts": attachProxy,
@@ -90,6 +92,15 @@ test("a WebSocket opened outside the browser terminal client fails", () => {
   );
   assert.equal(status, 1);
   assert.match(output, /browserRuntime\.ts:1: WebSocket outside the browser terminal client/);
+});
+
+test("a caller only the phone page reaches fails too", () => {
+  const { status, output } = runGate(
+    "--root",
+    fixtureCheckout({ "studio/src/phone/link/browserPhoneLink.ts": 'const socket = new WebSocket("/ws/terminal");\n' }),
+  );
+  assert.equal(status, 1);
+  assert.match(output, /browserPhoneLink\.ts:1: WebSocket outside .* \(via studio\/src\/phone\/main\.tsx\)/);
 });
 
 for (const [name, route] of [

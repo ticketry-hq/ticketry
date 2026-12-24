@@ -2,9 +2,9 @@
 
 **Read this before changing anything in this repository.** The repository
 contains the complete Ticketry application: its Rust services, Tauri shell,
-GraphQL and MCP contracts, and one frontend. The canonical frontend entry is
-`studio/index.html` → `studio/src/main.tsx`; its Vite development server listens
-on `127.0.0.1:5174`. Work-item planning, agent lifecycle, terminals,
+GraphQL and MCP contracts, one Studio frontend and a phone page. The canonical
+frontend entry is `studio/index.html` → `studio/src/main.tsx`; its Vite
+development server listens on `127.0.0.1:5174`. Work-item planning, agent lifecycle, terminals,
 worktrees, documents, prompts, modals, and launch flows belong to this
 application.
 
@@ -26,6 +26,13 @@ and skip core-only features and `@edition-core` cases; prefix
 Use the application's canonical runtime scripts. `bun run desktop:dev` and
 `bun run dev` rebuild and launch the desktop application. `bun run web` starts the
 frontend with the supporting Rust GraphQL adapter.
+
+The phone app is a second entry over the same shared code: `studio/phone.html` →
+`studio/src/phone/main.tsx`, in the Tauri shell
+`studio/src-tauri/crates/app/ticketry-phone`. `bun run phone:dev` opens it as a
+window. It reaches its own Mac through the phone link (`ticketry-phone-link`),
+which is off by default and listens on `127.0.0.1:45210`; see
+[ADR 0018](studio/docs/adr/0018-the-phone-is-a-client-of-your-own-mac.md).
 
 Embedded native libghostty is the terminal renderer on supported macOS desktop
 builds, development and packaged alike (CODING-1486). Ordinary desktop and

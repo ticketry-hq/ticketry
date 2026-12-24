@@ -1,0 +1,36 @@
+[package]
+name = "ticketry-phone"
+version = "0.0.0"
+description = "Ticketry's phone app: a phone-sized window onto a paired Mac"
+edition = "2021"
+publish = false
+
+# The app opens no board data and runs no agents, so it depends on no other
+# `ticketry-*` crate but the code-free one that shares third-party features.
+# Everything it knows arrives over the phone link.
+
+[lib]
+name = "ticketry_phone_lib"
+# The iPhone app links the static library; a Mac window needs only the rlib.
+crate-type = ["staticlib", "rlib"]
+
+[[bin]]
+name = "ticketry-phone"
+path = "src/main.rs"
+
+[build-dependencies]
+serde_json.workspace = true
+tauri-build = { version = "=2.6.3", features = [] }
+
+[dependencies]
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tauri.workspace = true
+tokio.workspace = true
+ticketry-shared-features.workspace = true
+
+[dev-dependencies]
+axum.workspace = true
+futures-util.workspace = true
+tempfile.workspace = true

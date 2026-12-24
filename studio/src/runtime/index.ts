@@ -60,6 +60,12 @@ export type {
   TailscaleGuide,
 } from "./phoneAccess";
 export { PhoneAccessFailure } from "./phoneAccess";
+export type {
+  PhoneLinkCode,
+  PhoneLinkDevice,
+  PhoneLinkRuntime,
+  PhoneLinkStatus,
+} from "./phoneLinkSettings";
 export { AppUpdateCheckError, AppUpdateOperationError } from "./contract";
 export {
   USER_NOTICE_SEVERITIES,

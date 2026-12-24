@@ -1,6 +1,7 @@
 //! A chat-capable fake T3 for the launch and recovery tests: it keeps threads
 //! and projects in memory and answers `launchThread`, `message.dispatch` and
-//! `run.interrupt` the way t3@0.1.14 did in Phase 0, with switches for a
+//! `run.interrupt` the way t3@0.1.14 did in Phase 0 (a message to a busy
+//! thread waits as a queued run), with switches for a
 //! refusal, a lost reply, a lost command and an unreadable thread. The fixture around it is
 //! `test_chat_fixture.rs`.
 
@@ -19,6 +20,10 @@ use crate::orchestration_commands::{DISPATCH_COMMAND, LAUNCH_THREAD};
 #[path = "test_chat_ticket_fake.rs"]
 mod ticket;
 pub(crate) use ticket::TicketFake;
+
+#[path = "test_chat_request_fake.rs"]
+mod request;
+pub(crate) use request::{recorded_answer, RequestFake};
 
 #[path = "test_chat_shell_fake.rs"]
 mod shell;
@@ -62,6 +67,7 @@ pub(crate) struct ChatFake {
     pub(crate) interrupts: AtomicUsize,
     pub(crate) reads: AtomicUsize,
     pub(crate) ticket: TicketFake,
+    pub(crate) requests: RequestFake,
     /// The shell snapshot answers 503 while the threads stay readable.
     pub(crate) shell_unreadable: AtomicBool,
     /// Forks and subagents per thread, for `getThreadFamily`.
@@ -83,6 +89,9 @@ impl ChatFake {
             (GET_THREAD_FAMILY, _) => Some(self.family(payload)),
             (DISPATCH_COMMAND, Some("message.dispatch")) => Some(self.dispatch(payload)),
             (DISPATCH_COMMAND, Some("run.interrupt")) => Some(self.interrupt(payload)),
+            (DISPATCH_COMMAND, Some("runtime-request.respond")) => {
+                Some(self.requests.respond(self, payload))
+            }
             _ => None,
         }
     }
@@ -138,7 +147,8 @@ impl ChatFake {
         thread["messages"]
             .as_array_mut()
             .unwrap()
-            .push(json!({"id": payload["messageId"], "role": "user"}));
+            .push(json!({"id": payload["messageId"], "role": "user",
+                         "text": payload["text"], "createdBy": payload["createdBy"]}));
         // A created thread has no run until its first message starts one.
         let runs = thread["runs"].as_array_mut().unwrap();
         if runs.is_empty() {
@@ -151,6 +161,10 @@ impl ChatFake {
                 .unwrap_or_else(|| "running".into());
             runs.push(json!({"id": format!("run:thread:{thread_id}:ordinal:1"),
                              "status": status, "requestedAt": "2026-12-07T10:00:00.000Z",
+                             "userMessageId": payload["messageId"]}));
+        } else if runs.iter().any(|run| run["status"] == "running") {
+            let id = format!("run:queued:{}", runs.len() + 1);
+            runs.push(json!({"id": id, "status": "queued",
                              "userMessageId": payload["messageId"]}));
         }
         if self.drop_dispatch_reply.load(Ordering::SeqCst) {

@@ -1,0 +1,100 @@
+import { useMemo, useSyncExternalStore } from "react";
+
+import type { Loaded, MoveOption, PhoneData, StartOptions, TicketDetail } from "../data/phoneData";
+import type { RunConversation } from "../link/runConversation";
+import type { DemoMac, DemoState } from "./demoMac";
+import { DEMO_STATES, type DemoTicket } from "./demoTickets";
+
+const isMet = (ticket: DemoTicket | undefined) =>
+  !ticket || ["review", "done", "cancelled"].includes(ticket.stateId);
+
+function startOptions(state: DemoState, ticketId: string): StartOptions {
+  const find = (id: string) => state.tickets.find((ticket) => ticket.id === id);
+  const ticket = find(ticketId)!;
+  const module = state.modules.find((other) => other.id === ticket.moduleId);
+  const children = state.tickets.filter((other) => other.parentId === ticketId);
+  const open = children.filter((child) => !isMet(child));
+  return {
+    blocked: module?.folderLinked
+      ? null
+      : `${module?.name ?? "This module"} has no folder on your Mac, so an agent has nowhere to work. Link one in Ticketry on the Mac.`,
+    waitingFor: ticket.blockedBy.map(find).filter((other): other is DemoTicket => !isMet(other)),
+    agents: ["claude", "codex"],
+    suggestedAgent: "claude",
+    buildNow: ticket.stateId === "ideas" && !children.length ? { targetState: "Implement" } : null,
+    group: open.length ? { count: open.length } : null,
+  };
+}
+
+function moveOptions(mac: DemoMac, ticketId: string): MoveOption[] {
+  const from = mac.read().tickets.find((ticket) => ticket.id === ticketId)?.stateId;
+  const fromName = DEMO_STATES.find((state) => state.id === from)?.name;
+  return DEMO_STATES.map((state) => {
+    // One step the invented workflow does not have, so the reason has a place to show.
+    const blocked =
+      from === "ideas" && state.id === "review"
+        ? `Its workflow has no step from ${fromName} to ${state.name}.`
+        : null;
+    return {
+      state,
+      current: state.id === from,
+      blocked,
+      arrival: state.id === from || blocked ? null : mac.arrival(ticketId, state.id),
+    };
+  });
+}
+
+const CLOSED = "It is not on this Mac any more.";
+
+/** The screens' contract, answered by a {@link DemoMac}. */
+export function useDemoPhoneData(mac: DemoMac): PhoneData {
+  const state = useSyncExternalStore(mac.subscribe, mac.read);
+  const { modules, tickets, runs, boardProblem, connection } = state;
+  const board = useMemo(
+    () => mac.board(),
+    // The board is made of exactly these; a chat growing must not rebuild it.
+    [mac, modules, tickets, runs, boardProblem],
+  );
+  return useMemo<PhoneData>(
+    () => ({
+      macName: mac.name,
+      board,
+      connection,
+      actions: mac.actions,
+      retry: () => {
+        mac.change({ boardProblem: "loading" });
+        setTimeout(() => mac.change({ boardProblem: null, connection: { state: "live" } }), 900);
+      },
+      disconnect: async () => mac.change({ boardProblem: null }),
+      moveOptions: (ticketId) => moveOptions(mac, ticketId),
+      startOptions: (ticketId) => startOptions(mac.read(), ticketId),
+      useTicketDetail: (ticketId) => useDemoDetail(mac, ticketId),
+      useConversation: (runId) => useDemoChat(mac, runId),
+    }),
+    [mac, board, connection],
+  );
+}
+
+function useDemoDetail(mac: DemoMac, ticketId: string): Loaded<TicketDetail> {
+  const { tickets } = useSyncExternalStore(mac.subscribe, mac.read);
+  const ticket = tickets.find((other) => other.id === ticketId);
+  return useMemo(
+    () =>
+      ticket
+        ? { status: "ready", value: { ticketId, description: ticket.description } }
+        : { status: "failed", message: CLOSED },
+    [ticket, ticketId],
+  );
+}
+
+function useDemoChat(mac: DemoMac, runId: string | null): Loaded<RunConversation> {
+  const { chats, connection } = useSyncExternalStore(mac.subscribe, mac.read);
+  const chat = runId ? chats[runId] : undefined;
+  return useMemo(() => {
+    if (!runId) return { status: "loading" };
+    // As on a real phone: a chat once read stays readable, a new one needs the Mac.
+    if (connection.state === "live") mac.readChats.add(runId);
+    else if (!mac.readChats.has(runId)) return { status: "failed", message: "Your Mac is offline." };
+    return chat ? { status: "ready", value: chat } : { status: "failed", message: CLOSED };
+  }, [mac, runId, chat, connection.state]);
+}

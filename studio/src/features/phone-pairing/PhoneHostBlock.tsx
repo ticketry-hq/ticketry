@@ -9,9 +9,9 @@ import {
   useInstallFocus,
   type ChatTabStateView,
 } from "../agent-chat";
-import { PhoneBusyText, PhoneStatusText, type PhoneTone } from "./PhoneStatusMarks";
+import { BusyText, StatusText, type StatusTone } from "../../shared/ui/StatusText";
 
-const VIEW_TONE: Record<NonNullable<ChatTabStateView["icon"]>, PhoneTone> = {
+const VIEW_TONE: Record<NonNullable<ChatTabStateView["icon"]>, StatusTone> = {
   error: "danger",
   warning: "attention",
   ended: "neutral",
@@ -76,17 +76,17 @@ export const PhoneHostBlock = forwardRef<HTMLDivElement, { view: ChatTabStateVie
         onKeyDown={focus.onKeyDown}
       >
         {checking && text ? (
-          <PhoneBusyText busy>{text}</PhoneBusyText>
+          <BusyText busy>{text}</BusyText>
         ) : text ? (
           // The regions live inside, so they stay mounted from state to state
           // (a failure after a download is read out) and skip ticking numbers.
-          <PhoneStatusText tone={view.icon ? VIEW_TONE[view.icon] : "neutral"} action={button} live={false}>
+          <StatusText tone={view.icon ? VIEW_TONE[view.icon] : "neutral"} action={button} live={false}>
             <LiveStatusText
               text={text}
               live={view.progress ? view.announcement : null}
               alert={view.icon === "error"}
             />
-          </PhoneStatusText>
+          </StatusText>
         ) : view.announcement ? (
           <span role="status" className="sr-only">{view.announcement}</span>
         ) : null}

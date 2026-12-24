@@ -3,6 +3,7 @@ export {
   MODULE_LIFECYCLE_STATES,
   selectModuleLifecycleChips,
   selectModuleLifecycleCounts,
+  selectRunLifecycle,
   selectRunState,
   selectScratchLifecycleChips,
   selectTaskAgentLifecycle,

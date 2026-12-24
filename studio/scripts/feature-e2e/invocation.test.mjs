@@ -29,6 +29,8 @@ test("each invocation owns all e2e environment values and a free adapter port", 
   assert.equal(env.TICKETRY_E2E_ARTIFACT_DIR, "/evidence");
   assert.equal(env.TICKETRY_E2E_FRONTEND_PORT, "1234");
   assert.ok(Number(env.TICKETRY_E2E_ADAPTER_PORT) > 0);
+  assert.ok(Number(env.TICKETRY_E2E_PHONE_LINK_PORT) > 0);
+  assert.notEqual(env.TICKETRY_E2E_PHONE_LINK_PORT, env.TICKETRY_E2E_ADAPTER_PORT);
   assert.deepEqual(owned, Object.fromEntries(Object.entries(env).filter(([key]) => key.startsWith("TICKETRY_E2E_") || key === "CODEX_HOME" || key === "MUXED_WORKTREES_DIR")));
   const { stackServerEnvironment } = await import("./stackProfile.mjs");
   const server = stackServerEnvironment({ dataDirectory: "/fresh", providerDirectory: "/fixture", frontendPort: "1234", edition: "core" });

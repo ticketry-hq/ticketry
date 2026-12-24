@@ -148,6 +148,16 @@ export function configuredWebPort(value, name) {
   return port;
 }
 
+/**
+ * The port of the adapter's phone link, or null when this launch has none. An
+ * installed Ticketry with its phone app on holds 45210, so a launch that names
+ * no port takes the next free one.
+ */
+export async function selectPhoneLinkPort(environment, isAvailable = canListen) {
+  if (environment.TICKETRY_PHONE_LINK !== "1") return null;
+  return selectWebPort({ requestedPort: environment.TICKETRY_PHONE_LINK_PORT, firstPort: 45210, isAvailable });
+}
+
 export function buildWebFrontendCommand(frontendPort) {
   return ["bun", "run", "--bun", "--cwd", "studio", "dev",
     "--host", "127.0.0.1", "--port", String(frontendPort), "--strictPort", "--open"];
@@ -268,12 +278,16 @@ export function buildWebDevelopmentEnvironment({
 }
 
 /** The environment shared by the Rust adapter and Vite children of one launch. */
-export function buildWebChildEnvironment({ launch, adapterPort, hookRunner, logToFile, logPath }) {
+export function buildWebChildEnvironment({ launch, adapterPort, hookRunner, logToFile, logPath, phoneLinkPort = null }) {
   return withWebFileLogging({
     ...launch.environment,
     TICKETRY_GRAPHQL_ADAPTER_PORT: String(adapterPort),
     TICKETRY_GRAPHQL_ADAPTER_HOOK_RUNNER: hookRunner,
     MUXED_VITE_GRAPHQL_ORIGIN: `http://127.0.0.1:${adapterPort}`,
+    ...(phoneLinkPort ? {
+      TICKETRY_PHONE_LINK_PORT: String(phoneLinkPort),
+      TICKETRY_PHONE_LINK_ORIGIN: `http://127.0.0.1:${phoneLinkPort}`,
+    } : {}),
   }, { enabled: logToFile, logPath });
 }
 
@@ -342,12 +356,16 @@ export async function main({
     requestedPort: defaults.environment.MUXED_FRONTEND_PORT,
     firstPort: 5174,
   });
+  // A reused adapter already has its phone link, or none, on its own port.
+  const phoneLinkPort = defaults.reuseGraphqlAdapter
+    ? null
+    : await selectPhoneLinkPort(defaults.environment);
   const hookRunner = defaults.reuseGraphqlAdapter || defaults.environment.TICKETRY_GRAPHQL_ADAPTER_BINARY
     ? defaults.environment.TICKETRY_GRAPHQL_ADAPTER_HOOK_RUNNER
     : prepareWebHookRunner(launcher);
   const logs = createDevelopmentLogCapture();
   const environment = buildWebChildEnvironment({
-    launch, adapterPort, hookRunner, logToFile, logPath: logs.logPath,
+    launch, adapterPort, hookRunner, logToFile, logPath: logs.logPath, phoneLinkPort,
   });
   const dataSource = launch.productDataDirectory
     ? `product profile ${launch.productDataDirectory}`
@@ -361,6 +379,9 @@ export async function main({
   );
   if (defaults.reuseGraphqlAdapter) {
     console.log(`[web] reusing GraphQL adapter=http://127.0.0.1:${adapterPort}/graphql`);
+  }
+  if (phoneLinkPort) {
+    console.log(`[web] phone app=http://127.0.0.1:${frontendPort}/phone.html phone link=http://127.0.0.1:${phoneLinkPort}`);
   }
   if (logToFile) {
     console.log(`[web] frontend and story-move logs=${logs.logPath}`);

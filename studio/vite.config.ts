@@ -52,6 +52,7 @@ export default defineConfig({
         "**/playwright-report/**",
         "**/test-results/**",
         "**/dist-performance/**",
+        "**/dist-phone/**",
       ],
     },
   },

@@ -5,7 +5,7 @@ import { listen } from "@tauri-apps/api/event";
 import { declareMutation, executeDeclaredMutation } from "../../../shared/apollo/declaredMutation";
 import { studioApolloClient } from "../../../shared/apollo/client";
 import {
-  SettingsStatusLine, SettingsSubsection, settingsButtonClass,
+  SETTINGS_SWITCH_CLASS, SettingsStatusLine, SettingsSubsection, settingsButtonClass,
 } from "../../../shared/ui/SettingsPrimitives";
 import {
   LoadBackgroundSettingDocument, UpdateBackgroundSettingDocument,
@@ -79,7 +79,7 @@ export function BackgroundSettingPanel() {
           aria-describedby={`${hint} ${status}`}
           checked={checked}
           onChange={(event) => void save(event.currentTarget.checked)}
-          className="h-5 w-9 shrink-0 cursor-pointer appearance-none border border-pane-border bg-pane-bg before:ml-0.5 before:block before:size-3 before:bg-text-muted before:content-[''] checked:border-focus-accent checked:bg-focus-accent/25 checked:before:translate-x-4 checked:before:bg-focus-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus-accent aria-disabled:cursor-wait aria-disabled:opacity-60"
+          className={SETTINGS_SWITCH_CLASS}
         />
         <span className="text-sm text-text-primary">Keep Ticketry running in the background</span>
       </label>

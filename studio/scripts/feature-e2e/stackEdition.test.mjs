@@ -8,7 +8,7 @@ import { resolveConfig } from "vite";
 import { buildWebHookRunnerCommand } from "../../../scripts/web-dev.mjs";
 import { resolveEditionBuild } from "../edition-build-policy.mjs";
 import { buildStackBinaries } from "./stackServer.mjs";
-import { stackServerEnvironment } from "./stackProfile.mjs";
+import { phoneLinkCode, stackServerEnvironment } from "./stackProfile.mjs";
 
 const adapterBuild = (environment) => {
   const calls = [];
@@ -66,6 +66,17 @@ test("debug servers use the subtree harness stack default and preserve explicit 
   assert.equal(stackServerEnvironment({ ...profile, environment: { RUST_MIN_STACK: "33554432" } }).RUST_MIN_STACK, "33554432");
   // A shell's chat-host opt-in never reaches a disposable browser stack.
   assert.equal(stackServerEnvironment({ ...profile, environment: { TICKETRY_ADAPTER_CHAT_HOST: "1" } }).TICKETRY_ADAPTER_CHAT_HOST, "0");
+});
+
+test("every stack runs its own phone link, never one a developer's shell names", () => {
+  const profile = { dataDirectory: "/tmp/profile", providerDirectory: "/tmp/profile/provider", frontendPort: 1, edition: "pocock" };
+  const shell = { TICKETRY_PHONE_LINK: "0", TICKETRY_PHONE_LINK_PORT: "45210", TICKETRY_PHONE_LINK_CODE: "shell" };
+  const owned = stackServerEnvironment({ ...profile, phoneLinkPort: "50001", environment: shell });
+  assert.equal(owned.TICKETRY_PHONE_LINK, "1");
+  assert.equal(owned.TICKETRY_PHONE_LINK_PORT, "50001");
+  assert.equal(owned.TICKETRY_PHONE_LINK_CODE, phoneLinkCode);
+  // Without a port of its own the launcher picks a free one.
+  assert.equal({ ...shell, ...stackServerEnvironment({ ...profile, environment: shell }) }.TICKETRY_PHONE_LINK_PORT, undefined);
 });
 
 test("concurrent editions own separate optimizer caches inside the checkout even with linked dependencies", async () => {

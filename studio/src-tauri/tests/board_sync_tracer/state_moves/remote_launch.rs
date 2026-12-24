@@ -391,10 +391,11 @@ async fn authenticates_the_person_launches_locally_and_replays_the_lost_answer()
         board.left.database(),
         &launch,
         &cleanup,
-        board.id.as_str().unwrap().into(),
-        Some(RunHostKind::Terminal),
-        None,
-        Default::default(),
+        ticketry_agent_execution::RunItemRequest {
+            issue_id: board.id.as_str().unwrap().into(),
+            host: Some(RunHostKind::Terminal),
+            ..Default::default()
+        },
     )
     .await
     .unwrap();

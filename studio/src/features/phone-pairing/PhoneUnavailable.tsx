@@ -2,12 +2,12 @@ import { settingsButtonClass } from "../../shared/ui/SettingsPrimitives";
 import { chatTabStateView, installBlocksChat, useChatHostInstall } from "../agent-chat";
 import { loadPhoneAccess } from "./phoneAccessStore";
 import { PhoneHostBlock } from "./PhoneHostBlock";
-import { PhoneStatusText, type PhoneTone } from "./PhoneStatusMarks";
+import { StatusText, type StatusTone } from "../../shared/ui/StatusText";
 import { noChatHostCopy, PHONE_COPY, phoneFailureCopy } from "./phonePairingCopy";
 
 const NO_HOST_PREFIX = "noChatHost.";
 
-const NO_HOST_TONE: Record<string, PhoneTone> = {
+const NO_HOST_TONE: Record<string, StatusTone> = {
   configInvalid: "danger",
   stopping: "neutral",
 };
@@ -44,11 +44,11 @@ export function PhoneUnavailable({ code }: { code: string }) {
       return <PhoneHostBlock view={chatTabStateView(state, null, { install })} />;
     }
     return (
-      <PhoneStatusText tone={NO_HOST_TONE[reason] ?? "neutral"} live={false}>{sentence}</PhoneStatusText>
+      <StatusText tone={NO_HOST_TONE[reason] ?? "neutral"} live={false}>{sentence}</StatusText>
     );
   }
   return (
-    <PhoneStatusText
+    <StatusText
       tone="danger"
       action={(
         <button type="button" onClick={() => void loadPhoneAccess()} className={settingsButtonClass("secondary", "py-0.5")}>
@@ -57,6 +57,6 @@ export function PhoneUnavailable({ code }: { code: string }) {
       )}
     >
       {PHONE_COPY.overviewFailed} {phoneFailureCopy(code)}
-    </PhoneStatusText>
+    </StatusText>
   );
 }

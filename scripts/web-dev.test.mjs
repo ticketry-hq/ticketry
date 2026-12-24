@@ -23,6 +23,7 @@ import {
   main,
   parseWebDevOptions,
   planWebLaunch,
+  selectPhoneLinkPort,
   selectWebPort,
   waitUntilGraphqlReady,
   withWebFileLogging,
@@ -347,6 +348,35 @@ test("Rust adapter and frontend port selection shift independently", async () =>
   );
 });
 
+test("the phone link has a port only when web development asks for it", async () => {
+  const isAvailable = async (port) => port !== 45210;
+  assert.equal(await selectPhoneLinkPort({}, isAvailable), null);
+  assert.equal(await selectPhoneLinkPort({ TICKETRY_PHONE_LINK: "1" }, isAvailable), 45211);
+  assert.equal(
+    await selectPhoneLinkPort(
+      { TICKETRY_PHONE_LINK: "1", TICKETRY_PHONE_LINK_PORT: "50001" },
+      isAvailable,
+    ),
+    50001,
+  );
+  await assert.rejects(
+    selectPhoneLinkPort(
+      { TICKETRY_PHONE_LINK: "1", TICKETRY_PHONE_LINK_PORT: "45210" },
+      isAvailable,
+    ),
+    /Requested port 45210 is unavailable/,
+  );
+});
+
+test("the adapter and the phone page are told the same phone link port", () => {
+  const launch = { frontendEnvironment: {}, environment: {} };
+  const child = (phoneLinkPort) => buildWebChildEnvironment({
+    launch, adapterPort: 8790, hookRunner: "/hook", logToFile: false, logPath: "/log", phoneLinkPort,
+  });
+  assert.equal(child(45211).TICKETRY_PHONE_LINK_PORT, "45211");
+  assert.equal(child(45211).TICKETRY_PHONE_LINK_ORIGIN, "http://127.0.0.1:45211");
+  assert.equal(child(null).TICKETRY_PHONE_LINK_ORIGIN, undefined);
+});
 
 test("web development stops waiting when the GraphQL adapter exits", async () => {
   await assert.rejects(

@@ -6,7 +6,7 @@ import {
   type PhonePairingCheck,
 } from "../../runtime";
 import { usePageVisible } from "../agent-chat";
-import { minutesLeftCopy } from "./phonePairingCopy";
+import { minutesLeftCopy, secondsUntil } from "../../shared/utilities/codeCountdown";
 
 export const PAIRING_CHECK_INTERVAL_MS = 4000;
 export const PAIRING_CHECK_LIMIT = 80;
@@ -44,10 +44,6 @@ interface PairingOptions {
   /** The final check failed: read the paired phones again. */
   readonly onUnconfirmed: () => void;
   readonly onAddressNotUsable: () => void;
-}
-
-function secondsUntil(expiresAt: number): number {
-  return Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
 }
 
 function failureCode(error: unknown): string {

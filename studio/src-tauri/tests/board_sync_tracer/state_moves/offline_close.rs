@@ -38,10 +38,11 @@ async fn a_close_made_while_apart_ends_the_away_macs_runs_after_catch_up() {
         board.right.database(),
         &launch,
         &cleanup,
-        board.id.as_str().unwrap().into(),
-        Some(RunHostKind::Terminal),
-        None,
-        Default::default(),
+        ticketry_agent_execution::RunItemRequest {
+            issue_id: board.id.as_str().unwrap().into(),
+            host: Some(RunHostKind::Terminal),
+            ..Default::default()
+        },
     )
     .await
     .unwrap()
@@ -247,10 +248,11 @@ async fn start_terminal(
         board.right.database(),
         &launch,
         &cleanup,
-        board.id.as_str().unwrap().into(),
-        Some(RunHostKind::Terminal),
-        None,
-        Default::default(),
+        ticketry_agent_execution::RunItemRequest {
+            issue_id: board.id.as_str().unwrap().into(),
+            host: Some(RunHostKind::Terminal),
+            ..Default::default()
+        },
     )
     .await
     .unwrap()

@@ -1,3 +1,4 @@
+import { isChatHostedRun } from "./holdingRunHost";
 import { projectRunPresentation } from "./runPresentation";
 import { isAgentlessRun } from "./runScopes";
 import { compactWorktrackerId } from "../../../shared/api/generatedWorktracker";
@@ -96,6 +97,18 @@ export function toAgentLifecycle(
   return "idle";
 }
 
+/**
+ * Whether one run needs the person. A chat agent that asks permission has
+ * stopped until someone answers; a terminal's prompt may be settled by the
+ * provider's own rules, so on its own it is not a call for attention.
+ */
+export function selectRunLifecycle(state: AgentStatusData, runId: string): AgentLifecycle {
+  const run = state.runs[runId];
+  const presentation = presentationOf(run);
+  if (presentation === "permission_required" && isChatHostedRun(run)) return "attention";
+  return toAgentLifecycle(presentation);
+}
+
 /** The effective presentation of one run: provider lifecycle, overlaid. */
 export function selectRunState(
   state: AgentStatusData,
@@ -132,9 +145,8 @@ export function selectTaskAgentLifecycle(
 ): AgentLifecycle {
   let best: AgentLifecycle = "idle";
   for (const runId of taskRunIds(state, taskId, descendantTaskIds)) {
-    const presentation = presentationOf(state.runs[runId]);
-    if (!isLiveAgentRunState(presentation)) continue;
-    const lifecycle = toAgentLifecycle(presentation);
+    if (!isLiveAgentRunState(presentationOf(state.runs[runId]))) continue;
+    const lifecycle = selectRunLifecycle(state, runId);
     if (RANK[lifecycle] > RANK[best]) best = lifecycle;
   }
   return best;

@@ -29,7 +29,6 @@ const BOUNDED: &str = "/bounded?deferWork=1&compactTurnItems=1&dedupeBodies=1";
 /// may rest.
 static CLIENT: LazyLock<Option<reqwest::Client>> = LazyLock::new(|| {
     reqwest::Client::builder()
-        .timeout(SNAPSHOT_TIMEOUT)
         .pool_max_idle_per_host(0)
         .build()
         .ok()
@@ -89,10 +88,31 @@ async fn read(
     }
 }
 
+/// The status and body of the whole snapshot, every message included, for a
+/// person reading the chat. `None` when no whole answer came within `timeout`.
+pub(crate) async fn whole_snapshot(
+    origin: &str,
+    bearer: &str,
+    thread_id: &str,
+    timeout: Duration,
+) -> Option<(u16, impl AsRef<[u8]>)> {
+    let url = format!("{origin}/api/orchestration/threads/{thread_id}");
+    answer_within(&url, bearer, timeout).await
+}
+
 async fn answer(url: &str, bearer: &str) -> Option<(u16, impl AsRef<[u8]>)> {
+    answer_within(url, bearer, SNAPSHOT_TIMEOUT).await
+}
+
+async fn answer_within(
+    url: &str,
+    bearer: &str,
+    timeout: Duration,
+) -> Option<(u16, impl AsRef<[u8]>)> {
     let response = CLIENT
         .as_ref()?
         .get(url)
+        .timeout(timeout)
         .bearer_auth(bearer)
         .header(PROTOCOL_HEADER, T3_PIN.protocol_text())
         .send()

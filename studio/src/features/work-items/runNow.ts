@@ -3,12 +3,7 @@ import { useSyncExternalStore } from "react";
 import { launchFailureMessage, type ChosenRunHost } from "../agents/terminal";
 import { toastRunNowLaunchRefusal } from "./runNowChatRefusal";
 import { toast } from "../../state/clientStore";
-import type {
-  IssueType,
-  ScopedWorkflowSettings,
-  State,
-  WorkItem,
-} from "../../shared/api/types";
+import type { ScopedWorkflowSettings, WorkItem } from "../../shared/api/types";
 import { compactWorktrackerId, publicWorktrackerId } from "../../shared/api/generatedWorktracker";
 import { studioApolloClient } from "../../shared/apollo/client";
 import { getStatesSnapshot } from "../../features/projects";
@@ -17,11 +12,14 @@ import {
   RunNowRefusalError,
   runWorkItemNow,
 } from "./internal/runNowTransport";
+import { isRunNowEligible } from "./runNowEligibility";
 import {
   activateAcknowledgedTaskRunTab,
   watchNewTaskRunTab,
 } from "./taskRunTabActivation";
 import { WorkTrackerProjectOpenDocument } from "../projects";
+
+export { isRunNowEligible };
 
 type WorkflowTransitions = ScopedWorkflowSettings["transitions"];
 
@@ -75,38 +73,6 @@ export function useRunNowTransitions(
     agent_allowed: transition.agent_allowed,
     handoff: transition.handoff,
   }));
-}
-
-function namedState(
-  states: readonly State[],
-  name: string,
-): (State & { id: string }) | null {
-  const state = states.find(
-    (candidate): candidate is State & { id: string } =>
-      candidate.name === name && typeof candidate.id === "string",
-  );
-  return state ?? null;
-}
-
-export function isRunNowEligible(
-  item: WorkItem,
-  states: readonly State[],
-  issueTypes: readonly IssueType[],
-  transitions: WorkflowTransitions | undefined,
-): boolean {
-  const issueType = issueTypes.find((candidate) => candidate.id === item.issue_type);
-  const ideas = namedState(states, "Ideas");
-  const implement = namedState(states, "Implement");
-  return (
-    issueType?.name === "Story" &&
-    !item.has_children &&
-    item.state === ideas?.id &&
-    transitions?.some(
-      (transition) =>
-        transition.from_state_id === ideas.id &&
-        transition.to_state_id === implement?.id,
-    ) === true
-  );
 }
 
 interface CommittedConversion {

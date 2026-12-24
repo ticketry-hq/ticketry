@@ -27,7 +27,8 @@ function markedFiles(): string[] {
 // 931 to 935, phone pairing (Phase 4) 936 to 938 and the attached T3
 // server (Phase 6) 939 to 946, each added as its slice lands. Multi-device
 // (CDN-3623) holds 947 onward; 985 is the attachment
-// sync case already cited by the board-sharing feature map.
+// sync case already cited by the board-sharing feature map. The Ticketry phone
+// app (CDN-3980) holds 1002 and 1003.
 const acceptanceIds = [
   ...Array.from({ length: 930 }, (_, index) =>
 
@@ -88,6 +89,8 @@ const acceptanceIds = [
   "999",
   "1000",
   "1001",
+  "1002",
+  "1003",
 ];
 
 describe("overhaul acceptance gate", () => {

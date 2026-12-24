@@ -1,0 +1,37 @@
+[package]
+name = "ticketry-phone-link"
+version = "0.0.0"
+description = "The Mac-side entrance a paired phone reaches Ticketry through"
+edition = "2021"
+publish = false
+
+[dependencies]
+async-trait.workspace = true
+axum.workspace = true
+chrono.workspace = true
+futures-util.workspace = true
+rand.workspace = true
+sea-orm.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tauri-graphql.workspace = true
+ticketry-agent-execution.workspace = true
+ticketry-launch.workspace = true
+ticketry-runs.workspace = true
+ticketry-terminal.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+uuid.workspace = true
+ticketry-shared-features.workspace = true
+
+[dev-dependencies]
+async-graphql.workspace = true
+reqwest.workspace = true
+tempfile.workspace = true
+ticketry-data-directory.workspace = true
+ticketry-entities.workspace = true
+ticketry-graphql-schema.workspace = true
+ticketry-settings.workspace = true
+ticketry-workspace-runtime.workspace = true
+tokio = { workspace = true, features = ["test-util"] }

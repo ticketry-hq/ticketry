@@ -28,7 +28,7 @@ import { useIssueTypesQuery } from "../../../../../features/settings";
 import { usePersistedSubtreeRun } from "../../../../../features/execution";
 import { ModuleMergeQueue } from "../../../../../features/execution/ModuleMergeQueue";
 import { StagePipelineProgress } from "../../../../../features/stage-pipelines/StagePipelineProgress";
-import { useProjectWorkflowSettings } from "../../../../../features/workflows";
+import { permittedStateIds, useProjectWorkflowSettings } from "../../../../../features/workflows";
 import { openStoryWorkflowGuide } from "../../../../modal/openStoryWorkflowGuide";
 import { WorktreeBlock } from "../../../../../features/agents/worktrees";
 
@@ -106,15 +106,10 @@ function IssueDetailContent({ issueId, detailsVisible }: { issueId: string; deta
   const states = useCachedStates(task?.project_id ?? null);
   const issueTypes = useIssueTypesQuery(task?.project_id ?? null).data ?? [];
   const projectWorkflows = useProjectWorkflowSettings(task?.project_id ?? null);
-  const permittedStateIds = useMemo(() => {
-    const ids = new Set<string>();
-    if (!task?.state) return ids;
-    const workflow = projectWorkflows[task.issue_type];
-    for (const transition of workflow?.transitions ?? []) {
-      if (transition.from_state_id === task.state) ids.add(transition.to_state_id);
-    }
-    return ids;
-  }, [projectWorkflows, task?.issue_type, task?.state]);
+  const permittedStates = useMemo(
+    () => permittedStateIds(task ? projectWorkflows[task.issue_type] : undefined, task?.state),
+    [projectWorkflows, task?.issue_type, task?.state],
+  );
   const subtreeDescendantIds = useMemo(() => {
     const ids: string[] = [];
     const seen = new Set([issueId]);
@@ -266,7 +261,7 @@ function IssueDetailContent({ issueId, detailsVisible }: { issueId: string; deta
               task={task}
               states={states}
               workflow={projectWorkflows[task.issue_type]}
-              permittedStateIds={permittedStateIds}
+              permittedStateIds={permittedStates}
               saving={Boolean(saving.state_id)}
               onStateChange={(state) =>
                 setState.mutate(

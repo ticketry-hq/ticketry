@@ -28,6 +28,7 @@ mod chat_checkout;
 mod chat_ticket;
 mod paths;
 mod planning;
+mod run_conversation;
 mod run_host;
 mod run_host_types;
 mod stage_skill_warning;
@@ -52,6 +53,11 @@ pub use planning::{
     MaterializedLaunch, McpServerSpec, ModulePromptFacts, PlanningPrompt, Provider,
     ProviderContract, ProviderOptions, RuntimeSettings, StartupScreen, TaskPromptFacts,
     TaskPromptInput, TaskSummary, TimeoutUnit, WorkspaceIdentity,
+};
+pub use run_conversation::{
+    ConversationEntry, ConversationEntryKind, ConversationEntryStatus, ConversationRead,
+    PermissionDecision, PersonAnswer, PersonQuestion, PersonRequest, PersonRequestKind,
+    QuestionOption, RunConversation,
 };
 pub use run_host::{ChatHostSlot, ChatStartRequest, RunHost, RunHostError, RunHosts};
 pub use run_host_types::{Delivery, RunStanding};

@@ -88,6 +88,14 @@ use ticketry_desktop::{
     __tauri_command_name_phone_pairing_create, __tauri_command_name_phone_pairing_withdraw,
 };
 
+// Settings > Phone app commands: the same in every build.
+use ticketry_desktop::{
+    __cmd__phone_link_create_code, __cmd__phone_link_remove_device, __cmd__phone_link_set_enabled,
+    __cmd__phone_link_status, __tauri_command_name_phone_link_create_code,
+    __tauri_command_name_phone_link_remove_device, __tauri_command_name_phone_link_set_enabled,
+    __tauri_command_name_phone_link_status,
+};
+
 // Chat host install commands: real with `agent-chat` on macOS, the
 // unavailable stub otherwise.
 use ticketry_desktop::{

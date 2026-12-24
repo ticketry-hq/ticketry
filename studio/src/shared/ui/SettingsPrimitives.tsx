@@ -12,6 +12,10 @@ export const SETTINGS_FIELD_CLASS =
 export const SETTINGS_CHECKBOX_CLASS =
   "grid size-4 shrink-0 appearance-none place-content-center border border-pane-border bg-pane-bg before:size-2 before:scale-0 before:bg-pane-bg before:content-[''] checked:border-focus-accent checked:bg-focus-accent checked:before:scale-100 disabled:cursor-not-allowed disabled:opacity-40";
 
+/** An on/off setting that saves at once: a checkbox with `role="switch"`. */
+export const SETTINGS_SWITCH_CLASS =
+  "h-5 w-9 shrink-0 cursor-pointer appearance-none border border-pane-border bg-pane-bg before:ml-0.5 before:mt-[3px] before:block before:size-3 before:bg-text-muted before:content-[''] checked:border-focus-accent checked:bg-focus-accent/25 checked:before:translate-x-4 checked:before:bg-focus-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus-accent aria-disabled:cursor-wait aria-disabled:opacity-60";
+
 type SettingsButtonTier =
   | "primary"
   | "secondary"

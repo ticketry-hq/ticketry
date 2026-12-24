@@ -62,14 +62,17 @@ pub async fn desktop_launch_default_coding_agent(
         database,
         &terminal_launch,
         &cleanup,
-        issue_id,
-        host,
-        chat_environment_id,
-        ticketry_work_management::LaunchPick {
-            choice,
-            note,
-            just_chat: just_chat.unwrap_or(false),
-            here: true,
+        ticketry_agent_execution::RunItemRequest {
+            issue_id,
+            host,
+            chat_environment_id,
+            pick: ticketry_work_management::LaunchPick {
+                choice,
+                note,
+                just_chat: just_chat.unwrap_or(false),
+                here: true,
+            },
+            ..Default::default()
         },
     )
     .await?;

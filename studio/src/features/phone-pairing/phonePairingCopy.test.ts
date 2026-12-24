@@ -2,13 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   KNOWN_FAILURE_CODES,
   addressVerdictCopy,
-  expiresInCopy,
   invalidAddressCopy,
-  minutesLeftCopy,
   noChatHostCopy,
   phoneFailureCopy,
   PHONE_COPY,
 } from "./phonePairingCopy";
+import { expiresInCopy, minutesLeftCopy } from "../../shared/utilities/codeCountdown";
 import { pairedPhoneDates, pairedPhoneName } from "./pairedPhoneText";
 
 function sentences(value: unknown): string[] {

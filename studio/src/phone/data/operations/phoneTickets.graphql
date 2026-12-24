@@ -1,0 +1,27 @@
+# Every ticket the phone can list, search or name, without descriptions: a
+# board holds over a thousand, and the ticket screen reads its own.
+fragment PhoneTicketFields on WorktrackerIssue {
+  id
+  name
+  sequence_id: sequenceId
+  state_id: stateId
+  issue_type_id: issueTypeId
+  parent_id: parentId
+  module_id: moduleId
+  rank
+  is_archived: isArchived
+  state_revision: stateRevision
+  blocked_by_edges: blockedByEdges { nodes { id to_issue_id: toIssueId } }
+}
+
+query PhoneTickets($projectId: String!) {
+  tickets: worktrackerIssue(
+    filters: {
+      projectId: { eq: $projectId }
+      type: { eq: "task" }
+      isArchived: { eq: false }
+    }
+  ) {
+    nodes { ...PhoneTicketFields }
+  }
+}

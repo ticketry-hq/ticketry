@@ -49,7 +49,7 @@ pub use execution::reconciliation::{
     ExecutionReconciliationConfig, ExecutionReconciliationError, ExecutionReconciliationReport,
     ExecutionReconciliationRuntime, ExecutionReconciliationService, RootReconciliation,
 };
-pub use execution::run_item::launch_run_item;
+pub use execution::run_item::{launch_run_item, RunItemRequest};
 pub use execution::run_now::{
     register_graphql as register_run_now_graphql, RunNowCaller, RunNowIssueType, RunNowLauncher,
     RunNowRefusal, RunNowRequest, RunNowRun, RunNowService, RunNowState, RunNowSuccess,

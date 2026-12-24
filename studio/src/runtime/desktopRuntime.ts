@@ -13,6 +13,7 @@ import { createTauRPCProxy } from "../graphql-foundation/generated/taurpc";
 import { desktopDocumentUrl } from "./documentAssetUrl";
 import { desktopLaunchkeyMidi } from "./desktopLaunchkeyMidi";
 import { desktopAgentChat } from "./desktopAgentChat";
+import { desktopPhoneLink } from "./desktopPhoneLink";
 import type { LaunchkeyMidiRuntime } from "./launchkey";
 import { desktopChatMove } from "./desktopChatMove";
 import { desktopT3WorktreeAdoption } from "./desktopT3WorktreeAdoption";
@@ -62,6 +63,10 @@ type DesktopCommand =
   | "phone_pairing_check"
   | "phone_pairing_withdraw"
   | "phone_device_revoke"
+  | "phone_link_status"
+  | "phone_link_set_enabled"
+  | "phone_link_create_code"
+  | "phone_link_remove_device"
   | "agent_chat_host_install_status"
   | "agent_chat_host_install"
   | "agent_chat_host_install_cancel"
@@ -167,6 +172,7 @@ export async function createDesktopRuntime({
     appUpdates: desktopAppUpdates(invoke, listen),
     crashReports: desktopCrashReports(invoke),
     agentChat: desktopAgentChat(invoke, listen),
+    phoneLink: desktopPhoneLink(invoke),
     chatMove: desktopChatMove(invoke, listen, subscribeToMembershipRefresh),
     t3WorktreeAdoption: desktopT3WorktreeAdoption(invoke),
     launchOptions: desktopLaunchOptions(invoke),

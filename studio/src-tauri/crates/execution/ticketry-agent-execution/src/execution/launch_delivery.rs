@@ -406,7 +406,8 @@ pub(super) fn acts_on_workflow_chat(decision: &LaunchPolicyDecision) -> bool {
     decision.caller_scope.requester().acts_on_workflow_chat()
 }
 
-fn launch_attempt_id(decision: &LaunchPolicyDecision) -> &str {
+/// What this decision's run is named after.
+pub(super) fn launch_attempt_id(decision: &LaunchPolicyDecision) -> &str {
     match decision.caller_scope {
         CallerScope::RunNow => &decision.decision_id,
         _ => &decision.idempotency_key,

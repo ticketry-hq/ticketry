@@ -106,6 +106,11 @@ impl MergePreparationService {
                 idempotency_key: operation_id.to_owned(),
                 handoff: false,
                 host: None,
+                // The code is already on this Mac, whatever the ticket saved.
+                pick: ticketry_work_management::LaunchPick {
+                    here: true,
+                    ..Default::default()
+                },
             })
             .await?;
         decision.prompt = prompt::build(&row, &status, pull_request_url);

@@ -1,3 +1,4 @@
+import { runStageButton } from "../start-box-support";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { featureSuite } from "./featureSuite";
 import { graphql } from "../support";
@@ -17,7 +18,7 @@ const composerMarker = "› Ask Codex";
 
 async function launchHeldAgent(page: Page) {
   await holdProvider();
-  const launch = await observeConversationLaunch(page, () => page.getByRole("button", { name: "Run item", exact: true }).click());
+  const launch = await observeConversationLaunch(page, () => runStageButton(page).click());
   await providerEvidence(launch.runId);
   return launch.runId;
 }
@@ -184,7 +185,7 @@ featureSuite("ticket-terminals", () => {
       delivered = true;
     };
     await page.route("**/graphql", delay);
-    await page.getByRole("button", { name: "Run item", exact: true }).click();
+    await runStageButton(page).click();
     await expect.poll(() => liveRunIds(request, story.id)).toHaveLength(1);
     const [runId] = await liveRunIds(request, story.id);
     await expect(codexTab(page)).toHaveAttribute("aria-selected", "true");

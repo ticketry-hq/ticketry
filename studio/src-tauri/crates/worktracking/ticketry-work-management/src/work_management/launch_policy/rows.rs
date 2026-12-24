@@ -44,6 +44,16 @@ impl<'a> PolicyReader<'a> {
         })
     }
 
+    pub(super) async fn parent_of(
+        &self,
+        issue_id: &str,
+    ) -> Result<Option<String>, LaunchPolicyError> {
+        Ok(issue::Entity::find_by_id(issue_id)
+            .one(self.database)
+            .await?
+            .and_then(|issue| issue.parent_id))
+    }
+
     pub(super) async fn task_type(
         &self,
         project_id: &str,
@@ -146,6 +156,22 @@ pub(crate) fn snapshot_binding(
 }
 
 impl BindingRow {
+    /// A stage nobody configured: no instructions, no model of its own.
+    pub(super) fn none() -> Self {
+        Self {
+            id: 0,
+            prompt: String::new(),
+            required_skills: "[]".into(),
+            stage_skills: "[]".into(),
+            pipeline: None,
+            profile: None,
+            model_id: None,
+            reasoning_id: None,
+            auto_start: false,
+            subtree_run_enabled: false,
+        }
+    }
+
     pub(super) fn has_policy(&self) -> bool {
         !self.prompt.is_empty()
             || self.model_id.is_some()

@@ -74,6 +74,11 @@ pub(crate) mod board_readiness;
 pub(crate) mod board_chat;
 mod board_join_commands;
 mod board_launch_command;
+#[cfg(all(target_os = "macos", feature = "agent-chat"))]
+mod launch_options;
+mod launch_options_command;
+#[cfg(all(target_os = "macos", feature = "agent-chat"))]
+mod picked_launches;
 pub(crate) mod board_sharing_commands;
 pub(crate) mod board_leave;
 pub(crate) mod global_mcp_registration;

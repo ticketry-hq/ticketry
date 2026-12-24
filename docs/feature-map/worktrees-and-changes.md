@@ -82,7 +82,7 @@ A dirty base or a base with a Git operation in progress blocks integration as
 `blocked_on_base`; Ticketry releases the turn without consuming an attempt and
 requeues after the base is clean. Startup adopts an already-applied integration
 exactly once, otherwise it restores the original merge queue position. Retry
-and Run item on a held child reuse the retained checkout. Discard refuses while
+and a start on a held child reuse the retained checkout. Discard refuses while
 an agent is live in that run worktree; after termination, successful discard
 releases its merge turn transactionally.
 

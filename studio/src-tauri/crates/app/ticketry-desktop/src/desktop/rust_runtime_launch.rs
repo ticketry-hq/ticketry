@@ -243,9 +243,17 @@ impl RecoveryRuntimes {
             .await
             .map_err(|error| format!("provider hook ingestion startup failed: {error}"))?;
         startup_trace.record("provider-hook-ingestion-started");
+        let picked = ticketry_work_management::PickedLaunchSlot::default();
+        #[cfg(all(target_os = "macos", feature = "agent-chat"))]
+        picked.install(super::picked_launches::DesktopPickedLaunches::new(
+            self.handle.clone(),
+            self.database.clone(),
+            self.data_directory.clone(),
+        ));
         let execution_service = ticketry_agent_execution::ExecutionReconciliationService::new(
             self.database.clone(),
-            ticketry_work_management::LaunchPolicyResolver::new(self.database.clone()),
+            ticketry_work_management::LaunchPolicyResolver::new(self.database.clone())
+                .with_picked_launches(picked),
             self.terminal_launch.clone(),
         );
         let execution_runtime = ticketry_agent_execution::ExecutionReconciliationRuntime::start(

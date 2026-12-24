@@ -15,7 +15,11 @@ use super::preferences;
 
 pub(super) async fn seed(transaction: &DatabaseTransaction, person_id: &str) -> Result<(), DbErr> {
     let scope = format!("person:{person_id}");
-    for key in [preferences::KEYBINDINGS, preferences::INSTANT_LAUNCH] {
+    for key in [
+        preferences::KEYBINDINGS,
+        preferences::INSTANT_LAUNCH,
+        preferences::LAUNCH_CHOICES,
+    ] {
         if let Some(row) = app_settings::Entity::find_by_id(("host".to_owned(), key.to_owned()))
             .one(transaction)
             .await?

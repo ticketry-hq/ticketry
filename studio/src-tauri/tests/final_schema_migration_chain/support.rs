@@ -202,7 +202,7 @@ pub async fn assert_final(database: &DatabaseConnection) {
              JOIN worktracker_provider provider ON provider.id=model.provider_id
              LEFT JOIN worktracker_agentmodelreasoninglevel link ON link.agent_model_id=model.id
              LEFT JOIN worktracker_reasoninglevel reasoning ON reasoning.id=link.reasoning_level_id
-             WHERE provider.slug='codex' AND (model.name LIKE 'gpt-5.6-%' OR model.name LIKE 'gpt-6-%' OR model.name='gpt-6.1-sol' OR model.name='gpt-5.3-codex-spark' OR model.name='glm-5.3-flash')
+             WHERE provider.slug='codex' AND (model.name LIKE 'gpt-5.6-%' OR model.name LIKE 'gpt-6-%' OR model.name IN ('gpt-6.1-sol','gpt-6.3-astra') OR model.name='gpt-5.3-codex-spark' OR model.name='glm-5.3-flash')
              ORDER BY model.name,reasoning.name"
                 .to_owned(),
         ))
@@ -223,6 +223,10 @@ pub async fn assert_final(database: &DatabaseConnection) {
             .map(String::as_str)
             .collect::<BTreeSet<_>>(),
         BTreeSet::from(["low", "medium", "high", "xhigh", "max"])
+    );
+    assert_eq!(
+        matrix["gpt-6.3-astra"],
+        ["high", "low", "max", "medium", "persistent", "ultra", "xhigh"]
     );
     let full_reasoning = BTreeSet::from(["low", "medium", "high", "xhigh", "max", "ultra"]);
     assert!(!matrix.contains_key("gpt-5.6-astra"));

@@ -25,7 +25,7 @@ featureSuite("hook-runner-and-lifecycle-reporting", { isolation: "case" }, () =>
   test.beforeAll(async ({ request }) => { await seedProject(request); await configureCodexDefault(request); });
   test.afterAll(cleanupWorkItemsFixture);
 
-  test("hands Run item the packaged hook runner and reports a permission request into the open row", { tag: "@case-hook-launch-lifecycle" }, async ({ page, request }) => {
+  test("hands a stage run the packaged hook runner and reports a permission request into the open row", { tag: "@case-hook-launch-lifecycle" }, async ({ page, request }) => {
     test.setTimeout(90_000);
     await openFeatureModule(page, names.module);
     await expect(page.getByRole("treeitem", { name: new RegExp(names.parent) })).toBeVisible();

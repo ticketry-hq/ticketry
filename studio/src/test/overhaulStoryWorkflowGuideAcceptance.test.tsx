@@ -336,13 +336,12 @@ describe("overhaul acceptance — Story workflow guide", () => {
     await waitFor(() => expect(dialog).toHaveTextContent("Entry auto-start: On"));
     expect(dialog).toHaveTextContent("Launch binding: Not configured");
     expect(dialog).toHaveTextContent("Launch binding: Configured");
-    expect(dialog).toHaveTextContent("Run item");
+    expect(dialog).toHaveTextContent("The box at the top of the Story runs its current stage");
     expect(dialog).toHaveTextContent("Run now");
     expect(dialog).toHaveTextContent("Run subtree");
-    expect(dialog).toHaveTextContent("+ Agent");
-    expect(dialog).toHaveTextContent("Terminal");
+    expect(dialog).toHaveTextContent("Just chat");
     expect(dialog).toHaveTextContent("Changes");
-    expect(within(dialog).queryByRole("button", { name: "Run item" })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: /^Run / })).toBeNull();
     expect(within(dialog).queryByRole("button", { name: "Run now" })).toBeNull();
   });
 
@@ -353,7 +352,7 @@ describe("overhaul acceptance — Story workflow guide", () => {
     const { dialog } = await openGuide();
 
     const controls = within(dialog).getByRole("region", { name: "Launch controls" });
-    const runItem = within(controls).getByText("Run item").closest("li")!;
+    const runItem = within(controls).getByText("Run").closest("li")!;
     expect(runItem).toHaveTextContent("Run subtree is a separate action for a Story and its descendants.");
     expect(controls).not.toHaveTextContent("Run subtree serially");
   });
@@ -424,7 +423,7 @@ describe("overhaul acceptance — Story workflow guide", () => {
     await waitFor(() => expect(within(dialog).getByRole("alert"))
       .toHaveTextContent("Workflow configuration could not load"));
     expect(dialog).toHaveTextContent("describe the desired result");
-    expect(dialog).toHaveTextContent("Run item");
+    expect(dialog).toHaveTextContent("Run, named for the stage, starts a new agent run");
     expect(dialog).not.toHaveTextContent("Grill");
     fireEvent.click(within(dialog).getByRole("button", { name: "Retry" }));
     await waitFor(() => expect(dialog).toHaveTextContent("Next: Forge"));
@@ -567,7 +566,7 @@ describe("overhaul acceptance — Story workflow guide", () => {
 
     expect(await within(dialog).findByRole("status")).toHaveTextContent("Loading workflow");
     expect(dialog).toHaveTextContent("describe the desired result");
-    expect(dialog).toHaveTextContent("Run item");
+    expect(dialog).toHaveTextContent("Run, named for the stage, starts a new agent run");
     expect(dialog).not.toHaveTextContent("Grill");
     release();
     await waitFor(() => expect(dialog).toHaveTextContent("Next: Forge"));

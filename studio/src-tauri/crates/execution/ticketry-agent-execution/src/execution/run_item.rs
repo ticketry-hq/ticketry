@@ -12,14 +12,17 @@ use sea_orm::DatabaseConnection;
 
 use ticketry_runs::RunHostKind;
 use ticketry_terminal::{TerminalCleanupService, TerminalLaunchService};
-use ticketry_work_management::{record, CallerScope, LaunchPolicyRequest, LaunchPolicyResolver};
+use ticketry_work_management::{
+    record, CallerScope, LaunchPick, LaunchPolicyRequest, LaunchPolicyResolver,
+};
 
 use super::launch_delivery;
 use super::launched_run::LaunchedRun;
 use super::run_now::chat_preflight;
 
 /// Launches `issue_id`'s agent on `host`, or, with no choice, on the host Rust
-/// resolves (D-9). `terminal_launch` must be the service holding the
+/// resolves (D-9), with what the person picked for this run. The person asked
+/// this Mac, so a Mac the ticket saved does not apply. `terminal_launch` must be the service holding the
 /// runtime's chat host slot.
 pub async fn launch_run_item(
     database: &DatabaseConnection,
@@ -28,6 +31,7 @@ pub async fn launch_run_item(
     issue_id: String,
     host: Option<RunHostKind>,
     chat_environment_id: Option<String>,
+    pick: LaunchPick,
 ) -> Result<LaunchedRun, String> {
     let decision = LaunchPolicyResolver::new(database.clone())
         .resolve(LaunchPolicyRequest {
@@ -39,6 +43,7 @@ pub async fn launch_run_item(
             idempotency_key: uuid::Uuid::new_v4().simple().to_string(),
             handoff: false,
             host: host.map(|kind| kind.as_str().to_owned()),
+            pick: LaunchPick { here: true, ..pick },
         })
         .await
         .map_err(|error| error.code().to_owned())?;

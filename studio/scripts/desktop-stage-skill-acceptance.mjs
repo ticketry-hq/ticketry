@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import { click, openExistingStory } from "./desktop-studio-ui.mjs";
+import { click, openExistingStory, RUN_STAGE_BUTTON } from "./desktop-studio-ui.mjs";
 
 const skill = "ticketry-disposable-stage-skill";
 const availabilityQuery = readFileSync(new URL("../src/features/agents/terminal/operations/stageSkillWarning.graphql", import.meta.url), "utf8");
@@ -80,7 +80,7 @@ export async function proveStageSkillLaunch({ browser, root, workspaceDirectory,
   writeFileSync(path.join(root, "provider-task"), `${taskId}\nCoding\n`);
 
   async function launch(previousRun) {
-    await click(await browser.$("aria/Run item"));
+    await click(await browser.$(RUN_STAGE_BUTTON));
     const toast = await browser.$('//*[@data-testid and starts-with(@data-testid,"toast-") and contains(.,"Agent run")]');
     await toast.waitForDisplayed({ timeout: 20_000 });
     const acknowledgement = await toast.getText();

@@ -78,7 +78,7 @@ async fn catalog_failures_keep_every_historical_startup_label() {
         .into_iter()
         .filter(|step| matches!(step.runner, Migration::Catalog(_)))
         .collect();
-    let labels = ["0044", "0051", "0054", "0055", "0057", "0061", "0062"];
+    let labels = ["0044", "0051", "0054", "0055", "0057", "0061", "0062", "0092"];
     assert!(catalog_steps.len() >= labels.len());
     for (step, label) in catalog_steps.iter().zip(labels) {
         let error = step.install(&database).await.unwrap_err();

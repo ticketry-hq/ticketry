@@ -1,5 +1,6 @@
 import type { ChatMoveRuntime } from "./moveChat";
 import type { T3WorktreeAdoptionRuntime } from "./t3WorktreeAdoption";
+import type { LaunchOptionsRuntime, LaunchPick } from "./launchOptions";
 import type { PrepareBoardModuleFolder } from "./moduleRepository";
 import type { BoardSharingRuntime, BoardSharingStatus } from "./boardSharing";
 import type { PlannerEndpoint } from "./plannerEndpoint";
@@ -326,8 +327,8 @@ export interface AgentChatRuntime {
 export interface BrowserRunItemRuntime {
   /** Whether the adapter has a chat host installed; false when it cannot say. */
   chatHostInstalled(): Promise<boolean>;
-  /** Runs the item where Rust resolves, or on `host` when a person chose. */
-  launch(issueId: string, host?: string): Promise<{ agent_run_id: string }>;
+  /** Runs the item where Rust resolves, or on `host` and with `pick` when a person chose. */
+  launch(issueId: string, host?: string, pick?: LaunchPick): Promise<{ agent_run_id: string }>;
 }
 
 /** Platform-neutral boundary consumed by the shared Studio application. */
@@ -339,6 +340,8 @@ export interface StudioRuntime {
   readonly readBoardSharingStatus?: () => Promise<BoardSharingStatus>;
   readonly chatMove?: ChatMoveRuntime;
   readonly t3WorktreeAdoption?: T3WorktreeAdoptionRuntime;
+  /** The models each Mac can start an agent with; absent in browser development. */
+  readonly launchOptions?: LaunchOptionsRuntime;
   readonly crashReports?: CrashReportsRuntime;
   /** The configured GraphQL transport used by both imperative reads and Apollo. */
   readonly graphQlTransport: CreateGraphQlTransportProxy;

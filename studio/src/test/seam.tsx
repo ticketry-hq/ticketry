@@ -1272,7 +1272,7 @@ export function mountStudio({
   graphQlExecution?: boolean;
   graphQlExecute?: typeof http.executeGraphQl;
   boardSharing?: BoardSharingRuntime;
-  runtimeExtensions?: Pick<StudioRuntime, "chatMove" | "prepareBoardModuleFolder" | "readBoardSharingStatus">;
+  runtimeExtensions?: Pick<StudioRuntime, "chatMove" | "launchOptions" | "prepareBoardModuleFolder" | "readBoardSharingStatus">;
 }): RenderResult {
   if (!(http instanceof BoundaryFixture)) {
     throw new Error("mountStudio requires the HTTP fixture returned by fixture().");

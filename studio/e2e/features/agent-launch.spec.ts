@@ -1,3 +1,4 @@
+import { clickRunNow, openRunNow, runStageButton, startBox } from "../start-box-support";
 import { emitBoardSharingState, mockBoardSharing } from "../board-sharing-support";
 import type { LaunchOnBoardMacRequest } from "../../src/runtime/boardSharing";
 import { mockBoardFolderRuntime, sourceMacName, sourceRepository } from "../board-folder-support";
@@ -69,29 +70,31 @@ featureSuite("agent-launch", { isolation: "case" }, () => {
     });
 
     const item = await prepareLaunch(page, request, "remote Mac launch");
-    const caret = page.getByRole("button", { name: "Choose where to run" });
-    await expect(caret).toHaveCount(1);
-    await caret.press("ArrowDown");
-    await expect(page.getByRole("menu", { name: "Run item: where to run" })).toBeVisible();
-    await expect(page.getByRole("menuitem", { name: "Run in terminal (default)" })).toBeVisible();
-    const travel = page.getByRole("menuitem", { name: "Run on Office Mac · 22222222" });
-    const office = page.getByRole("menuitem", { name: "Run on Office Mac · 11111111" });
+    const machine = startBox(page).getByRole("button", { name: /^Run on: / });
+    const run = runStageButton(page);
+    await expect(machine).toHaveAccessibleName("Run on: This Mac");
+    await machine.press("ArrowDown");
+    const menu = page.getByRole("menu", { name: "Run on" });
+    await expect(menu.getByRole("menuitemradio", { name: /^This Mac/ })).toHaveAttribute("aria-checked", "true");
+    const travel = menu.getByRole("menuitemradio", { name: /^Office Mac · 22222222/ });
+    const office = menu.getByRole("menuitemradio", { name: /^Office Mac · 11111111/ });
     await expect(travel).toHaveAttribute("aria-disabled", "true");
-    await expect(travel).toHaveAccessibleDescription(
+    await expect(travel).toContainText(
       "Office Mac · 22222222 doesn’t accept launches. Turn on Accept launches from other machines in Settings on Office Mac · 22222222.",
     );
     await travel.press("Enter");
-    expect(requests).toHaveLength(0);
+    await expect(machine).toHaveAccessibleName("Run on: This Mac");
     await office.press("Enter");
+    await expect(machine).toHaveAccessibleName("Run on: Office Mac · 11111111");
+    expect(requests).toHaveLength(0);
+    await run.click();
     await expect.poll(() => requests.length).toBe(1);
     expect(requests[0]).toEqual({
       boardMacId: officeId, issueId: item.id, requestId: expect.stringMatching(/^[0-9a-f-]{36}$/),
     });
     await expect(page.getByText("Couldn’t confirm the launch on Office Mac · 11111111.")).toBeVisible();
-    // The toast can show just before the launch settles; the caret ignores keys until then.
-    await expect(caret).not.toHaveAttribute("aria-disabled");
-    await caret.press("ArrowDown");
-    await office.press("Enter");
+    await expect(run).toBeEnabled();
+    await run.click();
     await expect.poll(() => requests.length).toBe(2);
     expect(requests[1]).toEqual(requests[0]);
     const notSynced = page.getByRole("status").or(page.getByRole("alert"))
@@ -105,10 +108,10 @@ featureSuite("agent-launch", { isolation: "case" }, () => {
       [officeId]: { kind: "unreachable", acceptsRemoteLaunches: true },
       [travelId]: { kind: "in-step", acceptsRemoteLaunches: false },
     } });
-    await expect(caret).not.toHaveAttribute("aria-disabled");
-    await caret.press("ArrowDown");
-    await expect(office).toHaveAttribute("aria-disabled", "true");
-    await expect(office).toHaveAccessibleDescription("Office Mac · 11111111 is unreachable. Check that Ticketry is running there.");
+    await expect(startBox(page)).toContainText("Office Mac · 11111111 is unreachable. Check that Ticketry is running there.");
+    await expect(run).toBeDisabled();
+    await startBox(page).getByRole("button", { name: "Go back to This Mac" }).click();
+    await expect(run).toBeEnabled();
   });
 
   test("commits an N-key planning run and retains its durable identity after reload", { tag: "@case-launch-planning-commitment" }, async ({ page, request }) => {
@@ -176,13 +179,14 @@ featureSuite("agent-launch", { isolation: "case" }, () => {
     await expect(workspaceTabs.getByRole("tab")).toHaveCount(initialTabCount);
   });
 
-  test("opens the shared provider picker from the workspace launcher", { tag: "@case-launch-provider-picker" }, async ({
+  test("opens the shared provider picker from the choose-agent command", { tag: "@case-launch-provider-picker" }, async ({
     page,
   }) => {
     await openModule(page, names.module);
     await openWorkItem(page, names.blocker);
 
-    await page.getByRole("button", { name: "＋ Agent" }).click();
+    await page.getByRole("button", { name: "Open Settings" }).focus();
+    await page.keyboard.press("o");
     let picker = page.getByRole("dialog", { name: "Select Agent" });
     await expect(picker).toBeVisible();
     await expect(picker.getByText("codex", { exact: true })).toBeVisible();
@@ -265,7 +269,7 @@ featureSuite("agent-launch", { isolation: "case" }, () => {
   }) => {
     await openModule(page, names.module);
     await openWorkItem(page, names.runNow);
-    const runNow = page.getByRole("button", { name: "Run now" });
+    const runNow = await openRunNow(page);
     await expect(runNow).toBeVisible();
     await expect(page.getByTestId("status-row")).toContainText("Ideas");
 
@@ -285,7 +289,7 @@ featureSuite("agent-launch", { isolation: "case" }, () => {
       await expect(alert).toContainText(/no local folder is linked/i);
       await expect(alert).toContainText(/existing writable module folder/i);
       await expect(page.getByTestId("status-row")).toContainText("Ideas");
-      await expect(runNow).toBeEnabled();
+      await expect(await openRunNow(page)).toBeEnabled();
     } finally {
       await selectModuleForProfile(
         request,
@@ -297,7 +301,7 @@ featureSuite("agent-launch", { isolation: "case" }, () => {
 
     await page.reload();
     await expect(page.getByTestId("status-row")).toContainText("Ideas");
-    await expect(page.getByRole("button", { name: "Run now" })).toBeVisible();
+    await expect(await openRunNow(page)).toBeVisible();
   });
 
   test("surfaces and dismisses an agent-launch failure without leaving the workspace", { tag: "@case-launch-failure-dismissal" }, async ({
@@ -320,7 +324,7 @@ featureSuite("agent-launch", { isolation: "case" }, () => {
     await page.getByRole("treeitem", { name: new RegExp(fixture.parent.key) })
       .click();
 
-    await page.getByRole("button", { name: "Run item" }).click();
+    await runStageButton(page).click();
     const alert = page.getByRole("alert").filter({
       hasText: "Agent run could not be started",
     });
@@ -333,13 +337,13 @@ featureSuite("agent-launch", { isolation: "case" }, () => {
   });
 
 
-  test("offers local folder setup for Run now and links a checkout before Run item", { tag: "@case-launch-board-module-folder" }, async ({ page, request }) => {
+  test("offers local folder setup for Run now and links a checkout before Run", { tag: "@case-launch-board-module-folder" }, async ({ page, request }) => {
     const runtime = await mockBoardFolderRuntime(page);
     await clearModuleLinkEventually(request, fixture.module.id);
     const item = await prepareLaunch(page, request, "after setting up a board folder");
     const dialog = page.getByRole("dialog", { name: "Choose a folder to launch here" });
     const cancel = dialog.getByRole("button", { name: "Cancel" });
-    await page.getByRole("button", { name: "Run now", exact: true }).click();
+    await clickRunNow(page);
     await expect(dialog).toBeVisible();
     await cancel.click();
     await expect(dialog).toHaveCount(0);
@@ -350,7 +354,7 @@ featureSuite("agent-launch", { isolation: "case" }, () => {
     await cancel.click();
     await expect(page.getByTestId("status-row")).toContainText("Ideas");
 
-    const run = page.getByRole("button", { name: "Run item", exact: true });
+    const run = runStageButton(page);
     await run.click();
     await expect(dialog.getByText(sourceRepository.repositoryAddress)).toBeVisible();
     await expect(dialog.getByText(`${sourceMacName} uses this repository.`)).toBeVisible();
@@ -366,10 +370,10 @@ featureSuite("agent-launch", { isolation: "case" }, () => {
     await assertTaskLaunch(page, request, item.id);
   });
 
-  test("launches Run item with backend policy and restores the persisted run", { tag: "@case-launch-run-item-success" }, async ({ page, request }) => {
-    const item = await prepareLaunch(page, request, "Run item");
+  test("launches the current stage with backend policy and restores the persisted run", { tag: "@case-launch-run-item-success" }, async ({ page, request }) => {
+    const item = await prepareLaunch(page, request, "Run stage");
     const response = observeLaunch(page);
-    await page.getByRole("button", { name: "Run item", exact: true }).click();
+    await runStageButton(page).click();
     const launched = await response;
     const variables = launched.request().postDataJSON().variables;
     expect(variables.kind).toBe("task");
@@ -387,7 +391,7 @@ featureSuite("agent-launch", { isolation: "case" }, () => {
   test("launches an eligible Story through Run now without changing its identity", { tag: "@case-launch-run-now-success" }, async ({ page, request }) => {
     const item = await prepareLaunch(page, request, "Run now");
     const response = observeLaunch(page, "RunWorkTrackerWorkItemNow");
-    await page.getByRole("button", { name: "Run now", exact: true }).click();
+    await clickRunNow(page);
     expect((await (await response).json()).errors).toBeUndefined();
     await expect(page.getByTestId("status-row")).toContainText("Implement");
     expect((await getWorkItem(request, item.id)).id).toBe(item.id);
@@ -399,27 +403,23 @@ featureSuite("agent-launch", { isolation: "case" }, () => {
     expect((await (await keyboardResponse).json()).errors).toBeUndefined();
     await assertTaskLaunch(page, request, keyboardItem.id);
   });
-  // The per-run host menu is desktop-only (D-22): the browser never runs a
-  // chat host, so Run item and Run now there offer no caret.
-  test("keeps the browser Run item a Terminal launch with no host menu", { tag: "@case-launch-run-item-browser-terminal" }, async ({ page, request }) => {
-    await prepareLaunch(page, request, "browser Run item host");
-    const runItem = page.getByRole("button", { name: "Run item", exact: true });
-    await expect(runItem).toBeVisible();
-    await expect(runItem).toHaveAccessibleDescription("Terminal");
-    await expect(page.getByRole("button", { name: "Choose where to run" })).toHaveCount(0);
+  // The browser runs no chat host, so there is nothing to choose.
+  test("names the terminal in the browser's start box and offers no other place to run", { tag: "@case-launch-run-item-browser-terminal" }, async ({ page, request }) => {
+    await prepareLaunch(page, request, "browser start box host");
+    await expect(runStageButton(page)).toBeVisible();
+    await expect(startBox(page).getByText("In terminal", { exact: true })).toBeVisible();
+    await expect(startBox(page).getByRole("button", { name: /^Runs in/ })).toHaveCount(0);
     await expect(page.getByRole("menu")).toHaveCount(0);
   });
   test("keeps the browser Run now plain with no host menu", { tag: "@case-launch-run-now-browser-plain" }, async ({ page, request }) => {
     await prepareLaunch(page, request, "browser Run now host");
-    const runNow = page.getByRole("button", { name: "Run now", exact: true });
-    await expect(runNow).toBeVisible();
-    await expect(runNow).toHaveText(/^Run now/);
-    await expect(runNow.locator("[data-run-host]")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Choose where to run" })).toHaveCount(0);
+    await expect(await openRunNow(page)).toHaveText(/^Run now without planning/);
+    await expect(page.getByRole("menuitem", { name: /Run in (chat|terminal)/ })).toHaveCount(0);
   });
   test("chooses an activated provider from the task Agent Picker", { tag: "@case-launch-picker-success" }, async ({ page, request }) => {
     const item = await prepareLaunch(page, request, "picker");
-    await page.getByRole("button", { name: "＋ Agent" }).click();
+    await page.getByRole("button", { name: "Open Settings" }).focus();
+    await page.keyboard.press("o");
     const response = observeLaunch(page);
     await page.getByRole("dialog", { name: "Select Agent" }).getByText("codex", { exact: true }).click();
     expect((await (await response).json()).errors).toBeUndefined();
@@ -540,7 +540,7 @@ featureSuite("agent-launch", { isolation: "case" }, () => {
     for (const path of ["default", "picker", "prompt", "instant", "composer"] as const) {
       const item = await prepareLaunch(page, request, `recovery ${path}`);
       const trigger = async () => {
-        if (path === "default") await page.getByRole("button", { name: "Run item", exact: true }).click();
+        if (path === "default") await runStageButton(page).click();
         else if (path === "picker" || path === "prompt") {
           await page.getByRole("button", { name: "Open Settings" }).focus();
           await page.keyboard.press(path === "picker" ? "o" : "Shift+Enter");
@@ -628,7 +628,7 @@ featureSuite("agent-launch", { isolation: "case" }, () => {
     const root = process.env.TICKETRY_E2E_PROVIDER_DIR!;
     await writeFile(join(root, "agent-control.json"), JSON.stringify({ mode: "success", states: ["Implement", "Review"], taskId: item.id, projectId: fixture.project.id }));
     const response = observeLaunch(page);
-    await page.getByRole("button", { name: "Run item", exact: true }).click();
+    await runStageButton(page).click();
     const envelope = await (await response).json();
     expect(envelope.errors).toBeUndefined();
     const runId = envelope.data.terminal_session.agent_run_id;
@@ -649,7 +649,7 @@ featureSuite("agent-launch", { isolation: "case" }, () => {
     await openWorkItem(page, item.name);
     const before = await stageSkillTrees([fixture.folder]);
     const launched = observeLaunch(page);
-    await page.getByRole("button", { name: "Run item", exact: true }).click();
+    await runStageButton(page).click();
     const envelope = await (await launched).json();
     expect(envelope.errors).toBeUndefined();
     const firstRun = envelope.data.terminal_session.agent_run_id;
@@ -683,6 +683,8 @@ featureSuite("agent-launch", { isolation: "case" }, () => {
     await expect(warning).toContainText(skill);
     await completeFixture(firstRun);
     await page.getByRole("tab", { name: "Details", exact: true }).click();
+    // While an agent works, Run opens the box instead of starting a second one.
+    await expect(runStageButton(page)).toBeVisible();
     const fresh = observeLaunch(page);
     await page.getByRole("button", { name: "Open Settings" }).focus();
     await page.keyboard.press("Meta+Enter");
@@ -711,7 +713,7 @@ featureSuite("agent-launch", { isolation: "case" }, () => {
       } else await route.continue();
     });
     const launched = observeLaunch(page);
-    await page.getByRole("button", { name: "Run item", exact: true }).click();
+    await runStageButton(page).click();
     const envelope = await (await launched).json();
     expect(envelope.errors).toBeUndefined();
     const runId = envelope.data.terminal_session.agent_run_id;
@@ -736,7 +738,7 @@ featureSuite("agent-launch", { isolation: "case" }, () => {
     const binding = (await getWorkflowCatalog(request, fixture.project.id)).issue_types.nodes.find(row => row.id === fixture.storyType.id)!.launch_bindings.nodes.find(row => row.state === item.state_id)!;
     expect(binding.stage_skills).toEqual([]);
     const launched = observeLaunch(page);
-    await page.getByRole("button", { name: "Run item", exact: true }).click();
+    await runStageButton(page).click();
     const envelope = await (await launched).json();
     expect(envelope.errors).toBeUndefined();
     const runId = envelope.data.terminal_session.agent_run_id;
@@ -758,7 +760,7 @@ featureSuite("agent-launch", { isolation: "case" }, () => {
     expect(checkout.kind).toBe("worktree");
     expect(checkout.path).toBeTruthy();
     const refused = observeLaunch(page);
-    await page.getByRole("button", { name: "Run item", exact: true }).click();
+    await runStageButton(page).click();
     const envelope = await (await refused).json();
     expect(envelope.errors).toEqual(expect.arrayContaining([expect.objectContaining({
       extensions: expect.objectContaining({ code: "terminal_launch_invalid" }),

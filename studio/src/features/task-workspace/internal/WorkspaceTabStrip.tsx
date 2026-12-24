@@ -11,6 +11,7 @@ import { WorkspaceTab } from "./WorkspaceTab";
 import type { TaskWorkspaceTabIdentity } from "./useTaskWorkspaceTabNavigation";
 import type { WorkspaceTabReorderDrag } from "../../workspace-tabs/internal/useWorkspaceTabReorderDrag";
 import { workspaceTabIdentityKey } from "../../workspace-tabs/ordering";
+import { prefetchProviderCatalog } from "../../workflows";
 import { WorkspaceLauncher } from "./WorkspaceLauncher";
 import { TerminalWorkspaceTab, terminalTabNames } from "./TerminalWorkspaceTab";
 import { INERT_DRAG_SOURCE, INERT_DROP_TARGET } from "./inertTabDrag";
@@ -58,8 +59,7 @@ export function WorkspaceTabStrip({
   onActivateTerminal,
   onCloseDocument,
   onCloseTerminal,
-  onTaskAgentLaunched,
-  onTaskAgentLaunchStarted,
+  onScratchLaunchStarted,
   trailing,
 }: {
   tabStripRef: RefObject<HTMLDivElement>;
@@ -89,11 +89,18 @@ export function WorkspaceTabStrip({
   onActivateTerminal: (sessionId: string) => void;
   onCloseDocument: (docId: string) => void;
   onCloseTerminal: (sessionId: string) => void;
-  onTaskAgentLaunched: (sessionId: string) => void;
-  onTaskAgentLaunchStarted: () => ((sessionId: string) => void) | void;
+  onScratchLaunchStarted: () => void;
   /** Pinned to the strip's right end, outside the scrolling tabs. */
   trailing?: ReactNode;
 }) {
+  // The agent picker reads the provider catalog from the cache when it mounts
+  // and nothing else subscribes to it (CODING-1463), so a picker opened cold,
+  // by shortcut or menu, would show an inert "Loading providers…" list.
+  const startsAgents = launchContext !== null;
+  useEffect(() => {
+    if (startsAgents) prefetchProviderCatalog();
+  }, [startsAgents]);
+
   const tabRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const registerTabRef = useCallback(
     (identity: TaskWorkspaceTabIdentity, node: HTMLDivElement | null) => {
@@ -298,13 +305,12 @@ export function WorkspaceTabStrip({
           />
         );
         })}
-        {launchContext && (
+        {launchContext?.kind === "scratch" && (
           <WorkspaceLauncher
             bucket={bucket}
             launchContext={launchContext}
             triggerRef={launcherTriggerRef}
-            onTaskAgentLaunched={onTaskAgentLaunched}
-            onTaskAgentLaunchStarted={onTaskAgentLaunchStarted}
+            onScratchLaunchStarted={onScratchLaunchStarted}
           />
         )}
       </div>

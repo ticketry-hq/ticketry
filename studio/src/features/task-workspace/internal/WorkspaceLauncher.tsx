@@ -6,75 +6,41 @@ import {
   type CSSProperties,
 } from "react";
 import { createPortal } from "react-dom";
-import { useModalStore } from "../../../shared/modal/modalStore";
 import { prefetchProviderCatalog } from "../../workflows";
-import { openTerminalPanel } from "../../terminal-panel";
 import { loadSelectedTicketTerminal } from "../terminals/selectedTicketTerminalLoader";
 
-import type { ScratchLaunchMode, ScratchLaunchContext, WorkspaceLauncherContext } from "../types";
+import type { ScratchLaunchMode, ScratchLaunchContext } from "../types";
 
-// The inline menu is the scratch launcher and nothing else, so its whole item
-// list is these two fixed modes. A task workspace never populates it: the
-// trigger hands that kind straight to the shared agent picker, which owns the
-// provider allowlist (`AGENTS` in `features/agents/terminal/AgentPicker.tsx`)
-// (CODING-1437).
 const SCRATCH_LAUNCH_MODES: { id: ScratchLaunchMode; label: string }[] = [
   { id: "plan", label: "Plan" },
   { id: "instant", label: "Instant" },
 ];
 
+/** `＋ Agent` for a scratch workspace. A ticket has the start box instead. */
 export function WorkspaceLauncher({
   bucket,
   launchContext,
   triggerRef,
-  onTaskAgentLaunched,
-  onTaskAgentLaunchStarted,
+  onScratchLaunchStarted,
 }: {
   bucket: string;
-  launchContext: WorkspaceLauncherContext;
+  launchContext: ScratchLaunchContext;
   triggerRef: React.RefObject<HTMLButtonElement>;
-  /**
-   * Called once the agent picker has placed a task run in this workspace, so
-   * the host can record the launched run as the workspace's restore target
-   * (CODING-1436). The picker owns opening the session and activating the
-   * terminal surface.
-   */
-  onTaskAgentLaunched: (sessionId: string) => void;
   /** A committed launch establishes workspace intent before its effects. */
-  onTaskAgentLaunchStarted: () => ((sessionId: string) => void) | void;
+  onScratchLaunchStarted: () => void;
 }) {
   const [launchOpen, setLaunchOpen] = useState(false);
-  const pushModal = useModalStore((state) => state.pushModal);
   const launchCommittedRef = useRef(false);
   const launchTriggerRef = triggerRef;
   const launchMenuRef = useRef<HTMLDivElement>(null);
   const [launchMenuPosition, setLaunchMenuPosition] = useState<CSSProperties>({});
-  const launcherIdentity =
-    launchContext.kind === "task"
-      ? [
-          bucket,
-          launchContext.kind,
-          launchContext.projectId,
-          launchContext.moduleId ?? "",
-          launchContext.taskId,
-        ].join("\u0000")
-      : [bucket, launchContext.kind].join("\u0000");
+  const launcherIdentity = bucket;
   const currentLauncherIdentityRef = useRef(launcherIdentity);
   const openLauncherRef = useRef<{
     identity: string;
     context: ScratchLaunchContext;
   } | null>(null);
   currentLauncherIdentityRef.current = launcherIdentity;
-
-  // The agent picker reads the provider catalog out of the Apollo cache when it
-  // mounts, and nothing else in a session subscribes to it (CODING-1463), so a
-  // picker that mounts cold opens on an inert "Loading providers…" list. The
-  // launcher is the surface that owns the picker and is mounted long before the
-  // click, so it is what warms the catalog — for every route into the picker,
-  // not only this trigger.
-  useEffect(() => {
-    prefetchProviderCatalog();
-  }, []);
 
   // The launcher menu never survives a workspace-context change: switching
   // bucket or launcher kind must not leave a hidden launch in progress.
@@ -176,7 +142,7 @@ export function WorkspaceLauncher({
     launchCommittedRef.current = true;
     openLauncherRef.current = null;
     setLaunchOpen(false);
-    onTaskAgentLaunchStarted();
+    onScratchLaunchStarted();
     opened.context.onChooseMode(id as ScratchLaunchMode);
   }
 
@@ -223,32 +189,12 @@ export function WorkspaceLauncher({
         type="button"
         ref={launchTriggerRef}
         onClick={() => {
-          if (launchContext.kind === "task") {
-            pushModal({
-              type: "agent-picker",
-              payload: {
-                mode: "open",
-                projectId: launchContext.projectId,
-                taskId: launchContext.taskId,
-                ...(launchContext.moduleId
-                  ? {
-                      moduleId: launchContext.moduleId,
-                      onTerminal: openTerminalPanel,
-                    }
-                  : {}),
-                onLaunched: onTaskAgentLaunched,
-                onLaunching: onTaskAgentLaunchStarted,
-              },
-            });
-            return;
-          }
-          const scratchContext: ScratchLaunchContext = launchContext;
           setLaunchOpen((open) => {
             if (!open) {
               launchCommittedRef.current = false;
               openLauncherRef.current = {
                 identity: launcherIdentity,
-                context: scratchContext,
+                context: launchContext,
               };
             } else {
               openLauncherRef.current = null;
@@ -258,13 +204,9 @@ export function WorkspaceLauncher({
         }}
         onPointerEnter={warmLaunchIntent}
         onFocus={warmLaunchIntent}
-        aria-haspopup={launchContext.kind === "task" ? "dialog" : "menu"}
-        aria-expanded={launchContext.kind === "scratch" ? launchOpen : undefined}
-        title={
-          launchContext.kind === "scratch"
-            ? "Start a new Plan or Instant conversation"
-            : "Start a new agent run for this issue"
-        }
+        aria-haspopup="menu"
+        aria-expanded={launchOpen}
+        title="Start a new Plan or Instant conversation"
         className="flex shrink-0 items-center border border-dashed border-pane-border px-2 py-0.5 text-xs text-text-muted transition-colors hover:border-focus-accent hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-pane-border disabled:hover:text-text-muted"
       >
         ＋ Agent

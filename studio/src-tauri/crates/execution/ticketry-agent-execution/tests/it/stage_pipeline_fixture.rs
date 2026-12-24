@@ -262,6 +262,10 @@ impl Fixture {
                     },
                 ],
             }),
+            picked: false,
+            account: None,
+            note: None,
+            run_on_mac: None,
         }
     }
 }

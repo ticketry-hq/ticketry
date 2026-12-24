@@ -16,6 +16,7 @@ import {
 import type { WorkspaceLauncherContext } from "./taskAgentLaunchAcceptanceHarness";
 import { createDesktopRuntime } from "../runtime/desktopRuntime";
 import { initializeStudioRuntime } from "../runtime";
+import { openTicketAgentPicker } from "./openTicketAgentPicker";
 
 const { WorktreeBlock } = await import(
   "../features/agents/worktrees/WorktreeBlock"
@@ -35,7 +36,7 @@ describe("overhaul acceptance — task agent launch", () => {
       }),
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "＋ Agent" }));
+    openTicketAgentPicker({ taskId: "task-570", projectId: "project-570", moduleId: "module-570" });
     const picker = await screen.findByRole("dialog", { name: "Select Agent" });
     fireEvent.click(within(picker).getByText("codex"));
 
@@ -100,7 +101,7 @@ describe("overhaul acceptance — task agent launch", () => {
       providerCapability("unsupported-provider"),
     ]);
     let mounted = renderLauncher();
-    fireEvent.click(screen.getByRole("button", { name: "＋ Agent" }));
+    openTicketAgentPicker(taskContext);
     let picker = await screen.findByRole("dialog", { name: "Select Agent" });
     expect(within(picker).getByText("codex")).toBeVisible();
     expect(within(picker).getByText("claude")).toBeVisible();
@@ -111,7 +112,7 @@ describe("overhaul acceptance — task agent launch", () => {
     clearProviderHolding();
     providerApi.getLaunchProviderCapabilities.mockReturnValue(new Promise(() => {}));
     mounted = renderLauncher();
-    fireEvent.click(screen.getByRole("button", { name: "＋ Agent" }));
+    openTicketAgentPicker(taskContext);
     picker = await screen.findByRole("dialog", { name: "Select Agent" });
     expect(within(picker).getByText("Loading providers…")).toBeVisible();
     mounted.unmount();
@@ -121,14 +122,14 @@ describe("overhaul acceptance — task agent launch", () => {
       new Error("provider discovery failed"),
     );
     mounted = renderLauncher();
-    fireEvent.click(screen.getByRole("button", { name: "＋ Agent" }));
+    openTicketAgentPicker(taskContext);
     picker = await screen.findByRole("dialog", { name: "Select Agent" });
     expect(await within(picker).findByText("Providers unavailable — retry.")).toBeVisible();
     mounted.unmount();
 
     setProviderCapabilities([]);
     mounted = renderLauncher();
-    fireEvent.click(screen.getByRole("button", { name: "＋ Agent" }));
+    openTicketAgentPicker(taskContext);
     picker = await screen.findByRole("dialog", { name: "Select Agent" });
     expect(
       within(picker).getByText(
@@ -169,7 +170,7 @@ describe("overhaul acceptance — task agent launch", () => {
       </>,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "＋ Agent" }));
+    openTicketAgentPicker({ taskId: "task-570", projectId: "project-570", moduleId: "module-570" });
     const picker = await screen.findByRole("dialog", { name: "Select Agent" });
     fireEvent.click(within(picker).getByText("Terminal"));
 
@@ -313,7 +314,7 @@ describe("overhaul acceptance — task agent launch", () => {
       ).toBeNull()
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "＋ Agent" }));
+    openTicketAgentPicker({ taskId, projectId: "project-1992", moduleId: "module-1992" });
     fireEvent.click(
       within(
         await screen.findByRole("dialog", { name: "Select Agent" }),

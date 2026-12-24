@@ -33,7 +33,7 @@ describe("Pocock acceptance — Story workflow guide names the serial subtree ac
     const dialog = await openGuide();
 
     const controls = within(dialog).getByRole("region", { name: "Launch controls" });
-    const runItem = within(controls).getByText("Run item").closest("li")!;
+    const runItem = within(controls).getByText("Run").closest("li")!;
     expect(runItem).toHaveTextContent(
       "Run subtree serially is a separate action for a Story and its descendants",
     );

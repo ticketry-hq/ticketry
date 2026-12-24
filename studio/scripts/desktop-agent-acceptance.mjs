@@ -12,6 +12,7 @@ import { proveDescriptionSaveAndStorySwitch } from "./desktop-description-accept
 import { verifyLiveMcpRecovery } from "./desktop-mcp-recovery-acceptance.mjs";
 import { prepareStageSkillWorkspace, proveStageSkillLaunch } from "./desktop-stage-skill-acceptance.mjs";
 import {
+  RUN_STAGE_BUTTON,
   assertNativeRendererOwnsTheRun,
   captureIdea,
   click,
@@ -21,7 +22,7 @@ import {
 } from "./desktop-studio-ui.mjs";
 
 /**
- * The single **Run item** journey: one scenario over a fresh isolated desktop
+ * The single **Run** journey: one scenario over a fresh isolated desktop
  * installation (see `desktop-installation.mjs`) with the disposable
  * `desktop-acceptance-provider.mjs` as its approved `codex` executable.
  */
@@ -42,7 +43,7 @@ async function createStoryThroughStudio(browser, workspaceDirectory) {
   const taskId = await captureIdea(browser, "Prove desktop agent execution");
   await openExistingStory(browser, taskId);
   return {
-    launch: await browser.$("aria/Run item"),
+    launch: await browser.$(RUN_STAGE_BUTTON),
     taskId,
   };
 }
@@ -84,7 +85,7 @@ async function runItemJourney(installation) {
     await proveDescriptionSaveAndStorySwitch(browser, story.taskId);
   }
   await openExistingStory(browser, story.taskId);
-  story.launch = await browser.$("aria/Run item");
+  story.launch = await browser.$(RUN_STAGE_BUTTON);
   writeFileSync(path.join(root, "provider-task"), `${story.taskId}\nCoding\n`);
   if (!existsSync(marker)) {
     await click(story.launch);
@@ -94,7 +95,7 @@ async function runItemJourney(installation) {
     await toast.waitForDisplayed({ timeout: 20_000 });
     const launchResult = await toast.getText();
     if (!launchResult.includes("Agent run started.")) {
-      throw new Error(`Run item failed through the visible UI: ${launchResult}`);
+      throw new Error(`Run failed through the visible UI: ${launchResult}`);
     }
   }
   const deadline = Date.now() + 20_000;

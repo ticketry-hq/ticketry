@@ -29,6 +29,8 @@ pub const RECOVERABLE_CODES: &[&str] = &[
     "binding_not_configured",
     "invalid_required_skills",
     "launch_context_incomplete",
+    super::picked_launches::MAC_UNAVAILABLE,
+    super::picked_launches::MODEL_UNAVAILABLE,
     "launch_policy_storage_failed",
     "model_required",
     "module_folder_unusable",

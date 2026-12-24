@@ -25,7 +25,7 @@ the server returned, not a surviving local draft. The rich editor must be the
 path taken; falling back to the Markdown source textarea fails the scenario.
 The Chromium suite keeps its own Save and Cancel coverage unchanged.
 
-The run then clicks **Run item**. The click
+The run then clicks **Run <stage>** in the start box. The click
 enters the production Tauri command and real Rust launch authority, terminal,
 MCP, hook-spool, lifecycle, and reconciliation services. Ticketry starts a real
 child process in an isolated private tmux server.
@@ -65,7 +65,7 @@ database API, or unrestricted shell endpoint.
 
 ## Isolated installation lifecycle
 
-`scripts/desktop-agent-acceptance.mjs` holds only the Run item journey. The
+`scripts/desktop-agent-acceptance.mjs` holds only the stage-run journey. The
 fresh installation it runs in comes from `scripts/desktop-installation.mjs`,
 which any further desktop scenario reuses instead of copying it:
 
@@ -306,7 +306,7 @@ bun run --cwd studio test:e2e:desktop -- --stage-skills
 ```
 
 It configures a skill through the Ideas state editor, creates and trusts a
-disposable git worktree, then launches the fixture through Run item. A skill
+disposable git worktree, then launches the fixture through the start box. A skill
 present only in the module checkout must still produce a warning for the
 provider running in the worktree. The warning remains visible after a tab
 revisit and webview reload. Installing the skill in that checkout makes a fresh

@@ -192,12 +192,12 @@ describe("overhaul acceptance — settings", () => {
       within(dialog).getByRole("heading", { name: "Keyboard shortcuts" }),
     ).toBeInTheDocument();
     const runNow = within(dialog).getByRole("button", {
-      name: "Run now, current shortcut R, change binding",
+      name: "Run now without planning, current shortcut R, change binding",
     });
     fireEvent.click(runNow);
     expect(runNow).toHaveTextContent("Press a chord…");
     expect(runNow).toHaveAccessibleName(
-      "Run now, current shortcut R, recording, press a new shortcut",
+      "Run now without planning, current shortcut R, recording, press a new shortcut",
     );
     fireEvent.keyDown(window, { key: "x" });
 
@@ -216,18 +216,18 @@ describe("overhaul acceptance — settings", () => {
     });
     expect(runNow).toHaveTextContent("X");
     expect(runNow).toHaveAccessibleName(
-      "Run now, current shortcut X, change binding",
+      "Run now without planning, current shortcut X, change binding",
     );
 
     fireEvent.click(within(dialog).getByRole("button", {
-      name: "Reset Run now binding",
+      name: "Reset Run now without planning binding",
     }));
     await waitFor(() => {
       expect(keybindingApi.saveKeybindingOverrides).toHaveBeenLastCalledWith([]);
     });
     expect(runNow).toHaveTextContent("R");
     expect(runNow).toHaveAccessibleName(
-      "Run now, current shortcut R, change binding",
+      "Run now without planning, current shortcut R, change binding",
     );
 
     fireEvent.click(within(dialog).getByRole("tab", { name: "Models" }));

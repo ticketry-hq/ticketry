@@ -42,6 +42,7 @@ pub async fn prepare_pending_retries(
             idempotency_key: attempt.id,
             handoff,
             host: None,
+            pick: Default::default(),
         };
         match resolver.resolve(request.clone()).await {
             Ok(decision) => {

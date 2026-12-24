@@ -20,6 +20,8 @@ const GPT: &str = "80000000000000000000000000000000";
 const OPUS: &str = "80000000000000000000000000000001";
 #[path = "launch_policy_resolution/chat_agent.rs"]
 mod chat_agent;
+#[path = "launch_policy_resolution/start_choices.rs"]
+mod start_choices;
 
 const DISABLED_MODEL: &str = "80000000000000000000000000000002";
 const INTERACTIVE_MODEL: &str = "80000000000000000000000000000003";
@@ -203,6 +205,7 @@ fn request(scope: CallerScope, key: &str) -> LaunchPolicyRequest {
         idempotency_key: key.to_owned(),
         handoff: false,
         host: None,
+        pick: Default::default(),
     }
 }
 

@@ -120,7 +120,7 @@ featureSuite("onboarding", { profile: "first-run", isolation: "case" }, () => {
       // CODING-2939: the Pocock tour teaches the serial subtree action it offers.
       await expect(guide).toContainText("Run subtree serially is a separate action for a Story and its descendants.");
       await expect(guide).toContainText("one at a time");
-      await expect(guide.getByRole("button", { name: /^(Run item|Run now)$/ })).toHaveCount(0);
+      await expect(guide.getByRole("button", { name: /^Run / })).toHaveCount(0);
       await guide.getByRole("button", { name: "Close", exact: true }).click();
       await expect(page.getByTestId("onboarding-story-workflow-guide")).toBeFocused();
     }

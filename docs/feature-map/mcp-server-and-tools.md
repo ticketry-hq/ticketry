@@ -266,7 +266,7 @@ Suite: studio/e2e/features/mcp-server-and-tools.spec.ts
 Every case calls the isolated profile's socket through
 `studio/scripts/mcp-socket-client.mjs` (`callSocketMcpTool`, global authority) or
 drives the packaged `ticketry-hook mcp` bridge. Run-authority cases launch the
-disposable Codex-compatible provider through **Run item**. Its `startCalls`
+disposable Codex-compatible provider through **Run <stage>**. Its `startCalls`
 control makes run-scoped calls while the provider is still live, then closes the
 bridge. No case uses the developer's socket or data directory. The eight
 convergence cases migrated from the retired web-app browser spec keep their exact titles and assertions. Case isolation

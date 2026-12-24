@@ -65,7 +65,7 @@ const ACTION_LABELS: Record<string, string> = {
   plan: "Plan",
   "instant-change": "Start conversation",
   "instant-change-with-prompt": "Start conversation with a prompt",
-  "run-now": "Run now",
+  "run-now": "Run now without planning",
   status: "Status",
   settings: "Settings",
   "set-folder": "Set Folder",

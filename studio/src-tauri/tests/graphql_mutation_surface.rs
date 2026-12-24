@@ -155,6 +155,15 @@ async fn the_resume_point_write_derives_identity_instead_of_accepting_a_scope() 
 }
 
 #[tokio::test]
+async fn the_launch_choice_write_names_a_target_instead_of_a_setting_row() {
+    let sdl = generated_schema_sdl().await.expect("build shipping schema");
+    assert!(sdl.contains("launch_choice_setting: KeybindingSetting"));
+    assert!(sdl.contains(
+        "update_launch_choice_setting(target: String!, value: Json): KeybindingSetting!"
+    ));
+}
+
+#[tokio::test]
 async fn the_background_write_is_bound_to_one_mac_and_one_boolean() {
     let sdl = generated_schema_sdl().await.expect("build shipping schema");
     assert!(sdl.contains("background_setting: KeybindingSetting"));

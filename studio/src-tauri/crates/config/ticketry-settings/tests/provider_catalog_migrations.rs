@@ -61,6 +61,11 @@ fn public_registry_describes_each_migration_in_chain_order() {
                 "0062_codex_6_1_sol_model_catalog",
                 "ticketry_codex_6_1_sol_catalog_migration"
             ),
+            (
+                92,
+                "0092_codex_6_3_astra_model_catalog",
+                "ticketry_codex_6_3_astra_catalog_migration"
+            ),
         ]
     );
     assert!(steps.windows(2).all(|pair| pair[0] < pair[1]));

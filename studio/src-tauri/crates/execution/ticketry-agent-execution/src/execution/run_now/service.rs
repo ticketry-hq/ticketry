@@ -228,6 +228,7 @@ impl RunNowService {
                             idempotency_key: request.request_identity.clone(),
                             handoff: false,
                             host: request.host.map(|host| host.as_str().to_owned()),
+                            pick: Default::default(),
                         },
                         &conversion.id,
                     )

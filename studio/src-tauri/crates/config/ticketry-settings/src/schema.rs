@@ -43,9 +43,12 @@ impl SettingsQueries {
     async fn remote_launch_setting(
         ctx: &Context<'_>,
     ) -> Result<Option<super::entities::app_settings::Model>> {
-        super::host_boolean::read(&repository(ctx)?.database(), super::remote_launch_setting::KEY)
-            .await
-            .map_err(|error| settings_error(error.into(), "The launch consent could not be loaded."))
+        super::host_boolean::read(
+            &repository(ctx)?.database(),
+            super::remote_launch_setting::KEY,
+        )
+        .await
+        .map_err(|error| settings_error(error.into(), "The launch consent could not be loaded."))
     }
 
     async fn background_setting(
@@ -53,7 +56,9 @@ impl SettingsQueries {
     ) -> Result<Option<super::entities::app_settings::Model>> {
         super::background_setting::read(&repository(ctx)?.database())
             .await
-            .map_err(|error| settings_error(error.into(), "The background setting could not be loaded."))
+            .map_err(|error| {
+                settings_error(error.into(), "The background setting could not be loaded.")
+            })
     }
 
     async fn resume_point_setting(
@@ -62,6 +67,16 @@ impl SettingsQueries {
         super::resume_point::read(&repository(ctx)?.database())
             .await
             .map_err(|error| settings_error(error, "The Resume point could not be loaded."))
+    }
+
+    async fn launch_choice_setting(
+        ctx: &Context<'_>,
+    ) -> Result<Option<super::entities::app_settings::Model>> {
+        super::launch_choices::read(&repository(ctx)?.database())
+            .await
+            .map_err(|error| {
+                settings_error(error, "The saved models and Macs could not be loaded.")
+            })
     }
 
     async fn provider_catalog(ctx: &Context<'_>) -> Result<ProviderCatalog> {

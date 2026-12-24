@@ -55,6 +55,7 @@ pub(super) const REGISTRY: &[&CatalogEntry] = &[
     &CODEX_GLM_5_3_FLASH,
     &CODEX_6_SOL_LUNA,
     &CODEX_6_1_SOL,
+    &CODEX_6_3_ASTRA,
 ];
 
 pub(super) const CODEX_5_6: CatalogEntry = CatalogEntry {
@@ -169,6 +170,20 @@ pub(super) const CODEX_6_1_SOL: CatalogEntry = CatalogEntry {
     models: &[CatalogModel {
         name: "gpt-6.1-sol",
         reasoning: &["low", "medium", "high", "xhigh", "max", "ultra"],
+    }],
+};
+
+pub(super) const CODEX_6_3_ASTRA: CatalogEntry = CatalogEntry {
+    migration_id: "0092_codex_6_3_astra_model_catalog",
+    ledger: "ticketry_codex_6_3_astra_catalog_migration",
+    source_commit: "a5cd5947c271e859d16fb60584c982ad9d616de8",
+    step: 92,
+    provider: "codex",
+    missing_provider: MissingProvider::Fail,
+    handler: None,
+    models: &[CatalogModel {
+        name: "gpt-6.3-astra",
+        reasoning: &["low", "medium", "high", "xhigh", "max", "ultra", "persistent"],
     }],
 };
 

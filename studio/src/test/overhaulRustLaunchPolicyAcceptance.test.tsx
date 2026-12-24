@@ -3,7 +3,8 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { RunItemAction } from "../app/shell/ticket-workspace/selected-ticket/details/NormalRunAction";
+import { AgentStartBox } from "../features/agent-start";
+import { clearStartDraft } from "../features/agent-start/startDraft";
 import { useAgentStatusStore } from "../features/agents/status/testStore";
 import { Terminal, useTerminalStore } from "../features/agents/terminal";
 import { useClientStore } from "../state/clientStore";
@@ -63,21 +64,19 @@ describe("Rust launch-policy acceptance", () => {
     useAgentStatusStore.setState({ projectId: "project-1", runs: {} });
     useTerminalStore.setState({ sessions: {}, sessionByRun: {} });
     useClientStore.setState({ workspaces: {}, activeByTask: {} });
+    clearStartDraft("task-1");
   });
 
-  it("[overhaul-231] selects the Run item terminal early but waits to attach until launch returns", async () => {
+  it("[overhaul-231] selects the started terminal early but waits to attach until launch returns", async () => {
     let acknowledge!: (value: unknown) => void;
     tauri.invoke.mockImplementation(() => new Promise((resolve) => {
       acknowledge = resolve;
     }));
     render(
-      <RunItemAction
-        task={task()}
-        moduleId="module-1"
-      />,
+      <AgentStartBox task={task()} moduleId="module-1" stageName="Implement" binding={{}} onOpenRun={vi.fn()} />,
     );
 
-    const button = screen.getByRole("button", { name: "Run item" });
+    const button = screen.getByRole("button", { name: "Run Implement" });
     fireEvent.click(button);
     await waitFor(() => expect(button).toHaveAttribute("aria-busy", "true"));
 
@@ -110,7 +109,10 @@ describe("Rust launch-policy acceptance", () => {
     expect(button).toHaveAttribute("aria-busy", "true");
 
     acknowledge({ agent_run_id: "run-early" });
-    await waitFor(() => expect(button).toHaveAttribute("aria-busy", "false"));
+    // The box folds into one line that opens the agent it started.
+    expect(await screen.findByText("Codex is starting")).toBeVisible();
+    await waitFor(() => expect(button).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Open terminal" })).toBeVisible();
     expect(Object.values(useTerminalStore.getState().sessions)).toHaveLength(1);
     const sessionId = useTerminalStore.getState().sessionByRun["run-early"];
     expect(
@@ -152,13 +154,10 @@ describe("Rust launch-policy acceptance", () => {
   it("[overhaul-81] routes the desktop launch action through Rust policy", async () => {
     const recorded = installGraphQlViewerLeases();
     render(
-      <RunItemAction
-        task={task()}
-        moduleId={null}
-      />,
+      <AgentStartBox task={task()} moduleId="module-1" stageName="Implement" binding={{}} onOpenRun={vi.fn()} />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Run item" }));
+    fireEvent.click(screen.getByRole("button", { name: "Run Implement" }));
 
     await waitFor(() => {
       expect(tauri.invoke).toHaveBeenCalledWith(
@@ -180,13 +179,10 @@ describe("Rust launch-policy acceptance", () => {
     const recorded = installGraphQlViewerLeases();
     tauri.invoke.mockRejectedValue("no_activated_providers");
     render(
-      <RunItemAction
-        task={task()}
-        moduleId="module-1"
-      />,
+      <AgentStartBox task={task()} moduleId="module-1" stageName="Implement" binding={{}} onOpenRun={vi.fn()} />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Run item" }));
+    fireEvent.click(screen.getByRole("button", { name: "Run Implement" }));
 
     await waitFor(() => {
       expect(useClientStore.getState().toasts).toContainEqual(
@@ -208,9 +204,9 @@ describe("Rust launch-policy acceptance", () => {
 
   it("[overhaul-996] explains why a closed ticket cannot start an agent", async () => {
     tauri.invoke.mockRejectedValueOnce("ticket_closed");
-    render(<RunItemAction task={task()} moduleId="module-1" />);
+    render(<AgentStartBox task={task()} moduleId="module-1" stageName="Implement" binding={{}} onOpenRun={vi.fn()} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Run item" }));
+    fireEvent.click(screen.getByRole("button", { name: "Run Implement" }));
 
     await waitFor(() => {
       expect(useClientStore.getState().toasts.at(-1)).toMatchObject({
@@ -243,13 +239,10 @@ describe("Rust launch-policy acceptance", () => {
       return {} as never;
     });
     render(
-      <RunItemAction
-        task={task("11111111-1111-4111-8111-111111111111")}
-        moduleId="module-1"
-      />,
+      <AgentStartBox task={task("11111111-1111-4111-8111-111111111111")} moduleId="module-1" stageName="Implement" binding={{}} onOpenRun={vi.fn()} />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Run item" }));
+    fireEvent.click(screen.getByRole("button", { name: "Run Implement" }));
 
     await waitFor(() => {
       expect(createVariables).not.toBeNull();
@@ -296,13 +289,10 @@ describe("Rust launch-policy acceptance", () => {
       return pending;
     });
     render(
-      <RunItemAction
-        task={task()}
-        moduleId="module-1"
-      />,
+      <AgentStartBox task={task()} moduleId="module-1" stageName="Implement" binding={{}} onOpenRun={vi.fn()} />,
     );
 
-    const button = screen.getByRole("button", { name: "Run item" });
+    const button = screen.getByRole("button", { name: "Run Implement" });
     fireEvent.click(button);
     await waitFor(() => expect(button).toHaveAttribute("aria-busy", "true"));
     fireEvent.click(button);

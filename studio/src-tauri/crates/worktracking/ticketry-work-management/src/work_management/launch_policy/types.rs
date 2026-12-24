@@ -57,6 +57,8 @@ pub struct LaunchPolicyRequest {
     /// leaves the host to the default. Stored as a string so the decision
     /// stays provider-neutral.
     pub host: Option<String>,
+    /// This run's own model, note and Mac choice.
+    pub pick: super::LaunchPick,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -101,6 +103,19 @@ pub struct LaunchPolicyDecision {
     pub profile: Option<String>,
     pub model: Option<String>,
     pub reasoning: Option<String>,
+    /// The model was picked by a person, so T3 Code's list decides whether it
+    /// can run rather than Ticketry's catalogue.
+    #[serde(default)]
+    pub picked: bool,
+    /// The account the pick names.
+    #[serde(default)]
+    pub account: Option<ticketry_settings::LaunchAccount>,
+    /// What the person added for the agent.
+    #[serde(default)]
+    pub note: Option<String>,
+    /// Another Board Mac this ticket or stage is set to run on.
+    #[serde(default)]
+    pub run_on_mac: Option<String>,
     pub module_link: ModuleLinkInput,
 }
 

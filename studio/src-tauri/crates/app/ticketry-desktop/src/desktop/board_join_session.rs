@@ -14,6 +14,7 @@ use ticketry_work_management::{
 };
 use tokio::io::{AsyncRead, AsyncWrite};
 
+use super::board_io_deadline::BoardIoDeadline;
 use super::board_introductions::{self, BoardIntroductionOffer, IntroductionIdentity};
 use super::board_join_quiescence::DesktopJoinQuiescence;
 
@@ -37,7 +38,8 @@ pub(super) async fn serve_board_join<S>(
 where
     S: AsyncWrite + Unpin,
 {
-    let (recipient, mut stream) = link.into_parts();
+    let (recipient, stream) = link.into_parts();
+    let mut stream = BoardIoDeadline::new(stream);
     let candidate = paired_identity(data_directory, local, &recipient)?;
     let issuer = IntroductionIdentity {
         mac_id: local.to_owned(),

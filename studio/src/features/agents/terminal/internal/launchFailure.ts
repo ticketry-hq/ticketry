@@ -39,6 +39,16 @@ const LAUNCH_FAILURE_REASONS: Record<string, string> = {
   terminal_runtime_start_failed: "The agent's session did not start. Try again.",
   chat_launch_rejected: "The chat host refused to start this run.",
   chat_launch_failed: "The chat run could not be started.",
+  // The start box: a picked model or Mac is never swapped for another one.
+  launch_choice_invalid: "Ticketry can't start that model. Choose another one.",
+  launch_note_too_long: "The note for the agent is too long. Shorten it, then try again.",
+  antigravity_chat_only: "Antigravity models run in chat only.",
+  launch_set_to_other_mac:
+    "This ticket is set to run on another Mac. Start it from the ticket, or change where it runs.",
+  launch_model_unavailable:
+    "The chosen model isn't available on that Mac. Choose another model or Mac.",
+  launch_mac_unavailable: "The Mac this ticket is set to run on can't be reached.",
+  chat_account_unavailable: "That account is switched off or signed out in T3 Code.",
   prompt_delivery_failed: "The agent's prompt could not be delivered.",
 };
 

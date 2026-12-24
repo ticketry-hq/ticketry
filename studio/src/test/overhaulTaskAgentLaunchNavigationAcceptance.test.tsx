@@ -6,6 +6,7 @@ import {
   useTerminalStore,
   workspaceView,
 } from "./taskAgentLaunchAcceptanceHarness";
+import { openTicketAgentPicker } from "./openTicketAgentPicker";
 
 describe("overhaul acceptance — pending task agent launch navigation", () => {
   it("[overhaul-132] completes pending launch acknowledgement after navigating away", async () => {
@@ -48,7 +49,7 @@ describe("overhaul acceptance — pending task agent launch navigation", () => {
       }),
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "＋ Agent" }));
+    openTicketAgentPicker({ taskId: "task-574", projectId: "project-574", moduleId: "module-574" });
     const picker = await screen.findByRole("dialog", { name: "Select Agent" });
     fireEvent.click(within(picker).getByText("codex"));
     await waitFor(() => expect(terminalApi.createTerminalRun).toHaveBeenCalledOnce());

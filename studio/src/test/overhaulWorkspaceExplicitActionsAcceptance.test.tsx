@@ -12,6 +12,7 @@ import { readStudioWorkspaceTarget, rememberStudioWorkspaceTarget } from "../fea
 import { documentOperationName } from "../graphql-foundation/typedDocument";
 import { useClientStore } from "../state/clientStore";
 import { installDesktopGraphQlRuntime, terminalSessionReadExecutor, type WorkItemEndedRunFixture } from "./desktopGraphQlRuntime";
+import { openTicketAgentPicker } from "./openTicketAgentPicker";
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -60,7 +61,7 @@ describe("overhaul acceptance — explicit workspace actions outrank hydration",
     render(<><TaskWorkspace bucket="story-1" projectId="project-1" moduleId="module-1"
       launchContext={{ kind: "task", projectId: "project-1", moduleId: "module-1", taskId: "story-1" }}
       owner="studio" details={<div>Issue details</div>} /><ModalHost /></>);
-    fireEvent.click(screen.getByRole("button", { name: "＋ Agent" }));
+    openTicketAgentPicker({ projectId: "project-1", moduleId: "module-1", taskId: "story-1" });
     fireEvent.click(await screen.findByText("codex", { selector: "li" }));
     const terminal = await screen.findByRole("tab", { name: "codex terminal" });
     expect(terminal).toHaveAttribute("aria-selected", "true");

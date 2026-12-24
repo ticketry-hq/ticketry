@@ -99,6 +99,16 @@ duplicates, and allow individual removal or an explicitly empty list. Stage
 skills do not replace required-skill availability guards. Closing the overlay
 does not undo already applied writes.
 
+Below the shared launch configuration, **Your own choice for <stage>** holds
+the person's own model, effort and Mac (**Run on**) for that stage. Each
+follows the default until set (**Same as above**, **This Mac (default)**), is
+used for starts by hand and by automation, syncs between that person's Macs
+and changes nothing for other people. The start box's **Every <stage> run**
+saves the same row. A model the chosen Mac lacks is kept and marked, and runs
+wait until another model or Mac is picked. Source:
+`studio/src/features/agent-start/StageStartChoices.tsx`; precedence is in
+[Agent launch](agent-launch.md).
+
 Each Stage skill and Required skill chip shows whether the stage's provider can see it:
 `Available to <provider>` (with `as <installed-name>` for a case-only match),
 `Missing for <provider>`, `Checking…` or `Not verified`. The provider comes

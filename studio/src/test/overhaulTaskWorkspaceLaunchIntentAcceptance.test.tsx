@@ -9,6 +9,7 @@ import { AGENT_RUN_ACTIONS, dispatchAgentRunAction } from "../features/agents/ac
 import { useClientStore } from "../state/clientStore";
 import { readStudioWorkspaceTarget, rememberStudioWorkspaceTarget } from "../features/workspace-state/studioWorkspaceTarget";
 import { installDeferredWorkspaceLaunches } from "./renderedTaskWorkspaceLaunchFixture";
+import { openTicketAgentPicker } from "./openTicketAgentPicker";
 
 function workspace(taskId = "story-a") {
   return <><TaskWorkspace bucket={taskId} projectId="project-1" moduleId="module-1" owner="studio"
@@ -17,7 +18,7 @@ function workspace(taskId = "story-a") {
 }
 
 async function launch() {
-  fireEvent.click(screen.getByRole("button", { name: "＋ Agent" }));
+  openTicketAgentPicker({ projectId: "project-1", moduleId: "module-1", taskId: "story-a" });
   const picker = await screen.findByRole("dialog", { name: "Select Agent" });
   fireEvent.click(await within(picker).findByText("codex"));
 }
@@ -183,7 +184,7 @@ describe("overhaul acceptance — launched terminal completion respects workspac
 
   it("[overhaul-709] treats a picker commit after a newer Details selection as a fresh launch intent", async () => {
     render(workspace());
-    fireEvent.click(screen.getByRole("button", { name: "＋ Agent" }));
+    openTicketAgentPicker({ projectId: "project-1", moduleId: "module-1", taskId: "story-a" });
     const picker = await screen.findByRole("dialog", { name: "Select Agent" });
     // The later explicit picker commit is allowed to replace the intervening tab intent.
     fireEvent.click(screen.getByRole("tab", { name: "Details" }));

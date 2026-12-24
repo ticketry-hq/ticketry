@@ -65,7 +65,7 @@ pub use execution::persistence::ensure_adopted;
 
 pub use execution::{
     BoardLaunchAccepted, BoardLaunchDestination, BoardLaunchRefusal, BoardLaunchRequest,
-    LocalProviderSignIn,
+    LocalProviderSignIn, REMOTE_LAUNCH_BEHIND,
 };
 
 pub use execution::{

@@ -38,6 +38,7 @@ export function WorkspaceTabBody({
   owner,
   workspaceActive = true,
   details,
+  startBox = null,
   activeKind,
   activeDocument,
   openDocuments,
@@ -67,6 +68,8 @@ export function WorkspaceTabBody({
   /** False while another main workspace is presented over this retained host. */
   workspaceActive?: boolean;
   details: ReactNode;
+  /** Pinned over the active document. */
+  startBox?: ReactNode;
   activeKind: TabKind;
   activeDocument: DesignDoc | null;
   openDocuments: readonly DesignDoc[];
@@ -179,10 +182,12 @@ export function WorkspaceTabBody({
           key={document.id}
           className={
             activeKind === "doc" && activeDocument?.id === document.id
-              ? "absolute inset-0"
+              ? "absolute inset-0 flex flex-col"
               : "hidden"
           }
         >
+          {activeKind === "doc" && activeDocument?.id === document.id ? startBox : null}
+          <div className="relative min-h-0 flex-1">
           <Suspense fallback={null}>
             <WorkspaceDocument
               doc={document}
@@ -195,6 +200,7 @@ export function WorkspaceTabBody({
               }
             />
           </Suspense>
+          </div>
         </div>
       ))}
       <WorkspaceTerminalHost

@@ -88,7 +88,7 @@ import OnboardingTour from "../app/onboarding/OnboardingTour";
 import { ModalHost } from "../app/modal/ModalHost";
 import { useModalStore } from "../app/modal/modalStore";
 import { StudioFooter } from "../app/shell/StudioFooter";
-import { RunItemAction } from "../app/shell/ticket-workspace/selected-ticket/details/NormalRunAction";
+import { AgentStartBox } from "../features/agent-start";
 import {
   loadOnboardingState,
 } from "../app/onboarding/onboardingStore";
@@ -212,7 +212,7 @@ describe("zero-provider planning acceptance", () => {
     await loadOnboardingState();
     render(
       <Application>
-        <RunItemAction task={task} moduleId="module-1" />
+        <AgentStartBox task={task} moduleId="module-1" stageName="Implement" binding={{}} onOpenRun={vi.fn()} />
         <StudioFooter />
         <ModalHost />
       </Application>,
@@ -230,7 +230,7 @@ describe("zero-provider planning acceptance", () => {
     });
     expect(providerState.catalog.activated_providers).toEqual([]);
 
-    const run = screen.getByRole("button", { name: "Run item" });
+    const run = screen.getByRole("button", { name: "Run Implement" });
     fireEvent.click(run);
     await waitFor(() => {
       expect(useClientStore.getState().toasts.some((toast) =>

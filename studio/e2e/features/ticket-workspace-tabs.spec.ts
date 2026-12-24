@@ -584,7 +584,8 @@ featureSuite("ticket-workspace-tabs", () => {
     const tabs = page.getByRole("tablist", { name: "Workspace tabs" });
     const originalCreated = page.waitForResponse(response => response.url().endsWith("/graphql")
       && response.request().postDataJSON()?.operationName === "CreateTerminalSession");
-    await page.getByRole("button", { name: "＋ Agent", exact: true }).click();
+    await page.getByRole("button", { name: "Open Settings" }).focus();
+    await page.keyboard.press("o");
     await page.getByRole("dialog", { name: "Select Agent" }).getByText("codex", { exact: true }).click();
     const originalRunId = (await (await originalCreated).json()).data.terminal_session.agent_run_id as string;
     const terminal = tabs.getByRole("tab", { name: /codex terminal/ }).last();

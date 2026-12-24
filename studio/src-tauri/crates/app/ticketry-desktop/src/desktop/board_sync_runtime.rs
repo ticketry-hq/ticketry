@@ -23,9 +23,16 @@ use super::{
 };
 
 mod connections;
+mod link_watchdog;
 #[cfg(test)]
 mod listener_lifecycle_tests;
 mod one_link_per_peer;
+#[cfg(test)]
+mod sharing_mac_fixture;
+#[cfg(test)]
+mod stalled_link_tests;
+
+use link_watchdog::LinkWatchdog;
 
 const CHECK_INTERVAL: Duration = Duration::from_secs(5);
 
@@ -102,58 +109,13 @@ async fn run<R: Runtime>(
     mut stopped: watch::Receiver<bool>,
 ) {
     let mut current_mac = None;
+    let watchdog = LinkWatchdog::new();
     while !*stopped.borrow() {
-        let local_actor = ticketry_settings::local_board_actor(&backend.database).await;
-        if let Ok(Some(local)) = local_actor {
-            if is_sharing(&backend.database, &local.mac_id)
-                .await
-                .unwrap_or(false)
-            {
-                if let Ok(peers) =
-                    roster(&backend.database, &backend.data_directory, &local.mac_id).await
-                {
-                    if current_mac.as_deref() != Some(local.mac_id.as_str()) {
-                        // After a crash these durable rows can still say reachable.
-                        // Keep the advertised launch preference but clear reachability.
-                        for peer in &peers {
-                            if peer.launch.is_some_and(|launch| launch.reachable) {
-                                backend.mark_unreachable(&peer.id).await;
-                            }
-                        }
-                        current_mac = Some(local.mac_id.clone());
-                    }
-                    backend
-                        .publish_with_journal(
-                            &app,
-                            project(&local.mac_id, &peers, None, |_| false, &HashMap::new()),
-                        )
-                        .await;
-                }
-                if let Ok((host, environment)) = selected_local_host(&app) {
-                    if let Ok(transport) =
-                        BoardTransport::bind(host.clone(), environment.clone()).await
-                    {
-                        #[cfg(test)]
-                        listener_lifecycle_tests::record_bind(&app, &transport);
-                        connections::serve(
-                            &app,
-                            backend.clone(),
-                            Arc::new(transport),
-                            &local.mac_id,
-                            &environment,
-                            &host,
-                            &mut stopped,
-                        )
-                        .await;
-                    }
-                }
-            } else {
-                current_mac = None;
-                backend.publish(&app, BoardPeerHealth::default());
-            }
-        } else if local_actor.is_ok() {
+        let link = share(&app, &backend, &mut current_mac, &mut stopped, &watchdog);
+        if let Err(step) = watchdog.watch(link).await {
+            link_watchdog::record_stall(step);
+            // The dropped link could not clear its peers, so the next one does.
             current_mac = None;
-            backend.publish(&app, BoardPeerHealth::default());
         }
         if *stopped.borrow() {
             break;
@@ -162,6 +124,70 @@ async fn run<R: Runtime>(
             _ = tokio::time::sleep(CHECK_INTERVAL) => {},
             _ = stopped.changed() => break,
         }
+    }
+}
+
+/// Keep one Board link while this Mac shares a Board. Returns when sharing or
+/// the selected T3 Code changes, or when there is nothing to share yet.
+async fn share<R: Runtime>(
+    app: &AppHandle<R>,
+    backend: &Arc<BoardSyncBackend>,
+    current_mac: &mut Option<String>,
+    stopped: &mut watch::Receiver<bool>,
+    watchdog: &LinkWatchdog,
+) {
+    let Ok(local) = ticketry_settings::local_board_actor(&backend.database).await else {
+        return;
+    };
+    let Some(local) = local else {
+        *current_mac = None;
+        backend.publish(app, BoardPeerHealth::default());
+        return;
+    };
+    if !is_sharing(&backend.database, &local.mac_id)
+        .await
+        .unwrap_or(false)
+    {
+        *current_mac = None;
+        backend.publish(app, BoardPeerHealth::default());
+        return;
+    }
+    if let Ok(peers) = roster(&backend.database, &backend.data_directory, &local.mac_id).await {
+        if current_mac.as_deref() != Some(local.mac_id.as_str()) {
+            // After a crash these durable rows can still say reachable.
+            // Keep the advertised launch preference but clear reachability.
+            for peer in &peers {
+                if peer.launch.is_some_and(|launch| launch.reachable) {
+                    backend.mark_unreachable(&peer.id).await;
+                }
+            }
+            *current_mac = Some(local.mac_id.clone());
+        }
+        backend
+            .publish_with_journal(
+                app,
+                project(&local.mac_id, &peers, None, |_| false, &HashMap::new()),
+            )
+            .await;
+    }
+    let Ok((host, environment)) = selected_local_host(app) else {
+        return;
+    };
+    watchdog.enter("open the Board listener");
+    if let Ok(transport) = BoardTransport::bind(host.clone(), environment.clone()).await {
+        #[cfg(test)]
+        sharing_mac_fixture::record_bind(app, &transport);
+        connections::serve(
+            app,
+            backend.clone(),
+            Arc::new(transport),
+            &local.mac_id,
+            &environment,
+            &host,
+            stopped,
+            watchdog,
+        )
+        .await;
     }
 }
 

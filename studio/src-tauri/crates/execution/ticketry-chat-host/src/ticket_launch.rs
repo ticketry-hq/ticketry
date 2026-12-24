@@ -23,6 +23,7 @@ use crate::launch_send::{pending, storage};
 use crate::launch_service::ChatRunHost;
 use crate::launch_settlement::settle_failed;
 use crate::model_selection::model_selection;
+use crate::provider_account::{account_for, AccountError};
 use crate::rpc_connection::{RpcConnection, RpcError};
 use crate::run_cleanup::stop_thread_work;
 use crate::run_servers::server_for_run;
@@ -312,7 +313,7 @@ pub(crate) async fn send_ticket_launch(
         let message = "The launch no longer matches what was journaled.".to_owned();
         return Err(send.refuse("chat_launch_changed", message).await);
     }
-    let selection = match model_selection(
+    let mut selection = match model_selection(
         &inputs.provider,
         inputs.model.as_deref(),
         ticket.reasoning.as_deref(),
@@ -336,6 +337,23 @@ pub(crate) async fn send_ticket_launch(
         Err(ProjectError::Transport(message)) => return Err(pending(message)),
         Err(ProjectError::Rejected(message)) => {
             return Err(send.refuse("chat_project_rejected", message).await)
+        }
+    };
+    selection.instance_id = match account_for(
+        &send.connection,
+        &project,
+        selection.provider,
+        ticket.account.as_ref(),
+    )
+    .await
+    {
+        Ok(account) => account,
+        Err(AccountError::Transport(error)) => return Err(pending(error)),
+        Err(AccountError::AllOff(message)) => {
+            return Err(send.refuse("chat_provider_disabled", message).await)
+        }
+        Err(AccountError::ChosenUnavailable(message)) => {
+            return Err(send.refuse("chat_account_unavailable", message).await)
         }
     };
     let (create, first_message) = payloads(&send, ticket, &project, &selection, &inputs.prompt);

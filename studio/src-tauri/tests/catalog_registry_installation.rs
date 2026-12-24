@@ -90,6 +90,7 @@ async fn catalog_startup_failure_labels_keep_their_historical_step_numbers() {
         (57, "0057"),
         (61, "0061"),
         (62, "0062"),
+        (92, "0092"),
     ] {
         let (_directory, database) = support::fixture().await;
         for migration in provider_catalog_migrations().unwrap() {

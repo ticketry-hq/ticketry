@@ -118,5 +118,5 @@ The suite uses `profile: "first-run"` and case isolation. Each case starts in a 
 - The mounted onboarding acceptance tests share `studio/src/test/onboardingJourneyFixture.tsx`, a durable GraphQL boundary whose `core` catalogue has no states or Story type. Module-only test catalogues now end the tour at Your first module is ready, so tests that expect Story capture must seed a Story type.
 - An interrupted tour restarts at welcome when acknowledgement is still pending; it does not replay the prior module/Story step. Already saved content remains. Do not mistake the welcome return for deleted work.
 - Coach marks are non-modal; the Story workflow guide is a modal with focus containment. Some cards deliberately leave focus in the taught input, and the handoff card is portaled. Missing anchors use in-flow placement.
-- A configured provider and a displayed Run item explanation do not prove runnable credentials or a successful paid-provider launch. The guide has no launch buttons.
+- A configured provider and a displayed **Run <stage>** button do not prove runnable credentials or a successful paid-provider launch. The guide has no launch buttons.
 - Planning/help coverage uses isolated fixtures and contains no live walkthrough. Real installed-app reload, native trust and paid-provider behavior remain unverified by this entry.

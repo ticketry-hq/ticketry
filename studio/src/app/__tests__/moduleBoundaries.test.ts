@@ -19,6 +19,7 @@ const PRODUCT_ROOTS = [
 // entrypoints because React.lazy() must name a literal, statically analyzable
 // module instead of pulling a broad barrel into the initial chunk.
 const PUBLIC_ENTRYPOINTS = new Set([
+  "features/agent-start",
   "features/agents/api/agentApi",
   "features/agents/actions/agentRunActions",
   "features/agents/launch-refusal",

@@ -6,6 +6,7 @@ import { useTerminalStore } from "../features/agents/terminal/appNavigation";
 import { KeyboardSettingsPanel } from "../features/studio/modals/KeyboardSettingsPanel";
 import { useClientStore } from "../state/clientStore";
 import { fixture, mountStudio, workItem } from "./seam";
+import { chooseRunNow, expectNoRunNow, findRunNow, pendingRunNow } from "./runNowMenu";
 
 const ideas = {
   id: "ideas",
@@ -111,21 +112,19 @@ describe("overhaul acceptance — Run Now", () => {
     });
 
     const details = await screen.findByRole("region", { name: "Details" });
-    const runNow = await within(details).findByRole("button", { name: "Run now" });
-    expect(runNow).toHaveAttribute("aria-busy", "false");
+    await findRunNow(details);
     expect(screen.getByRole("button", {
-      name: "Run now, current shortcut R, change binding",
+      name: "Run now without planning, current shortcut R, change binding",
     }))
       .toHaveTextContent("R");
 
     const release = http.holdRunNow();
-    fireEvent.click(runNow);
-    fireEvent.click(runNow);
+    chooseRunNow(details);
+    expect(within(details).getByText("Running now…")).toBeVisible();
+    expect(pendingRunNow(details)).toBeDisabled();
+    fireEvent.click(pendingRunNow(details));
+    fireEvent.keyDown(window, { key: "r" });
     await waitFor(() => expect(http.runNowCount("click-idea")).toBe(1));
-    // Held, not natively disabled: it keeps keyboard focus while pending (S6).
-    expect(runNow).toHaveAttribute("aria-disabled", "true");
-    expect(runNow).toHaveAttribute("aria-busy", "true");
-    expect(runNow).toHaveTextContent("Running now…");
     release();
 
     await waitFor(() =>
@@ -137,7 +136,7 @@ describe("overhaul acceptance — Run Now", () => {
     expect(hasToast("success", "Run now started.")).toBe(true);
 
     await selectStory(details, "key-idea", "Keyboard idea");
-    await within(details).findByRole("button", { name: "Run now" });
+    await findRunNow(details);
     fireEvent.keyDown(window, { key: "r" });
     await waitFor(() =>
       expect(useClientStore.getState().workspaces["key-idea"]?.active)
@@ -146,7 +145,7 @@ describe("overhaul acceptance — Run Now", () => {
     expect(http.runNowCount("key-idea")).toBe(1);
 
     await selectStory(details, "refusal-idea", "Refusal idea");
-    const refusalRunNow = await within(details).findByRole("button", { name: "Run now" });
+    await findRunNow(details);
     http.failNextRunNow(409, {
       target_id: "refusal-idea",
       committed_state: null,
@@ -155,7 +154,7 @@ describe("overhaul acceptance — Run Now", () => {
       detail: "The required skill is not packaged.",
       remedy: "Choose a packaged skill, then retry.",
     });
-    fireEvent.click(refusalRunNow);
+    chooseRunNow(details);
     await waitFor(() =>
       expect(hasToast(
         "error",
@@ -173,7 +172,7 @@ describe("overhaul acceptance — Run Now", () => {
       detail: "binding_not_configured",
       code: "binding_not_configured",
     });
-    fireEvent.click(refusalRunNow);
+    chooseRunNow(details);
     await waitFor(() =>
       expect(hasToast(
         "error",
@@ -190,13 +189,13 @@ describe("overhaul acceptance — Run Now", () => {
       detail: "No activated providers are configured.",
       remedy: "Activate a provider.",
     });
-    fireEvent.click(refusalRunNow);
+    chooseRunNow(details);
     await waitFor(() => expect(hasToast(
       "error",
       "To run agent work, activate a provider in Settings > Model configuration. "
         + "You can keep planning without one.",
     )).toBe(true));
-    expect(within(details).getByRole("button", { name: "Run now" })).toBeVisible();
+    await findRunNow(details);
     expect(useClientStore.getState().workspaces["refusal-idea"]?.active)
       .not.toBe("terminal");
 
@@ -207,37 +206,25 @@ describe("overhaul acceptance — Run Now", () => {
       detail: "launch_unavailable",
       code: "launch_unavailable",
     });
-    fireEvent.click(refusalRunNow);
-    await waitFor(() =>
-      expect(within(details).queryByRole("button", { name: "Run now" }))
-        .toBeNull(),
-    );
+    chooseRunNow(details);
+    await expectNoRunNow(details);
     expect(http.runNowCount("refusal-idea")).toBe(4);
 
     await selectStory(details, "ticketed-story", "Ticketed story");
-    await waitFor(() =>
-      expect(within(details).queryByRole("button", { name: "Run now" }))
-        .toBeNull(),
-    );
+    await expectNoRunNow(details);
     fireEvent.keyDown(window, { key: "r" });
     expect(http.runNowCount("ticketed-story")).toBe(0);
 
     await selectStory(details, "implementation-idea", "Implementation idea");
-    await waitFor(() =>
-      expect(within(details).queryByRole("button", { name: "Run now" }))
-        .toBeNull(),
-    );
+    await expectNoRunNow(details);
     fireEvent.keyDown(window, { key: "r" });
     expect(http.runNowCount("implementation-idea")).toBe(0);
 
     await selectStory(details, "refresh-idea", "Refresh idea");
-    await within(details).findByRole("button", { name: "Run now" });
+    await findRunNow(details);
     http.setRunNowTransitionEnabled(false);
     await http.refreshRunNowCapabilities("story");
-    await waitFor(() =>
-      expect(within(details).queryByRole("button", { name: "Run now" }))
-        .toBeNull(),
-    );
+    await expectNoRunNow(details);
     fireEvent.keyDown(window, { key: "r" });
     expect(http.runNowCount("refresh-idea")).toBe(0);
   });
@@ -310,7 +297,7 @@ describe("overhaul acceptance — Run Now", () => {
     });
 
     const details = await screen.findByRole("region", { name: "Details" });
-    await within(details).findByRole("button", { name: "Run now" });
+    await findRunNow(details);
 
     for (const [id, name] of [
       ["active-parent", "Active parent"],
@@ -318,16 +305,13 @@ describe("overhaul acceptance — Run Now", () => {
       ["archived-parent", "Archived parent"],
     ]) {
       await selectStory(details, id, name);
-      await waitFor(() =>
-        expect(within(details).queryByRole("button", { name: "Run now" }))
-          .toBeNull(),
-      );
+      await expectNoRunNow(details);
       fireEvent.keyDown(window, { key: "r" });
       expect(http.runNowCount(id)).toBe(0);
     }
 
     await selectStory(details, "stale-story", "Stale story");
-    const staleRunNow = await within(details).findByRole("button", { name: "Run now" });
+    await findRunNow(details);
     http.failNextRunNow(409, {
       target_id: "stale-story",
       committed_state: null,
@@ -336,7 +320,7 @@ describe("overhaul acceptance — Run Now", () => {
       detail: "The Story has subtasks; Run Now is unavailable.",
       remedy: null,
     });
-    fireEvent.click(staleRunNow);
+    chooseRunNow(details);
     await waitFor(() =>
       expect(hasToast(
         "error",
@@ -398,7 +382,7 @@ describe("overhaul acceptance — Run Now", () => {
     const expectConverted = async (id: string, name: string, sequenceId: number) => {
       await waitFor(() => expect(typeLabel()).toHaveTextContent("Implementation"));
       await waitFor(() => expect(stateLabel()).toHaveTextContent("Implement"));
-      expect(within(details).queryByRole("button", { name: "Run now" })).toBeNull();
+      await expectNoRunNow(details);
       expect(within(details).queryByRole("button", { name: "Story workflow guide" }))
         .toBeNull();
       expect(details).toHaveTextContent(name);
@@ -423,19 +407,20 @@ describe("overhaul acceptance — Run Now", () => {
     };
 
     await waitFor(() => expect(typeLabel()).toHaveTextContent("Story"));
-    fireEvent.click(await within(details).findByRole("button", { name: "Run now" }));
+    await findRunNow(details);
+    chooseRunNow(details);
     await expectConverted("click-story", "Click story", 11);
     expect(hasToast("success", "Converted to Implementation in Implement. Run now started."))
       .toBe(true);
 
     await selectStory(details, "key-story", "Keyboard story");
-    await within(details).findByRole("button", { name: "Run now" });
+    await findRunNow(details);
     fireEvent.keyDown(window, { key: "r" });
     await expectConverted("key-story", "Keyboard story", 12);
     expect(http.runNowCount("key-story")).toBe(1);
 
     await selectStory(details, "late-story", "Late story");
-    const lateRunNow = await within(details).findByRole("button", { name: "Run now" });
+    await findRunNow(details);
     http.failNextRunNow(503, {
       target_id: "late-story",
       committed_state: { id: "implement", name: "Implement" },
@@ -445,7 +430,7 @@ describe("overhaul acceptance — Run Now", () => {
       code: "launch_unavailable",
       remedy: "Retry from Implement.",
     });
-    fireEvent.click(lateRunNow);
+    chooseRunNow(details);
     await expectConverted("late-story", "Late story", 13);
     expect(hasToast(
       "error",
@@ -456,7 +441,7 @@ describe("overhaul acceptance — Run Now", () => {
     expect(http.runNowCount("late-story")).toBe(1);
 
     await selectStory(details, "unconfigured-story", "Unconfigured story");
-    const unconfiguredRunNow = await within(details).findByRole("button", { name: "Run now" });
+    await findRunNow(details);
     http.failNextRunNow(422, {
       target_id: "unconfigured-story",
       committed_state: null,
@@ -466,13 +451,13 @@ describe("overhaul acceptance — Run Now", () => {
       code: "implementation_not_configured",
       remedy: null,
     });
-    fireEvent.click(unconfiguredRunNow);
+    chooseRunNow(details);
     await waitFor(() => expect(hasToast(
       "error",
       "Run now could not be started: Add an Implementation issue type whose "
         + "workflow includes Implement before trying again.",
     )).toBe(true));
     expect(typeLabel()).toHaveTextContent("Story");
-    expect(within(details).getByRole("button", { name: "Run now" })).toBeVisible();
+    await findRunNow(details);
   });
 });

@@ -1,7 +1,7 @@
 import { expectBoardPeerNotices, mockBoardSharing } from "../board-sharing-support";
 import { expect, test } from "@playwright/test";
 import { resolve } from "node:path";
-import { LoadResumePointDocument } from "../../src/features/settings/generated/resumePoint.documents";
+import { LoadResumePointDocument, UpdateResumePointDocument } from "../../src/features/settings/generated/resumePoint.documents";
 import { ArchiveWorkTrackerWorkItemDocument } from "../../src/features/work-items/generated/workItems.documents";
 import { featureSuite } from "./featureSuite";
 import { ensureWorkflowFixture } from "../workflow-fixture";
@@ -39,7 +39,9 @@ featureSuite("startup-and-service-health", () => {
     await expect(page.getByText("Chat host is not running", { exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
     await page.reload();
+    await expect(module).toHaveAttribute("aria-selected", "true");
     await expect(page.getByTestId("module-workspace-region")).toBeVisible();
+    await expect(page.getByText("Ticketry services could not start", { exact: true })).toHaveCount(0);
     await expect(page.getByText(/chat host/i)).toHaveCount(0);
   });
 
@@ -144,14 +146,18 @@ featureSuite("startup-and-service-health", () => {
     await expect(page.getByRole("form", { name: "Create module", exact: true })).toHaveCount(0);
   });
 
-  test("restores a remembered scratch workspace without starting a conversation", { tag: "@case-startup-scratch-reload" }, async ({ page }) => {
+  test("restores a remembered scratch workspace without starting a conversation", { tag: "@case-startup-scratch-reload" }, async ({ page, request }) => {
+    const project = await getWorkspace(request);
+    const linked = (await getModules(request, project.id)).find((row) => row.name === "Onboarding Tour Module")!;
+    // A shared Story selection wins over local scratch. Start with a Resume
+    // point for this module that has no Story selected, independent of test order.
+    await graphql(request, UpdateResumePointDocument, {
+      value: { projectId: project.id, moduleId: linked.id, selectedTicketByModule: {}, activeTabByTicket: {} },
+    });
     await page.goto("/");
-    const module = page.getByRole("tab", { name: "Onboarding Tour Module", exact: true });
-    await module.click();
-    const moduleId = await module.getAttribute("data-module-id");
-    // Existing client navigation preference is the restoration precondition;
-    // clicking New conversation now launches a run rather than selecting scratch.
-    await page.evaluate((id) => localStorage.setItem("studio.selectedTaskByModule:v1", JSON.stringify({ [id!]: "__scratch__" })), moduleId);
+    const module = page.getByRole("tab", { name: linked.name, exact: true });
+    await expect(module).toHaveAttribute("aria-selected", "true");
+    await page.evaluate((id) => localStorage.setItem("studio.selectedTaskByModule:v1", JSON.stringify({ [id]: "__scratch__" })), linked.id);
     await page.reload();
     await expect(module).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("treeitem", { name: /New conversation/ })).toHaveAttribute("aria-selected", "true");

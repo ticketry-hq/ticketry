@@ -46,11 +46,11 @@ import { IssueToolbar } from "./IssueToolbar";
 import IssueTypePicker from "./fields/IssueTypePicker";
 import { WorkflowStatePicker } from "./WorkflowStatePicker";
 import { StoryWorkflowGuideAction } from "./StoryWorkflowGuideAction";
-import IssueActionsMenu from "./IssueActionsMenu";
-import { NormalRunAction, SubtreeRunAction } from "./NormalRunAction";
+import { SubtreeRunAction } from "./SubtreeRunAction";
 import { ChatMcpAttentionAction } from "../../../../../features/agents/lifecycle";
 import { SerialRunAction } from "./SerialRunAction";
-import { RunNowAction } from "./RunNowAction";
+import { TicketStartBox } from "../TicketStartBox";
+import { IssueActions } from "./IssueActions";
 import { recordSelectionProfilePoint } from "../../../../../shared/utilities/selectionProfile";
 
 import { taskDetailPoint } from "../../../../../shared/utilities/taskDetailProbe";
@@ -275,17 +275,6 @@ function IssueDetailContent({ issueId, detailsVisible }: { issueId: string; deta
                 )
               }
             />
-            <NormalRunAction
-              key={`normal-run-${task.id}`}
-              task={task}
-              moduleId={epic?.id ?? selectedModuleId ?? null}
-            />
-            <RunNowAction
-              item={task}
-              moduleId={epic?.id ?? null}
-              states={states}
-              issueTypes={issueTypes}
-            />
             <SubtreeRunAction
               key={`subtree-run-${task.id}`}
               task={task}
@@ -350,15 +339,23 @@ function IssueDetailContent({ issueId, detailsVisible }: { issueId: string; deta
           />
         }
         menu={
-          <IssueActionsMenu
-            taskId={task.id}
+          <IssueActions
+            task={task}
+            epicId={epic?.id ?? null}
             moduleId={epic?.id ?? selectedModuleId}
-            hasSubtasks={task.sub_issues_count > 0}
+            states={states}
+            issueTypes={issueTypes}
             onDelete={onDelete}
           />
         }
       />
       <ChatMcpAttentionAction issueId={task.id} />
+      <TicketStartBox
+        key={`start-${task.id}`}
+        issueId={task.id}
+        moduleId={epic?.id ?? selectedModuleId ?? null}
+        answersShortcut={task.sub_issues_count === 0}
+      />
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div

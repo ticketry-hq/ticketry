@@ -40,6 +40,7 @@ pub(super) enum BoardCommand {
     ReadMoveDestinationReceipt(super::board_move_destination::FinishMove),
     ExecuteBoardMove(move_code::ConfirmedMoveCode),
     ReadLinkView,
+    ReadLaunchOptions,
 }
 
 impl BoardCommand {
@@ -84,6 +85,7 @@ pub(super) enum BoardCommandOutcome {
     ),
     BoardMove(super::board_move_command::MoveResult),
     LinkView(super::board_peer_link_view::PeerLinkView),
+    LaunchOptions(super::launch_options::MacOffer),
     Refused(String),
 }
 
@@ -216,6 +218,12 @@ pub(super) async fn answer(
             match super::board_peer_link_view::answer(host, data_directory, local_mac, peer).await {
                 Ok(view) => BoardCommandOutcome::LinkView(view),
                 Err(_) => BoardCommandOutcome::Refused("link_view_unavailable".into()),
+            }
+        }
+        BoardCommand::ReadLaunchOptions => {
+            match super::launch_options::local_offer(database, host).await {
+                Some((offer, _)) => BoardCommandOutcome::LaunchOptions(offer),
+                None => BoardCommandOutcome::Refused(super::launch_options::T3_CODE_UNAVAILABLE.into()),
             }
         }
         BoardCommand::RefreshIntroductions(request) => BoardCommandOutcome::Introductions(
@@ -354,6 +362,20 @@ impl LocalProviderSignIn for LocalBoardProvider<'_> {
                 .await
                 .unwrap_or(false)
     }
+
+    async fn offers(
+        &self,
+        provider: &str,
+        account: Option<&ticketry_settings::LaunchAccount>,
+        model: &str,
+    ) -> bool {
+        self.0
+            .local_launch_options()
+            .await
+            .is_ok_and(|(accounts, _)| {
+                super::picked_launches::offers(&accounts, provider, account, model)
+            })
+    }
 }
 
 #[cfg(test)]
@@ -379,6 +401,10 @@ mod tests {
             work_item_id: "ticket".into(),
             person_id: "person".into(),
             host: Some(RunHostKind::T3Thread),
+            choice: None,
+            note: None,
+            just_chat: false,
+            state_id: None,
         });
         assert_eq!(
             to_value(command).unwrap(),

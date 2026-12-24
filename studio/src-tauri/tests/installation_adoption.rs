@@ -472,6 +472,7 @@ async fn a_first_launch_exposes_the_shipping_provider_catalog() {
             "gpt-6-luna",
             "gpt-6-sol",
             "gpt-6.1-sol",
+            "gpt-6.3-astra",
             "gemini-3.1-pro-preview",
         ]
     );
@@ -481,7 +482,7 @@ async fn a_first_launch_exposes_the_shipping_provider_catalog() {
             .iter()
             .map(|level| level.name.as_str())
             .collect::<Vec<_>>(),
-        ["high", "low", "max", "medium", "minimal", "none", "ultra", "xhigh"]
+        ["high", "low", "max", "medium", "minimal", "none", "persistent", "ultra", "xhigh"]
     );
 }
 

@@ -95,7 +95,7 @@ pub(super) async fn canonical_task_root(
 }
 
 /// Both rows must belong to the project the caller named.
-async fn task_root(
+pub(super) async fn task_root(
     database: &DatabaseConnection,
     project_id: &str,
     module_id: &str,

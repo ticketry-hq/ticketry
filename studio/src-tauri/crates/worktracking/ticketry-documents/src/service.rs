@@ -64,6 +64,18 @@ impl DocumentsService {
         registry_refresh::refresh_task(&self.database, self.facts.as_ref(), &scope).await
     }
 
+    /// One task's root for board file delivery on this Mac. A caller with many
+    /// tasks of one module resolves [`super::ModuleTaskRoots`] once instead.
+    pub async fn board_task_root(&self, scope: &TaskRegistryScope) -> Option<PathBuf> {
+        super::authorized_roots::task_root(
+            &self.database,
+            scope.project_id.as_deref()?,
+            scope.module_id.as_deref()?,
+            &scope.task_id,
+        )
+        .await
+    }
+
     /// Reconcile and return one module's scratch documents.
     pub async fn refresh_scratch(
         &self,

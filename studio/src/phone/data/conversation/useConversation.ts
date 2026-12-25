@@ -7,6 +7,7 @@ import type { RunConversation, UnchangedConversation } from "../../link/runConve
 import type { ChangeSignal } from "../live/changeSignal";
 import type { Connection, Loaded } from "../phoneData";
 import { createConversationPoller } from "./conversationPoller";
+import { useThreadTitle } from "./useThreadTitle";
 
 /** Enough to go back and forth between a few agents without waiting. */
 const KEPT_CONVERSATIONS = 5;
@@ -54,6 +55,7 @@ export function useConversation(
   connection: Connection["state"],
 ): Loaded<RunConversation> {
   const live = connection === "live";
+  useThreadTitle(runId, live);
   useEffect(() => {
     if (!runId || !live) return;
     const poller = createConversationPoller({

@@ -1,10 +1,10 @@
-import { gql } from "@apollo/client";
 import { useCallback, useEffect, useRef } from "react";
 import {
   documentOperationName,
   documentSource,
 } from "../../../graphql-foundation/typedDocument";
 import { studioRuntime } from "../../../runtime";
+import { writeAcceptedConversationTitle } from "../../../shared/apollo/acceptedConversationTitle";
 import { studioApolloClient } from "../../../shared/apollo/client";
 import { useAgentStatusSelection } from "../status";
 import { InstantRunTicketTitleDocument } from "./generated/instantRunTicketTitle.documents";
@@ -14,11 +14,6 @@ import { useModuleScratchEndedRuns } from "./workItemRunRestoration";
 
 const TITLE_READ_DEBOUNCE_MS = 100;
 const pendingTitleReads = new Map<string, Promise<string | null | undefined>>();
-const AcceptedTitleFragment = gql`
-  fragment AcceptedInstantRunTicketTitle on InstantRunTicket {
-    acceptedTitle @client
-  }
-`;
 
 function readTitle(agentRunId: string) {
   let request = pendingTitleReads.get(agentRunId);
@@ -33,21 +28,6 @@ function readTitle(agentRunId: string) {
     pendingTitleReads.set(agentRunId, request);
   }
   return request;
-}
-
-function acceptTitle(agentRunId: string, title: string | null | undefined) {
-  if (!title?.trim()) return;
-  const client = studioApolloClient();
-  const id = client.cache.identify({
-    __typename: "InstantRunTicket",
-    agent_run_id: agentRunId,
-  });
-  if (!id) return;
-  client.cache.writeFragment({
-    id,
-    fragment: AcceptedTitleFragment,
-    data: { acceptedTitle: title },
-  });
 }
 
 function isRestartEvent(encoded: string): boolean {
@@ -132,7 +112,7 @@ export function useInstantRunTicketTitle(
           mounted.current &&
           selection.current.runId === runId &&
           selection.current.eligible
-        ) acceptTitle(runId, title);
+        ) writeAcceptedConversationTitle(studioApolloClient().cache, runId, title);
       })();
     }, TITLE_READ_DEBOUNCE_MS);
     queuedRead.current = { runId, timer };

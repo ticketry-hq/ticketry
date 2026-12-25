@@ -24,6 +24,7 @@ const BOARD_CHANGED = "The ticket changed meanwhile. Look at it and try again.";
 const OTHER_MAC = "This ticket's agent runs on another Mac, which has not answered. Wake that Mac, then try again.";
 const SAVED_MODEL = "The model saved for this ticket cannot run on your Mac now. Pick an agent here instead.";
 const DID_NOT_START = "The agent did not start on your Mac. Try again.";
+const NOT_SAVED = "Your Mac could not save this. Try again.";
 
 const SENTENCES: Readonly<Record<string, string>> = {
   // Starting an agent.
@@ -64,6 +65,18 @@ const SENTENCES: Readonly<Record<string, string>> = {
   launch_unavailable: DID_NOT_START,
   run_now_unavailable: DID_NOT_START,
 
+  // A conversation.
+  invalid_input: "Your Mac could not use this message. Change it and try again.",
+  terminal_launch_invalid: "Your Mac cannot start this here. Check the module in Ticketry on the Mac.",
+  terminal_launch_unavailable: DID_NOT_START,
+  terminal_launch_storage_failed: DID_NOT_START,
+  conversation_title_invalid: "Type a name first.",
+  conversation_title_ineligible: "This conversation has ended, so its name stays.",
+  conversation_title_write_failed: NOT_SAVED,
+  agent_run_close_failed: NOT_SAVED,
+  agent_run_read_failed: NOT_SAVED,
+  agent_run_end_unsupported: "This one runs in a terminal. Close it in Ticketry on the Mac.",
+
   // Build it now.
   run_now_not_eligible: "This only works for a story in Ideas without sub-tickets.",
   story_has_subtasks: "This story has sub-tickets, maybe archived ones. Start those instead.",
@@ -96,11 +109,29 @@ const SENTENCES: Readonly<Record<string, string>> = {
   request_identity_conflict: "This was already sent once. Check the ticket before trying again.",
 };
 
+const SENT_BEFORE = "This message was sent before. Look for its conversation, or start again for a new one.";
+const STARTING_ALREADY = "This conversation is already starting. Wait a moment.";
+
+/** What the table says of a ticket, said of a conversation. */
+const ABOUT_A_CONVERSATION: Readonly<Record<string, string>> = {
+  not_found: "Its module is no longer on your Mac.",
+  terminal_launch_busy: STARTING_ALREADY,
+  terminal_launch_conflict: SENT_BEFORE,
+  request_identity_conflict: SENT_BEFORE,
+  chat_provider_unsupported: "This agent cannot be steered from the phone. Pick another one.",
+  launch_model_unavailable: DID_NOT_START,
+  launch_choice_invalid: DID_NOT_START,
+};
+
 /** Said of the state a ticket is in; Build it now asks about the one it goes to. */
 const ABOUT_THE_STATE = new Set(["binding_not_configured", "agent_not_configured", "prompt_not_configured"]);
 
 const sentence = (code: unknown): string =>
   (typeof code === "string" ? SENTENCES[code] : undefined) ?? REFUSED;
+
+/** The Mac's own code: `code` on the error is narrowed to the ones the desktop knows. */
+const graphQlCode = (error: unknown): unknown =>
+  error instanceof FoundationGraphQlError ? error.extensions.code ?? error.code : null;
 
 function bodyCode(body: unknown): unknown {
   return body && typeof body === "object" ? (body as { code?: unknown }).code : null;
@@ -117,7 +148,8 @@ export function isRefusal(error: unknown): boolean {
 
 /** What the next try must do differently. Nothing, when it is not known how this one ended. */
 export function retryNeeds(error: unknown): Pick<ActionFailure, "spent" | "moved"> {
-  if (phoneLinkFailure(error)?.reason === "chat_launch_rejected") return { spent: true };
+  const code = phoneLinkFailure(error)?.reason ?? graphQlCode(error);
+  if (code === "chat_launch_rejected" || code === "terminal_launch_conflict") return { spent: true };
   if (error instanceof RunNowRefusalError && hasMoved(error)) return { spent: true, moved: true };
   return {};
 }
@@ -144,11 +176,15 @@ export function failureMessage(error: unknown): string {
       : sentence(code);
   }
   if (error instanceof ApiError) return sentence(bodyCode(error.body));
-  if (error instanceof FoundationGraphQlError) {
-    // `code` is narrowed to the codes the desktop knows; the Mac's own is here.
-    return sentence(error.extensions.code ?? error.code);
-  }
+  if (error instanceof FoundationGraphQlError) return sentence(graphQlCode(error));
   return OUTCOME_UNKNOWN;
+}
+
+/** {@link failureMessage}, for a conversation that did not start. */
+export function conversationStartMessage(error: unknown): string {
+  const code = graphQlCode(error);
+  const own = typeof code === "string" ? ABOUT_A_CONVERSATION[code] : undefined;
+  return !phoneLinkFailure(error) && own ? own : failureMessage(error);
 }
 
 /** Why nothing can be changed now, or null while the Mac is connected. */

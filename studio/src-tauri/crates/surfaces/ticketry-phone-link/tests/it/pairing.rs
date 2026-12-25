@@ -14,7 +14,7 @@ async fn hello_says_who_this_mac_is_without_a_sign_in() {
         hello,
         json!({
             "service": "ticketry-phone-link",
-            "protocol": 1,
+            "protocol": 2,
             "macId": mac_id,
             "macName": "Test Mac",
             "appVersion": "1.2.3",
@@ -104,7 +104,7 @@ async fn another_protocol_is_told_to_update_before_anything_else() {
     for request in [
         link.bare(Method::GET, "/hello"),
         link.bare(Method::GET, "/hello")
-            .header("x-ticketry-phone-protocol", "2"),
+            .header("x-ticketry-phone-protocol", "1"),
         link.bare(Method::POST, "/graphql"),
     ] {
         let (status, refused) = answer(request.send().await.unwrap()).await;

@@ -1,8 +1,9 @@
-import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { useRef, useSyncExternalStore } from "react";
 
 import { usePhoneData } from "../data/phoneData";
 import { usePhoneShell } from "../parts/phoneShellContext";
 import { EMPTY_IDEA, type IdeaDraft } from "../parts/unsentText";
+import { ModuleChoice } from "./ModuleChoice";
 import { Sheet } from "./Sheet";
 import { useSheetAction } from "./useSheetAction";
 
@@ -12,17 +13,12 @@ export function IdeaSheet({ moduleInView }: { moduleInView: string | null }) {
   const { idea } = useSyncExternalStore(unsent.subscribe, unsent.read);
   const { busy, problem, run } = useSheetAction();
   const name = useRef<HTMLInputElement>(null);
-  const chosen = useRef<HTMLButtonElement>(null);
 
   const known = (id: string | null) => (id && board.moduleById.has(id) ? id : null);
   const moduleId = known(idea.moduleId) ?? known(moduleInView) ?? board.modules[0]?.id ?? null;
   const module = moduleId ? board.moduleById.get(moduleId) : undefined;
   const edit = (change: Partial<IdeaDraft>) =>
     unsent.update((current) => ({ idea: { ...current.idea, ...change } }));
-
-  useLayoutEffect(() => {
-    chosen.current?.scrollIntoView?.({ block: "nearest" });
-  }, []);
 
   const save = () => {
     if (!module || !idea.name.trim()) return;
@@ -73,22 +69,7 @@ export function IdeaSheet({ moduleInView }: { moduleInView: string | null }) {
           value={idea.description}
           onChange={(event) => edit({ description: event.target.value })}
         />
-        <div className="modules" role="group" aria-label="Module">
-          {board.modules.map((option) => (
-            <button
-              key={option.id}
-              ref={option.id === moduleId ? chosen : undefined}
-              type="button"
-              className="opt"
-              aria-pressed={option.id === moduleId}
-              disabled={busy}
-              onClick={() => edit({ moduleId: option.id })}
-            >
-              {option.name}
-            </button>
-          ))}
-        </div>
-        {!module && <p className="warn">Add a module in Ticketry on your Mac first.</p>}
+        <ModuleChoice chosen={moduleId} busy={busy} onChoose={(id) => edit({ moduleId: id })} />
         {problem && <p className="problem">{problem}</p>}
         <button
           type="submit"

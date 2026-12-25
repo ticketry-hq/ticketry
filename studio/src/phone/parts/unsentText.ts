@@ -1,12 +1,27 @@
 /**
  * What the person typed and the Mac has not taken yet: replies being written,
- * replies on their way, and the new idea. Kept in this phone's storage, so a
+ * replies on their way, the new idea and the new conversation. Kept in this phone's storage, so a
  * reload or a closed app loses none of it.
  */
 export interface IdeaDraft {
   readonly name: string;
   readonly description: string;
   readonly moduleId: string | null;
+}
+
+export interface ConversationDraft {
+  readonly text: string;
+  readonly moduleId: string | null;
+  /** Null is the Mac's default. */
+  readonly agent: "claude" | "codex" | null;
+  /** The last try, whose answer may have been lost. */
+  readonly request: ConversationRequest | null;
+}
+
+export interface ConversationRequest {
+  readonly id: string;
+  /** The module, agent and words it asked for. Asking for anything else is another request. */
+  readonly asks: string;
 }
 
 export interface OutgoingReply {
@@ -22,10 +37,11 @@ export interface OutgoingReply {
 }
 
 export interface UnsentText {
-  /** By ticket id. */
+  /** By ticket id, or by run id for a conversation. */
   readonly replies: Readonly<Record<string, string>>;
   readonly outgoing: readonly OutgoingReply[];
   readonly idea: IdeaDraft;
+  readonly conversation: ConversationDraft;
 }
 
 export interface UnsentTextStore {
@@ -36,9 +52,24 @@ export interface UnsentTextStore {
 
 const STORAGE_KEY = "ticketry-phone.unsent:v1";
 export const EMPTY_IDEA: IdeaDraft = { name: "", description: "", moduleId: null };
-const EMPTY: UnsentText = { replies: {}, outgoing: [], idea: EMPTY_IDEA };
+export const EMPTY_CONVERSATION: ConversationDraft = {
+  text: "", moduleId: null, agent: null, request: null,
+};
+const EMPTY: UnsentText = {
+  replies: {}, outgoing: [], idea: EMPTY_IDEA, conversation: EMPTY_CONVERSATION,
+};
 
 const text = (value: unknown) => (typeof value === "string" ? value : "");
+
+function savedConversation(saved: Partial<ConversationDraft> | undefined): ConversationDraft {
+  const { agent, request } = saved ?? {};
+  return {
+    text: text(saved?.text),
+    moduleId: text(saved?.moduleId) || null,
+    agent: agent === "claude" || agent === "codex" ? agent : null,
+    request: text(request?.id) && text(request?.asks) ? request! : null,
+  };
+}
 
 function load(): UnsentText {
   try {
@@ -61,6 +92,7 @@ function load(): UnsentText {
         description: text(saved.idea?.description),
         moduleId: text(saved.idea?.moduleId) || null,
       },
+      conversation: savedConversation(saved.conversation),
     };
   } catch {
     return EMPTY;

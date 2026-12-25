@@ -8,6 +8,9 @@ export type SheetRequest =
   /** The + button's menu. */
   | { readonly kind: "add" }
   | { readonly kind: "idea" }
+  /** A new one, in this module when it is named. */
+  | { readonly kind: "conversation"; readonly moduleId?: string }
+  | { readonly kind: "rename" | "close"; readonly conversationId: string }
   | { readonly kind: "start" | "move"; readonly ticketId: string }
   | { readonly kind: "more" | "stop"; readonly run: PhoneRun };
 
@@ -38,6 +41,8 @@ export interface PhoneShell {
   readonly unsent: UnsentTextStore;
   open(place: Place, options?: { replace?: boolean }): void;
   back(): void;
+  /** Goes back because this screen has nothing left to show, unless the person already left it. */
+  leave(place: Place): void;
   selectModule(moduleId: string | null): void;
   goHome(moduleId: string | null): void;
   showSheet(sheet: SheetRequest): void;

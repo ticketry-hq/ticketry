@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { usePhoneData, type PhoneBoard, type PhoneTicket } from "../data/phoneData";
-import { placeKey, type Place } from "../navigation/navigationStack";
+import { placeKey, samePlace, type Place } from "../navigation/navigationStack";
 import { useForget } from "../navigation/screenMemory";
 import { usePhoneNavigation } from "../navigation/usePhoneNavigation";
 import { usePendingStarts } from "../parts/pendingStarts";
@@ -42,6 +42,8 @@ export function BoardShell({
   const { place, trail } = navigation.state;
   const home = [...trail, place].reverse().find((step) => step.screen === "home");
   const moduleInView = home?.moduleId ?? null;
+  const placeNow = useRef(place);
+  placeNow.current = place;
 
   const stage = useRef<HTMLDivElement>(null);
   const rememberOpener = useInertBehind(stage, sheet !== null);
@@ -51,16 +53,25 @@ export function BoardShell({
   const showSheet = useCallback(
     (next: SheetRequest) => {
       if (!sheetNow.current) rememberOpener();
-      // An empty idea goes to the module being looked at, not to the last one chosen.
+      // An empty draft goes to the module being looked at, not to the last one chosen.
       if (next.kind === "idea" && !unsent.read().idea.name) {
         unsent.update(({ idea }) => ({ idea: { ...idea, moduleId: null } }));
+      }
+      if (next.kind === "conversation" && (next.moduleId || !unsent.read().conversation.text)) {
+        const moduleId = next.moduleId ?? null;
+        unsent.update(({ conversation }) => ({ conversation: { ...conversation, moduleId } }));
       }
       setSheet(next);
     },
     [rememberOpener, unsent],
   );
   const dismissSheet = useCallback(() => {
-    const draftStays = sheetNow.current?.kind === "idea" && unsent.read().idea.name.trim();
+    const { idea, conversation } = unsent.read();
+    const drafts: Partial<Record<SheetRequest["kind"], string>> = {
+      idea: idea.name,
+      conversation: conversation.text,
+    };
+    const draftStays = sheetNow.current && drafts[sheetNow.current.kind]?.trim();
     setSheet(null);
     if (draftStays) say("Draft kept");
   }, [say, unsent]);
@@ -74,6 +85,11 @@ export function BoardShell({
     },
     [leaveScreen, forget, openPlace],
   );
+
+  const goBack = useCallback(() => {
+    leaveScreen();
+    back();
+  }, [leaveScreen, back]);
 
   const startGroup = useCallback(
     async (ticket: PhoneTicket, count: number) => {
@@ -92,9 +108,9 @@ export function BoardShell({
       locked: connection.state === "offline",
       unsent,
       open,
-      back: () => {
-        leaveScreen();
-        back();
+      back: goBack,
+      leave: (gone) => {
+        if (samePlace(placeNow.current, gone)) goBack();
       },
       selectModule,
       goHome,
@@ -115,7 +131,7 @@ export function BoardShell({
       },
       startGroup: (ticket, count) => void startGroup(ticket, count),
     }),
-    [board, connection.state, unsent, open, back, leaveScreen, selectModule, goHome, showSheet,
+    [board, connection.state, unsent, open, goBack, selectModule, goHome, showSheet,
       dismissSheet, say, sayProblem, start, startGroup, onAgentOf],
   );
 
@@ -153,7 +169,8 @@ function CurrentScreen({ place }: { place: Place }) {
     case "ticket":
       return <TicketScreen key={placeKey(place)} ticketId={place.ticketId} />;
     case "agent":
-      return <AgentScreen key={placeKey(place)} ticketId={place.ticketId} />;
+    case "conversation":
+      return <AgentScreen key={placeKey(place)} place={place} />;
   }
 }
 

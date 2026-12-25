@@ -1,11 +1,12 @@
-import { usePhoneData, type PhoneRun, type PhoneTicket } from "../data/phoneData";
+import { usePhoneData, type PhoneRun } from "../data/phoneData";
 import { agentName } from "../parts/agentName";
 import { usePhoneShell } from "../parts/phoneShellContext";
+import { atSubject, subjectName, type RunSubject } from "../parts/runSubject";
 import { useStoppedHere } from "../parts/stoppedRuns";
 import { Sheet } from "./Sheet";
 import { useSheetAction } from "./useSheetAction";
 
-export function StopSheet({ run, ticket }: { run: PhoneRun; ticket: PhoneTicket }) {
+export function StopSheet({ run, subject }: { run: PhoneRun; subject: RunSubject }) {
   const { actions } = usePhoneData();
   const { locked, closeSheet, say } = usePhoneShell();
   const [, markStopped] = useStoppedHere(run.id);
@@ -13,12 +14,12 @@ export function StopSheet({ run, ticket }: { run: PhoneRun; ticket: PhoneTicket 
   // A failed one has stopped already; ending it only takes it off the board.
   const failed = run.label === "failed";
   const stop = () =>
-    void action.run(ticket.key, actions.stop({ runId: run.id }), (_, stillOpen) => {
+    void action.run(subjectName(subject), actions.stop({ runId: run.id }), (_, stillOpen) => {
       markStopped(true);
       if (stillOpen) closeSheet();
       say(failed ? "Agent cleared" : "Agent stopped");
     });
-  const question = `${failed ? "Clear" : "Stop"} ${agentName(run.agent)} on ${ticket.key}?`;
+  const question = `${failed ? "Clear" : "Stop"} ${agentName(run.agent)} ${atSubject(subject)}?`;
   return (
     <Sheet label={question}>
       <h2 className="sheet-title">{question}</h2>

@@ -6,12 +6,14 @@ import {
   type BoardView,
   type Connection,
   type PhoneActions,
+  type PhoneConversation,
   type PhoneModule,
   type PhoneRun,
   type RunLabel,
 } from "../data/phoneData";
 import type { ConversationEntry, RunConversation } from "../link/runConversation";
 import { DEMO_CHATS, DEMO_STEPS, entries } from "./demoChats";
+import { demoConversation } from "./demoConversations";
 import {
   AUTO_START,
   DEMO_MODULES,
@@ -35,6 +37,8 @@ export interface DemoState {
   readonly modules: readonly PhoneModule[];
   readonly tickets: readonly DemoTicket[];
   readonly runs: ReadonlyMap<string, PhoneRun>;
+  /** The newest first. */
+  readonly conversations: readonly PhoneConversation[];
   readonly chats: Readonly<Record<string, RunConversation>>;
   readonly connection: Connection;
   /** Null when the board is there. */
@@ -59,6 +63,8 @@ export class DemoMac {
   private readonly listeners = new Set<() => void>();
   private readonly failures = new Map<ActionName, ActionFailure>();
   private readonly seen = new Set<string>();
+  /** The conversation each request id started. */
+  private readonly started = new Map<string, string>();
   private nextNumber = 960;
   private nextRun = 1;
 
@@ -67,6 +73,7 @@ export class DemoMac {
       modules: DEMO_MODULES,
       tickets: demoTickets(),
       runs: new Map(),
+      conversations: [],
       chats: {},
       connection: { state: "live" },
       boardProblem: null,
@@ -110,12 +117,12 @@ export class DemoMac {
   }
 
   board(): BoardView {
-    const { boardProblem, modules, tickets, runs } = this.state;
+    const { boardProblem, modules, tickets, runs, conversations } = this.state;
     if (boardProblem === "loading") return { status: "loading" };
     if (boardProblem === "failed") {
       return { status: "failed", message: "Studio Mac did not answer. Check that it is awake and that Ticketry is open." };
     }
-    return { status: "ready", board: demoBoard(modules, tickets, runs) };
+    return { status: "ready", board: demoBoard(modules, tickets, runs, conversations) };
   }
 
   readonly actions: PhoneActions = {
@@ -174,6 +181,29 @@ export class DemoMac {
         this.append(runId, entries(requestId, [["person", said]]), { request: null });
         this.goOn(runId);
       }),
+    startConversation: async ({ requestId, moduleId, agent, text }) => {
+      const input = { requestId, moduleId, agent, text };
+      const result = await this.act("startConversation", input, () => {
+        const id = `chat-new-${this.nextRun++}`;
+        const one = demoConversation(id, "Untitled conversation", "starting", 0, {
+          moduleId, agent: agent ?? "claude",
+        });
+        this.started.set(requestId, id);
+        this.change({ conversations: [one, ...this.state.conversations] });
+        this.setChat(id, { ...DEMO_CHATS.working(), entries: entries(requestId, [["person", text]]) });
+        void wait(this.pace.start).then(() => this.goOn(id));
+      });
+      return result.ok ? { ok: true, value: { runId: this.started.get(requestId)! } } : result;
+    },
+    renameConversation: ({ runId, title }) =>
+      this.act("renameConversation", { runId, title }, () => this.changeConversation(runId, { title })),
+    closeConversation: ({ runId }) =>
+      this.act("closeConversation", { runId }, () => this.change({
+        conversations: this.state.conversations.filter(({ id }) => id !== runId),
+      })),
+    acknowledgeActivity: ({ runId }) =>
+      this.act("acknowledgeActivity", { runId }, () =>
+        this.changeConversation(runId, { outsideActivity: false })),
   };
 
   arrival(ticketId: string, stateId: string): Arrival | null {
@@ -216,7 +246,19 @@ export class DemoMac {
     const runs = new Map(this.state.runs);
     for (const [ticketId, run] of runs) if (run.id === runId) runs.delete(ticketId);
     this.change({ runs });
+    this.changeConversation(runId, { ended: "ended" });
     this.append(runId, [], { working: false, request: null });
+  }
+
+  private changeConversation(runId: string, next: Partial<PhoneConversation>): void {
+    this.change({
+      conversations: this.state.conversations.map((one) => one.id === runId ? { ...one, ...next } : one),
+    });
+  }
+
+  private isLive(runId: string): boolean {
+    return [...this.state.runs.values()].some((run) => run.id === runId)
+      || this.state.conversations.some(({ id, ended }) => id === runId && !ended);
   }
 
   private place(ticketId: string, stateId: string): void {
@@ -241,7 +283,7 @@ export class DemoMac {
     void (async () => {
       for (const [at, line] of DEMO_STEPS.entries()) {
         await wait(this.pace.step);
-        if (![...this.state.runs.values()].some((run) => run.id === runId)) return;
+        if (!this.isLive(runId)) return;
         const id = `${runId}-${this.state.chats[runId]?.sequence}-${at}`;
         this.append(runId, entries(id, [line]), { working: at < DEMO_STEPS.length - 1 });
       }
@@ -250,11 +292,13 @@ export class DemoMac {
   }
 
   private relabel(runId: string, label: RunLabel): boolean {
-    const found = [...this.state.runs.entries()].find(([, run]) => run.id === runId);
-    if (!found) return false;
-    const [ticketId, run] = found;
+    if (!this.isLive(runId)) return false;
+    const conversation = this.state.conversations.find(({ id }) => id === runId);
+    const [ticketId, run] = [...this.state.runs.entries()].find(([, { id }]) => id === runId)
+      ?? [null, conversation!.run];
     const next = onlyRun({ ...run, label, since: new Date().toISOString() });
-    this.change({ runs: new Map(this.state.runs).set(ticketId, next) });
+    if (ticketId) this.change({ runs: new Map(this.state.runs).set(ticketId, next) });
+    else this.changeConversation(runId, { run: next });
     return true;
   }
 }

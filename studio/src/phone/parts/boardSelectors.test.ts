@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { onlyRun, type PhoneRun, type RunLabel } from "../data/phoneData";
+import { demoConversation } from "../demo/demoConversations";
 import { DEMO_MODULES, demoBoard, demoId, demoTickets } from "../demo/demoTickets";
-import { isEarlier, moduleCounts, nextWaiting, nowItems, openBlockers, stateGroups } from "./boardSelectors";
+import {
+  isEarlier, listedConversations, moduleCounts, nextWaiting, nowItems, openBlockers, stateGroups, waitingCount,
+} from "./boardSelectors";
+import { conversationSubject, subjectName, ticketSubject } from "./runSubject";
 
 function run(number: number, label: RunLabel, minutes: number, over: Partial<PhoneRun> = {}): PhoneRun {
   return onlyRun({
@@ -12,7 +16,7 @@ function run(number: number, label: RunLabel, minutes: number, over: Partial<Pho
 }
 
 const board = (...runs: PhoneRun[]) =>
-  demoBoard(DEMO_MODULES, demoTickets(), new Map(runs.map((one) => [one.ticketId, one])));
+  demoBoard(DEMO_MODULES, demoTickets(), new Map(runs.map((one) => [one.ticketId!, one])));
 
 const keys = (tickets: readonly { key: string }[]) => tickets.map((ticket) => ticket.key);
 
@@ -32,7 +36,7 @@ describe("Now", () => {
 
   it("keeps to one module when one is open", () => {
     const items = nowItems(board(run(951, "working", 9), run(720, "permission", 3)), "ph");
-    expect(items.map((item) => item.ticket.key)).toEqual(["TKT-720"]);
+    expect(items.map((item) => subjectName(item.subject))).toEqual(["TKT-720"]);
   });
 
   it("calls only a failure or a result earlier, once it is a day old", () => {
@@ -49,8 +53,43 @@ describe("Now", () => {
       run(804, "question", 15, { chat: false }),
       run(720, "permission", 5),
     );
-    expect(nextWaiting(busy, demoId(949))?.key).toBe("TKT-720");
-    expect(nextWaiting(board(run(949, "question", 1)), demoId(949))).toBeNull();
+    const current = ticketSubject(busy.ticketById.get(demoId(949))!);
+    expect(subjectName(nextWaiting(busy, current)!)).toBe("TKT-720");
+    expect(nextWaiting(board(run(949, "question", 1)), current)).toBeNull();
+  });
+});
+
+describe("conversations beside tickets", () => {
+  const runs = new Map([[demoId(949), run(949, "question", 5)]]);
+  const talk = demoBoard(DEMO_MODULES, demoTickets(), runs, [
+    demoConversation("old", "Asked first", "permission", 9, { moduleId: "ph" }),
+    demoConversation("busy", "Still busy", "working", 1),
+    demoConversation("hidden", "In a hidden module", "question", 2, { moduleId: "gone" }),
+    demoConversation("over", "Over", "question", 60, { ended: "ended" }),
+  ]);
+  const names = (moduleId: string | null) => nowItems(talk, moduleId).map((item) => subjectName(item.subject));
+
+  it("keep one order in Now, and leave it when they end", () => {
+    expect(names(null)).toEqual(["Asked first", "TKT-949", "In a hidden module", "Still busy"]);
+    expect(names("re")).toEqual(["TKT-949", "Still busy"]);
+  });
+
+  it("count on their module's tab and on All", () => {
+    expect(waitingCount(talk)).toBe(3);
+    expect(moduleCounts(talk).get("ph")).toEqual({ open: 2, active: 1, waiting: 1 });
+    expect(moduleCounts(talk).get("re")).toEqual({ open: 5, active: 2, waiting: 1 });
+  });
+
+  it("are offered next by name, and skip the one just answered", () => {
+    const ticket = ticketSubject(talk.ticketById.get(demoId(949))!);
+    expect(subjectName(nextWaiting(talk, ticket)!)).toBe("Asked first");
+    expect(subjectName(nextWaiting(talk, conversationSubject(talk.conversationById.get("old")!))!))
+      .toBe("TKT-949");
+  });
+
+  it("of a module the Mac hides are in no list", () => {
+    expect(listedConversations(talk, null).map(({ id }) => id)).toEqual(["old", "busy", "over"]);
+    expect(listedConversations(talk, "re").map(({ id }) => id)).toEqual(["busy", "over"]);
   });
 });
 

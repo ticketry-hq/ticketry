@@ -51,7 +51,7 @@ function chosenRun(runs: readonly RunRecord[]): RunRecord | null {
   return superseded ? null : run;
 }
 
-const otherMacOf = ({ board_location: location }: RunRecord) =>
+export const otherMacOf = ({ board_location: location }: RunRecord) =>
   location?.remote ? location.mac_name || "another Mac" : null;
 
 function phoneRun(run: RunRecord, ticketId: string, all: readonly RunRecord[]): PhoneRun {

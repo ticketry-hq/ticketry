@@ -1,5 +1,9 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { phoneLinkCode } from "../../scripts/feature-e2e/stackProfile.mjs";
+import { createConversationModule, removeConversationModule } from "../conversation-support";
+import {
+  phoneConversationDemoCases, phoneConversationLinkCases, type PhoneConversationContext,
+} from "../phone-conversation-support";
 import { createModule, createWorkItem, getWorkItems, getWorkspace } from "../support";
 import { ensureWorkflowFixture } from "../workflow-fixture";
 import { featureSuite } from "./featureSuite";
@@ -227,6 +231,40 @@ featureSuite("phone-app", { isolation: "suite" }, () => {
       await expect(page.getByText(/^Mac offline/)).toHaveCount(0, { timeout: 25_000 });
       await expect(page.getByRole("button", { name: "New idea", exact: true })).toBeEnabled();
     });
+
+    test.describe("conversations", () => {
+      let context: PhoneConversationContext["context"];
+      const phone = (): PhoneConversationContext =>
+        ({ pair, openModule, context, folderless: { id: moduleId, name: moduleName } });
+
+      test.beforeAll(async ({ request }) => {
+        context = await createConversationModule(request);
+      });
+      test.afterAll(async () => {
+        if (context) await removeConversationModule(context.folder);
+      });
+
+      test("lists chats and never a terminal, by module and on All, and stays folded", { tag: "@case-phone-app-conversations" }, async ({ page, request }) => {
+        test.setTimeout(60_000);
+        await phoneConversationLinkCases.conversations(page, phone(), request);
+      });
+
+      test("a start keeps its draft and its request when no chat host runs", { tag: "@case-phone-app-conversation-refused" }, async ({ page, request }) => {
+        await phoneConversationLinkCases.conversationRefused(page, phone(), request);
+      });
+
+      test("a module without conversations says so, and without a folder why none can start", { tag: "@case-phone-app-conversation-no-folder" }, async ({ page }) => {
+        await phoneConversationLinkCases.conversationNoFolder(page, phone());
+      });
+
+      test("a close the Mac refuses keeps the chat and says why", { tag: "@case-phone-app-conversation-close-refused" }, async ({ page }) => {
+        await phoneConversationLinkCases.conversationCloseRefused(page, phone());
+      });
+
+      test("the last known conversations stay while the Mac is away, and none can start", { tag: "@case-phone-app-conversations-offline" }, async ({ page }) => {
+        await phoneConversationLinkCases.conversationsOffline(page, phone());
+      });
+    });
   });
 
   test("the Mac's own setting is not offered in browser development", { tag: "@case-phone-app-mac-setting-desktop-only" }, async ({ page }) => {
@@ -336,6 +374,30 @@ featureSuite("phone-app", { isolation: "suite" }, () => {
       await demo(page, "needs-update");
       await expect(page.getByRole("heading", { name: "Update needed" })).toBeVisible();
       await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+    });
+
+    test("live conversations stand in Now and on All, five until Show more", { tag: "@case-phone-app-conversations-live" }, async ({ page }) => {
+      await phoneConversationDemoCases.conversationsLive(page);
+    });
+
+    test("a conversation starts from the + menu and opens its chat", { tag: "@case-phone-app-conversation-start" }, async ({ page }) => {
+      await phoneConversationDemoCases.conversationStart(page);
+    });
+
+    test("after an answer the next one waiting is offered, ticket or conversation", { tag: "@case-phone-app-conversation-answer" }, async ({ page }) => {
+      await phoneConversationDemoCases.conversationAnswer(page);
+    });
+
+    test("a conversation is renamed, and an empty name is not a name", { tag: "@case-phone-app-conversation-rename" }, async ({ page }) => {
+      await phoneConversationDemoCases.conversationRename(page);
+    });
+
+    test("a stopped conversation offers a new one in its module", { tag: "@case-phone-app-conversation-stop" }, async ({ page }) => {
+      await phoneConversationDemoCases.conversationStop(page);
+    });
+
+    test("Close chat asks first, then takes the chat off the list", { tag: "@case-phone-app-conversation-close" }, async ({ page }) => {
+      await phoneConversationDemoCases.conversationClose(page);
     });
   });
 });

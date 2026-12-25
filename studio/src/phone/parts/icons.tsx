@@ -26,6 +26,7 @@ export const SearchIcon = () => (
   <Icon><circle cx="8.5" cy="8.5" r="5.5" /><path d="M13 13l5 5" /></Icon>
 );
 export const IdeaIcon = () => <Icon><path d="M4 16l1-4L14 3l3 3-9 9z" /></Icon>;
+export const ConversationIcon = () => <Icon><path d="M3 4h14v10H9l-4 3v-3H3z" /></Icon>;
 export const SendIcon = () => <Icon><path d="M10 17V4M4.5 9.5L10 4l5.5 5.5" /></Icon>;
 export const StopIcon = () => (
   <Icon><rect x="5" y="5" width="10" height="10" fill="currentColor" /></Icon>

@@ -11,7 +11,7 @@ use crate::mac_address::{normalized_mac_address, PHONE_LINK_BASE_PATH};
 use crate::paired_mac::PairedMac;
 
 const PHONE_LINK_SERVICE: &str = "ticketry-phone-link";
-const PROTOCOL: u64 = 1;
+const PROTOCOL: u64 = 2;
 const PROTOCOL_HEADER: &str = "x-ticketry-phone-protocol";
 
 #[derive(Clone, Copy)]

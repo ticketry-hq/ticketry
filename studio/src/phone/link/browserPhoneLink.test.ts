@@ -41,7 +41,7 @@ describe("the phone link in a browser", () => {
     expect(init).toMatchObject({
       method: "POST",
       body: "{\"text\":\"Yes\"}",
-      headers: { authorization: "Bearer t0ken", "x-ticketry-phone-protocol": "1" },
+      headers: { authorization: "Bearer t0ken", "x-ticketry-phone-protocol": "2" },
     });
   });
 

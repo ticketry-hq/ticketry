@@ -13,15 +13,18 @@ import {
   type StateGroup,
 } from "../parts/boardSelectors";
 import { CappedList } from "../parts/CappedList";
+import { ConversationRow } from "../parts/ConversationRow";
 import { FoldIcon } from "../parts/icons";
 import { usePhoneShell } from "../parts/phoneShellContext";
 import { readableColor } from "../parts/readableColor";
+import { subjectKey } from "../parts/runSubject";
 import { Screen } from "../parts/Screen";
 import { TicketRow } from "../parts/TicketRow";
 import { ToastPlace } from "../parts/toast";
+import { ConversationsSection } from "./ConversationsSection";
 import { ModuleTabs } from "./ModuleTabs";
 
-/** What is running or waiting, then the modules (All) or the tickets by state (one module). */
+/** What is running or waiting, then conversations, then the modules (All) or one module's tickets by state. */
 export function HomeScreen({ moduleId }: { moduleId: string | null }) {
   const { board } = usePhoneShell();
   const counts = useMemo(() => moduleCounts(board), [board]);
@@ -32,6 +35,7 @@ export function HomeScreen({ moduleId }: { moduleId: string | null }) {
       <ModuleTabs current={current} counts={counts} />
       <Screen place={placeKey({ screen: "home", moduleId: current })} className="home">
         <NowSection moduleId={current} />
+        <ConversationsSection moduleId={current} />
         {current ? <ModuleTickets moduleId={current} /> : <ModuleList counts={counts} />}
       </Screen>
       <ToastPlace at="home" />
@@ -54,12 +58,24 @@ function NowSection({ moduleId }: { moduleId: string | null }) {
         <span>Now</span>
         <span className="mut">{items.length || "Nothing running"}</span>
       </div>
-      {items.map(({ ticket }) => (
-        <TicketRow key={ticket.id} ticket={ticket} inNow showModule={moduleId === null} />
-      ))}
+      <NowRows items={items} showModule={moduleId === null} />
       {earlier.length > 0 && <EarlierItems items={earlier} showModule={moduleId === null} />}
     </section>
   );
+}
+
+function NowRows({ items, showModule }: { items: readonly NowItem[]; showModule: boolean }) {
+  return items.map(({ subject }) =>
+    subject.kind === "ticket" ? (
+      <TicketRow key={subjectKey(subject)} ticket={subject.ticket} inNow showModule={showModule} />
+    ) : (
+      <ConversationRow
+        key={subjectKey(subject)}
+        conversation={subject.conversation}
+        inNow
+        showModule={showModule}
+      />
+    ));
 }
 
 /** Failures and results nobody looked at for a day, folded so they do not bury today's. */
@@ -74,9 +90,7 @@ function EarlierItems({ items, showModule }: { items: readonly NowItem[]; showMo
           <FoldIcon />
         </span>
       </button>
-      {open && items.map(({ ticket }) => (
-        <TicketRow key={ticket.id} ticket={ticket} inNow showModule={showModule} />
-      ))}
+      {open && <NowRows items={items} showModule={showModule} />}
     </>
   );
 }
@@ -140,7 +154,13 @@ function StateSection({ group, moduleId }: { group: StateGroup; moduleId: string
           <FoldIcon />
         </span>
       </button>
-      {open && <CappedList id={`${moduleId}:${state.id}`} tickets={tickets} />}
+      {open && (
+        <CappedList
+          id={`${moduleId}:${state.id}`}
+          items={tickets}
+          row={(ticket) => <TicketRow ticket={ticket} />}
+        />
+      )}
     </section>
   );
 }

@@ -10,7 +10,7 @@ const returnSends = () => window.matchMedia?.("(pointer: fine)").matches ?? fals
 
 /** One box for a message or a typed answer. Its button stops the agent until there is text to send. */
 export function ReplyBox({
-  ticketId,
+  draftKey,
   label,
   placeholder,
   note,
@@ -19,7 +19,8 @@ export function ReplyBox({
   onSend,
   onStop,
 }: {
-  ticketId: string;
+  /** The {@link subjectKey} an unsent reply is kept under. */
+  draftKey: string;
   label: string;
   placeholder: string;
   /** What the text will be sent as, when that is not plain from the box. */
@@ -32,13 +33,13 @@ export function ReplyBox({
   onStop: () => void;
 }) {
   const { locked, unsent } = usePhoneShell();
-  const draft = useSyncExternalStore(unsent.subscribe, () => unsent.read().replies[ticketId] ?? "");
+  const draft = useSyncExternalStore(unsent.subscribe, () => unsent.read().replies[draftKey] ?? "");
   const box = useRef<HTMLTextAreaElement>(null);
   const text = draft.trim();
 
   const keep = (value: string) =>
-    unsent.update(({ replies: { [ticketId]: _, ...others } }) => ({
-      replies: value ? { ...others, [ticketId]: value } : others,
+    unsent.update(({ replies: { [draftKey]: _, ...others } }) => ({
+      replies: value ? { ...others, [draftKey]: value } : others,
     }));
   const send = () => {
     if (!text || !ready || locked) return;

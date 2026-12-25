@@ -1,0 +1,163 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { readAgentStatusHolding } from "../../../features/agents/status/apolloHolding";
+import { PhoneLinkError } from "../../link/phoneLink";
+import { readBoardRows } from "../board/boardQueries";
+import { conversationRuns, moduleConversations } from "../board/moduleConversations";
+import type { PhoneActions } from "../phoneData";
+import { usePhoneSession } from "../phoneSession";
+import { connectedPhone, type ConnectedPhone } from "../testing/connectedPhone";
+import { MacRefusal, type FakeMac } from "../testing/fakePhoneLink";
+import { sampleId } from "../testing/sampleProject";
+import { sampleConversationRow as row, sampleConversationRun } from "../testing/sampleRun";
+import { OUTCOME_UNKNOWN } from "./refusalMessages";
+
+let phone: ConnectedPhone;
+let mac: FakeMac;
+let actions: PhoneActions;
+const moduleId = sampleId("module", 1);
+const ask = { requestId: "r1", moduleId, agent: null, text: "Why is the sky blue?" } as const;
+const run = { __typename: "AgentRuns", id: "talk", status: "terminated", endedAt: "2026-08-22T11:00:00Z" };
+
+const board = () => moduleConversations(
+  readBoardRows(sampleId("project", 1))?.conversations.conversations ?? [],
+  conversationRuns(readAgentStatusHolding().runs),
+  new Map([[moduleId, { id: moduleId, name: "Phone", folderLinked: true }]]),
+);
+const one = (id: string) => board().find((conversation) => conversation.id === id);
+const calls = (name: string) => mac.calls.filter((call) => call.name === name).map((call) => call.variables);
+
+beforeEach(async () => {
+  phone = await connectedPhone(sampleConversationRun("talk", { outside_activity_at: "2026-08-22T10:30:00Z" }));
+  ({ mac, actions } = phone);
+  mac.answers.CreateAgentRun = () => ({
+    agent_run_create: {
+      __typename: "AgentRuns", id: "new", agent: "claude", host: "t3_thread", status: "running",
+    },
+  });
+});
+
+afterEach(() => phone.stop());
+
+describe("starting a conversation", () => {
+  it("sends the words with their request id, and has it on the board before the stream does", async () => {
+    mac.conversations = [row("new", { title: "Sky colour" })];
+    expect(await actions.startConversation(ask)).toEqual({ ok: true, value: { runId: "new" } });
+    expect(calls("CreateAgentRun")).toEqual([{ input: {
+      clientRequestId: "r1", projectId: sampleId("project", 1), moduleId, prompt: "Why is the sky blue?",
+    } }]);
+    expect(one("new")).toMatchObject({ ended: null, run: { agent: "claude", label: "starting", chat: true } });
+    // Its name follows, from the list.
+    await vi.waitFor(() => expect(one("new")?.title).toBe("Sky colour"));
+  });
+
+  it("names the agent the person picked", async () => {
+    await actions.startConversation({ ...ask, agent: "codex" });
+    expect(calls("CreateAgentRun")[0]).toMatchObject({ input: { provider: "codex" } });
+  });
+
+  it("gives way to the first thing the Mac says of it, whatever the phone's clock says", async () => {
+    await actions.startConversation(ask);
+    const run = sampleConversationRun("new", { state: "needs_input", updated_at: "2020-01-01T00:00:00Z" });
+    mac.stream.event(2, "agent_run.lifecycle", {
+      agentRunId: "new", state: "needs_input", occurredAt: run.updated_at, run,
+    });
+    await vi.waitFor(() => expect(one("new")?.run.label).toBe("question"));
+  });
+
+  it("waits for the first try when the same request is made again meanwhile", async () => {
+    const both = await Promise.all([actions.startConversation(ask), actions.startConversation(ask)]);
+    expect(both[1]).toEqual(both[0]);
+    expect(calls("CreateAgentRun")).toHaveLength(1);
+  });
+
+  it.each([
+    ["chat_host_unavailable", "Chat is not running on your Mac. Open Ticketry there and turn it on.", undefined],
+    ["terminal_launch_busy", "This conversation is already starting. Wait a moment.", undefined],
+    ["chat_launch_rejected", "The agent did not start on your Mac. Try again.", true],
+    ["terminal_launch_conflict",
+      "This message was sent before. Look for its conversation, or start again for a new one.", true],
+    ["some_new_code", "Ticketry on your Mac refused this. Check it there.", undefined],
+  ])("turns %s into a sentence", async (code, message, spent) => {
+    mac.answers.CreateAgentRun = () => { throw new MacRefusal(code); };
+    const refusal = await actions.startConversation(ask);
+    expect(refusal).toEqual({ ok: false, message, ...(spent && { spent }) });
+    expect(one("new")).toBeUndefined();
+  });
+
+  it("does not guess when the Mac did not answer, and keeps the request good", async () => {
+    mac.failure = new PhoneLinkError("unreachable", "");
+    expect(await actions.startConversation(ask)).toEqual({ ok: false, message: OUTCOME_UNKNOWN });
+  });
+
+  it("sends nothing while offline", async () => {
+    usePhoneSession.setState({ connection: { state: "offline", since: "" } });
+    expect((await actions.startConversation(ask)).ok).toBe(false);
+    expect(calls("CreateAgentRun")).toEqual([]);
+  });
+});
+
+describe("managing a conversation", () => {
+  const listed = async (...rows: ReturnType<typeof row>[]) => {
+    mac.conversations = rows;
+    await phone.session.reloadConversations();
+  };
+  /** From here on only what the phone writes itself can change the board. */
+  const freezeList = () => {
+    mac.answers.PhoneConversations = () => { throw new Error("The list does not answer."); };
+  };
+
+  it("shows a new name at once, over the one Codex or the Mac gave", async () => {
+    await listed(row("talk"));
+    freezeList();
+    mac.answers.UpdateInstantConversationTitle = ({ title }) => ({
+      run: { __typename: "AgentRuns", id: "talk", conversationTitle: title },
+    });
+    expect((await actions.renameConversation({ runId: "talk", title: "Sky" })).ok).toBe(true);
+    expect(calls("UpdateInstantConversationTitle")).toEqual([{ agentRunId: "talk", title: "Sky" }]);
+    expect(one("talk")?.title).toBe("Sky");
+  });
+
+  it("says why a name was not taken", async () => {
+    mac.answers.UpdateInstantConversationTitle = () => { throw new MacRefusal("conversation_title_ineligible"); };
+    expect(await actions.renameConversation({ runId: "talk", title: "Sky" }))
+      .toEqual({ ok: false, message: "This conversation has ended, so its name stays." });
+  });
+
+  it.each([
+    ["a live one", {}],
+    ["one that ended before the app opened", { agent_run_id: "over", ended_at: run.endedAt, end_kind: "exited" }],
+  ])("takes %s off the board once closed", async (_case, change) => {
+    await listed(row("talk", change));
+    freezeList();
+    const id = "agent_run_id" in change ? change.agent_run_id : "talk";
+    mac.answers.CloseChatConversation = () => ({
+      update_agent_run: { ...run, id, closedAt: "2026-08-22T11:00:00Z" },
+    });
+    expect(one(id)).toBeDefined();
+    expect((await actions.closeConversation({ runId: id })).ok).toBe(true);
+    expect(one(id)).toBeUndefined();
+  });
+
+  it("keeps one the Mac did not close", async () => {
+    mac.answers.CloseChatConversation = () => { throw new MacRefusal("agent_run_close_failed"); };
+    expect(await actions.closeConversation({ runId: "talk" }))
+      .toEqual({ ok: false, message: "Your Mac could not save this. Try again." });
+    expect(one("talk")).toBeDefined();
+  });
+
+  it("lists a stopped one as ended", async () => {
+    mac.answers.EndChatConversation = () => ({ update_agent_run: run });
+    expect((await actions.stop({ runId: "talk" })).ok).toBe(true);
+    expect(one("talk")).toMatchObject({ ended: "ended", run: { since: run.endedAt } });
+  });
+
+  it("clears the mark of activity outside Ticketry, and keeps it when refused", async () => {
+    mac.answers.AcknowledgeChatOutsideActivity = () => { throw new MacRefusal("agent_run_read_failed"); };
+    expect((await actions.acknowledgeActivity({ runId: "talk" })).ok).toBe(false);
+    expect(one("talk")?.outsideActivity).toBe(true);
+    mac.answers.AcknowledgeChatOutsideActivity = () => ({ update_agent_run: run });
+    expect((await actions.acknowledgeActivity({ runId: "talk" })).ok).toBe(true);
+    expect(one("talk")?.outsideActivity).toBe(false);
+  });
+});

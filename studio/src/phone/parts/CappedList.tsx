@@ -1,27 +1,30 @@
-import type { PhoneTicket } from "../data/phoneData";
+import { Fragment, type ReactNode } from "react";
+
 import { useRemembered } from "../navigation/screenMemory";
-import { TicketRow } from "./TicketRow";
 
 /** About four screens of rows; the board has states with a thousand tickets. */
 const FIRST = 40;
 const MORE = 100;
 
-/** A ticket list that draws only as far as the person asked, and remembers how far that was. */
-export function CappedList({
+/** A list that draws only as far as the person asked, and remembers how far that was. */
+export function CappedList<T extends { readonly id: string }>({
   id,
-  tickets,
-  showModule,
+  items,
+  first = FIRST,
+  row,
 }: {
   id: string;
-  tickets: readonly PhoneTicket[];
-  showModule?: boolean;
+  items: readonly T[];
+  /** How many show before the person asks for more. */
+  first?: number;
+  row: (item: T) => ReactNode;
 }) {
-  const [shown, setShown] = useRemembered(`shown:${id}`, FIRST);
-  const left = tickets.length - shown;
+  const [shown, setShown] = useRemembered(`shown:${id}`, first);
+  const left = items.length - shown;
   return (
     <>
-      {tickets.slice(0, shown).map((ticket) => (
-        <TicketRow key={ticket.id} ticket={ticket} showModule={showModule} />
+      {items.slice(0, shown).map((item) => (
+        <Fragment key={item.id}>{row(item)}</Fragment>
       ))}
       {left > 0 && (
         <button type="button" className="show-more" onClick={() => setShown(shown + MORE)}>

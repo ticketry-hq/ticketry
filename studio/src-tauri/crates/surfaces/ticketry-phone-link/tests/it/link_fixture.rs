@@ -155,7 +155,7 @@ impl Link {
 
     pub fn call(&self, method: Method, path: &str) -> RequestBuilder {
         self.bare(method, path)
-            .header("x-ticketry-phone-protocol", "1")
+            .header("x-ticketry-phone-protocol", "2")
     }
 
     pub async fn try_code(&self, code: &str) -> Response {

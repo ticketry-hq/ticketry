@@ -6,6 +6,7 @@ import { BackIcon } from "../parts/icons";
 import { usePhoneShell } from "../parts/phoneShellContext";
 import { Screen } from "../parts/Screen";
 import { searchTickets } from "../parts/ticketSearch";
+import { TicketRow } from "../parts/TicketRow";
 import { ToastPlace } from "../parts/toast";
 import { EMPTY_IDEA } from "../parts/unsentText";
 
@@ -71,7 +72,12 @@ export function SearchScreen() {
             <span className="mut">{result.tickets.length}</span>
           </div>
         )}
-        <CappedList key={words} id={`search:${words}`} tickets={result.tickets} showModule />
+        <CappedList
+          key={words}
+          id={`search:${words}`}
+          items={result.tickets}
+          row={(ticket) => <TicketRow ticket={ticket} showModule />}
+        />
       </Screen>
       <ToastPlace at="dock" />
     </>

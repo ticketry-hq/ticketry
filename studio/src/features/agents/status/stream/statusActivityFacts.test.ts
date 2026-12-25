@@ -87,6 +87,13 @@ describe("durable terminal activity facts", () => {
     });
   });
 
+  it("tells a rename from output", () => {
+    const { run } = activity.payload;
+    expect(readStatusFact({ ...activity, payload: { type: "renamed", at: activity.payload.at, run } }))
+      .toMatchObject({ family: "agent_run_activity", renamed: true });
+    expect(readStatusFact(activity)).not.toHaveProperty("renamed");
+  });
+
   it("rejects a malformed run holding", () => {
     expect(
       readStatusFact({

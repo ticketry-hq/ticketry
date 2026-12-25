@@ -1,12 +1,30 @@
 import { useMemo, useSyncExternalStore } from "react";
 
-import type { Loaded, MoveOption, PhoneData, StartOptions, TicketDetail } from "../data/phoneData";
+import type {
+  ConversationOptions,
+  Loaded,
+  MoveOption,
+  PhoneData,
+  PhoneModule,
+  StartOptions,
+  TicketDetail,
+} from "../data/phoneData";
 import type { RunConversation } from "../link/runConversation";
 import type { DemoMac, DemoState } from "./demoMac";
 import { DEMO_STATES, demoId, type DemoTicket } from "./demoTickets";
 
 const isMet = (ticket: DemoTicket | undefined) =>
   !ticket || ["review", "done", "cancelled"].includes(ticket.stateId);
+
+const noFolder = (module: PhoneModule | undefined) =>
+  module?.folderLinked
+    ? null
+    : `${module?.name ?? "This module"} has no folder on your Mac, so an agent has nowhere to work. Link one in Ticketry on the Mac.`;
+
+const conversationOptions = (state: DemoState, moduleId: string): ConversationOptions => ({
+  blocked: noFolder(state.modules.find((module) => module.id === moduleId)),
+  agents: ["claude", "codex"],
+});
 
 function startOptions(state: DemoState, ticketId: string): StartOptions {
   const find = (id: string) => state.tickets.find((ticket) => ticket.id === id);
@@ -15,9 +33,7 @@ function startOptions(state: DemoState, ticketId: string): StartOptions {
   const children = state.tickets.filter((other) => other.parentId === ticketId);
   const open = children.filter((child) => !isMet(child));
   return {
-    blocked: module?.folderLinked
-      ? null
-      : `${module?.name ?? "This module"} has no folder on your Mac, so an agent has nowhere to work. Link one in Ticketry on the Mac.`,
+    blocked: noFolder(module),
     waitingFor: ticket.blockedBy.map(find).filter((other): other is DemoTicket => !isMet(other)),
     agents: ["claude", "codex"],
     suggestedAgent: "claude",
@@ -50,11 +66,11 @@ const CLOSED = "It is not on this Mac any more.";
 /** The screens' contract, answered by a {@link DemoMac}. */
 export function useDemoPhoneData(mac: DemoMac): PhoneData {
   const state = useSyncExternalStore(mac.subscribe, mac.read);
-  const { modules, tickets, runs, boardProblem, connection } = state;
+  const { modules, tickets, runs, conversations, boardProblem, connection } = state;
   const board = useMemo(
     () => mac.board(),
     // The board is made of exactly these; a chat growing must not rebuild it.
-    [mac, modules, tickets, runs, boardProblem],
+    [mac, modules, tickets, runs, conversations, boardProblem],
   );
   return useMemo<PhoneData>(
     () => ({
@@ -69,6 +85,7 @@ export function useDemoPhoneData(mac: DemoMac): PhoneData {
       disconnect: async () => mac.change({ boardProblem: null }),
       moveOptions: (ticketId) => moveOptions(mac, ticketId),
       startOptions: (ticketId) => startOptions(mac.read(), ticketId),
+      conversationOptions: (moduleId) => conversationOptions(mac.read(), moduleId),
       useTicketDetail: (ticketId) => useDemoDetail(mac, ticketId),
       useConversation: (runId) => useDemoChat(mac, runId),
     }),

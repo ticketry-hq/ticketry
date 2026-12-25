@@ -1,4 +1,4 @@
-import { IdeaIcon, PlusIcon, SearchIcon } from "../parts/icons";
+import { ConversationIcon, IdeaIcon, PlusIcon, SearchIcon } from "../parts/icons";
 import { usePhoneShell } from "../parts/phoneShellContext";
 
 /** The one button over home's list. */
@@ -29,6 +29,13 @@ export function AddMenu() {
         <button type="button" onClick={() => open({ screen: "search" })}>
           <SearchIcon />
           Search tickets
+        </button>
+        <button type="button" disabled={locked} onClick={() => showSheet({ kind: "conversation" })}>
+          <ConversationIcon />
+          <span>
+            New conversation
+            {locked && <small> needs your Mac</small>}
+          </span>
         </button>
         <button type="button" disabled={locked} onClick={() => showSheet({ kind: "idea" })}>
           <IdeaIcon />

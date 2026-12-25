@@ -766,11 +766,13 @@ export type IdentityFilterInput = {
 
 export type InstantRunTicket = {
   __typename?: 'InstantRunTicket';
+  agent?: Maybe<Scalars['String']['output']>;
   agent_run_id: Scalars['String']['output'];
   closed_at?: Maybe<Scalars['String']['output']>;
   end_kind?: Maybe<Scalars['String']['output']>;
   ended_at?: Maybe<Scalars['String']['output']>;
   host: Scalars['String']['output'];
+  module_id: Scalars['String']['output'];
   outside_activity_at?: Maybe<Scalars['String']['output']>;
   started_at: Scalars['String']['output'];
   t3_thread_id?: Maybe<Scalars['String']['output']>;
@@ -1863,7 +1865,7 @@ export type QueryInstant_Run_Ticket_TitleArgs = {
 
 
 export type QueryInstant_Run_TicketsArgs = {
-  module_id: Scalars['String']['input'];
+  module_id?: InputMaybe<Scalars['String']['input']>;
   project_id: Scalars['String']['input'];
 };
 

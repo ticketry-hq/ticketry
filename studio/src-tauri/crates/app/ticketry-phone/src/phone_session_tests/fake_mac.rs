@@ -116,7 +116,7 @@ async fn serve(State(mac): State<FakeMac>, request: Request) -> Response {
     }
     let answer = match call.as_str() {
         "GET /phone-link/hello" => json!({
-            "service": "ticketry-phone-link", "protocol": 1, "macId": "mac-1",
+            "service": "ticketry-phone-link", "protocol": 2, "macId": "mac-1",
             "macName": "Desk Mac", "appVersion": "0.0.0", "edition": "pocock",
         }),
         "POST /phone-link/pair" => json!({

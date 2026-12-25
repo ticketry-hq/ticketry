@@ -9,8 +9,14 @@ import { compactWorktrackerId, publicWorktrackerId } from "../../../shared/api/g
 import { studioApolloClient } from "../../../shared/apollo/client";
 import type { PhoneLink } from "../../link/phoneLink";
 import type { ActionResult, Connection, MoveOption, PhoneActions } from "../phoneData";
+import { createConversationActions } from "./conversationActions";
 import { createIdeaCapture, NoStoryTypeError } from "./ideaCapture";
-import { failureMessage, notConnectedMessage, retryNeeds } from "./refusalMessages";
+import {
+  conversationStartMessage,
+  failureMessage,
+  notConnectedMessage,
+  retryNeeds,
+} from "./refusalMessages";
 
 export interface PhoneActionsOptions {
   readonly link: PhoneLink;
@@ -18,6 +24,7 @@ export interface PhoneActionsOptions {
   projectId(): string | null;
   moveOptions(ticketId: string): readonly MoveOption[];
   reloadTickets(): Promise<void>;
+  reloadConversations(): Promise<void>;
   /** The person just spoke in this chat. */
   onSpoke(runId: string): void;
 }
@@ -29,14 +36,18 @@ const done = { ok: true, value: undefined } as const;
 export function createPhoneActions(options: PhoneActionsOptions): PhoneActions {
   const { link } = options;
   const ideas = createIdeaCapture(options);
+  const conversations = createConversationActions(options);
 
-  async function whenLive<T>(act: () => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
+  async function whenLive<T>(
+    act: () => Promise<ActionResult<T>>,
+    explain: (error: unknown) => string = failureMessage,
+  ): Promise<ActionResult<T>> {
     const offline = notConnectedMessage(options.connection());
     if (offline) return refused(offline);
     try {
       return await act();
     } catch (error) {
-      return { ...refused(failureMessage(error)), ...retryNeeds(error) };
+      return { ...refused(explain(error)), ...retryNeeds(error) };
     }
   }
 
@@ -143,6 +154,23 @@ export function createPhoneActions(options: PhoneActionsOptions): PhoneActions {
         // Refused as already answered: the chat has moved on, so show where to.
         options.onSpoke(runId);
       }
+    }),
+
+    startConversation: (input) => whenLive(
+      async () => ({ ok: true, value: { runId: await conversations.start(input) } }),
+      conversationStartMessage,
+    ),
+    renameConversation: (input) => whenLive(async () => {
+      await conversations.rename(input);
+      return done;
+    }),
+    closeConversation: (input) => whenLive(async () => {
+      await conversations.close(input);
+      return done;
+    }),
+    acknowledgeActivity: (input) => whenLive(async () => {
+      await conversations.acknowledge(input);
+      return done;
     }),
   };
 }

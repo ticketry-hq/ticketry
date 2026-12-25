@@ -38,6 +38,7 @@ export async function connectedPhone(...runs: RunHoldingPayload[]): Promise<Conn
       projectId: () => usePhoneSession.getState().projectId,
       moveOptions: () => phone.moves,
       reloadTickets: () => session.reloadTickets(),
+      reloadConversations: () => session.reloadConversations(),
       onSpoke,
     }),
   };

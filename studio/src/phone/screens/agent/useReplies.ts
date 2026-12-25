@@ -20,7 +20,7 @@ export function hasArrived(reply: OutgoingReply, conversation: RunConversation |
 /** Replies to one run: shown at once, then confirmed, or kept for another try. */
 export function useReplies(
   runId: string,
-  ticketId: string,
+  draftKey: string,
   conversation: RunConversation | null,
   onSent: () => void,
 ) {
@@ -99,10 +99,10 @@ export function useReplies(
         outgoing: current.outgoing.filter((other) => other.requestId !== reply.requestId),
         replies: {
           ...current.replies,
-          [ticketId]: [reply.text, current.replies[ticketId]].filter(Boolean).join("\n"),
+          [draftKey]: [reply.text, current.replies[draftKey]].filter(Boolean).join("\n"),
         },
       })),
-    [unsent, ticketId],
+    [unsent, draftKey],
   );
 
   return { outgoing, send, retry, edit };

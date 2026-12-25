@@ -6,6 +6,7 @@ import { readProjectOpen, readProjects } from "../../../features/projects/querie
 import { LoadLaunchChoicesDocument } from "../../../features/settings/generated/launchChoices.documents";
 import { compactWorktrackerId } from "../../../shared/api/generatedWorktracker";
 import { studioApolloClient } from "../../../shared/apollo/client";
+import { PhoneConversationsDocument, type PhoneConversationsQuery } from "../generated/phoneConversations.documents";
 import { PhoneTicketsDocument, type PhoneTicketsQuery } from "../generated/phoneTickets.documents";
 
 /** The project this phone shows: the one it showed last, else the oldest. */
@@ -22,6 +23,24 @@ export async function loadTickets(projectId: string): Promise<void> {
   });
 }
 
+/** Names of conversations, and the chats that ended, of every module. */
+export async function loadConversations(projectId: string): Promise<void> {
+  await studioApolloClient().query({
+    query: PhoneConversationsDocument,
+    variables: { projectId: compactWorktrackerId(projectId) },
+    fetchPolicy: "network-only",
+  });
+}
+
+/** Whether the Mac's list, as last read, has this conversation. */
+export function hasConversationRow(projectId: string, runId: string): boolean {
+  const rows = studioApolloClient().cache.readQuery({
+    query: PhoneConversationsDocument,
+    variables: { projectId: compactWorktrackerId(projectId) },
+  })?.conversations;
+  return rows?.some((row) => row.agent_run_id === runId) ?? false;
+}
+
 /** States, types, modules, agents, saved models, and which modules have a folder. */
 export async function loadCatalog(projectId: string): Promise<void> {
   await Promise.all([
@@ -31,10 +50,11 @@ export async function loadCatalog(projectId: string): Promise<void> {
   ]);
 }
 
-/** The three answers a board is made of. */
+/** The four answers a board is made of. */
 export interface BoardRows {
   readonly project: WorkTrackerProjectOpenQuery;
   readonly tickets: PhoneTicketsQuery;
+  readonly conversations: PhoneConversationsQuery;
   readonly links: LoadModuleLinksQuery;
 }
 
@@ -44,8 +64,11 @@ export function readBoardRows(projectId: string): BoardRows | null {
   const variables = { projectId: compactWorktrackerId(projectId) };
   const project = cache.readQuery({ query: WorkTrackerProjectOpenDocument, variables });
   const tickets = cache.readQuery({ query: PhoneTicketsDocument, variables });
+  const conversations = cache.readQuery({ query: PhoneConversationsDocument, variables });
   const links = cache.readQuery({ query: LoadModuleLinksDocument });
-  return project && tickets && links ? { project, tickets, links } : null;
+  return project && tickets && conversations && links
+    ? { project, tickets, conversations, links }
+    : null;
 }
 
 export function writeBoardRows(projectId: string, rows: BoardRows): void {
@@ -55,6 +78,7 @@ export function writeBoardRows(projectId: string, rows: BoardRows): void {
     update() {
       cache.writeQuery({ query: WorkTrackerProjectOpenDocument, variables, data: rows.project });
       cache.writeQuery({ query: PhoneTicketsDocument, variables, data: rows.tickets });
+      cache.writeQuery({ query: PhoneConversationsDocument, variables, data: rows.conversations });
       cache.writeQuery({ query: LoadModuleLinksDocument, data: rows.links });
     },
   });

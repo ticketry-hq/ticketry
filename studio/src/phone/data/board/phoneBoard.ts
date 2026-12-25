@@ -1,11 +1,11 @@
 import { compareWorkItemOrder } from "../../../features/work-items/issueAdapter";
 import { publicWorktrackerId } from "../../../shared/api/generatedWorktracker";
 import type { PhoneTicketFieldsFragment } from "../generated/phoneTickets.documents";
-import type { PhoneBoard, PhoneRun, PhoneTicket } from "../phoneData";
+import type { PhoneBoard, PhoneConversation, PhoneRun, PhoneTicket } from "../phoneData";
 import type { PhoneCatalog } from "./phoneCatalog";
 
 /** The board before any run is on it: rebuilt only when tickets or settings change. */
-export type BoardWithoutRuns = Omit<PhoneBoard, "runByTicket">;
+export type BoardWithoutRuns = Omit<PhoneBoard, "runByTicket" | "conversations" | "conversationById">;
 
 function phoneTicket(row: PhoneTicketFieldsFragment, projectKey: string): PhoneTicket {
   const moduleId = row.module_id ? publicWorktrackerId(row.module_id) : null;
@@ -51,13 +51,16 @@ export function boardWithoutRuns(
   };
 }
 
-/** The board with the runs of tickets that are on it. */
+/** The board with the runs of tickets that are on it, and the conversations. */
 export function boardWithRuns(
   board: BoardWithoutRuns,
   runs: ReadonlyMap<string, PhoneRun>,
+  conversations: readonly PhoneConversation[] = [],
 ): PhoneBoard {
   return {
     ...board,
     runByTicket: new Map([...runs].filter(([ticketId]) => board.ticketById.has(ticketId))),
+    conversations,
+    conversationById: new Map(conversations.map((one) => [one.id, one])),
   };
 }

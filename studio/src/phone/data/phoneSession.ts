@@ -9,7 +9,13 @@ import { resetStudioApolloClient } from "../../shared/apollo/client";
 import { createApolloStore } from "../../shared/apollo/localState";
 import type { PairedMac, PhoneLink } from "../link/phoneLink";
 import { phoneLinkFailure } from "../link/phoneLinkFailure";
-import { findProject, loadCatalog, loadTickets } from "./board/boardQueries";
+import {
+  findProject,
+  hasConversationRow,
+  loadCatalog,
+  loadConversations,
+  loadTickets,
+} from "./board/boardQueries";
 import { createBoardFeed } from "./live/boardFeed";
 import { createChangeSignal, type ChangeSignal } from "./live/changeSignal";
 import { createLiveConnection } from "./live/liveConnection";
@@ -43,6 +49,7 @@ export interface PhoneSession {
   start(): () => void;
   retry(): void;
   reloadTickets(): Promise<void>;
+  reloadConversations(): Promise<void>;
   /** By ticket id: its details may be out of date. */
   readonly ticketChanges: ChangeSignal;
   /** By run id: its chat may have more to say. */
@@ -94,6 +101,8 @@ export function createPhoneSession(link: PhoneLink, mac: PairedMac): PhoneSessio
 
   const feed = createBoardFeed({
     loadTickets: explained(loadTickets),
+    loadConversations: explained(loadConversations),
+    hasConversationRow,
     loadCatalog: explained(loadCatalog),
     onTicketChanged: ticketChanges.emit,
     onRunChanged: runChanges.emit,
@@ -142,6 +151,7 @@ export function createPhoneSession(link: PhoneLink, mac: PairedMac): PhoneSessio
       runChanges.emitAll();
     },
     reloadTickets: () => feed.reloadTickets(),
+    reloadConversations: () => feed.reloadConversations(),
     ticketChanges,
     runChanges,
     boardChanged() {

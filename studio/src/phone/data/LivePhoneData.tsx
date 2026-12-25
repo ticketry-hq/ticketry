@@ -2,19 +2,25 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import type { PairedMac, PhoneLink } from "../link/phoneLink";
 import { createPhoneActions } from "./actions/phoneActions";
+import { conversationOptions } from "./board/conversationOptions";
 import { moveOptions } from "./board/moveOptions";
 import { startOptions } from "./board/startOptions";
 import { usePhoneBoard } from "./board/usePhoneBoard";
 import { boardView } from "./boardView";
 import { useConversation } from "./conversation/useConversation";
-import { PhoneDataProvider, type PhoneData, type StartOptions } from "./phoneData";
+import {
+  PhoneDataProvider,
+  type ConversationOptions,
+  type PhoneData,
+  type StartOptions,
+} from "./phoneData";
 import { createPhoneSession, usePhoneSession } from "./phoneSession";
 import { useTicketDetail } from "./useTicketDetail";
 
+const NO_BOARD: ConversationOptions = { blocked: "The board is still loading.", agents: [] };
 const NOTHING_LOADED: StartOptions = {
-  blocked: "The board is still loading.",
+  ...NO_BOARD,
   waitingFor: [],
-  agents: [],
   suggestedAgent: "claude",
   savedModel: null,
   buildNow: null,
@@ -64,6 +70,7 @@ function LiveMac({ link, mac, onRemoved, children }: Parameters<typeof LivePhone
     moveOptions: (ticketId) =>
       latest.current ? moveOptions(latest.current.board, latest.current.catalog, ticketId) : [],
     reloadTickets: () => session.reloadTickets(),
+    reloadConversations: () => session.reloadConversations(),
     onSpoke: session.runChanges.emit,
   }), [link, session]);
 
@@ -77,6 +84,8 @@ function LiveMac({ link, mac, onRemoved, children }: Parameters<typeof LivePhone
     moveOptions: (ticketId) => data ? moveOptions(data.board, data.catalog, ticketId) : [],
     startOptions: (ticketId) =>
       data ? startOptions(data.board, data.catalog, ticketId) : NOTHING_LOADED,
+    conversationOptions: (moduleId) =>
+      data ? conversationOptions(data.catalog, moduleId) : NO_BOARD,
     useTicketDetail: (ticketId) =>
       useTicketDetail(session.ticketChanges, ticketId, state),
     useConversation: (runId) =>

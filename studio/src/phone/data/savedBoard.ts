@@ -9,8 +9,10 @@ import {
 import type { RunRecord } from "../../features/agents/status/types";
 import { readBoardRows, writeBoardRows, type BoardRows } from "./board/boardQueries";
 
-/** Bump the version when the shape of the rows changes; an old one is then ignored. */
-const storageKey = (macId: string) => `ticketry.phone.board:v1:${macId}`;
+/** Bump the version when the shape of the rows changes; an old one is then dropped. */
+const VERSION = 2;
+const storageKey = (macId: string, version = VERSION) =>
+  `ticketry.phone.board:v${version}:${macId}`;
 
 interface SavedBoard {
   readonly projectId: string;
@@ -53,6 +55,7 @@ export function saveBoard(macId: string, projectId: string): void {
 
 /** Put the saved board back in the cache, as it was. Null when there is none to use. */
 export function restoreBoard(macId: string): RestoredBoard | null {
+  remove(storageKey(macId, VERSION - 1));
   const saved = readSaved(macId);
   if (!saved) return null;
   try {
@@ -75,8 +78,12 @@ export function restoreBoard(macId: string): RestoredBoard | null {
 }
 
 export function forgetBoard(macId: string): void {
+  remove(storageKey(macId));
+}
+
+function remove(key: string): void {
   try {
-    localStorage.removeItem(storageKey(macId));
+    localStorage.removeItem(key);
   } catch {
     // It was never stored.
   }

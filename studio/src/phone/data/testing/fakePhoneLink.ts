@@ -1,5 +1,6 @@
 /** A Mac that answers from memory, whose live stream the test plays by hand. */
 import type { RunHoldingPayload } from "../../../features/agents/status/types";
+import type { PhoneConversationsQuery } from "../generated/phoneConversations.documents";
 import type { PhoneTicketFieldsFragment } from "../generated/phoneTickets.documents";
 import type { PairedMac, PhoneLink } from "../../link/phoneLink";
 import {
@@ -40,6 +41,7 @@ type Answer = (variables: Record<string, unknown>) => unknown;
 
 export class FakeMac {
   tickets: PhoneTicketFieldsFragment[] = [sampleTicket(1)];
+  conversations: PhoneConversationsQuery["conversations"] = [];
   descriptions = new Map<string, string>();
   project = sampleProjectOpen();
   links = sampleLinks();
@@ -69,6 +71,7 @@ export class FakeMac {
         value: this.launchChoices, updated_at: "2026-08-22T10:00:00Z",
       },
     }),
+    PhoneConversations: () => ({ conversations: this.conversations }),
     PhoneTickets: () => ({ tickets: { __typename: "Connection", nodes: this.tickets } }),
     WorkTrackerWorkItem: ({ id }) => ({
       work_item: {

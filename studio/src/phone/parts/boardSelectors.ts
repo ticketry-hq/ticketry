@@ -1,4 +1,18 @@
-import type { PhoneBoard, PhoneRun, PhoneState, PhoneTicket, RunLabel } from "../data/phoneData";
+import type {
+  PhoneBoard,
+  PhoneConversation,
+  PhoneRun,
+  PhoneState,
+  PhoneTicket,
+  RunLabel,
+} from "../data/phoneData";
+import {
+  conversationSubject,
+  subjectKey,
+  subjectModuleId,
+  subjectOf,
+  type RunSubject,
+} from "./runSubject";
 
 /** What a run's label reads as. The order is the order Now lists them in. */
 export const RUN_WORDS: Readonly<Record<RunLabel, string>> = {
@@ -8,6 +22,12 @@ export const RUN_WORDS: Readonly<Record<RunLabel, string>> = {
   result: "Check result",
   starting: "Starting…",
   working: "Working",
+};
+
+export const ENDED_WORDS: Readonly<Record<NonNullable<PhoneConversation["ended"]>, string>> = {
+  ended: "Ended",
+  lost: "Lost",
+  failed: "Failed",
 };
 
 const NOW_ORDER = Object.keys(RUN_WORDS) as RunLabel[];
@@ -35,17 +55,29 @@ export function compareNow(a: PhoneRun, b: PhoneRun): number {
 
 export interface NowItem {
   readonly run: PhoneRun;
-  readonly ticket: PhoneTicket;
+  readonly subject: RunSubject;
 }
 
 /** Every run that has not ended, in one module or (null) everywhere. */
 export function nowItems(board: PhoneBoard, moduleId: string | null): NowItem[] {
   const items: NowItem[] = [];
-  for (const run of board.runByTicket.values()) {
-    const ticket = board.ticketById.get(run.ticketId);
-    if (ticket && (moduleId === null || ticket.moduleId === moduleId)) items.push({ run, ticket });
-  }
+  const add = (run: PhoneRun, subject: RunSubject | null) => {
+    if (subject && (moduleId === null || subjectModuleId(subject) === moduleId)) {
+      items.push({ run, subject });
+    }
+  };
+  for (const run of board.runByTicket.values()) add(run, subjectOf(board, run));
+  for (const one of board.conversations) if (!one.ended) add(one.run, conversationSubject(one));
   return items.sort((a, b) => compareNow(a.run, b.run));
+}
+
+/** One module's conversations, or (null) those of every module the Mac shows. */
+export function listedConversations(
+  board: PhoneBoard,
+  moduleId: string | null,
+): readonly PhoneConversation[] {
+  const shown = moduleId ? new Set([moduleId]) : new Set(board.modules.map(({ id }) => id));
+  return board.conversations.filter((one) => shown.has(one.moduleId));
 }
 
 export function isFinished(board: PhoneBoard, ticket: PhoneTicket): boolean {
@@ -107,10 +139,11 @@ export function moduleCounts(board: PhoneBoard): ReadonlyMap<string, ModuleCount
   );
   for (const ticket of board.tickets) {
     const count = ticket.moduleId ? counts.get(ticket.moduleId) : undefined;
+    if (count && !isFinished(board, ticket)) count.open += 1;
+  }
+  for (const { run, subject } of nowItems(board, null)) {
+    const count = counts.get(subjectModuleId(subject) ?? "");
     if (!count) continue;
-    if (!isFinished(board, ticket)) count.open += 1;
-    const run = board.runByTicket.get(ticket.id);
-    if (!run) continue;
     if (!isEarlier(run)) count.active += 1;
     if (isWaiting(run)) count.waiting += 1;
   }
@@ -122,9 +155,8 @@ export function waitingCount(board: PhoneBoard): number {
 }
 
 /** The next agent waiting for a person that this phone can answer. */
-export function nextWaiting(board: PhoneBoard, except: string): PhoneTicket | null {
-  const next = nowItems(board, null).find(
-    ({ run, ticket }) => ticket.id !== except && isWaiting(run) && run.chat && !run.otherMac,
-  );
-  return next?.ticket ?? null;
+export function nextWaiting(board: PhoneBoard, except: RunSubject): RunSubject | null {
+  const next = nowItems(board, null).find(({ run, subject }) =>
+    subjectKey(subject) !== subjectKey(except) && isWaiting(run) && run.chat && !run.otherMac);
+  return next?.subject ?? null;
 }

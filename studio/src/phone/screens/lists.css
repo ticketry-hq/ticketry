@@ -139,6 +139,43 @@
   color: var(--red);
 }
 
+/* How a conversation ended. Only a bad end stands out. */
+.phone .chip.ended {
+  color: var(--quiet);
+}
+
+.phone .chip.lost {
+  color: var(--amber);
+}
+
+.phone .item .main .outside {
+  color: var(--accent);
+}
+
+/* The last row of a list: adds to it. */
+.phone .add-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--accent);
+  font-weight: 600;
+  text-align: left;
+}
+
+.phone .add-row svg {
+  width: 18px;
+  height: 18px;
+}
+
+.phone .add-row:disabled {
+  opacity: 0.45;
+}
+
 .phone .chevron {
   display: grid;
 }

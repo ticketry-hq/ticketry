@@ -13,7 +13,7 @@ import {
 } from "./phoneLink";
 
 const BASE = "/phone-link";
-const PROTOCOL = "1";
+const PROTOCOL = "2";
 const STORAGE_KEY = "ticketry.phone.browser-pairing:v1";
 
 interface Pairing extends PairedMac {

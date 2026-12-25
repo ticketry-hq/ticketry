@@ -1,5 +1,12 @@
 /** An invented board for a made-up recipe app, in Ticketry's own states. No name here is a real ticket's. */
-import type { PhoneBoard, PhoneModule, PhoneRun, PhoneState, PhoneTicket } from "../data/phoneData";
+import type {
+  PhoneBoard,
+  PhoneConversation,
+  PhoneModule,
+  PhoneRun,
+  PhoneState,
+  PhoneTicket,
+} from "../data/phoneData";
 
 export const DEMO_STATES: readonly PhoneState[] = [
   { id: "ideas", name: "Ideas", group: "backlog", color: "#60646C" },
@@ -105,6 +112,7 @@ export function demoBoard(
   modules: readonly PhoneModule[],
   tickets: readonly DemoTicket[],
   runs: ReadonlyMap<string, PhoneRun>,
+  conversations: readonly PhoneConversation[] = [],
 ): PhoneBoard {
   const childrenOf = new Map<string, PhoneTicket[]>();
   for (const ticket of tickets) {
@@ -123,5 +131,10 @@ export function demoBoard(
     stateById: new Map(DEMO_STATES.map((state) => [state.id, state])),
     moduleById: new Map(modules.map((module) => [module.id, module])),
     runByTicket: runs,
+    conversations: [
+      ...conversations.filter(({ ended }) => !ended),
+      ...conversations.filter(({ ended }) => ended),
+    ],
+    conversationById: new Map(conversations.map((one) => [one.id, one])),
   };
 }

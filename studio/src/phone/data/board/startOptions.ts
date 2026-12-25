@@ -6,6 +6,7 @@ import { modelDisplayName } from "../../../features/agent-start/modelNames";
 import { resolveSavedLaunch, savedForStage } from "../../../features/settings/launch-choices/launchChoices";
 import { isResolved } from "../../../shared/utilities/display";
 import type { PhoneBoard, PhoneTicket, StartOptions } from "../phoneData";
+import { agentProblem, folderProblem } from "./conversationOptions";
 import { PHONE_AGENTS, type PhoneCatalog } from "./phoneCatalog";
 import { hasLiveRun, isSatisfied, moduleOf, stageBinding, suggestedAgent } from "./stageRules";
 
@@ -19,18 +20,16 @@ function whyBlocked(
   const module = moduleOf(board, ticket);
   if (isResolved(state)) return `This ticket is ${state?.name}. Move it back first to start an agent.`;
   if (!module) return "This ticket is not in a module, so an agent has no folder to work in.";
-  if (!module.folderLinked) {
-    return `${module.name} has no folder on your Mac. Link one in Ticketry on the Mac.`;
-  }
+  const noFolder = folderProblem(module);
+  if (noFolder) return noFolder;
   if (hasLiveRun(board, ticket)) {
     const otherMac = board.runByTicket.get(ticket.id)?.otherMac;
     return otherMac
       ? `An agent is already on this ticket, on ${otherMac}.`
       : "An agent is already on this ticket.";
   }
-  if (catalog.agents.length === 0) {
-    return "No agent is turned on. Turn on Claude or Codex in Ticketry on the Mac.";
-  }
+  const noAgent = agentProblem(catalog);
+  if (noAgent) return noAgent;
   if (!canStartHere) {
     return `No agent is set up for ${state?.name ?? "this state"}. Move the ticket first, or set one up in Ticketry on the Mac.`;
   }

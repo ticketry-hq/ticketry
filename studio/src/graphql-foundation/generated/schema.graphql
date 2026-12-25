@@ -707,6 +707,8 @@ input IdentityFilterInput {
 
 type InstantRunTicket {
 	agent_run_id: String!
+	module_id: String!
+	agent: String
 	title: String!
 	user_title: String
 	started_at: String!
@@ -1112,7 +1114,7 @@ type Query {
 	agentRuns(filters: AgentRunsFilterInput, having: AgentRunsHavingInput, orderBy: AgentRunsOrderInput, pagination: PaginationInput): AgentRunsConnection!
 	agentTerminalSessions(filters: AgentTerminalSessionsFilterInput, having: AgentTerminalSessionsHavingInput, orderBy: AgentTerminalSessionsOrderInput, pagination: PaginationInput): AgentTerminalSessionsConnection!
 	agentRunViewerLeases(filters: AgentRunViewerLeasesFilterInput, having: AgentRunViewerLeasesHavingInput, orderBy: AgentRunViewerLeasesOrderInput, pagination: PaginationInput): AgentRunViewerLeasesConnection!
-	instant_run_tickets(project_id: String!, module_id: String!): [InstantRunTicket!]!
+	instant_run_tickets(project_id: String!, module_id: String): [InstantRunTicket!]!
 	instant_run_ticket_title(agent_run_id: String!): String
 	resumable_terminal_sessions(task_id: String, project_id: String, module_id: String): [AgentRuns!]!
 	designDocuments(filters: DesignDocumentsFilterInput, having: DesignDocumentsHavingInput, orderBy: DesignDocumentsOrderInput, pagination: PaginationInput): DesignDocumentsConnection!

@@ -454,6 +454,18 @@ async fn launch_material_stays_out_of_the_public_contract() {
     assert!(!ticket_output.contains("required_skills"));
 }
 
+/// Every Conversation of the project: the call without a module.
+async fn project_tickets(endpoint: &GraphQlEndpoint) -> serde_json::Value {
+    let request = serde_json::json!({
+        "query": "query Tickets($project: String!) { tickets: instant_run_tickets(project_id: $project) { agent_run_id module_id agent ended_at closed_at } }",
+        "variables": { "project": PROJECT_ID }
+    });
+    let response: serde_json::Value =
+        serde_json::from_str(&endpoint.execute_json(&request.to_string()).await).unwrap();
+    assert_eq!(response["errors"], serde_json::Value::Null);
+    response["data"]["tickets"].clone()
+}
+
 async fn tickets(endpoint: &GraphQlEndpoint, module: &str) -> serde_json::Value {
     let request = serde_json::json!({
         "query": "query Tickets($project: String!, $module: String!) { tickets: instant_run_tickets(project_id: $project, module_id: $module) { agent_run_id host t3_thread_id ended_at end_kind outside_activity_at closed_at } }",
@@ -618,4 +630,79 @@ async fn closed_chats_come_only_in_their_own_flagged_part_with_their_own_bound()
     assert!(rows[21..]
         .iter()
         .all(|row| row["closed_at"] == "2026-09-01T09:30:00Z"));
+}
+
+#[tokio::test]
+async fn a_project_wide_list_keeps_each_modules_own_limits() {
+    let database = database().await;
+    let busy = "dddddddddddddddddddddddddddddddd";
+    let quiet = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
+    for index in 0..103 {
+        let created = format!("2026-09-01T10:{:02}:{:02}Z", index / 60, index % 60);
+        insert_instant_run(&database, busy, &format!("busy-live-{index:03}"), "t3_thread", "running", None, &created).await;
+    }
+    for index in 0..25 {
+        let created = format!("2026-09-01T08:00:{index:02}Z");
+        let ended = format!("2026-09-01T09:00:{index:02}Z");
+        insert_instant_run(&database, busy, &format!("busy-open-{index:03}"), "t3_thread", "terminated", Some(&ended), &created).await;
+        insert_instant_run(&database, busy, &format!("busy-closed-{index:03}"), "t3_thread", "terminated", Some(&ended), &created).await;
+    }
+    database
+        .execute_unprepared("UPDATE agent_runs SET closed_at = '2026-09-01T09:30:00Z' WHERE id LIKE 'busy-closed-%'")
+        .await
+        .unwrap();
+    // Older than everything in the busy module: a shared limit would drop them.
+    insert_instant_run(&database, quiet, "quiet-live", "t3_thread", "running", None, "2026-08-01T10:00:00Z").await;
+    insert_instant_run(&database, quiet, "quiet-ended", "t3_thread", "exited", Some("2026-08-01T09:30:00Z"), "2026-08-01T09:00:00Z").await;
+    let endpoint = schema_with(database).await;
+
+    let all = project_tickets(&endpoint).await;
+    let all = all.as_array().unwrap();
+    for module in [busy, quiet, "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "cccccccccccccccccccccccccccccccc"] {
+        let public = uuid::Uuid::parse_str(module).unwrap().to_string();
+        let own: Vec<_> = all
+            .iter()
+            .filter(|row| row["module_id"] == public.as_str())
+            .map(|row| row["agent_run_id"].clone())
+            .collect();
+        let named: Vec<_> = tickets(&endpoint, module)
+            .await
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| row["agent_run_id"].clone())
+            .collect();
+        assert!(!named.is_empty());
+        assert_eq!(own, named, "module {module} reads the same either way");
+    }
+    let busy_rows = all
+        .iter()
+        .filter(|row| row["module_id"] == "dddddddd-dddd-dddd-dddd-dddddddddddd")
+        .count();
+    assert_eq!(busy_rows, 100 + 20 + 20);
+    assert!(all.iter().all(|row| row["agent"].is_string()));
+}
+
+#[tokio::test]
+async fn a_project_wide_list_leaves_out_other_projects_and_other_scopes() {
+    let database = database().await;
+    insert_instant_run(&database, "dddddddddddddddddddddddddddddddd", "elsewhere", "t3_thread", "running", None, "2026-09-01T10:00:00Z").await;
+    database
+        .execute_unprepared("UPDATE terminal_launch_material SET project_id = '99999999999999999999999999999999' WHERE agent_run_id = 'elsewhere'")
+        .await
+        .unwrap();
+    let endpoint = schema_with(database).await;
+
+    let rows = project_tickets(&endpoint).await;
+    let mut ids: Vec<_> = rows
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| row["agent_run_id"].as_str().unwrap().to_owned())
+        .collect();
+    ids.sort();
+    assert_eq!(
+        ids,
+        ["run-active", "run-blank-session", "run-claude", "run-foreign", "run-no-session"]
+    );
 }

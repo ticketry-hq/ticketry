@@ -12,7 +12,8 @@ use chrono::Utc;
 use crate::{refusal::Refusal, routes::LinkState};
 
 /// Raised when a phone app and a Mac can no longer understand each other.
-pub(crate) const PROTOCOL: u32 = 1;
+/// 2: the phone reads the Conversations of the whole project in one call.
+pub(crate) const PROTOCOL: u32 = 2;
 const PROTOCOL_HEADER: &str = "x-ticketry-phone-protocol";
 
 /// Every call names its protocol. A web page cannot send this header without

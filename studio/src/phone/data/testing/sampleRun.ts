@@ -1,6 +1,7 @@
 import type { RunHoldingPayload, RunRecord } from "../../../features/agents/status/types";
 import { toRunRecord } from "../../../features/agents/status/stream/statusHoldingAdapters";
-import { sampleId } from "./sampleProject";
+import type { PhoneConversationsQuery } from "../generated/phoneConversations.documents";
+import { rawId, sampleId } from "./sampleProject";
 
 /** One run on ticket `ticket`, as the status stream sends it. */
 export function sampleRun(
@@ -35,6 +36,34 @@ export function sampleRun(
     ...change,
   } as unknown as RunHoldingPayload;
 }
+
+/** One conversation in module 1, as the status stream sends it. */
+export const sampleConversationRun = (
+  id: string,
+  change: Parameters<typeof sampleRun>[2] = {},
+): RunHoldingPayload => sampleRun(id, 1, { task_id: null, scope: "instant", ...change });
+
+type ConversationRow = PhoneConversationsQuery["conversations"][number];
+
+/** The same one, as the Mac's list has it. */
+export const sampleConversationRow = (
+  id: string,
+  change: Partial<ConversationRow> = {},
+): ConversationRow => ({
+  __typename: "InstantRunTicket",
+  agent_run_id: id,
+  module_id: rawId("module", 1),
+  agent: "claude",
+  title: `Title of ${id}`,
+  user_title: null,
+  started_at: "2026-08-22T10:00:00Z",
+  host: "t3_thread",
+  ended_at: null,
+  end_kind: null,
+  outside_activity_at: null,
+  closed_at: null,
+  ...change,
+} as ConversationRow);
 
 export const onAnotherMac = (macName: string) => ({
   mac_id: "mac-2",

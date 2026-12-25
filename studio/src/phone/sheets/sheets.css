@@ -1,4 +1,4 @@
-/* What slides over a screen: starting, moving, stopping, a new idea. */
+/* What slides over a screen: starting, moving, stopping, something new. */
 
 @keyframes phone-up {
   from {
@@ -109,6 +109,18 @@
 .phone .agents .opt.saved {
   display: block;
   grid-column: 1 / -1;
+}
+
+/* The default and one or two agents, side by side. */
+.phone .agents.three {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 8px;
+}
+
+.phone .agents.three .opt {
+  justify-content: center;
 }
 
 .phone .stays {

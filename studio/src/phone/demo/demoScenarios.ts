@@ -1,5 +1,6 @@
 import type { Place } from "../navigation/navigationStack";
 import { DEMO_CHATS } from "./demoChats";
+import { arrangeConversations, demoConversation } from "./demoConversations";
 import type { DemoMac } from "./demoMac";
 import { demoId, manyTickets } from "./demoTickets";
 
@@ -23,6 +24,12 @@ export function arrangeUsual(mac: DemoMac): void {
 const home = (moduleId: string | null = null): Place => ({ screen: "home", moduleId });
 const ticket = (number: number): Place => ({ screen: "ticket", ticketId: demoId(number) });
 const agent = (number: number): Place => ({ screen: "agent", ticketId: demoId(number) });
+
+const conversation = (runId: string): Place => ({ screen: "conversation", runId });
+/** Opened in a conversation, with those of every module on the board. */
+const inConversation = (runId: string, ...press: string[]): DemoScenario => ({
+  at: conversation(runId), arrange: arrangeConversations, press,
+});
 
 /** A Mac that went quiet this morning. */
 function goOffline(mac: DemoMac): void {
@@ -92,6 +99,41 @@ export const DEMO_SCENARIOS = {
     arrange: (mac) => mac.failNext("start", "Chat is not running on your Mac."),
   },
   "no-folder": { at: home("ti"), press: ["Start TKT-640"] },
+  conversations: { arrange: arrangeConversations },
+  "module-conversations": { at: home("re"), arrange: arrangeConversations },
+  "new-conversation": { at: home("re"), press: ["Add or search", "New conversation"] },
+  "conversation-no-folder": { at: home("ti"), press: ["New conversation"] },
+  "conversation-fails": {
+    at: home("re"),
+    press: ["New conversation"],
+    arrange: (mac) => mac.failNext("startConversation", "Chat is not running on your Mac."),
+  },
+  conversation: inConversation("c-plan"),
+  "conversation-starting": {
+    at: conversation("c-new"),
+    arrange: (mac) => {
+      mac.change({ conversations: [demoConversation("c-new", "Untitled conversation", "starting", 0)] });
+      mac.setChat("c-new", { ...DEMO_CHATS.working(), entries: [] });
+    },
+  },
+  "conversation-question": inConversation("c-units"),
+  "conversation-permission": inConversation("c-photo"),
+  "conversation-failed": inConversation("c-import"),
+  "conversation-ended": inConversation("c-names"),
+  "conversation-lost": inConversation("c-crash"),
+  "conversation-other-mac": inConversation("c-away"),
+  "conversation-actions": inConversation("c-plan", "More actions"),
+  "conversation-rename": inConversation("c-plan", "More actions", "Rename…"),
+  "conversation-stop": inConversation("c-plan", "More actions", "Stop agent…"),
+  "conversation-close": inConversation("c-plan", "More actions", "Close chat…"),
+  "conversation-close-ended": inConversation("c-names", "More actions", "Close chat…"),
+  "conversation-gone": { at: conversation("c-gone") },
+  "offline-conversations": {
+    arrange: (mac) => {
+      arrangeConversations(mac);
+      goOffline(mac);
+    },
+  },
   offline: { arrange: goOffline },
   "offline-agent": { at: agent(951), arrange: goOffline },
   "first-load": { arrange: (mac) => mac.change({ boardProblem: "loading" }) },

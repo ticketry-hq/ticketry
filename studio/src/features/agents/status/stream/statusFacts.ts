@@ -61,6 +61,8 @@ export interface AgentRunFact {
 export interface AgentRunActivityFact {
   readonly family: "agent_run_activity";
   readonly run: RunRecord;
+  /** A person renamed this conversation; its title is worth reading again. */
+  readonly renamed?: true;
 }
 
 export interface WorkItemFact {
@@ -267,6 +269,7 @@ export function readStatusFact(frame: RunStatusEventFrame): StatusFact | null {
       return {
         family: "agent_run_activity",
         run,
+        ...(payload.type === "renamed" ? { renamed: true as const } : {}),
       };
     }
     case WORK_ITEM_CHANGED:

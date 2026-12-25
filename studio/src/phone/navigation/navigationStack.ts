@@ -5,7 +5,12 @@ export type Place =
   | { readonly screen: "home"; readonly moduleId: string | null }
   | { readonly screen: "search" }
   | { readonly screen: "ticket"; readonly ticketId: string }
-  | { readonly screen: "agent"; readonly ticketId: string };
+  | AgentPlace;
+
+/** The agent screen: of a ticket, whichever run it shows, or of one conversation. */
+export type AgentPlace =
+  | { readonly screen: "agent"; readonly ticketId: string }
+  | { readonly screen: "conversation"; readonly runId: string };
 
 export interface NavigationState {
   readonly place: Place;
@@ -22,6 +27,7 @@ export const FIRST_PLACE: NavigationState = {
 export function placeKey(place: Place): string {
   if (place.screen === "home") return `home:${place.moduleId ?? "all"}`;
   if (place.screen === "search") return "search";
+  if (place.screen === "conversation") return `conversation:${place.runId}`;
   return `${place.screen}:${place.ticketId}`;
 }
 

@@ -1,0 +1,17 @@
+# Every module's Conversations in one call: the Mac keeps its own limits for
+# each module, so a busy one never hides another's.
+query PhoneConversations($projectId: String!) {
+  conversations: instant_run_tickets(project_id: $projectId) {
+    agent_run_id
+    module_id
+    agent
+    title
+    user_title
+    started_at
+    host
+    ended_at
+    end_kind
+    outside_activity_at
+    closed_at
+  }
+}

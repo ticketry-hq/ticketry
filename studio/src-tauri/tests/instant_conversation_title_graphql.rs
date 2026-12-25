@@ -20,6 +20,8 @@ async fn database(url: &str) -> DatabaseConnection {
           working_directory_identity TEXT NOT NULL, design_directory_identity TEXT,
           initial_columns INTEGER NOT NULL, initial_rows INTEGER NOT NULL, created_at TEXT NOT NULL,
           host TEXT NOT NULL DEFAULT 'terminal');
+         CREATE TABLE worktracker_issue (
+          id TEXT PRIMARY KEY, project_id TEXT NOT NULL, type TEXT NOT NULL, module_id TEXT);
          INSERT INTO agent_runs (id, issue_id, agent, status, started_at, provider_session_id, lifecycle_state, scope) VALUES
           ('instant', 'module', 'claude', 'running', '2026-10-07', 'provider-session', 'awaiting_input', 'instant'),
           ('task', 'task', 'codex', 'running', '2026-10-07', NULL, 'running', 'task'),

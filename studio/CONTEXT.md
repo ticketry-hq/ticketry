@@ -29,7 +29,9 @@ New conversation launcher and one ticket row for each active taskless Instant
 conversation in the selected module. The header shows the chat count and no
 lifecycle aggregate. New conversation immediately launches the configured
 global default model, and the user types their request in that conversation's
-terminal.
+terminal. The phone app has the same section in each module and on All, for
+every module at once, but only for conversations hosted by T3; there a new one
+begins with a first message.
 _Avoid_: Scratch section, Instant section, temporary tasks
 
 **Conversation launch flow**:

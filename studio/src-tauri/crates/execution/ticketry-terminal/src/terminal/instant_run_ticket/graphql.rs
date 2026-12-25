@@ -19,12 +19,14 @@ impl InstantRunTicketQueries {
     async fn instant_run_tickets(
         ctx: &Context<'_>,
         project_id: String,
-        module_id: String,
+        module_id: Option<String>,
     ) -> Result<Vec<InstantRunTicket>> {
         let project_id = compact_identity(&project_id, "project_id")?;
-        let module_id = compact_identity(&module_id, "module_id")?;
+        let module_id = module_id
+            .map(|module_id| compact_identity(&module_id, "module_id"))
+            .transpose()?;
         InstantRunTicketQuery::new(database(ctx)?.clone())
-            .list(&project_id, &module_id)
+            .list(&project_id, module_id.as_deref())
             .await
             .map_err(query_error)
     }

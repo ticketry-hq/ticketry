@@ -42,7 +42,8 @@ export type RunLabel = "question" | "permission" | "failed" | "result" | "starti
 
 export interface PhoneRun {
   readonly id: string;
-  readonly ticketId: string;
+  /** Null for a conversation, which belongs to its module alone. */
+  readonly ticketId: string | null;
   readonly agent: "claude" | "codex" | string;
   readonly label: RunLabel;
   /** When it entered this label; RFC 3339. */
@@ -64,6 +65,19 @@ export const onlyRun = (run: Omit<PhoneRun, "newestId" | "workflowRun">): PhoneR
   workflowRun: { agent: run.agent, label: run.label, otherMac: run.otherMac },
 });
 
+/** A chat with an agent that belongs to a module and to no ticket. */
+export interface PhoneConversation {
+  /** Its run's id: a conversation is one run and is never folded with another. */
+  readonly id: string;
+  readonly title: string;
+  readonly moduleId: string;
+  /** Once it has ended, `since` is when that was and the label means nothing. */
+  readonly run: PhoneRun;
+  readonly ended: "ended" | "lost" | "failed" | null;
+  /** The agent worked in it outside Ticketry since the person last opened it. */
+  readonly outsideActivity: boolean;
+}
+
 export interface PhoneBoard {
   readonly projectName: string;
   /** Visible modules in the person's own order. */
@@ -78,6 +92,9 @@ export interface PhoneBoard {
   readonly moduleById: ReadonlyMap<string, PhoneModule>;
   /** The one run each ticket shows, already chosen; ended runs are absent. */
   readonly runByTicket: ReadonlyMap<string, PhoneRun>;
+  /** Of every module: live ones first, the newest first in each half. Closed ones are absent. */
+  readonly conversations: readonly PhoneConversation[];
+  readonly conversationById: ReadonlyMap<string, PhoneConversation>;
 }
 
 export type BoardView =
@@ -132,6 +149,12 @@ export interface StartOptions {
   readonly group: { readonly count: number } | null;
 }
 
+export interface ConversationOptions {
+  /** Null when one can start in the module; otherwise why not, in plain words. */
+  readonly blocked: string | null;
+  readonly agents: readonly ("claude" | "codex")[];
+}
+
 export interface ActionFailure {
   readonly ok: false;
   readonly message: string;
@@ -172,6 +195,18 @@ export interface PhoneActions {
     personRequestId: string;
     answer: PersonAnswer;
   }): Promise<ActionResult>;
+  /** With no `agent`, the Mac's default. The board has the conversation once this answers. */
+  startConversation(input: {
+    requestId: string;
+    moduleId: string;
+    agent: "claude" | "codex" | null;
+    text: string;
+  }): Promise<ActionResult<{ runId: string }>>;
+  renameConversation(input: { runId: string; title: string }): Promise<ActionResult>;
+  /** Takes it off the list here and on the Mac, and stops its agent when that still runs. */
+  closeConversation(input: { runId: string }): Promise<ActionResult>;
+  /** The person has seen what happened outside Ticketry. */
+  acknowledgeActivity(input: { runId: string }): Promise<ActionResult>;
 }
 
 export type Loaded<T> =
@@ -189,6 +224,7 @@ export interface PhoneData {
   disconnect(): Promise<void>;
   moveOptions(ticketId: string): readonly MoveOption[];
   startOptions(ticketId: string): StartOptions;
+  conversationOptions(moduleId: string): ConversationOptions;
   /** Hooks: call them unconditionally, as any React hook. */
   useTicketDetail(ticketId: string): Loaded<TicketDetail>;
   /** Follows the chat while mounted and the page is visible. */

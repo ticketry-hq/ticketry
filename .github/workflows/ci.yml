@@ -34,6 +34,21 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: studio/src-tauri
+          prefix-key: desktop
+          shared-key: desktop
+
+      - name: Cache Bun packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            bun-${{ runner.os }}-
+
       - name: Install JavaScript packages
         run: bun install --frozen-lockfile
 
@@ -42,6 +57,14 @@ jobs:
           bun run logs:test
           bun run e2e:verify:test
           bun run target:test
+
+      - name: Cache Cargo CLI tools
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/sea-orm-cli
+            ~/.cargo/bin/cargo-hakari
+          key: cargo-tools-${{ runner.os }}-${{ runner.arch }}-hakari-0.9.39-${{ hashFiles('studio/src-tauri/Cargo.lock') }}
 
       - name: Install generated-contract prerequisite
         run: |
@@ -53,7 +76,9 @@ jobs:
 
       - name: Shared Rust feature set is current
         run: |
-          cargo install cargo-hakari --version 0.9.39 --locked
+          if [[ $(cargo-hakari --version 2>/dev/null || true) != "cargo-hakari 0.9.39" ]]; then
+            cargo install cargo-hakari --version 0.9.39 --locked
+          fi
           bun run features:check
 
       - name: Reuse and boundary gates
@@ -71,6 +96,12 @@ jobs:
         run: |
           command -v tmux || brew install tmux
           tmux -V
+
+      - name: Cache prebuilt libghostty
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ticketry/libghostty/prebuilt
+          key: libghostty-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('studio/scripts/prepare-libghostty.sh', 'studio/scripts/libghostty-macos-static.patch') }}
 
       # The desktop app links the prepared libghostty, so preparation must
       # come before the acceptance build.
@@ -137,6 +168,21 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: studio/src-tauri
+          prefix-key: editions-${{ matrix.edition }}
+          shared-key: editions-${{ matrix.edition }}
+
+      - name: Cache Bun packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            bun-${{ runner.os }}-
+
       - name: Install JavaScript packages
         run: bun install --frozen-lockfile
 
@@ -145,6 +191,12 @@ jobs:
         run: |
           command -v tmux || brew install tmux
           tmux -V
+
+      - name: Cache prebuilt libghostty
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ticketry/libghostty/prebuilt
+          key: libghostty-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('studio/scripts/prepare-libghostty.sh', 'studio/scripts/libghostty-macos-static.patch') }}
 
       # Studio tests and the Rust host compile native code against the
       # prepared libghostty headers, so preparation must come first.
@@ -217,6 +269,21 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: studio/src-tauri
+          prefix-key: desktop-subtree-${{ matrix.edition }}
+          shared-key: desktop-subtree-${{ matrix.edition }}
+
+      - name: Cache Bun packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            bun-${{ runner.os }}-
+
       - name: Install JavaScript packages
         run: bun install --frozen-lockfile
 
@@ -237,6 +304,12 @@ jobs:
         run: |
           bun run --cwd studio test:e2e:desktop:subtree:checks
           bun run --cwd studio test:e2e:desktop:providers
+
+      - name: Cache prebuilt libghostty
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ticketry/libghostty/prebuilt
+          key: libghostty-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('studio/scripts/prepare-libghostty.sh', 'studio/scripts/libghostty-macos-static.patch') }}
 
       # Builds this leg's edition (with libghostty preparation), proves the
       # running app is that edition, then runs its fixed case list.

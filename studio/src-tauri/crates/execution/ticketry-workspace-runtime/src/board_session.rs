@@ -6,7 +6,10 @@ use sea_orm::{DatabaseConnection, DbErr};
 use ticketry_board_sync::BoardBlobStore;
 use ticketry_documents::DocumentsService;
 use ticketry_runs::StatusEventRepository;
-use tokio::io::{AsyncRead, AsyncWrite};
+use tokio::{
+    io::{AsyncRead, AsyncWrite},
+    sync::Mutex,
+};
 
 use crate::{
     answering_during_local_work::answer_during, reconcile_board_design_files,
@@ -27,23 +30,25 @@ pub async fn run_board_workspace_link<S>(
     documents: &DocumentsService,
     files: &BoardBlobStore,
     peer_mac_id: &str,
-    mut stream: S,
+    stream: S,
 ) -> Result<(), DbErr>
 where
     S: AsyncRead + AsyncWrite + Unpin,
 {
     let mut interval = tokio::time::interval(ROUND_INTERVAL);
     interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
-    let mut exchange = async || exchange(database, events, files, peer_mac_id, &mut stream).await;
+    // Never contended: exchanges take turns. The lock lets each one borrow the
+    // stream from a plain closure, whose future can move between threads.
+    let stream = Mutex::new(stream);
+    let exchange = || async {
+        let mut stream = stream.lock().await;
+        exchange(database, events, files, peer_mac_id, &mut *stream).await
+    };
     loop {
         interval.tick().await;
-        answer_during(
-            observe_local_work(database, documents, files),
-            &mut exchange,
-        )
-        .await?;
+        answer_during(observe_local_work(database, documents, files), &exchange).await?;
         exchange().await?;
-        answer_during(reconcile_files(database, documents, files), &mut exchange).await?;
+        answer_during(reconcile_files(database, documents, files), &exchange).await?;
     }
 }
 

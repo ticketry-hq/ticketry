@@ -15,10 +15,13 @@ const ANSWER_INTERVAL: Duration = Duration::from_secs(10);
 
 /// Finish `work`, running `exchange` whenever another interval passes first.
 /// An exchange that has started always completes, so the stream stays framed.
-pub(crate) async fn answer_during<E>(
+pub(crate) async fn answer_during<E, F>(
     work: impl Future<Output = Result<(), E>>,
-    exchange: &mut impl AsyncFnMut() -> Result<(), E>,
-) -> Result<(), E> {
+    exchange: &impl Fn() -> F,
+) -> Result<(), E>
+where
+    F: Future<Output = Result<(), E>>,
+{
     let finished = Notify::new();
     let work = async {
         work.await?;
@@ -36,27 +39,29 @@ pub(crate) async fn answer_during<E>(
 
 #[cfg(test)]
 mod tests {
+    use std::cell::Cell;
+
     use tokio::time::{sleep, Instant};
 
     use super::*;
 
     async fn exchanges_during(work: Duration, each: Duration) -> (usize, Duration) {
-        let mut exchanges = 0;
+        let exchanges = Cell::new(0);
         let started = Instant::now();
-        answer_during::<()>(
+        answer_during::<(), _>(
             async {
                 sleep(work).await;
                 Ok(())
             },
-            &mut async || {
+            &|| async {
                 sleep(each).await;
-                exchanges += 1;
+                exchanges.set(exchanges.get() + 1);
                 Ok(())
             },
         )
         .await
         .unwrap();
-        (exchanges, started.elapsed())
+        (exchanges.get(), started.elapsed())
     }
 
     #[tokio::test(start_paused = true)]
@@ -81,7 +86,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_failed_exchange_ends_the_link_at_once() {
         let started = Instant::now();
-        let ended = answer_during(std::future::pending(), &mut async || Err("closed")).await;
+        let ended = answer_during(std::future::pending(), &|| async { Err("closed") }).await;
         assert_eq!(ended, Err("closed"));
         assert_eq!(started.elapsed(), ANSWER_INTERVAL);
     }

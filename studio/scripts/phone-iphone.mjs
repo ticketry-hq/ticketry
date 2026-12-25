@@ -33,18 +33,32 @@ function findMacAddress(environment) {
   return null;
 }
 
-/** The connected iPhones of `devicectl list devices --json-output`. */
-export function connectedPhones(listed) {
+/** The connected iPhones and iPads of `devicectl list devices --json-output`. */
+export function connectedDevices(listed) {
   return (JSON.parse(listed).result?.devices ?? [])
     .filter(({ hardwareProperties, connectionProperties }) =>
-      hardwareProperties?.platform === "iOS"
+      ["iOS", "iPadOS"].includes(hardwareProperties?.platform)
       && hardwareProperties?.reality !== "virtual"
       && connectionProperties?.pairingState === "paired"
       && connectionProperties?.tunnelState !== "unavailable")
     .map(({ identifier, deviceProperties }) => ({ id: identifier, name: deviceProperties?.name ?? "iPhone" }));
 }
 
-function findPhones(environment) {
+/** The device to install on: the one named, or the only one. Null while none is connected. */
+export function chooseDevice(devices, wanted) {
+  const names = devices.map(({ name }) => `"${name}"`).join(", ");
+  const matching = wanted
+    ? devices.filter(({ id, name }) => id === wanted || name.toLowerCase() === wanted.toLowerCase())
+    : devices;
+  if (matching.length === 1) return matching[0];
+  if (devices.length === 0) return null;
+  if (matching.length === 0) throw new Error(`no connected device is named "${wanted}". Connected: ${names}`);
+  throw new Error(wanted
+    ? `several connected devices are named "${wanted}". Give one's identifier: ${matching.map(({ id }) => id).join(", ")}`
+    : `several devices are connected: ${names}. Say which one, for example: bun run phone:iphone ${names.split(", ")[0]}`);
+}
+
+function findDevices(environment) {
   const folder = mkdtempSync(path.join(tmpdir(), "ticketry-phones-"));
   const answer = path.join(folder, "devices.json");
   try {
@@ -52,7 +66,7 @@ function findPhones(environment) {
       ...quickly,
       env: environment,
     });
-    return connectedPhones(readFileSync(answer, "utf8"));
+    return connectedDevices(readFileSync(answer, "utf8"));
   } catch {
     return [];
   } finally {
@@ -103,12 +117,20 @@ export function iphoneBuildCommands({ project, team }) {
   ];
 }
 
-/** An iPhone draws its own rounded corners and shows a clear pixel as black. */
+/** The home screen's sizes: iPhone at 2x and 3x, iPad, and the 12.9-inch iPad Pro. */
+export const icons = [
+  ["AppIcon60x60@2x.png", 120],
+  ["AppIcon60x60@3x.png", 180],
+  ["AppIcon76x76@2x~ipad.png", 152],
+  ["AppIcon83.5x83.5@2x~ipad.png", 167],
+];
+
+/** The device draws its own rounded corners and shows a clear pixel as black. */
 async function drawIcons(generated, options) {
   const folder = path.join(generated, "icons");
   mkdirSync(folder, { recursive: true });
   const icon = path.join(studioRoot, "src-tauri/icons/icon.png");
-  for (const [name, size] of [["AppIcon60x60@2x.png", 120], ["AppIcon60x60@3x.png", 180]]) {
+  for (const [name, size] of icons) {
     await runCommand(["sips", "-Z", String(size), icon, "--out", path.join(folder, name)], {
       ...options,
       log: undefined,
@@ -116,7 +138,7 @@ async function drawIcons(generated, options) {
   }
 }
 
-export async function installOnIphone({ environment = process.env, signal, log = process.stdout } = {}) {
+export async function installOnDevice({ device: wanted, environment = process.env, signal, log = process.stdout } = {}) {
   const env = {
     DEVELOPER_DIR: xcode,
     IPHONEOS_DEPLOYMENT_TARGET: oldestIos,
@@ -129,6 +151,9 @@ export async function installOnIphone({ environment = process.env, signal, log =
   const project = path.join(env.TAURI_APP_PATH, "iphone");
   const generated = path.join(project, "generated");
   const app = path.join(generated, "build/Release-iphoneos/Ticketry Phone.app");
+
+  // A build takes minutes, so a question about the device comes before it.
+  if (team) chooseDevice(findDevices(env), wanted);
 
   await drawIcons(generated, options);
   const [page, library, ...rest] = iphoneBuildCommands({ project, team });
@@ -143,16 +168,15 @@ export async function installOnIphone({ environment = process.env, signal, log =
   if (!team) {
     throw new Error("the app builds, but this Mac has no Apple Development certificate to sign it with. Add your Apple account in Xcode > Settings > Accounts, make the certificate under Manage Certificates, then run this again");
   }
-  const [phone, ...others] = findPhones(env);
-  if (!phone) throw new Error(`built ${app}, but no iPhone is connected. Connect it with a cable, tap Trust, then run this again`);
-  if (others.length > 0) log.write(`Several iPhones are connected; installing on ${phone.name}.\n`);
-  await runCommand(["xcrun", "devicectl", "device", "install", "app", "--device", phone.id, app], options);
-  log.write(`Installed on ${phone.name}.${address ? ` It connects to ${address}.` : ""}\n`);
+  const device = chooseDevice(findDevices(env), wanted);
+  if (!device) throw new Error(`built ${app}, but no iPhone or iPad is connected. Connect it with a cable, tap Trust, then run this again`);
+  await runCommand(["xcrun", "devicectl", "device", "install", "app", "--device", device.id, app], options);
+  log.write(`Installed on ${device.name}.${address ? ` It connects to ${address}.` : ""}\n`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   await runUntilStopped((signal) => {
     console.log(resolveEditionBuild().description);
-    return installOnIphone({ signal });
+    return installOnDevice({ device: process.argv[2], signal });
   });
 }

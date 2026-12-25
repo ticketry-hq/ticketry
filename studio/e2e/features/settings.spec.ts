@@ -375,7 +375,7 @@ featureSuite("settings", { isolation: "case" }, () => {
     await expect(dialog).toBeVisible();
     await expect(sections.getByRole("tab", { name: "Models" }))
       .toHaveAttribute("aria-selected", "true");
-    for (const section of ["Conversations", "Keyboard shortcuts", "App updates", "Global MCP", "Phone", "Models"]) {
+    for (const section of ["Conversations", "Keyboard shortcuts", "App updates", "Global MCP", "Phone and iPad", "Models"]) {
       await sections.getByRole("tab", { name: section }).click();
       await expect(sections.getByRole("tab", { name: section }))
         .toHaveAttribute("aria-selected", "true");
@@ -385,7 +385,7 @@ featureSuite("settings", { isolation: "case" }, () => {
         await expect(dialog.getByText("Updates are managed by the desktop app."))
           .toBeVisible();
       }
-      if (section === "Phone") {
+      if (section === "Phone and iPad") {
         await expect(dialog.getByText("Phone pairing needs the Ticketry desktop app."))
           .toBeVisible();
       }

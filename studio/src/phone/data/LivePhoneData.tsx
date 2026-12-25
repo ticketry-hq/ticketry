@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import type { PairedMac, PhoneLink } from "../link/phoneLink";
 import { createPhoneActions } from "./actions/phoneActions";
@@ -16,6 +16,7 @@ import {
 } from "./phoneData";
 import { createPhoneSession, usePhoneSession } from "./phoneSession";
 import { useTicketDetail } from "./useTicketDetail";
+import { useTicketRuns } from "./useTicketRuns";
 
 const NO_BOARD: ConversationOptions = { blocked: "The board is still loading.", agents: [] };
 const NOTHING_LOADED: StartOptions = {
@@ -74,7 +75,13 @@ function LiveMac({ link, mac, onRemoved, children }: Parameters<typeof LivePhone
     onSpoke: session.runChanges.emit,
   }), [link, session]);
 
+  const [PadData] = useState(() => lazy(async () => {
+    const { livePadData } = await import("../pad/data/livePadData");
+    return { default: livePadData({ link, session }) };
+  }));
+
   const value = useMemo((): PhoneData => ({
+    macId: mac.macId,
     macName: mac.macName,
     board: boardView(data?.board ?? null, connection, loadFailure),
     connection,
@@ -88,9 +95,11 @@ function LiveMac({ link, mac, onRemoved, children }: Parameters<typeof LivePhone
       data ? conversationOptions(data.catalog, moduleId) : NO_BOARD,
     useTicketDetail: (ticketId) =>
       useTicketDetail(session.ticketChanges, ticketId, state),
+    useTicketRuns,
     useConversation: (runId) =>
       useConversation(link, session.runChanges, runId, state),
-  }), [mac.macName, data, connection, loadFailure, actions, session, link]);
+    PadData,
+  }), [PadData, mac.macId, mac.macName, data, connection, loadFailure, actions, session, link]);
 
   return <PhoneDataProvider value={value}>{children}</PhoneDataProvider>;
 }

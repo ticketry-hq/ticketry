@@ -19,7 +19,9 @@ export function ModuleTabs({
   current: string | null;
   counts: ReadonlyMap<string, ModuleCounts>;
 }) {
-  const { board, selectModule } = usePhoneShell();
+  const { board, openModules, selectModule } = usePhoneShell();
+  // One opened from All without a tab here has one for as long as it is shown.
+  const shown = current && !openModules.some(({ id }) => id === current) && board.moduleById.get(current);
   const strip = useRef<HTMLElement>(null);
 
   // Keep the chosen tab in view without moving the strip when it already is.
@@ -39,7 +41,7 @@ export function ModuleTabs({
         All
         <Waiting count={waitingCount(board)} />
       </button>
-      {board.modules.map((module) => (
+      {(shown ? [...openModules, shown] : openModules).map((module) => (
         <button
           key={module.id}
           type="button"

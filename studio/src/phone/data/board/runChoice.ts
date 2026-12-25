@@ -72,25 +72,48 @@ function phoneRun(run: RunRecord, ticketId: string, all: readonly RunRecord[]): 
   };
 }
 
-/** The one run each ticket shows, by ticket id. */
-export function runsByTicket(
-  runs: Readonly<Record<string, RunRecord>>,
-): ReadonlyMap<string, PhoneRun> {
+function groupRuns(runs: Readonly<Record<string, RunRecord>>, include?: ReadonlySet<string>) {
   const byTicket = new Map<string, RunRecord[]>();
   for (const run of Object.values(runs)) {
     // A plain shell has no agent to steer.
     if (!run.task_id || isAgentlessRun(run)) continue;
     const ticketId = publicWorktrackerId(run.task_id);
+    if (include && !include.has(ticketId)) continue;
     const list = byTicket.get(ticketId);
     if (list) list.push(run);
     else byTicket.set(ticketId, [run]);
   }
+  return byTicket;
+}
+
+/** The one run each ticket shows, by ticket id. */
+export function runsByTicket(
+  runs: Readonly<Record<string, RunRecord>>,
+): ReadonlyMap<string, PhoneRun> {
+  const byTicket = groupRuns(runs);
   const chosen = new Map<string, PhoneRun>();
   for (const [ticketId, list] of byTicket) {
     const run = chosenRun(list);
     if (run) chosen.set(ticketId, phoneRun(run, ticketId, list));
   }
   return chosen;
+}
+
+/** All live runs, oldest first per ticket. A later run only supersedes failures on its own ticket. */
+export function runsOfTicket(
+  runs: Readonly<Record<string, RunRecord>>,
+  tickets: string | readonly string[],
+): readonly PhoneRun[] {
+  const ids = new Set(typeof tickets === "string" ? [tickets] : tickets);
+  const groups = groupRuns(runs, ids);
+  return [...ids].flatMap((id) => {
+    const all = groups.get(id) ?? [];
+    return all
+      .filter((run) => isPresent(run) && !(isFailed(run)
+        && all.some((other) => startedAt(other) > startedAt(run))))
+      .sort((left, right) => startedAt(left) - startedAt(right))
+      .map((run) => phoneRun(run, id, all));
+  });
 }
 
 /** Whether two choices draw the same board: a run's every output tick is not news. */

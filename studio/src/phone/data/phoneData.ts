@@ -6,7 +6,7 @@
  * supplies it from the paired Mac; tests and the demo page supply invented
  * data.
  */
-import { createContext, useContext } from "react";
+import { createContext, useContext, type ComponentType, type ReactNode } from "react";
 
 import type { PersonAnswer, RunConversation } from "../link/runConversation";
 
@@ -82,6 +82,8 @@ export interface PhoneBoard {
   readonly projectName: string;
   /** Visible modules in the person's own order. */
   readonly modules: readonly PhoneModule[];
+  /** In the same order, also those hidden on the Mac. Archived ones are absent. */
+  readonly allModules: readonly PhoneModule[];
   /** Workflow order. */
   readonly states: readonly PhoneState[];
   /** Every ticket that is not archived, in rank order. */
@@ -166,6 +168,20 @@ export interface ActionFailure {
 
 export type ActionResult<T = void> = { readonly ok: true; readonly value: T } | ActionFailure;
 
+/** What a person picks for one start beside its agent. */
+export interface StartPick {
+  /** Null is the usual one. */
+  readonly model: {
+    readonly provider: "claude" | "codex";
+    readonly model: string;
+    readonly reasoning?: string;
+  } | null;
+  /** Leaves out what the ticket's state tells an agent to do. */
+  readonly justChat: boolean;
+  /** The person's own words for the agent. */
+  readonly note: string | null;
+}
+
 /** A write that could act twice takes a caller-made `requestId`, so a retry cannot. */
 export interface PhoneActions {
   /** With no `agent`, the one set for the ticket's state. */
@@ -173,6 +189,7 @@ export interface PhoneActions {
     requestId: string;
     ticketId: string;
     agent: "claude" | "codex" | null;
+    pick?: StartPick;
   }): Promise<ActionResult>;
   buildNow(input: { requestId: string; ticketId: string }): Promise<ActionResult>;
   /** Runs the open sub-tickets one after another. */
@@ -215,6 +232,7 @@ export type Loaded<T> =
   | { readonly status: "ready"; readonly value: T };
 
 export interface PhoneData {
+  readonly macId: string;
   readonly macName: string;
   readonly board: BoardView;
   readonly connection: Connection;
@@ -227,8 +245,12 @@ export interface PhoneData {
   conversationOptions(moduleId: string): ConversationOptions;
   /** Hooks: call them unconditionally, as any React hook. */
   useTicketDetail(ticketId: string): Loaded<TicketDetail>;
+  /** Every live run of a ticket or a shared checkout, oldest first per ticket. */
+  useTicketRuns(tickets: string | readonly string[]): readonly PhoneRun[];
   /** Follows the chat while mounted and the page is visible. */
   useConversation(runId: string | null): Loaded<RunConversation>;
+  /** Supplies what only the layouts with a left column show. Its code loads when it is first drawn. */
+  readonly PadData: ComponentType<{ children: ReactNode }>;
 }
 
 const PhoneDataContext = createContext<PhoneData | null>(null);

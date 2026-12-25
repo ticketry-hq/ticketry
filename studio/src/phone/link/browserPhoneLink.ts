@@ -4,6 +4,7 @@
  * browser has nowhere better than localStorage, so this never ships.
  */
 import type { GraphQlTransportProxy } from "../../graphql-foundation/generated/taurpc";
+import { encodeDocumentPath } from "../../runtime/documentAssetUrl";
 import { readEventStream } from "../../runtime/eventStream";
 import {
   PhoneLinkError,
@@ -13,7 +14,9 @@ import {
 } from "./phoneLink";
 
 const BASE = "/phone-link";
-const PROTOCOL = "2";
+const PROTOCOL = "3";
+/** What this page calls itself to the dev server, which signs its frames' reads (`vite.phoneFiles.ts`). */
+const FILE_KEY = crypto.randomUUID();
 const STORAGE_KEY = "ticketry.phone.browser-pairing:v1";
 
 interface Pairing extends PairedMac {
@@ -65,7 +68,14 @@ async function send(path: string, init: RequestInit): Promise<Response> {
 function signedIn(path: string, init: RequestInit = {}): Promise<Response> {
   const pairing = readPairing();
   if (!pairing) return Promise.reject(new PhoneLinkError("removed", "This phone is not paired."));
-  return send(path, { ...init, headers: { ...init.headers, authorization: `Bearer ${pairing.token}` } });
+  return send(path, {
+    ...init,
+    headers: {
+      ...init.headers,
+      authorization: `Bearer ${pairing.token}`,
+      "x-ticketry-phone-file-key": FILE_KEY,
+    },
+  });
 }
 
 function graphQlProxy(streams: Map<string, AbortController>): GraphQlTransportProxy {
@@ -132,5 +142,7 @@ export function createBrowserPhoneLink(): PhoneLink {
     get: async (path) => (await signedIn(path)).json(),
     post: async (path, body) =>
       (await signedIn(path, { method: "POST", body: JSON.stringify(body) })).json(),
+    documentUrl: (documentId, path) =>
+      `/phone-files/${FILE_KEY}/${encodeURIComponent(documentId)}/${encodeDocumentPath(path)}`,
   };
 }

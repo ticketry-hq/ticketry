@@ -67,12 +67,19 @@ function usePressed(names: readonly string[] = []): void {
   const left = useRef([...names]);
   useEffect(() => {
     let frame = 0;
+    let tries = 0;
     const press = () => {
-      const name = left.current.shift();
+      const name = left.current[0];
       if (!name) return;
       const buttons = [...document.querySelectorAll<HTMLButtonElement>(".phone button")];
       const label = (button: HTMLElement) => button.getAttribute("aria-label") ?? button.innerText;
-      buttons.find((button) => label(button).trim() === name)?.click();
+      const button = buttons.find((one) => !one.disabled && label(one).trim() === name);
+      // The layouts with a left column load after the first screen.
+      if (button || ++tries > 180) {
+        left.current.shift();
+        tries = 0;
+        button?.click();
+      }
       frame = requestAnimationFrame(press);
     };
     frame = requestAnimationFrame(press);

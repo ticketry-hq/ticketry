@@ -1,4 +1,4 @@
-# The iPhone app around the Rust library. `bun run phone:iphone` builds the
+# The iPhone and iPad app around the Rust library. `bun run phone:iphone` builds the
 # library and the icon into `generated/`, then turns this into an Xcode project.
 #
 # Kept by hand rather than made by `tauri ios init`: that project builds only
@@ -27,14 +27,23 @@ targets:
         UIUserInterfaceStyle: Dark
         UIRequiredDeviceCapabilities: [arm64]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        # All four, or iPadOS gives the app no split view.
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         CFBundleIcons:
           CFBundlePrimaryIcon:
             CFBundleIconFiles: [AppIcon60x60]
+        CFBundleIcons~ipad:
+          CFBundlePrimaryIcon:
+            CFBundleIconFiles: [AppIcon60x60, AppIcon76x76, AppIcon83.5x83.5]
     settings:
       base:
         PRODUCT_NAME: Ticketry Phone
         PRODUCT_BUNDLE_IDENTIFIER: com.ticketry.phone
-        TARGETED_DEVICE_FAMILY: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
         ARCHS: arm64
         CODE_SIGN_STYLE: Automatic
         CODE_SIGN_IDENTITY: Apple Development

@@ -8,15 +8,11 @@ import { runWorkItemNow } from "../../../features/work-items/internal/runNowTran
 import { compactWorktrackerId, publicWorktrackerId } from "../../../shared/api/generatedWorktracker";
 import { studioApolloClient } from "../../../shared/apollo/client";
 import type { PhoneLink } from "../../link/phoneLink";
-import type { ActionResult, Connection, MoveOption, PhoneActions } from "../phoneData";
+import type { Connection, MoveOption, PhoneActions } from "../phoneData";
 import { createConversationActions } from "./conversationActions";
 import { createIdeaCapture, NoStoryTypeError } from "./ideaCapture";
-import {
-  conversationStartMessage,
-  failureMessage,
-  notConnectedMessage,
-  retryNeeds,
-} from "./refusalMessages";
+import { conversationStartMessage } from "./refusalMessages";
+import { createWhenLive, done, refused } from "./whenLive";
 
 export interface PhoneActionsOptions {
   readonly link: PhoneLink;
@@ -29,27 +25,12 @@ export interface PhoneActionsOptions {
   onSpoke(runId: string): void;
 }
 
-const refused = (message: string) => ({ ok: false, message }) as const;
-const done = { ok: true, value: undefined } as const;
-
 /** Every write the phone makes. None throws: a failure is a sentence to show. */
 export function createPhoneActions(options: PhoneActionsOptions): PhoneActions {
   const { link } = options;
   const ideas = createIdeaCapture(options);
   const conversations = createConversationActions(options);
-
-  async function whenLive<T>(
-    act: () => Promise<ActionResult<T>>,
-    explain: (error: unknown) => string = failureMessage,
-  ): Promise<ActionResult<T>> {
-    const offline = notConnectedMessage(options.connection());
-    if (offline) return refused(offline);
-    try {
-      return await act();
-    } catch (error) {
-      return { ...refused(explain(error)), ...retryNeeds(error) };
-    }
-  }
+  const whenLive = createWhenLive(options.connection);
 
   async function endChat(runId: string): Promise<void> {
     const { data } = await studioApolloClient().mutate({
@@ -73,10 +54,15 @@ export function createPhoneActions(options: PhoneActionsOptions): PhoneActions {
   }
 
   return {
-    start: ({ requestId, ticketId, agent }) => whenLive(async () => {
+    start: ({ requestId, ticketId, agent, pick }) => whenLive(async () => {
       await endFailedChats(ticketId);
       await link.post("/runs/start", {
-        requestId, issueId: ticketId, ...(agent && { provider: agent }),
+        requestId,
+        issueId: ticketId,
+        ...(agent && !pick?.model && { provider: agent }),
+        ...(pick?.model && { choice: pick.model }),
+        ...(pick?.note && { note: pick.note }),
+        ...(pick?.justChat && { justChat: true }),
       });
       return done;
     }),

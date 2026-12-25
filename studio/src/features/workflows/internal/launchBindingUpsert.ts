@@ -5,7 +5,7 @@ import {
   getWorkflowCatalogSnapshot,
   readWorkflowCatalog,
 } from "../queries/projectCatalog";
-import { workflowCatalog } from "./stateMutations";
+import { workflowCatalog } from "./workflowCatalog";
 import type { WorkflowStateWrite } from "./workflowPolicyMutations";
 
 export interface LaunchBindingUpsert extends WorkflowStateWrite {

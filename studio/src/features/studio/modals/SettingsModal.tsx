@@ -135,7 +135,7 @@ export function SettingsModal() {
               {chatAvailable() || phoneLinkOffered() ? (
                 <RailItem
                   active={activeSection === "phone"}
-                  label="Phone"
+                  label="Phone and iPad"
                   onClick={() => setActiveSection("phone")}
                 />
               ) : null}

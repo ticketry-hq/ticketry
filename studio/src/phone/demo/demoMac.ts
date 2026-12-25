@@ -35,8 +35,14 @@ export const REAL_PACE: DemoPace = { answer: 450, start: 1_100, step: 2_200 };
 
 export interface DemoState {
   readonly modules: readonly PhoneModule[];
+  /** Those whose tab the person hid on the Mac. */
+  readonly hiddenModules: readonly PhoneModule[];
   readonly tickets: readonly DemoTicket[];
   readonly runs: ReadonlyMap<string, PhoneRun>;
+  /** Live runs beside the one their ticket shows, the oldest first. */
+  readonly moreRuns: readonly PhoneRun[];
+  /** Runs that are over, the newest first. */
+  readonly endedRuns: readonly PhoneRun[];
   /** The newest first. */
   readonly conversations: readonly PhoneConversation[];
   readonly chats: Readonly<Record<string, RunConversation>>;
@@ -59,6 +65,9 @@ export class DemoMac {
 
   readonly readChats = new Set<string>();
 
+  /** What the iPad's parts should show, such as `changes: "conflict"`. Their own demo data reads it. */
+  readonly situation: { ticket?: string; documents?: string; changes?: string; workflow?: string } = {};
+
   private state: DemoState;
   private readonly listeners = new Set<() => void>();
   private readonly failures = new Map<ActionName, ActionFailure>();
@@ -68,11 +77,14 @@ export class DemoMac {
   private nextNumber = 960;
   private nextRun = 1;
 
-  constructor(private readonly pace: DemoPace = REAL_PACE) {
+  constructor(readonly pace: DemoPace = REAL_PACE) {
     this.state = {
       modules: DEMO_MODULES,
+      hiddenModules: [],
       tickets: demoTickets(),
       runs: new Map(),
+      moreRuns: [],
+      endedRuns: [],
       conversations: [],
       chats: {},
       connection: { state: "live" },
@@ -105,6 +117,26 @@ export class DemoMac {
     return id;
   }
 
+  /** One more live run on a ticket, beside the one it shows. */
+  addRun(ticketNumber: number, label: RunLabel, minutes: number, over: Partial<PhoneRun> & { id: string }): string {
+    const shown = this.state.runs.get(demoId(ticketNumber));
+    const id = this.setRun(ticketNumber, label, minutes, over);
+    const added = this.state.runs.get(demoId(ticketNumber))!;
+    if (shown) {
+      this.change({
+        runs: new Map(this.state.runs).set(demoId(ticketNumber), shown),
+        moreRuns: [...this.state.moreRuns, added],
+      });
+    }
+    return id;
+  }
+
+  /** Every live run of a ticket, the oldest first. */
+  runsOf(ticketId: string): readonly PhoneRun[] {
+    const shown = this.state.runs.get(ticketId);
+    return [...shown ? [shown] : [], ...this.state.moreRuns.filter((run) => run.ticketId === ticketId)];
+  }
+
   setChat(runId: string, chat: RunConversation): void {
     const sequence = (this.state.chats[runId]?.sequence ?? 0) + 1;
     this.change({ chats: { ...this.state.chats, [runId]: { ...chat, sequence } } });
@@ -117,18 +149,24 @@ export class DemoMac {
   }
 
   board(): BoardView {
-    const { boardProblem, modules, tickets, runs, conversations } = this.state;
+    const { boardProblem, modules, hiddenModules, tickets, runs, conversations } = this.state;
     if (boardProblem === "loading") return { status: "loading" };
     if (boardProblem === "failed") {
       return { status: "failed", message: "Studio Mac did not answer. Check that it is awake and that Ticketry is open." };
     }
-    return { status: "ready", board: demoBoard(modules, tickets, runs, conversations) };
+    return { status: "ready", board: demoBoard(modules, tickets, runs, conversations, hiddenModules) };
   }
 
   readonly actions: PhoneActions = {
-    start: ({ requestId, ticketId, agent }) =>
-      this.act("start", { requestId, ticketId, agent }, () =>
-        this.begin(ticketId, agent ?? "claude")),
+    start: ({ requestId, ticketId, agent, pick }) =>
+      this.act("start", { requestId, ticketId, agent, ...(pick && { pick }) }, () => {
+        const before = this.state.runs.get(ticketId);
+        this.begin(ticketId, pick?.model?.provider ?? agent ?? "claude", pick?.note ?? null);
+        // It works beside the one that is there, which the ticket showed until now.
+        if (before && before.label !== "failed") {
+          this.change({ moreRuns: [before, ...this.state.moreRuns] });
+        }
+      }),
     buildNow: ({ requestId, ticketId }) =>
       this.act("buildNow", { requestId, ticketId }, () => {
         this.place(ticketId, "implement");
@@ -244,8 +282,22 @@ export class DemoMac {
 
   private end(runId: string): void {
     const runs = new Map(this.state.runs);
-    for (const [ticketId, run] of runs) if (run.id === runId) runs.delete(ticketId);
-    this.change({ runs });
+    let moreRuns = this.state.moreRuns;
+    const ended = [...runs.values(), ...moreRuns].find(({ id }) => id === runId);
+    for (const [ticketId, run] of runs) {
+      if (run.id !== runId) continue;
+      const next = moreRuns.find((other) => other.ticketId === ticketId);
+      if (next) runs.set(ticketId, next);
+      else runs.delete(ticketId);
+      moreRuns = moreRuns.filter((other) => other !== next);
+    }
+    this.change({
+      runs,
+      moreRuns: moreRuns.filter(({ id }) => id !== runId),
+      ...(ended && {
+        endedRuns: [{ ...ended, since: new Date().toISOString() }, ...this.state.endedRuns],
+      }),
+    });
     this.changeConversation(runId, { ended: "ended" });
     this.append(runId, [], { working: false, request: null });
   }
@@ -257,7 +309,7 @@ export class DemoMac {
   }
 
   private isLive(runId: string): boolean {
-    return [...this.state.runs.values()].some((run) => run.id === runId)
+    return [...this.state.runs.values(), ...this.state.moreRuns].some((run) => run.id === runId)
       || this.state.conversations.some(({ id, ended }) => id === runId && !ended);
   }
 
@@ -269,10 +321,13 @@ export class DemoMac {
     });
   }
 
-  private begin(ticketId: string, agent: string): void {
+  private begin(ticketId: string, agent: string, note: string | null = null): void {
     const number = Number(ticketId.slice(2));
     const id = this.setRun(number, "starting", 0, { id: `run-new-${this.nextRun++}`, agent });
-    this.setChat(id, { ...DEMO_CHATS.working(), entries: [] });
+    this.setChat(id, {
+      ...DEMO_CHATS.working(),
+      entries: note ? entries(id, [["person", note]]) : [],
+    });
     void wait(this.pace.start).then(() => this.goOn(id));
   }
 
@@ -293,6 +348,12 @@ export class DemoMac {
 
   private relabel(runId: string, label: RunLabel): boolean {
     if (!this.isLive(runId)) return false;
+    const beside = this.state.moreRuns.find(({ id }) => id === runId);
+    if (beside) {
+      const next = { ...beside, label, since: new Date().toISOString() };
+      this.change({ moreRuns: this.state.moreRuns.map((run) => run === beside ? next : run) });
+      return true;
+    }
     const conversation = this.state.conversations.find(({ id }) => id === runId);
     const [ticketId, run] = [...this.state.runs.entries()].find(([, { id }]) => id === runId)
       ?? [null, conversation!.run];

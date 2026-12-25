@@ -15,12 +15,14 @@ use futures_util::{stream, StreamExt};
 use reqwest::{Client, Method, RequestBuilder, Response};
 use serde_json::{json, Value};
 use tauri_graphql::{GraphQlEndpoint, TransportApiImpl};
+use ticketry_documents::DocumentsService;
 use ticketry_launch::{ChatHostSlot, TerminalLaunchError};
 use ticketry_phone_link::{PhoneLinkConfig, PhoneLinkHost, PhoneLinkService};
 use ticketry_terminal::{
     TerminalCleanupService, TerminalLaunchCheckpoint, TerminalLaunchRuntime, TerminalLaunchService,
     TerminalRuntimeObservation,
 };
+use ticketry_work_management::AttachmentStorage;
 
 use super::chat_fake::FakeChat;
 
@@ -112,6 +114,9 @@ pub async fn tiny_host(slot: ChatHostSlot) -> PhoneLinkHost {
         terminal_launch: TerminalLaunchService::new(database.clone(), Arc::new(NoTerminal))
             .with_chat_host(slot),
         cleanup: TerminalCleanupService::with_tmux(database.clone()),
+        documents: DocumentsService::new(database.clone()),
+        // Never read: no test over this host has an attachment.
+        attachments: AttachmentStorage::new(std::env::temp_dir().join("no-attachments")),
         database,
     }
 }
@@ -155,7 +160,7 @@ impl Link {
 
     pub fn call(&self, method: Method, path: &str) -> RequestBuilder {
         self.bare(method, path)
-            .header("x-ticketry-phone-protocol", "2")
+            .header("x-ticketry-phone-protocol", "3")
     }
 
     pub async fn try_code(&self, code: &str) -> Response {

@@ -41,8 +41,18 @@ describe("the phone link in a browser", () => {
     expect(init).toMatchObject({
       method: "POST",
       body: "{\"text\":\"Yes\"}",
-      headers: { authorization: "Bearer t0ken", "x-ticketry-phone-protocol": "2" },
+      headers: { authorization: "Bearer t0ken", "x-ticketry-phone-protocol": "3" },
     });
+  });
+
+  it("names a document without the sign-in, by the key its calls carry", async () => {
+    const link = await paired();
+    request.mockResolvedValueOnce(json(200, {}));
+    await link.get("/runs/r/conversation");
+    const { headers } = request.mock.calls[0]![1] as { headers: Record<string, string> };
+    const url = link.documentUrl("doc 1", "a picture/dot.svg");
+    expect(url).toBe(`/phone-files/${headers["x-ticketry-phone-file-key"]}/doc%201/a%20picture/dot.svg`);
+    expect(url).not.toContain("t0ken");
   });
 
   it.each([

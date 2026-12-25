@@ -113,6 +113,7 @@ export function demoBoard(
   tickets: readonly DemoTicket[],
   runs: ReadonlyMap<string, PhoneRun>,
   conversations: readonly PhoneConversation[] = [],
+  hiddenModules: readonly PhoneModule[] = [],
 ): PhoneBoard {
   const childrenOf = new Map<string, PhoneTicket[]>();
   for (const ticket of tickets) {
@@ -124,12 +125,13 @@ export function demoBoard(
   return {
     projectName: "Demo",
     modules,
+    allModules: [...modules, ...hiddenModules],
     states: DEMO_STATES,
     tickets,
     ticketById: new Map(tickets.map((ticket) => [ticket.id, ticket])),
     childrenOf,
     stateById: new Map(DEMO_STATES.map((state) => [state.id, state])),
-    moduleById: new Map(modules.map((module) => [module.id, module])),
+    moduleById: new Map([...modules, ...hiddenModules].map((module) => [module.id, module])),
     runByTicket: runs,
     conversations: [
       ...conversations.filter(({ ended }) => !ended),

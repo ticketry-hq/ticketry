@@ -27,6 +27,8 @@ export interface BoardFeedOptions {
   loadCatalog(projectId: string): Promise<void>;
   /** One ticket changed; its open screen reads it again. */
   onTicketChanged(ticketId: string): void;
+  /** One of its documents or attachments appeared, changed or went away. */
+  onFilesChanged(ticketId: string): void;
   /** One agent did something; its open chat reads on at once. */
   onRunChanged(runId: string): void;
 }
@@ -100,6 +102,10 @@ export function createBoardFeed(options: BoardFeedOptions): BoardFeed {
         catalog.request();
       } else if (fact?.family === "board_preferences" && fact.keys.includes("provider_catalog")) {
         catalog.request();
+      } else if (fact?.family === "document" && fact.scope === "task") {
+        options.onFilesChanged(publicWorktrackerId(fact.ownerId));
+      } else if (fact?.family === "attachments") {
+        options.onFilesChanged(publicWorktrackerId(fact.workItemId));
       }
       return true;
     },

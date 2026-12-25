@@ -42,6 +42,7 @@ export function boardWithoutRuns(
   return {
     projectName: catalog.projectName,
     modules: catalog.modules,
+    allModules: catalog.allModules,
     states: catalog.phoneStates,
     tickets,
     ticketById: new Map(tickets.map((ticket) => [ticket.id, ticket])),

@@ -1,7 +1,9 @@
 //! The app's behaviour against a fake Mac, over real HTTP.
 
 mod calls;
+mod documents;
 mod fake_mac;
+mod git_actions;
 mod streams;
 
 use std::time::Duration;
@@ -17,6 +19,7 @@ use fake_mac::FakeMac;
 const TEST_LIMITS: LinkLimits = LinkLimits {
     connect: Duration::from_secs(5),
     call: Duration::from_millis(600),
+    git_action: Duration::from_millis(3_000),
     silence: Duration::from_millis(600),
 };
 

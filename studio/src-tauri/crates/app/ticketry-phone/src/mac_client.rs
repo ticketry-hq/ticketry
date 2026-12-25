@@ -6,12 +6,13 @@ use reqwest::{redirect, Client, Method, RequestBuilder, Response, Url};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
+use crate::git_actions::is_git_action;
 use crate::link_failure::LinkFailure;
 use crate::mac_address::{normalized_mac_address, PHONE_LINK_BASE_PATH};
 use crate::paired_mac::PairedMac;
 
 const PHONE_LINK_SERVICE: &str = "ticketry-phone-link";
-const PROTOCOL: u64 = 2;
+const PROTOCOL: u64 = 3;
 const PROTOCOL_HEADER: &str = "x-ticketry-phone-protocol";
 
 #[derive(Clone, Copy)]
@@ -19,6 +20,9 @@ pub(crate) struct LinkLimits {
     pub(crate) connect: Duration,
     /// One whole ordinary call, and the wait for a stream to be accepted.
     pub(crate) call: Duration,
+    /// A Git action. The Mac may take 90 seconds to have a commit message
+    /// written, try a second agent for it, and give GitHub 120 seconds more.
+    pub(crate) git_action: Duration,
     /// A stream that sends nothing for this long is dead. The Mac sends a
     /// keep-alive every 15 seconds.
     pub(crate) silence: Duration,
@@ -29,6 +33,7 @@ impl Default for LinkLimits {
         Self {
             connect: Duration::from_secs(5),
             call: Duration::from_secs(30),
+            git_action: Duration::from_secs(300),
             silence: Duration::from_secs(40),
         }
     }
@@ -103,11 +108,16 @@ impl MacClient {
         mac: &PairedMac,
         request: String,
     ) -> Result<String, LinkFailure> {
+        let limit = if is_git_action(&request) {
+            self.limits.git_action
+        } else {
+            self.limits.call
+        };
         let request = self
             .signed(mac, Method::POST, "/graphql")
             .header("content-type", "application/json")
             .body(request);
-        let body = self.answer(request).await?;
+        let body = self.answer(request, limit).await?;
         String::from_utf8(body).map_err(|_| LinkFailure::unexpected_answer())
     }
 
@@ -162,7 +172,7 @@ impl MacClient {
         Err(refusal(response).await)
     }
 
-    fn signed(&self, mac: &PairedMac, method: Method, path: &str) -> RequestBuilder {
+    pub(crate) fn signed(&self, mac: &PairedMac, method: Method, path: &str) -> RequestBuilder {
         self.client
             .request(
                 method,
@@ -172,25 +182,45 @@ impl MacClient {
     }
 
     async fn json(&self, request: RequestBuilder) -> Result<Value, LinkFailure> {
-        serde_json::from_slice(&self.answer(request).await?)
+        serde_json::from_slice(&self.answer(request, self.limits.call).await?)
             .map_err(|_| LinkFailure::unexpected_answer())
     }
 
-    async fn answer(&self, request: RequestBuilder) -> Result<Vec<u8>, LinkFailure> {
-        let response = request
-            .header(PROTOCOL_HEADER, PROTOCOL)
-            .timeout(self.limits.call)
-            .send()
-            .await
-            .map_err(|_| LinkFailure::unreachable())?;
-        if !response.status().is_success() {
-            return Err(refusal(response).await);
-        }
-        let body = response
+    async fn answer(
+        &self,
+        request: RequestBuilder,
+        limit: Duration,
+    ) -> Result<Vec<u8>, LinkFailure> {
+        let body = self
+            .accepted_within(request, limit)
+            .await?
             .bytes()
             .await
             .map_err(|_| LinkFailure::unreachable())?;
         Ok(body.into())
+    }
+
+    /// The Mac's answer once it said yes; its body is still to be read.
+    pub(crate) async fn accepted(&self, request: RequestBuilder) -> Result<Response, LinkFailure> {
+        self.accepted_within(request, self.limits.call).await
+    }
+
+    async fn accepted_within(
+        &self,
+        request: RequestBuilder,
+        limit: Duration,
+    ) -> Result<Response, LinkFailure> {
+        let response = request
+            .header(PROTOCOL_HEADER, PROTOCOL)
+            .timeout(limit)
+            .send()
+            .await
+            .map_err(|_| LinkFailure::unreachable())?;
+        if response.status().is_success() {
+            Ok(response)
+        } else {
+            Err(refusal(response).await)
+        }
     }
 }
 

@@ -1,0 +1,78 @@
+.pad .order-now {
+  margin: 14px 0 8px;
+  color: var(--quiet);
+  font-size: 13px;
+}
+
+.pad .order-moves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.pad .order-moves .tool {
+  flex: 1;
+}
+
+.pad .sheet.picker {
+  display: flex;
+  flex-direction: column;
+  height: min(78vh, calc(var(--visible-height, 100dvh) - 90px));
+}
+
+.pad .sheet.picker > * {
+  flex: none;
+}
+
+.pad .sheet.picker > .picker-list {
+  flex: 1;
+  min-height: 0;
+  margin: 0 -20px -20px;
+  padding: 0 20px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.pad .picks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+}
+
+.pad .pick span {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--quiet);
+  font-size: 13px;
+}
+
+.pad .pick select {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 34px 0 11px;
+  background: #0a0a0a
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%238792a6' stroke-width='2'%3E%3Cpath d='M3 5l4 4 4-4'/%3E%3C/svg%3E")
+    no-repeat right 12px center;
+  border: 1px solid #333a48;
+  border-radius: 0;
+  color: #d6deeb;
+  font: inherit;
+  /* Below 16px an iPad zooms into the box. */
+  font-size: 16px;
+  appearance: none;
+}
+
+.pad .sheet form > .pick {
+  display: block;
+  margin: 6px 0 14px;
+}
+
+.pad .start-panel .agents {
+  margin: 14px 0 8px;
+}
+
+.pad .start-panel p.agents {
+  margin: 14px 0;
+}

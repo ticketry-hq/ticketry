@@ -44,7 +44,7 @@ describe("Settings > Phone panel", () => {
 
   it("says it needs the desktop app when there is no phone runtime", () => {
     render(<PhonePairingPanel />);
-    expect(screen.getByRole("heading", { name: "Phone" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Phone and iPad" })).toBeTruthy();
     expect(screen.getByText("Phone pairing needs the Ticketry desktop app.")).toBeTruthy();
     expect(screen.queryByRole("button")).toBeNull();
   });

@@ -28,10 +28,12 @@ export function AgentChat({
   subject,
   run,
   status,
+  draftKey = subjectKey(subject),
 }: {
   subject: RunSubject;
   run: PhoneRun;
   status: RunStatus;
+  draftKey?: string;
 }) {
   const { board, locked, open, say, showSheet } = usePhoneShell();
   const loaded = usePhoneData().useConversation(isPendingRun(run) ? null : run.id);
@@ -56,7 +58,6 @@ export function AgentChat({
     );
   }, [say, open]);
 
-  const draftKey = subjectKey(subject);
   const replies = useReplies(run.id, draftKey, conversation, saySent);
   const { attempt, send } = usePersonAnswer(run.id, request, saySent);
   const steps = useQuestionSteps(request?.kind === "question" ? request : null, attempt, send);

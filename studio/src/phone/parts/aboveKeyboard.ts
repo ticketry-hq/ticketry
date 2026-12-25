@@ -1,5 +1,5 @@
 /**
- * Keeps the app above an iPhone's keyboard.
+ * Keeps the app above an iPhone's or iPad's keyboard.
  *
  * iOS lays its keyboard over the page and tells it nothing but a smaller
  * visual viewport, then scrolls the page to show the field. The app is one
@@ -9,6 +9,9 @@
 
 /** Less than any keyboard, more than a browser's own moving bars. */
 const KEYBOARD_AT_LEAST = 120;
+
+/** False with a hardware keyboard, whose bar of suggestions is lower than any keyboard. */
+export const isScreenKeyboardUp = () => document.documentElement.classList.contains("keyboard-up");
 
 export function stayAboveKeyboard(page: Window = window): () => void {
   const viewport = page.visualViewport;

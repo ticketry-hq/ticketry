@@ -7,12 +7,13 @@ import { RUN_NOW_TARGET_STATE } from "../../../features/work-items/runNowEligibi
 import { ApiError } from "../../../shared/api/errors";
 import { FoundationGraphQlError } from "../../../shared/apollo/errorLink";
 import { phoneLinkFailure } from "../../link/phoneLinkFailure";
+import { isIpad } from "../../parts/device";
 import type { ActionFailure, Connection } from "../phoneData";
 
 export const OUTCOME_UNKNOWN =
   "Your Mac did not answer. It may have worked, so check before trying again.";
 
-const REMOVED = "Your Mac no longer accepts this phone. Connect it again.";
+const REMOVED = `Your Mac no longer accepts this ${isIpad() ? "iPad" : "phone"}. Connect it again.`;
 const NEEDS_UPDATE = "This app and Ticketry on your Mac are different versions. Update both.";
 const REFUSED = "Ticketry on your Mac refused this. Check it there.";
 
@@ -130,7 +131,7 @@ const sentence = (code: unknown): string =>
   (typeof code === "string" ? SENTENCES[code] : undefined) ?? REFUSED;
 
 /** The Mac's own code: `code` on the error is narrowed to the ones the desktop knows. */
-const graphQlCode = (error: unknown): unknown =>
+export const graphQlCode = (error: unknown): unknown =>
   error instanceof FoundationGraphQlError ? error.extensions.code ?? error.code : null;
 
 function bodyCode(body: unknown): unknown {

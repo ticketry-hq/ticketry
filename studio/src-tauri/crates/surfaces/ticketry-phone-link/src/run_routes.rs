@@ -15,6 +15,8 @@ use serde_json::{json, Value};
 use ticketry_agent_execution::{launch_run_item, RunItemRequest};
 use ticketry_launch::{ConversationRead, Delivery, PersonAnswer, RunHost};
 use ticketry_runs::RunHostKind;
+use ticketry_settings::LaunchChoice;
+use ticketry_work_management::LaunchPick;
 
 use crate::{
     refusal::Refusal,
@@ -35,6 +37,13 @@ struct StartBody {
     request_id: String,
     issue_id: String,
     provider: Option<String>,
+    /// The model and effort picked for this run alone.
+    choice: Option<LaunchChoice>,
+    /// What the person adds for the agent.
+    note: Option<String>,
+    /// Talk about the ticket without the stage's own instructions.
+    #[serde(default)]
+    just_chat: bool,
 }
 
 pub(crate) async fn start(
@@ -50,6 +59,12 @@ pub(crate) async fn start(
         chat_environment_id: None,
         provider: request.provider,
         request_identity: Some(key),
+        pick: LaunchPick {
+            choice: request.choice,
+            note: request.note,
+            just_chat: request.just_chat,
+            ..Default::default()
+        },
         ..Default::default()
     };
     let run = to_its_end(async move {

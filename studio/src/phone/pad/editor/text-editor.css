@@ -1,0 +1,133 @@
+.pad .text-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 900px;
+  margin: 6px 0 14px;
+}
+
+.pad .editor-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
+}
+
+.pad .editor-bar .inline {
+  margin: 0;
+  color: var(--amber);
+}
+
+.pad .editor-modes {
+  display: flex;
+  border: 1px solid #333a48;
+}
+
+.pad .editor-modes button {
+  min-width: 88px;
+  min-height: 44px;
+  background: none;
+  border: 0;
+  color: var(--quiet);
+  font-weight: 600;
+}
+
+.pad .editor-modes button[aria-pressed="true"] {
+  background: #1d2740;
+  color: #fff;
+}
+
+.pad .text-editor textarea,
+.pad .editor-preview {
+  width: 100%;
+  min-height: 300px;
+  height: min(56vh, calc(var(--visible-height, 100dvh) - 330px));
+  padding: 14px;
+  overflow: auto;
+  background: #0d0f13;
+  border: 1px solid #333a48;
+}
+
+.pad .text-editor textarea {
+  color: #d6deeb;
+  font-family: ui-monospace, "JetBrains Mono Variable", Menlo, monospace;
+  /* Below 16px an iPad zooms into the box. */
+  font-size: 16px;
+  font-variant-ligatures: none;
+  line-height: 1.5;
+  resize: none;
+}
+
+.keyboard-up .pad .text-editor textarea {
+  min-height: 110px;
+}
+
+/* A keyboard takes half of a sideways iPad, so the rest goes to the text. */
+@media (orientation: landscape) {
+  .keyboard-up .pad:has(.text-editor):not(:has(.work-head input:focus)) .work-head {
+    display: none;
+  }
+
+  .keyboard-up .pad .text-editor textarea {
+    height: calc(var(--visible-height, 100dvh) - 236px);
+  }
+}
+
+/* Always in reach, however far the page around the editor is scrolled. */
+.pad .editor-actions {
+  position: sticky;
+  /* The screen's own padding, so that no text shows below the bar. */
+  bottom: -16px;
+  z-index: 1;
+  margin-top: -8px;
+  padding: 8px 0;
+  background: #0a0a0a;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pad .comparison-title {
+  color: var(--amber);
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.pad .comparison-title:focus {
+  outline: none;
+}
+
+.pad .comparison {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 10px;
+}
+
+.pad .version {
+  max-height: 50vh;
+  overflow: auto;
+  background: #0d0f13;
+  border: 1px solid #333a48;
+}
+
+.pad .version h3 {
+  position: sticky;
+  top: 0;
+  margin: 0;
+  padding: 10px 14px;
+  background: #171a20;
+  font-size: 13px;
+}
+
+.pad .version pre {
+  margin: 0;
+  padding: 10px 14px;
+  font: 13px/1.6 ui-monospace, "JetBrains Mono Variable", Menlo, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.pad .version .only-here {
+  background: #2a2418;
+}

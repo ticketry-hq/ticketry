@@ -58,4 +58,10 @@ export interface PhoneLink {
   /** A phone link call under `/runs/`. Throws {@link PhoneLinkError}. */
   get<T>(path: `/runs/${string}`): Promise<T>;
   post<T>(path: `/runs/${string}`, body: unknown): Promise<T>;
+  /**
+   * Where a document, or a file beside it, is read. Good for a frame too: it
+   * says nothing about the sign-in. The document `attachments` holds the
+   * attachments, by their id.
+   */
+  documentUrl(documentId: string, path: string): string;
 }

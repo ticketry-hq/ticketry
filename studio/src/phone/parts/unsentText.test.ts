@@ -45,9 +45,15 @@ describe("text the Mac has not taken yet", () => {
       localStorage.setItem("ticketry-phone.unsent:v1", broken);
       expect(createUnsentText().read()).toEqual({
         replies: {}, outgoing: [], idea: { name: "", description: "", moduleId: null },
-        conversation: EMPTY_CONVERSATION,
+        conversation: EMPTY_CONVERSATION, edits: {},
       });
     }
+  });
+
+  it("keeps an edited text with what it started from, and drops a broken one", () => {
+    const draft = { text: "mine", startedFrom: "before", version: "v1" };
+    createUnsentText().update(() => ({ edits: { a: draft, b: { text: 7 } as never } }));
+    expect(createUnsentText().read().edits).toEqual({ a: draft });
   });
 
   it("leaves nothing behind when the phone leaves its Mac", () => {

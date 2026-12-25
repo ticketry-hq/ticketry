@@ -5,11 +5,13 @@
 //!
 //! It is off until someone turns it on, and every phone holds its own
 //! sign-in that can be taken away. What a phone may do is what Ticketry
-//! already does: the installed GraphQL endpoint, Run item, and the chat
-//! host's own conversation calls. Nothing here opens or migrates a database.
+//! already does: the installed GraphQL endpoint, Run item, the chat host's own
+//! conversation calls, and reading a document's or attachment's file. Nothing
+//! here opens or migrates a database.
 
 mod admission;
 mod event_stream;
+mod file_routes;
 mod graphql_routes;
 mod link_configuration;
 mod paired_devices;

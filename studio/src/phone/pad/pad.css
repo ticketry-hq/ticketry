@@ -1,0 +1,523 @@
+/* The layouts with a left column, after the approved iPad design. The phone's
+   colours, controls and lists stay; only what surrounds them is new. */
+@import "./ticket/ticket-work.css";
+
+.phone.pad {
+  --edge-left: max(24px, env(safe-area-inset-left));
+  --edge-right: max(24px, env(safe-area-inset-right));
+  max-width: none;
+}
+
+.pad .stage {
+  position: relative;
+}
+
+.pad .stage > .pad-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+/* Top: the list's button, every module, the open ones, Now. */
+.pad .pad-top {
+  display: flex;
+  height: 50px;
+  padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  background: #111317;
+  border-bottom: 1px solid var(--line);
+  font-weight: 600;
+}
+
+.pad .bar-button {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 50px;
+  height: 49px;
+  padding: 0 14px;
+  background: none;
+  border: 0;
+  border-right: 1px solid var(--line);
+  color: var(--accent);
+}
+
+.pad .bar-button.named {
+  color: #d6deeb;
+}
+
+.pad .bar-button.now {
+  border-right: 0;
+  border-left: 1px solid var(--line);
+}
+
+.pad .bar-button[aria-pressed="true"] {
+  background: #1c1810;
+  box-shadow: inset 0 -2px var(--amber);
+}
+
+.pad .bar-button:disabled {
+  opacity: 0.45;
+}
+
+.pad .bar-button .count {
+  margin-left: 2px;
+}
+
+.pad .down {
+  display: grid;
+  color: var(--quiet);
+  transform: rotate(90deg);
+}
+
+.pad .module-tabs {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  padding-right: 36px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent);
+}
+
+.pad .module-tabs::-webkit-scrollbar,
+.pad .work-tabs::-webkit-scrollbar,
+.pad .column-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.pad .module-tab {
+  flex: none;
+  display: flex;
+  height: 49px;
+  border-right: 1px solid var(--line);
+}
+
+.pad .module-tab button {
+  min-width: 44px;
+  padding: 0 17px;
+  background: none;
+  border: 0;
+  color: var(--quiet);
+  white-space: nowrap;
+}
+
+.pad .module-tab.chosen {
+  background: #0a0a0a;
+  box-shadow: inset 0 -2px var(--accent);
+}
+
+.pad .module-tab.chosen button {
+  color: #fff;
+}
+
+.pad .module-tab .close {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  margin-left: -12px;
+  color: var(--quiet);
+}
+
+/* Left column. */
+.pad .pad-column {
+  width: 320px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding-left: env(safe-area-inset-left);
+  background: #0a0a0a;
+  border-right: 1px solid var(--line);
+}
+
+.pad .pad-column.drawer {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 3;
+  width: 340px;
+  box-shadow: 16px 0 50px #000c;
+  animation: pad-slide 0.18s ease-out;
+}
+
+.pad .column-shade {
+  z-index: 2;
+}
+
+@keyframes pad-slide {
+  from {
+    transform: translateX(-40px);
+    opacity: 0;
+  }
+}
+
+.pad .column-top {
+  display: flex;
+  align-items: center;
+  padding: 10px 4px 6px 12px;
+}
+
+.pad .idea-box {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 6px;
+}
+
+.pad .idea-box input {
+  min-height: 44px;
+  padding: 9px 12px;
+}
+
+.pad .idea-box .btn {
+  width: auto;
+  min-height: 44px;
+}
+
+.pad .column-title {
+  padding: 14px 14px 8px;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.pad .column-scroll {
+  flex: 1;
+  min-height: 0;
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.pad .column-note {
+  padding: 6px 14px 10px 33px;
+  color: var(--quiet);
+  font-size: 13px;
+}
+
+.pad .column-note.warn {
+  margin: 0;
+  padding-left: 14px;
+  color: var(--amber);
+}
+
+.pad .group-head {
+  display: flex;
+  align-items: center;
+}
+
+.pad .group-head .fold {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 8px 0 11px;
+  background: none;
+  border: 0;
+  color: #d6deeb;
+  font-size: 14px;
+  font-weight: 650;
+  text-align: left;
+}
+
+.pad .group-head .fold svg {
+  flex: none;
+  color: #8792a6;
+}
+
+.pad .group-head i,
+.pad .tool i {
+  flex: none;
+  width: 9px;
+  height: 9px;
+}
+
+.pad .group-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pad .group-head small {
+  font-weight: 400;
+}
+
+.pad .group-head .count {
+  margin-left: auto;
+}
+
+.pad .group-action {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  background: none;
+  border: 0;
+  color: var(--accent);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.pad .group-action.gear {
+  display: grid;
+  place-items: center;
+  flex: none;
+  padding: 0;
+  color: #8792a6;
+}
+
+.pad .group-action:disabled {
+  opacity: 0.45;
+}
+
+.pad .story-row {
+  position: relative;
+}
+
+.pad .story-row > .count {
+  position: absolute;
+  right: 14px;
+  bottom: 9px;
+}
+
+.pad .twist {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 1;
+  /* A finger's width, over the start of the name. */
+  width: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0 11px 0 0;
+  background: none;
+  border: 0;
+  color: #8792a6;
+}
+
+/* Finger-sized, though the column gives it less room. */
+.pad .twist::after {
+  content: "";
+  position: absolute;
+  inset: 0 -11px 0 0;
+}
+
+.pad .twist[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+
+.pad .column-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 50px;
+  padding: 8px 14px 9px 33px;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid #161a22;
+  text-align: left;
+}
+
+.pad .column-row.child {
+  min-height: 46px;
+  padding-left: 52px;
+}
+
+.pad .column-row b {
+  display: block;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pad .column-row small {
+  display: block;
+  color: var(--quiet);
+  font-size: 12px;
+}
+
+.pad .column-row .outside {
+  color: var(--accent);
+}
+
+.pad .column-row.wait {
+  background: #1c1810;
+  box-shadow: inset 3px 0 var(--amber);
+}
+
+.pad .column-row.chosen {
+  background: #1d2740;
+  box-shadow: inset 3px 0 var(--accent);
+}
+
+.pad .column-row:active {
+  background: #1d2230;
+}
+
+.pad .column-scroll .show-more {
+  padding: 0 14px 0 33px;
+}
+
+/* Work area. */
+.pad .pane-frame {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+
+.pad .pane {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.pad .pane > * {
+  flex: none;
+}
+
+.pad .pane > .screen,
+.pad .pane-frame > .screen {
+  flex: 1;
+  min-height: 0;
+  padding: 18px var(--edge-right) 24px var(--edge-left);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.pad .pane > .screen.out,
+.pad .pane-frame > .screen.out {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+/* A line of text stays readable however wide the window is. */
+.pad .chat,
+.pad .screen .md,
+.pad .screen .p {
+  max-width: 780px;
+}
+
+.pad .chat {
+  width: 100%;
+}
+
+.pad .centered {
+  max-width: 400px;
+}
+
+.pad .pane > .dock {
+  padding: 10px var(--edge-right) max(10px, env(safe-area-inset-bottom)) var(--edge-left);
+}
+
+.pad .pane > .dock > .btn {
+  width: auto;
+  min-width: 220px;
+}
+
+.pad .back-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 var(--edge-right) 0 14px;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid #161a22;
+  color: var(--accent);
+  text-align: left;
+}
+
+.pad .back-bar span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The first heading needs no more room than the edge already gives it. */
+.pad .screen.work > section:first-child > .h {
+  margin-top: 0;
+}
+
+.pad .overview .column-row,
+.pad .screen.work .column-row {
+  padding-left: 14px;
+  border: 1px solid #333a48;
+  margin-top: 8px;
+  background-color: #0f1013;
+}
+
+.pad .screen.work .column-row.wait {
+  background-color: #1c1810;
+}
+
+/* Sheets stand in the middle: the bottom edge is far from where the eyes are. */
+.pad .sheet {
+  inset: max(60px, 9vh) auto auto 50%;
+  width: min(520px, calc(100% - 48px));
+  max-height: min(78vh, calc(var(--visible-height, 100dvh) - 90px));
+  padding: 18px 20px 20px;
+  border: 1px solid #3a4252;
+  box-shadow: 0 16px 50px #000c;
+  transform: translateX(-50%);
+  animation: phone-in 0.15s ease-out;
+}
+
+.pad .sheet .btn + .btn {
+  margin-top: 8px;
+}
+
+.pad .sheet.modules-panel {
+  inset: calc(env(safe-area-inset-top) + 50px) auto auto 50px;
+  width: 330px;
+  padding: 12px 16px;
+  transform: none;
+}
+
+.pad .module-choice {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+}
+
+.pad .module-choice .row {
+  flex: 1;
+  min-width: 0;
+  border-bottom: 0;
+}
+
+.pad .toast {
+  left: 50%;
+  right: auto;
+  width: max-content;
+  max-width: min(560px, calc(100% - 32px));
+  transform: translateX(-50%);
+}
+
+.pad .toast-place.at-dock .toast {
+  bottom: max(76px, calc(env(safe-area-inset-bottom) + 70px));
+}
+
+@media (hover: hover) {
+  .pad .column-row:not(.chosen, .wait):hover {
+    background: #12151b;
+  }
+
+  .pad .bar-button:hover:enabled,
+  .pad .module-tab button:hover,
+  .pad .work-tabs button:hover {
+    color: #fff;
+  }
+}

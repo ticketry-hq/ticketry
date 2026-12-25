@@ -12,8 +12,9 @@ use serde::de::DeserializeOwned;
 use tokio_util::sync::CancellationToken;
 
 use crate::{
-    admission, graphql_routes, paired_devices::PairedDevices, pairing_code::PairingCodes,
-    pairing_routes, refusal::Refusal, run_routes, PhoneLinkConfig, PhoneLinkHost,
+    admission, file_routes, graphql_routes, paired_devices::PairedDevices,
+    pairing_code::PairingCodes, pairing_routes, refusal::Refusal, run_routes, PhoneLinkConfig,
+    PhoneLinkHost,
 };
 
 const BASE_PATH: &str = "/phone-link";
@@ -38,6 +39,11 @@ pub(crate) fn router(link: LinkState) -> Router {
     let paired = Router::new()
         .route("/graphql", post(graphql_routes::execute))
         .route("/graphql/subscribe", post(graphql_routes::subscribe))
+        .route(
+            "/documents/{document_id}/{*asset_path}",
+            get(file_routes::document),
+        )
+        .route("/attachments/{id}", get(file_routes::attachment))
         .route("/runs/start", post(run_routes::start))
         .route("/runs/{run_id}/conversation", get(run_routes::conversation))
         .route("/runs/{run_id}/reply", post(run_routes::reply))

@@ -14,6 +14,7 @@ use ticketry_graphql_schema::{
 };
 use ticketry_phone_link::PhoneLinkHost;
 use ticketry_terminal::TerminalCleanupService;
+use ticketry_work_management::AttachmentStorage;
 
 use super::chat_fake::FakeChat;
 use super::link_fixture::{Link, Phone};
@@ -22,9 +23,10 @@ pub struct RealBoard {
     pub link: Link,
     pub chat: Arc<FakeChat>,
     pub folder: tempfile::TempDir,
+    /// Where the board keeps its database and attachments.
+    pub board: tempfile::TempDir,
     adopted: AdoptedWorktracker,
     _owned: DataDirectoryGuard,
-    _board: tempfile::TempDir,
 }
 
 impl RealBoard {
@@ -49,6 +51,8 @@ impl RealBoard {
                 api,
                 terminal_launch: adopted.runtime.terminal_launch_service(),
                 cleanup: TerminalCleanupService::with_tmux(database.clone()),
+                documents: adopted.runtime.documents().clone(),
+                attachments: AttachmentStorage::new(board.path().join("media")),
                 database,
             },
             chat.clone(),
@@ -60,8 +64,12 @@ impl RealBoard {
             folder: tempfile::tempdir().unwrap(),
             adopted,
             _owned: owned,
-            _board: board,
+            board,
         }
+    }
+
+    pub fn database(&self) -> &sea_orm::DatabaseConnection {
+        self.adopted.runtime.commands()
     }
 
     pub fn start_chat_host(&self) {

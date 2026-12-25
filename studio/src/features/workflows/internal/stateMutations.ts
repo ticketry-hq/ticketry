@@ -1,7 +1,6 @@
 import { compactWorktrackerId } from "../../../shared/api/generatedWorktracker";
 import type { State, StateCreate, StatePatch } from "../../../shared/api/types";
 import { declareMutation, refreshRead } from "../../../shared/apollo/declaredMutation";
-import { WorkTrackerProjectOpenDocument } from "../../projects";
 import { WorkTrackerWorkItemsDocument } from "../../work-items";
 import {
   CreateWorkTrackerStateDocument,
@@ -9,10 +8,7 @@ import {
   ReorderWorkTrackerStatesDocument,
   UpdateWorkTrackerStateDocument,
 } from "../generated/workflows.documents";
-
-/** The workflow catalog: every state, issue type and per-type workflow setting. */
-export const workflowCatalog = (projectId: string) =>
-  refreshRead(WorkTrackerProjectOpenDocument, { projectId: compactWorktrackerId(projectId) });
+import { workflowCatalog } from "./workflowCatalog";
 
 export interface StateCreation {
   projectId: string;

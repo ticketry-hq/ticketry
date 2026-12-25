@@ -2,6 +2,8 @@
 
 mod chat_fake;
 mod conversation_start;
+mod file_reads;
+mod git_actions;
 mod graphql;
 mod lifecycle;
 mod link_fixture;

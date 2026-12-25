@@ -2,6 +2,7 @@
  * The phone link inside the app: every call is a command of the app's Rust,
  * which holds the sign-in (`crates/app/ticketry-phone`).
  */
+import { desktopDocumentUrl } from "../../runtime/documentAssetUrl";
 import { PhoneLinkError, type PairedMac, type PhoneLink } from "./phoneLink";
 import { phoneLinkFailure } from "./phoneLinkFailure";
 
@@ -42,5 +43,7 @@ export function createTauriPhoneLink(
     },
     get: (path) => call("phone_call", { method: "GET", path }),
     post: (path, body) => call("phone_call", { method: "POST", path, body }),
+    // The app serves the same scheme as the Mac's own window.
+    documentUrl: (documentId, path) => desktopDocumentUrl(documentId, path),
   };
 }

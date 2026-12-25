@@ -10,18 +10,27 @@ import { agentProblem, folderProblem } from "./conversationOptions";
 import { PHONE_AGENTS, type PhoneCatalog } from "./phoneCatalog";
 import { hasLiveRun, isSatisfied, moduleOf, stageBinding, suggestedAgent } from "./stageRules";
 
+/** Why no agent can work on this ticket at all, or null. */
+export function ticketProblem(board: PhoneBoard, ticket: PhoneTicket): string | null {
+  const state = board.stateById.get(ticket.stateId);
+  const module = moduleOf(board, ticket);
+  if (isResolved(state)) return `This ticket is ${state?.name}. Move it back first to start an agent.`;
+  if (!module) return "This ticket is not in a module, so an agent has no folder to work in.";
+  return folderProblem(module);
+}
+
+/** What to do about a state that tells an agent nothing. */
+export const noAgentFor = (stateName: string | undefined) =>
+  `No agent is set up for ${stateName ?? "this state"}. Move the ticket first, or set one up in Ticketry on the Mac.`;
+
 function whyBlocked(
   board: PhoneBoard,
   catalog: PhoneCatalog,
   ticket: PhoneTicket,
   canStartHere: boolean,
 ): string | null {
-  const state = board.stateById.get(ticket.stateId);
-  const module = moduleOf(board, ticket);
-  if (isResolved(state)) return `This ticket is ${state?.name}. Move it back first to start an agent.`;
-  if (!module) return "This ticket is not in a module, so an agent has no folder to work in.";
-  const noFolder = folderProblem(module);
-  if (noFolder) return noFolder;
+  const problem = ticketProblem(board, ticket);
+  if (problem) return problem;
   if (hasLiveRun(board, ticket)) {
     const otherMac = board.runByTicket.get(ticket.id)?.otherMac;
     return otherMac
@@ -30,10 +39,7 @@ function whyBlocked(
   }
   const noAgent = agentProblem(catalog);
   if (noAgent) return noAgent;
-  if (!canStartHere) {
-    return `No agent is set up for ${state?.name ?? "this state"}. Move the ticket first, or set one up in Ticketry on the Mac.`;
-  }
-  return null;
+  return canStartHere ? null : noAgentFor(board.stateById.get(ticket.stateId)?.name);
 }
 
 const NOT_ON_THE_BOARD: StartOptions = {

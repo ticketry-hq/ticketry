@@ -44,5 +44,7 @@ export function useSheetAction() {
     },
     [],
   );
-  return { busy, problem, run };
+  /** For a sheet that stays open after it worked, to take the next request. */
+  const goOn = useCallback(() => setBusy(false), []);
+  return { busy, problem, run, goOn };
 }

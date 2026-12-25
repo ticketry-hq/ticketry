@@ -28,7 +28,7 @@ function markedFiles(): string[] {
 // server (Phase 6) 939 to 946, each added as its slice lands. Multi-device
 // (CDN-3623) holds 947 onward; 985 is the attachment
 // sync case already cited by the board-sharing feature map. The Ticketry phone
-// app (CDN-3980) holds 1002 and 1003.
+// app (CDN-3980) holds 1002 and 1003. iPad merge recovery (CDN-4101) holds 1004.
 const acceptanceIds = [
   ...Array.from({ length: 930 }, (_, index) =>
 
@@ -91,6 +91,7 @@ const acceptanceIds = [
   "1001",
   "1002",
   "1003",
+  "1004",
 ];
 
 describe("overhaul acceptance gate", () => {

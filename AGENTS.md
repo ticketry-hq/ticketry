@@ -29,8 +29,11 @@ only service commands as supporting development tools, not as a separate product
 The phone app is a second entry over the same shared code: `studio/phone.html` →
 `studio/src/phone/main.tsx`, in the Tauri shell
 `studio/src-tauri/crates/app/ticketry-phone`. `bun run phone:dev` opens it as a
-window; `bun run phone:iphone` builds it for a connected iPhone (needs Xcode with
-an Apple account and `xcodegen`, not the simulator). It reaches its own Mac through the phone link (`ticketry-phone-link`),
+window; `bun run phone:iphone` builds it for a connected iPhone or iPad (needs Xcode
+with an Apple account and `xcodegen`, not the simulator), and
+`bun run phone:iphone "<device name>"` says which when several are connected. The
+same app runs on both; its window's width picks the phone's screens or the iPad's
+layouts in `studio/src/phone/pad`. It reaches its own Mac through the phone link (`ticketry-phone-link`),
 which is off by default and listens on `127.0.0.1:45210`; see
 [ADR 0018](studio/docs/adr/0018-the-phone-is-a-client-of-your-own-mac.md).
 

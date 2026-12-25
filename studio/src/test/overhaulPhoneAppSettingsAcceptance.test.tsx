@@ -42,8 +42,8 @@ async function openPhoneSettings(): Promise<HTMLElement> {
   );
   fireEvent.click(screen.getByRole("button", { name: "Open Settings" }));
   const dialog = await screen.findByRole("dialog", { name: "Studio settings" });
-  fireEvent.click(within(dialog).getByRole("tab", { name: "Phone" }));
-  await within(dialog).findByRole("heading", { name: "Ticketry on your phone" });
+  fireEvent.click(within(dialog).getByRole("tab", { name: "Phone and iPad" }));
+  await within(dialog).findByRole("heading", { name: "Ticketry on your phone and iPad" });
   return dialog;
 }
 
@@ -91,7 +91,7 @@ describe("overhaul acceptance — Ticketry phone app settings", () => {
     installPhoneLink();
     const both = await openPhoneSettings();
     const headings = within(both).getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
-    expect(headings.indexOf("Ticketry on your phone")).toBeLessThan(headings.indexOf("T3 Code on your phone"));
+    expect(headings.indexOf("Ticketry on your phone and iPad")).toBeLessThan(headings.indexOf("T3 Code on your phone"));
     expect(headings).toContain("T3 Code on your phone");
     expect(within(both).getByText(/The T3 Code app pairs separately, further down\./)).toBeTruthy();
     cleanup();

@@ -4,6 +4,15 @@ import { createConversationModule, removeConversationModule } from "../conversat
 import {
   phoneConversationDemoCases, phoneConversationLinkCases, type PhoneConversationContext,
 } from "../phone-conversation-support";
+import { padChangesCases } from "../phone-pad-changes-support";
+import {
+  createPadDocumentsContext, padDocumentCases, removePadDocumentsContext, type PadDocumentsContext,
+} from "../phone-pad-documents-support";
+import {
+  createPadBoardContext, padShellDemoCases, padShellLinkCases, type PadBoardContext,
+} from "../phone-pad-shell-support";
+import { padTicketDemoCases, padTicketLinkCases } from "../phone-pad-ticket-support";
+import { padStateRules } from "../phone-pad-workflow-support";
 import { createModule, createWorkItem, getWorkItems, getWorkspace } from "../support";
 import { ensureWorkflowFixture } from "../workflow-fixture";
 import { featureSuite } from "./featureSuite";
@@ -273,9 +282,9 @@ featureSuite("phone-app", { isolation: "suite" }, () => {
     await expect(page.getByTestId("module-workspace-region")).toBeVisible();
     await page.getByRole("button", { name: "Open Settings" }).click();
     const dialog = page.getByRole("dialog", { name: "Studio settings" });
-    await dialog.getByRole("tab", { name: "Phone", exact: true }).click();
-    await expect(dialog.getByRole("region", { name: "Phone", exact: true })).toBeVisible();
-    await expect(dialog.getByRole("region", { name: "Ticketry on your phone" })).toHaveCount(0);
+    await dialog.getByRole("tab", { name: "Phone and iPad", exact: true }).click();
+    await expect(dialog.getByRole("region", { name: "Phone and iPad", exact: true })).toBeVisible();
+    await expect(dialog.getByRole("region", { name: "Ticketry on your phone and iPad" })).toHaveCount(0);
   });
 
   test.describe("agents, on the page's invented data", () => {
@@ -398,6 +407,149 @@ featureSuite("phone-app", { isolation: "suite" }, () => {
 
     test("Close chat asks first, then takes the chat off the list", { tag: "@case-phone-app-conversation-close" }, async ({ page }) => {
       await phoneConversationDemoCases.conversationClose(page);
+    });
+  });
+
+  test.describe("the board on an iPad", () => {
+    let board: PadBoardContext;
+    const pad = () => ({ ...board, pair });
+    test.beforeAll(async ({ request }) => { board = await createPadBoardContext(request); });
+
+    test("modules open and close here only, with Undo, and stay so after a reload", { tag: "@case-phone-app-pad-modules" }, async ({ page, request }) => {
+      await padShellLinkCases.modules(page, pad(), request);
+    });
+
+    test("turning, narrowing, widening and a restart keep the open ticket", { tag: "@case-phone-app-pad-place" }, async ({ page, request }) => {
+      await padShellLinkCases.place(page, pad(), request);
+    });
+
+    test("the list takes an idea, searches, unfolds a Story and remembers a fold", { tag: "@case-phone-app-pad-list" }, async ({ page, request }) => {
+      await padShellLinkCases.list(page, pad(), request);
+    });
+
+    test("without the Mac the board stays, words are kept and changes are locked", { tag: "@case-phone-app-pad-offline" }, async ({ page, request }) => {
+      test.setTimeout(60_000);
+      await padShellLinkCases.offline(page, pad(), request);
+    });
+
+    test("one state's rules are saved for a ticket type, and never over newer ones", { tag: "@case-phone-app-pad-rules" }, async ({ page, request }) => {
+      await padStateRules(page, pad(), request);
+    });
+
+    test("after several answers in Now there is one way back", { tag: "@case-phone-app-pad-now" }, async ({ page }) => {
+      await padShellDemoCases.now(page);
+    });
+
+    test("a folded state still counts who waits in it", { tag: "@case-phone-app-pad-folded-waiting" }, async ({ page }) => {
+      await padShellDemoCases.foldedWaiting(page);
+    });
+
+    test("upright, the list slides over the ticket and gives focus back", { tag: "@case-phone-app-pad-sliding-list" }, async ({ page }) => {
+      await padShellDemoCases.slidingList(page);
+    });
+  });
+
+  test.describe("a whole ticket on an iPad", () => {
+    test.use({ viewport: { width: 1194, height: 834 } });
+
+    test("a description is previewed and saved, and asks when it changed on the Mac meanwhile", { tag: "@case-phone-app-pad-description" }, async ({ page, request }) => {
+      await padTicketLinkCases.describe({ page, request, pair });
+    });
+
+    test("words being written survive turning, a narrow window and a restart", { tag: "@case-phone-app-pad-draft" }, async ({ page, request }) => {
+      await padTicketLinkCases.draft({ page, request, pair });
+    });
+
+    test("title, next state, type and parent are changed from the header", { tag: "@case-phone-app-pad-ticket-header" }, async ({ page, request }) => {
+      await padTicketLinkCases.header({ page, request, pair });
+    });
+
+    test("sub-tickets, blockers and the place in the list", { tag: "@case-phone-app-pad-ticket-relations" }, async ({ page, request }) => {
+      await padTicketLinkCases.relations({ page, request, pair });
+    });
+
+    test("a ticket is deleted only after a question, and never with sub-tickets", { tag: "@case-phone-app-pad-ticket-delete" }, async ({ page, request }) => {
+      await padTicketLinkCases.remove({ page, request, pair });
+    });
+
+    test("a review finding shows its place, and is cancelled after a question", { tag: "@case-phone-app-pad-finding" }, async ({ page, request }) => {
+      await padTicketLinkCases.finding({ page, request, pair });
+    });
+
+    test("a start takes a kind, a model and a message", { tag: "@case-phone-app-pad-start" }, async ({ page }) => {
+      await padTicketDemoCases.start(page);
+    });
+
+    test("several chats on one ticket are tabs with their own replies", { tag: "@case-phone-app-pad-several-chats" }, async ({ page }) => {
+      await padTicketDemoCases.severalChats(page);
+    });
+
+    test("an earlier chat is read, and a terminal agent resumed", { tag: "@case-phone-app-pad-earlier-chats" }, async ({ page }) => {
+      await padTicketDemoCases.earlier(page);
+    });
+  });
+
+  test.describe("documents on an iPad", () => {
+    test.use({ viewport: { width: 1194, height: 834 } });
+    let context: PadDocumentsContext;
+    test.beforeAll(async ({ request }) => { context = await createPadDocumentsContext(request); });
+    test.afterAll(async () => { if (context) await removePadDocumentsContext(context); });
+
+    test("a Markdown document is read formatted, keeps its place, and comes and goes by itself", { tag: "@case-phone-app-pad-document" }, async ({ page, request }) => {
+      await padDocumentCases.markdown(page, request, { context, pair });
+    });
+
+    test("a design runs with its scripts and images and reaches nothing of the app", { tag: "@case-phone-app-pad-design" }, async ({ page, request }) => {
+      await padDocumentCases.design(page, request, { context, pair });
+    });
+
+    test("an edited document is saved to its file, and asks when the file changed meanwhile", { tag: "@case-phone-app-pad-document-edit" }, async ({ page, request }) => {
+      await padDocumentCases.edit(page, request, { context, pair });
+    });
+
+    test("attachments open in the app and leave the ticket after a question", { tag: "@case-phone-app-pad-attachments" }, async ({ page, request }) => {
+      await padDocumentCases.attachments(page, request, { context, pair });
+    });
+
+    test("a document says it needs the Mac when it is away", { tag: "@case-phone-app-pad-documents-offline" }, async ({ page }) => {
+      await padDocumentCases.offline(page);
+    });
+  });
+
+  test.describe("changes and Git on an iPad", () => {
+    test.use({ viewport: { width: 1194, height: 834 } });
+
+    test("a worktree is created once its folder is trusted, and discarded after a question", { tag: "@case-phone-app-pad-worktree" }, async ({ page, request }) => {
+      await padChangesCases.worktree({ page, request, pair });
+    });
+
+    test("the module's folder and a worktree are read file by file, and a commit takes what is not committed", { tag: "@case-phone-app-pad-changes" }, async ({ page, request }) => {
+      await padChangesCases.review({ page, request, pair });
+    });
+
+    test("a cancelled merge moves nothing, a confirmed one moves the branch once and no ticket", { tag: "@case-phone-app-pad-merge" }, async ({ page, request }) => {
+      await padChangesCases.merge({ page, request, pair });
+    });
+
+    test("a merge the branches have outrun is refused and shown anew", { tag: "@case-phone-app-pad-merge-out-of-date" }, async ({ page, request }) => {
+      await padChangesCases.outOfDate({ page, request, pair });
+    });
+
+    test("a conflict resolved on the Mac is finished here", { tag: "@case-phone-app-pad-conflict-finish" }, async ({ page, request }) => {
+      await padChangesCases.conflictFinished({ page, request, pair });
+    });
+
+    test("an abort after the Mac finished reports the completed merge", { tag: "@case-phone-app-pad-conflict-elsewhere" }, async ({ page, request }) => {
+      await padChangesCases.conflictSettledElsewhere({ page, request, pair });
+    });
+
+    test("a conflict is aborted and leaves the folder as it was", { tag: "@case-phone-app-pad-conflict-abort" }, async ({ page, request }) => {
+      await padChangesCases.conflictAborted({ page, request, pair });
+    });
+
+    test("after the Mac was away the merge is read again before it can be confirmed", { tag: "@case-phone-app-pad-merge-offline" }, async ({ page, request }) => {
+      test.setTimeout(90_000);
+      await padChangesCases.offline({ page, request, pair });
     });
   });
 });

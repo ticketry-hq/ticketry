@@ -701,6 +701,10 @@ featureSuite("workflows-and-issue-types", { profile: "first-run", isolation: "ca
         stateId: spec.id,
         workflowRevision: (await workflow()).workflow_revision,
         prompt: "Disposable launch instructions",
+        requiredSkills: [],
+        stageSkills: [],
+        autoStart: false,
+        subtreeRunEnabled: false,
       });
       expect((await launchBinding(request, pipeline.id, spec.id))?.prompt)
         .toBe("Disposable launch instructions");

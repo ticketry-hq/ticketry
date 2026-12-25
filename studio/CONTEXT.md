@@ -34,6 +34,14 @@ every module at once, but only for conversations hosted by T3; there a new one
 begins with a first message.
 _Avoid_: Scratch section, Instant section, temporary tasks
 
+**Modules open on this iPad**:
+The modules that stand as tabs in the phone app on one iPad, kept on that iPad
+for each paired Mac. The set starts as the Mac's visible tabs and is then
+independent: closing a module there hides nothing on the Mac, archives nothing
+and stops no agent. The Mac's hidden tabs are a separate record of the Mac's own
+window, which the iPad neither writes nor follows.
+_Avoid_: Hidden tabs, pinned modules, synced tabs
+
 **Conversation launch flow**:
 The Studio interaction that begins from New conversation and foregrounds the
 resulting taskless Instant run. Launch authority resolves provider, model,

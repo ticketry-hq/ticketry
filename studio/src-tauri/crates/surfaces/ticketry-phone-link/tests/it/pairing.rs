@@ -14,7 +14,7 @@ async fn hello_says_who_this_mac_is_without_a_sign_in() {
         hello,
         json!({
             "service": "ticketry-phone-link",
-            "protocol": 2,
+            "protocol": 3,
             "macId": mac_id,
             "macName": "Test Mac",
             "appVersion": "1.2.3",

@@ -5,6 +5,7 @@ import type { PairedMac, PhoneLink } from "./link/phoneLink";
 import { forgetPlace } from "./navigation/usePhoneNavigation";
 import { PairingScreen } from "./screens/PairingScreen";
 import { PhoneShell } from "./screens/PhoneShell";
+import { isIpad } from "./parts/device";
 import "./phone.css";
 
 type Pairing =
@@ -56,4 +57,4 @@ export function PhoneApp({ link }: { link: PhoneLink }) {
 }
 
 const removedNotice = (macName: string) =>
-  `This phone was removed from ${macName}. Pair again to continue.`;
+  `This ${isIpad() ? "iPad" : "phone"} was removed from ${macName}. Pair again to continue.`;

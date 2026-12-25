@@ -26,7 +26,7 @@ export default defineConfig({
     fs: desktop.server?.fs,
     watch: desktop.server?.watch,
     // The page speaks to a Mac's phone link and to nothing else.
-    proxy: { "/phone-link": devProxy["/phone-link"] },
+    proxy: { "/phone-link": devProxy["/phone-link"], "/phone-files": devProxy["/phone-files"] },
   },
   build: {
     outDir: "dist-phone",

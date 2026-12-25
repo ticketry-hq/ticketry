@@ -1,0 +1,59 @@
+/* What Details shows of the worktree, and how Git work stands wherever it was asked for. */
+
+.pad .worktree-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pad .worktree-row .p {
+  flex: 1 1 260px;
+}
+
+.pad .worktree-row small {
+  display: block;
+  color: var(--quiet);
+  font-size: 13px;
+}
+
+.pad .git-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 7px var(--edge-right) 7px var(--edge-left);
+  background: #141923;
+  border-bottom: 1px solid var(--line);
+}
+
+.pad .screen .git-status {
+  margin-top: 8px;
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+}
+
+.pad .git-status p {
+  flex: 1 1 260px;
+  overflow-wrap: anywhere;
+}
+
+.pad .git-status.done {
+  background: #132216;
+}
+
+.pad .git-status .problem-text {
+  color: var(--amber);
+}
+
+.pad .git-status.refused .problem-text {
+  color: var(--red);
+}
+
+.pad .address {
+  color: var(--quiet);
+  font: 13px ui-monospace, Menlo, monospace;
+  overflow-wrap: anywhere;
+  -webkit-user-select: text;
+  user-select: text;
+}

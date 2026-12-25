@@ -1,7 +1,7 @@
 /**
  * What the person typed and the Mac has not taken yet: replies being written,
- * replies on their way, the new idea and the new conversation. Kept in this phone's storage, so a
- * reload or a closed app loses none of it.
+ * replies on their way, the new idea, the new conversation and texts being edited. Kept in this
+ * device's storage, so a reload or a closed app loses none of it.
  */
 export interface IdeaDraft {
   readonly name: string;
@@ -24,6 +24,15 @@ export interface ConversationRequest {
   readonly asks: string;
 }
 
+/** A description or document being edited. */
+export interface TextDraft {
+  readonly text: string;
+  /** What the Mac's text was when the edit began. */
+  readonly startedFrom: string;
+  /** The Mac's own mark of that text, where it keeps one. */
+  readonly version: string | null;
+}
+
 export interface OutgoingReply {
   /** Kept on Retry, so it cannot arrive twice. Only a reply the Mac turned down gets a new one. */
   readonly requestId: string;
@@ -42,6 +51,8 @@ export interface UnsentText {
   readonly outgoing: readonly OutgoingReply[];
   readonly idea: IdeaDraft;
   readonly conversation: ConversationDraft;
+  /** By what they are of, such as `description:<ticket id>`. */
+  readonly edits: Readonly<Record<string, TextDraft>>;
 }
 
 export interface UnsentTextStore {
@@ -56,7 +67,7 @@ export const EMPTY_CONVERSATION: ConversationDraft = {
   text: "", moduleId: null, agent: null, request: null,
 };
 const EMPTY: UnsentText = {
-  replies: {}, outgoing: [], idea: EMPTY_IDEA, conversation: EMPTY_CONVERSATION,
+  replies: {}, outgoing: [], idea: EMPTY_IDEA, conversation: EMPTY_CONVERSATION, edits: {},
 };
 
 const text = (value: unknown) => (typeof value === "string" ? value : "");
@@ -69,6 +80,13 @@ function savedConversation(saved: Partial<ConversationDraft> | undefined): Conve
     agent: agent === "claude" || agent === "codex" ? agent : null,
     request: text(request?.id) && text(request?.asks) ? request! : null,
   };
+}
+
+function savedEdits(saved: Partial<Record<string, TextDraft>> | undefined): Record<string, TextDraft> {
+  return Object.fromEntries(Object.entries(saved ?? {}).flatMap(([key, draft]) =>
+    typeof draft?.text === "string" && typeof draft.startedFrom === "string"
+      ? [[key, { text: draft.text, startedFrom: draft.startedFrom, version: text(draft.version) || null }]]
+      : []));
 }
 
 function load(): UnsentText {
@@ -93,6 +111,7 @@ function load(): UnsentText {
         moduleId: text(saved.idea?.moduleId) || null,
       },
       conversation: savedConversation(saved.conversation),
+      edits: savedEdits(saved.edits),
     };
   } catch {
     return EMPTY;

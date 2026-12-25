@@ -28,8 +28,11 @@ struct Script {
     heard: Vec<Heard>,
     /// Replaces the ordinary answer of every call.
     answer: Option<(StatusCode, String)>,
+    /// What comes with it when it is a file.
+    file: Option<[(&'static str, &'static str); 2]>,
     stream: Option<mpsc::UnboundedReceiver<Bytes>>,
-    never_answers: bool,
+    /// How long it thinks before each answer.
+    delay: Option<Duration>,
 }
 
 #[derive(Clone, Default)]
@@ -55,8 +58,17 @@ impl FakeMac {
         self.script.lock().unwrap().answer = Some((status, body.to_string()));
     }
 
+    pub(super) fn serves_file(&self, kind: &'static str, etag: &'static str, body: &str) {
+        self.answers(200, body);
+        self.script.lock().unwrap().file = Some([("content-type", kind), ("etag", etag)]);
+    }
+
     pub(super) fn never_answers(&self) {
-        self.script.lock().unwrap().never_answers = true;
+        self.answers_after(Duration::from_secs(60));
+    }
+
+    pub(super) fn answers_after(&self, delay: Duration) {
+        self.script.lock().unwrap().delay = Some(delay);
     }
 
     /// The next subscription's body; dropping the sender ends it.
@@ -84,7 +96,7 @@ async fn serve(State(mac): State<FakeMac>, request: Request) -> Response {
     let (authorization, protocol) = (header("authorization"), header("x-ticketry-phone-protocol"));
     let call = format!("{} {}", parts.method, parts.uri);
     let body = axum::body::to_bytes(body, usize::MAX).await.unwrap();
-    let (answer, stream, never_answers) = {
+    let (answer, file, stream, delay) = {
         let mut script = mac.script.lock().unwrap();
         script.heard.push(Heard {
             call: call.clone(),
@@ -96,13 +108,16 @@ async fn serve(State(mac): State<FakeMac>, request: Request) -> Response {
             .ends_with("/subscribe")
             .then(|| script.stream.take())
             .flatten();
-        (script.answer.clone(), stream, script.never_answers)
+        (script.answer.clone(), script.file, stream, script.delay)
     };
-    if never_answers {
-        tokio::time::sleep(Duration::from_secs(60)).await;
+    if let Some(delay) = delay {
+        tokio::time::sleep(delay).await;
     }
     if let Some((status, body)) = answer {
-        return (status, body).into_response();
+        return match file {
+            Some(headers) => (status, headers, body).into_response(),
+            None => (status, body).into_response(),
+        };
     }
     if let Some(stream) = stream {
         return Body::from_stream(futures_util::stream::unfold(
@@ -116,7 +131,7 @@ async fn serve(State(mac): State<FakeMac>, request: Request) -> Response {
     }
     let answer = match call.as_str() {
         "GET /phone-link/hello" => json!({
-            "service": "ticketry-phone-link", "protocol": 2, "macId": "mac-1",
+            "service": "ticketry-phone-link", "protocol": 3, "macId": "mac-1",
             "macName": "Desk Mac", "appVersion": "0.0.0", "edition": "pocock",
         }),
         "POST /phone-link/pair" => json!({

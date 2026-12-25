@@ -7,6 +7,7 @@ use serde_json::Value;
 use crate::graphql_stream::{FrameSink, GraphQlStreams};
 use crate::link_failure::LinkFailure;
 use crate::mac_client::{LinkLimits, MacClient};
+use crate::mac_files::MacFile;
 use crate::paired_mac::{PairedMac, PairedMacStore, PairedMacView};
 
 pub(crate) struct PhoneSession {
@@ -58,6 +59,10 @@ impl PhoneSession {
         body: Option<&Value>,
     ) -> Result<Value, LinkFailure> {
         self.client.call(&self.mac()?, method, path, body).await
+    }
+
+    pub(crate) async fn file(&self, path: &str) -> Result<MacFile, LinkFailure> {
+        self.client.file(&self.mac()?, path).await
     }
 
     pub(crate) async fn subscribe(

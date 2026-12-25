@@ -167,6 +167,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     )
     .await?;
     publish_development_readiness(&data_directory)?;
+    let attachments =
+        ticketry_work_management::AttachmentStorage::new(data_directory.join("media"));
     // After the chat host, so a phone's first call can already reach it.
     let phone_link = phone_link::start(
         &data_directory,
@@ -175,6 +177,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             database: database.clone(),
             terminal_launch: adopted.runtime.terminal_launch_service(),
             cleanup: ticketry_terminal::TerminalCleanupService::with_tmux(database.clone()),
+            documents: adopted.runtime.documents().clone(),
+            attachments: attachments.clone(),
         },
     )
     .await?;
@@ -188,7 +192,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         api,
         documents: adopted.runtime.documents().clone(),
         database: database.clone(),
-        attachments: ticketry_work_management::AttachmentStorage::new(data_directory.join("media")),
+        attachments,
         terminal: Arc::new(terminal_ws::TerminalBridge::new(
             adopted.runtime.viewer_ownership().clone(),
         )),

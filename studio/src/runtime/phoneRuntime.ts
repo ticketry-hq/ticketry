@@ -12,16 +12,15 @@ async function onlyOnTheMac(): Promise<never> {
   throw new Error("This is available only in Ticketry on the Mac.");
 }
 
-function notOnThePhone(): never {
-  throw new Error("This is available only in Ticketry on the Mac.");
-}
-
 /**
  * The phone app's side of the shared runtime boundary: board data over the
- * phone link, live updates over the same link, and nothing native.
+ * phone link, live updates and documents over the same link, and nothing native.
  */
 export function createPhoneRuntime(
-  link: { readonly graphQl: GraphQlTransportProxy },
+  link: {
+    readonly graphQl: GraphQlTransportProxy;
+    documentUrl(documentId: string, path: string): string;
+  },
 ): StudioRuntime {
   const startup: RuntimeStartupConfiguration = Object.freeze({
     runtimeInstance: `phone-${crypto.randomUUID()}`,
@@ -63,7 +62,8 @@ export function createPhoneRuntime(
       restart: onlyOnTheMac,
       subscribeProgress: () => () => {},
     }),
-    documentUrl: notOnThePhone,
+    documentUrl: (documentId: string, path: string) => link.documentUrl(documentId, path),
+    attachmentUrl: (attachmentId: string) => link.documentUrl("attachments", attachmentId),
     pickFolder: async () => null,
     retryServices: onlyOnTheMac,
     startup: () => startup,

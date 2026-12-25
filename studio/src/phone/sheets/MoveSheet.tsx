@@ -1,8 +1,7 @@
 import { useState } from "react";
 
 import { usePhoneData, type MoveOption, type PhoneTicket } from "../data/phoneData";
-import { agentName } from "../parts/agentName";
-import { newestRun } from "../parts/pendingStarts";
+import { useMoveOutcome } from "../parts/moveOutcome";
 import { usePhoneShell } from "../parts/phoneShellContext";
 import { readableColor } from "../parts/readableColor";
 import { Sheet } from "./Sheet";
@@ -10,7 +9,8 @@ import { useSheetAction } from "./useSheetAction";
 
 export function MoveSheet({ ticket }: { ticket: PhoneTicket }) {
   const data = usePhoneData();
-  const { board, locked, closeSheet, start, say } = usePhoneShell();
+  const { locked, closeSheet } = usePhoneShell();
+  const outcomeOf = useMoveOutcome();
   const { busy, problem, run } = useSheetAction();
   const [movingTo, setMovingTo] = useState<string | null>(null);
 
@@ -20,24 +20,11 @@ export function MoveSheet({ ticket }: { ticket: PhoneTicket }) {
       return;
     }
     setMovingTo(state.id);
-    const newestBefore = newestRun(board, ticket);
+    const tellOutcome = outcomeOf(ticket, state);
     const request = data.actions.move({ ticketId: ticket.id, stateId: state.id });
     void run(ticket.key, request, ({ arrival }, stillOpen) => {
       if (stillOpen) closeSheet();
-      switch (arrival?.how) {
-        case "new":
-        case "replace":
-          start({ ticket, agent: arrival.agent, how: "mac", newestBefore });
-          return;
-        case "continue":
-          say(`Moved. ${agentName(arrival.agent)} takes the next step`);
-          return;
-        case "stop":
-          say(`Moved to ${state.name}. ${agentName(arrival.agent)} is stopped`);
-          return;
-        default:
-          say(`Moved to ${state.name}`);
-      }
+      tellOutcome(arrival);
     });
   };
 

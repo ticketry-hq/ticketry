@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { RawLifecycleState } from "../../../features/agents/status/types";
 import { sampleId } from "../testing/sampleProject";
 import { heldRuns, onAnotherMac, sampleRun } from "../testing/sampleRun";
-import { runLabel, runsByTicket, sameRuns } from "./runChoice";
+import { runLabel, runsByTicket, runsOfTicket, sameRuns } from "./runChoice";
 
 const ticket = sampleId("ticket", 1);
 const chosen = (...runs: Parameters<typeof heldRuns>) => runsByTicket(heldRuns(...runs)).get(ticket);
@@ -91,6 +91,38 @@ describe("the one run a ticket shows", () => {
 
   it("finds its ticket whichever way the Mac writes the id", () => {
     expect(chosen(sampleRun("compact", 1, { task_id: ticket.split("-").join("") }))?.id).toBe("compact");
+  });
+});
+
+describe("every live run of a ticket", () => {
+  const all = (...runs: Parameters<typeof heldRuns>) =>
+    runsOfTicket(heldRuns(...runs), ticket).map(({ id }) => id);
+
+  it("lists them the oldest first, without other tickets', shells and ended ones", () => {
+    expect(all(
+      sampleRun("second", 1, { started_at: "2026-08-22T11:00:00Z", agent: "codex" }),
+      sampleRun("first", 1, { started_at: "2026-08-22T09:00:00Z" }),
+      sampleRun("elsewhere", 2),
+      sampleRun("shell", 1, { scope: "shell", agent: null }),
+      sampleRun("over", 1, { state: "exited" }),
+    )).toEqual(["first", "second"]);
+  });
+
+  it("keeps each ticket's history separate when following a shared checkout", () => {
+    const child = sampleId("ticket", 2);
+    const runs = heldRuns(
+      sampleRun("question", 1, { state: "needs_input" }),
+      sampleRun("failed", 2, { state: "error", started_at: "2026-08-22T09:00:00Z" }),
+      sampleRun("more", 1, { started_at: "2026-08-22T11:00:00Z" }),
+      sampleRun("elsewhere", 3),
+    );
+    expect(runsOfTicket(runs, [ticket, child]).map(({ id }) => id)).toEqual(["question", "more", "failed"]);
+  });
+
+  it("drops a failure that a later run made up for, as the board does", () => {
+    const failed = sampleRun("failed", 1, { state: "error", started_at: "2026-08-22T09:00:00Z" });
+    expect(all(failed)).toEqual(["failed"]);
+    expect(all(failed, sampleRun("again", 1, { started_at: "2026-08-22T10:00:00Z" }))).toEqual(["again"]);
   });
 });
 

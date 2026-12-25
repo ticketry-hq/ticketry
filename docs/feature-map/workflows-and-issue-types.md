@@ -32,6 +32,9 @@ tour also offers `onboarding-story-workflow-guide`. The dialog is titled
 The selected ticket's `issue-type-picker` exposes type choices; it is not a
 workflow topology editor.
 
+On an iPad, [the phone app](phone-app.md) opens one state's rules from the gear
+**Rules for <state>** beside a state in a module's list (`phone-app-pad-rules`).
+
 The current Settings rail has no States or Issue Types tabs.
 `WorkflowSettingsPanel`, `StateCatalog` and `IssueTypesSection` retain catalog
 and topology editors in source, but have no production consumer in the current
@@ -98,6 +101,15 @@ accept one trimmed name per commit, including commas, ignore blanks and exact
 duplicates, and allow individual removal or an explicitly empty list. Stage
 skills do not replace required-skill availability guards. Closing the overlay
 does not undo already applied writes.
+
+The iPad's rules sheet edits the same rows through the same operations and
+revision check, but saves together on **Save rules** instead of field by field.
+It writes the launch binding first, then transitions, removals last, each on the
+revision the one before left. It covers auto-start, agent and model, prompt,
+Stage skills and the moves out of the state with their agent permission.
+Handoff, Run subtree, Required skills and moves into the state keep their values
+and are edited here only. A stale revision writes nothing more, loads the new
+rules and keeps what was entered.
 
 Below the shared launch configuration, **Your own choice for <stage>** holds
 the person's own model, effort and Mac (**Run on**) for that stage. Each
@@ -207,6 +219,10 @@ include `State catalog`, `State name`, `State group`, `State color for <name>`,
   `@case-workflow-state-reorder-guard`, `@case-workflow-issue-type-reorder-guard`
   and `@case-workflow-missing-identity-guard`. Run
   `bun run --cwd studio test:e2e:feature workflows-and-issue-types`.
+- `@case-phone-app-pad-rules` in `studio/e2e/features/phone-app.spec.ts` saves a
+  state's rules from an iPad, reads them back through GraphQL, and is refused on
+  a revision that moved. `studio/src/phone/pad/workflow` and
+  `studio/src/phone/pad/data/workflow` hold its narrow tests.
 - `studio/src-tauri/tests/board_sync_tracer/relationships_workflow.rs` checks
   policy pruning, concurrent edits, recreation, joining with removed policy,
   and stale workflow revisions through two backends. The state catalog test in

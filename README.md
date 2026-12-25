@@ -126,7 +126,9 @@ TICKETRY_EDITION=core bun run desktop:dev
 
 ## Phone app
 
-A phone-sized Tauri app manages tickets and directs agents through your own Mac.
+A Tauri app for iPhone and iPad manages tickets and directs agents through your
+own Mac. It is one app: a wide window shows a module's list beside the ticket, a
+narrow one the phone's screens.
 It is a second entry in this repository: `studio/phone.html` →
 `studio/src/phone/main.tsx`, with its own small Rust shell in
 `studio/src-tauri/crates/app/ticketry-phone`.
@@ -135,11 +137,12 @@ It is a second entry in this repository: `studio/phone.html` →
 bun run phone:dev     # the phone window, with its page on 127.0.0.1:5190
 bun run phone:page    # only the page, for a browser
 bun run phone:build   # a debug build of Ticketry Phone.app
-bun run phone:iphone  # build for a connected iPhone and install it there
+bun run phone:iphone  # build for the connected iPhone or iPad and install it there
+bun run phone:iphone "<device name>"  # with several connected, say which one
 ```
 
 The phone talks to the phone link inside the desktop app. The link is off until
-you turn it on in **Settings > Phone > Ticketry on your phone**, and listens on
+you turn it on in **Settings > Phone and iPad > Ticketry on your phone and iPad**, and listens on
 `127.0.0.1:45210` only (`TICKETRY_PHONE_LINK_PORT` moves it). Settings shows the
 code that pairs a phone, and the `tailscale serve` command for a phone that is
 not this Mac. Ticketry never runs that command. See

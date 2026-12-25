@@ -25,7 +25,7 @@ export interface FakeStream {
   snapshot(...runs: RunHoldingPayload[]): void;
   caughtUp(cursor?: number): void;
   resetRequired(cursor: number): void;
-  event(cursor: number, kind: string, payload: Record<string, unknown>): void;
+  event(cursor: number, kind: string, payload: Record<string, unknown>, workItemId?: string): void;
   /** The network drops it. */
   end(): void;
 }
@@ -96,6 +96,7 @@ export class FakeMac {
     paired: async () => SAMPLE_MAC,
     pair: async () => SAMPLE_MAC,
     forget: async () => { this.forgotten += 1; },
+    documentUrl: (documentId, path) => `fake-mac://${documentId}/${path}`,
     get: async <T>(path: string) => {
       this.gets.push(path);
       if (this.failure) throw this.failure;
@@ -145,7 +146,7 @@ export class FakeMac {
       caughtUp: (cursor = 1) => send({ __typename: "RunStatusCaughtUp", project_id, cursor }),
       resetRequired: (cursor) =>
         send({ __typename: "RunStatusResetRequired", project_id, cursor, reason: "compacted" }),
-      event: (cursor, event_kind, payload) => send({
+      event: (cursor, event_kind, payload, workItemId) => send({
         __typename: "RunStatusEvent",
         project_id,
         cursor,
@@ -156,7 +157,7 @@ export class FakeMac {
         subject_id: null,
         agent_run_id: null,
         automation_attempt_id: null,
-        work_item_id: null,
+        work_item_id: workItemId ?? null,
         payload,
         committed_at: AT,
       }),

@@ -3,6 +3,11 @@ import { DEMO_CHATS } from "./demoChats";
 import { arrangeConversations, demoConversation } from "./demoConversations";
 import type { DemoMac } from "./demoMac";
 import { demoId, manyTickets } from "./demoTickets";
+import { CHANGES_SCENARIOS } from "./pad/changesScenarios";
+import { DOCUMENTS_SCENARIOS } from "./pad/documentsScenarios";
+import { SHELL_SCENARIOS } from "./pad/shellScenarios";
+import { TICKET_SCENARIOS } from "./pad/ticketScenarios";
+import { WORKFLOW_SCENARIOS } from "./pad/workflowScenarios";
 
 export interface DemoScenario {
   /** Puts the demo Mac in this situation. */
@@ -140,6 +145,11 @@ export const DEMO_SCENARIOS = {
   "load-failed": { arrange: (mac) => mac.change({ boardProblem: "failed" }) },
   "needs-update": { arrange: (mac) => mac.change({ connection: { state: "needs_update" } }) },
   long: { at: home("re"), arrange: giveLongNames },
+  ...SHELL_SCENARIOS,
+  ...TICKET_SCENARIOS,
+  ...DOCUMENTS_SCENARIOS,
+  ...CHANGES_SCENARIOS,
+  ...WORKFLOW_SCENARIOS,
   many: { arrange: (mac) => mac.change(manyTickets()), at: home("re") },
 } satisfies Record<string, DemoScenario>;
 

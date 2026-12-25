@@ -28,9 +28,10 @@
       "capabilities": ["phone-main"],
       "csp": {
         "default-src": "'self' customprotocol: asset:",
-        "connect-src": "ipc: http://ipc.localhost",
+        "connect-src": "ipc: http://ipc.localhost ticketrydoc:",
+        "frame-src": "'self' ticketrydoc:",
         "font-src": "'self' data:",
-        "img-src": "'self' data:",
+        "img-src": "'self' data: ticketrydoc:",
         "style-src": "'self' 'unsafe-inline'",
         "script-src": "'self'"
       }

@@ -6,6 +6,7 @@ import {
   type PairedMac,
   type PhoneLink,
 } from "../link/phoneLink";
+import { isIpad } from "../parts/device";
 import { formatPairingCode, isWholePairingCode } from "../parts/pairingCode";
 
 /** Pairing is by a code the Mac shows; there is nothing else to do before it. */
@@ -55,7 +56,7 @@ export function PairingScreen({
           )}
           <h1 className="name">Connect your Mac</h1>
           <p className="p">
-            On your Mac, open Ticketry, then Settings, Phone, and turn on Ticketry on your phone. Type
+            On your Mac, open Ticketry, then Settings, Phone and iPad, and turn on Ticketry on your phone and iPad. Type
             the code it shows.
           </p>
           <label className="field">
@@ -97,7 +98,7 @@ export function PairingScreen({
             </p>
           )}
           <p className="p fine">
-            This phone will be able to direct agents that run commands on your Mac.
+            This {isIpad() ? "iPad" : "phone"} will be able to direct agents that run commands on your Mac.
           </p>
         </main>
         <footer className="dock">
@@ -124,11 +125,11 @@ function pairingProblem(error: unknown): string {
   }
 }
 
-/** How the Mac lists this phone in its settings. */
+/** How the Mac lists this device in its settings. */
 function deviceName(): string {
   const { userAgent } = navigator;
   if (/iPhone/.test(userAgent)) return "iPhone";
-  if (/iPad/.test(userAgent)) return "iPad";
+  if (isIpad()) return "iPad";
   if (/Android/.test(userAgent)) return "Android phone";
   return "Phone window";
 }

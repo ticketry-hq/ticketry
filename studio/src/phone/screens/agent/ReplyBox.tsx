@@ -1,12 +1,21 @@
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 
+import { isScreenKeyboardUp } from "../../parts/aboveKeyboard";
+import { isIpad } from "../../parts/device";
 import { SendIcon, StopIcon } from "../../parts/icons";
 import { usePhoneShell } from "../../parts/phoneShellContext";
 
 const TALLEST_PX = 120;
 
-/** A keyboard on a desk sends with Return; a phone's own keyboard needs it for new lines. */
-const returnSends = () => window.matchMedia?.("(pointer: fine)").matches ?? false;
+/**
+ * A keyboard on a desk sends with Return; one on the screen needs it for new
+ * lines. An iPad can have either, and a trackpad there says nothing about it:
+ * what counts is whether its own keyboard is up.
+ */
+function returnSends(): boolean {
+  if (isIpad()) return !isScreenKeyboardUp();
+  return window.matchMedia?.("(pointer: fine)").matches ?? false;
+}
 
 /** One box for a message or a typed answer. Its button stops the agent until there is text to send. */
 export function ReplyBox({

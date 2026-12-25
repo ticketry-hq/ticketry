@@ -52,6 +52,8 @@ export interface PhoneSession {
   reloadConversations(): Promise<void>;
   /** By ticket id: its details may be out of date. */
   readonly ticketChanges: ChangeSignal;
+  /** By ticket id: its documents or attachments may be others by now. */
+  readonly fileChanges: ChangeSignal;
   /** By run id: its chat may have more to say. */
   readonly runChanges: ChangeSignal;
   /** The board on screen changed; keep it for the next start. */
@@ -76,6 +78,7 @@ export function createPhoneSession(link: PhoneLink, mac: PairedMac): PhoneSessio
   usePhoneSession.setState({ ...NOTHING_KNOWN, projectId: saved?.projectId ?? null });
 
   const ticketChanges = createChangeSignal();
+  const fileChanges = createChangeSignal();
   const runChanges = createChangeSignal();
   let saveTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -105,6 +108,7 @@ export function createPhoneSession(link: PhoneLink, mac: PairedMac): PhoneSessio
     hasConversationRow,
     loadCatalog: explained(loadCatalog),
     onTicketChanged: ticketChanges.emit,
+    onFilesChanged: fileChanges.emit,
     onRunChanged: runChanges.emit,
   });
 
@@ -148,11 +152,13 @@ export function createPhoneSession(link: PhoneLink, mac: PairedMac): PhoneSessio
       usePhoneSession.setState({ loadFailure: null });
       connection.retry();
       ticketChanges.emitAll();
+      fileChanges.emitAll();
       runChanges.emitAll();
     },
     reloadTickets: () => feed.reloadTickets(),
     reloadConversations: () => feed.reloadConversations(),
     ticketChanges,
+    fileChanges,
     runChanges,
     boardChanged() {
       saveTimer ??= setTimeout(save, SAVE_DELAY_MS);

@@ -17,6 +17,8 @@ export interface PhoneNavigation {
   selectModule(moduleId: string | null): void;
   /** Home on one module, with nothing to go back to. */
   goHome(moduleId: string | null): void;
+  /** Any other step, as one of the pure functions of `navigationStack`. */
+  go(step: (now: NavigationState) => NavigationState): void;
 }
 
 const ENTRY = "ticketryPhone";
@@ -70,8 +72,13 @@ export function usePhoneNavigation(
       const goingTo = returning.current?.then ?? null;
       returning.current = null;
       if (!goingTo) onBrowserBack();
-      if (goingTo) window.history.replaceState({ [ENTRY]: goingTo }, "");
-      show(goingTo ?? readEntry(event.state) ?? FIRST_PLACE);
+      const entry = readEntry(event.state) ?? FIRST_PLACE;
+      const now = current.current;
+      // One step back is the state's own: choosing another module or row
+      // replaced what stood below, and the browser's older entry does not know.
+      const next = goingTo ?? (entry.trail.length === now.trail.length - 1 ? goBack(now) : entry);
+      window.history.replaceState({ [ENTRY]: next }, "");
+      show(next);
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
@@ -107,6 +114,7 @@ export function usePhoneNavigation(
       back: () => go(goBack(current.current)),
       selectModule: (moduleId) => go(selectModule(current.current, moduleId)),
       goHome: (moduleId) => go(homeAt(moduleId)),
+      go: (step) => go(step(current.current)),
     }),
     [state, go],
   );

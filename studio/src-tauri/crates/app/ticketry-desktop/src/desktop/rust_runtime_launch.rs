@@ -172,6 +172,10 @@ pub fn launch_rust_runtime(
             database: database.clone(),
             terminal_launch: terminal_launch.clone(),
             cleanup: ticketry_terminal::TerminalCleanupService::with_tmux(database.clone()),
+            documents: composed.documents().clone(),
+            attachments: ticketry_work_management::AttachmentStorage::new(
+                data_directory.join("media"),
+            ),
         },
     );
     *state

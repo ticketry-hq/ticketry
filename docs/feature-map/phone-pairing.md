@@ -1,6 +1,6 @@
 # Phone pairing
 
-Settings > Phone pairs the T3 Code phone app with this Mac's chat host, saves and checks the route a phone uses to reach it, and lists and revokes paired phones.
+Settings > Phone and iPad pairs the T3 Code phone app with this Mac's chat host, saves and checks the route a phone uses to reach it, and lists and revokes paired phones.
 
 Surfaces: browser, desktop
 Editions: pocock, core
@@ -16,7 +16,7 @@ Editions: pocock, core
 
 ## How to get to it
 
-Open **Studio settings** from the footer **Open Settings** button (or the `settings` keymap action, E by default), then choose **Phone** in the **Settings sections** tablist. This section appears in builds that offer chat (`chatAvailable()`); the tab, after **Global MCP**, also appears without chat when the desktop has a phone link. On desktop, Ticketry's own phone app comes first on the tab ([Phone app](phone-app.md)) and this section is headed **T3 Code on your phone** instead of **Phone**. See [Settings](settings.md).
+Open **Studio settings** from the footer **Open Settings** button (or the `settings` keymap action, E by default), then choose **Phone and iPad** in the **Settings sections** tablist. This section appears in builds that offer chat (`chatAvailable()`); the tab, after **Global MCP**, also appears without chat when the desktop has a phone link. On desktop, Ticketry's own phone app comes first on the tab ([Phone app](phone-app.md)) and this section is headed **T3 Code on your phone** instead of **Phone**. See [Settings](settings.md).
 
 ## Prerequisites
 
@@ -44,7 +44,7 @@ Beyond the [index baseline](README.md), everything past the desktop-only sentenc
 | `studio/src-tauri/crates/execution/ticketry-chat-host` (`phone_*` tests) | Route storage, address verdicts, pairing, devices, QR and T3 Connect status against a fake `t3`. | `cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-chat-host phone` |
 | `studio/src-tauri/crates/app/ticketry-desktop/src/agent_chat` (`phone_*` tests) | The six desktop commands, the pairing slot and the connect cache. | `cargo test --manifest-path studio/src-tauri/Cargo.toml -p ticketry-desktop --features agent-chat phone` |
 
-Manual desktop check: open Settings > Phone in a desktop build with the chat host Ready, save an address, show a code and cancel it, and revoke a test phone. A real phone scan is not automated.
+Manual desktop check: open Settings > Phone and iPad in a desktop build with the chat host Ready, save an address, show a code and cancel it, and revoke a test phone. A real phone scan is not automated.
 
 ## End-to-end suite
 

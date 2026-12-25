@@ -3,8 +3,8 @@ import { parsedDate, relativeTime, shortDate } from "../../shared/utilities/rela
 
 /** Every sentence of the Mac's setting for Ticketry's own phone app. */
 export const PHONE_LINK_COPY = {
-  heading: "Ticketry on your phone",
-  lede: "See your tickets, start work and answer agents from the Ticketry phone app. Everything still runs on this Mac.",
+  heading: "Ticketry on your phone and iPad",
+  lede: "See your tickets, start work and answer agents from the Ticketry app on your iPhone or iPad. Everything still runs on this Mac.",
   otherApp: "This is Ticketry's own app. The T3 Code app pairs separately, further down.",
   switch: "Let the Ticketry phone app connect to this Mac",
   warning: "A paired phone can direct agents that run commands on this Mac. Pair only phones you trust.",

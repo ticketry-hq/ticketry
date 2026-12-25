@@ -6,7 +6,7 @@ import type { PhoneAddressCheck } from "../../runtime";
  * say the same thing (D-67). No sentence carries a pairing URL or token.
  */
 export const PHONE_COPY = {
-  heading: "Phone",
+  heading: "Phone and iPad",
   headingBesideTicketry: "T3 Code on your phone",
   lede: "Pair the T3 app on your phone with this Mac's chat host. Ticketry makes the code and lists the phones; you set up how the phone reaches this Mac.",
   /** The lede in an attached launch (Phase 6 D18): T3 Code pairs the phone. */

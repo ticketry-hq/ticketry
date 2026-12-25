@@ -54,6 +54,23 @@ describe("starting", () => {
     expect(await start()).toEqual({ ok: false, message });
   });
 
+  it("sends what was picked for this one start", async () => {
+    const pick = {
+      model: { provider: "claude", model: "claude-opus-5-6", reasoning: "high" },
+      justChat: true,
+      note: "Look at the tests first.",
+    } as const;
+    await actions.start({ requestId: "r1", ticketId, agent: "claude", pick });
+    await actions.start({
+      requestId: "r2", ticketId, agent: "codex", pick: { model: null, justChat: false, note: null },
+    });
+    expect(mac.posts.map(({ body }) => body)).toEqual([
+      // The model says whose it is; naming the agent too would drop it.
+      { requestId: "r1", issueId: ticketId, choice: pick.model, note: pick.note, justChat: true },
+      { requestId: "r2", issueId: ticketId, provider: "codex" },
+    ]);
+  });
+
   it("leaves the agent to the ticket's state when none is named", async () => {
     await actions.start({ requestId: "r1", ticketId, agent: null });
     expect(mac.posts[0]?.body).toEqual({ requestId: "r1", issueId: ticketId });

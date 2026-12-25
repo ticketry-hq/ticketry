@@ -43,7 +43,7 @@ async fn pairing_checks_the_mac_first_and_the_sign_in_survives_a_restart() {
         Some(signed.as_str())
     );
     for heard in mac.heard() {
-        assert_eq!(heard.protocol.as_deref(), Some("2"), "{}", heard.call);
+        assert_eq!(heard.protocol.as_deref(), Some("3"), "{}", heard.call);
     }
 
     restarted.forget().unwrap();
@@ -59,11 +59,11 @@ async fn the_code_is_never_sent_to_something_that_is_not_our_phone_link() {
     let phone = Phone::new();
     for (answer, expected) in [
         (
-            json!({ "service": "other", "protocol": 2 }),
+            json!({ "service": "other", "protocol": 3 }),
             (Refused, Some("not_a_phone_link".into())),
         ),
         (
-            json!({ "service": "ticketry-phone-link", "protocol": 1 }),
+            json!({ "service": "ticketry-phone-link", "protocol": 2 }),
             (NeedsUpdate, None),
         ),
     ] {

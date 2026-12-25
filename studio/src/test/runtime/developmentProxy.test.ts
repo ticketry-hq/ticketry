@@ -18,7 +18,8 @@ describe("developmentProxy", () => {
   it("sends the phone app to its Mac's phone link, not to the GraphQL adapter", () => {
     const proxy = developmentProxy("http://127.0.0.1:43210", "http://127.0.0.1:43999");
 
-    expect(proxy["/phone-link"]).toEqual({ target: "http://127.0.0.1:43999", changeOrigin: false });
+    expect(proxy["/phone-link"]).toMatchObject({ target: "http://127.0.0.1:43999", changeOrigin: false });
+    expect(proxy["/phone-files"]).toMatchObject({ target: "http://127.0.0.1:43999", changeOrigin: false });
   });
 
   it("keeps streaming subscriptions on HTTP instead of a WebSocket", () => {
@@ -46,6 +47,7 @@ describe("developmentProxy", () => {
       "/agent-chat-dev",
       "/run-item",
       "/phone-link",
+      "/phone-files",
       "/ws/terminal",
     ]);
   });

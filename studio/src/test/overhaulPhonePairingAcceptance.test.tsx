@@ -63,8 +63,8 @@ async function openPhoneSettings(): Promise<HTMLElement> {
   );
   fireEvent.click(screen.getByRole("button", { name: "Open Settings" }));
   const dialog = await screen.findByRole("dialog", { name: "Studio settings" });
-  fireEvent.click(within(dialog).getByRole("tab", { name: "Phone" }));
-  await within(dialog).findByRole("heading", { name: "Phone" });
+  fireEvent.click(within(dialog).getByRole("tab", { name: "Phone and iPad" }));
+  await within(dialog).findByRole("heading", { name: "Phone and iPad" });
   return dialog;
 }
 

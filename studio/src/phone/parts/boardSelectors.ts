@@ -1,6 +1,7 @@
 import type {
   PhoneBoard,
   PhoneConversation,
+  PhoneModule,
   PhoneRun,
   PhoneState,
   PhoneTicket,
@@ -133,9 +134,12 @@ export interface ModuleCounts {
 }
 
 /** One pass over the board for every tab and module row. */
-export function moduleCounts(board: PhoneBoard): ReadonlyMap<string, ModuleCounts> {
+export function moduleCounts(
+  board: PhoneBoard,
+  modules: readonly PhoneModule[] = board.modules,
+): ReadonlyMap<string, ModuleCounts> {
   const counts = new Map<string, ModuleCounts>(
-    board.modules.map((module) => [module.id, { open: 0, active: 0, waiting: 0 }]),
+    modules.map((module) => [module.id, { open: 0, active: 0, waiting: 0 }]),
   );
   for (const ticket of board.tickets) {
     const count = ticket.moduleId ? counts.get(ticket.moduleId) : undefined;

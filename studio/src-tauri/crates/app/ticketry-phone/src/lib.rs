@@ -4,11 +4,14 @@
 //! sign-in and makes every request, so the page never sees either.
 
 mod commands;
+mod document_scheme;
 mod event_stream;
+mod git_actions;
 mod graphql_stream;
 mod link_failure;
 mod mac_address;
 mod mac_client;
+mod mac_files;
 mod paired_mac;
 mod phone_session;
 #[cfg(test)]
@@ -46,6 +49,10 @@ pub fn run() {
             }
             PageLoadEvent::Finished => window_reveal::reveal(&webview.window()),
         })
+        .register_asynchronous_uri_scheme_protocol(
+            document_scheme::DOCUMENT_SCHEME,
+            document_scheme::serve_document_request,
+        )
         .invoke_handler(tauri::generate_handler![
             commands::phone_paired,
             commands::phone_pair,

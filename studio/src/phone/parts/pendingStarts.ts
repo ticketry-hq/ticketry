@@ -21,6 +21,8 @@ export interface PendingStart {
   /** `own` leaves the agent to the ticket's state; `mac` is a start Ticketry makes by itself. */
   readonly how: "start" | "build" | "own" | "mac";
   readonly since: string;
+  readonly pick?: StartInput["pick"];
+  readonly whenTaken?: StartInput["whenTaken"];
   /** The ticket's newest run when this was asked for: seeing that one again is not an answer. */
   readonly newestBefore: string | null;
 }
@@ -59,10 +61,11 @@ export function withPendingStarts(board: PhoneBoard, starts: readonly PendingSta
 
 function request(actions: PhoneActions, start: PendingStart): Promise<ActionResult> {
   const input = { requestId: start.requestId, ticketId: start.ticket.id };
+  const pick = start.pick && { pick: start.pick };
   switch (start.how) {
     case "build": return actions.buildNow(input);
-    case "start": return actions.start({ ...input, agent: start.agent });
-    case "own": return actions.start({ ...input, agent: null });
+    case "start": return actions.start({ ...input, ...pick, agent: start.agent });
+    case "own": return actions.start({ ...input, ...pick, agent: null });
     // The Mac was asked already, by the move.
     case "mac": return Promise.resolve({ ok: true, value: undefined });
   }
@@ -122,6 +125,7 @@ export function usePendingStarts(
       const { requestId, ticket } = start;
       const result = await request(actions, start);
       if (result.ok) {
+        start.whenTaken?.();
         awaitRun(start);
         return;
       }
@@ -132,14 +136,14 @@ export function usePendingStarts(
   );
 
   const start = useCallback(
-    ({ ticket, agent, how, newestBefore = newestRun(board, ticket) }: StartInput) =>
+    (input: StartInput) =>
       void attempt({
+        ...input,
         requestId: crypto.randomUUID(),
-        ticket,
-        agent,
-        how,
         since: new Date().toISOString(),
-        newestBefore,
+        newestBefore: input.newestBefore === undefined
+          ? newestRun(board, input.ticket)
+          : input.newestBefore,
       }),
     [attempt, board],
   );

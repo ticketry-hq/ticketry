@@ -1,7 +1,9 @@
 import { createContext, useContext } from "react";
 
-import type { PhoneBoard, PhoneRun, PhoneTicket } from "../data/phoneData";
+import type { PhoneBoard, PhoneModule, PhoneRun, PhoneTicket, StartPick } from "../data/phoneData";
+import type { LayoutWidth } from "../navigation/layoutWidth";
 import type { Place } from "../navigation/navigationStack";
+import type { PadPanel } from "../pad/padPanel";
 import type { UnsentTextStore } from "./unsentText";
 
 export type SheetRequest =
@@ -12,7 +14,9 @@ export type SheetRequest =
   | { readonly kind: "conversation"; readonly moduleId?: string }
   | { readonly kind: "rename" | "close"; readonly conversationId: string }
   | { readonly kind: "start" | "move"; readonly ticketId: string }
-  | { readonly kind: "more" | "stop"; readonly run: PhoneRun };
+  | { readonly kind: "more" | "stop"; readonly run: PhoneRun }
+  /** One that only the layouts with a left column open. */
+  | { readonly kind: "panel"; readonly panel: PadPanel };
 
 export interface ToastAction {
   readonly label: string;
@@ -28,6 +32,10 @@ export interface StartInput {
    * Ticketry start one.
    */
   readonly how: "start" | "build" | "own" | "mac";
+  /** Picked for this one start: a model, a message, or only a chat. */
+  readonly pick?: StartPick;
+  /** The Mac has the ask, with every word in it. */
+  whenTaken?(): void;
   /** With `mac`, the ticket's newest run before the move: by now that may be the new one. */
   readonly newestBefore?: string | null;
 }
@@ -38,6 +46,9 @@ export interface PhoneShell {
   readonly board: PhoneBoard;
   /** Read only: the Mac is not answering. */
   readonly locked: boolean;
+  readonly width: LayoutWidth;
+  /** The modules with a tab here: the Mac's own, or the ones open on this iPad. */
+  readonly openModules: readonly PhoneModule[];
   readonly unsent: UnsentTextStore;
   open(place: Place, options?: { replace?: boolean }): void;
   back(): void;

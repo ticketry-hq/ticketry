@@ -10,10 +10,11 @@ import { RenameSheet } from "./RenameSheet";
 import { StartSheet } from "./StartSheet";
 import { StopSheet } from "./StopSheet";
 
-type AboutSomething = Exclude<SheetRequest, { kind: "add" | "idea" | "conversation" }>;
+const ABOUT_NOTHING = ["add", "idea", "conversation", "panel"] as const;
+type AboutSomething = Exclude<SheetRequest, { kind: (typeof ABOUT_NOTHING)[number] }>;
 
 const isAboutSomething = (sheet: SheetRequest): sheet is AboutSomething =>
-  sheet.kind !== "add" && sheet.kind !== "idea" && sheet.kind !== "conversation";
+  !(ABOUT_NOTHING as readonly string[]).includes(sheet.kind);
 
 function sheetSubject(board: PhoneBoard, sheet: AboutSomething): RunSubject | null {
   if ("run" in sheet) return subjectOf(board, sheet.run);
@@ -30,7 +31,7 @@ export function sheetApplies(board: PhoneBoard, sheet: SheetRequest): boolean {
   return !isAboutSomething(sheet) || sheetSubject(board, sheet) !== null;
 }
 
-/** Draws the one open sheet. The + menu belongs to its button and is drawn there. */
+/** Draws the one open sheet. The + menu belongs to its button, and a panel to the wide layouts. */
 export function SheetHost({
   board,
   sheet,

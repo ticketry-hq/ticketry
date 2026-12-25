@@ -1,3 +1,4 @@
+import { isIpad } from "../parts/device";
 import type { BoardView, Connection, PhoneBoard } from "./phoneData";
 
 /** What the board area says: a board once there is one, else why there is none. */
@@ -15,7 +16,7 @@ export function boardView(
     };
     case "removed": return {
       status: "failed",
-      message: "Your Mac no longer accepts this phone. Connect it again.",
+      message: `Your Mac no longer accepts this ${isIpad() ? "iPad" : "phone"}. Connect it again.`,
     };
     case "needs_update": return {
       status: "failed",

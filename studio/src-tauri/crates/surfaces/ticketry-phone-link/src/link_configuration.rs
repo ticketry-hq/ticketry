@@ -4,7 +4,9 @@ use std::path::PathBuf;
 
 use sea_orm::DatabaseConnection;
 use tauri_graphql::TransportApiImpl;
+use ticketry_documents::DocumentsService;
 use ticketry_terminal::{TerminalCleanupService, TerminalLaunchService};
+use ticketry_work_management::AttachmentStorage;
 
 /// The fixed loopback port a phone's address names.
 pub const PHONE_LINK_PORT: u16 = 45210;
@@ -32,4 +34,6 @@ pub struct PhoneLinkHost {
     /// reach the chat host through it.
     pub terminal_launch: TerminalLaunchService,
     pub cleanup: TerminalCleanupService,
+    pub documents: DocumentsService,
+    pub attachments: AttachmentStorage,
 }

@@ -1,4 +1,4 @@
-import { useMemo, useSyncExternalStore } from "react";
+import { lazy, useMemo, useState, useSyncExternalStore } from "react";
 
 import type {
   ConversationOptions,
@@ -6,6 +6,7 @@ import type {
   MoveOption,
   PhoneData,
   PhoneModule,
+  PhoneRun,
   StartOptions,
   TicketDetail,
 } from "../data/phoneData";
@@ -66,14 +67,19 @@ const CLOSED = "It is not on this Mac any more.";
 /** The screens' contract, answered by a {@link DemoMac}. */
 export function useDemoPhoneData(mac: DemoMac): PhoneData {
   const state = useSyncExternalStore(mac.subscribe, mac.read);
-  const { modules, tickets, runs, conversations, boardProblem, connection } = state;
+  const { modules, hiddenModules, tickets, runs, conversations, boardProblem, connection } = state;
   const board = useMemo(
     () => mac.board(),
     // The board is made of exactly these; a chat growing must not rebuild it.
-    [mac, modules, tickets, runs, conversations, boardProblem],
+    [mac, modules, hiddenModules, tickets, runs, conversations, boardProblem],
   );
+  const [PadData] = useState(() => lazy(async () => {
+    const { demoPadData } = await import("../pad/demo/demoPadData");
+    return { default: demoPadData(mac) };
+  }));
   return useMemo<PhoneData>(
     () => ({
+      macId: "demo",
       macName: mac.name,
       board,
       connection,
@@ -87,9 +93,20 @@ export function useDemoPhoneData(mac: DemoMac): PhoneData {
       startOptions: (ticketId) => startOptions(mac.read(), ticketId),
       conversationOptions: (moduleId) => conversationOptions(mac.read(), moduleId),
       useTicketDetail: (ticketId) => useDemoDetail(mac, ticketId),
+      useTicketRuns: (ticketId) => useDemoRuns(mac, ticketId),
       useConversation: (runId) => useDemoChat(mac, runId),
+      PadData,
     }),
-    [mac, board, connection],
+    [mac, board, connection, PadData],
+  );
+}
+
+function useDemoRuns(mac: DemoMac, tickets: string | readonly string[]): readonly PhoneRun[] {
+  const { runs, moreRuns } = useSyncExternalStore(mac.subscribe, mac.read);
+  return useMemo(
+    () => typeof tickets === "string" ? mac.runsOf(tickets) : tickets.flatMap((id) => mac.runsOf(id)),
+    // It is made of exactly these.
+    [mac, tickets, runs, moreRuns],
   );
 }
 

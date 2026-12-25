@@ -7,15 +7,15 @@
 //! place Ticketry reads documents from.
 
 use std::collections::BTreeSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, ExprTrait, QueryFilter};
 
 use ticketry_entities::{agent_run, issue};
 
-use super::design_directory::{self, ModuleIdentity, TaskIdentity};
 use super::error::DocumentsError;
-use super::identity::{canonical_uuid, compact_uuid};
+use super::identity::compact_uuid;
+use super::module_task_roots::ModuleTaskRoots;
 
 /// Scopes whose Agent Runs write into a module's scratch workspace.
 const SCRATCH_RUN_SCOPES: &[&str] = &["plan", "instant"];
@@ -84,7 +84,7 @@ pub(super) async fn canonical_task_root(
     module_id: &str,
     task_id: &str,
 ) -> Option<String> {
-    let resolved = task_root_candidate(database, project_id, module_id, task_id).await?;
+    let resolved = task_root(database, project_id, module_id, task_id).await?;
     Some(
         resolved
             .canonicalize()
@@ -94,45 +94,22 @@ pub(super) async fn canonical_task_root(
     )
 }
 
-/// Keep the ticket directory's lexical identity for the board file watcher.
-/// It checks each directory component against the local Module folder.
-pub(super) async fn task_root_candidate(
+/// Both rows must belong to the project the caller named.
+async fn task_root(
     database: &DatabaseConnection,
     project_id: &str,
     module_id: &str,
     task_id: &str,
-) -> Option<std::path::PathBuf> {
-    let folder = ticketry_work_management::resolved_folder(database, module_id).await?;
-    // The ticket's subdirectory may not exist until its first replicated file
-    // arrives. Normalize the existing Module folder before deriving that path.
-    let folder = folder.canonicalize().unwrap_or(folder);
-    // Both rows are read through the generated entity, and both must belong to
-    // the project the caller named. A module or Work Item from another project
-    // resolves to nothing rather than to a directory in someone else's folder.
-    let project_id = compact_uuid(project_id);
-    let module = issue::Entity::find_by_id(compact_uuid(module_id))
-        .one(database)
-        .await
-        .ok()
-        .flatten()
-        .filter(|row| row.project_id == project_id)
-        .map(|row| ModuleIdentity {
-            id: canonical_uuid(&row.id),
-            name: row.name,
-        })?;
+) -> Option<PathBuf> {
     let task = issue::Entity::find_by_id(compact_uuid(task_id))
         .one(database)
         .await
         .ok()
         .flatten()
-        .filter(|row| row.project_id == project_id)
-        .map(|row| TaskIdentity {
-            id: canonical_uuid(&row.id),
-            name: row.name,
-            sequence_id: row.sequence_id,
-        })?;
-    let relative = design_directory::resolve_task_design_dir(&folder, &module, &task);
-    Some(folder.join(relative))
+        .filter(|row| row.project_id == compact_uuid(project_id))?;
+    ModuleTaskRoots::resolve(database, module_id)
+        .await?
+        .task_root(&task)
 }
 
 /// Whether a registered root still resolves to a readable directory. A root

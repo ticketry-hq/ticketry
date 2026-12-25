@@ -86,6 +86,14 @@ pub(super) fn record_stall(step: &str) {
     record("board-link.restarted", serde_json::json!({ "stalledAt": step }));
 }
 
+/// A link that keeps dropping looks like an unreachable Mac, so say why.
+pub(super) fn record_sync_end(peer: &str, reason: &str) {
+    record(
+        "board-link.sync-ended",
+        serde_json::json!({ "peer": peer, "reason": reason }),
+    );
+}
+
 fn record(event: &str, details: serde_json::Value) {
     eprintln!("Ticketry {event}: {details}");
     let log = ticketry_diagnostics::process_file_log();

@@ -23,6 +23,8 @@ mod directory_completion;
 mod document_scan;
 mod error;
 mod identity;
+mod module_design_directories;
+mod module_task_roots;
 mod persistence;
 mod registry_plan;
 mod registry_settlement;
@@ -52,6 +54,7 @@ pub use design_directory::{
 pub use directory_completion::complete_directories;
 pub use document_scan::{is_document_path, scan_documents, DOCUMENT_EXTENSIONS};
 pub use error::{DocumentsError, DocumentsErrorCode};
+pub use module_task_roots::ModuleTaskRoots;
 pub use persistence::{
     adopt, apply_column_policy, documents_adopted, preflight, register_graphql, AdoptionEvidence,
     DocumentsPersistenceError, DocumentsPersistenceErrorCode, SourceClassification,

@@ -7,6 +7,7 @@
 //!
 //! * [`reconcile`] runs one pass per Board Mac and finds each ticket's root.
 //! * [`ticket_files`] walks one ticket's paths and refreshes its registry.
+//! * [`ticket_survey`] lists and observes those paths off the async threads.
 //! * [`file_decision`] decides what one path needs, from facts alone.
 //! * [`capture`] records a local version after re-reading the row.
 //! * [`observations`] records what this Mac's root holds.
@@ -26,6 +27,7 @@ mod pass_lock;
 mod reconcile;
 mod remembered_digests;
 mod ticket_files;
+mod ticket_survey;
 mod watch;
 
 pub use reconcile::reconcile_board_design_files;

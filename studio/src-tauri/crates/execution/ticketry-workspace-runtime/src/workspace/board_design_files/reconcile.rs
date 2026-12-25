@@ -1,14 +1,15 @@
 //! One reconciliation pass over every ticket with a configured Module folder.
 
 use std::{
-    collections::{BTreeMap, BTreeSet},
-    path::PathBuf,
+    collections::{BTreeMap, BTreeSet, HashSet},
+    path::{Path, PathBuf},
+    sync::Arc,
 };
 
-use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
+use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QuerySelect};
 use ticketry_board_sync::BoardBlobStore;
-use ticketry_documents::{DocumentsService, TaskRegistryScope};
-use ticketry_entities::issue;
+use ticketry_documents::{DocumentsService, ModuleTaskRoots, TaskRegistryScope};
+use ticketry_entities::{issue, BoardDesignFileColumn, BoardDesignFileEntity};
 use ticketry_settings::BoardActor;
 
 use super::{local_files::tracked_files, materialization::directory_chain_is_local, pass_lock};
@@ -22,14 +23,19 @@ pub(super) struct Pass<'a> {
 }
 
 /// A Module folder on this Mac and the files Git tracks under its `spec`.
+#[derive(Clone)]
 pub(super) struct ModuleFolder {
-    pub folder: PathBuf,
-    pub tracked: BTreeSet<PathBuf>,
+    pub folder: Arc<Path>,
+    pub tracked: Arc<BTreeSet<PathBuf>>,
 }
 
 /// Call before a sync exchange to capture offline edits, and after content
 /// arrives to install pending versions through the existing document
 /// registry. Passes for one Board Mac never overlap.
+///
+/// A pass runs every few seconds over the whole board, so what a Module's
+/// tickets share is resolved once, and a ticket with neither shared files nor
+/// a directory costs no query.
 pub async fn reconcile_board_design_files(
     database: &DatabaseConnection,
     documents: &DocumentsService,
@@ -54,6 +60,7 @@ pub async fn reconcile_board_design_files(
         .all(database)
         .await
         .map_err(|error| error.to_string())?;
+    let shared_tickets = tickets_with_shared_files(database).await?;
     let pass = Pass {
         database,
         documents,
@@ -61,14 +68,28 @@ pub async fn reconcile_board_design_files(
         actor,
     };
     let mut modules = BTreeMap::new();
+    let mut tracked = TrackedFolders::default();
     for task in tasks {
-        let Some(module) = task.module_id else {
+        let Some(module) = task.module_id.clone() else {
             continue;
         };
         if !modules.contains_key(&module) {
-            modules.insert(module.clone(), module_folder(database, &module).await);
+            let roots = ModuleTaskRoots::resolve(database, &module).await;
+            modules.insert(module.clone(), roots);
         }
-        let Some(folder) = modules.get(&module).and_then(Option::as_ref) else {
+        let Some(roots) = modules.get(&module).and_then(Option::as_ref) else {
+            continue;
+        };
+        let Some(root) = roots.task_root(&task) else {
+            continue;
+        };
+        if !shared_tickets.contains(&task.id) && !root.is_dir() {
+            continue;
+        }
+        if !directory_chain_is_local(roots.folder(), &root) {
+            continue;
+        }
+        let Some(folder) = tracked.folder(roots.folder()).await else {
             continue;
         };
         let scope = TaskRegistryScope {
@@ -76,24 +97,40 @@ pub async fn reconcile_board_design_files(
             project_id: Some(task.project_id),
             module_id: Some(module),
         };
-        let Some(root) = documents.board_task_root(&scope).await else {
-            continue;
-        };
-        if !root.starts_with(folder.folder.join("spec"))
-            || !directory_chain_is_local(&folder.folder, &root)
-        {
-            continue;
-        }
-        super::ticket_files::reconcile_ticket(&pass, folder, scope, &root).await?;
+        super::ticket_files::reconcile_ticket(&pass, &folder, scope, &root).await?;
     }
     Ok(())
 }
 
-async fn module_folder(database: &DatabaseConnection, module: &str) -> Option<ModuleFolder> {
-    let folder = ticketry_work_management::resolved_folder(database, module)
-        .await?
-        .canonicalize()
-        .ok()?;
-    let tracked = tracked_files(&folder).await?;
-    Some(ModuleFolder { folder, tracked })
+async fn tickets_with_shared_files(
+    database: &DatabaseConnection,
+) -> Result<HashSet<String>, String> {
+    Ok(BoardDesignFileEntity::find()
+        .select_only()
+        .column(BoardDesignFileColumn::TaskId)
+        .distinct()
+        .into_tuple::<String>()
+        .all(database)
+        .await
+        .map_err(|error| error.to_string())?
+        .into_iter()
+        .collect())
+}
+
+/// Several Modules often share one checkout, whose tracked files are listed
+/// once per pass.
+#[derive(Default)]
+struct TrackedFolders(BTreeMap<PathBuf, Option<ModuleFolder>>);
+
+impl TrackedFolders {
+    async fn folder(&mut self, folder: &Path) -> Option<ModuleFolder> {
+        if !self.0.contains_key(folder) {
+            let listed = tracked_files(folder).await.map(|tracked| ModuleFolder {
+                folder: folder.into(),
+                tracked: tracked.into(),
+            });
+            self.0.insert(folder.to_owned(), listed);
+        }
+        self.0.get(folder).cloned().flatten()
+    }
 }

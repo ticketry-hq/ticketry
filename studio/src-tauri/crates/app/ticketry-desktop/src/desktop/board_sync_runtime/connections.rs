@@ -12,7 +12,7 @@ use tokio::{
 };
 
 use super::{
-    link_watchdog::{bounded, LinkWatchdog, PENDING_LINK_LIMIT},
+    link_watchdog::{bounded, record_sync_end, LinkWatchdog, PENDING_LINK_LIMIT},
     one_link_per_peer::{self, ActiveLink},
     BoardSyncBackend, CHECK_INTERVAL,
 };
@@ -310,6 +310,7 @@ fn start_sync(
             BoardIoDeadline::new(candidate.stream),
         )
         .await
+        .inspect_err(|error| record_sync_end(&candidate.peer, &error.to_string()))
     };
     one_link_per_peer::keep(active, syncing, local, &peer, dialed, sync);
 }

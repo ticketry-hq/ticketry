@@ -17,6 +17,7 @@
 //! the workspace handoff manifest reads the worktree persistence tables it is
 //! accounting for. They are one bounded context, so they are one crate.
 
+mod answering_during_local_work;
 mod board_session;
 mod workspace;
 mod workspace_presence;

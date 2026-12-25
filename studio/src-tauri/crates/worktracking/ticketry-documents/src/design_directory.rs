@@ -12,6 +12,8 @@
 
 use std::path::Path;
 
+use super::module_design_directories::ModuleDesignDirectories;
+
 /// Slug budgets that keep directory names readable.
 pub const MODULE_SLUG_MAX: usize = 24;
 pub const TASK_SLUG_MAX: usize = 40;
@@ -59,7 +61,7 @@ pub fn slugify(text: &str, max_len: usize) -> String {
 
 /// The first eight characters of an identity, which is what a directory name
 /// carries as its rename-proof suffix.
-fn identity_prefix(id: &str) -> String {
+pub(super) fn identity_prefix(id: &str) -> String {
     id.chars().take(8).collect()
 }
 
@@ -74,7 +76,7 @@ pub fn module_dir_name(module: &ModuleIdentity) -> String {
 
 /// Stable, rename-proof key prefix for a task directory. The ticket sequence
 /// is preferred; a Work Item without one falls back to its raw identity.
-fn task_key(task: &TaskIdentity) -> String {
+pub(super) fn task_key(task: &TaskIdentity) -> String {
     if task.sequence_id.decimal() != "0" {
         format!("T{}", task.sequence_id)
     } else {
@@ -117,39 +119,7 @@ pub fn resolve_task_design_dir(
     module: &ModuleIdentity,
     task: &TaskIdentity,
 ) -> String {
-    let Some(module_dir) = existing_module_dir(root, module) else {
-        return task_design_dir(module, task);
-    };
-    let prefix = format!("{}--", task_key(task));
-    if let Some(existing) = sorted_directory_names(&root.join(SPEC_ROOT).join(&module_dir))
-        .into_iter()
-        .find(|name| name.starts_with(&prefix))
-    {
-        return format!("{SPEC_ROOT}/{module_dir}/{existing}");
-    }
-    format!("{SPEC_ROOT}/{module_dir}/{}", task_dir_name(task))
-}
-
-fn existing_module_dir(root: &Path, module: &ModuleIdentity) -> Option<String> {
-    let suffix = format!("--{}", identity_prefix(&module.id));
-    sorted_directory_names(&root.join(SPEC_ROOT))
-        .into_iter()
-        .find(|name| name.ends_with(&suffix))
-}
-
-/// Immediate child directory names, sorted, so resolution is deterministic
-/// when more than one directory could match.
-fn sorted_directory_names(directory: &Path) -> Vec<String> {
-    let Ok(entries) = std::fs::read_dir(directory) else {
-        return Vec::new();
-    };
-    let mut names: Vec<String> = entries
-        .flatten()
-        .filter(|entry| entry.path().is_dir())
-        .filter_map(|entry| entry.file_name().into_string().ok())
-        .collect();
-    names.sort();
-    names
+    ModuleDesignDirectories::read(root, module).task_dir(task)
 }
 
 #[cfg(test)]

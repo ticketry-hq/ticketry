@@ -36,3 +36,5 @@ local-file-remotes = []
 tauri-graphql.workspace = true
 ticketry-graphql-schema.workspace = true
 ticketry-work-management = { workspace = true, features = ["test-support"] }
+# The paused clock in the Board link's answering test.
+tokio = { workspace = true, features = ["test-util"] }

@@ -119,7 +119,12 @@ Sprint suggestions carry their original run ID as provenance. A receiving Mac ca
 
 The private replica applier writes classified row winners with bound values. Public GraphQL CRUD runs local workflow and launch rules and cannot be reused for already-committed peer writes. Triggers keep capture transactional, and integration tests exercise the public write and read surfaces. The classification check guards the schema boundary and apply rejects local fields.
 
-Every sync round checks every shared design file for local edits before and after the exchange. `board_design_files/remembered_digests.rs` keeps each settled file's digest in memory with its size, inode, modification time and change time, so a pass reads only files that changed. Reading all of them each time kept a Mac with gigabytes of design files silent past its peer's 45-second limit, and the link dropped in every round. The first pass after a restart still reads every file.
+Every sync round checks every shared design file for local edits before and after the exchange. The peer closes a link that stays silent for 45 seconds, so two things keep a round answering on a Mac with thousands of tickets or gigabytes of design files:
+
+- A pass is cheap. `board_design_files/remembered_digests.rs` keeps each settled file's digest in memory with its size, inode, modification time and change time, so a pass reads only files that changed. `ModuleTaskRoots` reads a Module's folder and directory listing once per pass, a ticket with no shared files and no directory costs no query, and `ticket_survey.rs` observes files in batches.
+- Exchanges go on beside slow local work. The first pass after a restart still reads every file, and a pass can wait behind the folder watcher's. `answering_during_local_work.rs` runs another exchange every 10 seconds until that work ends. `capture.rs` re-reads the row under the writer, so a peer's change that arrives meanwhile is never published as a local edit.
+
+`ticketry.log` records why a sync ended as `board-link.sync-ended`.
 
 Authored state moves replicate as immutable history rows. Settlements are projected on each Mac from the same causal ticket changes. Learning a later offline revision can retire a provisional line. Reclamation releases a ticket or design-file write only when every other held write of the same field on that ticket is causally comparable with it, so its episode is a singleton and History is unchanged. Writes of a concurrent episode stay. Writes to a ticket that no longer exists are released directly.
 

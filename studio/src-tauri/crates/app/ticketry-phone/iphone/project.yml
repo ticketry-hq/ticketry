@@ -14,6 +14,7 @@ targets:
     platform: iOS
     sources:
       - main.mm
+      - single_scene.mm
       - path: generated/icons
         buildPhase: resources
     info:
@@ -24,6 +25,14 @@ targets:
         CFBundleVersion: "1"
         LSRequiresIPhoneOS: true
         UILaunchScreen: {}
+        # Without a scene here the app is stopped at launch on iOS 27. tao adopts
+        # scenes only when several are allowed; single_scene.mm keeps it to one.
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+          UISceneConfigurations:
+            UIWindowSceneSessionRoleApplication:
+              - UISceneConfigurationName: TaoScene
+                UISceneDelegateClassName: TaoSceneDelegate
         UIUserInterfaceStyle: Dark
         UIRequiredDeviceCapabilities: [arm64]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]

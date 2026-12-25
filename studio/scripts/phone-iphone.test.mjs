@@ -56,6 +56,13 @@ test("one app serves iPhone and iPad, each with its orientations and icons", () 
   assert.deepEqual(new Set(icons.map(([name]) => name.split("@")[0])), named);
 });
 
+test("the app names the scene that iOS 27 starts it with", () => {
+  const project = readFileSync(path.join(studioRoot, "src-tauri/crates/app/ticketry-phone/iphone/project.yml"), "utf8");
+  assert.match(project, /UIApplicationSupportsMultipleScenes: true/);
+  assert.match(project, /UISceneDelegateClassName: TaoSceneDelegate/);
+  assert.match(project, /- single_scene\.mm/);
+});
+
 test("the signing team comes from the certificate, and without one nothing is signed", () => {
   assert.equal(teamOf("subject=UID=X, CN=Apple Development: A (AAAAAAAAAA), OU=BBBBBBBBBB, O=A, C=US"), "BBBBBBBBBB");
   assert.equal(teamOf("subject= /CN=other"), null);

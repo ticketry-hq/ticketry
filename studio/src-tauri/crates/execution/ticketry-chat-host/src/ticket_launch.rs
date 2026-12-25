@@ -328,7 +328,6 @@ pub(crate) async fn send_ticket_launch(
     let project = match ensure_project(
         endpoint.origin(),
         &endpoint.bearer_token(),
-        endpoint.environment_id(),
         &ticket.repository_root,
     )
     .await

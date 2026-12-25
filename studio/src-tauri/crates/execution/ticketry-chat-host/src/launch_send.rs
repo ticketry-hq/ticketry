@@ -112,14 +112,7 @@ impl ChatRunHost {
             .await;
         }
         let bearer = endpoint.bearer_token();
-        let project = match ensure_project(
-            endpoint.origin(),
-            &bearer,
-            endpoint.environment_id(),
-            &inputs.folder,
-        )
-        .await
-        {
+        let project = match ensure_project(endpoint.origin(), &bearer, &inputs.folder).await {
             Ok(project) => project,
             Err(ProjectError::Transport(message)) => return Err(pending(message)),
             Err(ProjectError::Rejected(message)) => {

@@ -215,15 +215,41 @@ impl ChatFake {
         }
     }
 
+    /// The live projects; like T3's, the list leaves out deleted ones.
     pub(crate) fn projects(&self) -> Response {
-        Json(json!({"projects": *self.projects.lock().unwrap()})).into_response()
+        let mut projects = self.projects.lock().unwrap().clone();
+        projects.retain(|project| project["deletedAt"].is_null());
+        Json(json!({"projects": projects})).into_response()
+    }
+
+    /// Deletes `workspace_root`'s project the way T3 does: it leaves the list
+    /// while its row, and so its id, stays.
+    pub(crate) fn delete_project(&self, workspace_root: &str) {
+        for project in self.projects.lock().unwrap().iter_mut() {
+            if project["workspaceRoot"] == workspace_root {
+                project["deletedAt"] = json!("2026-12-22T12:31:59.802Z");
+            }
+        }
     }
 
     pub(crate) fn mutate_project(&self, body: &Value) -> Response {
         if let Some((status, answer)) = self.project_answer.lock().unwrap().clone() {
             return (StatusCode::from_u16(status).unwrap(), answer).into_response();
         }
-        self.projects.lock().unwrap().push(json!({
+        // T3 takes an id once, deleted or not, and one live project per folder.
+        // It answers both refusals alike (0.1.14 and 0.1.17).
+        let mut projects = self.projects.lock().unwrap();
+        let taken = projects.iter().any(|project| {
+            project["id"] == body["projectId"]
+                || (project["deletedAt"].is_null()
+                    && project["workspaceRoot"] == body["workspaceRoot"])
+        });
+        if taken {
+            let refusal = json!({"_tag": "EnvironmentRequestInvalidError",
+                "code": "invalid_request", "reason": "invalid_command", "traceId": "trace"});
+            return (StatusCode::BAD_REQUEST, Json(refusal)).into_response();
+        }
+        projects.push(json!({
             "id": body["projectId"], "workspaceRoot": body["workspaceRoot"], "deletedAt": null,
         }));
         Json(json!({"sequence": self.next_sequence()})).into_response()

@@ -119,9 +119,13 @@ impl ChatFake {
             .unwrap()
             .clone()
             .unwrap_or_else(|| "running".into());
+        // Asked for a title, T3 marks the thread until it has made one.
+        let naming = (payload["generateTitle"] == true).then(|| {
+            json!({"requestId": payload["commandId"], "startedAt": "2026-12-07T10:00:00.000Z"})
+        });
         let projection = json!({
-            "thread": {"id": thread_id, "worktreePath": folder,
-                       "createdAt": "2026-12-07T10:00:00.000Z"},
+            "thread": {"id": thread_id, "worktreePath": folder, "title": payload["title"],
+                       "titleRegeneration": naming, "createdAt": "2026-12-07T10:00:00.000Z"},
             "runs": [{"id": format!("run:thread:{thread_id}:ordinal:1"), "status": status,
                       "requestedAt": "2026-12-07T10:00:00.000Z",
                       "userMessageId": payload["initialMessage"]["messageId"]}],

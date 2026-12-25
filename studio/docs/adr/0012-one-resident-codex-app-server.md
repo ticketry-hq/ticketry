@@ -40,6 +40,11 @@ instructions supply context and must not become the naming source. An empty or
 instruction-only launch supplies no topic. Automatic naming never saves a manual
 Ticketry title; the existing title-read projection displays the provider name.
 
+This covers terminal-hosted conversations. T3 makes the title of a thread it
+runs and writes it over the native Codex name, so a chat-hosted conversation
+takes its automatic name from T3 and never from this reader
+([ADR 0015](0015-chat-hosted-runs-let-t3-drive-codex.md)).
+
 ## Considered options
 
 - Starting one app-server per read or rename was rejected because concurrent refreshes

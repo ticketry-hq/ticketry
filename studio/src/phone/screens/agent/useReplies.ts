@@ -1,26 +1,19 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 
-import { usePhoneData } from "../../data/phoneData";
+import { usePhoneData, type ActionFailure, type PhoneRun } from "../../data/phoneData";
 import type { RunConversation } from "../../link/runConversation";
 import { usePhoneShell } from "../../parts/phoneShellContext";
+import { backToDraft, replyKey } from "../../parts/replyDrafts";
 import type { OutgoingReply } from "../../parts/unsentText";
+import { partArrived, sentInto } from "./arrivedReplies";
+import { useAskAgain } from "./useAskAgain";
 
-const words = (text: string) => text.trim().replace(/\s+/g, " ");
-
-/** The chat itself now shows this reply, so the phone's own copy can go. */
-export function hasArrived(reply: OutgoingReply, conversation: RunConversation | null): boolean {
-  if (!conversation) return false;
-  const { entries } = conversation;
-  const sentAfter = entries.findIndex((entry) => entry.id === reply.after);
-  return entries
-    .slice(sentAfter + 1)
-    .some((entry) => entry.kind === "person" && words(entry.text) === words(reply.text));
-}
-
-/** Replies to one run: shown at once, then confirmed, or kept for another try. */
+/**
+ * Replies to one run: shown at once, then confirmed, or kept for another try.
+ * `onSent` is for a reply the agent has, by the Mac's word or in the chat itself.
+ */
 export function useReplies(
-  runId: string,
-  draftKey: string,
+  { id: runId, ticketId }: PhoneRun,
   conversation: RunConversation | null,
   onSent: () => void,
 ) {
@@ -28,18 +21,30 @@ export function useReplies(
   const { unsent } = usePhoneShell();
   const all = useSyncExternalStore(unsent.subscribe, () => unsent.read().outgoing);
   const outgoing = useMemo(
-    () => all.filter((reply) => reply.runId === runId && !hasArrived(reply, conversation)),
+    () => partArrived(all.filter((reply) => reply.runId === runId), conversation).waiting,
     [all, runId, conversation],
   );
 
   useEffect(() => {
-    if (!all.some((reply) => reply.runId === runId && hasArrived(reply, conversation))) return;
+    const { waiting, arrived } = partArrived(
+      unsent.read().outgoing.filter((reply) => reply.runId === runId),
+      conversation,
+    );
+    if (!arrived.length) return;
     unsent.update((current) => ({
-      outgoing: current.outgoing.filter(
-        (reply) => reply.runId !== runId || !hasArrived(reply, conversation),
-      ),
+      outgoing: current.outgoing.flatMap((reply) => reply.runId !== runId
+        ? [reply]
+        : waiting.filter(({ requestId }) => requestId === reply.requestId)),
     }));
-  }, [all, runId, conversation, unsent]);
+    if (arrived.some((reply) => reply.status === "unconfirmed")) onSent();
+  }, [all, runId, conversation, unsent, onSent]);
+
+  /** Null once the chat showed it. */
+  const statusOf = useCallback(
+    (requestId: string) =>
+      unsent.read().outgoing.find((reply) => reply.requestId === requestId)?.status ?? null,
+    [unsent],
+  );
 
   const change = useCallback(
     (requestId: string, next: Partial<OutgoingReply>) =>
@@ -51,21 +56,46 @@ export function useReplies(
     [unsent],
   );
 
+  const fail = useCallback(
+    (requestId: string, { message, spent }: ActionFailure) =>
+      change(requestId, {
+        status: "failed",
+        problem: message,
+        ...(spent && { requestId: crypto.randomUUID(), turnedDown: true }),
+      }),
+    [change],
+  );
+
   const post = useCallback(
     async ({ requestId, text }: OutgoingReply) => {
       const result = await actions.reply({ requestId, runId, text });
       if (result.ok) {
-        change(requestId, { status: "sent", problem: null });
-        onSent();
+        const sent = result.value.confirmed || statusOf(requestId) === null;
+        change(requestId, { status: sent ? "sent" : "unconfirmed", problem: null });
+        if (sent) onSent();
       } else {
-        change(requestId, {
-          status: "failed",
-          problem: result.message,
-          ...(result.spent && { requestId: crypto.randomUUID() }),
-        });
+        fail(requestId, result);
       }
     },
-    [actions, runId, change, onSent],
+    [actions, runId, change, fail, statusOf, onSent],
+  );
+
+  const ask = useCallback(
+    async (reply: OutgoingReply) => {
+      const result = await actions.reply({ requestId: reply.requestId, runId, text: reply.text });
+      // The chat may have shown it meanwhile, and a question that failed says nothing about it.
+      if (statusOf(reply.requestId) !== "unconfirmed" || (!result.ok && !result.spent)) return;
+      if (!result.ok) fail(reply.requestId, result);
+      else if (result.value.confirmed) {
+        change(reply.requestId, { status: "sent" });
+        onSent();
+      }
+    },
+    [actions, runId, change, fail, statusOf, onSent],
+  );
+  useAskAgain(
+    useMemo(() => outgoing.filter((reply) => reply.status === "unconfirmed"), [outgoing]),
+    ask,
   );
 
   const send = useCallback(
@@ -73,36 +103,35 @@ export function useReplies(
       const reply: OutgoingReply = {
         requestId: crypto.randomUUID(),
         runId,
+        ticketId,
         text,
         status: "sending",
         problem: null,
-        after: conversation?.entries.at(-1)?.id ?? null,
+        ...sentInto(conversation, text),
       };
       unsent.update((current) => ({ outgoing: [...current.outgoing, reply] }));
       void post(reply);
     },
-    [runId, conversation, unsent, post],
+    [runId, ticketId, conversation, unsent, post],
   );
 
   const retry = useCallback(
     (reply: OutgoingReply) => {
-      change(reply.requestId, { status: "sending", problem: null });
+      change(reply.requestId, {
+        status: "sending",
+        problem: null,
+        // The Mac never gave the agent the last one, so this is a new message.
+        ...(reply.turnedDown && sentInto(conversation, reply.text)),
+      });
       void post(reply);
     },
-    [change, post],
+    [conversation, change, post],
   );
 
-  /** Puts a failed reply back in the box, in front of anything typed since. */
+  /** Puts a failed reply back in the box, to change it. */
   const edit = useCallback(
-    (reply: OutgoingReply) =>
-      unsent.update((current) => ({
-        outgoing: current.outgoing.filter((other) => other.requestId !== reply.requestId),
-        replies: {
-          ...current.replies,
-          [draftKey]: [reply.text, current.replies[draftKey]].filter(Boolean).join("\n"),
-        },
-      })),
-    [unsent, draftKey],
+    (reply: OutgoingReply) => unsent.update(backToDraft(reply, replyKey({ id: runId, ticketId }))),
+    [unsent, runId, ticketId],
   );
 
   return { outgoing, send, retry, edit };

@@ -1,6 +1,7 @@
 //! The launch authority identifies request evidence without rewriting the prompt.
 use sea_orm::{ConnectionTrait, DbBackend, Statement};
-use ticketry_launch::{InteractiveLaunchAuthority, TerminalLaunchKind};
+use ticketry_launch::{instant_request, InteractiveLaunchAuthority, TerminalLaunchKind};
+use ticketry_runs::RunHostKind;
 
 use crate::launch_fixture;
 
@@ -64,6 +65,17 @@ async fn codex_instant_authority_marks_exact_request_source_and_preserves_other_
     assert_eq!(
         resolved.prompt.as_deref(),
         Some("Talk about 🦀.\n\ncaller text")
+    );
+    // A chat shows only the person's words, whoever runs it.
+    claude.host = Some(RunHostKind::T3Thread);
+    claude.model = None;
+    let resolved = fixture.authority.resolve(&claude).await.unwrap();
+    assert_eq!(
+        instant_request(
+            resolved.prompt.as_deref().unwrap(),
+            resolved.policy_reference.as_deref()
+        ),
+        Some("caller text")
     );
     let planning = fixture
         .authority

@@ -44,7 +44,9 @@ export function ResumePanel({ ticket, runId, agent }: { ticket: PhoneTicket; run
       <button type="button" className="btn" disabled={busy || locked} onClick={() => void resume()}>
         {busy ? "Resuming…" : problem ? "Try again" : "Resume"}
       </button>
-      <button type="button" className="btn sec" onClick={closeSheet}>Cancel</button>
+      <button type="button" className="btn sec" onClick={closeSheet}>
+        {busy ? "Close" : "Cancel"}
+      </button>
     </Sheet>
   );
 }

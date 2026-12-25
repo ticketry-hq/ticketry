@@ -11,7 +11,7 @@ import type { PhoneLink } from "../../link/phoneLink";
 import type { Connection, MoveOption, PhoneActions } from "../phoneData";
 import { createConversationActions } from "./conversationActions";
 import { createIdeaCapture, NoStoryTypeError } from "./ideaCapture";
-import { conversationStartMessage } from "./refusalMessages";
+import { conversationRetryNeeds, conversationStartMessage } from "./refusalMessages";
 import { createWhenLive, done, refused } from "./whenLive";
 
 export interface PhoneActionsOptions {
@@ -129,7 +129,7 @@ export function createPhoneActions(options: PhoneActionsOptions): PhoneActions {
       options.onSpoke(runId);
       return delivery === "rejected"
         ? { ...refused("The agent did not take this message."), spent: true }
-        : done;
+        : { ok: true, value: { confirmed: delivery === "sent" } };
     }),
 
     answer: ({ requestId, runId, personRequestId, answer }) => whenLive(async () => {
@@ -143,8 +143,9 @@ export function createPhoneActions(options: PhoneActionsOptions): PhoneActions {
     }),
 
     startConversation: (input) => whenLive(
-      async () => ({ ok: true, value: { runId: await conversations.start(input) } }),
+      () => conversations.start(input),
       conversationStartMessage,
+      conversationRetryNeeds,
     ),
     renameConversation: (input) => whenLive(async () => {
       await conversations.rename(input);

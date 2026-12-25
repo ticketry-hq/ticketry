@@ -8,8 +8,9 @@ const own = { moduleId: "m", ticketId: null };
 const facts = (over: Partial<GitFacts>): GitFacts => ({ ...NOTHING_KNOWN, dirty: false, commits: 4, unpushed: 2, ...over });
 const merge: GitRequest = { checkout: story, action: "merge", destination: "main", destinationCommit: "aaa", token: "x" };
 const abort: GitRequest = { checkout: story, action: "abortMerge", mergeId: "m1" };
-const ask = (action: "commit" | "push" | "createPullRequest" | "replacePullRequest" | "prepareMerge" | "createWorktree" | "discardWorktree", checkout: GitRequest["checkout"] = story): GitRequest =>
+const ask = (action: "commit" | "push" | "createPullRequest" | "replacePullRequest" | "prepareMerge" | "createWorktree", checkout: GitRequest["checkout"] = story): GitRequest =>
   ({ action, checkout });
+const discard: GitRequest = { checkout: story, action: "discardWorktree", confirmed: { dirty: false, ahead: 0 } };
 
 it.each<[string, GitRequest, Partial<GitFacts>, Partial<GitFacts>, string]>([
   ["a commit left nothing behind", ask("commit"), { dirty: true }, { dirty: false, commits: 5 }, "done"],
@@ -23,8 +24,8 @@ it.each<[string, GitRequest, Partial<GitFacts>, Partial<GitFacts>, string]>([
   ["the old pull request is still there", ask("replacePullRequest"), { pullRequestUrl: "/1" }, { pullRequestUrl: "/1" }, "not_done"],
   ["the module's own pull request", ask("createPullRequest", own), {}, { unpushed: 0 }, "cannot_tell"],
   ["an agent", ask("prepareMerge"), {}, {}, "cannot_tell"],
-  ["a worktree", ask("createWorktree"), { worktree: "none" }, { worktree: "worktree" }, "done"],
-  ["a worktree that is still there", ask("discardWorktree"), { worktree: "worktree" }, { worktree: "worktree" }, "not_done"],
+  ["a worktree", ask("createWorktree"), { worktree: "none" }, { worktree: "worktree" }, "half_done"],
+  ["a worktree that is still there", discard, { worktree: "worktree" }, { worktree: "worktree" }, "not_done"],
   ["a merge into the branch it came from", merge, { ahead: 4 }, { base: "main", ahead: 0, destinationCommit: "bbb" }, "done"],
   ["a merge that did not happen", merge, { ahead: 4 }, { base: "main", ahead: 4, destinationCommit: "aaa" }, "not_done"],
   ["a branch that somebody moved", merge, { ahead: 4 }, { base: "main", ahead: 4, destinationCommit: "ccc" }, "cannot_tell"],
@@ -39,7 +40,7 @@ it.each<[string, GitRequest, Partial<GitFacts>, Partial<GitFacts>, string]>([
 });
 
 it("claims nothing when the Mac could not read the checkout", () => {
-  for (const action of ["commit", "push", "createPullRequest", "createWorktree", "discardWorktree"] as const) {
-    expect(gitVerdict(ask(action), facts({}), NOTHING_KNOWN)).toBe("cannot_tell");
+  for (const request of [ask("commit"), ask("push"), ask("createPullRequest"), ask("createWorktree"), discard]) {
+    expect(gitVerdict(request, facts({}), NOTHING_KNOWN)).toBe("cannot_tell");
   }
 });

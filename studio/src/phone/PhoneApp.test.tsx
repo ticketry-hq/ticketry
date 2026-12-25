@@ -33,6 +33,7 @@ function phoneLink(paired: PairedMac | null) {
 }
 
 beforeEach(() => {
+  localStorage.clear();
   mac = new DemoMac();
 });
 
@@ -90,6 +91,15 @@ describe("the phone app", () => {
     expect(
       await screen.findByText("This phone was removed from Studio Mac. Pair again to continue."),
     ).toBeVisible();
+  });
+
+  it("keeps no layout of a Mac that removed it", async () => {
+    localStorage.setItem("ticketry.phone.ipad:v1:m1", '{"open":["re"]}');
+    render(<PhoneApp link={phoneLink(STUDIO).link} />);
+    await screen.findByRole("button", { name: /^Recipes.*open/ });
+    live.onRemoved();
+    await screen.findByText(/was removed from Studio Mac/);
+    expect(localStorage.getItem("ticketry.phone.ipad:v1:m1")).toBeNull();
   });
 
   it("says what to update when the versions differ, and can leave this Mac", async () => {

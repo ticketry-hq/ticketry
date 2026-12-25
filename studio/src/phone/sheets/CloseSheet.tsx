@@ -1,6 +1,7 @@
 import { usePhoneData, type PhoneConversation } from "../data/phoneData";
 import { agentName } from "../parts/agentName";
 import { usePhoneShell } from "../parts/phoneShellContext";
+import { useConversationIsLive } from "../parts/stoppedRuns";
 import { Sheet } from "./Sheet";
 import { useSheetAction } from "./useSheetAction";
 
@@ -9,9 +10,8 @@ export function CloseSheet({ conversation }: { conversation: PhoneConversation }
   const { actions } = usePhoneData();
   const { locked, leave, closeSheet, say } = usePhoneShell();
   const action = useSheetAction();
-  const { id, title, run, ended } = conversation;
-  // One that failed has stopped already.
-  const stops = !ended && run.label !== "failed";
+  const { id, title, run } = conversation;
+  const stops = useConversationIsLive(conversation);
   const close = () =>
     void action.run(`Close “${title}”`, actions.closeConversation({ runId: id }), () => {
       leave({ screen: "conversation", runId: id });
@@ -21,7 +21,7 @@ export function CloseSheet({ conversation }: { conversation: PhoneConversation }
     <Sheet label={`Close “${title}”?`}>
       <h2 className="sheet-title">Close “{title}”?</h2>
       {action.problem ? (
-        <p className="problem">{action.problem}</p>
+        <p className="problem" role="alert">{action.problem}</p>
       ) : (
         <p className="p">
           {stops && `This stops ${agentName(run.agent)}. Files it already changed stay as they are. `}
@@ -32,7 +32,8 @@ export function CloseSheet({ conversation }: { conversation: PhoneConversation }
         {action.busy ? "Closing…" : stops ? "Stop and close" : "Close chat"}
       </button>
       <button type="button" className="btn sec" onClick={closeSheet}>
-        Keep it
+        {/* "Close" would read as closing the chat. */}
+        {action.busy ? "Hide this" : "Keep it"}
       </button>
     </Sheet>
   );

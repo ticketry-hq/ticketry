@@ -154,7 +154,8 @@ describe("saving a Markdown file", () => {
   it("writes over the version it started from, and shows the new words without reading them back", async () => {
     phone.mac.answers.SaveDesignDocument = macSaves();
     const { file, text } = await openSpec();
-    await act(async () => expect(await save(file, "mine")).toMatchObject({ ok: true }));
+    // Words typed while it was being saved go on from this version.
+    await act(async () => expect(await save(file, "mine")).toEqual({ ok: true, version: digest("mine") }));
     expect(files["SPEC.md"]).toBe("mine");
     expect(text()).toBe("mine");
     expect(reads()).toHaveLength(1);

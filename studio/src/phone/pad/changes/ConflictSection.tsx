@@ -1,11 +1,11 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 
-import { buildMergeConflictPrompt } from "../../../features/agents/worktrees/changes/mergeConflictPrompt";
 import { usePhoneData } from "../../data/phoneData";
 import { usePhoneShell } from "../../parts/phoneShellContext";
 import type { MergeConflict } from "../data/changes/changesData";
 import { isUnderWay } from "../data/changes/gitWork";
 import { usePadData } from "../data/padData";
+import { useConflictHelper } from "./useConflictHelper";
 import { useGitWork } from "./useGitWork";
 
 /** A merge that stopped halfway: its files, and the three ways on. */
@@ -15,6 +15,31 @@ export function ConflictSection({ moduleId, ticketId, stamp }: {
   stamp: string;
 }) {
   const conflict = usePadData().changes.useConflict(ticketId, stamp);
+  const isLive = usePhoneData().connection.state === "live";
+  const [retried, setRetried] = useState(false);
+  // The board's own banner says that the Mac is away.
+  if (conflict.read.status === "failed" && isLive) {
+    return (
+      <section className="conflict" aria-label="Merge conflict">
+        <p className="p">
+          Your Mac did not say whether a merge is waiting here. {conflict.read.message}{" "}
+          <button
+            type="button"
+            className="inline"
+            onClick={() => {
+              setRetried(true);
+              conflict.again();
+            }}
+          >
+            Try again
+          </button>
+        </p>
+      </section>
+    );
+  }
+  if (conflict.read.status === "loading" && retried) {
+    return <p className="conflict p mut" role="status">Asking your Mac about the merge…</p>;
+  }
   if (conflict.read.status !== "ready" || !conflict.read.value) return null;
   return (
     <Conflict
@@ -23,16 +48,19 @@ export function ConflictSection({ moduleId, ticketId, stamp }: {
       ticketId={ticketId}
       conflict={conflict.read.value}
       current={conflict.current}
+      problem={conflict.problem}
       onReadAgain={conflict.again}
     />
   );
 }
 
-function Conflict({ moduleId, ticketId, conflict, current, onReadAgain }: {
+function Conflict({ moduleId, ticketId, conflict, current, problem, onReadAgain }: {
   moduleId: string;
   ticketId: string;
   conflict: MergeConflict;
   current: boolean;
+  /** Why the files could not be checked again. */
+  problem: string | null;
   onReadAgain: () => void;
 }) {
   const { locked, showSheet } = usePhoneShell();
@@ -62,6 +90,7 @@ function Conflict({ moduleId, ticketId, conflict, current, onReadAgain }: {
       )}
       {reason && <p className="p">{reason}</p>}
       {(helper.problem ?? helper.blocked) && <p className="problem" role="alert">{helper.problem ?? helper.blocked}</p>}
+      {problem && <p className="problem" role="alert">The files could not be checked. {problem}</p>}
       <div className="action-row">
         {files.length > 0 && (
           <button
@@ -91,45 +120,10 @@ function Conflict({ moduleId, ticketId, conflict, current, onReadAgain }: {
         >
           Abort merge…
         </button>
-        <button type="button" className="tool" disabled={locked || !current} onClick={onReadAgain}>
-          Check the files again
+        <button type="button" className="tool" disabled={locked || (!current && !problem)} onClick={onReadAgain}>
+          {current || problem || locked ? "Check the files again" : "Checking the files…"}
         </button>
       </div>
     </section>
   );
-}
-
-/**
- * Asks an agent in the module, not on the ticket: the conflict is in the
- * folder the merge goes to, and the ticket's agents work in another one.
- */
-function useConflictHelper(moduleId: string, ticketId: string, conflict: MergeConflict) {
-  const { actions, conversationOptions } = usePhoneData();
-  const { open } = usePhoneShell();
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  /** Kept until the Mac has settled it, so that trying again never starts a second agent. */
-  const requestId = useRef<string | null>(null);
-  const ask = async () => {
-    requestId.current ??= crypto.randomUUID();
-    setBusy(true);
-    setProblem(null);
-    const result = await actions.startConversation({
-      requestId: requestId.current,
-      moduleId,
-      agent: null,
-      text: buildMergeConflictPrompt({
-        taskId: ticketId,
-        sourceBranch: conflict.source,
-        destinationBranch: conflict.destination,
-        destinationCheckout: conflict.folder,
-        unmergedPaths: conflict.files,
-      }),
-    });
-    setBusy(false);
-    if (result.ok || result.spent) requestId.current = null;
-    if (result.ok) open({ screen: "conversation", runId: result.value.runId });
-    else setProblem(result.message);
-  };
-  return { busy, problem, blocked: conversationOptions(moduleId).blocked, ask: () => void ask() };
 }

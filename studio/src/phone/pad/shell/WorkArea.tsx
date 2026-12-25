@@ -10,13 +10,16 @@ import { ModuleOverview } from "./ModuleOverview";
 // The diff viewer loads when a diff is first opened.
 const ChangesWork = lazy(() => import("../changes/ChangesWork"));
 
-/** Everything beside the left column: the one ticket, conversation or checkout that is open. */
-export function WorkArea({ state }: { state: NavigationState }) {
+/**
+ * Everything beside the left column: the one ticket, conversation or checkout
+ * that is open. Without a state only the open designs stay, out of sight.
+ */
+export function WorkArea({ state }: { state: NavigationState | null }) {
   return (
     <div className="pane">
       <DesignShelf>
-        <BackBar state={state} />
-        <Work place={state.place} />
+        {state && <BackBar state={state} />}
+        {state && <Work place={state.place} />}
       </DesignShelf>
     </div>
   );

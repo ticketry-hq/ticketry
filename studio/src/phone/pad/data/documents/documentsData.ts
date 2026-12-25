@@ -1,5 +1,5 @@
 /** A ticket's documents and attachments: reading them over the link, and saving a Markdown file. */
-import type { ActionResult, Loaded, PhoneTicket } from "../../../data/phoneData";
+import type { ActionFailure, ActionResult, Loaded, PhoneTicket } from "../../../data/phoneData";
 
 /** One file on the Mac that this app may read. It is never kept on the device. */
 export interface PadFile {
@@ -31,7 +31,8 @@ export interface FileText {
 }
 
 export type DocumentSave =
-  | ActionResult
+  | { readonly ok: true; readonly version: string }
+  | ActionFailure
   /** Not saved: the Mac has these words by now. */
   | { readonly ok: false; readonly changed: FileText };
 

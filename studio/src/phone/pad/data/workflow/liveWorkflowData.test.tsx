@@ -106,7 +106,7 @@ it("sends the rest of the rules along as they were, because the Mac clears what 
     },
   };
   await readAgain();
-  expect(await save(IMPLEMENT, { prompt: "  Build it.  " })).toEqual({ ok: true });
+  expect(await save(IMPLEMENT, { prompt: "  Build it.  " })).toMatchObject({ ok: true });
   expect(writes()).toHaveLength(1);
   const { variables } = writes()[0]!;
   expect(variables).toMatchObject({
@@ -125,7 +125,7 @@ it("saves the agent first and then each move, each on the revision the last one 
       [sampleId("state", READY)]: "agents",
       [sampleId("state", IMPLEMENT)]: "nobody",
     },
-  })).toEqual({ ok: true });
+  })).toEqual({ ok: true, revision: 5 });
   expect(writes().map(({ name, variables }) => [name, variables.workflowRevision])).toEqual([
     ["UpsertWorkTrackerLaunchBinding", 1],
     ["CreateWorkTrackerTransition", 2],
@@ -144,7 +144,7 @@ it("keeps the Mac's rules when they changed meanwhile, and says which to go on f
   });
   expect(story(IMPLEMENT).revision).toBe(2);
   // From there the same change is accepted.
-  expect(await save(IMPLEMENT, { autoStart: false }, 2)).toEqual({ ok: true });
+  expect(await save(IMPLEMENT, { autoStart: false }, 2)).toEqual({ ok: true, revision: 3 });
 });
 
 it("says so when only the first part was saved", async () => {
@@ -169,7 +169,7 @@ it("counts a write as done when only its answer was lost", async () => {
     });
     throw new PhoneLinkError("unreachable", "Gone.");
   };
-  expect(await save(IMPLEMENT, { autoStart: false })).toEqual({ ok: true });
+  expect(await save(IMPLEMENT, { autoStart: false })).toEqual({ ok: true, revision: 1 });
 });
 
 it("refuses what the Mac would refuse, before asking it", async () => {

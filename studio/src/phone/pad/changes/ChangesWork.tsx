@@ -57,7 +57,7 @@ function TicketChanges({ place, ticketId }: { place: ChangesPlace; ticketId: str
           <button
             type="button"
             className="tool"
-            onClick={() => showTab({ screen: "changes", moduleId: place.moduleId, ticketId: null })}
+            onClick={() => showTab({ ...place, ticketId: null })}
           >
             See the module's own folder
           </button>

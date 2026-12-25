@@ -348,6 +348,10 @@ impl RunHost for EnvironmentRouter {
         self.run_host(id).await?.conversation(id, after).await
     }
 
+    async fn chat_name(&self, id: &str) -> Result<Option<String>, RunHostError> {
+        self.run_host(id).await?.chat_name(id).await
+    }
+
     async fn reply(&self, id: &str, text: &str, key: &str) -> Result<Delivery, RunHostError> {
         self.run_host(id).await?.reply(id, text, key).await
     }

@@ -8,24 +8,18 @@ use serde_json::Value;
 use ticketry_launch::{ConversationEntry, ConversationEntryKind, ConversationEntryStatus};
 
 use crate::conversation_snapshot::{AskedQuestion, QuestionAnswer, TurnContent, TurnItem};
+use crate::first_message::FirstMessage;
 
 /// The longest an activity line or a second line gets.
 const LINE_LENGTH: usize = 160;
-/// How much of the launch prompt is shown. Ticketry writes that prompt itself
-/// and it runs to pages, while a person only needs to recognize it.
-const LAUNCH_PROMPT_LENGTH: usize = 600;
 
-/// The line `item` gives, if any. `launch_prompt` marks the message that
-/// started the run.
-pub(crate) fn entry_of(item: &TurnItem, launch_prompt: bool) -> Option<ConversationEntry> {
+/// The line `item` gives, if any. `first` is set for the message that started
+/// the run.
+pub(crate) fn entry_of(item: &TurnItem, first: Option<&FirstMessage>) -> Option<ConversationEntry> {
     let mut status = status_of(&item.status);
     let (kind, text, detail) = match &item.content {
         TurnContent::UserMessage { text, .. } => {
-            let text = if launch_prompt {
-                shorten(text.trim(), LAUNCH_PROMPT_LENGTH)
-            } else {
-                message_text(text)
-            };
+            let text = first.map_or_else(|| message_text(text), |first| first.shown(text));
             (ConversationEntryKind::Person, text, None)
         }
         TurnContent::AssistantMessage { text, streaming } => {
@@ -267,7 +261,7 @@ pub(crate) fn one_line(text: &str) -> String {
     shorten(line.unwrap_or_default(), LINE_LENGTH)
 }
 
-fn shorten(text: &str, length: usize) -> String {
+pub(crate) fn shorten(text: &str, length: usize) -> String {
     match text.char_indices().nth(length) {
         Some((end, _)) => format!("{}\u{2026}", text[..end].trim_end()),
         None => text.to_owned(),

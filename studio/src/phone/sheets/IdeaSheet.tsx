@@ -3,6 +3,7 @@ import { useRef, useSyncExternalStore } from "react";
 import { usePhoneData } from "../data/phoneData";
 import { usePhoneShell } from "../parts/phoneShellContext";
 import { EMPTY_IDEA, type IdeaDraft } from "../parts/unsentText";
+import { draftModule } from "./draftModule";
 import { ModuleChoice } from "./ModuleChoice";
 import { Sheet } from "./Sheet";
 import { useSheetAction } from "./useSheetAction";
@@ -14,8 +15,7 @@ export function IdeaSheet({ moduleInView }: { moduleInView: string | null }) {
   const { busy, problem, run } = useSheetAction();
   const name = useRef<HTMLInputElement>(null);
 
-  const known = (id: string | null) => (id && board.moduleById.has(id) ? id : null);
-  const moduleId = known(idea.moduleId) ?? known(moduleInView) ?? board.modules[0]?.id ?? null;
+  const moduleId = draftModule(board, { words: idea.name, moduleId: idea.moduleId, inView: moduleInView });
   const module = moduleId ? board.moduleById.get(moduleId) : undefined;
   const edit = (change: Partial<IdeaDraft>) =>
     unsent.update((current) => ({ idea: { ...current.idea, ...change } }));
@@ -59,7 +59,8 @@ export function IdeaSheet({ moduleInView }: { moduleInView: string | null }) {
           enterKeyHint="done"
           readOnly={busy}
           value={idea.name}
-          onChange={(event) => edit({ name: event.target.value })}
+          // Its words stay with the module they were written under, as a conversation's do.
+          onChange={(event) => edit({ name: event.target.value, moduleId: moduleId ?? idea.moduleId })}
         />
         <textarea
           rows={3}

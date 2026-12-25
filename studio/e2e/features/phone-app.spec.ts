@@ -47,7 +47,7 @@ async function openModule(page: Page, name: string) {
 const row = (within: Page | Locator, name: string) =>
   within.getByRole("button").filter({ hasText: name });
 
-async function addMenu(page: Page, choice: "Search tickets" | "New idea") {
+async function addMenu(page: Page, choice: "Search tickets" | "New idea" | "New conversation") {
   await page.getByRole("button", { name: "Add or search" }).click();
   await page.getByRole("button", { name: choice }).click();
 }
@@ -95,8 +95,13 @@ featureSuite("phone-app", { isolation: "suite" }, () => {
       await expect(page.getByRole("button", { name: "Connect", exact: true })).toBeEnabled();
     });
 
-    test("a phone the Mac no longer knows returns to pairing", { tag: "@case-phone-app-removed" }, async ({ page }) => {
+    test("a phone the Mac no longer knows returns to pairing, without its unsent words", { tag: "@case-phone-app-removed" }, async ({ page }) => {
+      const message = page.getByRole("textbox", { name: "First message" });
       await pair(page);
+      await addMenu(page, "New conversation");
+      await message.fill("Phone words for the Mac that removed it");
+      await page.keyboard.press("Escape");
+      await expect(page.getByText("Draft kept")).toBeVisible();
       // Removing it is a desktop command. To the phone it is a sign-in the Mac
       // refuses, which the phone link really does here.
       await page.evaluate((key) => {
@@ -106,6 +111,10 @@ featureSuite("phone-app", { isolation: "suite" }, () => {
       await page.reload();
       await expect(page.getByRole("heading", { name: "Connect your Mac" })).toBeVisible();
       await expect(page.getByRole("status")).toContainText("Pair again to continue.");
+
+      await pair(page);
+      await addMenu(page, "New conversation");
+      await expect(message).toHaveValue("");
     });
 
     test("home lists the modules, then one module's tickets by state", { tag: "@case-phone-app-home" }, async ({ page, request }) => {
@@ -262,12 +271,20 @@ featureSuite("phone-app", { isolation: "suite" }, () => {
         await phoneConversationLinkCases.conversationRefused(page, phone(), request);
       });
 
+      test("a repeated start that failed or was closed keeps its message and asks anew", { tag: "@case-phone-app-conversation-settled" }, async ({ page }) => {
+        await phoneConversationLinkCases.conversationSettled(page, phone());
+      });
+
       test("a module without conversations says so, and without a folder why none can start", { tag: "@case-phone-app-conversation-no-folder" }, async ({ page }) => {
         await phoneConversationLinkCases.conversationNoFolder(page, phone());
       });
 
       test("a close the Mac refuses keeps the chat and says why", { tag: "@case-phone-app-conversation-close-refused" }, async ({ page }) => {
         await phoneConversationLinkCases.conversationCloseRefused(page, phone());
+      });
+
+      test("an ended chat that cannot be read says why, and shows it after Try again", { tag: "@case-phone-app-conversation-ended-unread" }, async ({ page }) => {
+        await phoneConversationLinkCases.conversationEndedUnread(page, phone());
       });
 
       test("the last known conversations stay while the Mac is away, and none can start", { tag: "@case-phone-app-conversations-offline" }, async ({ page }) => {
@@ -333,6 +350,33 @@ featureSuite("phone-app", { isolation: "suite" }, () => {
       await expect(page.getByText("Keep the hook in one file.")).toBeVisible();
     });
 
+    test("a reply the Mac cannot confirm yet stays, also after a reload", { tag: "@case-phone-app-reply-unconfirmed" }, async ({ page }) => {
+      await demo(page, "send-unconfirmed");
+      const waiting = (words: string) =>
+        page.locator(".entry.person").filter({ hasText: words }).getByRole("status");
+      const text = "Your Mac has it, but the agent may not yet";
+      await expect(waiting("Also cover the sidebar")).toHaveText(text);
+      await reply(page).fill("And the footer.");
+      await page.getByRole("button", { name: "Send" }).click();
+      await expect(waiting("And the footer.")).toHaveText(text);
+      await page.reload();
+      await expect(waiting("Also cover the sidebar")).toHaveText(text);
+      await expect(waiting("And the footer.")).toHaveText(text);
+      await expect(page.getByRole("button", { name: /^(Retry|Edit)$/ })).toHaveCount(0);
+    });
+
+    test("a failed reply stays when an older message says the same", { tag: "@case-phone-app-reply-repeated" }, async ({ page }) => {
+      await demo(page, "send-failed-repeated");
+      const said = page.locator(".entry.person").filter({ hasText: "Continue" });
+      await expect(said).toHaveCount(2);
+      await expect(said.last()).toContainText("Your Mac did not answer.");
+      await expect(said.last().getByRole("button", { name: "Edit" })).toBeVisible();
+      await said.last().getByRole("button", { name: "Retry" }).click();
+      await expect(page.getByRole("button", { name: "Retry" })).toHaveCount(0);
+      await expect(said).toHaveCount(2);
+      await expect(said.last()).toHaveText("Continue");
+    });
+
     test("a failed agent shows why, can start again and can be cleared", { tag: "@case-phone-app-failed" }, async ({ page }) => {
       await demo(page, "failed");
       await expect(page.getByText(/^Not signed in\./)).toBeVisible();
@@ -389,8 +433,24 @@ featureSuite("phone-app", { isolation: "suite" }, () => {
       await phoneConversationDemoCases.conversationsLive(page);
     });
 
+    test("a phone last open on a module the Mac hides opens on All", { tag: "@case-phone-app-module-hidden" }, async ({ page }) => {
+      await phoneConversationDemoCases.moduleHidden(page);
+    });
+
     test("a conversation starts from the + menu and opens its chat", { tag: "@case-phone-app-conversation-start" }, async ({ page }) => {
       await phoneConversationDemoCases.conversationStart(page);
+    });
+
+    test("a start whose agent was turned off keeps that agent until another is picked", { tag: "@case-phone-app-conversation-agent-off" }, async ({ page }) => {
+      await phoneConversationDemoCases.conversationAgentOff(page);
+    });
+
+    test("a start whose module was removed waits for another one", { tag: "@case-phone-app-conversation-module-gone" }, async ({ page }) => {
+      await phoneConversationDemoCases.conversationModuleGone(page);
+    });
+
+    test("a new conversation in a module the Mac hides shows where it goes", { tag: "@case-phone-app-conversation-module-hidden" }, async ({ page }) => {
+      await phoneConversationDemoCases.conversationModuleHidden(page);
     });
 
     test("after an answer the next one waiting is offered, ticket or conversation", { tag: "@case-phone-app-conversation-answer" }, async ({ page }) => {
@@ -403,6 +463,14 @@ featureSuite("phone-app", { isolation: "suite" }, () => {
 
     test("a stopped conversation offers a new one in its module", { tag: "@case-phone-app-conversation-stop" }, async ({ page }) => {
       await phoneConversationDemoCases.conversationStop(page);
+    });
+
+    test("words an ended conversation never got go into a new one", { tag: "@case-phone-app-conversation-ended-unsent" }, async ({ page }) => {
+      await phoneConversationDemoCases.conversationEndedUnsent(page);
+    });
+
+    test("a conversation goes on after a failed step, and is over once stopped", { tag: "@case-phone-app-conversation-failed" }, async ({ page }) => {
+      await phoneConversationDemoCases.conversationFailed(page);
     });
 
     test("Close chat asks first, then takes the chat off the list", { tag: "@case-phone-app-conversation-close" }, async ({ page }) => {

@@ -20,11 +20,10 @@ use ticketry_work_management::LaunchPick;
 
 use crate::{
     refusal::Refusal,
-    routes::{body, to_its_end, LinkState},
+    routes::{body, checked_id, checked_length, to_its_end, LinkState},
     run_refusals::{chat_host_unavailable, host_refused, start_refused},
 };
 
-const MAX_ID: usize = 200;
 /// The chat host's own request ids nest the ids of what they came from; a
 /// Codex question's runs past 300 characters.
 const MAX_CHAT_REQUEST_ID: usize = 4_000;
@@ -178,19 +177,6 @@ fn chat_host(link: &LinkState) -> Result<Arc<dyn RunHost>, Refusal> {
 fn request_key(request_id: &str) -> Result<String, Refusal> {
     checked_id(request_id, "request")?;
     Ok(format!("phone:{request_id}"))
-}
-
-fn checked_id(id: &str, what: &str) -> Result<(), Refusal> {
-    checked_length(id, what, MAX_ID)
-}
-
-fn checked_length(id: &str, what: &str, most: usize) -> Result<(), Refusal> {
-    if id.trim().is_empty() || id.len() > most || id.chars().any(char::is_control) {
-        return Err(Refusal::invalid_request(format!(
-            "The {what} id is not valid."
-        )));
-    }
-    Ok(())
 }
 
 fn checked_words(words: &str) -> Result<(), Refusal> {

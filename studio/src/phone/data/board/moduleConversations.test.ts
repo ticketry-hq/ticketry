@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import type { RunHoldingPayload } from "../../../features/agents/status/types";
 import type { PhoneModule } from "../phoneData";
-import { ATTIC, sampleId } from "../testing/sampleProject";
+import { ATTIC, rawId, sampleId } from "../testing/sampleProject";
 import {
-  heldRuns, onAnotherMac, sampleConversationRow as row, sampleConversationRun as run, sampleRun,
+  heldRuns, onAnotherMac, sampleConversationElsewhere as elsewhere, sampleConversationRow as row,
+  sampleConversationRun as run, sampleRun,
 } from "../testing/sampleRun";
 import { conversationRuns, moduleConversations, sameConversationRuns } from "./moduleConversations";
 
@@ -34,9 +35,19 @@ describe("which runs are conversations", () => {
   });
 
   it("include one that lives on another Mac, by that Mac's name, while it is live", () => {
-    const away = { scope: "task", board_location: onAnotherMac("Old Mac") };
-    const all = listed([], run("away", away), run("away-over", { ...away, state: "lost" }));
-    expect(all.map(({ run: { id, otherMac } }) => [id, otherMac])).toEqual([["away", "Old Mac"]]);
+    const all = listed(
+      [],
+      elsewhere("away", "Old Mac", { state: "needs_input" }),
+      elsewhere("over", "Old Mac", { state: "exited" }),
+      elsewhere("lost", "Old Mac", { state: "lost" }),
+      elsewhere("terminal", "Old Mac", { host: "terminal" }),
+      sampleRun("ticket", 1, { board_location: onAnotherMac("Old Mac") }),
+    );
+    expect(all).toEqual([{
+      id: "board:mac-2:away", title: "Untitled conversation", moduleId: sampleId("module", 1),
+      ended: null, outsideActivity: false,
+      run: expect.objectContaining({ ticketId: null, label: "question", otherMac: "Old Mac" }),
+    }]);
   });
 
   it("leave out a module Ticketry no longer has, and keep a hidden one", () => {
@@ -60,6 +71,16 @@ describe("a conversation", () => {
       .toBe("Untitled conversation");
   });
 
+  it("keeps a name the person gave, also in the words the Mac has for no name", () => {
+    const words = "Untitled instant chat";
+    const titles = (user_title: string | null) => [
+      listed([row("chat", { title: words, user_title })], run("chat"))[0]?.title,
+      listed([row("over", { title: words, user_title, ...ended("2026-08-22T11:00:00Z") })])[0]?.title,
+    ];
+    expect(titles(words)).toEqual([words, words]);
+    expect(titles(null)).toEqual(["Untitled conversation", "Untitled conversation"]);
+  });
+
   it.each([
     ["exited", "ended"], ["terminated", "ended"], ["lost", "lost"], ["failed", "failed"],
   ])("that the Mac calls %s reads %s", (end_kind, word) => {
@@ -78,6 +99,11 @@ describe("a conversation", () => {
       .toMatchObject({ ended: null, run: { label: "failed" } });
   });
 
+  it("is not listed once the list has it closed, though the run held here has not heard of its end", () => {
+    const at = "2026-08-22T11:00:00Z";
+    expect(ids([row("a", { closed_at: at, ...ended(at) })], run("a", { state: "starting" }))).toEqual([]);
+  });
+
   it("is not listed once closed, until something happens in it outside Ticketry", () => {
     const closed_at = "2026-08-22T11:00:00Z";
     expect(ids([row("a", { closed_at, ...ended(closed_at) }), row("b")], run("b", { closed_at }))).toEqual([]);
@@ -86,6 +112,48 @@ describe("a conversation", () => {
       run("a", { state: "exited", closed_at: null, outside_activity_at: closed_at }),
     );
     expect(again).toMatchObject({ id: "a", outsideActivity: true });
+  });
+});
+
+describe("an ended one that the Mac's list does not name", () => {
+  const at = (minute: number) => `2026-08-22T11:${String(minute).padStart(2, "0")}:00Z`;
+  /** `count` rows that ended in the minutes from 11:10 on. */
+  const endedRows = (count: number, change: Parameters<typeof row>[1] = {}) =>
+    Array.from({ length: count }, (_, index) => row(`row-${index}`, { ...ended(at(10 + index)), ...change }));
+  const over = (id: string, minute: number) => run(id, { state: "exited", updated_at: at(minute) });
+
+  it("shows at once while the list still has room for it, or older ones than it", () => {
+    expect(ids(endedRows(19), over("fresh", 5))).toHaveLength(20);
+    expect(ids(endedRows(20), over("fresh", 40))[0]).toBe("fresh");
+    expect(ids([], over("fresh", 5))).toEqual(["fresh"]);
+  });
+
+  it("is off the list once the Mac names twenty that ended later in its module", () => {
+    expect(ids(endedRows(20), over("displaced", 9))).not.toContain("displaced");
+    // Used again outside Ticketry, it is still not one of the twenty.
+    expect(ids(endedRows(20), run("displaced", {
+      state: "lost", updated_at: at(9), outside_activity_at: at(50),
+    }))).toHaveLength(20);
+  });
+
+  it("is not pushed out by closed chats, live ones or another module's", () => {
+    const fresh = over("fresh", 5);
+    expect(ids([...endedRows(19), row("closed", { ...ended(at(50)), closed_at: at(51) })], fresh)).toContain("fresh");
+    expect(ids([...endedRows(19), row("live")], fresh, run("live"))).toContain("fresh");
+    expect(ids(endedRows(20, { module_id: rawId("module", ATTIC) }), fresh)).toContain("fresh");
+  });
+
+  it("does not come back while one of the twenty is closed and the list is read again", () => {
+    const closing = run("row-3", { state: "exited", updated_at: at(13), closed_at: at(50) });
+    const shown = ids(endedRows(20), over("displaced", 9), closing);
+    expect(shown).toHaveLength(19);
+    expect(shown).not.toContain("displaced");
+  });
+
+  it("gives way in the Mac's own order when all ended at the same time", () => {
+    const together = Array.from({ length: 20 }, (_, index) => row(`m-${index}`, ended(at(10))));
+    expect(ids(together, over("a", 10))).not.toContain("a");
+    expect(ids(together, over("z", 10))).toContain("z");
   });
 });
 

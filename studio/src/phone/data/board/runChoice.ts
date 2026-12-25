@@ -67,7 +67,7 @@ function phoneRun(run: RunRecord, ticketId: string, all: readonly RunRecord[]): 
     chat: isChatHostedRun(run),
     newestId: newestOf(present)?.agent_run_id ?? run.agent_run_id,
     workflowRun: workflow
-      ? { agent: workflow.agent ?? "", label: runLabel(workflow.state), otherMac: otherMacOf(workflow) }
+      ? { id: workflow.agent_run_id, agent: workflow.agent ?? "", label: runLabel(workflow.state), otherMac: otherMacOf(workflow) }
       : null,
   };
 }

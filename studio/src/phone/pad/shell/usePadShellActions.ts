@@ -23,7 +23,7 @@ import type { PadShell } from "./padShellContext";
 
 export type PadShellActions = Pick<
   PadShell,
-  "selectModule" | "closeModule" | "showTab" | "pick" | "ticketPlace" | "openTicket" | "openChanges" | "toggleNow"
+  "selectModule" | "closeModule" | "openInModule" | "showTab" | "pick" | "ticketPlace" | "openTicket" | "openChanges" | "toggleNow"
 > & {
   /** The next agent that waits, with the way back kept: answering is a round through Now. */
   visitNext(place: Place): void;
@@ -52,9 +52,12 @@ export function usePadShellActions(options: {
     /** The module where the person left it. */
     const moduleAsLeft = (moduleId: string): NavigationState => {
       const { board, say } = now().shell;
-      const place = now().recordStore.read().places[moduleId] ?? null;
+      const { places, steps } = now().recordStore.read();
+      const place = places[moduleId] ?? null;
+      const way = steps[moduleId] ?? [];
       // Before the Mac answers, the board may only be missing it.
-      if (!place || !now().isBoardKnown || placeExists(board, place)) return inModule(moduleId, place);
+      if (!place || !now().isBoardKnown) return inModule(moduleId, place, way);
+      if (placeExists(board, place)) return inModule(moduleId, place, way.filter((step) => placeExists(board, step)));
       say("What you had open here is gone.");
       return inModule(moduleId, null);
     };
@@ -80,11 +83,16 @@ export function usePadShellActions(options: {
       return item ? subjectPlace(item.subject) : null;
     };
 
+    const openTab = (moduleId: string) => {
+      const { recordStore, shell: { board } } = now();
+      const isOpen = openModules(board, recordStore.read()).some(({ id }) => id === moduleId);
+      if (!isOpen) recordStore.update((record) => withModule(board, record, moduleId, true));
+    };
+
     return {
       selectModule(moduleId) {
-        const { recordStore, shell: { board }, navigation } = now();
-        const isOpen = openModules(board, recordStore.read()).some(({ id }) => id === moduleId);
-        if (!isOpen) recordStore.update((record) => withModule(board, record, moduleId, true));
+        const { shell: { board }, navigation } = now();
+        openTab(moduleId);
         const { state } = navigation;
         if (!isNowOpen(state) && moduleInView(board, now().record, state) === moduleId) {
           now().shell.closeSheet();
@@ -93,13 +101,18 @@ export function usePadShellActions(options: {
         go(() => moduleAsLeft(moduleId));
       },
 
+      openInModule(moduleId, place) {
+        openTab(moduleId);
+        go(() => inModule(moduleId, place));
+      },
+
       closeModule(moduleId) {
         const { recordStore, shell: { board, say }, navigation, record } = now();
         const tabs = openModules(board, record);
         const at = tabs.findIndex(({ id }) => id === moduleId);
         const module = board.moduleById.get(moduleId);
         if (at < 0 || !module) return;
-        const before = { state: navigation.state, open: recordStore.read().open };
+        const before = navigation.state;
         const wasInView = moduleInView(board, record, navigation.state) === moduleId;
         recordStore.update((current) => withModule(board, current, moduleId, false));
         if (wasInView) {
@@ -109,8 +122,9 @@ export function usePadShellActions(options: {
         say(`Closed ${module.name}`, {
           label: "Undo",
           run: () => {
-            recordStore.update(() => ({ open: before.open }));
-            if (wasInView) go(() => before.state);
+            // Only this closing: other modules may have been opened or closed since.
+            recordStore.update((current) => withModule(now().shell.board, current, moduleId, true));
+            if (wasInView) go(() => before);
           },
         });
       },

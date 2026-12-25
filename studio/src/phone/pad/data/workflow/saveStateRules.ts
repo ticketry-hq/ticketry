@@ -101,7 +101,7 @@ export async function saveStateRules(
           : executeDeclaredMutation(transitionCreationMutation, { ...policy, workflowRevision });
       });
     }
-    return { ok: true };
+    return { ok: true, revision: next };
   } catch (error) {
     // Whatever happened, the person goes on from what the Mac has now.
     await readProjectOpen(projectId, "network-only").catch(() => {});
@@ -109,7 +109,7 @@ export async function saveStateRules(
     const partly = saved > 0 ? `${PART_SAVED} ` : "";
     if (!isRefusal(error)) {
       // The answer was lost, not always the write.
-      if (newest && !hasDifferences(newest, wanted)) return { ok: true };
+      if (newest && !hasDifferences(newest, wanted)) return { ok: true, revision: newest.revision };
       return { ok: false, message: partly + failureMessage(error) };
     }
     const code = codeOf(error);

@@ -30,7 +30,9 @@ export function RemoveAttachmentSheet({ ticketId, attachment }: { ticketId: stri
       <button type="button" className="btn stop" disabled={locked || action.busy} onClick={remove}>
         {action.busy ? "Removing…" : "Remove attachment"}
       </button>
-      <button type="button" className="btn sec" onClick={closeSheet}>Keep it</button>
+      <button type="button" className="btn sec" onClick={closeSheet}>
+        {action.busy ? "Close" : "Keep it"}
+      </button>
     </Sheet>
   );
 }

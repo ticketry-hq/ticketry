@@ -4,6 +4,7 @@ import { createWriteStream } from "node:fs";
 import { finished } from "node:stream/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { providerHomes } from "./stackProfile.mjs";
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 
@@ -36,7 +37,7 @@ export async function invocationEnvironment(profile, artifactDirectory, frontend
     TICKETRY_E2E_ADAPTER_PORT: await freePort(),
     TICKETRY_E2E_PHONE_LINK_PORT: await freePort(),
     TICKETRY_E2E_DATA_DIR: profile.dataDirectory,
-    CODEX_HOME: join(profile.dataDirectory, "codex-home"),
+    ...providerHomes(profile.dataDirectory),
     MUXED_WORKTREES_DIR: join(profile.dataDirectory, "worktrees"),
     TICKETRY_E2E_PROVIDER_DIR: profile.providerDirectory,
     TICKETRY_E2E_ARTIFACT_DIR: artifactDirectory,

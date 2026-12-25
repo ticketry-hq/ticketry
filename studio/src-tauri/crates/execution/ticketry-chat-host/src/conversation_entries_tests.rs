@@ -15,7 +15,7 @@ fn item(value: Value) -> TurnItem {
 
 /// The line as `(kind, status, text, detail)`.
 fn line(value: Value) -> Option<(Kind, Status, String, Option<String>)> {
-    entry_of(&item(value), false).map(|entry| (entry.kind, entry.status, entry.text, entry.detail))
+    entry_of(&item(value), None).map(|entry| (entry.kind, entry.status, entry.text, entry.detail))
 }
 
 fn shown(
@@ -28,16 +28,13 @@ fn shown(
 }
 
 #[test]
-fn a_persons_message_is_whole_and_only_the_launch_prompt_is_cut() {
+fn a_persons_message_is_whole() {
     let long = "word ".repeat(400);
     let message = json!({"type": "user_message", "messageId": "m", "text": long});
-    let entry = entry_of(&item(message.clone()), false).unwrap();
+    let entry = entry_of(&item(message), None).unwrap();
     assert_eq!((entry.kind, entry.status), (Kind::Person, Status::Done));
     assert_eq!(entry.text, long);
     assert_eq!(entry.at.as_deref(), Some("2026-12-07T10:00:00.000Z"));
-    let prompt = entry_of(&item(message), true).unwrap().text;
-    assert!(prompt.ends_with("word\u{2026}"), "{prompt}");
-    assert!(prompt.chars().count() <= LAUNCH_PROMPT_LENGTH + 1);
     let attached = json!({"type": "user_message", "messageId": "m", "text": ""});
     assert_eq!(
         line(attached),
@@ -190,7 +187,7 @@ fn an_answered_question_is_the_persons_answer_and_requests_are_no_line() {
                            "questions": [question("greeting", "Hello or goodbye?")]});
     assert_eq!(line(asked.clone()), None, "still waiting");
     asked["questionAnswer"] = json!({"requestId": "r", "answers": {"greeting": "Hello"}});
-    let entry = entry_of(&item(asked.clone()), false).unwrap();
+    let entry = entry_of(&item(asked.clone()), None).unwrap();
     assert_eq!((entry.kind, entry.text.as_str()), (Kind::Person, "Hello"));
     assert_eq!(entry.detail.as_deref(), Some("Hello or goodbye?"));
     assert_eq!(

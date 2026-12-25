@@ -25,7 +25,9 @@ export function CancelFindingPanel({ panel }: { panel: Extract<TicketPanel, { na
       <button type="button" className="btn stop" disabled={busy || locked} onClick={cancel}>
         {busy ? "Cancelling…" : problem ? "Try again" : "Cancel this finding"}
       </button>
-      <button ref={keep} type="button" className="btn sec" onClick={closeSheet}>Keep it</button>
+      <button ref={keep} type="button" className="btn sec" onClick={closeSheet}>
+        {busy ? "Close" : "Keep it"}
+      </button>
     </Sheet>
   );
 }

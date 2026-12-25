@@ -11,3 +11,4 @@ mod pairing;
 mod real_board;
 mod run_chat;
 mod run_start;
+mod worktree_trust;

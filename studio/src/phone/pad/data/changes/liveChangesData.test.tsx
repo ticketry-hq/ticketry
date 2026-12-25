@@ -106,6 +106,22 @@ describe("the merge preview", () => {
     await waitFor(() => expect(token()).toBe("token-dddddddddd"));
   });
 
+  it("that failed says it is being read again, and asks the Mac once however often it is tapped", async () => {
+    phone.mac.answers.WorktreeMergePreview = () => { throw lost(); };
+    const { result } = renderHook(() => data.useMergePreview(ticketId, null, ""));
+    await waitFor(() => expect(result.current.read.status).toBe("failed"));
+    phone.mac.answers.WorktreeMergePreview = () => ({ worktree_merge_preview: preview() });
+    const before = phone.mac.count("WorktreeMergePreview");
+    act(() => {
+      result.current.again();
+      result.current.again();
+    });
+    expect(result.current).toMatchObject({ read: { status: "loading" }, problem: null, current: false });
+    act(() => result.current.again());
+    await waitFor(() => expect(result.current.current).toBe(true));
+    expect(phone.mac.count("WorktreeMergePreview")).toBe(before + 1);
+  });
+
   it("that cannot be read again stays on screen, out of date, with the reason", async () => {
     const { result, token } = await open();
     phone.mac.answers.WorktreeMergePreview = () => { throw lost(); };
@@ -116,9 +132,79 @@ describe("the merge preview", () => {
   });
 });
 
+describe("a refresh", () => {
+  it("reads the files, the open diff, the worktree and the merge together", async () => {
+    let line = "+one";
+    phone.mac.answers.WorktreeFileDiff = () => ({
+      worktree_file_diff: { __typename: "Diff", path: "a.png", status: "modified", binary: false, truncated: false, patch: line },
+    });
+    const view = renderHook(() => ({
+      changes: data.useChanges(checkout, ""),
+      diff: data.useDiff(checkout, "a.png", ""),
+      worktree: data.useWorktree(ticketId, ""),
+      preview: data.useMergePreview(ticketId, null, ""),
+      conflict: data.useConflict(ticketId, ""),
+    }));
+    const all = () => Object.values(view.result.current);
+    await waitFor(() => expect(all().every(({ current }) => current)).toBe(true));
+    // The same counts, another line, and a commit: nothing the board would announce.
+    line = "+two";
+    git = { ...git, commits: 3, head: "cccccccccc" };
+    act(() => data.refresh());
+    expect(all().some(({ current }) => current)).toBe(false);
+    await waitFor(() => expect(all().every(({ current }) => current)).toBe(true));
+    expect(view.result.current).toMatchObject({
+      diff: { read: { value: { patch: "+two" } } },
+      worktree: { read: { value: { ahead: 3 } } },
+      preview: { read: { value: { token: "token-cccccccccc" } } },
+    });
+  });
+});
+
+describe("a discard", () => {
+  const discard = (confirmed: { dirty: boolean; ahead: number }): GitRequest => ({ checkout, action: "discardWorktree", confirmed });
+  beforeEach(() => {
+    phone.mac.answers.WorktreeDiscard = () => ({
+      worktree_discard: { __typename: "D", removed: true, reason: null, status: { ...status(), kind: "none" } },
+    });
+  });
+
+  it("deletes nothing when more would be lost than was confirmed", async () => {
+    git.commits = 3;
+    data.git.start(discard({ dirty: true, ahead: 2 }));
+    await waitFor(() => expect(data.git.read(ticketId)).toMatchObject({ step: "refused", outOfDate: true }));
+    expect(phone.mac.count("WorktreeDiscard")).toBe(0);
+    data.git.start(discard({ dirty: true, ahead: 3 }));
+    await waitFor(() => expect(data.git.read(ticketId)?.step).toBe("done"));
+    expect(phone.mac.count("WorktreeDiscard")).toBe(1);
+  });
+
+  it("is not sent to a Mac that cannot say what would be lost", async () => {
+    phone.mac.answers.WorktreeStatus = () => { throw new MacRefusal("worktree_unavailable"); };
+    data.git.start(discard({ dirty: true, ahead: 2 }));
+    await waitFor(() => expect(data.git.read(ticketId)?.step).toBe("refused"));
+    expect(phone.mac.count("WorktreeDiscard")).toBe(0);
+  });
+});
+
 describe("Git work", () => {
   const step = () => data.git.read(ticketId)?.step;
   const merge: GitRequest = { checkout, action: "merge", destination: "main", destinationCommit: "bbbbbbbbbb", token: "token-bbbbbbbbbb" };
+
+  it("trusts a new worktree also when the answer to its creation is lost", async () => {
+    let made = false;
+    phone.mac.answers.WorktreeCreate = () => {
+      if (made) return { worktree_create: status() };
+      made = true;
+      throw lost();
+    };
+    phone.mac.onPost = () => ({ untrusted: [] });
+    data.git.start({ checkout, action: "createWorktree" });
+    await waitFor(() => expect(step()).toBe("done"));
+    const ids = phone.mac.calls.filter(({ name }) => name === "WorktreeCreate").map(({ variables }) => variables.operationId);
+    expect(ids).toEqual([ids[0], ids[0]]);
+    expect(phone.mac.posts).toEqual([{ path: `/worktrees/${rawId("ticket", 1)}/trust`, body: {} }]);
+  });
 
   it("sends the token of the preview that was confirmed, and calls a refused one out of date", async () => {
     phone.mac.answers.WorktreeMerge = () => { throw new MacRefusal("worktree_merge_preview_stale"); };

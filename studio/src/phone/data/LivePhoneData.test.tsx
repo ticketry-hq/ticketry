@@ -4,11 +4,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PhoneLinkError } from "../link/phoneLink";
 import type { RunConversation } from "../link/runConversation";
+import { moduleCounts, nowItems, waitingCount } from "../parts/boardSelectors";
 import { LivePhoneData } from "./LivePhoneData";
 import { usePhoneData, type PhoneData } from "./phoneData";
 import { FakeMac, SAMPLE_MAC } from "./testing/fakePhoneLink";
 import { rawId, READY, sampleId, sampleTicket, sampleWorkItem } from "./testing/sampleProject";
-import { sampleRun } from "./testing/sampleRun";
+import { sampleConversationElsewhere, sampleRun } from "./testing/sampleRun";
 
 const ticketId = sampleId("ticket", 1);
 let mac: FakeMac;
@@ -74,6 +75,32 @@ describe("a paired phone", () => {
     expect(board()?.runByTicket.size).toBe(0);
     expect(data.startOptions(ticketId).blocked).toBeNull();
     expect(data.moveOptions(ticketId)[0]).toMatchObject({ current: true });
+  });
+
+  it("follows a conversation on another Mac until it ends there", async () => {
+    open();
+    await goLive(sampleConversationElsewhere("talk", "Old Mac"));
+    const tell = async (cursor: number, kind: string, run: ReturnType<typeof sampleRun>) =>
+      act(async () => mac.stream.event(cursor, kind, {
+        agentRunId: run.agent_run_id, state: run.state, occurredAt: run.updated_at, run,
+      }));
+    const now = () => nowItems(board()!, null).map(({ run }) => [run.label, run.otherMac]);
+    expect(now()).toEqual([["working", "Old Mac"]]);
+
+    await tell(2, "agent_run.lifecycle", sampleConversationElsewhere("talk", "Old Mac", {
+      state: "needs_input", updated_at: "2026-08-22T10:20:00Z",
+    }));
+    expect(now()).toEqual([["question", "Old Mac"]]);
+    expect(waitingCount(board()!)).toBe(1);
+    expect(moduleCounts(board()!).get(sampleId("module", 1))).toMatchObject({ active: 1, waiting: 1 });
+
+    await tell(3, "agent_run.terminal", sampleConversationElsewhere("talk", "Old Mac", {
+      state: "exited", updated_at: "2026-08-22T10:30:00Z",
+    }));
+    expect(now()).toEqual([]);
+    expect(board()?.conversations).toEqual([]);
+    // This Mac has no name for it, so there was nothing to read again.
+    expect(mac.count("PhoneConversations")).toBe(1);
   });
 
   it("moves a ticket on the board as soon as the Mac says so", async () => {

@@ -1,6 +1,6 @@
 import { newOperationId } from "../../../../features/agents/worktrees/internal/operationId";
 import { checkoutKey } from "./changesData";
-import { isSafeToRepeat, type GitAnswer, type GitRequest, type GitVerdict, type RecoveryOutcome } from "./gitAction";
+import { isSafeToRepeat, OUT_OF_DATE_CODES, type GitAnswer, type GitRequest, type GitVerdict, type RecoveryOutcome } from "./gitAction";
 
 export type WorkStep =
   | { readonly step: "running" }
@@ -8,6 +8,8 @@ export type WorkStep =
   | { readonly step: "checking" }
   | { readonly step: "not_done" }
   | { readonly step: "cannot_tell"; readonly mayRetry: boolean }
+  /** The worktree is made, but an agent may not work in it yet. */
+  | { readonly step: "untrusted"; readonly message: string }
   /** `outOfDate`: what the person confirmed is no longer what would happen. */
   | { readonly step: "refused"; readonly message: string; readonly outOfDate: boolean }
   | { readonly step: "done"; readonly conflicted: boolean; readonly url: string | null };
@@ -79,9 +81,9 @@ export function createGitWork<Before>(options: {
     settle(request, { step: "refused", message, outOfDate: false });
   }
 
-  async function check(request: GitRequest, { before }: Attempt<Before>) {
+  async function check(request: GitRequest, attempt: Attempt<Before>, repeated = false): Promise<void> {
     settle(request, { step: "checking" });
-    const verdict = await options.check(request, await before);
+    const verdict = await options.check(request, await attempt.before);
     switch (verdict) {
       case "merged":
       case "aborted": return recovered(request, verdict);
@@ -89,15 +91,19 @@ export function createGitWork<Before>(options: {
       case "conflicted":
         return settle(request, { step: "done", conflicted: verdict === "conflicted", url: null });
       case "not_done": return settle(request, { step: "not_done" });
+      case "half_done":
+        if (!repeated) return run(request, attempt, true);
+        return settle(request, { step: "cannot_tell", mayRetry: true });
       case "cannot_tell":
         return settle(request, { step: "cannot_tell", mayRetry: isSafeToRepeat(request) });
     }
   }
 
-  async function run(request: GitRequest, attempt: Attempt<Before>, repeated: boolean) {
+  async function run(request: GitRequest, attempt: Attempt<Before>, repeated: boolean): Promise<void> {
     put(request, { step: "running" });
     const answer = await options.perform(request, attempt.operationId);
-    if (answer.kind === "silence") return check(request, attempt);
+    if (answer.kind === "silence") return check(request, attempt, repeated);
+    if (answer.kind === "untrusted") return settle(request, { step: "untrusted", message: answer.message });
     if (answer.kind === "recovery") return recovered(request, answer.outcome);
     if (answer.kind === "done") {
       return settle(request, {
@@ -105,8 +111,8 @@ export function createGitWork<Before>(options: {
       });
     }
     const { message, code } = answer;
-    if (repeated && code && FIRST_TRY_COUNTS.has(code)) return check(request, attempt);
-    settle(request, { step: "refused", message, outOfDate: code === "worktree_merge_preview_stale" });
+    if (repeated && code && FIRST_TRY_COUNTS.has(code)) return check(request, attempt, repeated);
+    settle(request, { step: "refused", message, outOfDate: code !== null && OUT_OF_DATE_CODES.has(code) });
   }
 
   const again = (key: string, act: (request: GitRequest, attempt: Attempt<Before>) => Promise<void>) => {
@@ -128,7 +134,7 @@ export function createGitWork<Before>(options: {
       void run(request, attempt, false);
     },
     retry: (key) => again(key, (request, attempt) => run(request, attempt, true)),
-    checkAgain: (key) => again(key, check),
+    checkAgain: (key) => again(key, (request, attempt) => check(request, attempt)),
     dismiss(key) {
       if (isUnderWay(works.get(key) ?? null) || !works.delete(key)) return;
       listeners.forEach((listener) => listener());

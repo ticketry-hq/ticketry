@@ -1,5 +1,3 @@
-import { useState } from "react";
-
 import { usePhoneData, type PhoneTicket, type StartOptions, type StartPick } from "../../../data/phoneData";
 import { placeTicketId } from "../../../navigation/navigationStack";
 import { agentName } from "../../../parts/agentName";
@@ -11,6 +9,7 @@ import { usePadData } from "../../data/padData";
 import type { StartChoices } from "../../data/ticket/ticketData";
 import { useTextDraft } from "../../editor/useTextDraft";
 import { usePadShell } from "../../shell/padShellContext";
+import { usePanelState } from "../../usePanelState";
 import { noteDraftKey } from "../draftKeys";
 import { resolvedAgent, StartAgentChoice, USUAL_AGENT } from "./StartAgentChoice";
 import { chosenMode, offeredModes, type StartMode } from "./startModes";
@@ -59,9 +58,9 @@ function StartForm({
 }) {
   const { board, locked, start, startGroup, closeSheet } = usePhoneShell();
   const { place, showTab } = usePadShell();
-  const [wantedMode, setMode] = useState<StartMode | null>(firstMode ?? null);
-  const [pick, setPick] = useState(USUAL_AGENT);
-  const [draft, setDraft] = useTextDraft(noteDraftKey(ticket.id));
+  const [wantedMode, setMode] = usePanelState<StartMode | null>("start-mode", firstMode ?? null);
+  const [pick, setPick] = usePanelState("start-agent", USUAL_AGENT);
+  const [draft, setDraft, settle] = useTextDraft(noteDraftKey(ticket.id));
   const note = draft?.text ?? "";
   const run = board.runByTicket.get(ticket.id);
   const offered = offeredModes({
@@ -74,6 +73,7 @@ function StartForm({
   const isTooLong = picksAgent && note.trim().length > NOTE_LIMIT;
 
   const go = () => {
+    if (locked || isTooLong) return;
     if (mode === "group") {
       closeSheet();
       startGroup(ticket, options.group?.count ?? 0);
@@ -93,7 +93,7 @@ function StartForm({
           agent,
           how: usesSaved ? "own" : "start",
           pick: startPick,
-          whenTaken: () => setDraft(null),
+          whenTaken: () => void settle({ sent: note }),
         });
     // Its chat says by itself that an agent is on its way.
     if (placeTicketId(place) === ticket.id) showTab({ screen: "agent", ticketId: ticket.id });
@@ -101,7 +101,12 @@ function StartForm({
   };
 
   return (
-    <>
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        go();
+      }}
+    >
       {hasAgent && run && (
         <p className="warn">
           {agentName(run.agent)} is on this ticket{run.otherMac ? `, on ${run.otherMac}` : ""}. Both will
@@ -151,9 +156,9 @@ function StartForm({
           Uses the agent set for {mode === "build" ? options.buildNow?.targetState : "each ticket"}
         </p>
       )}
-      <button type="button" className="btn" disabled={locked || isTooLong} onClick={go}>
+      <button type="submit" className="btn" disabled={locked || isTooLong}>
         {mode === "build" ? "Move and start" : mode === "group" ? "Start 1 agent" : `Start ${startsWith}`}
       </button>
-    </>
+    </form>
   );
 }

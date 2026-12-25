@@ -27,8 +27,9 @@ import { ModuleTabs } from "./ModuleTabs";
 /** What is running or waiting, then conversations, then the modules (All) or one module's tickets by state. */
 export function HomeScreen({ moduleId }: { moduleId: string | null }) {
   const { board } = usePhoneShell();
-  const counts = useMemo(() => moduleCounts(board), [board]);
-  // A module hidden on the Mac while it was open here falls back to All.
+  // A tab of this iPad may be one the Mac hides.
+  const counts = useMemo(() => moduleCounts(board, board.allModules), [board]);
+  // One removed on the Mac falls back to All. On a phone, so does a hidden one: the shell sees to that.
   const current = moduleId && board.moduleById.has(moduleId) ? moduleId : null;
   return (
     <>

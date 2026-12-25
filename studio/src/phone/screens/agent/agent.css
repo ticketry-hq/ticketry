@@ -137,6 +137,39 @@
   opacity: 0.45;
 }
 
+/* Words to an agent that is over: why on one line, what to do with them on the next. */
+.phone .left-words {
+  color: var(--quiet);
+  font-size: 13px;
+}
+
+.phone .left-words .problem {
+  margin: 4px 0 0;
+}
+
+.phone .left-words div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+
+.phone .left-words button {
+  min-height: 44px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.phone .left-words button:disabled {
+  opacity: 0.45;
+}
+
+.phone .centered ~ .entry {
+  margin-top: 12px;
+}
+
 /* What the agent waits for, in the colours Now uses for the same thing. */
 .phone .request {
   scroll-margin-top: 8px;

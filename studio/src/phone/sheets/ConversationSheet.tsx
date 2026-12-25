@@ -5,6 +5,7 @@ import { agentName } from "../parts/agentName";
 import { usePhoneShell } from "../parts/phoneShellContext";
 import { EMPTY_CONVERSATION, type ConversationDraft } from "../parts/unsentText";
 import { isRequestFor, requestFor } from "./conversationRequest";
+import { draftModule } from "./draftModule";
 import { ModuleChoice } from "./ModuleChoice";
 import { Sheet } from "./Sheet";
 import { useSheetAction } from "./useSheetAction";
@@ -17,11 +18,15 @@ export function ConversationSheet({ moduleInView }: { moduleInView: string | nul
   const { busy, problem, run } = useSheetAction();
   const message = useRef<HTMLTextAreaElement>(null);
 
-  const known = (id: string | null) => (id && board.moduleById.has(id) ? id : null);
-  const moduleId = known(draft.moduleId) ?? known(moduleInView) ?? board.modules[0]?.id ?? null;
+  const moduleId = draftModule(board, { words: draft.text, moduleId: draft.moduleId, inView: moduleInView });
   const options = moduleId ? data.conversationOptions(moduleId) : null;
-  // One turned off on the Mac since it was chosen falls back to the default.
-  const agent = draft.agent && options?.agents.includes(draft.agent) ? draft.agent : null;
+  // One turned off on the Mac since it was chosen falls back to the default. One already
+  // asked for stays: its answer may only be lost, and Default would start a second agent.
+  const isOn = !!draft.agent && !!options?.agents.includes(draft.agent);
+  const askedWhileOn = !!draft.agent && !isOn && isRequestFor(draft.request, { ...draft, moduleId });
+  const agent = isOn || askedWhileOn ? draft.agent : null;
+  // Its module is gone, and nobody can see here whether it began.
+  const askedInGone = !moduleId && isRequestFor(draft.request, draft);
   const text = draft.text.trim();
 
   const edit = (change: Partial<ConversationDraft>) =>
@@ -64,14 +69,19 @@ export function ConversationSheet({ moduleInView }: { moduleInView: string | nul
           placeholder="What should the agent do?"
           readOnly={busy}
           value={draft.text}
-          onChange={(event) => edit({ text: event.target.value })}
+          // The words are for the module they were written under, wherever the sheet opens next.
+          onChange={(event) => edit({ text: event.target.value, moduleId: moduleId ?? draft.moduleId })}
         />
         <ModuleChoice chosen={moduleId} busy={busy} onChoose={(id) => edit({ moduleId: id })} />
-        {options?.blocked ? (
-          <p className="warn">{options.blocked}</p>
-        ) : (
+        {askedInGone && (
+          <p className="warn">
+            An agent may already have started there. Look on your Mac before you start another.
+          </p>
+        )}
+        {options?.blocked && <p className="warn">{options.blocked}</p>}
+        {options && !options.blocked && (
           <div className="agents three" role="group" aria-label="Agent">
-            {[null, ...(options?.agents ?? [])].map((option) => (
+            {[null, ...options.agents, ...(askedWhileOn ? [agent] : [])].map((option) => (
               <button
                 key={option ?? "default"}
                 type="button"
@@ -84,6 +94,12 @@ export function ConversationSheet({ moduleInView }: { moduleInView: string | nul
               </button>
             ))}
           </div>
+        )}
+        {askedWhileOn && !options?.blocked && (
+          <p className="warn">
+            {agentName(draft.agent!)} is turned off on your Mac now. This asks for the same start again. Pick
+            another agent for a new one.
+          </p>
         )}
         {problem && <p className="problem">{problem}</p>}
         <button

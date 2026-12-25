@@ -17,6 +17,8 @@ export type ChangesSituation =
   | "nothing-changed"
   | "no-worktree"
   | "unreadable"
+  /** It has no worktree, and Codex refuses to trust a new one until asked twice. */
+  | "untrusted-worktree"
   /** The preview on screen is out of date when Merge is pressed. */
   | "moved-meanwhile"
   | "push-refused"
@@ -118,6 +120,7 @@ const ARRANGEMENTS: Partial<Record<ChangesSituation, DemoCheckout>> = {
   "odd-files": { ...cleanCheckout, changes: changed({ truncated: true }, [...DEMO_ODD_FILES, ...DEMO_FILES]) },
   "nothing-changed": { ...cleanCheckout, changes: NO_CHANGES, worktree: { ...WORKTREE, ahead: 0 } },
   "no-worktree": { changes: NO_CHANGES, worktree: NO_WORKTREE, preview: PREVIEW, conflict: null },
+  "untrusted-worktree": { changes: NO_CHANGES, worktree: NO_WORKTREE, preview: PREVIEW, conflict: null },
 };
 
 export const demoCheckout = (situation: ChangesSituation): DemoCheckout =>

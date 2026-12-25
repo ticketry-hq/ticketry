@@ -33,7 +33,7 @@ export function RulesForm({
   const { workflow } = usePadData();
   const { locked, closeSheet, say } = usePhoneShell();
   const { busy, problem, run } = useSheetAction();
-  const [draft, setDraft] = useRulesDraft(rules.typeId, stateId);
+  const { draft, setDraft, settle, renew } = useRulesDraft(rules.typeId, stateId);
   const id = useId();
 
   const change = draft?.change ?? {};
@@ -50,12 +50,12 @@ export function RulesForm({
         typeId: rules.typeId, stateId, moduleId, change, revision: draft?.revision ?? rules.revision,
       })
       .then((result) => {
-        if (result.ok) return { ok: true, value: undefined } as const;
-        if (result.newRevision) setDraft({ change, revision: result.newRevision });
+        if (result.ok) return { ok: true, value: result.revision } as const;
+        if (result.newRevision) renew(change, result.newRevision);
         return result;
       });
-    await run(`Rules for ${stateName}`, answer, (_, stillOpen) => {
-      setDraft(null);
+    await run(`Rules for ${stateName}`, answer, (revision, stillOpen) => {
+      settle(change, revision);
       if (stillOpen) closeSheet();
       say(`Rules saved for every ${rules.typeName} in ${stateName}`);
     });

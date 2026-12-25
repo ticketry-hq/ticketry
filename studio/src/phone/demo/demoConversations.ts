@@ -47,7 +47,7 @@ export function arrangeConversations(mac: DemoMac): void {
       demoConversation("c-units", "Cups or grams by default?", "question", 3, { agent: "codex" }),
       demoConversation("c-photo", "Why are photos sideways?", "permission", 14, { moduleId: "ph" }),
       demoConversation("c-import", "Untitled conversation", "failed", 25, { moduleId: "sh" }),
-      demoConversation("c-away", "Rename the aisles", "working", 31, { moduleId: "sh", otherMac: "MacBook Pro" }),
+      demoConversation("c-away", "Untitled conversation", "working", 31, { moduleId: "sh", otherMac: "MacBook Pro" }),
       demoConversation("c-names", "Names for the tips page", "result", 90, {
         moduleId: "ph", ended: "ended", outsideActivity: true,
       }),
@@ -58,7 +58,13 @@ export function arrangeConversations(mac: DemoMac): void {
   mac.setChat("c-plan", begunWith("Plan five dinners that share one shopping list.", DEMO_CHATS.working()));
   mac.setChat("c-units", begunWith("Should recipes start in cups or in grams?", DEMO_CHATS.question()));
   mac.setChat("c-photo", begunWith("Some photos lie on their side. Why?", DEMO_CHATS.permission()));
-  mac.setChat("c-import", begunWith("Try the import once more.", DEMO_CHATS.failed()));
+  mac.setChat("c-import", begunWith("Try the import once more.", {
+    ...DEMO_CHATS.failed(),
+    entries: entries("c-import", [
+      ["activity", "Read IMPORT.md"],
+      ["error", "Claude was overloaded and did not finish this step."],
+    ]),
+  }));
   mac.setChat("c-names", begunWith("Find three names for the photo tips page.", {
     ...DEMO_CHATS.result(),
     entries: entries("c-names", [["agent", "**Plate by the window**, **Better food photos** or **Light and plates**."]]),

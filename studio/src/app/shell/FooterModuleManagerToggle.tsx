@@ -1,5 +1,5 @@
 import { useModulesQuery, useStudioStore } from "../../features/projects";
-import { useAgentStatusSelection, isAgentlessRun, selectRunLifecycle } from "../../features/agents/status";
+import { useAgentStatusSelection, isAgentlessRun, isConversationElsewhere, selectRunLifecycle } from "../../features/agents/status";
 import { IconLayoutGrid } from "../../shared/ui/icons";
 import { KeyBadge } from "../../shared/ui/KeyChordHint";
 import { useGlobalShortcutLabel } from "../navigation/useGlobalShortcutLabel";
@@ -12,7 +12,7 @@ export function FooterModuleManagerToggle() {
   const shortcut = useGlobalShortcutLabel("toggle-module-manager");
   const moduleIds = new Set(modules.filter((module) => !module.is_archived).map((module) => module.id));
   const attention = useAgentStatusSelection((holding) => Object.values(holding.runs).some((run) =>
-    !isAgentlessRun(run) && run.module_id !== null && moduleIds.has(run.module_id)
+    !isAgentlessRun(run) && !isConversationElsewhere(run) && run.module_id !== null && moduleIds.has(run.module_id)
     && selectRunLifecycle(holding, run.agent_run_id) === "attention"));
   const label = active ? "Close Module Manager" : "Open Module Manager";
 

@@ -128,4 +128,6 @@ export interface ChangesData {
   /** Null when no merge of this ticket is waiting to be settled. */
   useConflict(ticketId: string, stamp: string): Fresh<MergeConflict | null>;
   readonly git: GitWork;
+  /** Not a hook. Reads again whatever is on screen of any checkout: its files, the open diff and its Git state. */
+  refresh(): void;
 }

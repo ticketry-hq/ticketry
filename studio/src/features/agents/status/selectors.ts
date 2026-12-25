@@ -1,6 +1,6 @@
 import { isChatHostedRun } from "./holdingRunHost";
 import { projectRunPresentation } from "./runPresentation";
-import { isAgentlessRun } from "./runScopes";
+import { isAgentlessRun, isConversationElsewhere } from "./runScopes";
 import { compactWorktrackerId } from "../../../shared/api/generatedWorktracker";
 import type {
   AgentLifecycle,
@@ -254,7 +254,7 @@ export function selectModuleLifecycleCounts(
     // terminal and never moves it — declared here rather than left to fall out
     // of which lifecycle states a run without agent hooks happens to reach,
     // because that is exactly how the exclusion would regress silently (#670).
-    if (isAgentlessRun(run)) continue;
+    if (isAgentlessRun(run) || isConversationElsewhere(run)) continue;
     const presented = projectRunPresentation(run);
     if (run.module_id !== moduleId || !isModuleLifecycleState(presented)) continue;
     counts[presented] += 1;
@@ -269,7 +269,7 @@ export function selectModuleLifecycleChips(
 ): TaskLifecycleChip[] {
   return lifecycleChips(
     Object.values(state.runs).filter(
-      (run) => !isAgentlessRun(run) && run.module_id === moduleId,
+      (run) => !isAgentlessRun(run) && !isConversationElsewhere(run) && run.module_id === moduleId,
     ),
     MODULE_LIFECYCLE_STATES,
   );

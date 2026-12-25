@@ -115,7 +115,7 @@ export class FakeMac {
         const answer = this.answers[name];
         if (!answer) throw new Error(`No answer was set up for ${name}.`);
         try {
-          return JSON.stringify({ data: answer(variables) });
+          return JSON.stringify({ data: await answer(variables) });
         } catch (error) {
           if (!(error instanceof MacRefusal)) throw error;
           return JSON.stringify({

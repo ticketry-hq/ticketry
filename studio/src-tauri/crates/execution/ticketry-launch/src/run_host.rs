@@ -136,6 +136,12 @@ pub trait RunHost: Send + Sync + 'static {
         Err(RunHostError::Unsupported)
     }
 
+    /// The name the run's chat has in this host. `None` while nobody and
+    /// nothing named it.
+    async fn chat_name(&self, _agent_run_id: &str) -> Result<Option<String>, RunHostError> {
+        Err(RunHostError::Unsupported)
+    }
+
     /// Sends a person's own message once per `key`. Unlike [`Self::deliver`]
     /// it never waits for an idle chat: while the agent is taking a turn the
     /// host queues the message behind it.

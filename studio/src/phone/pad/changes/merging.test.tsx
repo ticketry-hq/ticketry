@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DemoMac } from "../../demo/demoMac";
@@ -22,7 +22,8 @@ function open(situation: ChangesSituation) {
   return { mac, git: demoGitOf(mac) };
 }
 const ready = async (name: string) => {
-  await waitFor(() => expect(button(name)).toBeEnabled());
+  // The first screen of the file also loads the code of Changes, which takes a busy machine longer.
+  await waitFor(() => expect(button(name)).toBeEnabled(), { timeout: 5_000 });
   return button(name);
 };
 const dialog = () => within(screen.getByRole("dialog"));
@@ -114,6 +115,40 @@ describe("merging", () => {
   });
 });
 
+describe("a merge that cannot be read", () => {
+  it("keeps the choice of a branch, tries again, and waits for another yes", async () => {
+    const { mac, git } = await openMerge("ready");
+    await waitFor(() => expect(merge()).toBeEnabled());
+    git.unreadable.add("preview");
+    const choice = () => dialog().getByRole("combobox", { name: "Merge into" });
+    fireEvent.change(choice(), { target: { value: "autumn-menu" } });
+    expect(await dialog().findByRole("alert")).toHaveTextContent("The merge could not be read. Your Mac did not answer.");
+    expect(choice()).toHaveValue("autumn-menu");
+    expect(merge("autumn-menu")).toBeDisabled();
+    git.unreadable.clear();
+    Object.assign(mac.pace, { answer: 60 });
+    tap(dialog().getByRole("button", { name: "Try again" }));
+    expect(dialog().getByText("Reading the branches…")).toBeVisible();
+    expect(merge("autumn-menu")).toBeDisabled();
+    await waitFor(() => expect(merge("autumn-menu")).toBeEnabled());
+    expect(git.asked).toEqual([]);
+    tap(merge("autumn-menu"));
+    await waitFor(() => expect(status()).toHaveTextContent("Merged into autumn-menu."));
+  });
+
+  it("says so also when the very first reading fails", async () => {
+    const { git } = open("ready");
+    await ready("Merge…");
+    git.unreadable.add("preview");
+    tap(button("Merge…"));
+    await screen.findByRole("dialog", { name: "Merge" });
+    await dialog().findByRole("alert");
+    git.unreadable.clear();
+    tap(dialog().getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(merge()).toBeEnabled());
+  });
+});
+
 describe("a conflict", () => {
   const section = () => within(screen.getByRole("region", { name: "Merge conflict" }));
 
@@ -140,7 +175,35 @@ describe("a conflict", () => {
     expect(input.text).toContain("- docs/cookbooks.md");
   });
 
-  it("keeps the same request when the agent did not start", async () => {
+  it("asks for the very same start again when fewer files are left", async () => {
+    const { mac, git } = open("conflict");
+    mac.failNext("startConversation", "Your Mac did not answer.");
+    tap(await ready("Resolve with an agent"));
+    await section().findByRole("alert");
+    const before = git.read(checkout);
+    vi.spyOn(git, "read").mockReturnValue({
+      ...before, conflict: { ...before.conflict!, files: ["docs/cookbooks.md"] },
+    });
+    act(() => mac.change({}));
+    expect(section().getAllByRole("listitem")).toHaveLength(1);
+    tap(button("Resolve with an agent"));
+    await screen.findByRole("heading", { name: "Untitled conversation" });
+    expect(mac.calls[1].input).toEqual(mac.calls[0].input);
+  });
+
+  it("asks for a new start once the Mac settled the first one for good", async () => {
+    const { mac } = open("conflict");
+    mac.failNext("startConversation", "The agent did not start on your Mac. Try again.", { spent: true });
+    tap(await ready("Resolve with an agent"));
+    await section().findByRole("alert");
+    tap(button("Resolve with an agent"));
+    await screen.findByRole("heading", { name: "Untitled conversation" });
+    const [first, second] = mac.calls.map(({ input }) => input);
+    expect(second).toEqual({ ...first, requestId: expect.any(String) });
+    expect(second.requestId).not.toBe(first.requestId);
+  });
+
+  it("keeps the same request when chat is not running", async () => {
     const { mac } = open("conflict");
     mac.failNext("startConversation", "Chat is not running on your Mac.");
     tap(await ready("Resolve with an agent"));
@@ -148,6 +211,67 @@ describe("a conflict", () => {
     tap(button("Resolve with an agent"));
     await screen.findByRole("heading", { name: "Untitled conversation" });
     expect(mac.calls[1].input.requestId).toBe(mac.calls[0].input.requestId);
+  });
+
+  it("has one agent, also when its answer is slow and the person comes back meanwhile", async () => {
+    const { mac } = open("conflict");
+    await ready("Resolve with an agent");
+    Object.assign(mac.pace, { answer: 500 });
+    tap(button("Resolve with an agent"));
+    tap(within(screen.getByRole("navigation", { name: "Modules" })).getByRole("button", { name: /^Shopping/ }));
+    await screen.findByRole("heading", { level: 1, name: "Shopping" });
+    tap(within(screen.getByRole("navigation", { name: "Modules" })).getByRole("button", { name: /^Recipes/ }));
+    expect(await screen.findByRole("button", { name: "Starting the agent…" })).toBeDisabled();
+    tap(within(screen.getByRole("navigation", { name: "Modules" })).getByRole("button", { name: /^Shopping/ }));
+    // It opens nothing over what the person went on to.
+    const offer = await screen.findByRole("button", { name: "Open" });
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Shopping");
+    expect(mac.calls).toHaveLength(1);
+    tap(offer);
+    await screen.findByRole("heading", { name: "Untitled conversation" });
+  });
+
+  it("asks under the same id after leaving, and after a restart", async () => {
+    const { mac } = open("conflict");
+    mac.failNext("startConversation", "Your Mac did not answer.");
+    tap(await ready("Resolve with an agent"));
+    await section().findByRole("alert");
+    tap(within(screen.getByRole("navigation", { name: "Modules" })).getByRole("button", { name: /^Shopping/ }));
+    await screen.findByRole("heading", { level: 1, name: "Shopping" });
+    tap(within(screen.getByRole("navigation", { name: "Modules" })).getByRole("button", { name: /^Recipes/ }));
+    expect(await section().findByRole("alert")).toHaveTextContent("Your Mac did not answer.");
+    const { requestId, text } = mac.calls[0].input;
+    cleanup();
+    const again = open("conflict");
+    tap(await ready("Resolve with an agent"));
+    await screen.findByRole("heading", { name: "Untitled conversation" });
+    expect(again.mac.calls[0].input).toMatchObject({ requestId, text });
+    expect(JSON.parse(localStorage.getItem("ticketry-phone.unsent:v2:demo")!).requests).toEqual({});
+  });
+
+  it("whose files could not be checked says so, and only a fresh check allows the rest", async () => {
+    const { git } = open("resolved");
+    await ready("Finish merge…");
+    git.unreadable.add("conflict");
+    tap(button("Check the files again"));
+    expect(await section().findByRole("alert")).toHaveTextContent("The files could not be checked. Your Mac did not answer.");
+    expect(button("Finish merge…")).toBeDisabled();
+    expect(button("Abort merge…")).toBeDisabled();
+    git.unreadable.clear();
+    tap(button("Check the files again"));
+    await ready("Finish merge…");
+    expect(button("Abort merge…")).toBeEnabled();
+  });
+
+  it("nobody could ask about is not hidden", async () => {
+    const { mac } = renderDemoPhone({ screen: "changes", ...checkout }, (demo) => {
+      demo.situation.changes = "conflict";
+      demoGitOf(demo).unreadable.add("conflict");
+    });
+    await waitFor(() => expect(section().getByText(/did not say whether a merge is waiting/)).toBeVisible());
+    demoGitOf(mac).unreadable.clear();
+    tap(section().getByRole("button", { name: "Try again" }));
+    await ready("Abort merge…");
   });
 
   it.each([

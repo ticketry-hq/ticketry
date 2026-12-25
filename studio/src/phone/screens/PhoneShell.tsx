@@ -1,8 +1,6 @@
 import { usePhoneData } from "../data/phoneData";
-import { forgetPadRecord } from "../navigation/padRecord";
 import { ScreenMemoryProvider } from "../navigation/screenMemory";
 import { ToastProvider } from "../parts/toast";
-import { forgetUnsentText } from "../parts/unsentText";
 import { BoardShell } from "./BoardShell";
 import { BoardFailed, BoardLoading, NeedsUpdate } from "./BoardGate";
 
@@ -14,11 +12,9 @@ export function PhoneShell({
   justPaired?: boolean;
   onDisconnected: () => void;
 }) {
-  const { board, connection, macId, macName, disconnect } = usePhoneData();
+  const { board, connection, macName, disconnect } = usePhoneData();
   const onDisconnect = async () => {
     await disconnect();
-    forgetUnsentText();
-    forgetPadRecord(macId);
     onDisconnected();
   };
   if (connection.state === "needs_update") return <NeedsUpdate onDisconnect={onDisconnect} />;

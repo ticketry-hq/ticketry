@@ -306,12 +306,17 @@ describe("talking to an agent", () => {
   });
 
   it("sends the words, and reads the chat again", async () => {
-    mac.onPost = () => ({ delivery: "inFlight" });
-    expect((await reply()).ok).toBe(true);
+    mac.onPost = () => ({ delivery: "sent" });
+    expect(await reply()).toEqual({ ok: true, value: { confirmed: true } });
     expect(mac.posts).toEqual([
       { path: "/runs/chat/reply", body: { requestId: "r4", text: "Go on" } },
     ]);
     expect(phone.onSpoke).toHaveBeenCalledWith("chat");
+  });
+
+  it("does not call a message the Mac still has to deliver confirmed", async () => {
+    mac.onPost = () => ({ delivery: "inFlight" });
+    expect(await reply()).toEqual({ ok: true, value: { confirmed: false } });
   });
 
   it("does not call a rejected message sent", async () => {

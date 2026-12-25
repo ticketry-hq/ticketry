@@ -39,11 +39,13 @@ describe("the record", () => {
     createPadRecord("mac").update(() => ({
       open: ["a"], lastModule: "a", columnHidden: true,
       places: { a: { screen: "ticket", ticketId: "t", documentId: "SPEC.md" } },
+      steps: { a: [{ screen: "agent", ticketId: "s" }] },
       folded: { a: { done: false } },
     }));
     expect(createPadRecord("mac").read()).toEqual({
       open: ["a"], lastModule: "a", columnHidden: true,
       places: { a: { screen: "ticket", ticketId: "t", documentId: "SPEC.md" } },
+      steps: { a: [{ screen: "agent", ticketId: "s" }] },
       folded: { a: { done: false } },
     });
     expect(createPadRecord("other").read().open).toBeNull();
@@ -58,11 +60,13 @@ describe("the record", () => {
     }
     localStorage.setItem("ticketry.phone.ipad:v1:mac", JSON.stringify({
       open: ["a", 3], places: { a: { screen: "home" }, b: { screen: "conversation", runId: "r" }, c: { screen: "ticket" } },
+      steps: { a: [{ screen: "now" }, { screen: "ticket", ticketId: "t" }], b: "none" },
       folded: { a: { done: "yes", ideas: true }, b: 4 },
     }));
     expect(createPadRecord("mac").read()).toEqual({
       open: ["a"], lastModule: null, columnHidden: false,
       places: { b: { screen: "conversation", runId: "r" } },
+      steps: { a: [{ screen: "ticket", ticketId: "t" }] },
       folded: { a: { ideas: true }, b: {} },
     });
   });

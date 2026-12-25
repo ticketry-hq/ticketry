@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import {
   onlyRun,
@@ -10,6 +10,8 @@ import {
   type PhoneTicket,
 } from "../data/phoneData";
 import type { StartInput } from "./phoneShellContext";
+import { goesOnFrom, moveReply, replyKey } from "./replyDrafts";
+import type { UnsentTextStore } from "./unsentText";
 
 /** After the Mac says yes, how long to wait for the run itself to appear. */
 const RUN_ARRIVAL_LIMIT_MS = 60_000;
@@ -39,6 +41,10 @@ const hasArrived = (board: PhoneBoard, start: PendingStart) => {
   const run = board.runByTicket.get(start.ticket.id);
   return !!run && run.newestId !== start.newestBefore;
 };
+
+/** What a reply to this start is kept under, until there is a run to keep it under. */
+const pendingReplyKey = ({ requestId, ticket }: PendingStart) =>
+  replyKey({ id: PENDING_PREFIX + requestId, ticketId: ticket.id });
 
 /** The board with a "Starting…" run on each ticket whose start is on its way. */
 export function withPendingStarts(board: PhoneBoard, starts: readonly PendingStart[]): PhoneBoard {
@@ -90,6 +96,7 @@ function nextTry(start: PendingStart, { spent, moved }: ActionFailure): PendingS
 export function usePendingStarts(
   board: PhoneBoard,
   actions: PhoneActions,
+  unsent: UnsentTextStore,
   sayProblem: (text: string, retry?: () => void) => void,
 ) {
   const [starts, setStarts] = useState<readonly PendingStart[]>([]);
@@ -102,12 +109,26 @@ export function usePendingStarts(
     [],
   );
 
-  useEffect(() => {
+  const handOver = useCallback(
+    (from: string, to: string) => {
+      // Told only of a real change: every draft on screen listens.
+      if (unsent.read().replies[from]) unsent.update(({ replies }) => ({ replies: moveReply(replies, from, to) }));
+    },
+    [unsent],
+  );
+
+  // What was written while it started belongs to the run that came of it, and to no other.
+  useLayoutEffect(() => {
+    for (const start of starts) {
+      const run = board.runByTicket.get(start.ticket.id);
+      if (!run || !hasArrived(board, start)) continue;
+      handOver(pendingReplyKey(start), replyKey({ id: run.newestId, ticketId: start.ticket.id }));
+    }
     setStarts((current) => {
       const left = current.filter((start) => !hasArrived(board, start));
       return left.length === current.length ? current : left;
     });
-  }, [board, starts]);
+  }, [board, starts, handOver]);
 
   const awaitRun = useCallback(
     ({ requestId, ticket }: PendingStart) =>
@@ -130,22 +151,32 @@ export function usePendingStarts(
         return;
       }
       drop(requestId);
-      sayProblem(`${ticket.key}: ${result.message}`, () => void attempt(nextTry(start, result)));
+      sayProblem(`${ticket.key}: ${result.message}`, () => {
+        const next = nextTry(start, result);
+        handOver(pendingReplyKey(start), pendingReplyKey(next));
+        void attempt(next);
+      });
     },
-    [actions, awaitRun, drop, sayProblem],
+    [actions, awaitRun, drop, handOver, sayProblem],
   );
 
   const start = useCallback(
-    (input: StartInput) =>
-      void attempt({
+    ({ replyFrom, ...input }: StartInput) => {
+      const next: PendingStart = {
         ...input,
         requestId: crypto.randomUUID(),
         since: new Date().toISOString(),
         newestBefore: input.newestBefore === undefined
           ? newestRun(board, input.ticket)
           : input.newestBefore,
-      }),
-    [attempt, board],
+      };
+      const from = replyFrom === undefined
+        ? goesOnFrom(board, input.ticket, unsent.read().replies, false)
+        : replyFrom;
+      if (from) handOver(from, pendingReplyKey(next));
+      void attempt(next);
+    },
+    [attempt, board, handOver, unsent],
   );
 
   return { board: useMemo(() => withPendingStarts(board, starts), [board, starts]), start };

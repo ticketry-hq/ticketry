@@ -6,7 +6,7 @@ import {
 import { studioRuntime } from "../../../runtime";
 import { writeAcceptedConversationTitle } from "../../../shared/apollo/acceptedConversationTitle";
 import { studioApolloClient } from "../../../shared/apollo/client";
-import { useAgentStatusSelection } from "../status";
+import { isChatHostedRun, useAgentStatusSelection } from "../status";
 import { InstantRunTicketTitleDocument } from "./generated/instantRunTicketTitle.documents";
 import { InstantRunTicketTitleRestartedDocument } from "./generated/instantRunTicketTitleRestarted.documents";
 import { useInstantRunTickets } from "./instantRunTickets";
@@ -65,10 +65,12 @@ export function useInstantRunTicketTitle(
   const run = agentRunId
     ? heldRun ?? endedRuns.find((ended) => ended.agent_run_id === agentRunId) ?? null
     : null;
+  // A chat is named by its T3 thread, so it needs no provider session.
+  const hasNamedThread = isChatHostedRun(heldRun) || Boolean(run?.provider_session_id?.trim());
   const eligibleRunId = (
     run?.scope !== "instant" ||
     run.agent !== "codex" ||
-    !run.provider_session_id?.trim()
+    !hasNamedThread
   ) ? null : agentRunId;
   const selection = useRef({
     runId: agentRunId,

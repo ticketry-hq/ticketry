@@ -64,7 +64,9 @@ export function gitVerdict(request: GitRequest, before: GitFacts, after: GitFact
         default: return "cannot_tell";
       }
     case "createWorktree":
-      return after.worktree === null ? "cannot_tell" : doneIf(after.worktree === "worktree");
+      // Nothing here says whether its folder is trusted as well.
+      if (after.worktree === null) return "cannot_tell";
+      return after.worktree === "worktree" ? "half_done" : "not_done";
     case "discardWorktree":
     case "cleanUpWorktree":
       return after.worktree === null ? "cannot_tell" : doneIf(after.worktree !== "worktree");

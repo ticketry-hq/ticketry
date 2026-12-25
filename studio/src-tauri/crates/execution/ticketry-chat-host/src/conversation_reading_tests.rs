@@ -9,7 +9,12 @@ use crate::conversation_snapshot::chat_from;
 use crate::test_chat_fake::{recorded_answer, ChatFixture};
 
 fn read(name: &str) -> RunConversation {
-    conversation_from(&chat_from(recorded_answer(name)))
+    read_from(recorded_answer(name))
+}
+
+/// A ticket's chat, whose first message Ticketry wrote.
+fn read_from(answer: Value) -> RunConversation {
+    conversation_from(&chat_from(answer), &FirstMessage::Generated)
 }
 
 fn lines(conversation: &RunConversation) -> Vec<(Kind, &str)> {
@@ -112,16 +117,14 @@ fn a_message_waiting_behind_the_turn_is_the_last_line() {
 }
 
 #[test]
-fn a_long_chat_keeps_its_newest_lines_and_only_its_launch_prompt_is_cut() {
+fn a_long_chat_keeps_its_newest_lines_and_only_a_generated_first_message_is_cut() {
     let long = "x".repeat(5000);
     let mut items: Vec<Value> = (1..=204)
         .rev()
         .map(|ordinal| message(ordinal, "hi"))
         .collect();
     items.push(message(205, &long));
-    let chat = conversation_from(&chat_from(
-        json!({"snapshotSequence": 7, "projection": {"turnItems": items}}),
-    ));
+    let chat = read_from(json!({"snapshotSequence": 7, "projection": {"turnItems": items}}));
     assert_eq!(
         (chat.sequence, chat.entries.len(), chat.truncated),
         (7, 200, true)
@@ -129,9 +132,8 @@ fn a_long_chat_keeps_its_newest_lines_and_only_its_launch_prompt_is_cut() {
     assert_eq!(chat.entries[0].id, "turn-item:message:m6");
     assert_eq!(chat.entries[199].text, long, "a later message is never cut");
 
-    let short = conversation_from(&chat_from(
-        json!({"projection": {"turnItems": [message(1, &long), message(2, "hi")]}}),
-    ));
+    let short =
+        read_from(json!({"projection": {"turnItems": [message(1, &long), message(2, "hi")]}}));
     assert!(!short.truncated);
     assert!(short.entries[0].text.len() < 1000);
 }
@@ -148,9 +150,7 @@ fn an_answer_handed_over_as_a_message_is_one_line_where_the_agent_got_it() {
     let handed_over = json!({"id": "handed-over", "ordinal": 4, "status": "completed",
         "startedAt": "2026-12-23T13:18:00.000Z", "type": "user_message",
         "messageId": "async-answer:r:1%3A2", "text": "Tea or coffee?\nCoffee"});
-    let chat = |items: Vec<Value>| {
-        conversation_from(&chat_from(json!({"projection": {"turnItems": items}})))
-    };
+    let chat = |items: Vec<Value>| read_from(json!({"projection": {"turnItems": items}}));
     let whole = chat(vec![
         message(1, "Go"),
         asked.clone(),
@@ -181,9 +181,9 @@ fn a_failure_the_agent_also_said_is_one_line() {
     };
     let failed = json!({"id": "failed", "ordinal": 4, "status": "failed", "type": "error",
                         "failure": {"message": "No plan."}});
-    let chat = conversation_from(&chat_from(json!({"projection": {"turnItems": [
+    let chat = read_from(json!({"projection": {"turnItems": [
         message(1, "Go"), said(2, "No plan."), said(3, "No plan.\n"), failed
-    ]}})));
+    ]}}));
     assert_eq!(
         lines(&chat),
         [
@@ -198,9 +198,9 @@ fn a_failure_the_agent_also_said_is_one_line() {
 #[test]
 fn an_item_this_build_cannot_read_is_left_out() {
     let odd = json!({"id": "odd", "ordinal": 2, "type": "command_execution", "input": 7});
-    let chat = conversation_from(&chat_from(
+    let chat = read_from(
         json!({"projection": {"turnItems": [message(1, "one"), odd, message(3, "three")]}}),
-    ));
+    );
     assert_eq!(
         lines(&chat),
         [(Kind::Person, "one"), (Kind::Person, "three")]

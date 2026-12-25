@@ -14,18 +14,23 @@ import {
   pushTaskChanges,
   replaceTaskPullRequest,
 } from "../../../../features/agents/worktrees/internal/changesTransport";
+import { WorktreeStatusDocument } from "../../../../features/agents/worktrees/generated/worktreeStatus.documents";
 import { requestWorktreeCreate } from "../../../../features/agents/worktrees/internal/createTransport";
 import { requestWorktreeDiscard } from "../../../../features/agents/worktrees/internal/discardTransport";
 import type { DiscardResult } from "../../../../features/agents/worktrees/internal/types";
 import { compactWorktrackerId } from "../../../../shared/api/generatedWorktracker";
+import { studioApolloClient } from "../../../../shared/apollo/client";
 import { FoundationGraphQlError } from "../../../../shared/apollo/errorLink";
 import { failureMessage, isRefusal } from "../../../data/actions/refusalMessages";
+import type { PhoneLink } from "../../../link/phoneLink";
 import { phoneLinkFailure } from "../../../link/phoneLinkFailure";
-import type { GitAnswer, GitRequest } from "./gitAction";
+import { worktreeOf } from "./checkoutFacts";
+import { isSameLoss, LOSS_CHANGED, type GitAnswer, type GitRequest, type WorktreeLoss } from "./gitAction";
+import { trustWorktree } from "./trustWorktree";
 
-export async function performGitAction(request: GitRequest, operationId: string): Promise<GitAnswer> {
+export async function performGitAction(link: PhoneLink, request: GitRequest, operationId: string): Promise<GitAnswer> {
   try {
-    return await send(request, operationId);
+    return await send(link, request, operationId);
   } catch (error) {
     if (!isRefusal(error)) return { kind: "silence" };
     const answered = !phoneLinkFailure(error) && error instanceof FoundationGraphQlError;
@@ -47,7 +52,19 @@ const removal = ({ removed, reason, status }: DiscardResult): GitAnswer =>
     ? { kind: "refused", message: reason || "Your Mac kept the worktree.", code: null }
     : DONE;
 
-async function send(request: GitRequest, operationId: string): Promise<GitAnswer> {
+/**
+ * A discard deletes whatever is there, so the Mac is asked once more what that
+ * is. One that is gone already loses nothing, and a repeat may find it so.
+ */
+async function isLossAsConfirmed(taskId: string, confirmed: WorktreeLoss): Promise<boolean> {
+  const { data } = await studioApolloClient().query({
+    query: WorktreeStatusDocument, variables: { taskId }, fetchPolicy: "network-only", context: { queryDeduplication: false },
+  });
+  const now = data ? worktreeOf(data.worktree_status) : null;
+  return !!now && (now.kind !== "worktree" || isSameLoss(now, confirmed));
+}
+
+async function send(link: PhoneLink, request: GitRequest, operationId: string): Promise<GitAnswer> {
   const { moduleId, ticketId } = request.checkout;
   if (ticketId === null) return sendForModule(request, compactWorktrackerId(moduleId), operationId);
   const ticket = compactWorktrackerId(ticketId);
@@ -78,8 +95,9 @@ async function send(request: GitRequest, operationId: string): Promise<GitAnswer
     }
     case "createWorktree":
       await requestWorktreeCreate(ticket, operationId);
-      return DONE;
+      return trustWorktree(link, ticket);
     case "discardWorktree":
+      if (!await isLossAsConfirmed(ticket, request.confirmed)) return LOSS_CHANGED;
       return removal(await requestWorktreeDiscard(ticket, operationId));
     case "cleanUpWorktree":
       await cleanupTaskWorktree(ticket, operationId);

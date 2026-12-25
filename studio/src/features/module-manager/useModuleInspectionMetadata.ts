@@ -3,7 +3,7 @@ import { useCallback, useEffect } from "react";
 import { compactWorktrackerId } from "../../shared/api/generatedWorktracker";
 import { studioApolloClient } from "../../shared/apollo/client";
 import { getProjectSelectionGeneration } from "../projects";
-import { isAgentlessRun, isLiveAgentRunState, projectRunPresentation, useAgentStatusSelection, type RunRecord } from "../agents/status";
+import { isAgentlessRun, isConversationElsewhere, isLiveAgentRunState, projectRunPresentation, useAgentStatusSelection, type RunRecord } from "../agents/status";
 import { ModuleManagerInspectionStoriesDocument, ModuleManagerInspectionStoryFieldsFragmentDoc, ModuleManagerInspectionWorktreesDocument, type ModuleManagerInspectionStoriesQuery, type ModuleManagerInspectionWorktreesQuery } from "./generated/inspectionMetadata.documents";
 import { emptyInspectionStatus, useInspectionReadStatus, writeInspectionStatus, type InspectionAvailability } from "./inspectionReadStatus";
 import { useModuleManagerStore } from "./state";
@@ -87,7 +87,7 @@ export function useModuleInspectionMetadata(projectId: string, moduleId: string)
   const collectionState: InspectionAvailability = status.error ? "unavailable" : status.loading || !loaded ? "loading" : "available";
   const agentState: InspectionAvailability = compactWorktrackerId(holding.projectId ?? "") === project && holding.complete ? "available" : "unknown";
   const agentRuns = agentState === "available" ? Object.values(holding.runs).filter((run) =>
-    compactWorktrackerId(run.module_id) === module && !isAgentlessRun(run) && isLiveAgentRunState(projectRunPresentation(run))) : [];
+    compactWorktrackerId(run.module_id) === module && !isAgentlessRun(run) && !isConversationElsewhere(run) && isLiveAgentRunState(projectRunPresentation(run))) : [];
   const roots = collectionState === "available" ? stories.data!.stories.nodes.filter((story) =>
     compactWorktrackerId(story.projectId) === project && compactWorktrackerId(story.parentId ?? "") === module
       && compactWorktrackerId(story.moduleId ?? "") === module && story.type === "task" && !story.isArchived) : [];

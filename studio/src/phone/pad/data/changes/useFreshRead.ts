@@ -44,10 +44,14 @@ export function useFreshRead<Data, Variables extends OperationVariables, T>(opti
   const [answered, setAnswered] = useState<string | null>(null);
   const [failure, setFailure] = useState<{ text: string; message: string } | null>(null);
   const newest = useRef(0);
+  const isReading = useRef(false);
 
-  const again = useCallback(async () => {
+  const readNow = useCallback(async () => {
     const turn = ++newest.current;
+    isReading.current = true;
     setAnswered(null);
+    // Whatever went wrong before is being tried again now.
+    setFailure(null);
     try {
       await client.query({
         query: document,
@@ -56,32 +60,38 @@ export function useFreshRead<Data, Variables extends OperationVariables, T>(opti
         // Joining a reading that began before the change would show the old state.
         context: { queryDeduplication: false },
       });
-      if (turn !== newest.current) return;
-      setFailure(null);
-      setAnswered(subject);
+      if (turn === newest.current) setAnswered(subject);
     } catch (error) {
       if (turn === newest.current) setFailure({ text, message: readingProblem(error) });
+    } finally {
+      if (turn === newest.current) isReading.current = false;
     }
   }, [client, document, subject, text, variables]);
 
   useEffect(() => {
     if (!live) {
       newest.current += 1;
+      isReading.current = false;
       setAnswered(null);
       return;
     }
-    void again();
+    void readNow();
     const onVisibility = () => {
-      if (window.document.visibilityState === "visible") void again();
+      if (window.document.visibilityState === "visible") void readNow();
       else setAnswered(null);
     };
     window.document.addEventListener("visibilitychange", onVisibility);
-    const stopListening = signal.on(topic, () => void again());
+    const stopListening = signal.on(topic, () => void readNow());
     return () => {
       stopListening();
       window.document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [again, live, signal, topic]);
+  }, [readNow, live, signal, topic]);
+
+  /** The person's own try. A second tap waits for the first one's answer. */
+  const again = useCallback(() => {
+    if (!isReading.current) void readNow();
+  }, [readNow]);
 
   const value = useMemo(() => (data ? { of: adapt(data as Data) } : null), [adapt, data]);
   const problem = failure?.text === text ? failure.message : null;
@@ -93,6 +103,6 @@ export function useFreshRead<Data, Variables extends OperationVariables, T>(opti
         : { status: "loading" },
     current: live && answered === subject,
     problem,
-    again: () => void again(),
+    again,
   }), [again, answered, live, problem, subject, value]);
 }

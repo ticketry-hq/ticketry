@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 import { notConnectedMessage } from "../../../data/actions/refusalMessages";
-import type { ActionResult, Loaded } from "../../../data/phoneData";
+import type { ActionFailure, Loaded } from "../../../data/phoneData";
 import type { DemoMac } from "../../../demo/demoMac";
 import { demoId } from "../../../demo/demoTickets";
 import type { DocumentsData, FileText, PadAttachment, PadDocument } from "../../data/documents/documentsData";
@@ -35,7 +35,7 @@ export function demoDocumentsData(mac: DemoMac): DocumentsData {
     documents: folder.documents.map((one) =>
       one.shown.id === id ? { text, shown: { ...one.shown, version } } : one),
   });
-  const answer = async <T,>(act: () => T): Promise<T | (ActionResult & { ok: false })> => {
+  const answer = async <T,>(act: () => T): Promise<T | ActionFailure> => {
     await new Promise((resolve) => setTimeout(resolve, mac.pace.answer));
     const message = notConnectedMessage(mac.read().connection);
     return message ? { ok: false, message } : act();
@@ -82,8 +82,9 @@ export function demoDocumentsData(mac: DemoMac): DocumentsData {
       if (current.shown.version !== version) {
         return { ok: false, changed: { text: current.text, version: current.shown.version } };
       }
-      write(file.id, { text, version: `${version}+` });
-      return { ok: true, value: undefined };
+      const saved = `${version}+`;
+      write(file.id, { text, version: saved });
+      return { ok: true, version: saved };
     }),
     removeAttachment: ({ attachmentId }) => answer(() => {
       change({ attachments: folder.attachments.filter(({ shown }) => shown.id !== attachmentId) });

@@ -105,16 +105,34 @@ export function homeAt(moduleId: string | null): NavigationState {
   return { place: { screen: "home", moduleId }, trail: [] };
 }
 
-/** One thing of a module, chosen from its list: the module stays the one way back. */
-export function inModule(moduleId: string, place: Place | null): NavigationState {
+/**
+ * One thing of a module, chosen from its list: the module stays the one way
+ * back. Reopened after a while, `steps` are the ways back it had before.
+ */
+export function inModule(moduleId: string, place: Place | null, steps: readonly Place[] = []): NavigationState {
   const home: Place = { screen: "home", moduleId };
-  return place && place.screen !== "home" ? { place, trail: [home] } : { place: home, trail: [] };
+  return place && place.screen !== "home" ? { place, trail: [home, ...steps] } : { place: home, trail: [] };
+}
+
+/** What was opened on the way from the module's list to this place, oldest first. */
+export function stepsBefore({ trail }: NavigationState): readonly Place[] {
+  const afterHome = trail.map(({ screen }) => screen).lastIndexOf("home") + 1;
+  return trail.slice(afterHome).filter(({ screen }) => screen !== "search" && screen !== "now");
 }
 
 /** The module whose list the person came from. */
 export function moduleInTrail({ place, trail }: NavigationState): string | null {
   const home = [...trail, place].reverse().find((step) => step.screen === "home");
   return home?.moduleId ?? null;
+}
+
+/** All in place of every module's home that is not one of these, here and on the way back. */
+export function onlyHomesOf(moduleIds: ReadonlySet<string>, state: NavigationState): NavigationState {
+  const isLost = (step: Place) =>
+    step.screen === "home" && step.moduleId !== null && !moduleIds.has(step.moduleId);
+  if (![state.place, ...state.trail].some(isLost)) return state;
+  const shown = (step: Place) => (isLost(step) ? FIRST_PLACE.place : step);
+  return { ...state, place: shown(state.place), trail: state.trail.map(shown) };
 }
 
 /** Another tab of the same thing: a view of it, not a step away from it. */

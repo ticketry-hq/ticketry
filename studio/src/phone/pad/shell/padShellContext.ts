@@ -14,6 +14,8 @@ export interface PadShell {
   /** Opens a module, giving it a tab, where the person left it. */
   selectModule(moduleId: string): void;
   closeModule(moduleId: string): void;
+  /** Opens a module on one thing of it. */
+  openInModule(moduleId: string, place: Place): void;
   /** Another tab of what is open. */
   showTab(place: Place): void;
   /** Shows a row of the left column in the work area. */

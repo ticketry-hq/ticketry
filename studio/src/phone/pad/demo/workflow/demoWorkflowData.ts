@@ -57,7 +57,7 @@ export function demoWorkflowData(mac: DemoMac): WorkflowData {
       const problem = rulesProblem(rules, wanted, "Claude");
       if (problem) return { ok: false, message: problem };
       write(typeId, stateId, wanted);
-      return { ok: true };
+      return { ok: true, revision: all[typeId]![stateId]!.revision };
     },
   };
 }

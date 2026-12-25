@@ -33,6 +33,7 @@ beforeEach(async () => {
   mac.answers.CreateAgentRun = () => ({
     agent_run_create: {
       __typename: "AgentRuns", id: "new", agent: "claude", host: "t3_thread", status: "running",
+      endedAt: null, closedAt: null,
     },
   });
 });
@@ -76,13 +77,78 @@ describe("starting a conversation", () => {
     ["terminal_launch_busy", "This conversation is already starting. Wait a moment.", undefined],
     ["chat_launch_rejected", "The agent did not start on your Mac. Try again.", true],
     ["terminal_launch_conflict",
-      "This message was sent before. Look for its conversation, or start again for a new one.", true],
+      "This was sent before. Look for its conversation, or change the message to start another.", undefined],
     ["some_new_code", "Ticketry on your Mac refused this. Check it there.", undefined],
   ])("turns %s into a sentence", async (code, message, spent) => {
     mac.answers.CreateAgentRun = () => { throw new MacRefusal(code); };
     const refusal = await actions.startConversation(ask);
     expect(refusal).toEqual({ ok: false, message, ...(spent && { spent }) });
     expect(one("new")).toBeUndefined();
+  });
+
+  describe("that the Mac had already taken", () => {
+    const AT = "2026-08-22T11:00:00+00:00";
+    const answersWith = (change: object) => {
+      mac.answers.CreateAgentRun = () => ({
+        agent_run_create: {
+          __typename: "AgentRuns", id: "talk", agent: "claude", host: "t3_thread", status: "running",
+          endedAt: null, closedAt: null, ...change,
+        },
+      });
+      // Only what the phone writes itself can change the board.
+      mac.answers.PhoneConversations = () => { throw new Error("The list does not answer."); };
+    };
+    const NOT_STARTED = { ok: false, message: "The agent did not start on your Mac. Try again.", spent: true };
+    const CLOSED = {
+      ok: false, message: "This conversation was started, then closed. Try again to start a new one.", spent: true,
+    };
+
+    it("opens one that still runs, and leaves what the board knows of it", async () => {
+      answersWith({});
+      expect(await actions.startConversation(ask)).toEqual({ ok: true, value: { runId: "talk" } });
+      expect(one("talk")).toMatchObject({ ended: null, run: { label: "working" } });
+    });
+
+    it.each([
+      ["terminated", "ended"],
+      ["exited", "ended"],
+      ["lost", "lost"],
+    ])("opens one that ended as %s, as it ended", async (status, ended) => {
+      answersWith({ id: "over", status, endedAt: AT });
+      expect(await actions.startConversation(ask)).toEqual({ ok: true, value: { runId: "over" } });
+      expect(one("over")).toMatchObject({ ended, run: { since: AT } });
+    });
+
+    it.each([
+      ["never started", { status: "failed", endedAt: AT }, NOT_STARTED],
+      ["never started and was put away", { status: "failed", endedAt: AT, closedAt: AT }, NOT_STARTED],
+      ["was closed", { status: "terminated", endedAt: AT, closedAt: AT }, CLOSED],
+    ])("puts none on the board that %s", async (_case, change, refusal) => {
+      answersWith({ id: "gone", ...change });
+      expect(await actions.startConversation(ask)).toEqual(refusal);
+      expect(one("gone")).toBeUndefined();
+    });
+
+    it("takes a closed one off the board that the live stream still shows", async () => {
+      answersWith({ status: "terminated", endedAt: AT, closedAt: AT });
+      expect(one("talk")).toBeDefined();
+      expect(await actions.startConversation(ask)).toEqual(CLOSED);
+      expect(one("talk")).toBeUndefined();
+    });
+
+    it("does not bring back one that was closed while the answer was on its way", async () => {
+      answersWith({});
+      const run = sampleConversationRun("talk", { state: "exited", updated_at: AT });
+      mac.stream.event(2, "agent_run.terminal", {
+        agentRunId: "talk", state: "exited", outcome: "terminated", occurredAt: run.updated_at,
+      });
+      mac.stream.event(3, "agent_run.terminal_activity", {
+        type: "closed", at: run.updated_at, run: { ...run, closed_at: run.updated_at },
+      });
+      await vi.waitFor(() => expect(one("talk")).toBeUndefined());
+      await actions.startConversation(ask);
+      expect(one("talk")).toBeUndefined();
+    });
   });
 
   it("does not guess when the Mac did not answer, and keeps the request good", async () => {
@@ -107,14 +173,36 @@ describe("managing a conversation", () => {
     mac.answers.PhoneConversations = () => { throw new Error("The list does not answer."); };
   };
 
-  it("shows a new name at once, over the one Codex or the Mac gave", async () => {
-    await listed(row("talk"));
-    freezeList();
+  const takeNames = () => {
     mac.answers.UpdateInstantConversationTitle = ({ title }) => ({
       run: { __typename: "AgentRuns", id: "talk", conversationTitle: title },
     });
-    expect((await actions.renameConversation({ runId: "talk", title: "Sky" })).ok).toBe(true);
-    expect(calls("UpdateInstantConversationTitle")).toEqual([{ agentRunId: "talk", title: "Sky" }]);
+  };
+
+  it.each([
+    ["Sky"],
+    // The Mac's own words for a chat without a name.
+    ["Untitled instant chat"],
+  ])("shows the new name %s at once, over the one Codex or the Mac gave", async (title) => {
+    await listed(row("talk"));
+    freezeList();
+    takeNames();
+    expect((await actions.renameConversation({ runId: "talk", title })).ok).toBe(true);
+    expect(calls("UpdateInstantConversationTitle")).toEqual([{ agentRunId: "talk", title }]);
+    expect(one("talk")?.title).toBe(title);
+  });
+
+  it("keeps the new name when a list that was read before it arrives after it", async () => {
+    await listed(row("talk"));
+    let arrive = (_: object) => {};
+    mac.answers.PhoneConversations = () => new Promise((resolve) => { arrive = resolve; });
+    const reading = phone.session.reloadConversations();
+    await vi.waitFor(() => expect(calls("PhoneConversations").length).toBeGreaterThan(1));
+    takeNames();
+    await actions.renameConversation({ runId: "talk", title: "Sky" });
+    freezeList();
+    arrive({ conversations: [row("talk")] });
+    await reading.catch(() => {});
     expect(one("talk")?.title).toBe("Sky");
   });
 

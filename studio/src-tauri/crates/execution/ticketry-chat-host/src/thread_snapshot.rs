@@ -46,6 +46,11 @@ pub(crate) struct SnapshotProjection {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct SnapshotThread {
     #[serde(default)]
+    pub(crate) title: Option<String>,
+    /// Set while T3 is making a title.
+    #[serde(default)]
+    pub(crate) title_regeneration: Option<serde_json::Value>,
+    #[serde(default)]
     archived_at: Option<serde_json::Value>,
     #[serde(default)]
     deleted_at: Option<serde_json::Value>,

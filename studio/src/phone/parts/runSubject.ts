@@ -22,7 +22,14 @@ export function subjectOf(board: PhoneBoard, run: PhoneRun): RunSubject | null {
   return conversation ? conversationSubject(conversation) : null;
 }
 
-/** A reply being written is kept under this. */
+/**
+ * A ticket's agent that failed is over: it is cleared, or started again. A
+ * conversation goes on after a failed step, until it has ended.
+ */
+export const isOverByFailure = (subject: RunSubject, run: PhoneRun | null) =>
+  subject.kind === "ticket" && run?.label === "failed";
+
+/** Tells subjects apart in a list. */
 export const subjectKey = (subject: RunSubject) =>
   subject.kind === "ticket" ? subject.ticket.id : subject.conversation.id;
 

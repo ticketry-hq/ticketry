@@ -6,6 +6,8 @@ import { usePhoneShell } from "../parts/phoneShellContext";
 /**
  * One request made from inside a sheet. The sheet stays open while it runs and
  * when it fails, so the problem appears next to the button that caused it.
+ * While busy, closing the sheet undoes nothing: its second button must not say
+ * "Keep" or "Cancel" then.
  */
 export function useSheetAction() {
   const [busy, setBusy] = useState(false);

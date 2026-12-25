@@ -320,6 +320,10 @@ impl RunHost for ChatRunHost {
         self.read_conversation(agent_run_id, after).await
     }
 
+    async fn chat_name(&self, agent_run_id: &str) -> Result<Option<String>, RunHostError> {
+        self.read_chat_name(agent_run_id).await
+    }
+
     async fn reply(
         &self,
         agent_run_id: &str,

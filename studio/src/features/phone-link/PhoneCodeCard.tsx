@@ -1,5 +1,6 @@
 import type { ReactNode, RefObject } from "react";
-import { CopyCommand, useCopyText } from "../../shared/ui/CopyCommand";
+import { CopyCommand } from "../../shared/ui/CopyCommand";
+import { useCopyText } from "../../shared/ui/useCopyText";
 import { settingsButtonClass } from "../../shared/ui/SettingsPrimitives";
 import { expiresInCopy } from "../../shared/utilities/codeCountdown";
 import { PHONE_LINK_COPY } from "./phoneLinkCopy";

@@ -151,6 +151,48 @@ export const phoneConversationLinkCases = {
     expect(chatsOnTheMac).toEqual([]);
   },
 
+  /** The Mac's answer to a repeat is made up: no chat host runs here to refuse a launch. */
+  async conversationSettled(page: Page, phone: PhoneConversationContext): Promise<void> {
+    const { pair, openModule, context } = phone;
+    const asked: { clientRequestId: string; prompt: string }[] = [];
+    const at = minutesAgo(1);
+    const settled = [
+      null, // Lost on its way.
+      { status: "failed", endedAt: at, closedAt: null },
+      { status: "terminated", endedAt: at, closedAt: at },
+    ];
+    await page.route("**/phone-link/graphql", async (route) => {
+      const body = route.request().postDataJSON();
+      if (body?.operationName !== "CreateAgentRun") return route.fallback();
+      const answer = settled[asked.push(body.variables.input) - 1];
+      if (!answer) return route.abort();
+      await route.fulfill({ json: { data: { agent_run_create: {
+        __typename: "AgentRuns", id: `phone-settled-${asked.length}`, agent: "claude", host: "t3_thread", ...answer,
+      } } } });
+    });
+    await pair(page);
+    await openModule(page, context.module.name);
+    await newHere(page).click();
+    await message(page).fill("Phone settled message");
+    await start(page).click();
+    await expect(sheet(page).getByText(/^Your Mac did not answer\./)).toBeVisible();
+    await page.reload();
+    await newHere(page).click();
+    await start(page).click();
+    await expect(sheet(page).getByText("The agent did not start on your Mac. Try again.")).toBeVisible();
+    await expect(message(page)).toHaveValue("Phone settled message");
+    await sheet(page).getByRole("button", { name: "Try again" }).click();
+    await expect(sheet(page).getByText("This conversation was started, then closed. Try again to start a new one.")).toBeVisible();
+    await expect(message(page)).toHaveValue("Phone settled message");
+    await sheet(page).getByRole("button", { name: "Try again" }).click();
+    await expect.poll(() => asked.length).toBe(4);
+    const [lost, failed, closed, last] = asked.map(({ clientRequestId }) => clientRequestId);
+    expect(failed).toBe(lost);
+    expect(new Set([failed, closed, last]).size).toBe(3);
+    await page.keyboard.press("Escape");
+    await expect(section(page).getByText("No conversations here yet.")).toBeVisible();
+  },
+
   async conversationNoFolder(page: Page, phone: PhoneConversationContext): Promise<void> {
     const { pair, openModule, context, folderless } = phone;
     await pair(page);
@@ -178,6 +220,28 @@ export const phoneConversationLinkCases = {
     await question.getByRole("button", { name: "Keep it" }).click();
     await page.getByRole("button", { name: "Back" }).click();
     await expect(row(section(page), "Phone ended chat")).toBeVisible();
+  },
+
+  async conversationEndedUnread(page: Page, phone: PhoneConversationContext): Promise<void> {
+    const { pair, context } = phone;
+    await addChatRows(page, chats(phone));
+    await pair(page);
+    await row(section(page), "Phone ended chat").click();
+    // The Mac's own refusal: no chat host runs here that could read it.
+    const problem = page.getByRole("alert").filter({ hasText: "The chat did not load." });
+    const ended = page.getByText("This agent has ended. Files it changed are still on your Mac.");
+    await expect(problem).toBeVisible();
+    await expect(ended).toBeVisible();
+    await page.route("**/phone-link/runs/phone-ended/conversation*", (route) => route.fulfill({ json: {
+      sequence: 1, working: false, truncated: false, request: null,
+      entries: [{ id: "phone-first", kind: "person", text: "Phone first words", detail: null, status: "done", at: minutesAgo(8) }],
+    } }));
+    await problem.getByRole("button", { name: "Try again" }).click();
+    await expect(page.getByText("Phone first words")).toBeVisible();
+    await expect(problem).toHaveCount(0);
+    await expect(ended).toBeVisible();
+    await page.getByRole("button", { name: "New conversation…" }).click();
+    await expect(sheet(page).getByRole("button", { name: context.module.name })).toHaveAttribute("aria-pressed", "true");
   },
 
   async conversationsOffline(page: Page, phone: PhoneConversationContext): Promise<void> {
@@ -215,6 +279,23 @@ export const phoneConversationDemoCases = {
     await expect(row(section(page), "Names for the tips page")).not.toContainText("Active outside Ticketry");
   },
 
+  async moduleHidden(page: Page): Promise<void> {
+    const tabs = page.getByRole("navigation", { name: "Modules" });
+    const now = page.getByRole("region", { name: "Now" });
+    const expectAll = async () => {
+      await expect(tabs.locator("[aria-current=true]")).toContainText("All");
+      await expect(tabs.getByRole("button", { name: /^Shopping/ })).toHaveCount(0);
+      await expect(row(now, "Untitled conversation").first()).toContainText("Shopping");
+      await expect(row(section(page), "Plan a week of dinners")).toBeVisible();
+      await expect(section(page).locator(".item").filter({ hasText: "Shopping" })).toHaveCount(0);
+    };
+    await demo(page, "module-hidden");
+    await expectAll();
+    await row(now, "Compare two ways to merge").getByRole("button").first().click();
+    await page.getByRole("button", { name: "Back" }).click();
+    await expectAll();
+  },
+
   async conversationStart(page: Page): Promise<void> {
     await demo(page, "new-conversation");
     await message(page).fill("Which recipes need no oven?");
@@ -226,6 +307,40 @@ export const phoneConversationDemoCases = {
     await expect(row(section(page), "Untitled conversation")).toBeVisible();
     await newHere(page).click();
     await expect(message(page)).toHaveValue("");
+  },
+
+  async conversationAgentOff(page: Page): Promise<void> {
+    await demo(page, "conversation-agent-off");
+    await expect(sheet(page).getByRole("button", { name: "Codex", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(sheet(page).getByText(/^Codex is turned off on your Mac now\./)).toBeVisible();
+    await sheet(page).getByRole("button", { name: "Default", exact: true }).click();
+    await expect(sheet(page).getByRole("button", { name: "Codex", exact: true })).toHaveCount(0);
+    await start(page).click();
+    await expect(page.getByRole("textbox", { name: "Message Claude" })).toBeVisible();
+  },
+
+  async conversationModuleGone(page: Page): Promise<void> {
+    await demo(page, "conversation-module-gone");
+    const modules = sheet(page).getByRole("group", { name: "Module" });
+    await expect(message(page)).toHaveValue("Which shop is closest?");
+    await expect(sheet(page).getByText("Its module is no longer in Ticketry. Choose another one.")).toBeVisible();
+    await expect(sheet(page).getByText(/^An agent may already have started there\./)).toBeVisible();
+    await expect(modules.getByRole("button", { pressed: true })).toHaveCount(0);
+    await expect(start(page)).toBeDisabled();
+    await modules.getByRole("button", { name: "Photos" }).click();
+    await start(page).click();
+    await expect(page.getByRole("textbox", { name: "Message Claude" })).toBeVisible();
+    await expect(page.getByRole("banner")).toContainText("Photos");
+  },
+
+  async conversationModuleHidden(page: Page): Promise<void> {
+    await demo(page, "conversation-module-hidden");
+    await expect(sheet(page).getByRole("group", { name: "Module" }).getByRole("button", { pressed: true }))
+      .toHaveText("Shopping");
+    await message(page).fill("Which shop is closest?");
+    await start(page).click();
+    await expect(page.getByRole("textbox", { name: "Message Claude" })).toBeVisible();
+    await expect(page.getByRole("banner")).toContainText("Shopping");
   },
 
   async conversationAnswer(page: Page): Promise<void> {
@@ -261,14 +376,63 @@ export const phoneConversationDemoCases = {
     await expect(sheet(page).getByRole("button", { name: "Recipes" })).toHaveAttribute("aria-pressed", "true");
   },
 
+  async conversationEndedUnsent(page: Page): Promise<void> {
+    await demo(page, "conversation-ended-unsent");
+    const use = page.getByRole("button", { name: "Use in a new conversation" });
+    await expect(page.getByText("Keep the names short, please.")).toBeVisible();
+    await expect(page.getByText("You had not sent this.")).toBeVisible();
+    await expect(page.getByRole("button", { name: /^(Retry|Edit)$/ })).toHaveCount(0);
+    await use.first().click();
+    await expect(sheet(page).getByRole("button", { name: "Photos" })).toHaveAttribute("aria-pressed", "true");
+    await expect(message(page)).toHaveValue("Keep the names short, please.");
+    await page.reload();
+    await expect(page.getByText("And one with a pun?")).toBeVisible();
+    await expect(page.getByText("Keep the names short, please.")).toHaveCount(0);
+    await use.click();
+    await expect(message(page)).toHaveValue("Keep the names short, please.\nAnd one with a pun?");
+    await start(page).click();
+    await expect(page.getByRole("textbox", { name: "Message Claude" })).toBeVisible();
+    await expect(page.getByRole("banner")).toContainText("Photos");
+  },
+
+  async conversationFailed(page: Page): Promise<void> {
+    await demo(page, "conversation-failed");
+    const reply = page.getByRole("textbox", { name: "Message Claude" });
+    await expect(page.getByRole("banner")).toContainText("Failed");
+    await expect(page.getByText(/^Claude was overloaded/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "New conversation…" })).toHaveCount(0);
+    await moreAction(page, "Close chat…");
+    const question = page.getByRole("dialog", { name: "Close “Untitled conversation”?" });
+    await expect(question).toContainText("This stops Claude.");
+    await question.getByRole("button", { name: "Keep it" }).click();
+    await reply.fill("Try it again");
+    await page.getByRole("button", { name: "Send" }).click();
+    await expect(page.getByText("Try it again")).toBeVisible();
+    await expect(page.getByRole("banner")).not.toContainText("Failed");
+    await moreAction(page, "Stop agent…");
+    await page.getByRole("dialog").getByRole("button", { name: "Stop agent" }).click();
+    await expect(page.getByText("Stopped by you. Files it changed are still on your Mac.")).toBeVisible();
+    await expect(reply).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "New conversation…" })).toBeVisible();
+  },
+
   async conversationClose(page: Page): Promise<void> {
+    await page.clock.install();
     await demo(page, "conversation-close");
     const question = page.getByRole("dialog", { name: "Close “Plan a week of dinners”?" });
     await expect(question).toContainText("This stops Claude.");
     await question.getByRole("button", { name: "Keep it" }).click();
     await expect(page.getByRole("textbox", { name: "Message Claude" })).toBeVisible();
     await moreAction(page, "Close chat…");
+    // The Mac takes its time: from here on nothing can be kept, and the keyboard stays in the sheet.
+    await page.clock.pauseAt(Date.now() + 60_000);
     await question.getByRole("button", { name: "Stop and close" }).click();
+    await expect(question.getByRole("button", { name: "Closing…" })).toBeDisabled();
+    await expect(question.getByRole("button", { name: "Keep it" })).toHaveCount(0);
+    await expect(question).toBeFocused();
+    await question.getByRole("button", { name: "Hide this" }).click();
+    await expect(question).toHaveCount(0);
+    await page.clock.resume();
     await expect(page.getByText("Chat closed")).toBeVisible();
     await expect(fold(page)).toContainText("4 live");
     await expect(row(page, "Plan a week of dinners")).toHaveCount(0);

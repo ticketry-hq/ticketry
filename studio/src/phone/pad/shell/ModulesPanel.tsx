@@ -5,6 +5,7 @@ import { moduleCounts, type ModuleCounts } from "../../parts/boardSelectors";
 import { CloseIcon } from "../../parts/icons";
 import { usePhoneShell } from "../../parts/phoneShellContext";
 import { deviceWord } from "../../parts/device";
+import { ToastPlace } from "../../parts/toast";
 import { Sheet } from "../../sheets/Sheet";
 import { usePadShell } from "./padShellContext";
 import { WaitingCount } from "./WaitingCount";
@@ -48,6 +49,7 @@ export function ModulesPanel() {
       )}
       <ModuleGroup name={`Open on this ${deviceWord()}`} modules={here} counts={counts} canClose />
       <ModuleGroup name="Closed" modules={closed} counts={counts} />
+      <ToastPlace at="sheet" />
     </Sheet>
   );
 }

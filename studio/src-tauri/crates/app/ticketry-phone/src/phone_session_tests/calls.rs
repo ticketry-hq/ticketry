@@ -186,7 +186,7 @@ async fn an_unpaired_phone_sends_nothing() {
 }
 
 #[tokio::test]
-async fn the_page_can_call_run_routes_and_nothing_else() {
+async fn the_page_can_call_run_and_worktree_routes_and_nothing_else() {
     let mac = FakeMac::start().await;
     let phone = Phone::paired(&mac).await;
     let reply = json!({ "requestId": "r-1", "text": "Yes" });
@@ -205,10 +205,21 @@ async fn the_page_can_call_run_routes_and_nothing_else() {
         read,
         json!({ "answered": "GET /phone-link/runs/run-1/conversation?after=3" })
     );
+    let trusted = phone
+        .session
+        .call("POST", "/worktrees/ticket-1/trust", Some(&json!({})))
+        .await
+        .unwrap();
+    assert_eq!(
+        trusted,
+        json!({ "answered": "POST /phone-link/worktrees/ticket-1/trust" })
+    );
 
     let calls = mac.calls().len();
     for (method, path) in [
         ("POST", "/graphql"),
+        ("POST", "/worktrees/"),
+        ("POST", "/worktrees/../pair"),
         ("POST", "/pair"),
         ("GET", "/runs/"),
         ("GET", "/runs/../hello"),

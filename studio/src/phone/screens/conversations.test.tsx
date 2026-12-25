@@ -1,11 +1,13 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { arrangeConversations, demoConversation } from "../demo/demoConversations";
 import type { DemoMac } from "../demo/demoMac";
 import { button, renderDemoPhone, rows, tap } from "../demo/renderDemoPhone";
+import { setWindowWidth, SIDEWAYS } from "../demo/windowWidth";
 
 beforeEach(() => localStorage.clear());
+afterEach(() => vi.unstubAllGlobals());
 
 const home = (moduleId: string | null) => ({ screen: "home", moduleId }) as const;
 const chat = (runId: string) => ({ screen: "conversation", runId }) as const;
@@ -27,7 +29,7 @@ describe("the list of conversations", () => {
       "Cups or grams by default? | Codex · Recipes · 3m | Question",
       "Why are photos sideways? | Claude · Photos · 14m | Permission",
       "Untitled conversation | Claude · Shopping · 25m | Failed",
-      "Rename the aisles | Claude · Shopping · 31m · on MacBook Pro | Working",
+      "Untitled conversation | Claude · Shopping · 31m · on MacBook Pro | Working",
     ]);
     expect(button(/^Conversations/)).toHaveTextContent("5 live");
     tap(within(section("Conversations")).getByRole("button", { name: /^Show more 3 left/ }));
@@ -131,9 +133,11 @@ describe("one conversation", () => {
 
   it("says which Mac it runs on when that is not this one", () => {
     open("c-away");
+    expect(screen.getByRole("banner")).toHaveTextContent("Untitled conversation");
     expect(screen.getByText("Runs on MacBook Pro. Open it there.")).toBeVisible();
     expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
     expect(screen.queryByRole("contentinfo")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Stop|Rename|Close|Send|Start/ })).toBeNull();
   });
 
   it("loses its mark once opened, and keeps a mark the Mac did not clear until the next time", async () => {
@@ -145,6 +149,22 @@ describe("one conversation", () => {
     unmount();
     const again = open("c-names");
     await waitFor(() => expect(again.mac.read().conversations.some((one) => one.outsideActivity)).toBe(false));
+  });
+
+  it.each([
+    ["a phone", 390], ["an iPad", SIDEWAYS],
+  ])("stays readable on %s when newer ones push it off the list, with nothing left to do to it", async (_, width) => {
+    setWindowWidth(width);
+    const { mac } = open("c-names");
+    expect(await screen.findByText("Find three names for the photo tips page.")).toBeVisible();
+    expect(button("More actions")).toBeVisible();
+    act(() => mac.change({
+      conversations: mac.read().conversations.filter(({ id }) => id !== "c-names"),
+    }));
+    expect(screen.getByText("Find three names for the photo tips page.")).toBeVisible();
+    expect(screen.getByText("Names for the tips page")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
+    expect(button("New conversation…")).toBeEnabled();
   });
 
   it("says so when it is not there any more", () => {

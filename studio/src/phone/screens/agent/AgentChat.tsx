@@ -1,44 +1,40 @@
 import { useCallback, useRef } from "react";
 
-import { usePhoneData, type Loaded, type PhoneRun } from "../../data/phoneData";
+import { usePhoneData, type PhoneRun } from "../../data/phoneData";
 import type { RunConversation } from "../../link/runConversation";
 import { agentName } from "../../parts/agentName";
 import { nextWaiting } from "../../parts/boardSelectors";
 import { DownIcon } from "../../parts/icons";
 import { isPendingRun } from "../../parts/pendingStarts";
 import { usePhoneShell } from "../../parts/phoneShellContext";
-import { subjectKey, subjectName, subjectPlace, type RunSubject } from "../../parts/runSubject";
+import { isOverByFailure, subjectName, subjectPlace, type RunSubject } from "../../parts/runSubject";
+import { replyKey } from "../../parts/replyDrafts";
 import { useFocusOnOpen } from "../../parts/Screen";
+import { ChatTail } from "./ChatTail";
 import { EntryView, OutgoingView, StartingPrompt } from "./ConversationEntries";
 import { PermissionButtons, PermissionCard } from "./PermissionRequest";
 import { QuestionCard } from "./QuestionCard";
 import { ReplyBox } from "./ReplyBox";
 import { StartAgain } from "./StartAgain";
+import { UnsentWords } from "./UnsentWords";
 import { usePersonAnswer } from "./usePersonAnswer";
 import { useQuestionSteps } from "./useQuestionSteps";
 import { useReplies } from "./useReplies";
 import { useStickToBottom } from "./useStickToBottom";
 
-export const ENDED_HERE = "Stopped by you. Files it changed are still on your Mac.";
-export const ENDED_THERE = "This agent has ended. Files it changed are still on your Mac.";
-
-type RunStatus = "live" | "stopped" | "ended";
-
 export function AgentChat({
   subject,
   run,
   status,
-  draftKey = subjectKey(subject),
 }: {
   subject: RunSubject;
   run: PhoneRun;
-  status: RunStatus;
-  draftKey?: string;
+  status: "live" | "stopped" | "ended";
 }) {
   const { board, locked, open, say, showSheet } = usePhoneShell();
   const loaded = usePhoneData().useConversation(isPendingRun(run) ? null : run.id);
   const conversation = loaded.status === "ready" ? loaded.value : null;
-  const live = status === "live" && run.label !== "failed";
+  const live = status === "live" && !isOverByFailure(subject, run);
   const request = live ? (conversation?.request ?? null) : null;
 
   const next = nextWaiting(board, subject);
@@ -58,7 +54,7 @@ export function AgentChat({
     );
   }, [say, open]);
 
-  const replies = useReplies(run.id, draftKey, conversation, saySent);
+  const replies = useReplies(run, conversation, saySent);
   const { attempt, send } = usePersonAnswer(run.id, request, saySent);
   const steps = useQuestionSteps(request?.kind === "question" ? request : null, attempt, send);
   // Once an answer is on its way, what is typed next is a message, not an answer.
@@ -106,7 +102,7 @@ export function AgentChat({
               send={send}
             />
           )}
-          {replies.outgoing.map((reply) => (
+          {replies.outgoing.map((reply) => (live || reply.status !== "failed") && (
             <OutgoingView
               key={reply.requestId}
               reply={reply}
@@ -115,7 +111,8 @@ export function AgentChat({
               onEdit={replies.edit}
             />
           ))}
-          <ChatTail run={run} status={status} loaded={loaded} conversation={conversation} />
+          {!live && <UnsentWords subject={subject} run={run} />}
+          <ChatTail subject={subject} run={run} status={status} loaded={loaded} />
         </div>
       </main>
       <div className="new-output-place">
@@ -134,7 +131,7 @@ export function AgentChat({
       ) : (
         <footer className="dock">
           <ReplyBox
-            draftKey={draftKey}
+            draftKey={replyKey(run)}
             label={answering ? "Type an answer" : `Message ${agentName(run.agent)}`}
             placeholder={answering ? "Or type an answer" : `Message ${agentName(run.agent)}`}
             note={answering ? "This will answer the question." : undefined}
@@ -156,51 +153,3 @@ function newestOutput(conversation: RunConversation | null): string {
 }
 
 const isBusy = (run: PhoneRun) => run.label === "working" || run.label === "starting";
-
-/** The last line of the chat: what is going on now, or why there is nothing to read. */
-function ChatTail({
-  run,
-  status,
-  loaded,
-  conversation,
-}: {
-  run: PhoneRun;
-  status: RunStatus;
-  loaded: Loaded<RunConversation>;
-  conversation: RunConversation | null;
-}) {
-  const { retry } = usePhoneData();
-  const { locked } = usePhoneShell();
-  const empty = !conversation?.entries.length;
-  if (status === "stopped") return <p className="entry tail">{ENDED_HERE}</p>;
-  if (status === "ended") return <p className="entry tail">{ENDED_THERE}</p>;
-  if (isPendingRun(run) || (run.label === "starting" && empty)) {
-    return <p className="entry tail">Opening a session on your Mac…</p>;
-  }
-  if (!conversation && locked) {
-    return (
-      <p className="centered">
-        Agent output stays on your Mac. It will show here when the Mac is back.
-      </p>
-    );
-  }
-  if (loaded.status === "failed" && !locked) {
-    return (
-      <p className="entry tail" role="alert">
-        The chat did not load. {loaded.message}{" "}
-        <button type="button" className="inline" onClick={retry}>
-          Try again
-        </button>
-      </p>
-    );
-  }
-  if (!conversation) return <p className="entry tail">Loading the chat…</p>;
-  if (run.label === "failed" && !conversation.entries.some((entry) => entry.kind === "error")) {
-    return <p className="entry error">The agent stopped with a problem. Open it on your Mac to see more.</p>;
-  }
-  const last = conversation.entries.at(-1);
-  if (conversation.working && !conversation.request && last?.status !== "running") {
-    return <p className="entry tail">Working…</p>;
-  }
-  return null;
-}

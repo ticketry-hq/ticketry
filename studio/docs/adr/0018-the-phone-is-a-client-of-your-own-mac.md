@@ -52,6 +52,11 @@ A paired device may now do Git work on its Mac: commit, push, open a pull
 request, merge, and create or discard a worktree. The user decided that merging
 is allowed. It asks for confirmation, and runs through the Mac's own checks.
 
+Creating a worktree from an iPad also asks whether its folder is trusted. On yes,
+the Mac writes that trust into the settings of each agent that is turned on, as
+its own window does. The device names a ticket. The Mac finds the worktree itself,
+so a paired device cannot have any other folder trusted this way.
+
 The link also serves a ticket's documents and attachments, so that a design with
 its scripts and images can run on the iPad. It serves these files read only, to
 a signed-in device, and only from the ticket's own folder and attachments.

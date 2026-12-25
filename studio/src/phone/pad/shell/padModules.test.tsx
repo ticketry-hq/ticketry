@@ -5,6 +5,7 @@ import type { DemoMac } from "../../demo/demoMac";
 import { DEMO_MODULES } from "../../demo/demoTickets";
 import { button, renderDemoPhone, tap } from "../../demo/renderDemoPhone";
 import { BESIDE, setWindowWidth, SIDEWAYS } from "../../demo/windowWidth";
+import { drawDiffsInTests } from "../demo/changes/drawDiffsInTests";
 import type { Place } from "../../navigation/navigationStack";
 
 beforeEach(() => {
@@ -77,6 +78,27 @@ describe("the modules open on this iPad", () => {
     expect(heading()).toBe("Photos");
   });
 
+  it("undo only the closing that was chosen, also from the sheet that stays open", async () => {
+    await open();
+    tap(button("Close Recipes"));
+    await toShow("Shopping");
+    // Another module is closed and opened again before Undo.
+    let menu = await openMenu();
+    tap(menu.getByRole("button", { name: "Close Timers" }));
+    tap(menu.getByRole("button", { name: "Undo" }));
+    expect(tabs()).toEqual(["Shopping", "Timers", "Photos"]);
+    tap(menu.getByRole("button", { name: "Close Timers" }));
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    tap(button("Close Shopping"));
+    await toShow("Photos");
+    menu = await openMenu();
+    tap(menu.getByRole("button", { name: /^Timers/ }));
+    await toShow("Timers");
+    tap(button("Undo"));
+    await toShow("Shopping");
+    expect(tabs()).toEqual(["Shopping", "Timers", "Photos"]);
+  });
+
   it("are found by typing, and Return opens the first", async () => {
     await open();
     const menu = await openMenu();
@@ -102,6 +124,38 @@ describe("the modules open on this iPad", () => {
     await open({ screen: "home", moduleId: null });
     expect(heading()).toBe("Suggest a dinner from leftovers");
     expect(current()).toBe("Recipes");
+  });
+
+  it("keep the way back from what was opened out of a Story, also after a restart", async () => {
+    drawDiffsInTests();
+    const { unmount } = await open({ screen: "agent", ticketId: "t-949" });
+    tap(within(screen.getByRole("navigation", { name: "Parts of TKT-949" })).getByRole("button", { name: "Details" }));
+    tap(await screen.findByRole("button", { name: "See changes" }));
+    const back = "Back to Add a searchable cookbook picker";
+    await screen.findByRole("button", { name: back });
+    tap(tab("Shopping"));
+    await toShow("Shopping");
+    tap(tab("Recipes"));
+    await screen.findByRole("button", { name: back });
+    unmount();
+    await open({ screen: "home", moduleId: null });
+    tap(await screen.findByRole("button", { name: back }));
+    await screen.findByRole("region", { name: "Worktree" });
+    // One more step is the module's own list.
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    await toShow("Recipes");
+  });
+
+  it("have no way back from their own folder but the list", async () => {
+    drawDiffsInTests();
+    await open();
+    tap(row(/^Changes/));
+    await screen.findByRole("heading", { name: "Recipes, its own folder" });
+    tap(tab("Shopping"));
+    await toShow("Shopping");
+    tap(tab("Recipes"));
+    await screen.findByRole("heading", { name: "Recipes, its own folder" });
+    expect(screen.queryByRole("button", { name: /^Back to/ })).toBeNull();
   });
 
   it("open on nothing, and say so, when what was open there is gone", async () => {

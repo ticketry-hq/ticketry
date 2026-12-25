@@ -1,6 +1,10 @@
+import { CLOSED_SINCE } from "../data/actions/refusalMessages";
 import type { Place } from "../navigation/navigationStack";
-import { DEMO_CHATS } from "./demoChats";
+import { DEMO_CHATS, entries } from "./demoChats";
 import { arrangeConversations, demoConversation } from "./demoConversations";
+import { requestFor } from "../sheets/conversationRequest";
+import { replyKey } from "../parts/replyDrafts";
+import { createUnsentText, EMPTY_CONVERSATION } from "../parts/unsentText";
 import type { DemoMac } from "./demoMac";
 import { demoId, manyTickets } from "./demoTickets";
 import { CHANGES_SCENARIOS } from "./pad/changesScenarios";
@@ -43,6 +47,67 @@ function goOffline(mac: DemoMac): void {
   mac.change({ connection: { state: "offline", since: since.toISOString() } });
 }
 
+/** A start whose answer was lost, before Codex was turned off on the Mac. */
+function loseAnAnswerFromCodex(mac: DemoMac): void {
+  mac.change({ agents: ["claude"] });
+  const draft = { ...EMPTY_CONVERSATION, text: "Which recipes need no oven?", moduleId: "re", agent: "codex" } as const;
+  createUnsentText("demo").update(() => ({ conversation: { ...draft, request: requestFor(draft) } }));
+}
+
+/** A start in Shopping whose answer was lost, before that module was removed on the Mac. */
+function loseAnAnswerFromShopping(mac: DemoMac): void {
+  mac.change({ modules: mac.read().modules.filter(({ id }) => id !== "sh") });
+  const draft = { ...EMPTY_CONVERSATION, text: "Which shop is closest?", moduleId: "sh" };
+  createUnsentText("demo").update(() => ({ conversation: { ...draft, request: requestFor(draft) } }));
+}
+
+/** A reply the Mac took before the app closed, and cannot give to the agent yet. */
+function leaveAReplyUnconfirmed(mac: DemoMac): void {
+  mac.holdsReplies = true;
+  const after = mac.read().chats["run-951"].entries.at(-1)?.id ?? null;
+  createUnsentText("demo").update(({ outgoing }) => ({
+    // What was sent here waits too, also after a reload.
+    outgoing: outgoing.length ? outgoing : [{
+      requestId: "waits", runId: "run-951", ticketId: demoId(951), text: "Also cover the sidebar",
+      status: "unconfirmed", problem: null, after,
+    }],
+  }));
+}
+
+/** "Continue" said once, and again before this phone had read the chat: that one failed. */
+function failARepeatedReply(mac: DemoMac): void {
+  mac.append("run-951", entries("earlier", [["person", "Continue"], ["agent", "The list uses the hook now too."]]));
+  createUnsentText("demo").update(({ outgoing }) => ({
+    outgoing: outgoing.length ? outgoing : [{
+      requestId: "again", runId: "run-951", ticketId: demoId(951), text: "Continue",
+      status: "failed", problem: "Your Mac did not answer.", after: null,
+    }],
+  }));
+}
+
+/** Words to an agent that ended before it got them: a failed reply, and one still being written. */
+function leaveWordsBehind(runId: string, ticketId: string | null = null): void {
+  createUnsentText("demo").update(({ outgoing, replies, conversation }) => (
+    // Not again after a reload, once they were used.
+    outgoing.length || conversation.text || Object.keys(replies).length ? {} : {
+      outgoing: [{
+        requestId: "left", runId, ticketId, text: "Keep the names short, please.",
+        status: "failed", problem: "This agent has already stopped.", after: null,
+      }],
+      replies: { [replyKey({ id: runId, ticketId })]: "And one with a pun?" },
+    }));
+}
+
+/** A chat of a module whose tab the Mac hides. */
+function hideShopping(mac: DemoMac): void {
+  arrangeConversations(mac);
+  const { modules } = mac.read();
+  mac.change({
+    modules: modules.filter(({ id }) => id !== "sh"),
+    hiddenModules: modules.filter(({ id }) => id === "sh"),
+  });
+}
+
 /** Names as long as real ones get, and one word that cannot wrap. */
 function giveLongNames(mac: DemoMac): void {
   const { tickets, modules } = mac.read();
@@ -83,6 +148,8 @@ export const DEMO_SCENARIOS = {
   closed: { at: agent(949), arrange: (mac) => mac.setChat("run-949", DEMO_CHATS.closed()) },
   permission: { at: agent(720) },
   failed: { at: agent(721) },
+  "failed-unsent": { at: agent(721), arrange: () => leaveWordsBehind("run-721", demoId(721)) },
+  "no-agent-unsent": { at: agent(803), arrange: () => leaveWordsBehind("run-803", demoId(803)) },
   result: { at: agent(806) },
   starting: {
     at: agent(716),
@@ -98,6 +165,8 @@ export const DEMO_SCENARIOS = {
     at: agent(951),
     arrange: (mac) => mac.failNext("reply", "Your Mac did not answer."),
   },
+  "send-failed-repeated": { at: agent(951), arrange: failARepeatedReply },
+  "send-unconfirmed": { at: agent(951), arrange: leaveAReplyUnconfirmed },
   "start-fails": {
     at: ticket(803),
     press: ["Start…"],
@@ -113,6 +182,16 @@ export const DEMO_SCENARIOS = {
     press: ["New conversation"],
     arrange: (mac) => mac.failNext("startConversation", "Chat is not running on your Mac."),
   },
+  "conversation-closed-since": {
+    at: home("re"),
+    press: ["New conversation"],
+    arrange: (mac) => mac.failNext("startConversation", CLOSED_SINCE, { spent: true }),
+  },
+  "conversation-agent-off": { at: home("re"), press: ["New conversation"], arrange: loseAnAnswerFromCodex },
+  "conversation-module-gone": { press: ["Add or search", "New conversation"], arrange: loseAnAnswerFromShopping },
+  /** Opened where the phone was, in a module hidden since. */
+  "module-hidden": { at: home("sh"), arrange: hideShopping },
+  "conversation-module-hidden": { at: conversation("c-merge"), press: ["New conversation…"], arrange: hideShopping },
   conversation: inConversation("c-plan"),
   "conversation-starting": {
     at: conversation("c-new"),
@@ -124,7 +203,43 @@ export const DEMO_SCENARIOS = {
   "conversation-question": inConversation("c-units"),
   "conversation-permission": inConversation("c-photo"),
   "conversation-failed": inConversation("c-import"),
+  "conversation-failed-silently": {
+    at: conversation("c-import"),
+    arrange: (mac) => {
+      arrangeConversations(mac);
+      const said = entries("quiet", [["person", "Try the import once more."]]);
+      mac.setChat("c-import", { ...DEMO_CHATS.failed(), entries: said });
+    },
+  },
   "conversation-ended": inConversation("c-names"),
+  "conversation-ended-loading": {
+    at: conversation("c-names"),
+    arrange: (mac) => {
+      arrangeConversations(mac);
+      mac.change({ unreadChats: { "c-names": { status: "loading" } } });
+    },
+  },
+  "conversation-ended-unread": {
+    at: conversation("c-names"),
+    arrange: (mac) => {
+      arrangeConversations(mac);
+      mac.change({ unreadChats: { "c-names": { status: "failed", message: "Your Mac did not answer." } } });
+    },
+  },
+  "conversation-ended-offline": {
+    at: conversation("c-names"),
+    arrange: (mac) => {
+      arrangeConversations(mac);
+      goOffline(mac);
+    },
+  },
+  "conversation-ended-unsent": {
+    at: conversation("c-names"),
+    arrange: (mac) => {
+      arrangeConversations(mac);
+      leaveWordsBehind("c-names");
+    },
+  },
   "conversation-lost": inConversation("c-crash"),
   "conversation-other-mac": inConversation("c-away"),
   "conversation-actions": inConversation("c-plan", "More actions"),

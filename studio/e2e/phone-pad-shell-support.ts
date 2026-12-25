@@ -108,6 +108,21 @@ export const padShellLinkCases = {
     await expect(heading(page)).toHaveText(ticket.name);
     await expect(padColumn(page)).toBeVisible();
 
+    // What was found while narrow stays when it widens, and Back leaves it.
+    await page.setViewportSize(BESIDE);
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await page.getByRole("button", { name: "Add or search" }).click();
+    await page.getByRole("button", { name: "Search tickets" }).click();
+    await page.getByRole("textbox", { name: "Search all tickets" }).fill(ticket.name);
+    await page.getByRole("button").filter({ hasText: ticket.name }).first().click();
+    await page.setViewportSize(SIDEWAYS);
+    await expect(heading(page)).toHaveText(ticket.name);
+    await page.getByRole("button", { name: "Back to Search" }).click();
+    await expect(heading(page)).toHaveText(module.name);
+    await expect(page.getByRole("textbox", { name: `Search ${module.name}` })).toHaveValue(ticket.name);
+    await row(page, ticket.name).click();
+    await expect(heading(page)).toHaveText(ticket.name);
+
     // The app starts again: nothing is in the page's own history then.
     await page.evaluate(() => history.replaceState(null, ""));
     await page.reload();

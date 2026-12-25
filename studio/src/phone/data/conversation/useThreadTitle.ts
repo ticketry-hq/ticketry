@@ -7,9 +7,10 @@ import { studioApolloClient } from "../../../shared/apollo/client";
 import { isConversationHere } from "../board/moduleConversations";
 
 /**
- * Codex names its own threads, and the Mac only learns such a name when it is
- * asked. So it is asked while a live Codex conversation is open, and again
- * whenever that run moves on. A name the person gave always wins.
+ * T3 names a Codex conversation while its first turn runs, and the Mac only
+ * learns that name when it is asked. So it is asked while a live Codex
+ * conversation is open, and again whenever that run moves on. A name the
+ * person gave always wins.
  */
 export function useThreadTitle(runId: string | null, live: boolean): void {
   const runState = useAgentStatusSelection((holding) => {

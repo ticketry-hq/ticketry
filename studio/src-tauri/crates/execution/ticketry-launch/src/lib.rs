@@ -48,10 +48,10 @@ pub use paths::{
 };
 pub use planning::{
     build_document_chat_prompt, build_instant_prompt, build_planning_prompt, build_task_prompt,
-    materialize, mcp_server_spec, provider_contract, DocumentChatPrompt, DurableLaunchMaterial,
-    ExecutionAuthority, InstantPrompt, LaunchKind, LaunchPlanningError, LaunchPlanningErrorCode,
-    MaterializedLaunch, McpServerSpec, ModulePromptFacts, PlanningPrompt, Provider,
-    ProviderContract, ProviderOptions, RuntimeSettings, StartupScreen, TaskPromptFacts,
+    instant_request, materialize, mcp_server_spec, provider_contract, DocumentChatPrompt,
+    DurableLaunchMaterial, ExecutionAuthority, InstantPrompt, LaunchKind, LaunchPlanningError,
+    LaunchPlanningErrorCode, MaterializedLaunch, McpServerSpec, ModulePromptFacts, PlanningPrompt,
+    Provider, ProviderContract, ProviderOptions, RuntimeSettings, StartupScreen, TaskPromptFacts,
     TaskPromptInput, TaskSummary, TimeoutUnit, WorkspaceIdentity,
 };
 pub use run_conversation::{

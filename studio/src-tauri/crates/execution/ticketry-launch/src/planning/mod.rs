@@ -18,7 +18,8 @@ mod prompt;
 mod provider;
 mod types;
 
-pub(crate) use instant_naming::source_reference as codex_instant_source_reference;
+pub use instant_naming::instant_request;
+pub(crate) use instant_naming::source_reference as instant_source_reference;
 
 pub use error::{LaunchPlanningError, LaunchPlanningErrorCode};
 pub use materialize::{materialize, mcp_server_spec, ExecutionAuthority, McpServerSpec};

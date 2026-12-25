@@ -11,7 +11,7 @@ import { titleDraftKey } from "./draftKeys";
 export function TicketTitle({ ticket }: { ticket: PhoneTicket }) {
   const { rename } = usePadData().ticket;
   const { locked, say, sayProblem } = usePhoneShell();
-  const [draft, setDraft] = useTextDraft(titleDraftKey(ticket.id));
+  const [draft, setDraft, settle] = useTextDraft(titleDraftKey(ticket.id));
   const [opened, setOpened] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -75,10 +75,11 @@ export function TicketTitle({ ticket }: { ticket: PhoneTicket }) {
     const result = await rename({ ticketId: ticket.id, name });
     if (result.ok) {
       say("Title saved");
-      if (mounted.current) {
-        setBusy(false);
-        close();
-      } else setDraft(null);
+      // Another title may have been typed since this box was closed and opened again.
+      const isAll = settle({ sent: text });
+      if (!mounted.current) return;
+      setBusy(false);
+      if (isAll) close();
       return;
     }
     if (!mounted.current) {

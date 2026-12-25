@@ -1,6 +1,6 @@
 import type { DemoMac } from "../../../demo/demoMac";
 import { checkoutKey, type CheckoutChanges, type CheckoutRef } from "../../data/changes/changesData";
-import type { GitAnswer, GitRequest, GitVerdict } from "../../data/changes/gitAction";
+import { isSameLoss, LOSS_CHANGED, type GitAnswer, type GitRequest, type GitVerdict } from "../../data/changes/gitAction";
 import {
   cleanCheckout,
   conflictedCheckout,
@@ -19,10 +19,15 @@ const without = (changes: CheckoutChanges, ...done: string[]): CheckoutChanges =
   ...changes, offers: changes.offers.filter((offer) => !done.includes(offer)),
 });
 
+/** What is read of a checkout, each on its own. */
+export type DemoReading = "checkouts" | "changes" | "worktree" | "diff" | "preview" | "conflict";
+
 /** The demo Mac's Git: it does what it is asked to its own invented checkouts. */
 export class DemoGit {
   /** Every request with the operation id it came under. */
   readonly asked: { readonly request: GitRequest; readonly operationId: string }[] = [];
+  /** Readings that fail for as long as they are named here. */
+  readonly unreadable = new Set<DemoReading>();
   private readonly checkouts = new Map<string, DemoCheckout>();
   private readonly finished = new Set<string>();
   private previews = 1;
@@ -42,6 +47,11 @@ export class DemoGit {
     return (parent ?? ticketId) === DEMO_STORY
       ? this.checkouts.get(DEMO_STORY) ?? demoCheckout(this.situation)
       : { ...demoCheckout("no-worktree"), worktree: { ...NO_WORKTREE, ownerId: parent ?? ticketId } };
+  }
+
+  /** Somebody edits, commits or tidies up on the Mac, which tells this app nothing. */
+  changeOnMac(checkout: CheckoutRef, change: (now: DemoCheckout) => Partial<DemoCheckout>): void {
+    this.checkouts.set(checkoutKey(checkout), { ...this.read(checkout), ...change(this.read(checkout)) });
   }
 
   /** Somebody commits to the branch a merge would go to. */
@@ -64,6 +74,12 @@ export class DemoGit {
       case "silent-done":
         this.act(request, operationId);
         return { kind: "silence" };
+      case "untrusted-worktree": {
+        const done = this.act(request, operationId);
+        return first && request.action === "createWorktree"
+          ? { kind: "untrusted", message: "Codex is set not to trust it. Change that in Codex on your Mac." }
+          : done;
+      }
       case "push-refused":
         if (request.action === "push") {
           return refused("The remote branch has commits this one does not. Pull them first.", "worktree_push_non_fast_forward");
@@ -91,6 +107,8 @@ export class DemoGit {
     if (request.action === "merge" && ![preview.token, `preview-${request.destination}`].includes(request.token)) {
       return refused("The merge preview changed. Refresh and confirm it again.", "worktree_merge_preview_stale");
     }
+    if (request.action === "discardWorktree" && worktree.kind === "worktree"
+      && !isSameLoss(request.confirmed, worktree)) return LOSS_CHANGED;
     this.finished.add(operationId);
     switch (request.action) {
       case "commit":

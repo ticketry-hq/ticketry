@@ -28,7 +28,7 @@ export function ReplyBox({
   onSend,
   onStop,
 }: {
-  /** The {@link subjectKey} an unsent reply is kept under. */
+  /** The `replyKey` an unsent reply is kept under. */
   draftKey: string;
   label: string;
   placeholder: string;

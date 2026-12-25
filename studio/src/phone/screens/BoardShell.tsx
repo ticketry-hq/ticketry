@@ -6,6 +6,7 @@ import { moduleInTrail, placeTicketId, samePlace, type Place } from "../navigati
 import { openModules, usePadRecord } from "../navigation/padRecord";
 import { useForget } from "../navigation/screenMemory";
 import { usePhoneNavigation } from "../navigation/usePhoneNavigation";
+import { useShownHomes } from "../navigation/useShownHomes";
 import { isIpad } from "../parts/device";
 import { usePendingStarts } from "../parts/pendingStarts";
 import { PhoneShellProvider, type PhoneShell, type SheetRequest } from "../parts/phoneShellContext";
@@ -15,7 +16,7 @@ import { createUnsentText } from "../parts/unsentText";
 import { SheetHost, sheetApplies } from "../sheets/SheetHost";
 import { useInertBehind } from "../sheets/useInertBehind";
 import { AddMenu } from "./AddButton";
-import { NarrowLayout } from "./NarrowLayout";
+import { NarrowLayout, narrowPlace } from "./NarrowLayout";
 import { SEARCH_QUERY } from "./SearchScreen";
 import { useEscape } from "./useEscape";
 import { useSearchShortcut } from "./useSearchShortcut";
@@ -39,10 +40,14 @@ export function BoardShell({
   const { say, sayProblem, dismiss } = useToast();
   const width = useLayoutWidth();
   const [record, recordStore] = usePadRecord(macId);
-  const [unsent] = useState(createUnsentText);
+  const [unsent] = useState(() => createUnsentText(macId));
   const [requestedSheet, setSheet] = useState<SheetRequest | null>(null);
-  const { board, start } = usePendingStarts(macBoard, actions, sayProblem);
+  const { board, start } = usePendingStarts(macBoard, actions, unsent, sayProblem);
   const isNarrow = width === "narrow";
+  const isPhone = isNarrow && !isIpad();
+  // Loaded by the first window with room, and from then on kept behind the narrow screens.
+  const keepsPad = useRef(false);
+  if (!isNarrow) keepsPad.current = true;
   // One of the wide layouts waits for the window to widen again.
   const canShow = !!requestedSheet && sheetApplies(board, requestedSheet)
     && !(isNarrow && requestedSheet.kind === "panel");
@@ -53,7 +58,14 @@ export function BoardShell({
     setSheet(null);
     dismiss();
   }, [dismiss]);
-  const navigation = usePhoneNavigation(leaveScreen);
+  // A phone has no tab for a module the Mac hides. An iPad may keep one of its own.
+  const phoneHomes = useMemo(
+    () => isPhone ? new Set([...board.modules, ...openModules(board, record)].map(({ id }) => id)) : null,
+    [isPhone, board, record],
+  );
+  const navigation = useShownHomes(
+    usePhoneNavigation(leaveScreen), phoneHomes, connection.state === "live",
+  );
   const { place } = navigation.state;
   const placeNow = useRef(place);
   placeNow.current = place;
@@ -71,13 +83,15 @@ export function BoardShell({
       if (next.kind === "idea" && !unsent.read().idea.name) {
         unsent.update(({ idea }) => ({ idea: { ...idea, moduleId: null } }));
       }
-      if (next.kind === "conversation" && (next.moduleId || !unsent.read().conversation.text)) {
+      // A phone's own button moves the draft along. An iPad shows two modules' buttons at a glance,
+      // and there a start whose answer was lost would be asked of the next module as a second agent.
+      if (next.kind === "conversation" && ((isPhone && next.moduleId) || !unsent.read().conversation.text)) {
         const moduleId = next.moduleId ?? null;
         unsent.update(({ conversation }) => ({ conversation: { ...conversation, moduleId } }));
       }
       setSheet(next);
     },
-    [rememberOpener, unsent],
+    [rememberOpener, unsent, isPhone],
   );
   const dismissSheet = useCallback(() => {
     const { idea, conversation } = unsent.read();
@@ -98,6 +112,22 @@ export function BoardShell({
       openPlace(next, options);
     },
     [leaveScreen, forget, openPlace],
+  );
+
+  const standing = useCallback(() => {
+    const [from, over] = [placeNow.current, sheetNow.current];
+    return () => samePlace(placeNow.current, from) && sheetNow.current === over;
+  }, []);
+
+  /** Narrow, Now and a module's changes show as home, and a tab chosen there leaves them. */
+  const chooseTab = useCallback(
+    (moduleId: string | null) => {
+      const shown = isNarrow ? narrowPlace(board, placeNow.current) : placeNow.current;
+      const isShownAsHome = shown.screen === "home" && placeNow.current.screen !== "home";
+      if (!isShownAsHome) selectModule(moduleId);
+      else if (shown.moduleId !== moduleId) goHome(moduleId);
+    },
+    [board, isNarrow, selectModule, goHome],
   );
 
   const goBack = useCallback(() => {
@@ -128,7 +158,8 @@ export function BoardShell({
       leave: (gone) => {
         if (samePlace(placeNow.current, gone)) goBack();
       },
-      selectModule,
+      standing,
+      selectModule: chooseTab,
       goHome,
       showSheet,
       closeSheet: () => setSheet(null),
@@ -147,7 +178,7 @@ export function BoardShell({
       },
       startGroup: (ticket, count) => void startGroup(ticket, count),
     }),
-    [board, connection.state, width, record, unsent, open, goBack, selectModule, goHome, showSheet,
+    [board, connection.state, width, record, unsent, open, goBack, standing, chooseTab, goHome, showSheet,
       dismissSheet, say, sayProblem, start, startGroup, onAgentOf],
   );
 
@@ -171,12 +202,12 @@ export function BoardShell({
               Mac offline. Read only, from {clockTime(connection.since)}
             </div>
           )}
-          {isNarrow ? (
-            <NarrowLayout place={place} />
-          ) : (
-            <Suspense fallback={<main className="screen" />}>
+          {isNarrow && <NarrowLayout place={place} />}
+          {keepsPad.current && (
+            <Suspense fallback={isNarrow ? null : <main className="screen" />}>
               <PadData>
                 <PadLayout
+                  active={!isNarrow}
                   navigation={navigation}
                   record={record}
                   recordStore={recordStore}

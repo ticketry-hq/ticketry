@@ -2,10 +2,12 @@ import { useCallback, useEffect, useState } from "react";
 
 import { LivePhoneData } from "./data/LivePhoneData";
 import type { PairedMac, PhoneLink } from "./link/phoneLink";
+import { forgetPadRecord } from "./navigation/padRecord";
 import { forgetPlace } from "./navigation/usePhoneNavigation";
 import { PairingScreen } from "./screens/PairingScreen";
 import { PhoneShell } from "./screens/PhoneShell";
 import { isIpad } from "./parts/device";
+import { fileOldUnsentText, forgetUnsentText } from "./parts/unsentText";
 import "./phone.css";
 
 type Pairing =
@@ -20,21 +22,22 @@ export function PhoneApp({ link }: { link: PhoneLink }) {
 
   useEffect(() => {
     let current = true;
-    link.paired().then(
-      (mac) =>
-        current &&
-        setPairing(mac ? { step: "paired", mac, justNow: false } : { step: "unpaired", notice: null }),
-      () =>
-        current &&
-        setPairing({ step: "unpaired", notice: "The last pairing could not be read. Pair again." }),
-    );
+    const open = (mac: PairedMac | null, notice: string | null = null) => {
+      if (!current) return;
+      fileOldUnsentText(mac?.macId ?? null);
+      setPairing(mac ? { step: "paired", mac, justNow: false } : { step: "unpaired", notice });
+    };
+    link.paired().then(open, () => open(null, "The last pairing could not be read. Pair again."));
     return () => {
       current = false;
     };
   }, [link]);
 
-  const unpair = useCallback((notice: string | null) => {
+  /** The person left this Mac, or it removed this phone: nothing of it may reach the next one. */
+  const unpair = useCallback(({ macId }: PairedMac, notice: string | null) => {
     forgetPlace();
+    forgetUnsentText(macId);
+    forgetPadRecord(macId);
     setPairing({ step: "unpaired", notice });
   }, []);
 
@@ -50,8 +53,8 @@ export function PhoneApp({ link }: { link: PhoneLink }) {
   }
   const { mac, justNow } = pairing;
   return (
-    <LivePhoneData key={mac.macId} link={link} mac={mac} onRemoved={() => unpair(removedNotice(mac.macName))}>
-      <PhoneShell justPaired={justNow} onDisconnected={() => unpair(null)} />
+    <LivePhoneData key={mac.macId} link={link} mac={mac} onRemoved={() => unpair(mac, removedNotice(mac.macName))}>
+      <PhoneShell justPaired={justNow} onDisconnected={() => unpair(mac, null)} />
     </LivePhoneData>
   );
 }

@@ -175,6 +175,15 @@ export const padDocumentCases = {
     await tab(page, "lamp").click();
     await expect(design.getByRole("button", { name: "On" })).toBeAttached();
     expect(await design.locator("body").evaluate(() => window.scrollY)).toBe(900);
+
+    // Beside another app the window is a phone's; the design goes on behind it.
+    const wide = page.viewportSize()!;
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(tabs(page)).toHaveCount(0);
+    await page.setViewportSize(wide);
+    await expect(tab(page, "lamp")).toHaveAttribute("aria-current", "true");
+    await expect(design.getByRole("button", { name: "On" })).toBeAttached();
+    expect(await design.locator("body").evaluate(() => window.scrollY)).toBe(900);
   },
 
   /** Saved to the file, and never over words that came meanwhile without asking. */
@@ -272,6 +281,6 @@ export const padDocumentCases = {
     await page.goto("/phone.html?demo=documents-away");
     await expect(page.getByRole("button", { name: "Remove sketch.svg…" })).toBeDisabled();
     await tab(page, "SPEC").click();
-    await expect(page.getByRole("heading", { name: "How servings are rounded" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "How servings are rounded", exact: true })).toBeVisible();
   },
 } satisfies Record<string, Case>;

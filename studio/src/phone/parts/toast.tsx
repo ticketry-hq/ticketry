@@ -54,10 +54,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
 /**
  * Where the current screen shows its message: beside the + button on home,
- * under the header on an agent, above the dock elsewhere. The region is always
+ * under the header on an agent, above the dock elsewhere,
+ * or inside a sheet that stays open while things happen. The region is always
  * there so a screen reader hears what is put into it.
  */
-export function ToastPlace({ at }: { at: "home" | "top" | "dock" }) {
+export function ToastPlace({ at }: { at: "home" | "top" | "dock" | "sheet" }) {
   const { toast, dismiss } = useToast();
   return (
     <div className={`toast-place at-${at}`} role="status">

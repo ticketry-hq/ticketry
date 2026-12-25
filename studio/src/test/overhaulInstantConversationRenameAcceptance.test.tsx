@@ -495,6 +495,24 @@ describe("overhaul acceptance — instant conversation rename", () => {
     expect(useClientStore.getState().activeByTask[bucket]).toBe("session-run-1");
   });
 
+  it("[CDN-4139] reads the name of a chat, which has no provider session of its own", async () => {
+    act(() => {
+      const { runs } = useAgentStatusStore.getState();
+      useAgentStatusStore.setState({
+        runs: { ...runs, "run-1": { ...runs["run-1"], host: "t3_thread", provider_session_id: null } },
+      });
+    });
+    const { row, otherRow } = await showConversations(true);
+    fireEvent.click(row);
+    await waitFor(() => expect(row).toHaveTextContent(PROVIDER_TITLE));
+
+    fireEvent.click(otherRow);
+    await waitFor(() => expect(otherRow).toHaveAttribute("aria-selected", "true"));
+    expect(operations.filter(({ operationName }) => operationName === "InstantRunTicketTitle").map(
+      ({ variables }) => variables,
+    )).toEqual([{ agentRunId: "run-1" }]);
+  });
+
   it("[overhaul-620] shows the first request name after reselecting before an earlier neutral read settles", async () => {
     providerTitle = null;
     let releaseTitleRead!: () => void;

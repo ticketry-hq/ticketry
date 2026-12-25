@@ -30,6 +30,7 @@ struct WithMaterial<'a> {
     host: &'a dyn ticketry_launch::RunHost,
     prompt: &'a str,
     scope: &'a str,
+    provider: &'a str,
 }
 
 pub(crate) fn with_material<'a>(
@@ -41,6 +42,7 @@ pub(crate) fn with_material<'a>(
         host,
         prompt,
         scope,
+        provider: "claude",
     }
 }
 
@@ -60,7 +62,7 @@ impl LaunchPreparationParticipant for WithMaterial<'_> {
                      (effect_id, agent_run_id, schema_version, request_id, issue_id, project_id,
                       module_id, task_id, provider, prompt, scope, working_directory_identity,
                       initial_columns, initial_rows, host)
-                     VALUES (?, ?, 1, ?, ?, ?, ?, ?, 'claude', ?, ?, 'module:x', 80, 24,
+                     VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, 'module:x', 80, 24,
                              't3_thread')",
                     vec![
                         intent.effect_id.clone().into(),
@@ -70,6 +72,7 @@ impl LaunchPreparationParticipant for WithMaterial<'_> {
                         PROJECT.into(),
                         MODULE.into(),
                         MODULE.into(),
+                        self.provider.into(),
                         self.prompt.into(),
                         self.scope.into(),
                     ],
@@ -193,6 +196,30 @@ impl ChatFixture {
         prompt: &str,
         scope: &str,
     ) -> Result<PreparedLaunch, RunsPersistenceError> {
+        self.prepare_with_policy(client_request, prompt, scope, None)
+            .await
+    }
+
+    /// Prepares a launch whose policy recorded `policy_reference`.
+    pub(crate) async fn prepare_with_policy(
+        &self,
+        client_request: &str,
+        prompt: &str,
+        scope: &str,
+        policy_reference: Option<&str>,
+    ) -> Result<PreparedLaunch, RunsPersistenceError> {
+        self.prepare_for("claude", client_request, prompt, scope, policy_reference)
+            .await
+    }
+
+    pub(crate) async fn prepare_for(
+        &self,
+        provider: &str,
+        client_request: &str,
+        prompt: &str,
+        scope: &str,
+        policy_reference: Option<&str>,
+    ) -> Result<PreparedLaunch, RunsPersistenceError> {
         let hex = |seed: &str| {
             let digest = crate::command_journal::digest(&[seed]);
             digest[..32].to_owned()
@@ -207,10 +234,10 @@ impl ChatFixture {
                 project_id: PROJECT.to_owned(),
                 issue_id: MODULE.to_owned(),
                 scope: scope.to_owned(),
-                provider: Some("claude".to_owned()),
+                provider: Some(provider.to_owned()),
                 target_kind: "module".to_owned(),
                 target_id: MODULE.to_owned(),
-                policy_reference: None,
+                policy_reference: policy_reference.map(str::to_owned),
                 host: RunHostKind::T3Thread,
             },
             snapshot: RunSnapshot {
@@ -227,6 +254,7 @@ impl ChatFixture {
                     host: &*self.host,
                     prompt,
                     scope,
+                    provider,
                 },
             )
             .await

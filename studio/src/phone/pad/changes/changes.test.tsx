@@ -77,6 +77,14 @@ describe("reading changes", () => {
     expect(files()[2]).toHaveAttribute("aria-current", "true");
   });
 
+  it("keeps the file a finding names on the way to the module's own folder", async () => {
+    open("no-worktree", { ...review, file: "src/cookbooks/searchCookbooks.ts" });
+    tap(await named("See the module's own folder"));
+    await screen.findByRole("heading", { name: "Recipes, its own folder" });
+    const pane = await screen.findByRole("region", { name: "Changes in src/cookbooks/searchCookbooks.ts" });
+    expect(await within(pane).findByText(/has no changes here/)).toBeVisible();
+  });
+
   it("switches between the worktree and the module's own folder", async () => {
     open("ready", { screen: "home", moduleId: "re" });
     tap(await named(/^Changes/));
@@ -87,6 +95,36 @@ describe("reading changes", () => {
     tap(await dialog().findByRole("button", { name: /TKT-949/ }));
     expect(await screen.findByRole("heading", { name: "Add a searchable cookbook picker" })).toBeVisible();
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("reads the files, the open diff and the Git actions again together", async () => {
+    const { git } = open("ready", { ...review, file: "docs/cookbooks.md" });
+    await ready("Merge…");
+    git.changeOnMac(review, (now) => ({
+      changes: { ...now.changes, files: now.changes.files.slice(0, 2) },
+      worktree: { ...now.worktree, ahead: 0 },
+    }));
+    expect(files()).toHaveLength(3);
+    tap(button("Refresh"));
+    await waitFor(() => expect(files()).toHaveLength(2));
+    expect(await screen.findByText(/has no changes here/)).toBeVisible();
+    expect(await screen.findByText("Everything here is already in main.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Merge…" })).toBeNull();
+  });
+
+  it("says that a file is being read again after it did not load", async () => {
+    const { mac, git } = open("ready", { ...review, file: "docs/cookbooks.md" });
+    git.unreadable.add("diff");
+    const pane = () => within(screen.getByRole("region", { name: "Changes in docs/cookbooks.md" }));
+    tap(await named("Refresh"));
+    tap(await screen.findByRole("button", { name: "Try again" }));
+    await pane().findByText(/This file did not load/);
+    git.unreadable.clear();
+    Object.assign(mac.pace, { answer: 60 });
+    tap(pane().getByRole("button", { name: "Try again" }));
+    expect(pane().getByText("Reading the file…")).toBeVisible();
+    expect(pane().queryByText(/did not load/)).toBeNull();
+    await waitFor(() => expect(pane().queryByText("Reading the file…")).toBeNull());
   });
 
   it("says why nothing can be read, and tries again", async () => {
@@ -192,9 +230,25 @@ describe("the worktree in Details", () => {
     await waitFor(() => expect(status()).toHaveTextContent("The worktree is ready."));
     tap(await ready("Discard…"));
     expect(await dialog().findByText(/are deleted from your Mac/)).toBeVisible();
-    tap(dialog().getByRole("button", { name: "Discard worktree" }));
+    const yes = dialog().getByRole("button", { name: "Discard worktree" });
+    await waitFor(() => expect(yes).toBeEnabled());
+    tap(yes);
     await waitFor(() => expect(status()).toHaveTextContent("The worktree is gone."));
     expect(git.asked.map(({ request }) => request.action)).toEqual(["createWorktree", "discardWorktree"]);
+  });
+
+  it("is there when an agent does not trust it yet, and asks for that again", async () => {
+    const { git } = open("untrusted-worktree", details);
+    tap(await named("Create worktree…"));
+    tap(await ready("Trust and create"));
+    await waitFor(() => expect(status()).toHaveTextContent(
+      "The worktree is ready, but not every agent may work in it yet. Codex is set not to trust it.",
+    ));
+    expect(await named("See changes")).toBeVisible();
+    tap(button("Retry"));
+    await waitFor(() => expect(status()).toHaveTextContent("The worktree is ready."));
+    expect(screen.queryByText(/not every agent/)).toBeNull();
+    expect(new Set(git.asked.map(({ operationId }) => operationId)).size).toBe(1);
   });
 
   it("says what a discard loses", async () => {
@@ -202,6 +256,44 @@ describe("the worktree in Details", () => {
     tap(await ready("Discard…"));
     expect(await dialog().findByText("Changes that are not committed are lost.")).toBeVisible();
     expect(dialog().getByText("4 commits that are not in main will be lost.")).toBeVisible();
+  });
+
+  it("is discarded only for the loss the Mac tells of now", async () => {
+    const { mac, git } = open("ready", details);
+    await ready("Discard…");
+    Object.assign(mac.pace, { answer: 40 });
+    // Somebody edits a file on the Mac after Details was opened.
+    git.changeOnMac(review, ({ worktree }) => ({ worktree: { ...worktree, dirty: true, ahead: 5 } }));
+    tap(button("Discard…"));
+    await screen.findByRole("dialog", { name: "Discard this worktree?" });
+    const yes = () => dialog().getByRole("button", { name: "Discard worktree" });
+    expect(yes()).toBeDisabled();
+    expect(await dialog().findByText("Changes that are not committed are lost.")).toBeVisible();
+    expect(dialog().getByText("5 commits that are not in main will be lost.")).toBeVisible();
+    // And once more while the question is open.
+    git.changeOnMac(review, ({ worktree }) => ({ worktree: { ...worktree, ahead: 6 } }));
+    tap(yes());
+    expect(await dialog().findByRole("alert")).toHaveTextContent("Nothing was discarded. The worktree changed after you looked");
+    expect(await dialog().findByText("6 commits that are not in main will be lost.")).toBeVisible();
+    expect(dialog().getByRole("button", { name: "Cancel" })).toHaveFocus();
+    tap(yes());
+    await waitFor(() => expect(status()).toHaveTextContent("The worktree is gone."));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(git.asked).toHaveLength(2);
+  });
+
+  it("cannot be discarded while nobody can say what would be lost", async () => {
+    const { git } = open("ready", details);
+    await ready("Discard…");
+    git.unreadable.add("worktree");
+    tap(button("Discard…"));
+    await screen.findByRole("dialog", { name: "Discard this worktree?" });
+    expect(await dialog().findByRole("alert")).toHaveTextContent("What would be lost could not be read. Your Mac did not answer.");
+    expect(dialog().getByRole("button", { name: "Discard worktree" })).toBeDisabled();
+    git.unreadable.clear();
+    tap(dialog().getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(dialog().getByRole("button", { name: "Discard worktree" })).toBeEnabled());
+    expect(git.asked).toEqual([]);
   });
 
   it("is the story's for a sub-ticket, which cannot discard it", async () => {

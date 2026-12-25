@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { useLayoutEffect, useRef } from "react";
 
 import type { PhoneRun, PhoneTicket } from "../../data/phoneData";
+import { agentName } from "../../parts/agentName";
 import { isPendingRun } from "../../parts/pendingStarts";
 import { usePhoneShell } from "../../parts/phoneShellContext";
 import { ticketSubject } from "../../parts/runSubject";
@@ -16,13 +17,13 @@ export function TicketChat({ ticket, runId }: { ticket: PhoneTicket; runId: stri
   useOwnTab(runId, chats);
   return runId
     ? <NamedChat ticket={ticket} runId={runId} chats={chats} />
-    : <CurrentChat ticket={ticket} chats={chats} />;
+    : <CurrentChat ticket={ticket} />;
 }
 
 /** The ticket's only agent, or the one that takes its place. */
-function CurrentChat({ ticket, chats }: { ticket: PhoneTicket; chats: TicketChats }) {
+function CurrentChat({ ticket }: { ticket: PhoneTicket }) {
   const { run, live } = useTicketAgent(ticket.id);
-  return <Chat ticket={ticket} run={run} live={live} chats={chats} />;
+  return <Chat ticket={ticket} run={run} live={live} />;
 }
 
 /** One of several, or one that ended earlier. */
@@ -34,7 +35,7 @@ function NamedChat({ ticket, runId, chats }: { ticket: PhoneTicket; runId: strin
     ? earlier.value.find(({ run }) => run.id === runId)?.run
     : undefined;
   const run = live ?? last ?? ended ?? null;
-  if (run) return <Chat ticket={ticket} run={run} live={!!live} chats={chats} />;
+  if (run) return <Chat ticket={ticket} run={run} live={!!live} />;
   if (earlier.status === "loading") return <AgentMessage text="Loading the chat…" />;
   return (
     <AgentMessage
@@ -49,31 +50,32 @@ function Chat({
   ticket,
   run,
   live,
-  chats,
 }: {
   ticket: PhoneTicket;
   run: PhoneRun | null;
   live: boolean;
-  chats: TicketChats;
 }) {
   const subject = ticketSubject(ticket);
-  const { status } = useAgentStanding(subject, run, live);
-  const draftKey = useDraftKey(ticket.id, run, chats);
-  return <AgentBody subject={subject} run={run} status={status} draftKey={draftKey} />;
+  const { status, hasMore } = useAgentStanding(subject, run, live);
+  return (
+    <>
+      {/* A terminal has no reply box, and offers its Stop in the place of one. */}
+      {hasMore && run?.chat && <StopBar run={run} />}
+      <AgentBody subject={subject} run={run} status={status} />
+    </>
+  );
 }
 
-/**
- * What a reply being written is kept under. The ticket itself, as on the
- * phone, for its first agent; with others beside it, each has its own.
- */
-function useDraftKey(ticketId: string, run: PhoneRun | null, { tabs }: TicketChats): string {
-  const { unsent } = usePhoneShell();
-  const hasOwnDraft = useSyncExternalStore(
-    unsent.subscribe,
-    () => !!run && !!unsent.read().replies[run.id],
+/** Ends this chat, also while it waits or a reply is half written, when the reply box has no Stop. */
+function StopBar({ run }: { run: PhoneRun }) {
+  const { locked, showSheet } = usePhoneShell();
+  return (
+    <div className="chat-bar">
+      <button type="button" className="tool" disabled={locked} onClick={() => showSheet({ kind: "stop", run })}>
+        {run.label === "failed" ? "Clear failed agent…" : `Stop ${agentName(run.agent)}…`}
+      </button>
+    </div>
   );
-  const isLater = !!run && tabs.length > 1 && tabs[0]!.run.id !== run.id;
-  return run && (hasOwnDraft || isLater) ? run.id : ticketId;
 }
 
 /**

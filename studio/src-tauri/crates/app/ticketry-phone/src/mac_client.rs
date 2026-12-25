@@ -121,8 +121,9 @@ impl MacClient {
         String::from_utf8(body).map_err(|_| LinkFailure::unexpected_answer())
     }
 
-    /// Calls a run route. The page names the path, so the finished URL is
-    /// checked rather than the text: `/runs/../graphql` must not get through.
+    /// Calls a run's or a worktree's route. The page names the path, so the
+    /// finished URL is checked rather than the text: `/runs/../graphql` must
+    /// not get through.
     pub(crate) async fn call(
         &self,
         mac: &PairedMac,
@@ -130,9 +131,8 @@ impl MacClient {
         path: &str,
         body: Option<&Value>,
     ) -> Result<Value, LinkFailure> {
-        let runs = format!("{PHONE_LINK_BASE_PATH}/runs/");
         let allowed = Url::parse(&format!("{}{PHONE_LINK_BASE_PATH}{path}", mac.address))
-            .is_ok_and(|url| url.path().starts_with(&runs) && url.path() != runs);
+            .is_ok_and(|url| is_page_route(url.path()));
         let request = match method {
             "GET" if allowed => self.signed(mac, Method::GET, path),
             "POST" if allowed => self
@@ -222,6 +222,16 @@ impl MacClient {
             Err(refusal(response).await)
         }
     }
+}
+
+fn is_page_route(path: &str) -> bool {
+    path.strip_prefix(PHONE_LINK_BASE_PATH)
+        .and_then(|route| {
+            route
+                .strip_prefix("/runs/")
+                .or_else(|| route.strip_prefix("/worktrees/"))
+        })
+        .is_some_and(|rest| !rest.is_empty())
 }
 
 async fn refusal(response: Response) -> LinkFailure {

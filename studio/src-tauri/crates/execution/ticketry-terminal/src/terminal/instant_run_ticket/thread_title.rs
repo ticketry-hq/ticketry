@@ -5,14 +5,18 @@ use std::{
 
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use ticketry_codex_app_server::{CodexAppServerClient, CodexAppServerError, CodexThreadTitles};
-use ticketry_entities::{agent_run, launch_material};
-use ticketry_launch::{provider_contract, Provider};
+use ticketry_entities::{agent_run, launch_effect, launch_material};
+use ticketry_launch::{instant_request, provider_contract, ChatHostSlot, Provider};
+use ticketry_runs::RunHostKind;
 use ticketry_tool_discovery::SupportedTool;
 use tokio::sync::broadcast;
 
+/// Reads the name a Codex conversation got by itself: a terminal run's from
+/// Codex, a chat run's from the chat host, which owns that thread.
 #[derive(Clone)]
 pub struct InstantRunTicketTitleService {
     database: DatabaseConnection,
+    chat: ChatHostSlot,
     reader: Arc<OnceLock<Arc<dyn CodexThreadTitles>>>,
     restarts: Option<Arc<broadcast::Sender<()>>>,
 }
@@ -64,9 +68,16 @@ impl InstantRunTicketTitleService {
         assert!(slot.set(reader).is_ok(), "new title reader slot is empty");
         Self {
             database,
+            chat: ChatHostSlot::new(),
             reader: Arc::new(slot),
             restarts: None,
         }
+    }
+
+    /// Reads chat runs' names through the host in `chat`.
+    pub fn with_chat_host(mut self, chat: ChatHostSlot) -> Self {
+        self.chat = chat;
+        self
     }
 
     /// Rename a Codex thread through the one resident app-server this service
@@ -104,34 +115,64 @@ impl InstantRunTicketTitleService {
         if run.conversation_title.is_some() {
             return Ok(None);
         }
-        let Some(thread_id) = run
-            .provider_session_id
-            .as_deref()
-            .map(str::trim)
-            .filter(|thread_id| !thread_id.is_empty())
-        else {
-            return Ok(None);
+        let prompt = material.prompt.as_deref().unwrap_or_default();
+        let name = if run.host == RunHostKind::T3Thread.as_str() {
+            self.chat_name(&run.id, prompt).await?
+        } else {
+            self.codex_name(&run)
+                .await
+                .filter(|name| !repeats_start(name, prompt))
         };
+        // A person may have named it while the provider was answering.
+        Ok(match name {
+            Some(name) if !self.has_manual_title(&run.id).await? => Some(name),
+            _ => None,
+        })
+    }
 
-        let Some(reader) = self.reader.get() else {
+    async fn codex_name(&self, run: &agent_run::Model) -> Option<String> {
+        let thread_id = run.provider_session_id.as_deref()?.trim();
+        if thread_id.is_empty() {
+            return None;
+        }
+        let name = self.reader.get()?.read_thread_title(thread_id).await;
+        name.ok().flatten().and_then(|name| named(&name))
+    }
+
+    async fn chat_name(
+        &self,
+        agent_run_id: &str,
+        prompt: &str,
+    ) -> Result<Option<String>, sea_orm::DbErr> {
+        let Some(host) = self.chat.host() else {
             return Ok(None);
         };
-        let Ok(Some(name)) = reader.read_thread_title(thread_id).await else {
+        let answer = host.chat_name(agent_run_id).await.ok().flatten();
+        let Some(name) = answer.and_then(|name| named(&name)) else {
             return Ok(None);
         };
-        let name = name.trim();
-        let normalized_name = normalize_whitespace(name);
-        let normalized_prompt =
-            normalize_whitespace(material.prompt.as_deref().unwrap_or_default());
-        Ok(
-            (!normalized_name.is_empty() && !normalized_prompt.starts_with(&normalized_name))
-                .then(|| name.to_owned()),
-        )
+        let policy = launch_effect::Entity::find()
+            .filter(launch_effect::Column::AgentRunId.eq(agent_run_id))
+            .one(&self.database)
+            .await?
+            .and_then(|effect| effect.policy_reference);
+        // The person's own words come after the instructions of every launch.
+        let request = instant_request(prompt, policy.as_deref()).unwrap_or(prompt);
+        let repeats = repeats_start(&name, prompt) || repeats_start(&name, request);
+        Ok((!repeats).then_some(name))
+    }
+
+    async fn has_manual_title(&self, agent_run_id: &str) -> Result<bool, sea_orm::DbErr> {
+        let run = agent_run::Entity::find_by_id(agent_run_id)
+            .one(&self.database)
+            .await?;
+        Ok(run.is_none_or(|run| run.conversation_title.is_some()))
     }
 
     fn waiting(database: DatabaseConnection) -> Self {
         Self {
             database,
+            chat: ChatHostSlot::new(),
             reader: Arc::new(OnceLock::new()),
             restarts: Some(Arc::new(broadcast::channel(1).0)),
         }
@@ -159,6 +200,16 @@ async fn forward_restarts(mut source: broadcast::Receiver<()>, target: Arc<broad
             Err(broadcast::error::RecvError::Closed) => return,
         }
     }
+}
+
+fn named(name: &str) -> Option<String> {
+    let name = name.trim();
+    (!name.is_empty()).then(|| name.to_owned())
+}
+
+/// A thread that only shows how its prompt starts has not been named.
+fn repeats_start(name: &str, prompt: &str) -> bool {
+    normalize_whitespace(prompt).starts_with(&normalize_whitespace(name))
 }
 
 fn normalize_whitespace(value: &str) -> String {

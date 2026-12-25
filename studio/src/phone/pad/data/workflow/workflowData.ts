@@ -62,7 +62,8 @@ export interface RulesChange {
 }
 
 export type RulesSaved =
-  | { readonly ok: true }
+  /** The rules as saved have this revision. */
+  | { readonly ok: true; readonly revision: number }
   | (ActionFailure & {
       /** The newest rules are loaded and the person was told: the next save starts from this one. */
       readonly newRevision?: number;

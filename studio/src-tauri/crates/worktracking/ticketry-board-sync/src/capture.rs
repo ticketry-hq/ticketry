@@ -14,7 +14,8 @@ pub(crate) async fn install(database: &impl ConnectionTrait) -> Result<(), DbErr
         install_table(database, table).await?;
     }
     crate::run_presence::install_capture(database).await?;
-    install_assignment_authorship(database).await
+    install_assignment_authorship(database).await?;
+    crate::run_presence::observe_live_conversations(database).await
 }
 
 async fn install_assignment_authorship(database: &impl ConnectionTrait) -> Result<(), DbErr> {

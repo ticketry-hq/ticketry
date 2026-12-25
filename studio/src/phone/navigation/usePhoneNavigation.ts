@@ -100,8 +100,13 @@ export function usePhoneNavigation(
         }, RETURN_LIMIT_MS);
         return;
       }
+      if (steps === 0) window.history.replaceState({ [ENTRY]: next }, "");
+      // A place that comes with its own way back needs an entry for each step of it.
+      for (let below = now.trail.length + 1; below < next.trail.length; below += 1) {
+        const step = { place: next.trail[below]!, trail: next.trail.slice(0, below) };
+        window.history.pushState({ [ENTRY]: step }, "");
+      }
       if (steps > 0) window.history.pushState({ [ENTRY]: next }, "");
-      else window.history.replaceState({ [ENTRY]: next }, "");
       show(next);
     },
     [show],

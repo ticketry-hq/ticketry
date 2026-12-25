@@ -5,6 +5,7 @@ import {
   type Arrival,
   type BoardView,
   type Connection,
+  type Loaded,
   type PhoneActions,
   type PhoneConversation,
   type PhoneModule,
@@ -46,6 +47,10 @@ export interface DemoState {
   /** The newest first. */
   readonly conversations: readonly PhoneConversation[];
   readonly chats: Readonly<Record<string, RunConversation>>;
+  /** Why a chat cannot be read here yet; one that was read before stays. Try again clears it. */
+  readonly unreadChats: Readonly<Record<string, Exclude<Loaded<RunConversation>, { status: "ready" }>>>;
+  /** Those turned on. */
+  readonly agents: readonly ("claude" | "codex")[];
   readonly connection: Connection;
   /** Null when the board is there. */
   readonly boardProblem: "loading" | "failed" | null;
@@ -62,6 +67,9 @@ export class DemoMac {
   readonly name = "Studio Mac";
   /** Every request received, for tests that care which id it carried. */
   readonly calls: { action: ActionName; input: Record<string, unknown> }[] = [];
+
+  /** The Mac takes replies, and cannot say yet whether the agent got them. */
+  holdsReplies = false;
 
   readonly readChats = new Set<string>();
 
@@ -87,6 +95,8 @@ export class DemoMac {
       endedRuns: [],
       conversations: [],
       chats: {},
+      unreadChats: {},
+      agents: ["claude", "codex"],
       connection: { state: "live" },
       boardProblem: null,
     };
@@ -208,11 +218,14 @@ export class DemoMac {
       });
       return result.ok ? { ok: true, value: { ticketId: demoId(number) } } : result;
     },
-    reply: ({ requestId, runId, text }) =>
-      this.act("reply", { requestId, runId, text }, () => {
+    reply: async ({ requestId, runId, text }) => {
+      const result = await this.act("reply", { requestId, runId, text }, () => {
+        if (this.holdsReplies) return "later";
         this.append(runId, [{ ...entries(requestId, [["person", text]])[0] }]);
         this.goOn(runId);
-      }),
+      });
+      return result.ok ? { ok: true, value: { confirmed: this.seen.has(requestId) } } : result;
+    },
     answer: ({ requestId, runId, personRequestId, answer }) =>
       this.act("answer", { requestId, runId, personRequestId, answer }, () => {
         const said = "decision" in answer ? answer.decision : Object.values(answer.answers).join("\n");
@@ -264,7 +277,7 @@ export class DemoMac {
   private async act(
     action: ActionName,
     input: Record<string, unknown>,
-    apply: () => void,
+    apply: () => void | "later",
   ): Promise<ActionResult> {
     this.calls.push({ action, input });
     await wait(this.pace.answer);
@@ -275,8 +288,8 @@ export class DemoMac {
     }
     const requestId = input.requestId as string | undefined;
     // The Mac takes each request once, however often it arrives.
-    if (!requestId || !this.seen.has(requestId)) apply();
-    if (requestId) this.seen.add(requestId);
+    if (requestId && this.seen.has(requestId)) return { ok: true, value: undefined };
+    if (apply() !== "later" && requestId) this.seen.add(requestId);
     return { ok: true, value: undefined };
   }
 

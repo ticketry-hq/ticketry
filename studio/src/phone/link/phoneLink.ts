@@ -55,9 +55,9 @@ export interface PhoneLink {
   forget(): Promise<void>;
   /** GraphQL execute, subscribe and unsubscribe, as Studio's client expects. */
   readonly graphQl: GraphQlTransportProxy;
-  /** A phone link call under `/runs/`. Throws {@link PhoneLinkError}. */
+  /** A phone link call. Throws {@link PhoneLinkError}. */
   get<T>(path: `/runs/${string}`): Promise<T>;
-  post<T>(path: `/runs/${string}`, body: unknown): Promise<T>;
+  post<T>(path: `/runs/${string}` | `/worktrees/${string}`, body: unknown): Promise<T>;
   /**
    * Where a document, or a file beside it, is read. Good for a frame too: it
    * says nothing about the sign-in. The document `attachments` holds the

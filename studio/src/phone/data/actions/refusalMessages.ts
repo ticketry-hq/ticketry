@@ -24,7 +24,8 @@ const NO_CHAT_HOST = "Chat is not running on your Mac. Open Ticketry there and t
 const BOARD_CHANGED = "The ticket changed meanwhile. Look at it and try again.";
 const OTHER_MAC = "This ticket's agent runs on another Mac, which has not answered. Wake that Mac, then try again.";
 const SAVED_MODEL = "The model saved for this ticket cannot run on your Mac now. Pick an agent here instead.";
-const DID_NOT_START = "The agent did not start on your Mac. Try again.";
+/** Also said when a repeated start finds that its first try never started. */
+export const DID_NOT_START = "The agent did not start on your Mac. Try again.";
 const NOT_SAVED = "Your Mac could not save this. Try again.";
 
 const SENTENCES: Readonly<Record<string, string>> = {
@@ -110,7 +111,8 @@ const SENTENCES: Readonly<Record<string, string>> = {
   request_identity_conflict: "This was already sent once. Check the ticket before trying again.",
 };
 
-const SENT_BEFORE = "This message was sent before. Look for its conversation, or start again for a new one.";
+export const CLOSED_SINCE = "This conversation was started, then closed. Try again to start a new one.";
+const SENT_BEFORE = "This was sent before. Look for its conversation, or change the message to start another.";
 const STARTING_ALREADY = "This conversation is already starting. Wait a moment.";
 
 /** What the table says of a ticket, said of a conversation. */
@@ -154,6 +156,14 @@ export function retryNeeds(error: unknown): Pick<ActionFailure, "spent" | "moved
   if (error instanceof RunNowRefusalError && hasMoved(error)) return { spent: true, moved: true };
   return {};
 }
+
+/**
+ * {@link retryNeeds}, for a conversation. A Mac that reads its settings anew on
+ * a repeat calls it a conflict once they changed. The first run stands, so a
+ * new id would start a second agent on the same words.
+ */
+export const conversationRetryNeeds = (error: unknown): ReturnType<typeof retryNeeds> =>
+  graphQlCode(error) === "terminal_launch_conflict" ? {} : retryNeeds(error);
 
 /** Build it now moves the ticket before the agent starts, and the move stands when that fails. */
 const hasMoved = (error: RunNowRefusalError) =>

@@ -4,6 +4,7 @@ import { usePhoneShell } from "../../parts/phoneShellContext";
 import { Sheet } from "../../sheets/Sheet";
 import { usePadData } from "../data/padData";
 import type { RulesOfState } from "../data/workflow/workflowData";
+import { usePanelState } from "../usePanelState";
 import { RulesForm } from "./RulesForm";
 
 /** What happens in one state, for one ticket type at a time. */
@@ -34,7 +35,7 @@ function RulesByType({
   stateName: string;
   moduleId: string;
 }) {
-  const [chosen, setChosen] = useState<string | null>(null);
+  const [chosen, setChosen] = usePanelState<string | null>("rules-type", null);
   const [busy, setBusy] = useState(false);
   const rules = types.find(({ typeId }) => typeId === chosen) ?? types[0];
   if (!rules) return <p className="p">No ticket type uses this state. Add it to one on your Mac.</p>;

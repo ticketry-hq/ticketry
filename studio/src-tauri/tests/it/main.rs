@@ -16,6 +16,8 @@ mod agent_run_lifecycle;
 mod agent_runs_chat_host_scope_graphql;
 #[path = "../automation_attempts.rs"]
 mod automation_attempts;
+#[path = "../board_conversation_presence.rs"]
+mod board_conversation_presence;
 #[path = "../board_number_reserve.rs"]
 mod board_number_reserve;
 #[path = "../board_run_presence.rs"]

@@ -5,6 +5,8 @@
 use std::collections::HashSet;
 use std::time::Duration;
 
+use sea_orm::EntityTrait;
+use ticketry_entities::agent_run;
 use ticketry_launch::{
     ConversationEntry, ConversationEntryKind, ConversationEntryStatus, ConversationRead,
     RunConversation, RunHostError,
@@ -15,10 +17,11 @@ use crate::conversation_entries::{entry_of, message_text};
 use crate::conversation_snapshot::{
     read_chat, ChatProjection, ChatSnapshot, TurnContent, TurnItem,
 };
+use crate::first_message::{first_message_of, FirstMessage};
 use crate::launch_send::storage;
 use crate::launch_service::ChatRunHost;
 use crate::person_request::waiting_request;
-use crate::run_threads::{has_ended, thread_for_run, RunThread};
+use crate::run_threads::{thread_for_run, RunThread};
 use crate::thread_snapshot::RunStatus;
 
 /// The most lines one read answers with.
@@ -42,13 +45,20 @@ impl ChatRunHost {
         if after.is_some_and(|after| after >= chat.sequence) {
             return Ok(ConversationRead::Unchanged);
         }
-        let mut conversation = conversation_from(&chat);
+        let run = agent_run::Entity::find_by_id(agent_run_id)
+            .one(&self.database)
+            .await
+            .map_err(storage)?;
+        let first = match &run {
+            Some(run) => first_message_of(&self.database, run)
+                .await
+                .map_err(storage)?,
+            None => FirstMessage::Generated,
+        };
+        let mut conversation = conversation_from(&chat, &first);
         // T3 may keep a request open that nobody waits for any more: the run
         // ended while it asked, and no answer is taken for it now.
-        if has_ended(&self.database, agent_run_id)
-            .await
-            .map_err(storage)?
-        {
+        if run.is_none_or(|run| run.ended_at.is_some()) {
             conversation.request = None;
             conversation.working = false;
         }
@@ -72,9 +82,9 @@ impl ChatRunHost {
     }
 }
 
-fn conversation_from(chat: &ChatSnapshot) -> RunConversation {
+fn conversation_from(chat: &ChatSnapshot, first: &FirstMessage) -> RunConversation {
     let projection = &chat.projection;
-    let mut entries = entries_of(projection);
+    let mut entries = entries_of(projection, first);
     let left_out = entries.len().saturating_sub(MOST_ENTRIES);
     entries.drain(..left_out);
     RunConversation {
@@ -90,10 +100,10 @@ fn conversation_from(chat: &ChatSnapshot) -> RunConversation {
     }
 }
 
-fn entries_of(projection: &ChatProjection) -> Vec<ConversationEntry> {
+fn entries_of(projection: &ChatProjection, first: &FirstMessage) -> Vec<ConversationEntry> {
     let mut items: Vec<&TurnItem> = projection.turn_items.iter().collect();
     items.sort_by_key(|item| item.ordinal);
-    let launch_prompt = items
+    let started_by = items
         .iter()
         .find(|item| matches!(item.content, TurnContent::UserMessage { .. }))
         .map(|item| item.id.as_str());
@@ -115,8 +125,10 @@ fn entries_of(projection: &ChatProjection) -> Vec<ConversationEntry> {
             _ => true,
         })
         .filter_map(|item| {
-            delivered_answer(item, &items)
-                .or_else(|| entry_of(item, launch_prompt == Some(item.id.as_str())))
+            delivered_answer(item, &items).or_else(|| {
+                let starts = started_by == Some(item.id.as_str());
+                entry_of(item, starts.then_some(first))
+            })
         })
         .collect();
     without_repeated_failures(&mut entries);
@@ -159,7 +171,7 @@ fn delivered_answer(item: &TurnItem, items: &[&TurnItem]) -> Option<Conversation
     Some(ConversationEntry {
         id: item.id.clone(),
         at: item.started_at.clone(),
-        ..entry_of(request, false)?
+        ..entry_of(request, None)?
     })
 }
 

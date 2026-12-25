@@ -27,6 +27,11 @@ const WORDS: Record<GitActionName, Words> = {
   cleanUpWorktree: { doing: "Removing the worktree…", done: "The worktree is gone.", task: "remove the worktree" },
 };
 
+const OUT_OF_DATE = {
+  merge: "Nothing was merged. The branches changed after you looked, so look at the merge again.",
+  discard: "Nothing was discarded. The worktree changed after you looked, so read again what would be lost.",
+};
+
 /** One plain sentence or two on where a piece of Git work stands. */
 export function gitWorkText(work: WorkState): string {
   const { action } = work.request;
@@ -39,9 +44,10 @@ export function gitWorkText(work: WorkState): string {
       return work.mayRetry
         ? `Your Mac cannot say whether it did ${task}. Trying again does nothing twice.`
         : "Your Mac cannot say whether the pull request was opened, and a second try could open another one. Look on GitHub first.";
+    case "untrusted": return `The worktree is ready, but not every agent may work in it yet. ${work.message}`;
     case "refused":
       return work.outOfDate
-        ? "Nothing was merged. The branches changed after you looked, so look at the merge again."
+        ? OUT_OF_DATE[action === "discardWorktree" ? "discard" : "merge"]
         : `Your Mac did not ${task}. ${work.message}`;
     case "done":
       if (work.conflicted) return "The merge stopped at a conflict. Nothing is merged until it is resolved.";

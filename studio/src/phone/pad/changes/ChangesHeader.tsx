@@ -1,6 +1,7 @@
 import { usePhoneShell } from "../../parts/phoneShellContext";
 import { FoldIcon } from "../../parts/icons";
 import type { CheckoutChanges, CheckoutRef, Fresh } from "../data/changes/changesData";
+import { usePadData } from "../data/padData";
 import { usePadShell } from "../shell/padShellContext";
 import { commits } from "./gitQuestions";
 
@@ -9,10 +10,11 @@ export function ChangesHeader({ checkout, name, branch, changes }: {
   checkout: CheckoutRef;
   name: string;
   branch: string | null;
-  changes: Pick<Fresh<unknown>, "current" | "problem" | "again">;
+  changes: Pick<Fresh<unknown>, "current" | "problem">;
 }) {
   const { board, locked, showSheet } = usePhoneShell();
   const { openTicket } = usePadShell();
+  const { refresh } = usePadData().changes;
   const ticket = checkout.ticketId ? board.ticketById.get(checkout.ticketId) : undefined;
   return (
     <header className="work-head changes-head">
@@ -29,7 +31,7 @@ export function ChangesHeader({ checkout, name, branch, changes }: {
         <h1>{name}</h1>
         {branch && <small className="mono">{branch}</small>}
       </div>
-      <button type="button" className="tool" disabled={locked || (!changes.current && !changes.problem)} onClick={changes.again}>
+      <button type="button" className="tool" disabled={locked || (!changes.current && !changes.problem)} onClick={refresh}>
         {changes.current || locked || changes.problem ? "Refresh" : "Reading…"}
       </button>
       <button

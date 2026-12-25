@@ -114,9 +114,11 @@ pub(crate) async fn live_holdings(
     let Some(mac) = ticketry_settings::local_board_mac_id(database).await? else {
         return Ok(Vec::new());
     };
+    // Another Mac's ended ticket chat stays beside the ticket until it is closed
+    // there. Its ended conversations are its own to list.
     let mut remote = Vec::new();
     for row in query(database,
-        "i.project_id = ? AND (? IS NULL OR i.id = ?) AND (p.ended_at IS NULL OR (p.host = 't3_thread' AND p.closed_at IS NULL))",
+        "i.project_id = ? AND (? IS NULL OR i.id = ?) AND (p.ended_at IS NULL OR (p.host = 't3_thread' AND p.closed_at IS NULL AND i.type = 'task'))",
         vec![project_id.into(), issue_id.into(), issue_id.into()],
     ).await? {
         if row.board_mac_id == mac {

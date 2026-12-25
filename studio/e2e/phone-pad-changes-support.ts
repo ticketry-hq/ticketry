@@ -1,4 +1,4 @@
-import { writeFile } from "node:fs/promises";
+import { readFile, realpath, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { getWorkItems } from "./support";
@@ -111,6 +111,8 @@ async function stopAtConflict(page: Page, checkout: Checkout): Promise<void> {
   await mergeButton(page).click();
   await expect(conflict(page).getByRole("listitem")).toHaveText(["README.md"]);
   await expect(told(page)).toContainText("The merge stopped at a conflict.");
+  // Finished reading: the Mac calls a merge aborted when it looks in the middle of a commit.
+  await expect(button(page, "Check the files again")).toBeEnabled();
   await expect(conflict(page).getByRole("button", { name: "Finish merge…" })).toBeDisabled();
 }
 
@@ -131,12 +133,23 @@ export const padChangesCases = {
     await expect(told(page)).toContainText("The worktree is ready.");
     const { path } = await worktreeStatus(request, story.id);
     expect(await exists(path!)).toBe(true);
+    // The yes to the question reached the agent's own settings, for this folder.
+    const settings = await readFile(join(process.env.CODEX_HOME!, "config.toml"), "utf8");
+    expect(settings).toContain(await realpath(path!));
 
     await button(page, "Discard…").click();
     await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
     expect(await exists(path!)).toBe(true);
+    // An agent commits while the question is open: nothing goes that was not named.
     await button(page, "Discard…").click();
-    await page.getByRole("dialog").getByRole("button", { name: "Discard worktree" }).click();
+    const question = page.getByRole("dialog");
+    await expect(question.getByRole("button", { name: "Discard worktree" })).toBeEnabled();
+    await commitFile(path!, "soup.md", "Leek soup\n", "Write meanwhile");
+    await question.getByRole("button", { name: "Discard worktree" }).click();
+    await expect(question.getByRole("alert")).toContainText("Nothing was discarded.");
+    await expect(question).toContainText("1 commit that is not in main will be lost.");
+    expect(await exists(path!)).toBe(true);
+    await question.getByRole("button", { name: "Discard worktree" }).click();
     await expect(told(page)).toContainText("The worktree is gone.");
     expect(await exists(path!)).toBe(false);
     await expect(button(page, "Create worktree…")).toBeVisible();
@@ -161,6 +174,10 @@ export const padChangesCases = {
 
       await files(page).filter({ hasText: "soup.md" }).click();
       await expect(diff(page, "soup.md")).toContainText("Leek soup");
+      // As many lines as before, so only Refresh can tell that the words are others.
+      await writeFile(join(worktree, "soup.md"), "Onion soup\n");
+      await button(page, "Refresh").click();
+      await expect(diff(page, "soup.md")).toContainText("Onion soup");
       await button(page, "Raw patch").click();
       await expect(diff(page, "soup.md")).toContainText("+++ b/soup.md");
       await files(page).filter({ hasText: "photo.bin" }).click();

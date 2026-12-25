@@ -77,6 +77,21 @@ export const onAnotherMac = (macName: string) => ({
   t3_thread_id: null,
 });
 
+/**
+ * One conversation in module 1 that runs on another Mac. This is what the Mac
+ * makes of what the other one shares (`tests/board_conversation_presence.rs`):
+ * a task's scope without a ticket, and neither a name nor a thread to open.
+ */
+export const sampleConversationElsewhere = (
+  source: string,
+  macName: string,
+  change: Parameters<typeof sampleRun>[2] = {},
+): RunHoldingPayload => sampleRun(`board:mac-2:${source}`, 1, {
+  task_id: null,
+  board_location: { ...onAnotherMac(macName), source_run_id: source },
+  ...change,
+});
+
 /** The runs as the board holds them. */
 export function heldRuns(...runs: RunHoldingPayload[]): Record<string, RunRecord> {
   return Object.fromEntries(runs.map((run) => [run.agent_run_id, toRunRecord(run)]));

@@ -80,6 +80,7 @@ describe("the actions", () => {
     expect(ticketOf(mac, 716)).toBeDefined();
     sheet = await from(716, /^Delete/, "Delete TKT-716?");
     tap(sheet.getByRole("button", { name: "Delete" }));
+    expect(sheet.queryByRole("button", { name: "Cancel" })).toBeNull();
     await waitFor(() => expect(ticketOf(mac, 716)).toBeUndefined());
     expect(await screen.findByText("TKT-716 is deleted")).toBeVisible();
     await waitFor(() => expect(screen.queryByRole("button", { name: "Actions for TKT-716" })).toBeNull());
@@ -141,6 +142,7 @@ describe("what belongs to the ticket", () => {
     expect(ticketOf(mac, 953)!.stateId).toBe("implement");
     const again = await openPanel(() => button("Cancel TKT-953"), "Cancel TKT-953?");
     tap(again.getByRole("button", { name: "Cancel this finding" }));
+    expect(again.queryByRole("button", { name: "Keep it" })).toBeNull();
     await waitFor(() => expect(ticketOf(mac, 953)!.stateId).toBe("cancelled"));
     await gone();
     tap(button("Open the file of TKT-951"));

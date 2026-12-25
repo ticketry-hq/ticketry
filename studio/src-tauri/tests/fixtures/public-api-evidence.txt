@@ -853,6 +853,7 @@ ticketry-launch|build_planning_prompt|fn|
 ticketry-launch|build_task_prompt|fn|
 ticketry-launch|chat_ticket_checkout|fn|
 ticketry-launch|compose_task_prompt|fn|
+ticketry-launch|instant_request|fn|
 ticketry-launch|materialize|fn|
 ticketry-launch|mcp_server_spec|fn|
 ticketry-launch|planning_reason|fn|

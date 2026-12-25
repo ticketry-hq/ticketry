@@ -1,8 +1,12 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { OUTCOME_UNKNOWN } from "../data/actions/refusalMessages";
+import { connectedPhone } from "../data/testing/connectedPhone";
+import { MacRefusal } from "../data/testing/fakePhoneLink";
 import type { DemoMac } from "../demo/demoMac";
 import { button, renderDemoPhone, tap } from "../demo/renderDemoPhone";
+import { PhoneLinkError } from "../link/phoneLink";
 
 beforeEach(() => localStorage.clear());
 
@@ -149,6 +153,83 @@ describe("trying again", () => {
     const [first, second] = starts(mac);
     expect(second).toEqual({ ...first, requestId: expect.any(String) });
     expect(second.requestId).not.toBe(first.requestId);
+  });
+});
+
+describe("trying again after the Mac's settings changed", () => {
+  const words = "Which shop is closest?";
+  const turnOffCodex = (mac: DemoMac) => act(() => mac.change({ agents: ["claude"] }));
+
+  async function loseTheAnswerFromCodex() {
+    const phone = renderDemoPhone(home("sh"), fails);
+    openHere();
+    tap(inSheet("Codex"));
+    await startAndFail(words);
+    turnOffCodex(phone.mac);
+    return phone;
+  }
+
+  it("asks for the same start while its agent is turned off, also after closing the app", async () => {
+    const first = await loseTheAnswerFromCodex();
+    expect(inSheet("Codex")).toHaveAttribute("aria-pressed", "true");
+    expect(inSheet("Default")).toHaveAttribute("aria-pressed", "false");
+    expect(sheet().getByText(/^Codex is turned off on your Mac now\./)).toBeVisible();
+    fails(first.mac);
+    tap(inSheet("Try again"));
+    await waitFor(() => expect(starts(first.mac)).toHaveLength(2));
+    await sheet().findByText("Your Mac did not answer.");
+    first.unmount();
+
+    const second = renderDemoPhone(home("sh"), (mac) => mac.change({ agents: ["claude"] }));
+    openHere();
+    tap(inSheet("Start"));
+    await screen.findByLabelText("Message Codex");
+    const [ask, ...again] = [...starts(first.mac), ...starts(second.mac)];
+    expect(ask).toMatchObject({ agent: "codex", text: words });
+    expect(again).toEqual([ask, ask]);
+  });
+
+  it("starts anew only once the person picks another agent", async () => {
+    const { mac } = await loseTheAnswerFromCodex();
+    tap(inSheet("Default"));
+    expect(sheet().queryByRole("button", { name: "Codex" })).toBeNull();
+    tap(inSheet("Try again"));
+    await screen.findByLabelText("Message Claude");
+    const [first, second] = starts(mac);
+    expect(second).toMatchObject({ agent: null, text: words });
+    expect(second.requestId).not.toBe(first.requestId);
+  });
+
+  it("falls back to the default for an agent that was only chosen", () => {
+    const { mac } = renderDemoPhone(home("sh"));
+    openHere();
+    tap(inSheet("Codex"));
+    turnOffCodex(mac);
+    expect(sheet().queryByRole("button", { name: "Codex" })).toBeNull();
+    expect(inSheet("Default")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("never starts a second agent on a Mac that calls the repeat a conflict", async () => {
+    const { mac: olderMac, actions, stop } = await connectedPhone();
+    const launched: unknown[] = [];
+    olderMac.answers.CreateAgentRun = ({ input }) => {
+      const { clientRequestId } = input as { clientRequestId: string };
+      if (launched.includes(clientRequestId)) throw new MacRefusal("terminal_launch_conflict");
+      launched.push(clientRequestId);
+      throw new PhoneLinkError("unreachable", "");
+    };
+    renderDemoPhone(home("sh"), (demo) => { demo.actions.startConversation = actions.startConversation; });
+    openHere();
+    say(words);
+    tap(inSheet("Start"));
+    await sheet().findByText(OUTCOME_UNKNOWN);
+    for (const tries of [2, 3, 4]) {
+      tap(inSheet("Try again"));
+      await waitFor(() => expect(olderMac.count("CreateAgentRun")).toBe(tries));
+      await sheet().findByText("This was sent before. Look for its conversation, or change the message to start another.");
+    }
+    expect(launched).toHaveLength(1);
+    stop();
   });
 });
 

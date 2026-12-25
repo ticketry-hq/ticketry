@@ -10,6 +10,13 @@ export const phoneLinkCode = "ABCD-2345";
 
 const quoteShell = (value) => "'" + value.replaceAll("'", "'\"'\"'") + "'";
 
+/** Where each agent of one profile keeps its settings and the folders it trusts. */
+export const providerHomes = (dataDirectory) => ({
+  CODEX_HOME: join(dataDirectory, "codex-home"),
+  CLAUDE_CONFIG_DIR: join(dataDirectory, "claude-home"),
+  GEMINI_CLI_HOME: join(dataDirectory, "gemini-home"),
+});
+
 /**
  * Writes the provider fixtures a profile needs before its server starts. Both
  * the Playwright config and the warm pool call this, so a server booted ahead
@@ -18,6 +25,8 @@ const quoteShell = (value) => "'" + value.replaceAll("'", "'\"'\"'") + "'";
 export function prepareStackProfile(dataDirectory, { interpreter = process.execPath } = {}) {
   const providerDirectory = join(dataDirectory, "provider-fixture");
   mkdirSync(providerDirectory, { recursive: true });
+  // Trusting a folder writes to the agents' own settings, never the developer's.
+  for (const home of Object.values(providerHomes(dataDirectory))) mkdirSync(home, { recursive: true });
   // Interactive launch discovery probes the approved absolute executable with a
   // clean environment, so its wrapper binds the current interpreter explicitly.
   const fixtureTools = join(dataDirectory, "fixture-tools");
@@ -42,7 +51,7 @@ export function stackServerEnvironment({ dataDirectory, providerDirectory, front
     MUXED_FRONTEND_PORT: String(frontendPort),
     ...(adapterPort ? { TICKETRY_GRAPHQL_ADAPTER_PORT: String(adapterPort) } : {}),
     MUXED_DATA_DIR: dataDirectory,
-    CODEX_HOME: join(dataDirectory, "codex-home"),
+    ...providerHomes(dataDirectory),
     MUXED_WORKTREES_DIR: join(dataDirectory, "worktrees"),
     MUXED_FORCE_SQLITE: "true",
     MUXED_TMUX_SOCKET: `ticketry-e2e-${basename(dataDirectory)}`,

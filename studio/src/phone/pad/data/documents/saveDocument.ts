@@ -6,7 +6,6 @@ import type { DocumentsData, DocumentSave } from "./documentsData";
 import { readFileText, type FileTexts } from "./fileTexts";
 
 const refused = (message: string) => ({ ok: false, message }) as const;
-const SAVED: DocumentSave = { ok: true, value: undefined };
 const NOT_SAVED = "Your Mac did not answer. Your words are kept here. Save again; it cannot save them twice.";
 const REFUSALS: Readonly<Record<string, string>> = {
   document_save_not_found: "This file is no longer on your Mac. Your words are kept here.",
@@ -54,7 +53,7 @@ export function documentSaving(
     };
     const saved = (digest: string): DocumentSave => {
       settled(text, digest);
-      return SAVED;
+      return { ok: true, version: digest };
     };
     /** What the file holds now decides: these words, someone else's, or still the old ones. */
     const compared = async (otherwise: DocumentSave): Promise<DocumentSave> => {

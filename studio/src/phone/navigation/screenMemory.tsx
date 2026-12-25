@@ -63,6 +63,11 @@ export function useRemembered<T>(key: string, initial: T): [T, (value: T) => voi
   return [value, set];
 }
 
+/** What other screens remember, for a key that is only known later. */
+export function useMemoryOfScreens(): Pick<ScreenMemory, "get" | "set"> {
+  return useScreenMemory();
+}
+
 /** Forgets one remembered value, such as the last search's scroll position. */
 export function useForget(): (key: string) => void {
   const memory = useScreenMemory();

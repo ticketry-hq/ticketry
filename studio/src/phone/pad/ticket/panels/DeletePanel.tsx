@@ -40,7 +40,7 @@ export function DeletePanel({ ticket }: { ticket: PhoneTicket }) {
         {busy ? "Deleting…" : problem ? "Try again" : "Delete"}
       </button>
       <button ref={cancel} type="button" className="btn sec" onClick={closeSheet}>
-        Cancel
+        {busy ? "Close" : "Cancel"}
       </button>
     </Sheet>
   );

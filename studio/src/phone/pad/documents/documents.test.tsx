@@ -63,7 +63,7 @@ describe("documents", () => {
   });
 
   it("that were deleted while being edited keep the person's words until they are thrown away", async () => {
-    localStorage.setItem("ticketry-phone.unsent:v1", JSON.stringify({
+    localStorage.setItem("ticketry-phone.unsent:v2:demo", JSON.stringify({
       edits: { "document:doc-that-was": { text: "Only here", startedFrom: "Old", version: "1" } },
     }));
     await open("doc-that-was");
@@ -173,6 +173,8 @@ describe("attachments", () => {
     tap(await screen.findByRole("button", { name: "Keep it" }));
     tap(remove());
     tap(await screen.findByRole("button", { name: "Remove attachment" }));
+    // It is under way now, so nothing is kept by leaving.
+    expect(screen.queryByRole("button", { name: "Keep it" })).toBeNull();
     expect(await screen.findByText("Attachment removed")).toBeVisible();
     expect(screen.queryByText("sketch.svg")).toBeNull();
     act(() => goOffline(mac));

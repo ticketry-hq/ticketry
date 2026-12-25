@@ -47,11 +47,14 @@ it("shows the name Codex gave the thread, and asks again as the run moves on", a
   expect(result.current).toBe("Colour of the sky");
 });
 
-it("never covers a name the person gave", async () => {
+it.each(["Mine", "Untitled instant chat"])("never covers the name %s that the person gave", async (name) => {
+  phone.mac.conversations = [sampleConversationRow("named", { title: name, user_title: name })];
+  await phone.session.reloadConversations();
   threadTitle = "Colour of the sky";
   const { result } = open("named");
   await waitFor(() => expect(asked()).toBe(1));
-  expect(result.current).toBe("Mine");
+  await act(async () => {});
+  expect(result.current).toBe(name);
 });
 
 it("asks for no other agent's, and not while offline", async () => {

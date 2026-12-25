@@ -1,3 +1,4 @@
+import type { PhoneConversation } from "../data/phoneData";
 import { useRemembered } from "../navigation/screenMemory";
 
 /**
@@ -6,4 +7,10 @@ import { useRemembered } from "../navigation/screenMemory";
  */
 export function useStoppedHere(runId: string | null): [boolean, (value: boolean) => void] {
   return useRemembered(`stopped:${runId ?? ""}`, false);
+}
+
+/** Whether closing a conversation would still stop its agent. A failed step has not ended it. */
+export function useConversationIsLive({ id, ended }: PhoneConversation): boolean {
+  const [stoppedHere] = useStoppedHere(id);
+  return !ended && !stoppedHere;
 }

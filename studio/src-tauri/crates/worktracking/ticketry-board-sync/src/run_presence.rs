@@ -7,6 +7,11 @@ use crate::change::Change;
 
 pub(crate) const TABLE: &str = "board_run_presence";
 
+/// A T3 chat that belongs to a module and to no ticket. `run` names the row.
+fn is_conversation(run: &str) -> String {
+    format!("{run}.scope = 'instant' AND {run}.host = 't3_thread'")
+}
+
 pub(crate) fn validate(change: &Change) -> Result<(), DbErr> {
     if change.table_name == TABLE
         && (!change.present || change.row["board_mac_id"].as_str() != Some(change.mac_id.as_str()))
@@ -38,12 +43,15 @@ pub async fn install_capture(database: &impl ConnectionTrait) -> Result<(), DbEr
 
     // Copy only the observation, in the run's transaction. The first insert
     // records the initiating identity; subsequent ticks retain that identity.
+    // A conversation is observed under its module, for reading only: it never
+    // holds a ticket's workflow, and the way to its contents stays here.
+    let is_conversation = is_conversation("NEW");
     for operation in ["INSERT", "UPDATE"] {
         let name = format!("board_run_observe_{operation}");
         database.execute_unprepared(&format!(
             "DROP TRIGGER IF EXISTS {name};
              CREATE TRIGGER {name} AFTER {operation} ON agent_runs
-             WHEN NEW.scope = 'task' AND EXISTS (
+             WHEN (NEW.scope = 'task' OR ({is_conversation})) AND EXISTS (
                 SELECT 1 FROM board_sync_clock clock WHERE singleton = 1 AND applying = 0
                  AND NOT EXISTS (
                      SELECT 1 FROM board_mac_departures WHERE target_mac_id = clock.mac_id
@@ -55,14 +63,16 @@ pub async fn install_capture(database: &impl ConnectionTrait) -> Result<(), DbEr
                     mac_name, t3_environment_id, t3_thread_id
                 )
                 SELECT clock.mac_id, NEW.id, NEW.issue_id, NEW.host, NEW.agent,
-                    NEW.launch_model, NEW.launch_state, NEW.workflow_chat, NEW.started_at,
+                    NEW.launch_model, NEW.launch_state,
+                    NEW.scope = 'task' AND NEW.workflow_chat, NEW.started_at,
                     COALESCE(NEW.ended_at, NEW.lifecycle_updated_at, NEW.started_at), NEW.ended_at, NEW.closed_at,
                     CASE WHEN NEW.ended_at IS NULL THEN COALESCE(NEW.lifecycle_state, 'unknown')
                          WHEN NEW.status = 'lost' THEN 'lost' ELSE 'exited' END,
                     COALESCE(receipt.person_id, person.id),
                     COALESCE(receipt.person_name, person.name),
-                    mac.name, CASE WHEN NEW.host = 't3_thread' THEN NEW.t3_environment_id END,
-                    CASE WHEN NEW.host = 't3_thread' THEN NEW.t3_thread_id END
+                    mac.name,
+                    CASE WHEN NEW.scope = 'task' AND NEW.host = 't3_thread' THEN NEW.t3_environment_id END,
+                    CASE WHEN NEW.scope = 'task' AND NEW.host = 't3_thread' THEN NEW.t3_thread_id END
                 FROM board_sync_clock clock
                 LEFT JOIN board_macs mac ON mac.id = clock.mac_id
                 LEFT JOIN board_people person ON person.id = mac.person_id
@@ -82,6 +92,32 @@ pub async fn install_capture(database: &impl ConnectionTrait) -> Result<(), DbEr
         )).await?;
     }
     repair_move_roles(database).await
+}
+
+/// Observe the conversations that already run when capture is installed. One
+/// that waits for its person may have no next step to be noticed by, and a
+/// version before this one never published it.
+pub(crate) async fn observe_live_conversations(
+    database: &impl ConnectionTrait,
+) -> Result<(), DbErr> {
+    let observed = database
+        .query_one_raw(Statement::from_string(
+            DbBackend::Sqlite,
+            "SELECT 1 FROM sqlite_schema
+             WHERE type = 'trigger' AND name = 'board_run_observe_UPDATE'",
+        ))
+        .await?
+        .is_some();
+    if observed {
+        let is_conversation = is_conversation("agent_runs");
+        database
+            .execute_unprepared(&format!(
+                "UPDATE agent_runs SET scope = scope
+                 WHERE {is_conversation} AND ended_at IS NULL"
+            ))
+            .await?;
+    }
+    Ok(())
 }
 
 async fn repair_move_roles(database: &impl ConnectionTrait) -> Result<(), DbErr> {

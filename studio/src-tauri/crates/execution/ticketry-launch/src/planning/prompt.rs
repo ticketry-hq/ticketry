@@ -168,6 +168,9 @@ pub fn build_planning_prompt(input: &PlanningPrompt) -> String {
     prompt
 }
 
+/// Between the instructions set for every Instant launch and the person's words.
+pub(super) const INSTANT_PROMPT_SEPARATOR: &str = "\n\n";
+
 pub fn build_instant_prompt(input: &InstantPrompt) -> String {
     [input.initial_prompt.as_deref(), input.user_input.as_deref()]
         .into_iter()
@@ -175,7 +178,7 @@ pub fn build_instant_prompt(input: &InstantPrompt) -> String {
         .map(str::trim)
         .filter(|value| !value.is_empty())
         .collect::<Vec<_>>()
-        .join("\n\n")
+        .join(INSTANT_PROMPT_SEPARATOR)
 }
 
 pub fn build_document_chat_prompt(input: &DocumentChatPrompt) -> String {

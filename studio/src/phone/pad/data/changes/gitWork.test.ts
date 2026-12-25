@@ -72,3 +72,17 @@ it("does one thing at a time in a checkout, and settles a merge under its own id
   await reach("done");
   expect(ids).toEqual(["merge-1"]);
 });
+
+it("finishes a worktree that is made but may not be trusted, once and under the same id", async () => {
+  const create: GitRequest = { checkout: story, action: "createWorktree" };
+  const { git, ids, reach } = work([silence], ["half_done"]);
+  git.start(create);
+  await reach("done");
+  expect(ids).toEqual([ids[0], ids[0]]);
+
+  const quiet = work([silence, silence], ["half_done", "half_done"]);
+  quiet.git.start(create);
+  await quiet.reach("cannot_tell");
+  expect(quiet.git.read("t")).toMatchObject({ mayRetry: true });
+  expect(quiet.ids).toHaveLength(2);
+});

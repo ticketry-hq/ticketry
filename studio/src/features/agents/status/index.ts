@@ -26,7 +26,7 @@ export type {
   AutomationDeliveryMode,
   AutomationDeliveryPresentation,
 } from "./automationDelivery";
-export { isAgentlessRun, isWorkItemShellRun, SHELL_RUN_SCOPE } from "./runScopes";
+export { isAgentlessRun, isConversationElsewhere, isWorkItemShellRun, SHELL_RUN_SCOPE } from "./runScopes";
 export { ModuleLifecycleChicklets } from "./ModuleLifecycleChicklets";
 export {
   useAgentStatusRuns,

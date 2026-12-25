@@ -14,7 +14,8 @@ export interface MacText {
 }
 
 export type SaveTextResult =
-  | { readonly ok: true }
+  /** `version` is the Mac's mark of what it has now, where it keeps one. */
+  | { readonly ok: true; readonly version?: string | null }
   | { readonly ok: false; readonly message: string }
   /** Not saved: the Mac's text is another one by now. */
   | { readonly ok: false; readonly changed: MacText };
@@ -43,7 +44,7 @@ export function TextEditor({
   onDone: (saved: boolean) => void;
 }) {
   const { locked, say, sayProblem } = usePhoneShell();
-  const [kept, setDraft] = useTextDraft(draftKey);
+  const [kept, setDraft, settle] = useTextDraft(draftKey);
   const draft = kept ?? { text: mac.text, startedFrom: mac.text, version: mac.version };
   const [preview, setPreview] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -68,9 +69,11 @@ export function TextEditor({
     setProblem(null);
     const result = await save(next);
     if (result.ok) {
-      setDraft(null);
+      const isAll = settle({ sent: next.text, version: result.version });
       say("Saved");
-      if (mounted.current) onDone(true);
+      // Also when this editor is gone: one opened again on the same words is done too.
+      if (isAll) onDone(true);
+      else if (mounted.current) setBusy(false);
       return;
     }
     if (!mounted.current) {

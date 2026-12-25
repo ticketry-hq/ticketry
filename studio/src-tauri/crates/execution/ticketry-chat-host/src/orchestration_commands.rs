@@ -91,6 +91,8 @@ pub(crate) struct LaunchThread<'a> {
     pub(crate) thread_id: &'a str,
     pub(crate) project_id: &'a str,
     pub(crate) title: &'a str,
+    /// T3 replaces `title` with one it makes from the first message.
+    pub(crate) generate_title: bool,
     /// The T3 provider instance, as `provider_account` picked it.
     pub(crate) instance_id: &'a str,
     pub(crate) model: &'a str,
@@ -111,6 +113,9 @@ pub(crate) fn launch_thread(launch: &LaunchThread<'_>) -> OrchestrationCommand {
         "interactionMode": "default",
         "workspaceStrategy": {"type": "existing_worktree", "worktreePath": launch.worktree_path},
     });
+    if launch.generate_title {
+        payload["generateTitle"] = json!(true);
+    }
     if let Some((message_id, text)) = launch.initial_message {
         payload["initialMessage"] =
             json!({"messageId": message_id, "text": text, "attachments": []});
@@ -268,6 +273,7 @@ mod tests {
             thread_id: "f-existing-wt",
             project_id: payload["projectId"].as_str().unwrap(),
             title: "PROBE f-existing-wt",
+            generate_title: false,
             instance_id: ProviderInstance::ClaudeAgent.as_str(),
             model: "claude-haiku-5-5",
             runtime_mode: RuntimeMode::ApprovalRequired,
@@ -329,6 +335,7 @@ mod tests {
             thread_id: "t",
             project_id: "p",
             title: "x",
+            generate_title: true,
             instance_id: ProviderInstance::Codex.as_str(),
             model: "m",
             runtime_mode: RuntimeMode::Auto,
@@ -337,6 +344,7 @@ mod tests {
         });
         assert!(built.payload.get("initialMessage").is_none());
         assert_eq!(built.payload["runtimeMode"], "auto");
+        assert_eq!(built.payload["generateTitle"], true);
     }
 
     #[test]

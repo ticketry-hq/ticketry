@@ -1,7 +1,7 @@
 import type { PhoneConversation, PhoneRun, PhoneTicket } from "../data/phoneData";
 import { usePhoneShell } from "../parts/phoneShellContext";
-import type { RunSubject } from "../parts/runSubject";
-import { useStoppedHere } from "../parts/stoppedRuns";
+import { conversationSubject, isOverByFailure, ticketSubject, type RunSubject } from "../parts/runSubject";
+import { useConversationIsLive } from "../parts/stoppedRuns";
 import { TicketKey } from "../parts/TicketRow";
 import { Sheet } from "./Sheet";
 
@@ -27,16 +27,15 @@ function TicketActions({ run, ticket }: { run: PhoneRun; ticket: PhoneTicket }) 
       >
         View ticket
       </button>
-      <StopRow run={run} />
+      <StopRow run={run} subject={ticketSubject(ticket)} />
     </Sheet>
   );
 }
 
 function ConversationActions({ conversation }: { conversation: PhoneConversation }) {
   const { locked, showSheet } = usePhoneShell();
-  const { id, title, run, ended } = conversation;
-  const [stoppedHere] = useStoppedHere(id);
-  const live = !ended && !stoppedHere;
+  const { id, title, run } = conversation;
+  const live = useConversationIsLive(conversation);
   return (
     <Sheet label={`${title} actions`}>
       <h2 className="sheet-title">{title}</h2>
@@ -50,7 +49,7 @@ function ConversationActions({ conversation }: { conversation: PhoneConversation
           >
             Rename…
           </button>
-          <StopRow run={run} />
+          <StopRow run={run} subject={conversationSubject(conversation)} />
         </>
       )}
       <button
@@ -65,7 +64,7 @@ function ConversationActions({ conversation }: { conversation: PhoneConversation
   );
 }
 
-function StopRow({ run }: { run: PhoneRun }) {
+function StopRow({ run, subject }: { run: PhoneRun; subject: RunSubject }) {
   const { locked, showSheet } = usePhoneShell();
   return (
     <button
@@ -74,7 +73,7 @@ function StopRow({ run }: { run: PhoneRun }) {
       disabled={locked}
       onClick={() => showSheet({ kind: "stop", run })}
     >
-      {run.label === "failed" ? "Clear failed agent…" : "Stop agent…"}
+      {isOverByFailure(subject, run) ? "Clear failed agent…" : "Stop agent…"}
     </button>
   );
 }

@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 
 import type { PadPanel } from "./padPanel";
 import { ModulesPanel } from "./shell/ModulesPanel";
+import { PanelContext } from "./usePanelState";
 
 const TicketPanelHost = lazy(() => import("./ticket/TicketPanelHost"));
 const DocumentsPanelHost = lazy(() => import("./documents/DocumentsPanelHost"));
@@ -10,7 +11,11 @@ const WorkflowPanelHost = lazy(() => import("./workflow/WorkflowPanelHost"));
 
 /** Draws the one open sheet that belongs to the wide layouts. */
 export function PadPanelHost({ panel }: { panel: PadPanel }) {
-  return <Suspense fallback={null}>{sheet(panel)}</Suspense>;
+  return (
+    <PanelContext.Provider value={panel}>
+      <Suspense fallback={null}>{sheet(panel)}</Suspense>
+    </PanelContext.Provider>
+  );
 }
 
 function sheet(panel: PadPanel) {

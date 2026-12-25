@@ -50,5 +50,8 @@ export const CHANGES_SCENARIOS = {
   worktree: { at: details, arrange: show("ready") },
   "worktree-none": { at: details, arrange: show("no-worktree") },
   "worktree-create": { at: details, arrange: show("no-worktree"), press: ["Create worktree…"] },
+  "worktree-untrusted": {
+    at: details, arrange: show("untrusted-worktree"), press: ["Create worktree…", "Trust and create"],
+  },
   "worktree-discard": { at: details, arrange: show("uncommitted"), press: ["Discard…"] },
 } satisfies Record<string, DemoScenario>;

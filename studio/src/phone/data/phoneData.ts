@@ -55,14 +55,14 @@ export interface PhoneRun {
   /** The ticket's newest run. This one is shown when it needs the person more. */
   readonly newestId: string;
   /** The run a move acts on: it takes the next step or makes way for a new one. Often this one. */
-  readonly workflowRun: Pick<PhoneRun, "agent" | "label" | "otherMac"> | null;
+  readonly workflowRun: Pick<PhoneRun, "id" | "agent" | "label" | "otherMac"> | null;
 }
 
 /** A run with no other beside it on its ticket. */
 export const onlyRun = (run: Omit<PhoneRun, "newestId" | "workflowRun">): PhoneRun => ({
   ...run,
   newestId: run.id,
-  workflowRun: { agent: run.agent, label: run.label, otherMac: run.otherMac },
+  workflowRun: { id: run.id, agent: run.agent, label: run.label, otherMac: run.otherMac },
 });
 
 /** A chat with an agent that belongs to a module and to no ticket. */
@@ -205,14 +205,25 @@ export interface PhoneActions {
     name: string;
     description: string;
   }): Promise<ActionResult<{ ticketId: string }>>;
-  reply(input: { requestId: string; runId: string; text: string }): Promise<ActionResult>;
+  /**
+   * Not `confirmed`: the Mac has the reply, and may still fail to give it to the
+   * agent. The same request again says what became of it, and never sends it twice.
+   */
+  reply(input: {
+    requestId: string;
+    runId: string;
+    text: string;
+  }): Promise<ActionResult<{ confirmed: boolean }>>;
   answer(input: {
     requestId: string;
     runId: string;
     personRequestId: string;
     answer: PersonAnswer;
   }): Promise<ActionResult>;
-  /** With no `agent`, the Mac's default. The board has the conversation once this answers. */
+  /**
+   * With no `agent`, the Mac's default. The board has the conversation once
+   * this answers, ended when a repeat finds that it ran and is over.
+   */
   startConversation(input: {
     requestId: string;
     moduleId: string;

@@ -21,6 +21,11 @@ export function Sheet({
   useLayoutEffect(() => {
     (focusFirst?.current ?? panel.current)?.focus({ preventScroll: true });
   }, [focusFirst]);
+  // A pressed button is often switched off while its request runs. It then loses the focus, at once or later.
+  useLayoutEffect(() => {
+    const at = document.activeElement;
+    if (at === document.body || at?.matches(":disabled")) panel.current?.focus({ preventScroll: true });
+  });
   return (
     <>
       <button type="button" className="shade" aria-label="Close" tabIndex={-1} onClick={dismissSheet} />

@@ -13,11 +13,12 @@ use tokio_util::sync::CancellationToken;
 
 use crate::{
     admission, file_routes, graphql_routes, paired_devices::PairedDevices,
-    pairing_code::PairingCodes, pairing_routes, refusal::Refusal, run_routes, PhoneLinkConfig,
-    PhoneLinkHost,
+    pairing_code::PairingCodes, pairing_routes, refusal::Refusal, run_routes, trust_routes,
+    PhoneLinkConfig, PhoneLinkHost,
 };
 
 const BASE_PATH: &str = "/phone-link";
+const MAX_ID: usize = 200;
 
 /// What outlives turning the link off and on.
 pub(crate) struct LinkShared {
@@ -48,6 +49,7 @@ pub(crate) fn router(link: LinkState) -> Router {
         .route("/runs/{run_id}/conversation", get(run_routes::conversation))
         .route("/runs/{run_id}/reply", post(run_routes::reply))
         .route("/runs/{run_id}/answer", post(run_routes::answer))
+        .route("/worktrees/{ticket_id}/trust", post(trust_routes::trust))
         .route_layer(middleware::from_fn_with_state(
             link.clone(),
             admission::require_phone,
@@ -85,4 +87,17 @@ pub(crate) async fn to_its_end<T: Send + 'static>(
 pub(crate) fn body<T: DeserializeOwned>(text: &str) -> Result<T, Refusal> {
     serde_json::from_str(text)
         .map_err(|error| Refusal::invalid_request(format!("The request is not valid: {error}")))
+}
+
+pub(crate) fn checked_id(id: &str, what: &str) -> Result<(), Refusal> {
+    checked_length(id, what, MAX_ID)
+}
+
+pub(crate) fn checked_length(id: &str, what: &str, most: usize) -> Result<(), Refusal> {
+    if id.trim().is_empty() || id.len() > most || id.chars().any(char::is_control) {
+        return Err(Refusal::invalid_request(format!(
+            "The {what} id is not valid."
+        )));
+    }
+    Ok(())
 }

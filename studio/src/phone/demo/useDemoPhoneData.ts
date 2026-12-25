@@ -22,21 +22,25 @@ const noFolder = (module: PhoneModule | undefined) =>
     ? null
     : `${module?.name ?? "This module"} has no folder on your Mac, so an agent has nowhere to work. Link one in Ticketry on the Mac.`;
 
+/** Also one whose tab is hidden on the Mac. */
+const findModule = ({ modules, hiddenModules }: DemoState, moduleId: string | null) =>
+  [...modules, ...hiddenModules].find(({ id }) => id === moduleId);
+
 const conversationOptions = (state: DemoState, moduleId: string): ConversationOptions => ({
-  blocked: noFolder(state.modules.find((module) => module.id === moduleId)),
-  agents: ["claude", "codex"],
+  blocked: noFolder(findModule(state, moduleId)),
+  agents: state.agents,
 });
 
 function startOptions(state: DemoState, ticketId: string): StartOptions {
   const find = (id: string) => state.tickets.find((ticket) => ticket.id === id);
   const ticket = find(ticketId)!;
-  const module = state.modules.find((other) => other.id === ticket.moduleId);
+  const module = findModule(state, ticket.moduleId);
   const children = state.tickets.filter((other) => other.parentId === ticketId);
   const open = children.filter((child) => !isMet(child));
   return {
     blocked: noFolder(module),
     waitingFor: ticket.blockedBy.map(find).filter((other): other is DemoTicket => !isMet(other)),
-    agents: ["claude", "codex"],
+    agents: state.agents,
     suggestedAgent: "claude",
     savedModel: ticketId === demoId(915) ? "Opus 5.6" : null,
     buildNow: ticket.stateId === "ideas" && !children.length ? { targetState: "Implement" } : null,
@@ -85,8 +89,11 @@ export function useDemoPhoneData(mac: DemoMac): PhoneData {
       connection,
       actions: mac.actions,
       retry: () => {
-        mac.change({ boardProblem: "loading" });
-        setTimeout(() => mac.change({ boardProblem: null, connection: { state: "live" } }), 900);
+        // A board that is there stays while the Mac is asked again.
+        if (mac.read().boardProblem) mac.change({ boardProblem: "loading" });
+        setTimeout(() => mac.change({
+          boardProblem: null, unreadChats: {}, connection: { state: "live" },
+        }), mac.pace.answer * 2);
       },
       disconnect: async () => mac.change({ boardProblem: null }),
       moveOptions: (ticketId) => moveOptions(mac, ticketId),
@@ -123,13 +130,17 @@ function useDemoDetail(mac: DemoMac, ticketId: string): Loaded<TicketDetail> {
 }
 
 function useDemoChat(mac: DemoMac, runId: string | null): Loaded<RunConversation> {
-  const { chats, connection } = useSyncExternalStore(mac.subscribe, mac.read);
+  const { chats, unreadChats, connection } = useSyncExternalStore(mac.subscribe, mac.read);
   const chat = runId ? chats[runId] : undefined;
+  const unread = runId ? unreadChats[runId] : undefined;
   return useMemo(() => {
     if (!runId) return { status: "loading" };
     // As on a real phone: a chat once read stays readable, a new one needs the Mac.
-    if (connection.state === "live") mac.readChats.add(runId);
-    else if (!mac.readChats.has(runId)) return { status: "failed", message: "Your Mac is offline." };
+    if (!mac.readChats.has(runId)) {
+      if (connection.state !== "live") return { status: "failed", message: "Your Mac is offline." };
+      if (unread) return unread;
+      mac.readChats.add(runId);
+    }
     return chat ? { status: "ready", value: chat } : { status: "failed", message: CLOSED };
-  }, [mac, runId, chat, connection.state]);
+  }, [mac, runId, chat, unread, connection.state]);
 }

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef } from "react";
 
 import type { PhoneBoard, PhoneTicket } from "../../../data/phoneData";
 import { usePhoneShell } from "../../../parts/phoneShellContext";
@@ -7,6 +7,7 @@ import { useSheetAction } from "../../../sheets/useSheetAction";
 import { usePadData } from "../../data/padData";
 import type { TicketType } from "../../data/ticket/ticketData";
 import { useTextDraft } from "../../editor/useTextDraft";
+import { usePanelState } from "../../usePanelState";
 
 /** Like the ones already there; else what a Story is built from; else the ticket's own type. */
 function usualType(board: PhoneBoard, ticket: PhoneTicket, types: readonly TicketType[]): string {
@@ -20,9 +21,9 @@ export function SubTicketPanel({ ticket }: { ticket: PhoneTicket }) {
   const { board, locked, closeSheet, say } = usePhoneShell();
   const { busy, problem, run } = useSheetAction();
   const types = data.useTicketTypes();
-  const [chosenType, setType] = useState<string | null>(null);
+  const [chosenType, setType] = usePanelState<string | null>("sub-ticket-type", null);
   const typeId = chosenType ?? usualType(board, ticket, types);
-  const [draft, setDraft] = useTextDraft(`sub-ticket:${ticket.id}`);
+  const [draft, setDraft, settle] = useTextDraft(`sub-ticket:${ticket.id}`);
   const text = draft?.text ?? "";
   const name = text.trim();
   const field = useRef<HTMLInputElement>(null);
@@ -30,7 +31,7 @@ export function SubTicketPanel({ ticket }: { ticket: PhoneTicket }) {
   const add = () => {
     if (!name || busy || locked) return;
     void run("Sub-ticket", data.addSubTicket({ parentId: ticket.id, typeId, name }), (_, stillOpen) => {
-      setDraft(null);
+      settle({ sent: text });
       if (stillOpen) closeSheet();
       say("Sub-ticket added");
     });

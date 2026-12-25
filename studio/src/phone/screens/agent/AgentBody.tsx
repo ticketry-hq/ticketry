@@ -1,11 +1,15 @@
+import type { ReactNode } from "react";
+
 import type { PhoneRun } from "../../data/phoneData";
 import { ENDED_WORDS } from "../../parts/boardSelectors";
 import { isPendingRun } from "../../parts/pendingStarts";
 import { usePhoneShell } from "../../parts/phoneShellContext";
-import type { RunSubject } from "../../parts/runSubject";
+import { isOverByFailure, type RunSubject } from "../../parts/runSubject";
 import { useStoppedHere } from "../../parts/stoppedRuns";
-import { AgentChat, ENDED_HERE, ENDED_THERE } from "./AgentChat";
+import { AgentChat } from "./AgentChat";
+import { ENDED_HERE, ENDED_THERE } from "./ChatTail";
 import { StartAgain } from "./StartAgain";
+import { UnsentWordsOfTicket } from "./UnsentWords";
 
 export interface AgentStanding {
   readonly status: "live" | "stopped" | "ended";
@@ -17,15 +21,16 @@ export interface AgentStanding {
 
 /** How a run stands for the person: a stop made here counts before the board has heard of it. */
 export function useAgentStanding(subject: RunSubject, run: PhoneRun | null, live: boolean): AgentStanding {
+  const { board } = usePhoneShell();
   const [stoppedHere] = useStoppedHere(run?.id ?? null);
   const status = stoppedHere ? "stopped" : live ? "live" : "ended";
   const onThisMac = !!run && !run.otherMac;
-  const failed = status === "live" && run?.label === "failed";
+  const failed = status === "live" && isOverByFailure(subject, run);
   const conversation = subject.kind === "conversation" ? subject.conversation : null;
   const over = stoppedHere ? "Stopped" : ENDED_WORDS[conversation?.ended ?? "ended"];
-  // An ended chat can still be closed; an ended ticket run has nothing left to do.
+  // An ended chat can be closed while it is listed; an ended ticket run has nothing left to do.
   const hasMore = conversation
-    ? onThisMac && (live || conversation.ended !== null)
+    ? onThisMac && board.conversationById.has(conversation.id)
     : status === "live" && onThisMac && (!failed || run.chat) && !isPendingRun(run);
   return { status, over: status === "live" ? null : over, hasMore };
 }
@@ -39,21 +44,20 @@ export function AgentBody({
   subject,
   run,
   status,
-  draftKey,
 }: {
   subject: RunSubject;
   run: PhoneRun | null;
   status: AgentStanding["status"];
-  /** What an unsent reply is kept under, where its subject has more than one chat. */
-  draftKey?: string;
 }) {
   if (run && !run.otherMac && run.chat) {
-    return <AgentChat subject={subject} run={run} status={status} draftKey={draftKey} />;
+    return <AgentChat subject={subject} run={run} status={status} />;
   }
-  const failed = status === "live" && run?.label === "failed";
+  const failed = status === "live" && isOverByFailure(subject, run);
   return (
     <>
-      <AgentMessage text={statusOnly(run, status)} />
+      <AgentMessage text={statusOnly(run, status)}>
+        {!run && subject.kind === "ticket" && <UnsentWordsOfTicket ticket={subject.ticket} />}
+      </AgentMessage>
       {!run?.otherMac && (
         <StatusDock subject={subject} run={run} over={status !== "live" || failed} />
       )}
@@ -94,10 +98,11 @@ function StatusDock({
   );
 }
 
-export function AgentMessage({ text }: { text: string }) {
+export function AgentMessage({ text, children }: { text: string; children?: ReactNode }) {
   return (
     <main className="screen out" tabIndex={-1}>
       <p className="centered">{text}</p>
+      {children}
     </main>
   );
 }

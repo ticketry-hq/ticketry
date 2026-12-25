@@ -73,6 +73,12 @@ export const EntryView = memo(
       before.entry.detail === after.entry.detail),
 );
 
+const DELIVERY = {
+  sending: "Sending…",
+  unconfirmed: "Your Mac has it, but the agent may not yet",
+  sent: "Sent",
+} as const;
+
 export function OutgoingView({
   reply,
   locked,
@@ -84,18 +90,17 @@ export function OutgoingView({
   onRetry: (reply: OutgoingReply) => void;
   onEdit: (reply: OutgoingReply) => void;
 }) {
-  const failed = reply.status === "failed";
   return (
     <div className="entry person">
       <div className="words">
         {reply.text}
-        {!failed && (
-          <small className="delivery" role="status">
-            {reply.status === "sending" ? "Sending…" : "Sent"}
+        {reply.status !== "failed" && (
+          <small className={reply.status === "unconfirmed" ? "waits" : "delivery"} role="status">
+            {DELIVERY[reply.status]}
           </small>
         )}
       </div>
-      {failed && (
+      {reply.status === "failed" && (
         <div className="not-sent" role="alert">
           <span>{reply.problem}</span>
           <button type="button" disabled={locked} onClick={() => onRetry(reply)}>

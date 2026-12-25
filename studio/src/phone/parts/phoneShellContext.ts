@@ -38,6 +38,8 @@ export interface StartInput {
   whenTaken?(): void;
   /** With `mac`, the ticket's newest run before the move: by now that may be the new one. */
   readonly newestBefore?: string | null;
+  /** With `mac`, the unsent reply that goes on with the new run; see `goesOnFrom`. */
+  readonly replyFrom?: string | null;
 }
 
 /** What every screen and sheet needs from the shell around it. */
@@ -54,6 +56,8 @@ export interface PhoneShell {
   back(): void;
   /** Goes back because this screen has nothing left to show, unless the person already left it. */
   leave(place: Place): void;
+  /** Marks where the person is. Answers later whether they are still there, with nothing new over it. */
+  standing(): () => boolean;
   selectModule(moduleId: string | null): void;
   goHome(moduleId: string | null): void;
   showSheet(sheet: SheetRequest): void;

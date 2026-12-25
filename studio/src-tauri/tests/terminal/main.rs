@@ -14,6 +14,8 @@ mod common;
 mod agent_replacement;
 #[path = "../agent_run_create_graphql.rs"]
 mod agent_run_create_graphql;
+#[path = "../chat_conversation_name.rs"]
+mod chat_conversation_name;
 #[path = "../mcp_graph_run_mode.rs"]
 mod mcp_graph_run_mode;
 #[path = "../native_terminal_scroll_bridge.rs"]

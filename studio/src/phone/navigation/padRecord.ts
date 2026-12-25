@@ -15,12 +15,14 @@ export interface PadRecord {
   readonly lastModule: string | null;
   /** By module id: what its work area showed last. */
   readonly places: Readonly<Record<string, Place>>;
+  /** By module id: what that was opened from, oldest first, such as the Story of a review. */
+  readonly steps: Readonly<Record<string, readonly Place[]>>;
   /** By module id, then by state id or `conversations`. Only what the person changed is in it. */
   readonly folded: Readonly<Record<string, Readonly<Record<string, boolean>>>>;
   readonly columnHidden: boolean;
 }
 
-const EMPTY: PadRecord = { open: null, lastModule: null, places: {}, folded: {}, columnHidden: false };
+const EMPTY: PadRecord = { open: null, lastModule: null, places: {}, steps: {}, folded: {}, columnHidden: false };
 const storageKey = (macId: string) => `ticketry.phone.ipad:v1:${macId}`;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -54,6 +56,12 @@ function entries<T>(value: unknown, read: (one: unknown) => T | null): Record<st
   }));
 }
 
+/** Longer ways back are cut at their start. */
+const STEPS_KEPT = 8;
+
+const savedSteps = (value: unknown) =>
+  Array.isArray(value) ? value.flatMap((one) => savedPlace(one) ?? []).slice(-STEPS_KEPT) : null;
+
 const flag = (value: unknown) => (typeof value === "boolean" ? value : null);
 
 function load(macId: string): PadRecord {
@@ -64,6 +72,7 @@ function load(macId: string): PadRecord {
       open: Array.isArray(saved.open) ? saved.open.filter(text) : null,
       lastModule: text(saved.lastModule) ? saved.lastModule : null,
       places: entries(saved.places, savedPlace),
+      steps: entries(saved.steps, savedSteps),
       folded: entries(saved.folded, (one) => entries(one, flag)),
       columnHidden: saved.columnHidden === true,
     };
@@ -118,6 +127,22 @@ export function openModules(board: PhoneBoard, record: PadRecord): readonly Phon
   if (!record.open) return board.modules;
   const open = new Set(record.open);
   return board.allModules.filter(({ id }) => open.has(id));
+}
+
+/** Notes what a module shows, and the way back from it. Null when it shows nothing but its list. */
+export function withPlace(
+  { places, steps }: PadRecord,
+  moduleId: string,
+  place: Place | null,
+  before: readonly Place[],
+): Partial<PadRecord> {
+  const { [moduleId]: _place, ...otherPlaces } = places;
+  const { [moduleId]: _steps, ...otherSteps } = steps;
+  return {
+    lastModule: moduleId,
+    places: place ? { ...otherPlaces, [moduleId]: place } : otherPlaces,
+    steps: place && before.length ? { ...otherSteps, [moduleId]: before.slice(-STEPS_KEPT) } : otherSteps,
+  };
 }
 
 /** Opens or closes one module here, starting from the Mac's tabs the first time. */

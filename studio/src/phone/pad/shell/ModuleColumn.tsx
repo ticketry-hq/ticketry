@@ -19,6 +19,7 @@ import { ColumnGroup } from "./ColumnGroup";
 import { ConversationColumnRow, TicketColumnRow } from "./ColumnRow";
 import { ColumnScroll } from "./ColumnScroll";
 import { IdeaBox } from "./IdeaBox";
+import { moduleSearchKey } from "./moduleSearch";
 import { StoryRow } from "./StoryRow";
 import { waitingUnder } from "./storyWaits";
 import { useFolded } from "./useFolded";
@@ -35,7 +36,7 @@ export function ModuleColumn({
   searching: boolean;
   onSearching: (searching: boolean) => void;
 }) {
-  const [query, setQuery] = useRemembered(`module-search:${module.id}`, "");
+  const [query, setQuery] = useRemembered(moduleSearchKey(module.id), "");
   const showSearch = searching || query !== "";
   const toggle = useRef<HTMLButtonElement>(null);
   const showOrClose = () => {

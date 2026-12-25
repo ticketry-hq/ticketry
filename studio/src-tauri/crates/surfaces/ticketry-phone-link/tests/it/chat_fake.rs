@@ -14,6 +14,8 @@ use ticketry_runs::{LaunchIntent, LaunchPreparationParticipant, RunsPersistenceE
 #[derive(Default)]
 pub struct FakeChat {
     pub starts: Mutex<Vec<ChatStartRequest>>,
+    /// The answer to each start; with none set, it starts.
+    pub started: Mutex<VecDeque<Result<(), RunHostError>>>,
     /// `(run, after)` for each read.
     pub reads: Mutex<Vec<(String, Option<i64>)>>,
     pub conversations: Mutex<VecDeque<Result<ConversationRead, RunHostError>>>,
@@ -55,7 +57,7 @@ impl RunHost for FakeChat {
 
     async fn start(&self, request: ChatStartRequest) -> Result<(), RunHostError> {
         self.starts.lock().unwrap().push(request);
-        Ok(())
+        self.started.lock().unwrap().pop_front().unwrap_or(Ok(()))
     }
 
     async fn end_and_confirm(&self, _run: &str) -> Result<(), RunHostError> {

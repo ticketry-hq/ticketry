@@ -9,8 +9,8 @@ export function GitWorkStatus({ checkout }: { checkout: string }) {
   const { git } = usePadData().changes;
   const { locked } = usePhoneShell();
   const work = useGitWork(checkout);
-  const isProblem = work?.step === "refused" || work?.step === "not_done" || work?.step === "cannot_tell";
-  const mayRetry = work?.step === "not_done" || (work?.step === "cannot_tell" && work.mayRetry);
+  const isProblem = work?.step === "refused" || work?.step === "untrusted" || work?.step === "not_done" || work?.step === "cannot_tell";
+  const mayRetry = work?.step === "not_done" || work?.step === "untrusted" || (work?.step === "cannot_tell" && work.mayRetry);
   return (
     <div role="status" aria-label="Git on your Mac" className={work ? `git-status ${work.step}` : undefined}>
       {work && (

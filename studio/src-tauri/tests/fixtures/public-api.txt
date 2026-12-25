@@ -784,6 +784,7 @@ ticketry-launch|build_planning_prompt
 ticketry-launch|build_task_prompt
 ticketry-launch|chat_ticket_checkout
 ticketry-launch|compose_task_prompt
+ticketry-launch|instant_request
 ticketry-launch|materialize
 ticketry-launch|mcp_server_spec
 ticketry-launch|planning_reason

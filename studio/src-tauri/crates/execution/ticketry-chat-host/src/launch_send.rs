@@ -13,6 +13,7 @@ use ticketry_entities::agent_run;
 use ticketry_launch::RunHostError;
 
 use crate::chat_endpoint::{ChatEndpoint, SupervisedEndpoint};
+use crate::chat_name::{generates_name, UNNAMED_CHAT};
 use crate::command_journal::{CommandJournal, JournaledCommand};
 use crate::launch_participant::{launch_inputs, LaunchInputs};
 use crate::launch_service::ChatRunHost;
@@ -156,7 +157,8 @@ impl ChatRunHost {
             command_id: &command.command_id,
             thread_id: &command.thread_id,
             project_id: &project,
-            title: "Ticketry chat",
+            title: UNNAMED_CHAT,
+            generate_title: generates_name(&inputs.provider),
             instance_id: &account,
             model: inputs
                 .model

@@ -40,11 +40,11 @@ const conflict = (data: WorktreeMergeRecoveryQuery) => conflictOf(data.worktree_
 /** Worktrees of the Mac's own parallel runs come and go with them. */
 const TICKETS_ONLY = { ephemeral: { eq: false } };
 
-export function liveChangesData(_: LivePadOptions): ChangesData {
+export function liveChangesData({ link }: LivePadOptions): ChangesData {
   /** Told when something was done to a checkout from here. */
   const acted = createChangeSignal();
   const git = createGitWork({
-    perform: performGitAction,
+    perform: (request, operationId) => performGitAction(link, request, operationId),
     remember: rememberGitFacts,
     check: checkGitAction,
     onChanged: () => acted.emitAll(),
@@ -73,6 +73,7 @@ export function liveChangesData(_: LivePadOptions): ChangesData {
 
   return {
     git,
+    refresh: () => acted.emitAll(),
     useCheckouts: (moduleId) => useFreshRead({
       document: CurrentWorktreesDocument,
       variables: { moduleId: compactWorktrackerId(moduleId), editionFilter: TICKETS_ONLY },

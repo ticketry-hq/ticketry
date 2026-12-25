@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { configure, fireEvent, render, screen } from "@testing-library/react";
 
 import { PhoneDataProvider } from "../data/phoneData";
 import type { Place } from "../navigation/navigationStack";
@@ -7,6 +7,9 @@ import { PhoneShell } from "../screens/PhoneShell";
 import { DemoMac } from "./demoMac";
 import { arrangeUsual } from "./demoScenarios";
 import { useDemoPhoneData } from "./useDemoPhoneData";
+
+// The iPad's parts load when first shown, which takes over a second on a busy machine.
+configure({ asyncUtilTimeout: 5000 });
 
 function DemoShell({ mac }: { mac: DemoMac }) {
   return (

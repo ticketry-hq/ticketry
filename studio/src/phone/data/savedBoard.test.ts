@@ -78,10 +78,15 @@ describe("the saved board", () => {
     putBoardOnScreen();
     saveBoard("mac-1", project);
     const before = localStorage.getItem(KEY);
-    const setItem = localStorage.setItem;
-    localStorage.setItem = () => { throw new DOMException("full", "QuotaExceededError"); };
-    expect(() => saveBoard("mac-1", project)).not.toThrow();
-    localStorage.setItem = setItem;
+    // Replaced whole: assigning `setItem` on a real Storage only stores an item of that name.
+    const full = vi.fn(() => { throw new DOMException("full", "QuotaExceededError"); });
+    vi.stubGlobal("localStorage", { setItem: full });
+    try {
+      expect(() => saveBoard("mac-1", project)).not.toThrow();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(full).toHaveBeenCalledOnce();
     expect(localStorage.getItem(KEY)).toBe(before);
   });
 

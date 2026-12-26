@@ -155,9 +155,19 @@ async fn an_abandoned_merge_finishes_and_a_repeat_moves_nothing() {
     let merged = repository.git(&["rev-parse", "main"]);
     assert_eq!(repository.git(&["rev-parse", "main^1"]), before);
 
-    // The first one may still be writing down how it went.
-    tokio::time::sleep(Duration::from_millis(500)).await;
-    let again = field(&phone, "worktree_merge", MERGE, asked).await;
+    // Until the first one has written down how it went, the Mac refuses a repeat.
+    let written = tokio::time::Instant::now() + Duration::from_secs(20);
+    let again = loop {
+        let answer = phone.graphql(MERGE, asked.clone()).await;
+        if answer["errors"].is_null() {
+            break answer["data"]["worktree_merge"].clone();
+        }
+        let held = answer["errors"][0]["message"]
+            .as_str()
+            .is_some_and(|message| message.contains("leased by another worker"));
+        assert!(held && tokio::time::Instant::now() < written, "{answer}");
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    };
     assert_eq!(again["outcome"], "merged");
     assert_eq!(repository.git(&["rev-parse", "main"]), merged);
     assert_eq!(times_run(&marks), 1);

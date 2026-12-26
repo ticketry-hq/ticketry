@@ -48,6 +48,17 @@ if [[ $mode != e2e && $# -gt 0 ]]; then
   echo 'Only the e2e mode accepts additional arguments.' >&2
   exit 2
 fi
+if [[ $(uname -s) == Darwin && -f $HOME/.config/ticketry-cloud/config.json &&
+      ${GITHUB_ACTIONS:-} != true && ${CI:-} != true && ${TICKETRY_LOCAL:-} != 1 ]]; then
+  case "$mode" in
+    rust) job=rust-test ;;
+    all) job=check ;;
+    frontend|graphql) job=$mode ;;
+    e2e) exec bun run --cwd studio test:e2e "$@" ;;
+    *) echo "Unknown check: $mode" >&2; exit 2 ;;
+  esac
+  exec "$HOME/.local/bin/ticketry-cloud" "$job" . "$edition_name"
+fi
 case "$mode" in
   frontend) frontend ;;
   rust) rust ;;

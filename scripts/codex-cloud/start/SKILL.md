@@ -30,9 +30,10 @@ for the browser suite; Playwright starts its own isolated runtime. Additional
 Playwright arguments can follow `e2e`. Use `check.sh all` to validate a prepared
 environment before publishing it.
 
-Repository refresh does not rerun installation. If dependencies change, rerun
-`bash scripts/codex-cloud/install.sh` in this task. Update and republish the
-environment when future tasks need the new prepared dependencies.
+Repository refresh does not rerun installation. If bun.lock changes, run
+`bun install --frozen-lockfile`. Use Cargo with `--locked` for Rust changes.
+The OS installer is for environment setup only. Report missing system
+dependencies so the environment owner can update and republish it.
 
 Cloud checks exclude the shipping Tauri package and `ticketry-desktop`. Native
 AppKit/libghostty, shipping-package integration tests, desktop E2E, and release

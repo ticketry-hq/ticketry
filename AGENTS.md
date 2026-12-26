@@ -7,6 +7,22 @@ This repository owns the complete Ticketry desktop application: the React
 frontend, Tauri shell, in-process Rust services, MCP listener, and generated
 GraphQL contracts required by that application.
 
+## Build routing on enrolled Macs
+
+On macOS with `~/.config/ticketry-cloud/config.json`, use
+`~/.local/bin/ticketry-cloud build . both` for portable frontend and Rust
+builds. Use `rust-test`, `test`, `typecheck`, `acceptance`, `graphql`, `e2e`
+or `check` instead of `build` for those checks. Choose `core` or `pocock` for
+one edition. Use the current worktree and review and stage new files first.
+Never push a branch solely to run checks. Report Cloud failures without
+automatically retrying locally. See [Cloud builds](scripts/codex-cloud/README.md).
+
+Keep focused unit tests, development servers, desktop, native Ghostty, signing
+and packaging local. Use `TICKETRY_LOCAL=1` for explicitly requested local
+runs. In Linux Cloud, CI and unenrolled checkouts run repo commands directly.
+
+## Feature verification
+
 Before changing or verifying a feature, read the
 [feature map](docs/feature-map/README.md) for its entry points, surfaces,
 verification paths and known coverage gaps. Update the map in the same change

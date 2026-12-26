@@ -1,0 +1,68 @@
+# The iPhone and iPad app around the Rust library. `bun run phone:iphone` builds the
+# library and the icon into `generated/`, then turns this into an Xcode project.
+#
+# Kept by hand rather than made by `tauri ios init`: that project builds only
+# with Xcode's iOS platform download, several gigabytes that hold the simulator.
+# With no asset catalog and no storyboard, the SDK inside Xcode is enough.
+name: TicketryPhone
+options:
+  deploymentTarget:
+    iOS: "16.4"
+targets:
+  TicketryPhone:
+    type: application
+    platform: iOS
+    sources:
+      - main.mm
+      - single_scene.mm
+      - path: generated/icons
+        buildPhase: resources
+    info:
+      path: generated/Info.plist
+      properties:
+        CFBundleDisplayName: Ticketry
+        CFBundleShortVersionString: "1.0"
+        CFBundleVersion: "1"
+        LSRequiresIPhoneOS: true
+        UILaunchScreen: {}
+        # Without a scene here the app is stopped at launch on iOS 27. tao adopts
+        # scenes only when several are allowed; single_scene.mm keeps it to one.
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+          UISceneConfigurations:
+            UIWindowSceneSessionRoleApplication:
+              - UISceneConfigurationName: TaoScene
+                UISceneDelegateClassName: TaoSceneDelegate
+        UIUserInterfaceStyle: Dark
+        UIRequiredDeviceCapabilities: [arm64]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        # All four, or iPadOS gives the app no split view.
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        CFBundleIcons:
+          CFBundlePrimaryIcon:
+            CFBundleIconFiles: [AppIcon60x60]
+        CFBundleIcons~ipad:
+          CFBundlePrimaryIcon:
+            CFBundleIconFiles: [AppIcon60x60, AppIcon76x76, AppIcon83.5x83.5]
+    settings:
+      base:
+        PRODUCT_NAME: Ticketry Phone
+        PRODUCT_BUNDLE_IDENTIFIER: com.ticketry.phone
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ARCHS: arm64
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: Apple Development
+        LIBRARY_SEARCH_PATHS: $(inherited) $(PROJECT_DIR)/generated $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos
+        OTHER_LDFLAGS: $(inherited) -lticketry_phone_lib -lc++
+    dependencies:
+      - sdk: CoreGraphics.framework
+      - sdk: Metal.framework
+      - sdk: QuartzCore.framework
+      - sdk: Security.framework
+      - sdk: SystemConfiguration.framework
+      - sdk: UIKit.framework
+      - sdk: WebKit.framework

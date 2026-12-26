@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { PhoneOverview } from "../../runtime";
 import { SETTINGS_FIELD_CLASS, settingsButtonClass } from "../../shared/ui/SettingsPrimitives";
-import { CopyCommand } from "./CopyCommand";
-import { PhoneBusyText, PhoneStatusText, type PhoneTone } from "./PhoneStatusMarks";
+import { CopyCommand } from "../../shared/ui/CopyCommand";
+import { BusyText, StatusText, type StatusTone } from "../../shared/ui/StatusText";
 import { addressVerdictCopy, invalidAddressCopy, PHONE_COPY } from "./phonePairingCopy";
 import { tailscaleSteps } from "./phoneRouteGuide";
 
@@ -21,7 +21,7 @@ interface AddressRouteProps {
   readonly onDraftEdited: (edited: boolean) => void;
 }
 
-function verdictTone(overview: PhoneOverview): PhoneTone {
+function verdictTone(overview: PhoneOverview): StatusTone {
   switch (overview.addressCheck?.verdict) {
     case "reaches":
       return "success";
@@ -75,15 +75,15 @@ export function PhoneAddressRoute({
   let verdictLine = null;
   if (savedOrigin && !edited && !overview.routeError) {
     if (!hostReady) {
-      verdictLine = <PhoneStatusText tone="neutral">{COPY.savedNotChecked}</PhoneStatusText>;
+      verdictLine = <StatusText tone="neutral">{COPY.savedNotChecked}</StatusText>;
     } else if (checking) {
-      verdictLine = <PhoneBusyText busy>{COPY.checking}</PhoneBusyText>;
+      verdictLine = <BusyText busy>{COPY.checking}</BusyText>;
     } else {
       const text = verdict
         ? addressVerdictCopy(verdict, overview.phoneApp.protocol)
         : COPY.couldNotCheck;
       verdictLine = (
-        <PhoneStatusText
+        <StatusText
           tone={verdictTone(overview)}
           action={reaches ? null : (
             <button type="button" onClick={onCheckAgain} className={settingsButtonClass("secondary", "py-0.5")}>
@@ -93,7 +93,7 @@ export function PhoneAddressRoute({
         >
           {text}
           {reaches ? <> {COPY.reachesFollowUp}</> : null}
-        </PhoneStatusText>
+        </StatusText>
       );
     }
   }
@@ -101,7 +101,7 @@ export function PhoneAddressRoute({
   return (
     <div className="flex flex-col gap-3">
       {overview.routeError ? (
-        <PhoneStatusText tone="attention" live={false}>{COPY.unreadable}</PhoneStatusText>
+        <StatusText tone="attention" live={false}>{COPY.unreadable}</StatusText>
       ) : null}
       <form onSubmit={(event) => void save(event)} className="flex flex-col gap-1">
         <label htmlFor={fieldId} className="text-sm text-text-secondary">{COPY.field}</label>
@@ -129,10 +129,10 @@ export function PhoneAddressRoute({
           >
             {COPY.save}
           </button>
-          <PhoneBusyText busy={saving}>{COPY.saving}</PhoneBusyText>
+          <BusyText busy={saving}>{COPY.saving}</BusyText>
         </div>
         {invalidWhy ? (
-          <PhoneStatusText id={errorId} tone="danger">{invalidAddressCopy(invalidWhy)}</PhoneStatusText>
+          <StatusText id={errorId} tone="danger">{invalidAddressCopy(invalidWhy)}</StatusText>
         ) : null}
       </form>
       {verdictLine ? <div id={verdictId} tabIndex={-1} data-phone-verdict="">{verdictLine}</div> : null}

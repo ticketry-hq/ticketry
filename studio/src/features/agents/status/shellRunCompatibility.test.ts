@@ -12,8 +12,10 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { isAgentlessRun, SHELL_RUN_SCOPE } from "./runScopes";
 import {
   MODULE_LIFECYCLE_STATES,
+  selectModuleLifecycleChips,
   selectModuleLifecycleCounts,
   selectScratchLifecycleChips,
+  selectScratchRunIds,
   selectTaskRunCount,
 } from "./selectors";
 import { useAgentStatusStore } from "./testStore";
@@ -98,6 +100,27 @@ describe("a run with no agent", () => {
     expect(stored.agent).toBe("codex");
     expect(stored.scope).toBe("task");
     expect(stored.state).toBe("working");
+  });
+});
+
+describe("a conversation on another Mac", () => {
+  const location = {
+    mac_id: "mac-2", mac_name: "Mini", source_run_id: "source", remote: true, last_known: false,
+    person_id: null, person_name: null, t3_environment_id: null, t3_thread_id: null,
+  };
+
+  it("is in no module's badge or tabs here, where nothing can open it; a ticket's run there still counts", () => {
+    const { upsertRun } = useAgentStatusStore.getState();
+    upsertRun(agentRun({
+      agent_run_id: "talk", task_id: null, host: "t3_thread", state: "needs_input", board_location: location,
+    }));
+    upsertRun(agentRun({ agent_run_id: "ticket", host: "t3_thread", board_location: location }));
+
+    const data = useAgentStatusStore.getState();
+    expect(selectModuleLifecycleCounts(data, "module-1")).toMatchObject({ needs_input: 0, working: 1 });
+    expect(selectModuleLifecycleChips(data, "module-1")).toEqual([{ state: "working", count: 1 }]);
+    expect(selectScratchRunIds(data, "project-1", "module-1")).toEqual([]);
+    expect(selectTaskRunCount(data, "task-1")).toBe(1);
   });
 });
 

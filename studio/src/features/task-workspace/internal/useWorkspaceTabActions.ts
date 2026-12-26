@@ -1,4 +1,4 @@
-import { useRef, useState, type MutableRefObject } from "react";
+import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import type {
   DesignDoc,
   ResumableTerminalSession,
@@ -20,9 +20,9 @@ import {
 import type { PendingTerminalTarget } from "./useRememberPendingTerminalTarget";
 import { closeTerminalTab } from "./closeTerminalTab";
 import { selectChatTab } from "../../workspace-state/selectChatTab";
+import { registerTaskLaunchIntent } from "../../workspace-state/taskLaunchIntent";
 import { rememberStudioWorkspaceTarget } from "../../workspace-state/studioWorkspaceTarget";
 import type { TaskWorkspaceTabIdentity } from "./useTaskWorkspaceTabNavigation";
-import type { WorkspaceLauncherContext } from "../types";
 import {
   openModuleChangesWorkspace,
   openTaskChangesWorkspace,
@@ -61,7 +61,6 @@ export function useWorkspaceTabActions({
   documents,
   sessions,
   isEditView,
-  launchContext,
   engageTab,
   cancelRestoration,
   captureIntent,
@@ -79,7 +78,6 @@ export function useWorkspaceTabActions({
   documents: readonly DesignDoc[];
   sessions: Readonly<Record<string, SessionMeta>>;
   isEditView: boolean;
-  launchContext: WorkspaceLauncherContext | null;
   engageTab: (tab: TaskWorkspaceTabIdentity) => void;
   cancelRestoration: () => void;
   captureIntent: () => (() => boolean);
@@ -166,15 +164,28 @@ export function useWorkspaceTabActions({
     setEditViewZone(zone);
   }
 
-  function beginTaskAgentLaunch(): ((sessionId: string) => void) | void {
-    if (!bucket) return;
+  /** A scratch launch the person committed to outranks a pending restore. */
+  function beginScratchLaunch(): void {
+    if (bucket) cancelRestoration();
+  }
+
+  /**
+   * The agent picker opens the session and activates the terminal surface
+   * itself. The run has no durable id yet, so the workspace arms the handoff
+   * that persists its target once the id arrives.
+   */
+  const beginTaskLaunch = useRef<() => ((sessionId: string) => void) | void>(() => {});
+  beginTaskLaunch.current = () => {
     cancelRestoration();
     const isCurrent = captureIntent();
     return (sessionId) => {
-      if (!isCurrent()) return;
-      rememberLaunchedTaskAgent(sessionId, isCurrent);
+      if (isCurrent()) rememberPendingTerminalRef.current = { sessionId, isCurrent };
     };
-  }
+  };
+  useEffect(() => {
+    if (!bucket || owner !== "studio") return;
+    return registerTaskLaunchIntent(bucket, () => beginTaskLaunch.current());
+  }, [bucket, owner]);
 
   function closeWorkspaceDocument(docId: string): void {
     if (!bucket) return;
@@ -266,20 +277,6 @@ export function useWorkspaceTabActions({
     }
   }
 
-  /**
-   * A task run launched from `＋ Agent` must survive leaving and re-entering
-   * the ticket (CODING-1436). The agent picker opens the session and activates
-   * the terminal surface itself; the run has no durable id yet, so the only
-   * thing left for the workspace is to arm the pending-terminal handoff that
-   * persists `{ kind: "terminal", agentRunId }` once the id arrives.
-   */
-  function rememberLaunchedTaskAgent(sessionId: string, isCurrent = captureIntent()): void {
-    if (!bucket || !launchContext || launchContext.kind !== "task") return;
-    if (owner === "studio" && isCurrent()) {
-      rememberPendingTerminalRef.current = { sessionId, isCurrent };
-    }
-  }
-
   return {
     selectWorkspaceTab,
     activateWorkspaceTerminal,
@@ -289,8 +286,7 @@ export function useWorkspaceTabActions({
     reopenWorkspaceDocument,
     closeWorkspaceTerminal,
     resumeWorkspaceTerminal,
-    beginTaskAgentLaunch,
-    rememberLaunchedTaskAgent,
+    beginScratchLaunch,
     resumingRunIds,
   };
 }

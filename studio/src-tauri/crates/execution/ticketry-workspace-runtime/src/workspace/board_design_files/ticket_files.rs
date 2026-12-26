@@ -14,7 +14,7 @@ use ticketry_entities::{BoardDesignFileColumn, BoardDesignFileEntity};
 use super::{
     capture::{capture, LocalVersion},
     file_decision::{decide, BoardDesignFile, FileDecision, Recorded},
-    local_files::{discovered, observe, Observation},
+    local_files::{discovered, observe, read_again, Observation},
     materialization::{directory_chain_is_local, materialize, Materialization},
     observations::{record_declined, record_observed},
     reconcile::{ModuleFolder, Pass},
@@ -118,7 +118,7 @@ async fn reconcile_path(
         Err(error) => return Err(error.to_string()),
     };
     let (current, bytes) = match &observed {
-        Observation::File { digest, bytes } => (Some(digest.as_str()), Some(bytes.as_slice())),
+        Observation::File { digest, bytes } => (Some(digest.as_str()), bytes.as_deref()),
         Observation::Absent => (None, None),
         Observation::Oversized(size) => {
             if let Some(project) = ticket.scope.project_id.as_deref() {
@@ -168,6 +168,15 @@ async fn reconcile_path(
             true
         }
         FileDecision::Capture => {
+            let reread = match current {
+                Some(digest) if bytes.is_none() => {
+                    let Some(bytes) = remembered_bytes(ticket.root, path, digest).await? else {
+                        return skip;
+                    };
+                    Some(bytes)
+                }
+                _ => None,
+            };
             let version = LocalVersion {
                 scope: ticket.scope,
                 id: &id,
@@ -175,7 +184,7 @@ async fn reconcile_path(
                 root: ticket.identity,
                 directory_present: ticket.directory_present,
                 digest: current,
-                bytes,
+                bytes: bytes.or(reread.as_deref()),
             };
             capture(pass.database, &pass.actor, pass.blobs, version).await?
         }
@@ -186,6 +195,27 @@ async fn reconcile_path(
     Ok(PathOutcome {
         written,
         unchanged_document: false,
+    })
+}
+
+/// The content behind a remembered digest. `None` leaves a file that changed
+/// in the meantime for the next pass.
+async fn remembered_bytes(
+    root: &Path,
+    path: &str,
+    remembered: &str,
+) -> Result<Option<Vec<u8>>, String> {
+    let (root, full_path) = (root.to_owned(), root.join(path));
+    let observed = tokio::task::spawn_blocking(move || read_again(&root, &full_path))
+        .await
+        .map_err(|error| error.to_string())?;
+    Ok(match observed {
+        Ok(Observation::File { digest, bytes }) if digest == remembered => bytes,
+        Ok(_) => None,
+        Err(error) => {
+            eprintln!("Ticketry could not read shared design file {path}: {error}");
+            None
+        }
     })
 }
 

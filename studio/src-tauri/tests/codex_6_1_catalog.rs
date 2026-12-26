@@ -11,11 +11,20 @@ mod support;
 
 #[tokio::test]
 async fn codex_6_1_default_and_model_identity_survive_reopening() {
+    assert_default_survives_reopening("gpt-6.1-sol", "ultra").await;
+}
+
+#[tokio::test]
+async fn codex_6_3_astra_default_and_model_identity_survive_reopening() {
+    assert_default_survives_reopening("gpt-6.3-astra", "persistent").await;
+}
+
+async fn assert_default_survives_reopening(name: &str, reasoning: &str) {
     let (directory, database) = support::fixture().await;
     install_final_schema_migrations(&database).await.unwrap();
     support::assert_final(&database).await;
     let model = agent_model::Entity::find()
-        .filter(agent_model::Column::Name.eq("gpt-6.1-sol"))
+        .filter(agent_model::Column::Name.eq(name))
         .one(&database)
         .await
         .unwrap()
@@ -24,7 +33,7 @@ async fn codex_6_1_default_and_model_identity_survive_reopening() {
         provider: "codex".into(),
         profile: None,
         model: Some(model.name.clone()),
-        reasoning: Some("ultra".into()),
+        reasoning: Some(reasoning.into()),
     };
     let service = ProviderCatalogService::new(database.clone());
     let saved = service
@@ -48,7 +57,7 @@ async fn codex_6_1_default_and_model_identity_survive_reopening() {
     let models = catalog
         .agent_models
         .iter()
-        .filter(|row| row.name == "gpt-6.1-sol")
+        .filter(|row| row.name == name)
         .collect::<Vec<_>>();
     assert_eq!(models.len(), 1);
     assert_eq!(models[0].id, model.id);

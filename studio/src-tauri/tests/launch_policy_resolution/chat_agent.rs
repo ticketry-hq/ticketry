@@ -9,7 +9,7 @@ fn hyphenated(id: &str) -> String {
     uuid::Uuid::parse_str(id).unwrap().hyphenated().to_string()
 }
 
-fn occurrence(id: &str, revision: u32) -> String {
+pub(super) fn occurrence(id: &str, revision: u32) -> String {
     format!(
         "INSERT INTO worktracker_transitionoccurrence (
             occurrence_id, version, issue_id, project_id, issue_type_id,

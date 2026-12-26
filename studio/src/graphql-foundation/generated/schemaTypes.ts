@@ -766,11 +766,13 @@ export type IdentityFilterInput = {
 
 export type InstantRunTicket = {
   __typename?: 'InstantRunTicket';
+  agent?: Maybe<Scalars['String']['output']>;
   agent_run_id: Scalars['String']['output'];
   closed_at?: Maybe<Scalars['String']['output']>;
   end_kind?: Maybe<Scalars['String']['output']>;
   ended_at?: Maybe<Scalars['String']['output']>;
   host: Scalars['String']['output'];
+  module_id: Scalars['String']['output'];
   outside_activity_at?: Maybe<Scalars['String']['output']>;
   started_at: Scalars['String']['output'];
   t3_thread_id?: Maybe<Scalars['String']['output']>;
@@ -1032,6 +1034,7 @@ export type Mutation = {
   update_issue_type: WorktrackerIssuetype;
   update_issue_type_transition: WorktrackerIssuetypetransition;
   update_keybinding_setting: KeybindingSetting;
+  update_launch_choice_setting: KeybindingSetting;
   update_module_presentation: WorktrackerModulepresentation;
   update_person: BoardPeople;
   update_project: WorktrackerProject;
@@ -1420,6 +1423,12 @@ export type MutationUpdate_Keybinding_SettingArgs = {
 };
 
 
+export type MutationUpdate_Launch_Choice_SettingArgs = {
+  target: Scalars['String']['input'];
+  value?: InputMaybe<Scalars['Json']['input']>;
+};
+
+
 export type MutationUpdate_Module_PresentationArgs = {
   module_id: Scalars['String']['input'];
   tab_hidden: Scalars['Boolean']['input'];
@@ -1711,6 +1720,7 @@ export type Query = {
   instant_run_ticket_title?: Maybe<Scalars['String']['output']>;
   instant_run_tickets: Array<InstantRunTicket>;
   keybinding_setting?: Maybe<KeybindingSetting>;
+  launch_choice_setting?: Maybe<KeybindingSetting>;
   launch_skill_availability: LaunchSkillAvailabilityPayload;
   migrationProbes: MigrationProbesConnection;
   moduleLinks: ModuleLinksConnection;
@@ -1855,7 +1865,7 @@ export type QueryInstant_Run_Ticket_TitleArgs = {
 
 
 export type QueryInstant_Run_TicketsArgs = {
-  module_id: Scalars['String']['input'];
+  module_id?: InputMaybe<Scalars['String']['input']>;
   project_id: Scalars['String']['input'];
 };
 

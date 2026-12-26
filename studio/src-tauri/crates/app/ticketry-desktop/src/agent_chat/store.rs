@@ -6,6 +6,7 @@ use tauri::{AppHandle, Runtime, Url, Webview, WebviewBuilder, WebviewUrl};
 use tokio::sync::oneshot;
 
 use super::view_builder::hidden_chat_child;
+use super::view_ending::close_with_page;
 
 /// Namespace for Ticketry's named WKWebsiteDataStores (macOS 14 and later).
 const CHAT_STORE_NAMESPACE: [u8; 16] = [
@@ -73,7 +74,7 @@ pub(crate) async fn clear_chat_store<R: Runtime>(
     .focused(false);
     let view = hidden_chat_child(app, builder).await?;
     let cleared = clear_view_store(&view).await;
-    view.close().map_err(|error| error.to_string())?;
+    close_with_page(&view).map_err(|error| error.to_string())?;
     cleared?;
 
     const RELEASE_WAIT: Duration = Duration::from_millis(50);

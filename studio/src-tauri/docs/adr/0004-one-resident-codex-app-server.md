@@ -20,9 +20,11 @@ conversation away from the tmux-hosted CLI. A rename shares the same
 connection, mutex, request ids, timeout, and restart policy as a read, so the
 write cannot introduce a second process.
 
-The trade-off is a permanently resident process of roughly 80 MB on machines
-where Codex is installed, plus restart supervision, in exchange for bounded
-memory under load and one connection that later work can subscribe through for
+The child is stopped after a minute without a request and started again by the
+next one, so an idle machine holds no Codex process.
+
+The trade-off is a process of roughly 80 MB while titles are being read or
+written, plus restart supervision, in exchange for bounded memory under load and one connection that later work can subscribe through for
 thread notifications. When Codex is not installed the child is never started:
 every read reports the title Ticketry already has, and every rename reports the
 capability unavailable.

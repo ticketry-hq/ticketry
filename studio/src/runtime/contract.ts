@@ -1,5 +1,6 @@
 import type { ChatMoveRuntime } from "./moveChat";
 import type { T3WorktreeAdoptionRuntime } from "./t3WorktreeAdoption";
+import type { LaunchOptionsRuntime, LaunchPick } from "./launchOptions";
 import type { PrepareBoardModuleFolder } from "./moduleRepository";
 import type { BoardSharingRuntime, BoardSharingStatus } from "./boardSharing";
 import type { PlannerEndpoint } from "./plannerEndpoint";
@@ -8,11 +9,12 @@ import type { TypedDocumentNode } from "../graphql-foundation/typedDocument";
 import type { CreateGraphQlTransportProxy } from "./graphQlTransport";
 import type { LaunchkeyRuntime } from "./launchkey";
 import type { PhoneAccessRuntime } from "./phoneAccess";
+import type { PhoneLinkRuntime } from "./phoneLinkSettings";
 import type { ChatHostInstallAnswer, ChatHostInstallStatus } from "./chatHostInstallPayload";
 import type { ChatServerAnswer, ChatServerDisconnectAnswer, ChatServerMode } from "./chatServerPayload";
 import type { Edition } from "../shared/config/edition";
 
-export type StudioPlatform = "browser" | "desktop";
+export type StudioPlatform = "browser" | "desktop" | "phone";
 
 export interface RuntimeCapabilities {
   /**
@@ -326,8 +328,8 @@ export interface AgentChatRuntime {
 export interface BrowserRunItemRuntime {
   /** Whether the adapter has a chat host installed; false when it cannot say. */
   chatHostInstalled(): Promise<boolean>;
-  /** Runs the item where Rust resolves, or on `host` when a person chose. */
-  launch(issueId: string, host?: string): Promise<{ agent_run_id: string }>;
+  /** Runs the item where Rust resolves, or on `host` and with `pick` when a person chose. */
+  launch(issueId: string, host?: string, pick?: LaunchPick): Promise<{ agent_run_id: string }>;
 }
 
 /** Platform-neutral boundary consumed by the shared Studio application. */
@@ -339,6 +341,8 @@ export interface StudioRuntime {
   readonly readBoardSharingStatus?: () => Promise<BoardSharingStatus>;
   readonly chatMove?: ChatMoveRuntime;
   readonly t3WorktreeAdoption?: T3WorktreeAdoptionRuntime;
+  /** The models each Mac can start an agent with; absent in browser development. */
+  readonly launchOptions?: LaunchOptionsRuntime;
   readonly crashReports?: CrashReportsRuntime;
   /** The configured GraphQL transport used by both imperative reads and Apollo. */
   readonly graphQlTransport: CreateGraphQlTransportProxy;
@@ -393,6 +397,8 @@ export interface StudioRuntime {
   retryServices(): Promise<void>;
   /** Development T3 chat tabs; absent where the platform offers none. */
   readonly agentChat?: AgentChatRuntime;
+  /** Ticketry's own phone app, set up on this Mac. Desktop only. */
+  readonly phoneLink?: PhoneLinkRuntime;
   /** Browser development only: Run item through the adapter (D-9). */
   readonly browserRunItem?: BrowserRunItemRuntime;
   /** Re-read the current listener after background startup or a service failure. */

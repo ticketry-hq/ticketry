@@ -93,17 +93,18 @@ describe("overhaul acceptance — selected-task Details worktree", () => {
     expect(document.className).not.toMatch(/max-w-|mx-auto/);
     expect(within(details).getByTestId("status-row")).toHaveClass("px-4");
     expect(fields).toHaveClass("mt-2", "py-2");
-    // The worktree control sits in the toolbar with the run actions.
+    // Starting an agent is the box under the toolbar, not a toolbar button.
+    const startBox = await within(details).findByRole("group", { name: "Start an agent" });
+    expect(within(startBox).getByRole("button", { name: /^Run / })).toBeVisible();
+    expect(within(details).getByTestId("status-row")).not.toContainElement(startBox);
+    expect(startBox.compareDocumentPosition(document) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The worktree control sits in the toolbar after the stage.
     const actions = within(details).getByTestId("details-actions");
     const worktreeBlock = await within(actions).findByTestId("worktree-block");
-    const runNow = await within(actions).findByRole("button", { name: "Run now" });
-    const run = within(actions).getByRole("button", { name: "Run item" });
     const status = within(within(actions).getByTestId("state-picker"))
       .getByRole("button");
     const toolbarButtons = within(actions).getAllByRole("button");
-    expect(toolbarButtons.indexOf(status)).toBeLessThan(toolbarButtons.indexOf(run));
-    expect(toolbarButtons.indexOf(run)).toBeLessThan(toolbarButtons.indexOf(runNow));
-    expect(toolbarButtons.indexOf(runNow)).toBeLessThan(
+    expect(toolbarButtons.indexOf(status)).toBeLessThan(
       toolbarButtons.indexOf(within(worktreeBlock).getByRole("button", { name: "+ Worktree" })),
     );
     expect(toolbarButtons.indexOf(within(worktreeBlock).getByRole("button", { name: "+ Worktree" })))

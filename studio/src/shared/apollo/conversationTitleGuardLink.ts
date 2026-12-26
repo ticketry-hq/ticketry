@@ -3,6 +3,8 @@ import { map } from "rxjs";
 
 type JsonObject = Record<string, unknown>;
 const TICKET_TYPENAME = "InstantRunTicket";
+/** The reads of the Conversations list: the Mac app's and the phone's. */
+const LIST_OPERATIONS: ReadonlySet<string | undefined> = new Set(["InstantRunTickets", "PhoneConversations"]);
 const titleFragment = gql`
   fragment RequestGuardConversationTitle on InstantRunTicket {
     title
@@ -59,7 +61,7 @@ function guardedValue(
 /** Prevent a pre-save conversation refetch from undoing a successful rename. */
 export function createConversationTitleGuardLink(cache: InMemoryCache): ApolloLink {
   return new ApolloLink((operation, forward) => {
-    if (operation.operationName !== "InstantRunTickets") return forward(operation);
+    if (!LIST_OPERATIONS.has(operation.operationName)) return forward(operation);
     const initialGenerations = generationsAtRequestStart(cache);
     return forward(operation).pipe(map((result) => {
       if (result.data === undefined) return result;

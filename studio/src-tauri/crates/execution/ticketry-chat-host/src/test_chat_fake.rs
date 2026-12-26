@@ -1,6 +1,7 @@
 //! A chat-capable fake T3 for the launch and recovery tests: it keeps threads
 //! and projects in memory and answers `launchThread`, `message.dispatch` and
-//! `run.interrupt` the way t3@0.1.14 did in Phase 0, with switches for a
+//! `run.interrupt` the way t3@0.1.14 did in Phase 0 (a message to a busy
+//! thread waits as a queued run), with switches for a
 //! refusal, a lost reply, a lost command and an unreadable thread. The fixture around it is
 //! `test_chat_fixture.rs`.
 
@@ -19,6 +20,10 @@ use crate::orchestration_commands::{DISPATCH_COMMAND, LAUNCH_THREAD};
 #[path = "test_chat_ticket_fake.rs"]
 mod ticket;
 pub(crate) use ticket::TicketFake;
+
+#[path = "test_chat_request_fake.rs"]
+mod request;
+pub(crate) use request::{recorded_answer, RequestFake};
 
 #[path = "test_chat_shell_fake.rs"]
 mod shell;
@@ -62,6 +67,7 @@ pub(crate) struct ChatFake {
     pub(crate) interrupts: AtomicUsize,
     pub(crate) reads: AtomicUsize,
     pub(crate) ticket: TicketFake,
+    pub(crate) requests: RequestFake,
     /// The shell snapshot answers 503 while the threads stay readable.
     pub(crate) shell_unreadable: AtomicBool,
     /// Forks and subagents per thread, for `getThreadFamily`.
@@ -83,6 +89,9 @@ impl ChatFake {
             (GET_THREAD_FAMILY, _) => Some(self.family(payload)),
             (DISPATCH_COMMAND, Some("message.dispatch")) => Some(self.dispatch(payload)),
             (DISPATCH_COMMAND, Some("run.interrupt")) => Some(self.interrupt(payload)),
+            (DISPATCH_COMMAND, Some("runtime-request.respond")) => {
+                Some(self.requests.respond(self, payload))
+            }
             _ => None,
         }
     }
@@ -110,9 +119,13 @@ impl ChatFake {
             .unwrap()
             .clone()
             .unwrap_or_else(|| "running".into());
+        // Asked for a title, T3 marks the thread until it has made one.
+        let naming = (payload["generateTitle"] == true).then(|| {
+            json!({"requestId": payload["commandId"], "startedAt": "2026-12-07T10:00:00.000Z"})
+        });
         let projection = json!({
-            "thread": {"id": thread_id, "worktreePath": folder,
-                       "createdAt": "2026-12-07T10:00:00.000Z"},
+            "thread": {"id": thread_id, "worktreePath": folder, "title": payload["title"],
+                       "titleRegeneration": naming, "createdAt": "2026-12-07T10:00:00.000Z"},
             "runs": [{"id": format!("run:thread:{thread_id}:ordinal:1"), "status": status,
                       "requestedAt": "2026-12-07T10:00:00.000Z",
                       "userMessageId": payload["initialMessage"]["messageId"]}],
@@ -138,7 +151,8 @@ impl ChatFake {
         thread["messages"]
             .as_array_mut()
             .unwrap()
-            .push(json!({"id": payload["messageId"], "role": "user"}));
+            .push(json!({"id": payload["messageId"], "role": "user",
+                         "text": payload["text"], "createdBy": payload["createdBy"]}));
         // A created thread has no run until its first message starts one.
         let runs = thread["runs"].as_array_mut().unwrap();
         if runs.is_empty() {
@@ -151,6 +165,10 @@ impl ChatFake {
                 .unwrap_or_else(|| "running".into());
             runs.push(json!({"id": format!("run:thread:{thread_id}:ordinal:1"),
                              "status": status, "requestedAt": "2026-12-07T10:00:00.000Z",
+                             "userMessageId": payload["messageId"]}));
+        } else if runs.iter().any(|run| run["status"] == "running") {
+            let id = format!("run:queued:{}", runs.len() + 1);
+            runs.push(json!({"id": id, "status": "queued",
                              "userMessageId": payload["messageId"]}));
         }
         if self.drop_dispatch_reply.load(Ordering::SeqCst) {
@@ -201,15 +219,41 @@ impl ChatFake {
         }
     }
 
+    /// The live projects; like T3's, the list leaves out deleted ones.
     pub(crate) fn projects(&self) -> Response {
-        Json(json!({"projects": *self.projects.lock().unwrap()})).into_response()
+        let mut projects = self.projects.lock().unwrap().clone();
+        projects.retain(|project| project["deletedAt"].is_null());
+        Json(json!({"projects": projects})).into_response()
+    }
+
+    /// Deletes `workspace_root`'s project the way T3 does: it leaves the list
+    /// while its row, and so its id, stays.
+    pub(crate) fn delete_project(&self, workspace_root: &str) {
+        for project in self.projects.lock().unwrap().iter_mut() {
+            if project["workspaceRoot"] == workspace_root {
+                project["deletedAt"] = json!("2026-12-22T12:31:59.802Z");
+            }
+        }
     }
 
     pub(crate) fn mutate_project(&self, body: &Value) -> Response {
         if let Some((status, answer)) = self.project_answer.lock().unwrap().clone() {
             return (StatusCode::from_u16(status).unwrap(), answer).into_response();
         }
-        self.projects.lock().unwrap().push(json!({
+        // T3 takes an id once, deleted or not, and one live project per folder.
+        // It answers both refusals alike (0.1.14 and 0.1.17).
+        let mut projects = self.projects.lock().unwrap();
+        let taken = projects.iter().any(|project| {
+            project["id"] == body["projectId"]
+                || (project["deletedAt"].is_null()
+                    && project["workspaceRoot"] == body["workspaceRoot"])
+        });
+        if taken {
+            let refusal = json!({"_tag": "EnvironmentRequestInvalidError",
+                "code": "invalid_request", "reason": "invalid_command", "traceId": "trace"});
+            return (StatusCode::BAD_REQUEST, Json(refusal)).into_response();
+        }
+        projects.push(json!({
             "id": body["projectId"], "workspaceRoot": body["workspaceRoot"], "deletedAt": null,
         }));
         Json(json!({"sequence": self.next_sequence()})).into_response()

@@ -3,6 +3,7 @@ use ticketry_entities::transition_occurrence;
 
 use super::catalog::CatalogReader;
 use super::context::LaunchContextReader;
+use super::picked_launches::PickedLaunchSlot;
 use super::rows::{canonical_uuid, BindingRow, PolicyReader};
 use super::skills::validate_skills;
 use super::types::DECISION_VERSION;
@@ -11,6 +12,7 @@ use super::{CallerScope, LaunchPolicyDecision, LaunchPolicyError, LaunchPolicyRe
 #[derive(Clone)]
 pub struct LaunchPolicyResolver {
     database: DatabaseConnection,
+    picked: PickedLaunchSlot,
 }
 
 enum PolicySource<'a> {
@@ -21,7 +23,21 @@ enum PolicySource<'a> {
 
 impl LaunchPolicyResolver {
     pub fn new(database: DatabaseConnection) -> Self {
-        Self { database }
+        Self {
+            database,
+            picked: PickedLaunchSlot::default(),
+        }
+    }
+
+    /// Checks chosen accounts, models and Macs through the desktop's slot
+    /// before an automatic start is decided.
+    pub fn with_picked_launches(mut self, picked: PickedLaunchSlot) -> Self {
+        self.picked = picked;
+        self
+    }
+
+    pub fn picked_launches(&self) -> &PickedLaunchSlot {
+        &self.picked
     }
 
     /// Record a claim-time subtree refusal under the concrete child identity.
@@ -176,21 +192,24 @@ impl LaunchPolicyResolver {
             // still use this Mac's current configuration.
             task.issue_type_id.clone_from(&occurrence.issue_type_id);
             task.workflow_revision = occurrence.workflow_revision;
-            serde_json::from_value::<BindingRow>(snapshot.clone())
-                .map_err(|error| rejected("launch_policy_storage_failed", error.to_string()))?
+            Some(
+                serde_json::from_value::<BindingRow>(snapshot.clone())
+                    .map_err(|error| rejected("launch_policy_storage_failed", error.to_string()))?,
+            )
         } else {
             // Occurrences created before binding snapshots use the current catalogue.
-            policy
-                .binding(&task.issue_type_id, state_id)
-                .await?
-                .ok_or_else(binding_missing)?
+            policy.binding(&task.issue_type_id, state_id).await?
         };
-        if !binding.has_policy() {
-            return Err(binding_missing());
-        }
+        // Just chat takes nothing from the stage but its model, so a stage
+        // without a launch binding can still have one.
+        let binding = match binding.filter(BindingRow::has_policy) {
+            Some(binding) => binding,
+            None if request.pick.just_chat => BindingRow::none(),
+            None => return Err(binding_missing()),
+        };
         let state_name = state.name;
         let prompt = binding.prompt.trim().to_owned();
-        if prompt.is_empty() {
+        if prompt.is_empty() && !request.pick.just_chat {
             return Err(rejected(
                 "prompt_not_configured",
                 "This launch binding has no resolved prompt; an agent cannot be launched.",
@@ -204,9 +223,23 @@ impl LaunchPolicyResolver {
             binding.subtree_run_enabled,
         )?;
 
-        let selection = CatalogReader::new(&self.database, person_id)
-            .resolve(&binding, request.provider_override.as_deref())
-            .await?;
+        let pick = super::pick::apply(
+            &self.database,
+            &policy,
+            &request,
+            &task,
+            state_id,
+            person_id,
+        )
+        .await?;
+        let selection = match &pick.choice {
+            Some(choice) => super::pick::selection(choice),
+            None => {
+                CatalogReader::new(&self.database, person_id)
+                    .resolve(&binding, request.provider_override.as_deref())
+                    .await?
+            }
+        };
         if request.caller_scope.unattended() && !selection.supports_unattended {
             return Err(rejected(
                 "unattended_launch_unsupported",
@@ -216,13 +249,20 @@ impl LaunchPolicyResolver {
                 ),
             ));
         }
+        let (prompt, required_skills, stage_skills) = if request.pick.just_chat {
+            (String::new(), Vec::new(), Vec::new())
+        } else {
+            (prompt, required_skills, stage_skills)
+        };
         let module_link = LaunchContextReader::new(&self.database)
             .resolve(&task)
             .await?;
 
         let pipeline_enabled =
             ticketry_edition::has(ticketry_edition::EditionCapability::StagePipelines)
-                && request.provider_override.is_none();
+                && request.provider_override.is_none()
+                && pick.choice.is_none()
+                && !request.pick.just_chat;
         let pipeline = if pipeline_enabled {
             binding
                 .pipeline
@@ -243,7 +283,7 @@ impl LaunchPolicyResolver {
             caller_scope: request.caller_scope,
             idempotency_key: request.idempotency_key,
             handoff: request.handoff,
-            host: request.host.clone(),
+            host: pick.host,
             task_id: canonical_uuid(&task.id),
             project_id: canonical_uuid(&task.project_id),
             issue_type_id: canonical_uuid(&task.issue_type_id),
@@ -257,10 +297,22 @@ impl LaunchPolicyResolver {
             profile: selection.profile,
             model: selection.model,
             reasoning: selection.reasoning,
+            picked: pick.choice.is_some(),
+            account: pick.choice.and_then(|choice| choice.account),
+            note: pick.note,
+            run_on_mac: pick.run_on_mac,
             module_link,
         };
         if pipeline_enabled {
             super::pipeline::append_run_worktree_merge(&self.database, &mut decision).await?;
+        }
+        // Automatic starts wait until what they were set to can run. A person
+        // starting one sees the same facts in the start box.
+        if matches!(
+            decision.caller_scope,
+            CallerScope::AutoStart | CallerScope::Retry
+        ) {
+            self.picked.check(&decision).await?;
         }
         Ok(decision)
     }

@@ -1,0 +1,9 @@
+#!/bin/sh
+# First on PATH while the iPhone library builds. Tauri's Swift package is built
+# by swift-rs, which reads the layout of Swift's own build system; Xcode 27
+# made another one the default, and that one ignores swift-rs's iPhone SDK.
+if [ "$1" = build ]; then
+  shift
+  set -- build --build-system native "$@"
+fi
+exec /usr/bin/xcrun swift "$@"

@@ -11,6 +11,7 @@ use crate::planning::{
 };
 use crate::terminal_session::{CreateTerminalSession, TerminalLaunchKind};
 use ticketry_entities::{agent_run, launch_material};
+use ticketry_runs::RunHostKind;
 use ticketry_work_management::{CallerScope, LaunchPolicyRequest, LaunchPolicyResolver};
 
 use super::error::{LaunchAuthorityError, LaunchAuthorityErrorCode};
@@ -201,6 +202,7 @@ impl LaunchAuthorityService {
                 idempotency_key: request.client_request_id.clone(),
                 handoff: false,
                 host: None,
+                pick: Default::default(),
             })
             .await?;
         let paths = launch_paths(&self.paths, request).await?;
@@ -288,9 +290,11 @@ impl LaunchAuthorityService {
             user_input: user_input.clone(),
             initial_prompt: Some(settings.initial_prompt),
         });
-        let policy_reference = (provider == "codex").then(|| {
-            crate::planning::codex_instant_source_reference(&prompt, user_input.as_deref())
-        });
+        // Codex names its conversation from the person's words, and a chat shows
+        // only those; both need to know where they start in the prompt.
+        let is_chat = request.host == Some(RunHostKind::T3Thread);
+        let policy_reference = (is_chat || provider == "codex")
+            .then(|| crate::planning::instant_source_reference(&prompt, user_input.as_deref()));
         let mut material = self.scratch_material(provider, prompt);
         material.policy_reference = policy_reference;
         if let Some(default) = default {

@@ -1,0 +1,34 @@
+/* The layouts with a left column, after the approved iPad design. The phone's
+   colours, controls and lists stay; only what surrounds them is new. This file
+   holds the frame and loads the parts of it, in this order. */
+@import "./ticket/ticket-work.css";
+@import "./shell/top-bar.css";
+@import "./shell/left-column.css";
+@import "./shell/work-area.css";
+@import "./shell/sheets-and-toasts.css";
+
+.phone.pad {
+  --edge-left: max(24px, env(safe-area-inset-left));
+  --edge-right: max(24px, env(safe-area-inset-right));
+  max-width: none;
+}
+
+.pad .stage {
+  position: relative;
+}
+
+.pad .stage > .pad-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+/* Behind the narrow screens: only the open designs are left in it. */
+.phone .stage > .pad-body.put-away {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}

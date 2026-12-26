@@ -3,8 +3,8 @@ import type { ChatHostStatus, PhoneOverview } from "../../runtime";
 import { settingsButtonClass } from "../../shared/ui/SettingsPrimitives";
 import { retryChatHost } from "../agent-chat";
 import { ConfirmStrip } from "../../shared/ui/ConfirmStrip";
-import { CopyCommand } from "./CopyCommand";
-import { PhoneBusyText, PhoneStatusText } from "./PhoneStatusMarks";
+import { CopyCommand } from "../../shared/ui/CopyCommand";
+import { BusyText, StatusText } from "../../shared/ui/StatusText";
 import { PHONE_COPY } from "./phonePairingCopy";
 import { t3ConnectSteps } from "./phoneRouteGuide";
 
@@ -30,13 +30,13 @@ function ConnectStatusLine({ overview, host, onCheckAgain }: Omit<T3ConnectRoute
   const { connect, connectError, connectChecking } = overview;
   // The desktop checks T3 Connect only for a Ready host; otherwise the read
   // carries no status, which is not a failure.
-  if (host.state !== "ready") return <PhoneStatusText tone="neutral">{COPY.notChecked}</PhoneStatusText>;
+  if (host.state !== "ready") return <StatusText tone="neutral">{COPY.notChecked}</StatusText>;
   // Ready, but the overview on screen was read before it: the read on Ready is coming.
   if (overview.host.state !== "ready" || (connectChecking && !connect)) {
-    return <PhoneBusyText busy>{COPY.checking}</PhoneBusyText>;
+    return <BusyText busy>{COPY.checking}</BusyText>;
   }
   const status = connectError || !connect ? (
-    <PhoneStatusText
+    <StatusText
       tone="attention"
       action={connectChecking ? null : (
         <button type="button" onClick={onCheckAgain} className={settingsButtonClass("secondary", "py-0.5")}>
@@ -45,16 +45,16 @@ function ConnectStatusLine({ overview, host, onCheckAgain }: Omit<T3ConnectRoute
       )}
     >
       {COPY.unreadable}
-    </PhoneStatusText>
+    </StatusText>
   ) : connect.linked && !connect.revoked ? (
-    <PhoneStatusText tone="success">{COPY.linked}</PhoneStatusText>
+    <StatusText tone="success">{COPY.linked}</StatusText>
   ) : (
-    <PhoneStatusText tone="neutral">{COPY.notLinked}</PhoneStatusText>
+    <StatusText tone="neutral">{COPY.notLinked}</StatusText>
   );
   return (
     <div aria-busy={connectChecking} className="flex flex-col gap-1">
       {status}
-      {connectChecking ? <PhoneBusyText busy>{COPY.checking}</PhoneBusyText> : null}
+      {connectChecking ? <BusyText busy>{COPY.checking}</BusyText> : null}
     </div>
   );
 }
@@ -123,8 +123,8 @@ export function T3ConnectRoute({ overview, host, connectRevision, onCheckAgain }
       <ConnectStatusLine overview={overview} host={host} onCheckAgain={onCheckAgain} />
       {restart.kind === "done" ? (
         <div ref={doneLine} tabIndex={-1} className="flex flex-col gap-1 outline-none">
-          <PhoneStatusText tone="success">{COPY.restarted}</PhoneStatusText>
-          {stillNotLinked ? <PhoneStatusText tone="attention">{COPY.noEffect}</PhoneStatusText> : null}
+          <StatusText tone="success">{COPY.restarted}</StatusText>
+          {stillNotLinked ? <StatusText tone="attention">{COPY.noEffect}</StatusText> : null}
         </div>
       ) : null}
       <p className="text-sm text-text-muted">{PHONE_COPY.route.networkNote}</p>

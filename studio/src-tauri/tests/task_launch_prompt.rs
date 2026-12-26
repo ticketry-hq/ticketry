@@ -68,6 +68,7 @@ async fn policy_driven_task_launches_include_the_work_item_description() {
                 idempotency_key: idempotency_key.to_owned(),
                 handoff: false,
                 host: None,
+                pick: Default::default(),
             })
             .await
             .unwrap();

@@ -335,7 +335,7 @@ it("[overhaul-808] reachable state configuration checks required names and Reche
     fireEvent.click(screen.getByRole("button", { name: "Recheck required skills" }));
     await waitFor(() => expect(operations.filter((operation) =>
       operation.operationName === "LaunchSkillAvailability")).toHaveLength(2));
-    expect(operations.every((operation) => ["WorkTrackerProjectOpen", "LaunchSkillAvailability"].includes(operation.operationName))).toBe(true);
+    expect(operations.every((operation) => ["WorkTrackerProjectOpen", "LoadLaunchChoices", "LaunchSkillAvailability"].includes(operation.operationName))).toBe(true);
   } finally {
     useClientStore.setState({ selectedModuleId: null });
     initializeStudioRuntime(createBrowserRuntime({ environment: {} }));

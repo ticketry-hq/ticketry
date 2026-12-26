@@ -22,6 +22,7 @@ use crate::host_status::ChatHostStatusReason;
 use crate::installed_runtime_check::verify_executable_before_spawn;
 use crate::pin::EnvironmentDescriptor;
 use crate::rpc_connection::{RpcConnection, RpcError};
+use crate::rest_state::RestState;
 use crate::runtime_record::{assess, identify, AdoptDecision};
 use crate::settings_patch::apply_host_settings;
 use crate::sidecar_process::{spawn_serve, stop_owned};
@@ -69,7 +70,7 @@ impl SpawnSlot {
         *self.0.lock().unwrap() = Some(child);
     }
 
-    fn take(&self) -> Option<Child> {
+    pub(crate) fn take(&self) -> Option<Child> {
         self.0.lock().unwrap().take()
     }
 
@@ -89,6 +90,7 @@ pub(crate) async fn bring_up(
     config: &ChatHostConfig,
     ledger: &SessionLedger,
     spawned: &SpawnSlot,
+    rest: RestState,
 ) -> Result<RunningHost, BringUpError> {
     let (pid, descriptor) = match assess(config).await {
         AdoptDecision::Adopt { pid, descriptor } => (pid, descriptor),
@@ -101,7 +103,7 @@ pub(crate) async fn bring_up(
         Ok(endpoint) => Ok(RunningHost {
             child: spawned.take(),
             pid,
-            endpoint: Arc::new(endpoint),
+            endpoint: Arc::new(endpoint.following(rest)),
             issued_at: Instant::now(),
             healthy_polls: 0,
         }),
@@ -142,7 +144,7 @@ async fn sign_in(
 /// The sidecar's pid and descriptor; a child this attempt owns is in the slot.
 type Started = (u32, EnvironmentDescriptor);
 
-async fn spawn_and_wait(
+pub(crate) async fn spawn_and_wait(
     config: &ChatHostConfig,
     spawned: &SpawnSlot,
 ) -> Result<Started, BringUpError> {

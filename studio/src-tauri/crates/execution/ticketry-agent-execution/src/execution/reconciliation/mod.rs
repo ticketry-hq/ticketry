@@ -4,6 +4,7 @@
 mod closed_tickets;
 mod runtime;
 mod service;
+mod start_on_mac;
 mod types;
 
 pub use runtime::{

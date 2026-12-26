@@ -2,6 +2,7 @@ import type { BoardPreference } from "../../features/agents/status";
 import {
   LoadInstantLaunchSettingDocument,
   LoadKeybindingSettingDocument,
+  LoadLaunchChoicesDocument,
   LoadProviderCatalogDocument,
 } from "../../features/settings";
 import { studioApolloClient } from "../../shared/apollo/client";
@@ -20,6 +21,10 @@ export function refreshBoardPreferences(keys: readonly BoardPreference[]): void 
   }
   if (reads.has("instant_launch")) {
     void client.query({ query: LoadInstantLaunchSettingDocument, fetchPolicy: "network-only" })
+      .catch(() => undefined);
+  }
+  if (reads.has("launch_choices")) {
+    void client.query({ query: LoadLaunchChoicesDocument, fetchPolicy: "network-only" })
       .catch(() => undefined);
   }
   if (reads.has("provider_catalog")) {

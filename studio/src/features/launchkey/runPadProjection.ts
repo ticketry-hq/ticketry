@@ -5,6 +5,7 @@ import {
 } from "@bandwati/launchkey-adaptor";
 
 import {
+  isConversationElsewhere,
   projectRunPresentation,
   type AgentRunScope,
   type AgentStatusData,
@@ -153,7 +154,7 @@ export function createRunPadProjection(
       const live = (status.projectId === null
         ? []
         : Object.values(status.runs)
-          .filter((run) => ELIGIBLE_SCOPES.has(run.scope))
+          .filter((run) => ELIGIBLE_SCOPES.has(run.scope) && !isConversationElsewhere(run))
           .filter((run) => !run.project_id || run.project_id === status.projectId)
           .map(toCandidate))
         .filter((run) => {

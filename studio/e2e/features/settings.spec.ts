@@ -375,7 +375,7 @@ featureSuite("settings", { isolation: "case" }, () => {
     await expect(dialog).toBeVisible();
     await expect(sections.getByRole("tab", { name: "Models" }))
       .toHaveAttribute("aria-selected", "true");
-    for (const section of ["Conversations", "Keyboard shortcuts", "App updates", "Global MCP", "Phone", "Models"]) {
+    for (const section of ["Conversations", "Keyboard shortcuts", "App updates", "Global MCP", "Phone and iPad", "Models"]) {
       await sections.getByRole("tab", { name: section }).click();
       await expect(sections.getByRole("tab", { name: section }))
         .toHaveAttribute("aria-selected", "true");
@@ -385,7 +385,7 @@ featureSuite("settings", { isolation: "case" }, () => {
         await expect(dialog.getByText("Updates are managed by the desktop app."))
           .toBeVisible();
       }
-      if (section === "Phone") {
+      if (section === "Phone and iPad") {
         await expect(dialog.getByText("Phone pairing needs the Ticketry desktop app."))
           .toBeVisible();
       }
@@ -580,19 +580,25 @@ featureSuite("settings", { isolation: "case" }, () => {
     const dialog = await openSettings(page);
     const model = dialog.getByRole("combobox", { name: "Model", exact: true });
     const initial = await model.inputValue();
-    const changed = "gpt-6.1-sol";
+    const reasoning = dialog.getByRole("combobox", { name: "Reasoning" });
+    const initialReasoning = await reasoning.inputValue();
+    const changed = "gpt-6.3-astra";
     expect(initial).not.toBe(changed);
     await model.selectOption(changed);
+    await reasoning.selectOption("persistent");
     const pending = await holdGraphqlOperation(page, "UpdateProviderCatalog");
     await dialog.getByRole("button", { name: "Save changes" }).click();
     await pending.held;
     // The default picker stays editable while provider activation is locked.
     await model.selectOption(initial);
+    await reasoning.selectOption(initialReasoning);
     await pending.release();
     await expect(model).toHaveValue(initial);
     await expect(dialog.getByText(/^[1-9]\d* unsaved changes?$/)).toBeVisible();
     await expect(dialog.getByRole("button", { name: "Save changes" })).toBeEnabled();
-    expect((await getProviderCatalog(request)).global_default?.model).toBe(changed);
+    expect((await getProviderCatalog(request)).global_default).toMatchObject({
+      model: changed, reasoning: "persistent",
+    });
     await dialog.getByRole("button", { name: "Save changes" }).click();
     await expect(dialog.getByText("No unsaved changes", { exact: true })).toBeVisible();
     expect((await getProviderCatalog(request)).global_default?.model).toBe(initial);

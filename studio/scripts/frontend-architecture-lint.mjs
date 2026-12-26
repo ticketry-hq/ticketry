@@ -57,6 +57,9 @@ const existingFeatureToAppImports = new Set([
   "features/workspace-state/workspaceStore.ts -> app/shell/toastStore"
 ]);
 
+// The phone page shares the desktop's one stylesheet, not its code.
+const phoneToAppImports = new Set(["phone/main.tsx -> app/styles/tailwind.css"]);
+
 function importedSpecifiers(source) {
   const specifiers = [];
   const syntax = ts.createSourceFile("source.tsx", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
@@ -87,8 +90,33 @@ function targetPath(importer, specifier) {
   return path.posix.normalize(path.posix.join(path.posix.dirname(importer), specifier));
 }
 
+const withoutExtension = (file) => file.replace(/\.(?:ts|tsx)$/, "");
+
+/**
+ * The phone page and the desktop page share data modules only. A feature's
+ * index file re-exports its screens, so importing one from the phone would
+ * bring hundreds of desktop modules with it.
+ */
+function phoneBoundaryViolation(file, target, featureIndexFolders) {
+  const module = withoutExtension(target);
+  if (!file.startsWith("phone/")) {
+    return module.startsWith("phone/") ? "only the phone page may import phone code" : null;
+  }
+  if (module.startsWith("app/") && !phoneToAppImports.has(`${file} -> ${target}`)) {
+    return "phone code may not depend on app";
+  }
+  if (/^features\/(?:[^/]+|.+\/index)$/.test(module) || featureIndexFolders.has(module)) {
+    return "phone code must import a feature's own module, not its index";
+  }
+  return null;
+}
+
 export function architectureViolations(entries) {
   const violations = [];
+  const featureIndexFolders = new Set(entries
+    .map(({ file }) => withoutExtension(file.split(path.sep).join("/")))
+    .filter((file) => file.startsWith("features/") && file.endsWith("/index"))
+    .map((file) => path.posix.dirname(file)));
   for (const { file, source } of entries) {
     const normalizedFile = file.split(path.sep).join("/");
     if (
@@ -100,7 +128,9 @@ export function architectureViolations(entries) {
     for (const specifier of importedSpecifiers(source)) {
       const target = targetPath(normalizedFile, specifier);
       if (!target) continue;
-      const workspaceTarget = target.replace(/\.(?:ts|tsx)$/, "");
+      const phoneViolation = phoneBoundaryViolation(normalizedFile, target, featureIndexFolders);
+      if (phoneViolation) violations.push(`${normalizedFile}: ${phoneViolation}`);
+      const workspaceTarget = withoutExtension(target);
       if (
         !normalizedFile.startsWith("features/task-workspace/")
         && workspaceTarget.startsWith("features/task-workspace/")
@@ -110,7 +140,7 @@ export function architectureViolations(entries) {
       }
       if (
         normalizedFile.startsWith("state/")
-        && target.replace(/\.(?:ts|tsx)$/, "") === "shared/api/types"
+        && withoutExtension(target) === "shared/api/types"
       ) {
         violations.push(`${normalizedFile}: client state may not import server record types`);
       }

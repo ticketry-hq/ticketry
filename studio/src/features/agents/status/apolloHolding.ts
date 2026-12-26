@@ -9,6 +9,15 @@ import {
   isTerminalOutcome,
   stallDeadlineAt,
 } from "./runPresentation";
+import {
+  attemptRecord,
+  AutomationAttemptStatusFragment,
+  cacheAttempt,
+  writeAttemptChanges,
+  type AttemptChange,
+  type CachedAttempt,
+} from "./automationAttemptRows";
+import { createAutomationAttemptQueue } from "./automationAttemptQueue";
 import type {
   AgentStatusData,
   AutomationAttemptRecord,
@@ -50,19 +59,18 @@ const ActiveProjectRunStatusDocument = gql`
         boardLocation @client
       }
       automationAttempts {
-        __typename
-        rootAttemptId
-        attemptId
-        retryOfAttemptId
-        workItemId
-        status
-        error
-        failure
-        retryable
-        agentRunId
-        deliveryMode
-        updatedAt
+        ...AutomationAttemptStatusFields
       }
+    }
+  }
+  ${AutomationAttemptStatusFragment}
+`;
+
+const HeldProjectDocument = gql`
+  query HeldAgentStatusProject {
+    activeProjectRunStatus @client {
+      __typename
+      projectId
     }
   }
 `;
@@ -123,21 +131,6 @@ interface CachedRun {
   outsideActivityAt: string | null;
   closedAt: string | null;
   boardLocation: RunRecord["board_location"];
-}
-
-interface CachedAttempt {
-  __typename: "AutomationAttemptStatus";
-  rootAttemptId: string;
-  attemptId: string;
-  retryOfAttemptId: string | null;
-  workItemId: string;
-  status: string;
-  error: string | null;
-  failure: AutomationAttemptRecord["failure"];
-  retryable: boolean;
-  agentRunId: string | null;
-  deliveryMode: AutomationAttemptRecord["delivery_mode"];
-  updatedAt: string;
 }
 
 interface CachedHolding {
@@ -218,43 +211,6 @@ function runRecord(run: CachedRun): RunRecord {
   };
 }
 
-function cacheAttempt(attempt: AutomationAttemptRecord): CachedAttempt {
-  return {
-    __typename: "AutomationAttemptStatus",
-    rootAttemptId: attempt.root_attempt_id,
-    attemptId: attempt.attempt_id,
-    retryOfAttemptId: attempt.retry_of_attempt_id,
-    workItemId: attempt.work_item_id,
-    status: attempt.status,
-    error: attempt.error,
-    failure: attempt.failure,
-    retryable: attempt.retryable,
-    agentRunId: attempt.agent_run_id,
-    // An attempt from a build that predates the delivery column carries no
-    // mode at all. The cache rejects a write with a field missing — and a
-    // rejected write loses the whole holding, not just the mode — so absent
-    // is normalised to "not delivered" here.
-    deliveryMode: attempt.delivery_mode ?? null,
-    updatedAt: attempt.updated_at,
-  };
-}
-
-function attemptRecord(attempt: CachedAttempt): AutomationAttemptRecord {
-  return {
-    attempt_id: attempt.attemptId,
-    root_attempt_id: attempt.rootAttemptId,
-    retry_of_attempt_id: attempt.retryOfAttemptId,
-    work_item_id: attempt.workItemId,
-    status: attempt.status as AutomationAttemptRecord["status"],
-    error: attempt.error,
-    failure: attempt.failure,
-    retryable: attempt.retryable,
-    agent_run_id: attempt.agentRunId,
-    delivery_mode: attempt.deliveryMode as AutomationAttemptRecord["delivery_mode"],
-    updated_at: attempt.updatedAt,
-  };
-}
-
 function writeHolding(holding: CachedHolding): void {
   const client = studioApolloClient();
   client.cache.writeQuery<HoldingQueryData>({
@@ -277,6 +233,13 @@ function readCachedHolding(): CachedHolding | null {
   return studioApolloClient().cache.readQuery<HoldingQueryData>({
     query: ActiveProjectRunStatusDocument,
   })?.activeProjectRunStatus ?? null;
+}
+
+/** The project held, without reading its runs and attempts. */
+function readHeldProjectId(): string | null {
+  return studioApolloClient().cache.readQuery<{
+    activeProjectRunStatus: Pick<CachedHolding, "projectId"> | null;
+  }>({ query: HeldProjectDocument })?.activeProjectRunStatus?.projectId ?? null;
 }
 
 export function readAgentStatusHolding(): AgentStatusData {
@@ -346,7 +309,9 @@ export function retainRestoredAgentRun(run: RunRecord): void {
 export function subscribeAgentStatusHolding(onChange: () => void): () => void {
   return studioApolloClient().cache.watch({
     query: ActiveProjectRunStatusDocument,
-    optimistic: true,
+    // The holding is read from committed data. Watching the optimistic copy
+    // would assemble it a second time for every change.
+    optimistic: false,
     callback: onChange,
   });
 }
@@ -368,6 +333,8 @@ export function replaceAgentStatusSnapshot(
   runs: readonly RunRecord[],
   attempts: readonly AutomationAttemptRecord[],
 ): boolean {
+  // Queued facts are older than the snapshot, so they may not land on top of it.
+  flushAutomationAttempts();
   const current = readCachedHolding();
   if (!current || current.projectId !== projectId) return false;
   writeHolding({
@@ -502,18 +469,24 @@ export function upsertAgentRun(incoming: RunRecord): void {
   });
 }
 
+function applyAttemptChanges(changes: readonly AttemptChange[]): void {
+  const projectId = readHeldProjectId();
+  if (projectId) writeAttemptChanges(projectId, changes);
+}
+
+const attemptQueue = createAutomationAttemptQueue(applyAttemptChanges);
+
+/** A published attempt fact: applied at once, or with the burst it is part of. */
+export const queueAutomationAttemptChange = attemptQueue.record;
+
+/** Applies queued attempt facts now, before a write or read that follows them. */
+export const flushAutomationAttempts = attemptQueue.flush;
+
 export function upsertAutomationAttempt(
   attempt: AutomationAttemptRecord,
 ): void {
-  const current = readCachedHolding();
-  if (!current) return;
-  const remaining = current.automationAttempts.filter(
-    (held) => held.rootAttemptId !== attempt.root_attempt_id,
-  );
-  writeHolding({
-    ...current,
-    automationAttempts: [...remaining, cacheAttempt(attempt)],
-  });
+  flushAutomationAttempts();
+  applyAttemptChanges([{ kind: "upsert", attempt }]);
 }
 
 /**
@@ -523,17 +496,13 @@ export function upsertAutomationAttempt(
  * dismissed) keeps showing its own pending or failed state.
  */
 export function dropAutomationAttempt(rootAttemptId: string, attemptId: string): void {
-  const current = readCachedHolding();
-  if (!current) return;
-  const remaining = current.automationAttempts.filter(
-    (held) => held.rootAttemptId !== rootAttemptId || held.attemptId !== attemptId,
-  );
-  if (remaining.length === current.automationAttempts.length) return;
-  writeHolding({ ...current, automationAttempts: remaining });
+  flushAutomationAttempts();
+  applyAttemptChanges([{ kind: "drop", rootAttemptId, attemptId }]);
 }
 
 /** Whether `attemptId` is still its lineage's newest held attempt (no retry since). */
 export function isNewestAutomationAttempt(attemptId: string): boolean {
+  flushAutomationAttempts();
   return readCachedHolding()?.automationAttempts.some((held) => held.attemptId === attemptId)
     ?? false;
 }

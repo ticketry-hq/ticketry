@@ -101,6 +101,7 @@ const SANCTIONED_MUTATIONS = [
   "update_provider_catalog",
   "update_background_setting",
   "update_instant_launch_setting",
+  "update_launch_choice_setting",
   "update_person",
   "update_remote_launch_setting",
   "update_resume_point_setting",

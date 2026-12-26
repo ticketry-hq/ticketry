@@ -36,7 +36,7 @@ export const WORKTREE_DELETED = "worktree.deleted";
 export const BOARD_PREFERENCES_CHANGED = "board_preferences.changed";
 export const ATTACHMENTS_CHANGED = "attachments.changed";
 
-export type BoardPreference = "keybindings" | "instant_launch" | "provider_catalog";
+export type BoardPreference = "keybindings" | "instant_launch" | "provider_catalog" | "launch_choices";
 
 const ATTEMPT_KINDS: ReadonlySet<string> = new Set([
   "automation_attempt_created",
@@ -61,6 +61,8 @@ export interface AgentRunFact {
 export interface AgentRunActivityFact {
   readonly family: "agent_run_activity";
   readonly run: RunRecord;
+  /** A person renamed this conversation; its title is worth reading again. */
+  readonly renamed?: true;
 }
 
 export interface WorkItemFact {
@@ -222,7 +224,8 @@ export function readStatusFact(frame: RunStatusEventFrame): StatusFact | null {
     case BOARD_PREFERENCES_CHANGED: {
       if (frame.payload_version !== 1 || !Array.isArray(payload?.keys)) return null;
       const keys = payload.keys.filter((key): key is BoardPreference =>
-        key === "keybindings" || key === "instant_launch" || key === "provider_catalog"
+        key === "keybindings" || key === "instant_launch" || key === "provider_catalog" ||
+        key === "launch_choices"
       );
       return keys.length ? { family: "board_preferences", keys } : null;
     }
@@ -266,6 +269,7 @@ export function readStatusFact(frame: RunStatusEventFrame): StatusFact | null {
       return {
         family: "agent_run_activity",
         run,
+        ...(payload.type === "renamed" ? { renamed: true as const } : {}),
       };
     }
     case WORK_ITEM_CHANGED:

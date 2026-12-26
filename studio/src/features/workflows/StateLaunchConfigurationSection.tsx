@@ -1,3 +1,4 @@
+import { StageStartChoices } from "../agent-start";
 import { LaunchConfigurationForm } from "./LaunchConfigurationForm";
 import { useClientStore } from "../../state/clientStore";
 import { useProviderCatalogQuery } from "./providerQueries";
@@ -36,6 +37,16 @@ export function StateLaunchConfigurationSection({
         save={(input) => upsertLaunchBinding(issueType.id, stateId, input, control)}
         state={state}
       />
+      {binding ? (
+        <div className="mt-4">
+          <StageStartChoices
+            key={`${issueType.id}:${stateId}`}
+            issueTypeId={issueType.id}
+            stateId={stateId}
+            stageName={state.name}
+          />
+        </div>
+      ) : null}
     </section>
   );
 }

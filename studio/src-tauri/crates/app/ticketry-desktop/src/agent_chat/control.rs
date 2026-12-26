@@ -14,6 +14,7 @@ use super::key_monitor;
 use super::phone_pairing_slot::PhonePairingSlot;
 use super::route_guard::{emit_state, wake_guard};
 use super::state::AgentChatState;
+use super::view_ending::close_with_page;
 use super::view_placement::place_view;
 use super::views::{BoundRoute, ChatTabState};
 use crate::desktop::main_webview::MAIN_WEBVIEW_LABEL;
@@ -286,6 +287,6 @@ mod tests {
 pub(super) fn close_view<R: Runtime>(app: &AppHandle<R>, state: &AgentChatState, label: &str) {
     key_monitor::forget_chat_view(app, state, label);
     if let Some(view) = app.get_webview(label) {
-        let _ = view.close();
+        let _ = close_with_page(&view);
     }
 }

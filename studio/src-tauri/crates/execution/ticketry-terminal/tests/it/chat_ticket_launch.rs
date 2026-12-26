@@ -114,6 +114,10 @@ fn decision(provider: &str, profile: Option<&str>) -> LaunchPolicyDecision {
             module_id: MODULE.to_owned(),
             path: None,
         },
+        picked: false,
+        account: None,
+        note: None,
+        run_on_mac: None,
     }
 }
 

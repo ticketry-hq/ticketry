@@ -15,6 +15,15 @@ impl LocalProviderSignIn for DestinationSignIn {
     async fn usable(&self, provider: &str, _profile: Option<&str>) -> bool {
         self.0 && provider == "codex"
     }
+
+    async fn offers(
+        &self,
+        provider: &str,
+        _account: Option<&ticketry_settings::LaunchAccount>,
+        model: &str,
+    ) -> bool {
+        self.0 && provider == "codex" && model != "not-here"
+    }
 }
 
 async fn send(
@@ -98,6 +107,10 @@ async fn authenticates_the_person_launches_locally_and_replays_the_lost_answer()
         work_item_id: board.id.as_str().unwrap().into(),
         person_id: initiator.person_id.clone(),
         host: Some(RunHostKind::Terminal),
+        choice: None,
+        note: None,
+        just_chat: false,
+        state_id: None,
     };
 
     let wrong_person = BoardLaunchRequest {
@@ -149,6 +162,28 @@ async fn authenticates_the_person_launches_locally_and_replays_the_lost_answer()
             .code,
         "provider_sign_in_unavailable"
     );
+    // A picked model this Mac does not have is refused, never swapped, and an
+    // automatic start waits for the ticket's own move to arrive.
+    let picked = BoardLaunchRequest {
+        choice: Some(ticketry_settings::LaunchChoice {
+            provider: "codex".into(),
+            account: None,
+            model: "not-here".into(),
+            reasoning: None,
+        }),
+        ..request.clone()
+    };
+    let behind = BoardLaunchRequest {
+        state_id: Some("11111111-1111-4111-8111-111111111111".into()),
+        ..request.clone()
+    };
+    for (request, code) in [
+        (&picked, "launch_model_unavailable"),
+        (&behind, ticketry_agent_execution::REMOTE_LAUNCH_BEHIND),
+    ] {
+        let refusal = send(&board.left, &destination, request).await.unwrap_err();
+        assert_eq!(refusal.code, code);
+    }
     assert!(runtime.events().is_empty());
 
     // Stop after the receipt commits, before the launch effect can be prepared.
@@ -356,9 +391,11 @@ async fn authenticates_the_person_launches_locally_and_replays_the_lost_answer()
         board.left.database(),
         &launch,
         &cleanup,
-        board.id.as_str().unwrap().into(),
-        Some(RunHostKind::Terminal),
-        None,
+        ticketry_agent_execution::RunItemRequest {
+            issue_id: board.id.as_str().unwrap().into(),
+            host: Some(RunHostKind::Terminal),
+            ..Default::default()
+        },
     )
     .await
     .unwrap();
@@ -507,6 +544,10 @@ async fn refuses_core_pipeline_before_recording_a_remote_launch() {
             work_item_id: board.id.as_str().unwrap().into(),
             person_id: source.person_id,
             host: Some(RunHostKind::Terminal),
+            choice: None,
+            note: None,
+            just_chat: false,
+            state_id: None,
         },
     )
     .await

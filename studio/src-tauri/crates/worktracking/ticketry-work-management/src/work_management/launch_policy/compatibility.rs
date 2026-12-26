@@ -21,6 +21,7 @@ pub(crate) async fn submit_interactive(
             idempotency_key: uuid::Uuid::new_v4().simple().to_string(),
             handoff: false,
             host: None,
+            pick: Default::default(),
         })
         .await
         .map_err(|error| error.code().to_owned())?;

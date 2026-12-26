@@ -1,0 +1,170 @@
+/* The bottom bar, buttons, fields and messages every screen uses. */
+
+.phone .dock {
+  border-top: 1px solid var(--line);
+  background: #111317;
+  padding: 8px max(10px, env(safe-area-inset-right)) var(--edge-bottom)
+    max(10px, env(safe-area-inset-left));
+}
+
+.phone .btn {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  padding: 8px 14px;
+  border: 1px solid transparent;
+  background: var(--accent);
+  color: #0a0a0a;
+  font-weight: 650;
+}
+
+.phone .btn:active {
+  background: #a3bffa;
+}
+
+.phone .btn.sec {
+  background: #1f2530;
+  color: #d6deeb;
+  border-color: var(--line);
+}
+
+.phone .btn.sec:active {
+  background: #2a3242;
+}
+
+.phone .btn.stop {
+  background: var(--red);
+}
+
+.phone .btn:disabled {
+  opacity: 0.45;
+}
+
+.phone .danger,
+.phone .btn.sec.danger {
+  color: var(--red);
+}
+
+.phone .two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* A link-sized action inside text, with a finger-sized place to tap. */
+.phone .inline {
+  min-height: 44px;
+  margin: -12px 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* Zero height: a message lies over the screen and moves nothing. */
+.phone .toast-place {
+  position: relative;
+  height: 0;
+  z-index: 1;
+}
+
+.phone .toast {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  padding: 2px 4px 2px 12px;
+  background: #d6deeb;
+  color: #0a0a0a;
+  font-size: 13px;
+  box-shadow: 0 6px 20px #000b;
+}
+
+.phone .toast.problem {
+  margin: 0;
+  border-left: 3px solid #c0304b;
+}
+
+.phone .toast > span {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 0;
+  overflow-wrap: anywhere;
+}
+
+.phone .toast button {
+  min-height: 44px;
+  padding: 0 10px;
+  background: none;
+  border: 0;
+  color: #1f3f8f;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.phone .toast-place.at-top .toast {
+  top: 8px;
+}
+
+.phone .toast-place.at-dock .toast {
+  bottom: 10px;
+}
+
+.phone .toast-place.at-home .toast {
+  bottom: max(31px, calc(env(safe-area-inset-bottom) + 13px));
+  right: 84px;
+}
+
+.phone .field {
+  display: block;
+  margin: 14px 0 6px;
+}
+
+.phone .field span {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  color: var(--quiet);
+}
+
+.phone input,
+.phone .sheet textarea {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  padding: 11px;
+  background: #0a0a0a;
+  color: #d6deeb;
+  border: 1px solid #333a48;
+  font-size: 16px;
+  line-height: 1.4;
+  resize: none;
+  appearance: none;
+}
+
+.phone input {
+  font-family: inherit;
+}
+
+.phone .code {
+  min-height: 56px;
+  font-family: ui-monospace, "JetBrains Mono Variable", Menlo, monospace;
+  font-size: 22px;
+  letter-spacing: 0.12em;
+  text-align: center;
+}
+
+.phone input::placeholder,
+.phone textarea::placeholder {
+  color: #8792a6;
+  opacity: 1;
+}
+
+.phone .fine {
+  margin-top: 18px;
+  font-size: 13px;
+  color: var(--quiet);
+}

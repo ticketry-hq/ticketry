@@ -73,7 +73,7 @@ pub(super) fn require_owned_installation<R: Runtime>(webview: &Webview<R>) -> Re
     Ok(())
 }
 
-#[cfg(all(target_os = "macos", feature = "agent-chat"))]
+/// The name this computer has in its own settings.
 pub(super) async fn local_computer_name() -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(|| {
         for (program, args) in [

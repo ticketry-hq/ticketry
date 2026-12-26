@@ -25,6 +25,19 @@ export function isAgentlessRun(run: Pick<RunRecord, "scope">): boolean {
 }
 
 /**
+ * Whether a run is a conversation on another Board Mac.
+ *
+ * Another Mac reports its ticket runs and its T3 conversations, all under the
+ * `"task"` scope, so a missing ticket is the sign. Nothing on this Mac can open
+ * one: it is only known to run, and no module here counts it as its own.
+ */
+export function isConversationElsewhere(
+  run: Pick<RunRecord, "task_id" | "board_location">,
+): boolean {
+  return !run.task_id && Boolean(run.board_location?.remote);
+}
+
+/**
  * Whether a run is a Work Item's own login shell (`task_shell`).
  *
  * It shares the agentless `"shell"` scope with a module shell; only its owner

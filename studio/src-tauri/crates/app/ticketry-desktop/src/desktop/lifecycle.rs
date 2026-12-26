@@ -98,6 +98,7 @@ pub(crate) fn detach_transient_viewers_for_page_load(application: &tauri::AppHan
 fn shutdown_running_services(application: &tauri::AppHandle, state: &DesktopServiceState) {
     #[cfg(all(target_os = "macos", feature = "agent-chat"))]
     super::board_sync_runtime::stop(state);
+    crate::desktop::phone_link_runtime::stop_phone_link(state);
     crate::desktop::planner_runtime::stop_planner_service(state);
     // Stops supervision only: the sidecar outlives Ticketry and is adopted next launch.
     #[cfg(all(target_os = "macos", feature = "agent-chat"))]

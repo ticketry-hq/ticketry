@@ -29,8 +29,18 @@ New conversation launcher and one ticket row for each active taskless Instant
 conversation in the selected module. The header shows the chat count and no
 lifecycle aggregate. New conversation immediately launches the configured
 global default model, and the user types their request in that conversation's
-terminal.
+terminal. The phone app has the same section in each module and on All, for
+every module at once, but only for conversations hosted by T3; there a new one
+begins with a first message.
 _Avoid_: Scratch section, Instant section, temporary tasks
+
+**Modules open on this iPad**:
+The modules that stand as tabs in the phone app on one iPad, kept on that iPad
+for each paired Mac. The set starts as the Mac's visible tabs and is then
+independent: closing a module there hides nothing on the Mac, archives nothing
+and stops no agent. The Mac's hidden tabs are a separate record of the Mac's own
+window, which the iPad neither writes nor follows.
+_Avoid_: Hidden tabs, pinned modules, synced tabs
 
 **Conversation launch flow**:
 The Studio interaction that begins from New conversation and foregrounds the

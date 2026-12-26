@@ -40,6 +40,10 @@ struct RunItemRequest {
     /// resolves the host.
     host: Option<String>,
     chat_environment_id: Option<String>,
+    choice: Option<ticketry_settings::LaunchChoice>,
+    note: Option<String>,
+    #[serde(default)]
+    just_chat: bool,
 }
 
 /// The Run item route, mergeable into the adapter's router.
@@ -69,9 +73,18 @@ async fn run_item(
         &route.database,
         &route.terminal_launch,
         &route.cleanup,
-        request.issue_id,
-        host,
-        request.chat_environment_id,
+        ticketry_agent_execution::RunItemRequest {
+            issue_id: request.issue_id,
+            host,
+            chat_environment_id: request.chat_environment_id,
+            pick: ticketry_work_management::LaunchPick {
+                choice: request.choice,
+                note: request.note,
+                just_chat: request.just_chat,
+                here: true,
+            },
+            ..Default::default()
+        },
     )
     .await
     {

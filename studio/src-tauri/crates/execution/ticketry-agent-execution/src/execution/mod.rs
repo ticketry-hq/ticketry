@@ -13,6 +13,7 @@ pub(crate) mod live_session_prompt_delivery;
 pub(crate) mod merge_preparation_launcher;
 pub(crate) mod persistence;
 pub(crate) mod reconciliation;
+mod recorded_launch;
 mod remote_launch;
 mod remote_workflow;
 mod replacement;
@@ -23,7 +24,7 @@ mod stage_skills;
 
 pub use remote_launch::{
     BoardLaunchAccepted, BoardLaunchDestination, BoardLaunchRefusal, BoardLaunchRequest,
-    LocalProviderSignIn,
+    LocalProviderSignIn, REMOTE_LAUNCH_BEHIND,
 };
 
 pub use remote_workflow::{

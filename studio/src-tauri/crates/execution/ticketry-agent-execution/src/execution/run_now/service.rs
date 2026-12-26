@@ -228,6 +228,7 @@ impl RunNowService {
                             idempotency_key: request.request_identity.clone(),
                             handoff: false,
                             host: request.host.map(|host| host.as_str().to_owned()),
+                            pick: Default::default(),
                         },
                         &conversion.id,
                     )
@@ -348,7 +349,8 @@ impl RunNowService {
     }
 }
 
-fn valid_request_identity(value: &str) -> bool {
+/// One stable, printable name for a request; Run item takes the same.
+pub(crate) fn valid_request_identity(value: &str) -> bool {
     !value.trim().is_empty() && value.len() <= 255 && !value.chars().any(char::is_control)
 }
 

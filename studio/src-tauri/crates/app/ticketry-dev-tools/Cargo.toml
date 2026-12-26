@@ -79,6 +79,7 @@ ticketry-edition.workspace = true
 ticketry-graphql-schema.workspace = true
 ticketry-launch.workspace = true
 ticketry-mcp.workspace = true
+ticketry-phone-link.workspace = true
 ticketry-planner.workspace = true
 ticketry-runs.workspace = true
 ticketry-settings.workspace = true

@@ -61,6 +61,7 @@ pub async fn prepare_pending_auto_starts(
             // actually crossed, even if the edge is reconfigured afterwards.
             handoff: occurrence.handoff,
             host: None,
+            pick: Default::default(),
         };
         match resolver
             .resolve_auto_start(request.clone(), &occurrence)

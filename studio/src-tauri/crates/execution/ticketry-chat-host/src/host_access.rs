@@ -9,6 +9,7 @@ use std::sync::Mutex;
 use crate::attached_host::AttachedHost;
 use crate::chat_endpoint::{ChatEndpoint, SupervisedEndpoint};
 use crate::host_status::ChatHostStatus;
+use crate::rest_state::SidecarInUse;
 use crate::rpc_connection::{RpcConnection, RpcError};
 use crate::run_server_names::RunServerNames;
 use crate::secret::BearerToken;
@@ -29,6 +30,7 @@ pub(crate) struct FixedHost {
     pub(crate) endpoint: Arc<SupervisedEndpoint>,
     pub(crate) ready_epoch: u64,
     pub(crate) down: bool,
+    pub(crate) resting: bool,
     pub(crate) names: RunServerNames,
 }
 
@@ -91,6 +93,28 @@ impl HostAccess {
             }
             #[cfg(test)]
             Self::Fixed(host) => !host.lock().unwrap().down,
+        }
+    }
+
+    /// True while the built-in sidecar is stopped for want of use. Nothing in
+    /// T3 can change then. The user's own server is never stopped.
+    pub(crate) fn is_resting(&self) -> bool {
+        match self {
+            Self::Supervised(supervisor) => supervisor.is_resting(),
+            Self::Attached(_) => false,
+            #[cfg(test)]
+            Self::Fixed(host) => host.lock().unwrap().resting,
+        }
+    }
+
+    /// Keeps the built-in sidecar from resting until the returned value is
+    /// dropped. The user's own server never rests.
+    pub(crate) fn use_sidecar(&self) -> Option<SidecarInUse> {
+        match self {
+            Self::Supervised(supervisor) => Some(supervisor.use_sidecar()),
+            Self::Attached(_) => None,
+            #[cfg(test)]
+            Self::Fixed(_) => None,
         }
     }
 

@@ -148,6 +148,7 @@ async fn launch_default_coding_agent(
             idempotency_key: uuid::Uuid::new_v4().simple().to_string(),
             handoff: false,
             host: None,
+            pick: Default::default(),
         })
         .await
     {

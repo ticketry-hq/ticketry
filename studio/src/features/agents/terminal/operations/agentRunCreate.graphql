@@ -4,5 +4,7 @@ mutation CreateAgentRun($input: AgentRunCreateInput!) {
     agent
     host
     status
+    endedAt
+    closedAt
   }
 }

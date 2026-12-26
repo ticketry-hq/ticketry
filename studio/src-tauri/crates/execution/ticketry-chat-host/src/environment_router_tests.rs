@@ -156,13 +156,13 @@ async fn built_in_and_attached_hosts_route_by_persisted_environment() {
         attached_server
             .seen()
             .iter()
-            .any(|(path, authorized)| *authorized && path.ends_with("/thread-attached"))
+            .any(|(path, authorized)| *authorized && path.contains("/thread-attached"))
     );
     assert!(
         !attached_server
             .seen()
             .iter()
-            .any(|(path, _)| path.ends_with("/thread-built"))
+            .any(|(path, _)| path.contains("/thread-built"))
     );
     assert_eq!(
         router.standing("built-run").await.unwrap(),
@@ -179,7 +179,7 @@ async fn built_in_and_attached_hosts_route_by_persisted_environment() {
         built_server
             .seen()
             .iter()
-            .all(|(path, _)| !path.ends_with("/thread-attached"))
+            .all(|(path, _)| !path.contains("/thread-attached"))
     );
 
     attached.shutdown().await;

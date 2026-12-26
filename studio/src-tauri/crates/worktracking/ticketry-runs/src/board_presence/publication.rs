@@ -64,8 +64,10 @@ pub async fn publish(
     {
         let id = uuid::Uuid::new_v4().simple().to_string();
         // Remote ended chat history exists only as a board observation. It
-        // stays in the same holding until its owner closes its tab.
-        let terminal = ended && (run.host == "terminal" || run.closed_at.is_some());
+        // stays in the same holding until its owner closes its tab. One without
+        // a ticket, a conversation, is only shown while it runs.
+        let terminal =
+            ended && (run.host == "terminal" || run.closed_at.is_some() || run.task_id.is_none());
         events
             .append(
                 transaction,

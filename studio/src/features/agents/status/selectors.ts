@@ -1,5 +1,6 @@
+import { isChatHostedRun } from "./holdingRunHost";
 import { projectRunPresentation } from "./runPresentation";
-import { isAgentlessRun } from "./runScopes";
+import { isAgentlessRun, isConversationElsewhere } from "./runScopes";
 import { compactWorktrackerId } from "../../../shared/api/generatedWorktracker";
 import type {
   AgentLifecycle,
@@ -96,6 +97,18 @@ export function toAgentLifecycle(
   return "idle";
 }
 
+/**
+ * Whether one run needs the person. A chat agent that asks permission has
+ * stopped until someone answers; a terminal's prompt may be settled by the
+ * provider's own rules, so on its own it is not a call for attention.
+ */
+export function selectRunLifecycle(state: AgentStatusData, runId: string): AgentLifecycle {
+  const run = state.runs[runId];
+  const presentation = presentationOf(run);
+  if (presentation === "permission_required" && isChatHostedRun(run)) return "attention";
+  return toAgentLifecycle(presentation);
+}
+
 /** The effective presentation of one run: provider lifecycle, overlaid. */
 export function selectRunState(
   state: AgentStatusData,
@@ -132,9 +145,8 @@ export function selectTaskAgentLifecycle(
 ): AgentLifecycle {
   let best: AgentLifecycle = "idle";
   for (const runId of taskRunIds(state, taskId, descendantTaskIds)) {
-    const presentation = presentationOf(state.runs[runId]);
-    if (!isLiveAgentRunState(presentation)) continue;
-    const lifecycle = toAgentLifecycle(presentation);
+    if (!isLiveAgentRunState(presentationOf(state.runs[runId]))) continue;
+    const lifecycle = selectRunLifecycle(state, runId);
     if (RANK[lifecycle] > RANK[best]) best = lifecycle;
   }
   return best;
@@ -242,7 +254,7 @@ export function selectModuleLifecycleCounts(
     // terminal and never moves it — declared here rather than left to fall out
     // of which lifecycle states a run without agent hooks happens to reach,
     // because that is exactly how the exclusion would regress silently (#670).
-    if (isAgentlessRun(run)) continue;
+    if (isAgentlessRun(run) || isConversationElsewhere(run)) continue;
     const presented = projectRunPresentation(run);
     if (run.module_id !== moduleId || !isModuleLifecycleState(presented)) continue;
     counts[presented] += 1;
@@ -257,7 +269,7 @@ export function selectModuleLifecycleChips(
 ): TaskLifecycleChip[] {
   return lifecycleChips(
     Object.values(state.runs).filter(
-      (run) => !isAgentlessRun(run) && run.module_id === moduleId,
+      (run) => !isAgentlessRun(run) && !isConversationElsewhere(run) && run.module_id === moduleId,
     ),
     MODULE_LIFECYCLE_STATES,
   );

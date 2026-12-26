@@ -56,6 +56,13 @@ fn main() {
             .file(frame)
             .flag("-fobjc-arc")
             .compile("muxed_chat_view_frame");
+        let ending = native.join("agent_chat_view_ending.m");
+        println!("cargo:rerun-if-changed={}", ending.display());
+        cc::Build::new()
+            .file(ending)
+            .flag("-fobjc-arc")
+            .flag("-fblocks")
+            .compile("muxed_chat_view_ending");
         let store_cleanup = native.join("agent_chat_store_cleanup.m");
         println!("cargo:rerun-if-changed={}", store_cleanup.display());
         cc::Build::new()

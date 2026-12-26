@@ -6,7 +6,8 @@ import type { PhoneAddressCheck } from "../../runtime";
  * say the same thing (D-67). No sentence carries a pairing URL or token.
  */
 export const PHONE_COPY = {
-  heading: "Phone",
+  heading: "Phone and iPad",
+  headingBesideTicketry: "T3 Code on your phone",
   lede: "Pair the T3 app on your phone with this Mac's chat host. Ticketry makes the code and lists the phones; you set up how the phone reaches this Mac.",
   /** The lede in an attached launch (Phase 6 D18): T3 Code pairs the phone. */
   ledeAttached: "Ticketry's chats run on your own T3 Code, so the T3 app on your phone pairs with it there.",
@@ -41,12 +42,6 @@ export const PHONE_COPY = {
     paste: "Enter https:// and this Mac's tailnet name above, then Save.",
     alternate: "If port 443 already serves another T3 server, use port 8443 instead and add :8443 to the address:",
     remove: "To stop serving it later:",
-  },
-  copy: {
-    button: "Copy",
-    copied: "Copied",
-    announced: "Command copied",
-    failed: "Could not copy. Select the command and copy it.",
   },
   connect: {
     checking: "Checking T3 Connect…",
@@ -103,17 +98,6 @@ export const PHONE_COPY = {
     never: "Never",
   },
 } as const;
-
-/** `Expires in 4:59` from whole seconds left. */
-export function expiresInCopy(secondsLeft: number): string {
-  const seconds = Math.max(0, secondsLeft);
-  return `Expires in ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-}
-
-/** Announced at whole minutes left only. */
-export function minutesLeftCopy(minutes: number): string {
-  return minutes === 1 ? "1 minute left" : `${minutes} minutes left`;
-}
 
 export function compatibilityCopy(protocol: number, server: string): string {
   return `Needs a T3 app that speaks protocol ${protocol}, checked for T3 server ${server}. If the app says it is not supported by this server, or that it needs a newer server, the app and Ticketry's chat host are on different versions.`;

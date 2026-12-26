@@ -240,9 +240,10 @@ async fn initialize_with_worktracker_commands_and_install_inner(
     let viewer_ownership =
         ticketry_terminal::ViewerOwnershipService::new(worktracker_database.clone());
     let terminal_runtime = ticketry_terminal::InteractiveTerminalLaunchRuntime::new();
-    let instant_run_ticket_titles =
-        ticketry_terminal::InstantRunTicketTitleService::production(worktracker_database.clone());
     let (run_hosts, chat_host_slot) = run_hosts::compose(&worktracker_database);
+    let instant_run_ticket_titles =
+        ticketry_terminal::InstantRunTicketTitleService::production(worktracker_database.clone())
+            .with_chat_host(chat_host_slot.clone());
     let board_workflow = ticketry_work_management::BoardWorkflowSlot::default();
     let terminal_services = Some(crate::query_root::TerminalServices {
         launch: ticketry_terminal::TerminalLaunchService::new(

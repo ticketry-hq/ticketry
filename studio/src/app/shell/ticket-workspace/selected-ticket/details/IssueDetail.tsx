@@ -28,7 +28,7 @@ import { useIssueTypesQuery } from "../../../../../features/settings";
 import { usePersistedSubtreeRun } from "../../../../../features/execution";
 import { ModuleMergeQueue } from "../../../../../features/execution/ModuleMergeQueue";
 import { StagePipelineProgress } from "../../../../../features/stage-pipelines/StagePipelineProgress";
-import { useProjectWorkflowSettings } from "../../../../../features/workflows";
+import { permittedStateIds, useProjectWorkflowSettings } from "../../../../../features/workflows";
 import { openStoryWorkflowGuide } from "../../../../modal/openStoryWorkflowGuide";
 import { WorktreeBlock } from "../../../../../features/agents/worktrees";
 
@@ -46,11 +46,11 @@ import { IssueToolbar } from "./IssueToolbar";
 import IssueTypePicker from "./fields/IssueTypePicker";
 import { WorkflowStatePicker } from "./WorkflowStatePicker";
 import { StoryWorkflowGuideAction } from "./StoryWorkflowGuideAction";
-import IssueActionsMenu from "./IssueActionsMenu";
-import { NormalRunAction, SubtreeRunAction } from "./NormalRunAction";
+import { SubtreeRunAction } from "./SubtreeRunAction";
 import { ChatMcpAttentionAction } from "../../../../../features/agents/lifecycle";
 import { SerialRunAction } from "./SerialRunAction";
-import { RunNowAction } from "./RunNowAction";
+import { TicketStartBox } from "../TicketStartBox";
+import { IssueActions } from "./IssueActions";
 import { recordSelectionProfilePoint } from "../../../../../shared/utilities/selectionProfile";
 
 import { taskDetailPoint } from "../../../../../shared/utilities/taskDetailProbe";
@@ -106,15 +106,10 @@ function IssueDetailContent({ issueId, detailsVisible }: { issueId: string; deta
   const states = useCachedStates(task?.project_id ?? null);
   const issueTypes = useIssueTypesQuery(task?.project_id ?? null).data ?? [];
   const projectWorkflows = useProjectWorkflowSettings(task?.project_id ?? null);
-  const permittedStateIds = useMemo(() => {
-    const ids = new Set<string>();
-    if (!task?.state) return ids;
-    const workflow = projectWorkflows[task.issue_type];
-    for (const transition of workflow?.transitions ?? []) {
-      if (transition.from_state_id === task.state) ids.add(transition.to_state_id);
-    }
-    return ids;
-  }, [projectWorkflows, task?.issue_type, task?.state]);
+  const permittedStates = useMemo(
+    () => permittedStateIds(task ? projectWorkflows[task.issue_type] : undefined, task?.state),
+    [projectWorkflows, task?.issue_type, task?.state],
+  );
   const subtreeDescendantIds = useMemo(() => {
     const ids: string[] = [];
     const seen = new Set([issueId]);
@@ -266,7 +261,7 @@ function IssueDetailContent({ issueId, detailsVisible }: { issueId: string; deta
               task={task}
               states={states}
               workflow={projectWorkflows[task.issue_type]}
-              permittedStateIds={permittedStateIds}
+              permittedStateIds={permittedStates}
               saving={Boolean(saving.state_id)}
               onStateChange={(state) =>
                 setState.mutate(
@@ -274,17 +269,6 @@ function IssueDetailContent({ issueId, detailsVisible }: { issueId: string; deta
                   { onError: reportMutationError },
                 )
               }
-            />
-            <NormalRunAction
-              key={`normal-run-${task.id}`}
-              task={task}
-              moduleId={epic?.id ?? selectedModuleId ?? null}
-            />
-            <RunNowAction
-              item={task}
-              moduleId={epic?.id ?? null}
-              states={states}
-              issueTypes={issueTypes}
             />
             <SubtreeRunAction
               key={`subtree-run-${task.id}`}
@@ -350,15 +334,23 @@ function IssueDetailContent({ issueId, detailsVisible }: { issueId: string; deta
           />
         }
         menu={
-          <IssueActionsMenu
-            taskId={task.id}
+          <IssueActions
+            task={task}
+            epicId={epic?.id ?? null}
             moduleId={epic?.id ?? selectedModuleId}
-            hasSubtasks={task.sub_issues_count > 0}
+            states={states}
+            issueTypes={issueTypes}
             onDelete={onDelete}
           />
         }
       />
       <ChatMcpAttentionAction issueId={task.id} />
+      <TicketStartBox
+        key={`start-${task.id}`}
+        issueId={task.id}
+        moduleId={epic?.id ?? selectedModuleId ?? null}
+        answersShortcut={task.sub_issues_count === 0}
+      />
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div

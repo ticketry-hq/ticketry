@@ -30,11 +30,11 @@ export const PAIRED_HIGHLIGHT_MS = 3000;
 const NOT_STARTED = "noChatHost.notStarted";
 const ATTACHED = "noChatHost.attached";
 
-function PhoneFrame({ lede, children }: { lede: string; children: ReactNode }) {
+function PhoneFrame({ heading, lede, children }: { heading: string; lede: string; children: ReactNode }) {
   return (
     <section aria-labelledby="phone-settings-heading" className="flex max-w-3xl flex-col gap-5">
       <div>
-        <h2 id="phone-settings-heading" className={SETTINGS_SECTION_HEADING_CLASS}>{PHONE_COPY.heading}</h2>
+        <h2 id="phone-settings-heading" className={SETTINGS_SECTION_HEADING_CLASS}>{heading}</h2>
         <p className="mt-1 text-sm text-text-muted">{lede}</p>
       </div>
       {children}
@@ -42,12 +42,18 @@ function PhoneFrame({ lede, children }: { lede: string; children: ReactNode }) {
   );
 }
 
-/** Settings > Phone. See docs/feature-map/phone-pairing.md. */
-export function PhonePairingPanel() {
+/**
+ * Settings > Phone. See docs/feature-map/phone-pairing.md. Below Ticketry's own
+ * phone app the heading names T3 Code, so nobody scans or types the wrong code.
+ */
+export function PhonePairingPanel({ besideTicketryPhone = false }: { besideTicketryPhone?: boolean }) {
   const runtime = phoneRuntime();
   const attached = useChatHostInstall()?.state === "attached";
   return (
-    <PhoneFrame lede={attached ? PHONE_COPY.ledeAttached : PHONE_COPY.lede}>
+    <PhoneFrame
+      heading={besideTicketryPhone ? PHONE_COPY.headingBesideTicketry : PHONE_COPY.heading}
+      lede={attached ? PHONE_COPY.ledeAttached : PHONE_COPY.lede}
+    >
       {runtime ? <PhonePairingBody runtime={runtime} /> : (
         <p className="text-sm text-text-secondary">{PHONE_COPY.desktopOnly}</p>
       )}

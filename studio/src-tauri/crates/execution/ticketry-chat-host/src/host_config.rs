@@ -49,6 +49,18 @@ pub(crate) struct SupervisorTiming {
     pub(crate) ready_timeout: Duration,
     pub(crate) descriptor_timeout: Duration,
     pub(crate) session_reissue_after: Duration,
+    /// When an unused sidecar rests; `None` keeps it running.
+    pub(crate) rest: Option<RestTiming>,
+}
+
+/// How often use of the sidecar is checked, and how long it must be unused.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct RestTiming {
+    pub(crate) check_every: Duration,
+    pub(crate) unused_for: Duration,
+    /// Enough instead of `unused_for` for a sidecar nobody has needed since
+    /// it was brought up: starting Ticketry is not use of T3.
+    pub(crate) unneeded_for: Duration,
 }
 
 impl Default for SupervisorTiming {
@@ -64,6 +76,12 @@ impl Default for SupervisorTiming {
             descriptor_timeout: Duration::from_secs(2),
             // Sessions are issued for 24 h and replaced well before they lapse.
             session_reissue_after: Duration::from_secs(20 * 60 * 60),
+            // Proposed values: a start takes about half a second.
+            rest: Some(RestTiming {
+                check_every: Duration::from_secs(10),
+                unused_for: Duration::from_secs(30),
+                unneeded_for: Duration::from_secs(4),
+            }),
         }
     }
 }

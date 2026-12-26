@@ -11,10 +11,11 @@
 //! |------------------------------------------|-----------------|
 //! | preparing, queued, starting              | (session_start) then turn_start |
 //! | running                                  | turn_start      |
-//! | a request opened                         | awaiting_input  |
-//! | a request resolved (approved, answered)  | turn_start      |
-//! | a request cancelled (a lost approval)    | turn_complete   |
-//! | waiting                                  | awaiting_input  |
+//! | a question opened                        | awaiting_input  |
+//! | a permission request opened              | permission_required |
+//! | the last open request resolved (approved, answered) | turn_start |
+//! | the last open request cancelled (a lost approval) | turn_complete |
+//! | waiting                                  | what its oldest open request waits for, else awaiting_input |
 //! | completed, interrupted, cancelled, rolled_back | turn_complete |
 //! | failed                                   | error           |
 //!
@@ -22,7 +23,8 @@
 
 use chrono::{DateTime, Utc};
 
-use crate::thread_snapshot::{RequestStatus, RunStatus, SnapshotRun, ThreadSnapshot};
+use crate::request_lifecycle::{oldest_open, request_facts, waits_for};
+use crate::thread_snapshot::{RunStatus, RuntimeRequest, SnapshotRun, ThreadSnapshot};
 
 /// Where the watcher stands on one thread.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -50,6 +52,7 @@ pub(crate) fn state_of(kind: &str) -> &'static str {
         "session_start" => "starting",
         "turn_start" => "working",
         "awaiting_input" => "needs_input",
+        "permission_required" => "permission_required",
         "turn_complete" => "turn_complete",
         "error" => "error",
         _ => "unknown",
@@ -143,19 +146,13 @@ fn map_run(
     };
     push(facts, "turn_start", &begun);
 
+    let requests: Vec<&RuntimeRequest> = requests_of(run, snapshot).collect();
     let mut latest = begun.clone();
-    for request in requests_of(run, snapshot) {
-        push(facts, "awaiting_input", &request.created_at);
-        match request.status {
-            RequestStatus::Resolved => push(facts, "turn_start", &request.resolved_at),
-            RequestStatus::Cancelled => push(facts, "turn_complete", &request.resolved_at),
-            RequestStatus::Pending | RequestStatus::Other(_) => {}
+    for fact in request_facts(&requests) {
+        if later(&fact.at, &latest) {
+            latest = Some(fact.at.clone());
         }
-        for at in [&request.created_at, &request.resolved_at] {
-            if later(at, &latest) {
-                latest = at.clone();
-            }
-        }
+        facts.push(fact);
     }
 
     let ended = run.completed_at.clone().or(latest.clone());
@@ -165,7 +162,10 @@ fn map_run(
         | RunStatus::Cancelled
         | RunStatus::RolledBack => push(facts, "turn_complete", &ended),
         RunStatus::Failed => push(facts, "error", &ended),
-        RunStatus::Waiting => push(facts, "awaiting_input", &latest),
+        RunStatus::Waiting => {
+            let kind = oldest_open(&requests).map_or("awaiting_input", waits_for);
+            push(facts, kind, &latest);
+        }
         RunStatus::Preparing
         | RunStatus::Queued
         | RunStatus::Starting
@@ -180,7 +180,7 @@ fn map_run(
 fn requests_of<'a>(
     run: &SnapshotRun,
     snapshot: &'a ThreadSnapshot,
-) -> impl Iterator<Item = &'a crate::thread_snapshot::RuntimeRequest> {
+) -> impl Iterator<Item = &'a RuntimeRequest> {
     let from = run
         .started_at
         .as_deref()
@@ -199,11 +199,8 @@ fn requests_of<'a>(
         })
 }
 
-fn later(candidate: &Option<String>, than: &Option<String>) -> bool {
-    match (
-        candidate.as_deref().and_then(parse),
-        than.as_deref().and_then(parse),
-    ) {
+fn later(candidate: &str, than: &Option<String>) -> bool {
+    match (parse(candidate), than.as_deref().and_then(parse)) {
         (Some(candidate), Some(than)) => candidate > than,
         (Some(_), None) => true,
         _ => false,

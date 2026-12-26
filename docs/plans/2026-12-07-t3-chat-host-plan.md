@@ -652,7 +652,11 @@ user's global `ticketry` entry (section 5, step 7); see Q8.
   adopts that server instead of spawning a second one (which would exit 78).
   A stale file, a dead pid or a version mismatch means spawn. An adopted
   server's stdout is not Ticketry's, so the bearer token comes from the CLI,
-  not from stdout.
+  not from stdout. **Since 2026-12-23** a sidecar nobody uses rests: it is
+  stopped, Ticketry holds its port, and the first use starts it again. Q3's
+  concern does not arise, because a sidecar with a turn in progress, a pending
+  approval, a schedule or a client of its own never rests (feature map,
+  Agent chat, *Resting sidecar*).
 - **Continuation after a crash.** T3 starts a restart-continuation run by
   itself when `continueThreadsAfterServerUpdate` is true (the default), and
   the agent repeats work. Recommended: set it false in the sidecar's settings

@@ -18,6 +18,9 @@
 //! [`ChatEndpoint`]. It also decides what a chat tab shows from one
 //! route-guard sample.
 //!
+//! A sidecar nobody uses rests: it is stopped, and the first use starts it
+//! again, with its status and endpoint unchanged throughout.
+//!
 //! Chat launches run through [`ChatRunHost`], the chat host's
 //! `ticketry_launch::RunHost`: it joins the Terminal Launch preparation
 //! transaction with every T3 id journaled before the first send, sends and
@@ -25,7 +28,8 @@
 //! follow-up or cleanup left without an answer by reading T3 first.
 //! [`ChatWatcherRuntime`] owns recovery on every Ready transition and tick,
 //! maps each live chat run's T3 snapshot to lifecycle facts, ends a run whose
-//! thread the host closed, and marks activity on ended chats.
+//! thread the host closed, and marks activity on ended chats. A person reads a
+//! run's chat, replies and answers its requests through the same run host.
 //!
 //! A ticket run launches on the chat host with its own MCP server,
 //! `ticketry-r<n>`, registered disabled in T3's settings and switched on for
@@ -50,11 +54,16 @@ mod auth_session;
 mod blocking_work;
 mod chat_endpoint;
 mod chat_host_executable;
+mod chat_name;
 mod child_threads;
 mod command_journal;
+mod conversation_entries;
+mod conversation_reading;
+mod conversation_snapshot;
 mod dev_endpoint;
 mod download_partial;
 mod environment_router;
+mod first_message;
 mod first_turn_check;
 mod follow_up_delivery;
 mod host_access;
@@ -68,6 +77,7 @@ mod install_record;
 mod install_status;
 mod installed_runtime_check;
 mod launch_fence;
+mod launch_options;
 mod launch_participant;
 mod launch_recovery;
 mod launch_send;
@@ -86,8 +96,12 @@ mod model_selection;
 mod move_conversation;
 mod orchestration_commands;
 mod outside_activity;
+mod owed_chat_work;
 mod pairing;
 mod pairing_link;
+mod person_answer;
+mod person_reply;
+mod person_request;
 mod phone_access;
 mod phone_address_check;
 mod phone_app_pin;
@@ -97,10 +111,13 @@ mod phone_qr;
 mod phone_route;
 mod pin;
 mod private_file;
+mod provider_account;
 mod quarantine_attribute;
 mod release_pin;
 mod remote_chat_view;
+mod rest_state;
 mod remote_chat_endpoint;
+mod request_lifecycle;
 mod route_verdict;
 mod rpc_connection;
 mod rpc_envelope;
@@ -120,16 +137,21 @@ mod settings_access;
 mod settings_patch;
 mod shell_snapshot;
 mod sidecar_process;
+mod sidecar_rest;
+mod sidecar_use;
+mod snapshot_request;
 mod supervisor;
 mod supervisor_hold;
 mod switch_pending;
 mod t3_connect_status;
 mod t3_project;
+mod t3_store_activity;
 mod t3_watch_store;
 mod thread_projection;
 mod thread_snapshot;
 mod ticket_launch;
 mod tree_digest;
+mod wake_listener;
 mod watcher;
 mod ws_ticket;
 
@@ -166,6 +188,7 @@ pub use install_status::{
     ChatHostInstallStatus, InstallFailureReason, InstallRefusal, RetryReason,
 };
 pub use installed_runtime_check::{LaunchCheck, verify_installation_at_launch};
+pub use launch_options::{LaunchAccountOptions, LaunchEffortOption, LaunchModelOption};
 pub use launch_recovery::ChatLaunchRecovery;
 #[cfg(feature = "test-checkpoints")]
 pub use launch_service::AfterReplyCheckpoint;

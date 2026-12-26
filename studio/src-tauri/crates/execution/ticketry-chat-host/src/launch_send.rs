@@ -13,12 +13,14 @@ use ticketry_entities::agent_run;
 use ticketry_launch::RunHostError;
 
 use crate::chat_endpoint::{ChatEndpoint, SupervisedEndpoint};
+use crate::chat_name::{generates_name, UNNAMED_CHAT};
 use crate::command_journal::{CommandJournal, JournaledCommand};
 use crate::launch_participant::{launch_inputs, LaunchInputs};
 use crate::launch_service::ChatRunHost;
 use crate::launch_settlement::{settle_failed, settle_started, withdraw_ended};
 use crate::model_selection::{default_model, provider_instance};
 use crate::orchestration_commands::{launch_thread, LaunchThread, RuntimeMode};
+use crate::provider_account::{account_for, AccountError};
 use crate::rpc_connection::{RpcConnection, RpcError};
 use crate::run_interrupt::{interrupt_active_runs, Interrupted};
 use crate::run_threads::has_ended;
@@ -111,14 +113,7 @@ impl ChatRunHost {
             .await;
         }
         let bearer = endpoint.bearer_token();
-        let project = match ensure_project(
-            endpoint.origin(),
-            &bearer,
-            endpoint.environment_id(),
-            &inputs.folder,
-        )
-        .await
-        {
+        let project = match ensure_project(endpoint.origin(), &bearer, &inputs.folder).await {
             Ok(project) => project,
             Err(ProjectError::Transport(message)) => return Err(pending(message)),
             Err(ProjectError::Rejected(message)) => {
@@ -130,6 +125,13 @@ impl ChatRunHost {
             .open_connection(&endpoint)
             .await
             .map_err(pending)?;
+        let account = match account_for(&connection, &project, provider, None).await {
+            Ok(account) => account,
+            Err(AccountError::Transport(error)) => return Err(pending(error)),
+            Err(AccountError::AllOff(message) | AccountError::ChosenUnavailable(message)) => {
+                return fail("chat_provider_disabled", message, true).await
+            }
+        };
         // An End may have landed while the project was ensured; an ended run
         // is never launched. The launch is withdrawn, not failed, so the End
         // stays the run's outcome, and its cleanup interrupts whatever an
@@ -155,8 +157,9 @@ impl ChatRunHost {
             command_id: &command.command_id,
             thread_id: &command.thread_id,
             project_id: &project,
-            title: "Ticketry chat",
-            provider,
+            title: UNNAMED_CHAT,
+            generate_title: generates_name(&inputs.provider),
+            instance_id: &account,
             model: inputs
                 .model
                 .as_deref()

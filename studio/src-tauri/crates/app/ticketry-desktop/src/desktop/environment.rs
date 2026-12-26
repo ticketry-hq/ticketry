@@ -8,6 +8,7 @@ pub const ACCEPTANCE_EXIT_AFTER_STARTUP: &str = "MUXED_DESKTOP_ACCEPTANCE_EXIT_A
 pub const DEVELOPMENT_LOG_PATH_ENV: &str = "MUXED_DEVELOPMENT_LOG_PATH";
 pub const DESKTOP_ORIGIN_ENV: &str = "MUXED_DESKTOP_ORIGIN";
 pub const PLANNER_PORT_ENV: &str = "TICKETRY_PLANNER_PORT";
+pub const PHONE_LINK_PORT_ENV: &str = "TICKETRY_PHONE_LINK_PORT";
 pub const STARTUP_TRACE_ID_ENV: &str = "MUXED_STARTUP_TRACE_ID";
 #[cfg(debug_assertions)]
 pub const DEVELOPMENT_FORCE_PANIC_ABORT_ENV: &str = "MUXED_DEVELOPMENT_FORCE_PANIC_ABORT";
@@ -69,6 +70,18 @@ pub(crate) fn planner_port() -> Result<u16, String> {
         Err(env::VarError::NotPresent) => Ok(0),
         Err(_) => Err("TICKETRY_PLANNER_PORT must contain a valid port".to_owned()),
     }
+}
+
+/// The phone link's port: fixed, because a phone keeps the address it paired
+/// with. A value that is no port is ignored rather than stopping startup.
+pub(crate) fn phone_link_port() -> u16 {
+    let Ok(chosen) = env::var(PHONE_LINK_PORT_ENV) else {
+        return ticketry_phone_link::PHONE_LINK_PORT;
+    };
+    chosen.parse().unwrap_or_else(|_| {
+        eprintln!("{PHONE_LINK_PORT_ENV} must be a port between 0 and 65535; using the default");
+        ticketry_phone_link::PHONE_LINK_PORT
+    })
 }
 
 /// Resolve the launcher's selected origin, falling back to Tauri's dev URL.

@@ -17,6 +17,8 @@ use ticketry_desktop::{
     __cmd__desktop_board_sharing_status,
     __cmd__desktop_check_global_mcp_connections,
     __cmd__desktop_latest_crash_collection_outcome, __cmd__desktop_launch_default_coding_agent,
+    __cmd__desktop_launch_options, __cmd__desktop_waiting_launch,
+    __tauri_command_name_desktop_launch_options, __tauri_command_name_desktop_waiting_launch,
     __cmd__desktop_pick_folder, __cmd__desktop_preflight_report,
     __cmd__desktop_prepare_board_module_folder,
     __cmd__desktop_prepare_directory_trust, __cmd__desktop_retry_services,
@@ -84,6 +86,14 @@ use ticketry_desktop::{
     __tauri_command_name_phone_access_read, __tauri_command_name_phone_access_save_route,
     __tauri_command_name_phone_device_revoke, __tauri_command_name_phone_pairing_check,
     __tauri_command_name_phone_pairing_create, __tauri_command_name_phone_pairing_withdraw,
+};
+
+// Settings > Phone app commands: the same in every build.
+use ticketry_desktop::{
+    __cmd__phone_link_create_code, __cmd__phone_link_remove_device, __cmd__phone_link_set_enabled,
+    __cmd__phone_link_status, __tauri_command_name_phone_link_create_code,
+    __tauri_command_name_phone_link_remove_device, __tauri_command_name_phone_link_set_enabled,
+    __tauri_command_name_phone_link_status,
 };
 
 // Chat host install commands: real with `agent-chat` on macOS, the

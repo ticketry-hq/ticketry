@@ -231,6 +231,10 @@ impl Harness {
                 module_id: MODULE.to_owned(),
                 path: None,
             },
+            picked: false,
+            account: None,
+            note: None,
+            run_on_mac: None,
         };
         record(&self.database, &decision)
             .await

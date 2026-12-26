@@ -9,6 +9,7 @@ import {
   readStudioWorkspaceTarget,
   rememberStudioWorkspaceTarget,
 } from "../features/workspace-state/studioWorkspaceTarget";
+import { openTicketAgentPicker } from "./openTicketAgentPicker";
 
 const TASK_CONTEXT = {
   kind: "task" as const,
@@ -29,14 +30,14 @@ describe("launched task run as the studio workspace restore target", () => {
     localStorage.removeItem("studio.activeWorkspaceByBucket:v2");
   });
 
-  it("restores the run launched from ＋ Agent after leaving and re-entering the ticket", async () => {
+  it("restores the run launched from the agent picker after leaving and re-entering the ticket", async () => {
     // The ticket already carries a durable target from an earlier visit; the
     // launch has to replace it, or coming back lands on Details (CODING-1436).
     rememberStudioWorkspaceTarget("task-570", { kind: "details" });
 
     const view = render(workspaceView({ launchContext: TASK_CONTEXT }));
 
-    fireEvent.click(screen.getByRole("button", { name: "＋ Agent" }));
+    openTicketAgentPicker(TASK_CONTEXT);
     const picker = await screen.findByRole("dialog", { name: "Select Agent" });
     fireEvent.click(within(picker).getByText("codex"));
 

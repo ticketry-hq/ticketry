@@ -100,6 +100,7 @@ export async function startStackServer({ owner, setup, binaries, environment = p
         ...stackServerEnvironment({
           dataDirectory: setup.profile.dataDirectory, providerDirectory,
           frontendPort: setup.frontendPort, adapterPort: setup.owned.TICKETRY_E2E_ADAPTER_PORT,
+          phoneLinkPort: setup.owned.TICKETRY_E2E_PHONE_LINK_PORT,
           edition: resolveEditionBuild(environment).edition, environment,
         }),
         ...(binaries ? {

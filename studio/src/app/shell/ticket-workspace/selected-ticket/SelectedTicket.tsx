@@ -11,6 +11,7 @@ import { useCachedStates } from "../../../../features/projects";
 import type { WorkspaceLauncherContext } from "./SelectedTicketContent";
 import { SelectedTicketDetails } from "./details/SelectedTicketDetails";
 import { SelectedTicketContent } from "./SelectedTicketContent";
+import { TicketStartBox } from "./TicketStartBox";
 import {
   useSelectedInstantRunId,
   useSelectedPlanningRowId,
@@ -89,6 +90,9 @@ export function SelectedTicket({ active = true }: { active?: boolean }) {
             owner="studio"
             workspaceActive={active && !!currentTaskId && !newConversationRowSelected && workspaceSelection.kind === "task"}
             details={<SelectedTicketDetails />}
+            startBox={launchContext?.kind === "task"
+              ? <TicketStartBox key={launchContext.taskId} issueId={launchContext.taskId} moduleId={launchContext.moduleId} />
+              : null}
             launchContext={launchContext}
             conversationRunId={conversationRunId}
             conversationTitle={conversationTitle}

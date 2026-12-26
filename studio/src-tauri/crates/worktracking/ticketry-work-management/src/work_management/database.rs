@@ -57,15 +57,15 @@ pub async fn open_for_commands(path: &Path) -> Result<DatabaseConnection, ReadDa
     options
         .max_connections(8)
         .min_connections(1)
-        .sqlx_logging(cfg!(debug_assertions))
-        .map_sqlx_sqlite_opts(move |options| {
-            options
-                .filename(&database_path)
-                .create_if_missing(false)
-                .busy_timeout(Duration::from_secs(5))
-                .pragma("journal_mode", "WAL")
-                .pragma("foreign_keys", "ON")
-        });
+        .sqlx_logging(cfg!(debug_assertions));
+    ticketry_entities::bound_sqlite_connection_memory(&mut options, move |options| {
+        options
+            .filename(&database_path)
+            .create_if_missing(false)
+            .busy_timeout(Duration::from_secs(5))
+            .pragma("journal_mode", "WAL")
+            .pragma("foreign_keys", "ON")
+    });
 
     let database = Database::connect(options)
         .await
@@ -143,15 +143,15 @@ pub async fn open(path: &Path) -> Result<DatabaseConnection, ReadDatabaseError> 
     options
         .max_connections(4)
         .min_connections(1)
-        .sqlx_logging(cfg!(debug_assertions))
-        .map_sqlx_sqlite_opts(move |options| {
-            options
-                .filename(&database_path)
-                .create_if_missing(false)
-                .read_only(true)
-                .busy_timeout(Duration::from_secs(5))
-                .pragma("query_only", "ON")
-        });
+        .sqlx_logging(cfg!(debug_assertions));
+    ticketry_entities::bound_sqlite_connection_memory(&mut options, move |options| {
+        options
+            .filename(&database_path)
+            .create_if_missing(false)
+            .read_only(true)
+            .busy_timeout(Duration::from_secs(5))
+            .pragma("query_only", "ON")
+    });
 
     Database::connect(options)
         .await

@@ -15,7 +15,7 @@ use crate::{
         RemoteChatViewPreflight, preflight_remote_chat_view, valid_environment_id, valid_thread_id,
     },
     secret::BearerToken,
-    thread_snapshot::standing_with_bearer,
+    snapshot_request::standing_with_bearer,
 };
 
 const LINKED_VIEW_SCOPES: [&str; 3] = [CHAT_VIEW_SCOPES[0], CHAT_VIEW_SCOPES[1], "access:write"];

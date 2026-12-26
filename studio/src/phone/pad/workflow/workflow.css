@@ -1,0 +1,85 @@
+.pad .sheet.rules {
+  width: min(620px, calc(100% - 48px));
+}
+
+.pad .rules fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pad .rules .agent-fields .field {
+  margin-bottom: 0;
+}
+
+.pad .rules select {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 34px 0 11px;
+  background: #0a0a0a
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%239aa5b8' stroke-width='1.6'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E")
+    no-repeat right 12px center;
+  border: 1px solid #333a48;
+  color: #d6deeb;
+  font: inherit;
+  font-size: 16px;
+  text-overflow: ellipsis;
+  appearance: none;
+}
+
+.pad .rules .field textarea {
+  margin-bottom: 0;
+}
+
+.pad .rules .move-rule {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.pad .rules .move-rule select {
+  width: 230px;
+  min-height: 44px;
+}
+
+.pad .rules .switch {
+  flex: none;
+  position: relative;
+  width: 44px;
+  height: 24px;
+  background: #333a48;
+}
+
+.pad .rules .switch::after {
+  content: "";
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  width: 18px;
+  background: #d6deeb;
+}
+
+.pad .rules [aria-checked="true"] .switch {
+  background: var(--accent);
+}
+
+.pad .rules [aria-checked="true"] .switch::after {
+  inset: 3px 3px 3px auto;
+  background: #0a0a0a;
+}
+
+/* The warning and Save stay in sight, however far the rules scroll. */
+.pad .rules-end {
+  position: sticky;
+  bottom: -20px;
+  margin: 14px -20px -20px;
+  padding: 10px 20px 16px;
+  background: #171a20;
+  border-top: 1px solid var(--line);
+}
+
+.pad .rules-end .two .btn + .btn {
+  margin-top: 0;
+}

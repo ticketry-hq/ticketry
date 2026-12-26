@@ -59,6 +59,13 @@ describe("run activity facts", () => {
     expect(holding.refreshes).toBe(0);
   });
 
+  it("a rename re-reads the Conversations list, whichever host the conversation runs on", () => {
+    holding.knownRuns.add("run-1");
+    expect(applyRunStatusFact({ family: "agent_run_activity", run: run("terminal"), renamed: true }))
+      .toBe("applied");
+    expect(holding.refreshes).toBe(1);
+  });
+
   it("a known terminal run's activity applies without a list read", () => {
     holding.knownRuns.add("run-1");
     expect(applyRunStatusFact({ family: "agent_run_activity", run: run("terminal") }))

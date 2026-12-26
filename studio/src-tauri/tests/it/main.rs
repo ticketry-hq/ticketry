@@ -16,6 +16,8 @@ mod agent_run_lifecycle;
 mod agent_runs_chat_host_scope_graphql;
 #[path = "../automation_attempts.rs"]
 mod automation_attempts;
+#[path = "../board_conversation_presence.rs"]
+mod board_conversation_presence;
 #[path = "../board_number_reserve.rs"]
 mod board_number_reserve;
 #[path = "../board_run_presence.rs"]
@@ -36,6 +38,8 @@ mod document_discovery;
 mod document_save;
 #[path = "../edition_feature_guard.rs"]
 mod edition_feature_guard;
+#[path = "../execution_claim_runtime_evidence.rs"]
+mod execution_claim_runtime_evidence;
 #[path = "../execution_persistence_adoption.rs"]
 mod execution_persistence_adoption;
 #[path = "../final_schema_migration_chain.rs"]

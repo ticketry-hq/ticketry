@@ -27,14 +27,6 @@ function isLiveChat(state: RunPresentationState | null): boolean {
   return state === "error" || isLiveAgentRunState(state);
 }
 
-export function hasLiveTaskChat(holding: AgentStatusData, taskId: string): boolean {
-  const task = compactWorktrackerId(taskId);
-  return Object.values(holding.runs).some((run) =>
-    run.scope === "task" && run.host === CHAT_RUN_HOST &&
-    run.task_id !== null && compactWorktrackerId(run.task_id) === task &&
-    !run.closed_at && isLiveChat(selectRunState(holding, run.agent_run_id)));
-}
-
 /**
  * Keep each chat through End or a ticket close. A chat whose tab was closed
  * stays out of the strip. Restored ended chats supply history after resync.

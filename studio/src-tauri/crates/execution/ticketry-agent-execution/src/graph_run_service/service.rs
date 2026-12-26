@@ -256,6 +256,7 @@ impl GraphRunService {
                 idempotency_key: uuid::Uuid::new_v4().simple().to_string(),
                 handoff: false,
                 host: None,
+                pick: Default::default(),
             })
             .await?;
         if compact(&decision.project_id) != root.project_id
@@ -566,6 +567,10 @@ impl GraphRunService {
                     path: policy.module_link_path.clone(),
                 },
                 pipeline: policy.pipeline.clone(),
+                picked: false,
+                account: None,
+                note: None,
+                run_on_mac: None,
             };
             pin_child_state(&self.database, &mut child_decision).await?;
             ticketry_work_management::append_run_worktree_merge(

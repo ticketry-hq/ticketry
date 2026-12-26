@@ -23,7 +23,7 @@ registers `normal-run-command` (Cmd+Enter) for parallel execution when
 eligible, and serial execution has no dedicated default chord. Pocock shows
 only **Run subtree serially**, and Cmd+Enter on an eligible branch starts that
 serial run (CODING-2865). While a campaign descendant is live,
-use **Open subtree run** to focus its run. Ordinary **Run item** starts one
+use **Open subtree run** to focus its run. The start box starts one
 ticket's agent and is a separate action even on a branch; see
 [Agent launch](agent-launch.md).
 
@@ -98,7 +98,7 @@ project; the Plan/Sprints UI is edition-gated (`sprintPlanning`) separately from
   reset, delete and the reconciler's `advance`) share one process-wide lock,
   whichever launch service each surface composed (CODING-2916). A press skips
   a selected child that another launch took after selection, such as a
-  person's Run item that took the child's Workflow chat role; a task shell or
+  person's own start that took the child's Workflow chat role; a task shell or
   Added chat does not take the child, so the press launches beside it. Any
   other mid-press conflict still fails the press.
   Source: execution context, graph predicates and the Rust graph-run service
@@ -151,7 +151,7 @@ project; the Plan/Sprints UI is edition-gated (`sprintPlanning`) separately from
   Ordinary manual worktree creation still supports detached HEAD.
   Uncommitted base changes are excluded; the press returns `dirty_base_task_ids`
   and Studio reports that run worktrees contain committed changes only.
-  Serial, lone parallel children, Run item, Run Now and transition-driven
+  Serial, lone parallel children, the start box, Run Now and transition-driven
   launches preserve their existing shared checkout; Pocock never creates run
   worktrees even when advancing a persisted parallel campaign. Retained Core
   run-worktree rows do not select Pocock launch paths or hold its dependency
@@ -180,7 +180,7 @@ sweep requeues it once the base is clean. Startup probes durable integration:
 applied effects finish as `integrated` once; unapplied effects return to
 `waiting_for_turn` at their original queue position without consuming budget.
 Retrying a held Merge pipeline retains the run worktree and gives it a fresh
-budget. Run item on a held child starts an Added run in that worktree while the
+budget. A start from the start box on a held child starts an Added run in that worktree while the
 pipeline keeps its hold and Merge evidence. See [Stage pipelines](stage-pipelines.md).
 
 A child paused on a dirty base retains its original FIFO request order in the
@@ -228,7 +228,7 @@ must also establish authoritative state and settled terminal cleanup.
 The numbered subtree cases are part of `studio/docs/overhaul-acceptance.md` and
 `bun run --cwd studio test:overhaul`. The disposable desktop harness
 `studio/scripts/desktop-agent-acceptance.mjs`, invoked with
-`bun run --cwd studio test:e2e:desktop`, covers a single Run item and restart
+`bun run --cwd studio test:e2e:desktop`, covers a single stage run and restart
 journey, not a dependency campaign. The separate
 `bun run --cwd studio test:e2e:desktop:subtree` journey covers a native serial
 campaign and crash/quit recovery of a campaign in both editions, and a native
@@ -321,7 +321,7 @@ an explicit environment override is preserved.
 
 - `studio/src/features/execution`: Graph Run operations, mutation transport and persisted active-run projection.
 - `studio/src/features/planning-graph`: Apollo project planning query, adaptation, convergence and refresh; no independent execution engine.
-- `studio/src/app/shell/ticket-workspace/selected-ticket/details/NormalRunAction.tsx`, `studio/src/app/shell/ticket-workspace/selected-ticket/details/SerialRunAction.tsx`, `studio/src/app/shell/ticket-workspace/selected-ticket/details/internal/subtreeRun.ts` and `studio/src/app/shell/ticket-workspace/selected-ticket/details/IssueDetail.tsx`: buttons, capability, feedback and descendant selection.
+- `studio/src/app/shell/ticket-workspace/selected-ticket/details/SubtreeRunAction.tsx`, `studio/src/app/shell/ticket-workspace/selected-ticket/details/SerialRunAction.tsx`, `studio/src/app/shell/ticket-workspace/selected-ticket/details/internal/subtreeRun.ts` and `studio/src/app/shell/ticket-workspace/selected-ticket/details/IssueDetail.tsx`: buttons, capability, feedback and descendant selection.
 - `studio/src/app/navigation/keymapBindings.ts`: Cmd+Enter default.
 - `studio/src-tauri/crates/execution/ticketry-agent-execution/src/graph_run_service` and `studio/src-tauri/crates/execution/ticketry-agent-execution/src/execution/graph`: persisted scheduling and factual reads.
 - `studio/src-tauri/crates/execution/ticketry-agent-execution/src/execution/graph_run` and `studio/src-tauri/crates/execution/ticketry-agent-execution/src/execution/reconciliation`: restricted Graph Run mutations and automatic advancement.

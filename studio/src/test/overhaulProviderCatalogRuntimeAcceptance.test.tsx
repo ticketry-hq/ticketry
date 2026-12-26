@@ -26,6 +26,9 @@ const allProviders = [
   { id: "p-gemini", slug: "gemini", activated: false, supports_unattended: true },
 ];
 
+const solLevels = ["low", "medium", "high", "xhigh", "max", "ultra"];
+const astraLevels = [...solLevels, "persistent"];
+
 function payload(activated: readonly string[]) {
   return {
     __typename: "ProviderCatalog",
@@ -63,20 +66,23 @@ function payload(activated: readonly string[]) {
         name: "gpt-6-astra",
         reasoning_levels: { __typename: "WorktrackerAgentmodelreasoninglevelConnection", nodes: [{ __typename: "WorktrackerAgentmodelreasoninglevel", id: 4, reasoning_level_id: "r-high" }] },
       },
-      {
+      ...[
+        { name: "gpt-6.1-sol", levels: solLevels },
+        { name: "gpt-6.3-astra", levels: astraLevels },
+      ].map(({ name, levels }, modelIndex) => ({
         __typename: "WorktrackerAgentmodel",
-        id: "m-gpt-6-1-sol",
+        id: `m-${name}`,
         provider: "p-codex",
-        name: "gpt-6.1-sol",
+        name,
         reasoning_levels: {
           __typename: "WorktrackerAgentmodelreasoninglevelConnection",
-          nodes: ["low", "medium", "high", "xhigh", "max", "ultra"].map((name, index) => ({
+          nodes: levels.map((name, index) => ({
             __typename: "WorktrackerAgentmodelreasoninglevel",
-            id: 10 + index,
+            id: 10 * (modelIndex + 1) + index,
             reasoning_level_id: `r-${name}`,
           })),
         },
-      },
+      })),
       ...["gpt-6-sol", "gpt-6-luna"].map((name, index) => ({
         __typename: "WorktrackerAgentmodel",
         id: `m-gpt-6-${index}`,
@@ -99,7 +105,7 @@ function payload(activated: readonly string[]) {
         reasoning_levels: { __typename: "WorktrackerAgentmodelreasoninglevelConnection", nodes: [{ __typename: "WorktrackerAgentmodelreasoninglevel", id: 3, reasoning_level_id: "r-high" }] },
       },
     ],
-    reasoning_levels: ["none", "low", "medium", "high", "xhigh", "max", "ultra"].map((name) => ({
+    reasoning_levels: ["none", ...astraLevels].map((name) => ({
       __typename: "WorktrackerReasoninglevel", id: `r-${name}`, name,
     })),
     codex_profiles: [],
@@ -258,7 +264,7 @@ describe("provider catalogue desktop runtime acceptance", () => {
     await waitFor(() => expect(graphqlExecute).toHaveBeenCalledTimes(2));
   });
 
-  it("[overhaul-407] selects GPT-6.1 Sol with Codex reasoning and keeps the saved default on reopening", async () => {
+  it("[overhaul-407] offers persistent reasoning for GPT-6.3 Astra and keeps the saved GPT-6.1 Sol default on reopening", async () => {
     let saved = false;
     const catalog = () => ({
       ...payload(["claude", "codex"]),
@@ -290,11 +296,15 @@ describe("provider catalogue desktop runtime acceptance", () => {
     const panel = createRef<ModelConfigurationPanelHandle>();
     const view = render(<><ModelConfigurationPanel ref={panel} /><button onClick={() => panel.current?.save()}>Save</button></>);
     const region = await screen.findByRole("region", { name: "Model configuration" });
-    fireEvent.change(within(region).getByLabelText("Model"), { target: { value: "gpt-6.1-sol" } });
-    expect(within(region).getByLabelText("Model")).toHaveValue("gpt-6.1-sol");
+    const model = within(region).getByLabelText("Model");
     const reasoning = within(region).getByRole("combobox", { name: "Reasoning" });
-    expect(within(reasoning).getAllByRole("option").map((option) => option.getAttribute("value")))
-      .toEqual(["", "low", "medium", "high", "xhigh", "max", "ultra"]);
+    const options = () => within(reasoning).getAllByRole("option").map((option) => option.getAttribute("value"));
+    fireEvent.change(model, { target: { value: "gpt-6.3-astra" } });
+    expect(model).toHaveValue("gpt-6.3-astra");
+    expect(options()).toEqual(["", "low", "medium", "high", "xhigh", "max", "ultra", "persistent"]);
+    fireEvent.change(model, { target: { value: "gpt-6.1-sol" } });
+    expect(model).toHaveValue("gpt-6.1-sol");
+    expect(options()).toEqual(["", "low", "medium", "high", "xhigh", "max", "ultra"]);
     fireEvent.change(reasoning, { target: { value: "ultra" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(saved).toBe(true));

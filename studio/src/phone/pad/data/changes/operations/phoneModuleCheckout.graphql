@@ -1,0 +1,29 @@
+# The module's own checkout, without the module's worktrees: for those the Mac
+# asks GitHub about every open pull request before it answers.
+query PhoneModuleCheckout($moduleId: String!) {
+  module_version_control(module_id: $moduleId) {
+    module_id
+    checkout {
+      available
+      reason
+      branch
+      default_branch
+      committed_count
+      pull_request_creation_eligible
+      baseline
+      dirty
+      unpushed_count
+      truncated
+      files {
+        path
+        previous_path
+        status
+        binary
+        insertions
+        deletions
+      }
+      insertions
+      deletions
+    }
+  }
+}

@@ -17,6 +17,7 @@ use async_trait::async_trait;
 use ticketry_runs::LaunchPreparationParticipant;
 
 use crate::chat_ticket::ChatTicket;
+use crate::run_conversation::{ConversationRead, PersonAnswer};
 use crate::run_host_types::{Delivery, RunStanding};
 
 /// What a chat host needs to send the first prompt of a prepared, leased
@@ -123,6 +124,48 @@ pub trait RunHost: Send + Sync + 'static {
         text: &str,
         key: &str,
     ) -> Result<Delivery, RunHostError>;
+
+    /// Reads the run's chat. A caller that holds sequence `after` gets
+    /// [`ConversationRead::Unchanged`] when nothing newer exists. A run that
+    /// ended can still be read.
+    async fn conversation(
+        &self,
+        _agent_run_id: &str,
+        _after: Option<i64>,
+    ) -> Result<ConversationRead, RunHostError> {
+        Err(RunHostError::Unsupported)
+    }
+
+    /// The name the run's chat has in this host. `None` while nobody and
+    /// nothing named it.
+    async fn chat_name(&self, _agent_run_id: &str) -> Result<Option<String>, RunHostError> {
+        Err(RunHostError::Unsupported)
+    }
+
+    /// Sends a person's own message once per `key`. Unlike [`Self::deliver`]
+    /// it never waits for an idle chat: while the agent is taking a turn the
+    /// host queues the message behind it.
+    async fn reply(
+        &self,
+        _agent_run_id: &str,
+        _text: &str,
+        _key: &str,
+    ) -> Result<Delivery, RunHostError> {
+        Err(RunHostError::Unsupported)
+    }
+
+    /// Answers the named request once per `key`. A request that is no longer
+    /// waiting is [`RunHostError::Rejected`], so a late answer can never
+    /// reach a newer request.
+    async fn answer(
+        &self,
+        _agent_run_id: &str,
+        _request_id: &str,
+        _answer: PersonAnswer,
+        _key: &str,
+    ) -> Result<(), RunHostError> {
+        Err(RunHostError::Unsupported)
+    }
 }
 
 /// The late-bound chat host. Empty until the desktop (or a test) installs one;

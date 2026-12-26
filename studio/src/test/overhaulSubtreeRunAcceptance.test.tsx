@@ -64,16 +64,13 @@ describe("overhaul acceptance — subtree execution", () => {
     });
 
     const details = await screen.findByRole("region", { name: "Details" });
-    const runItem = await within(details).findByRole("button", {
-      name: "Run item",
-    });
+    const runItem = await within(details).findByRole("button", { name: /^Run (?!subtree)/ });
     fireEvent.keyDown(window, { key: "Enter", metaKey: true });
     fireEvent.click(runItem);
     await waitFor(() => expect(leafLaunches).toBe(1));
-    // Held, not natively disabled: it keeps keyboard focus while pending (S6).
-    expect(runItem).toHaveAttribute("aria-disabled", "true");
+    expect(runItem).toBeDisabled();
     releaseLeaf();
-    await waitFor(() => expect(runItem).not.toHaveAttribute("aria-disabled"));
+    await waitFor(() => expect(runItem).toBeEnabled());
 
     useClientStore.getState().selectTask("branch-1");
     const runSubtree = await within(details).findByRole("button", {
@@ -174,7 +171,7 @@ describe("overhaul acceptance — subtree execution", () => {
     });
 
     const details = await screen.findByRole("region", { name: "Details" });
-    await within(details).findByRole("button", { name: "Run item" });
+    await within(details).findByRole("button", { name: /^Run (?!subtree)/ });
     expect(within(details).queryByRole("button", { name: "Run agent" })).toBeNull();
     expect(
       within(details).queryByRole("button", { name: "Run subtree serially" }),
@@ -194,7 +191,7 @@ describe("overhaul acceptance — subtree execution", () => {
     const runSerially = within(details).getByRole("button", {
       name: "Run subtree serially",
     });
-    const runItem = within(details).getByRole("button", { name: "Run item" });
+    const runItem = within(details).getByRole("button", { name: /^Run (?!subtree)/ });
     expect(runSubtree).toHaveAttribute("title", "Run subtree");
     expect(runSerially).toHaveAttribute("title", "Run subtree serially");
     // Core's parallel action owns the normal-run shortcut hint.
@@ -204,9 +201,8 @@ describe("overhaul acceptance — subtree execution", () => {
     expect(runSerially).toHaveTextContent(/^Run subtree serially$/);
     const statusRow = screen.getByTestId("status-row");
     const statusButtons = within(statusRow).getAllByRole("button");
-    expect(statusButtons.indexOf(runItem)).toBeLessThan(
-      statusButtons.indexOf(runSubtree),
-    );
+    // Running just this item is the start box's; the subtree stays in the toolbar.
+    expect(statusRow).not.toContainElement(runItem);
     expect(statusButtons.indexOf(runSubtree)).toBeLessThan(
       statusButtons.indexOf(runSerially),
     );
@@ -263,7 +259,7 @@ describe("overhaul acceptance — subtree execution", () => {
     const details = await screen.findByRole("region", { name: "Details" });
     await within(details).findByRole("button", { name: "Run subtree" });
     await within(details).findByRole("button", { name: "Ideas" });
-    expect(within(details).queryByRole("button", { name: "Run item" })).toBeNull();
+    expect(within(details).queryByRole("button", { name: /^Run (?!subtree)/ })).toBeNull();
   });
 
   it("[overhaul-21] repeats Run subtree to revive an inactive campaign", async () => {
@@ -379,7 +375,7 @@ describe("overhaul acceptance — subtree execution", () => {
       "title",
       "Subtree execution is not available in this item's current state.",
     );
-    expect(within(details).getByRole("button", { name: "Run item" })).toBeEnabled();
+    expect(within(details).getByRole("button", { name: /^Run (?!subtree)/ })).toBeEnabled();
     expect(within(details).queryByRole("button", { name: "Run agent" })).toBeNull();
   });
 
@@ -414,7 +410,7 @@ describe("overhaul acceptance — subtree execution", () => {
     expect(
       within(details).queryByRole("button", { name: "Run subtree serially" }),
     ).toBeNull();
-    expect(within(details).getByRole("button", { name: "Run item" })).toBeEnabled();
+    expect(within(details).getByRole("button", { name: /^Run (?!subtree)/ })).toBeEnabled();
 
     fireEvent.click(open);
     fireEvent.keyDown(window, { key: "Enter", metaKey: true });

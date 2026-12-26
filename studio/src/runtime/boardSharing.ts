@@ -1,3 +1,4 @@
+import type { LaunchPick } from "./launchOptions";
 export type BoardPersonChoice =
   | { kind: "existing"; id: string }
   | { kind: "new"; name: string };
@@ -67,7 +68,7 @@ export interface BoardLeaveResult {
   readonly numberReturn: "returned" | "not-connected" | "unconfirmed";
 }
 
-export interface LaunchOnBoardMacRequest {
+export interface LaunchOnBoardMacRequest extends LaunchPick {
   readonly boardMacId: string;
   readonly issueId: string;
   readonly requestId: string;

@@ -11,6 +11,7 @@
 //! * [`capture`] records a local version after re-reading the row.
 //! * [`observations`] records what this Mac's root holds.
 //! * [`local_files`] and [`materialization`] read and write the files.
+//! * [`remembered_digests`] spares an unchanged file from being read again.
 //! * [`oversized`] records a file that stays on this Mac in ticket history.
 //! * [`pass_lock`] keeps passes for one Board Mac from overlapping.
 //! * [`watch`] runs passes on a timer and when a Module folder is chosen.
@@ -23,6 +24,7 @@ mod observations;
 mod oversized;
 mod pass_lock;
 mod reconcile;
+mod remembered_digests;
 mod ticket_files;
 mod watch;
 

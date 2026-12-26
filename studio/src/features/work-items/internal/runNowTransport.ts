@@ -49,9 +49,14 @@ function refusal(payload: RunNowPayload): RunNowRefusalError {
 /**
  * `host` is a person's choice ("Run in terminal", or the host menu) and is
  * sent only then: absent, Rust resolves the stored default (D-9).
+ * `requestIdentity` is a caller's own, so its retry cannot act twice.
  */
-export function runWorkItemNow(issueId: string, host?: ChosenRunHost, chatEnvironmentId?: string): Promise<RunNowResponse> {
-  const requestIdentity = crypto.randomUUID();
+export function runWorkItemNow(
+  issueId: string,
+  host?: ChosenRunHost,
+  chatEnvironmentId?: string,
+  requestIdentity: string = crypto.randomUUID(),
+): Promise<RunNowResponse> {
   return studioRuntime().writeWorkTracker({
     graphQl: async (execute) => {
       const variables = {

@@ -58,13 +58,13 @@ function StoryLaunchGuidance({
         </p>
       ) : hasCurrentBinding ? (
         <p>
-          Run item starts configured work for this Story&apos;s current stage.
+          The box at the top of the Story runs its current stage.
           A launch binding is configured, but launch still depends on the
           executable, login, profile, and backend checks.
         </p>
       ) : workflow ? (
         <p>
-          This stage needs launch configuration before Run item can start it.
+          This stage needs launch configuration before it can run.
           Check Settings &gt; Model configuration and the stage&apos;s launch binding.
           An activated provider alone does not make a run ready.
         </p>

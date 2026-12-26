@@ -28,7 +28,7 @@ const EXPECTED_CHORDS = {
   "⌘→": "workspace-tab-next",
   "⌘←": "workspace-tab-previous",
   "⌘W": "close-tab",
-  "⌘=": null,
+  "⌘=": "zoom-in",
   a: null,
 };
 
@@ -66,6 +66,7 @@ export function agentChatReportFailures(report) {
     if (expected && (names.length !== 1 || names[0] !== expected || press.chords[0].handle !== chords.chatLabel)) {
       failures.push(`${press.key} should report ${expected} from ${chords.chatLabel}; got ${JSON.stringify(press.chords)}`);
     }
+    if (expected === "zoom-in" && !press.chatKeptKeyboard) failures.push(`${press.key} should leave the keyboard in the chat`);
   }
   if (switching.unanswered) failures.push(`switching: a shown chat did not answer the route sample ${switching.unanswered} times`);
   for (const drift of report.drift ?? []) {
@@ -77,6 +78,17 @@ export function agentChatReportFailures(report) {
   const opened = report.newWindow ?? {};
   if (opened.webviewsAfter !== opened.webviewsBefore || opened.windowsAfter !== opened.windowsBefore) {
     failures.push(`window.open created a web view or window: ${JSON.stringify(opened)}`);
+  }
+  const unused = report.unusedView ?? {};
+  if (unused.failed) failures.push(`unused chat: ${unused.failed}`);
+  else {
+    if (!unused.keptBeforeLimit) failures.push("unused chat: closed before its time");
+    if (!unused.closed) failures.push("unused chat: still open past the limit");
+    if (!unused.pageEnded) failures.push("unused chat: its page went on running after the close");
+    if (!unused.selectedStayed) failures.push("unused chat: the selected chat was closed too");
+    if (!unused.newView || !unused.sameThread || !unused.returnedLive) failures.push("unused chat: its thread did not come back when selected");
+    if (!unused.savedDataKept) failures.push("unused chat: what its page had saved was lost");
+    if (unused.readingPosition !== "kept" && unused.readingPosition !== "too short to scroll") failures.push(`unused chat: it did not come back where it was left (${unused.readingPosition})`);
   }
   return failures;
 }

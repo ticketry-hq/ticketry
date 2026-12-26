@@ -9,6 +9,7 @@ publish = false
 test-support = []
 
 [dependencies]
+async-trait.workspace = true
 num-bigint = "=0.4.8"
 async-graphql.workspace = true
 chrono.workspace = true

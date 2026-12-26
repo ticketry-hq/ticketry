@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-phone-call"
+description = "Enables the phone_call command without any pre-configured scope."
+commands.allow = ["phone_call"]
+
+[[permission]]
+identifier = "deny-phone-call"
+description = "Denies the phone_call command without any pre-configured scope."
+commands.deny = ["phone_call"]

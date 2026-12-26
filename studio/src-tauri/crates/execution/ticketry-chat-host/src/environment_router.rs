@@ -8,7 +8,9 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use sea_orm::{ColumnTrait, DatabaseConnection, DatabaseTransaction, EntityTrait, QueryFilter};
 use ticketry_entities::agent_run;
-use ticketry_launch::{ChatStartRequest, Delivery, RunHost, RunHostError, RunStanding};
+use ticketry_launch::{
+    ChatStartRequest, ConversationRead, Delivery, PersonAnswer, RunHost, RunHostError, RunStanding,
+};
 use ticketry_runs::{
     LaunchIntent, LaunchPreparationParticipant, RunHostKind, RunsPersistenceError,
     RunsPersistenceErrorCode, work_item_id_forms,
@@ -337,8 +339,41 @@ impl RunHost for EnvironmentRouter {
     async fn deliver(&self, id: &str, text: &str, key: &str) -> Result<Delivery, RunHostError> {
         self.run_host(id).await?.deliver(id, text, key).await
     }
+
+    async fn conversation(
+        &self,
+        id: &str,
+        after: Option<i64>,
+    ) -> Result<ConversationRead, RunHostError> {
+        self.run_host(id).await?.conversation(id, after).await
+    }
+
+    async fn chat_name(&self, id: &str) -> Result<Option<String>, RunHostError> {
+        self.run_host(id).await?.chat_name(id).await
+    }
+
+    async fn reply(&self, id: &str, text: &str, key: &str) -> Result<Delivery, RunHostError> {
+        self.run_host(id).await?.reply(id, text, key).await
+    }
+
+    async fn answer(
+        &self,
+        id: &str,
+        request_id: &str,
+        answer: PersonAnswer,
+        key: &str,
+    ) -> Result<(), RunHostError> {
+        self.run_host(id)
+            .await?
+            .answer(id, request_id, answer, key)
+            .await
+    }
 }
 
 #[cfg(test)]
 #[path = "environment_router_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "environment_router_person_tests.rs"]
+mod person_tests;

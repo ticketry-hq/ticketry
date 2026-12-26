@@ -9,7 +9,7 @@ import {
   ReorderWorkTrackerIssueTypesDocument,
   UpdateWorkTrackerIssueTypeDocument,
 } from "../generated/workflows.documents";
-import { workflowCatalog } from "./stateMutations";
+import { workflowCatalog } from "./workflowCatalog";
 
 type IssueTypeRow = CreateWorkTrackerIssueTypeMutation["create_issue_type"];
 

@@ -29,6 +29,7 @@ tar.workspace = true
 ticketry-entities.workspace = true
 ticketry-launch.workspace = true
 ticketry-runs.workspace = true
+ticketry-settings.workspace = true
 tokio = { workspace = true, features = ["process", "net", "time", "sync", "macros"] }
 tokio-tungstenite = { workspace = true, features = ["rustls-tls-native-roots"] }
 uuid.workspace = true

@@ -3,6 +3,8 @@
 //! It carries no credential: the chat host mints the run's grant itself, so
 //! nothing secret crosses the seam.
 
+use ticketry_settings::LaunchAccount;
+
 /// What a ticket launch adds to a [`crate::ChatStartRequest`]. Built by
 /// ticketry-terminal's `prepare_chat_ticket` from the launch decision.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -15,6 +17,8 @@ pub struct ChatTicket {
     pub branch: String,
     /// The launch decision's reasoning level, when it names one.
     pub reasoning: Option<String>,
+    /// The T3 account the launch chose; none takes the first that is on.
+    pub account: Option<LaunchAccount>,
     /// The repository root that owns the worktree: one T3 project each.
     pub repository_root: String,
 }
@@ -30,6 +34,7 @@ mod tests {
             state_name: "Build".into(),
             branch: "wt/CODING-1".into(),
             reasoning: Some("low".into()),
+            account: None,
             repository_root: "/repo".into(),
         };
         assert_eq!(ticket.clone(), ticket);

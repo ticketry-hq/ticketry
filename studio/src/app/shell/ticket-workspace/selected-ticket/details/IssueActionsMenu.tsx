@@ -5,11 +5,15 @@ import {
   launchFailureMessage,
 } from "../../../../../features/agents/terminal";
 import { toast } from "../../../../../state/clientStore";
+import { KeyBadge } from "../../../../../shared/ui/KeyChordHint";
+import type { RunNowItem } from "./useRunNowItem";
 
 interface IssueActionsMenuProps {
   taskId: string;
   moduleId: string | null;
   hasSubtasks: boolean;
+  /** Present where the ticket may skip planning. */
+  runNow?: RunNowItem | null;
   onDelete: () => Promise<void>;
 }
 
@@ -17,6 +21,7 @@ export default function IssueActionsMenu({
   taskId,
   moduleId,
   hasSubtasks,
+  runNow = null,
   onDelete,
 }: IssueActionsMenuProps) {
   const [open, setOpen] = useState(false);
@@ -80,6 +85,22 @@ export default function IssueActionsMenu({
           aria-label="Issue actions"
           className="absolute right-0 top-full z-10 mt-1 min-w-[150px] border border-pane-border bg-pane-panel py-1 shadow-lg"
         >
+          {runNow ? (
+            <button
+              type="button"
+              role="menuitem"
+              disabled={runNow.pending}
+              title="Move this straight to implementation and start an agent on it"
+              onClick={() => {
+                setOpen(false);
+                runNow.run();
+              }}
+              className="flex w-full items-center justify-between gap-4 whitespace-nowrap px-3 py-1.5 text-left text-sm text-text-primary hover:bg-pane-title disabled:cursor-not-allowed disabled:text-text-muted"
+            >
+              {runNow.pending ? "Running now…" : "Run now without planning"}
+              {runNow.shortcut && !runNow.pending ? <KeyBadge>{runNow.shortcut}</KeyBadge> : null}
+            </button>
+          ) : null}
           <button
             type="button"
             role="menuitem"

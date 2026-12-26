@@ -13,6 +13,8 @@ use super::*;
 
 const RPC: &str = "payload.signature-_~";
 const MEDIA: &str = "media+/";
+/// Stands in for T3 Code's own ports, which tests never name (plan D19).
+const T3_CODE_PORTS: RangeInclusive<u16> = 41_000..=41_010;
 
 fn tickets(origin: String, rpc: &str) -> LinkedPeerTunnelTickets {
     LinkedPeerTunnelTickets::new(
@@ -20,6 +22,7 @@ fn tickets(origin: String, rpc: &str) -> LinkedPeerTunnelTickets {
         "test-environment".into(),
         WsTicket::new(rpc.to_owned()),
         WsTicket::new(MEDIA.to_owned()),
+        T3_CODE_PORTS,
     )
 }
 
@@ -94,7 +97,7 @@ async fn preview_refuses_redirects_without_returning_the_media_ticket_in_the_err
 
 #[tokio::test]
 async fn preview_refuses_reserved_ports_before_connecting() {
-    for port in [0, 1023, 3773, 3778, 3783] {
+    for port in [0, 1023, 41_000, 41_005, 41_010] {
         assert_eq!(
             tickets("http://127.0.0.1:0".into(), RPC)
                 .open(port)

@@ -1,6 +1,7 @@
 //! Open a T3 Preview tunnel and submit the peer's one-shot RPC proof.
 
 use std::fmt;
+use std::ops::RangeInclusive;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -23,6 +24,8 @@ pub struct LinkedPeerTunnelTickets {
     environment_id: String,
     rpc: WsTicket,
     media: WsTicket,
+    /// Where T3 Code itself listens (plan D19): never a Preview port.
+    t3_code_ports: RangeInclusive<u16>,
 }
 
 impl fmt::Debug for LinkedPeerTunnelTickets {
@@ -38,12 +41,14 @@ impl LinkedPeerTunnelTickets {
         environment_id: String,
         rpc: WsTicket,
         media: WsTicket,
+        t3_code_ports: RangeInclusive<u16>,
     ) -> Self {
         Self {
             origin,
             environment_id,
             rpc,
             media,
+            t3_code_ports,
         }
     }
 
@@ -58,7 +63,7 @@ impl LinkedPeerTunnelTickets {
         self,
         port: u16,
     ) -> Result<WebSocketStream<MaybeTlsStream<TcpStream>>, LinkedPeerError> {
-        if port < 1024 || (3773..=3783).contains(&port) {
+        if port < 1024 || self.t3_code_ports.contains(&port) {
             return Err(LinkedPeerError::TunnelPortRefused);
         }
         let frame = proof_frame(self.rpc.expose_for_header())?;

@@ -32,6 +32,55 @@ pub(super) async fn open() -> (tempfile::TempDir, DatabaseConnection) {
     (directory, database)
 }
 
+/// The private launch material a rename checks, for both runs.
+pub(super) async fn add_launch_material(database: &DatabaseConnection) {
+    database
+        .execute_unprepared(&format!(
+            "CREATE TABLE terminal_launch_material (
+               effect_id TEXT PRIMARY KEY, agent_run_id TEXT NOT NULL UNIQUE,
+               schema_version INTEGER NOT NULL, request_id TEXT NOT NULL UNIQUE,
+               issue_id TEXT NOT NULL, project_id TEXT NOT NULL, module_id TEXT NOT NULL,
+               task_id TEXT NOT NULL, provider TEXT, profile TEXT, model TEXT, reasoning TEXT,
+               scope TEXT NOT NULL, doc_rel_path TEXT, prompt TEXT, resume_from_agent_run_id TEXT,
+               required_skills TEXT NOT NULL, working_directory_identity TEXT NOT NULL,
+               design_directory_identity TEXT, initial_columns INTEGER NOT NULL,
+               initial_rows INTEGER NOT NULL, created_at TEXT NOT NULL,
+               host TEXT NOT NULL DEFAULT 'terminal');
+             INSERT INTO terminal_launch_material (
+               effect_id, agent_run_id, schema_version, request_id, issue_id, project_id,
+               module_id, task_id, scope, prompt, required_skills, working_directory_identity,
+               initial_columns, initial_rows, created_at, host)
+             SELECT 'effect-' || id, id, 1, 'request-' || id, issue_id, '{project}', '{module}',
+                    issue_id, 'instant', 'Hello', '[]', '/private/repo', 80, 24, started_at, host
+             FROM agent_runs WHERE id IN ('{CHAT}', '{TERMINAL}')",
+            project = fixture::PROJECT,
+            module = fixture::MODULE,
+        ))
+        .await
+        .unwrap();
+}
+
+/// The chat ended a while ago, without a frame of its own.
+pub(super) async fn mark_ended(database: &DatabaseConnection) {
+    database
+        .execute_unprepared(&format!(
+            "UPDATE agent_runs SET ended_at = '2026-12-07T10:00:00Z' WHERE id = '{CHAT}'"
+        ))
+        .await
+        .unwrap();
+}
+
+/// Every write to the status stream fails from here on.
+pub(super) async fn refuse_status_events(database: &DatabaseConnection) {
+    database
+        .execute_unprepared(
+            "CREATE TRIGGER refuse_events BEFORE INSERT ON runs_status_events
+             BEGIN SELECT RAISE(ABORT, 'stream unavailable'); END",
+        )
+        .await
+        .unwrap();
+}
+
 pub(super) async fn text(database: &DatabaseConnection, sql: &str) -> Option<String> {
     database
         .query_one_raw(sea_orm::Statement::from_string(

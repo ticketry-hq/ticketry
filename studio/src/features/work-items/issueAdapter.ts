@@ -42,12 +42,17 @@ function compareRankKeys(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0;
 }
 
+type RankedWorkItem = Pick<WorkItem, "id" | "sequence_id"> & { readonly rank: string };
+
+/** Rank order; tickets without a rank come first, by number. */
+export function compareWorkItemOrder(left: RankedWorkItem, right: RankedWorkItem): number {
+  return compareRankKeys(left.rank, right.rank)
+    || (!left.rank ? compareTicketNumbers(left.sequence_id, right.sequence_id) : 0)
+    || compareRankKeys(left.id, right.id);
+}
+
 export function orderedWorkItems(
   items: readonly GeneratedWorkTrackerWorkItemFieldsFragment[],
 ): WorkItem[] {
-  return items.map(workItemFromIssue).sort((left, right) =>
-    compareRankKeys(left.rank, right.rank)
-    || (!left.rank ? compareTicketNumbers(left.sequence_id, right.sequence_id) : 0)
-    || compareRankKeys(left.id, right.id)
-  );
+  return items.map(workItemFromIssue).sort(compareWorkItemOrder);
 }

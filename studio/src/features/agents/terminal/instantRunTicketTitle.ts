@@ -1,12 +1,12 @@
-import { gql } from "@apollo/client";
 import { useCallback, useEffect, useRef } from "react";
 import {
   documentOperationName,
   documentSource,
 } from "../../../graphql-foundation/typedDocument";
 import { studioRuntime } from "../../../runtime";
+import { writeAcceptedConversationTitle } from "../../../shared/apollo/acceptedConversationTitle";
 import { studioApolloClient } from "../../../shared/apollo/client";
-import { useAgentStatusSelection } from "../status";
+import { isChatHostedRun, useAgentStatusSelection } from "../status";
 import { InstantRunTicketTitleDocument } from "./generated/instantRunTicketTitle.documents";
 import { InstantRunTicketTitleRestartedDocument } from "./generated/instantRunTicketTitleRestarted.documents";
 import { useInstantRunTickets } from "./instantRunTickets";
@@ -14,11 +14,6 @@ import { useModuleScratchEndedRuns } from "./workItemRunRestoration";
 
 const TITLE_READ_DEBOUNCE_MS = 100;
 const pendingTitleReads = new Map<string, Promise<string | null | undefined>>();
-const AcceptedTitleFragment = gql`
-  fragment AcceptedInstantRunTicketTitle on InstantRunTicket {
-    acceptedTitle @client
-  }
-`;
 
 function readTitle(agentRunId: string) {
   let request = pendingTitleReads.get(agentRunId);
@@ -33,21 +28,6 @@ function readTitle(agentRunId: string) {
     pendingTitleReads.set(agentRunId, request);
   }
   return request;
-}
-
-function acceptTitle(agentRunId: string, title: string | null | undefined) {
-  if (!title?.trim()) return;
-  const client = studioApolloClient();
-  const id = client.cache.identify({
-    __typename: "InstantRunTicket",
-    agent_run_id: agentRunId,
-  });
-  if (!id) return;
-  client.cache.writeFragment({
-    id,
-    fragment: AcceptedTitleFragment,
-    data: { acceptedTitle: title },
-  });
 }
 
 function isRestartEvent(encoded: string): boolean {
@@ -85,10 +65,12 @@ export function useInstantRunTicketTitle(
   const run = agentRunId
     ? heldRun ?? endedRuns.find((ended) => ended.agent_run_id === agentRunId) ?? null
     : null;
+  // A chat is named by its T3 thread, so it needs no provider session.
+  const hasNamedThread = isChatHostedRun(heldRun) || Boolean(run?.provider_session_id?.trim());
   const eligibleRunId = (
     run?.scope !== "instant" ||
     run.agent !== "codex" ||
-    !run.provider_session_id?.trim()
+    !hasNamedThread
   ) ? null : agentRunId;
   const selection = useRef({
     runId: agentRunId,
@@ -132,7 +114,7 @@ export function useInstantRunTicketTitle(
           mounted.current &&
           selection.current.runId === runId &&
           selection.current.eligible
-        ) acceptTitle(runId, title);
+        ) writeAcceptedConversationTitle(studioApolloClient().cache, runId, title);
       })();
     }, TITLE_READ_DEBOUNCE_MS);
     queuedRead.current = { runId, timer };

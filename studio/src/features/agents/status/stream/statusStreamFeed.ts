@@ -28,8 +28,8 @@ import {
 import {
   readAgentStatusHolding,
   switchAgentStatusProject,
-  dropAutomationAttempt,
-  upsertAutomationAttempt,
+  flushAutomationAttempts,
+  queueAutomationAttemptChange,
 } from "../apolloHolding";
 import {
   createAuthoritativeReset,
@@ -221,8 +221,13 @@ export const statusStreamFeed = {
           }
           return;
         case "automation_attempt":
-          if (fact.dismissed) dropAutomationAttempt(fact.attempt.root_attempt_id, fact.attempt.attempt_id);
-          else upsertAutomationAttempt(fact.attempt);
+          queueAutomationAttemptChange(fact.dismissed
+            ? {
+                kind: "drop",
+                rootAttemptId: fact.attempt.root_attempt_id,
+                attemptId: fact.attempt.attempt_id,
+              }
+            : { kind: "upsert", attempt: fact.attempt });
           return;
         case "work_item":
           invalidator.record(fact);
@@ -355,6 +360,7 @@ export const statusStreamFeed = {
             );
             // Replay is complete, so this is the reconnect boundary at which
             // capabilities outside the outbox refresh authoritatively.
+            flushAutomationAttempts();
             invalidator.flush();
             sprints.flush();
             documents.flush();
@@ -429,6 +435,7 @@ export const statusStreamFeed = {
     connect();
 
     const stop = () => {
+      flushAutomationAttempts();
       stopped = true;
       generation += 1;
       document.removeEventListener("visibilitychange", onVisibility);

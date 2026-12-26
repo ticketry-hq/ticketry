@@ -29,10 +29,15 @@ test("each invocation owns all e2e environment values and a free adapter port", 
   assert.equal(env.TICKETRY_E2E_ARTIFACT_DIR, "/evidence");
   assert.equal(env.TICKETRY_E2E_FRONTEND_PORT, "1234");
   assert.ok(Number(env.TICKETRY_E2E_ADAPTER_PORT) > 0);
-  assert.deepEqual(owned, Object.fromEntries(Object.entries(env).filter(([key]) => key.startsWith("TICKETRY_E2E_") || key === "CODEX_HOME" || key === "MUXED_WORKTREES_DIR")));
+  assert.ok(Number(env.TICKETRY_E2E_PHONE_LINK_PORT) > 0);
+  assert.notEqual(env.TICKETRY_E2E_PHONE_LINK_PORT, env.TICKETRY_E2E_ADAPTER_PORT);
+  assert.deepEqual(owned, Object.fromEntries(Object.entries(env).filter(([key]) => key.startsWith("TICKETRY_E2E_") || ["CODEX_HOME", "CLAUDE_CONFIG_DIR", "GEMINI_CLI_HOME"].includes(key) || key === "MUXED_WORKTREES_DIR")));
   const { stackServerEnvironment } = await import("./stackProfile.mjs");
   const server = stackServerEnvironment({ dataDirectory: "/fresh", providerDirectory: "/fixture", frontendPort: "1234", edition: "core" });
   assert.equal(server.CODEX_HOME, "/fresh/codex-home");
+  // A folder trusted in a suite is never written to the developer's own agents.
+  assert.equal(server.CLAUDE_CONFIG_DIR, "/fresh/claude-home");
+  assert.equal(server.GEMINI_CLI_HOME, "/fresh/gemini-home");
   assert.equal(server.MUXED_WORKTREES_DIR, "/fresh/worktrees");
   assert.equal(parent.TICKETRY_E2E_DATA_DIR, "/live");
 });

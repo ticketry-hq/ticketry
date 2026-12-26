@@ -1,0 +1,61 @@
+/* Sheets stand in the middle: the bottom edge is far from where the eyes are. */
+.pad .sheet {
+  inset: max(60px, 9vh) auto auto 50%;
+  width: min(520px, calc(100% - 48px));
+  max-height: min(78vh, calc(var(--visible-height, 100dvh) - 90px));
+  padding: 18px 20px 20px;
+  border: 1px solid #3a4252;
+  box-shadow: 0 16px 50px #000c;
+  transform: translateX(-50%);
+  animation: phone-in 0.15s ease-out;
+}
+
+.pad .sheet .btn + .btn {
+  margin-top: 8px;
+}
+
+.pad .sheet.modules-panel {
+  inset: calc(env(safe-area-inset-top) + 50px) auto auto 50px;
+  width: 330px;
+  padding: 12px 16px;
+  transform: none;
+}
+
+.pad .module-choice {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+}
+
+.pad .module-choice .row {
+  flex: 1;
+  min-width: 0;
+  border-bottom: 0;
+}
+
+.pad .toast {
+  left: 50%;
+  right: auto;
+  width: max-content;
+  max-width: min(560px, calc(100% - 32px));
+  transform: translateX(-50%);
+}
+
+.pad .toast-place.at-dock .toast {
+  bottom: max(76px, calc(env(safe-area-inset-bottom) + 70px));
+}
+
+/* In the Modules sheet: at its foot, over a long list. */
+.pad .toast-place.at-sheet {
+  position: sticky;
+  bottom: 0;
+  height: auto;
+}
+
+.pad .toast-place.at-sheet .toast {
+  position: static;
+  width: auto;
+  max-width: none;
+  margin-top: 12px;
+  transform: none;
+}

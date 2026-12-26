@@ -6,7 +6,8 @@ import { parseArgs } from "node:util";
 const { values: options } = parseArgs({ options: { root: { type: "string" } } });
 const root = resolve(options.root ?? join(import.meta.dirname, ".."));
 const sourceRoot = join(root, "studio", "src");
-const entry = join(sourceRoot, "main.tsx");
+// The desktop page and the phone page.
+const entries = [join(sourceRoot, "main.tsx"), join(sourceRoot, "phone", "main.tsx")];
 const extensions = [".ts", ".tsx"];
 // Browser development attaches terminals over the Rust adapter's `/ws/terminal`
 // socket, and only the browser attach client may open it.
@@ -39,7 +40,7 @@ function imports(source) {
 }
 
 const visited = new Set();
-const pending = [entry];
+const pending = [...entries];
 const parent = new Map();
 const findings = [];
 const retiredPaths = [

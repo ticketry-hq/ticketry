@@ -1,3 +1,4 @@
+import { runStageButton } from "../start-box-support";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { featureSuite } from "./featureSuite";
 import { getModules, getWorkflowCatalog, getWorkItem, getWorkItems, graphql, openWorkItem } from "../support";
@@ -66,7 +67,7 @@ featureSuite("multi-surface-journeys", { isolation: "case" }, () => {
       await showDetails(page);
 
       await holdProvider(["Implement", "Review", "Done"]);
-      const launch = await observeConversationLaunch(page, () => page.getByRole("button", { name: "Run item", exact: true }).click());
+      const launch = await observeConversationLaunch(page, () => runStageButton(page).click());
       await waitForAgent(request, f.project.id, story.id);
       const row = page.getByRole("treeitem", { name: new RegExp(storyName) });
       await expect(row.getByTestId("agent-state-badge")).toHaveAttribute("data-state", "active");
@@ -311,7 +312,7 @@ featureSuite("multi-surface-journeys", { isolation: "case" }, () => {
       await page.goto("/");
       await moduleTab(page, module.name).click();
       await openWorkItem(page, story.name);
-      const launch = await observeConversationLaunch(page, () => page.getByRole("button", { name: "Run item", exact: true }).click());
+      const launch = await observeConversationLaunch(page, () => runStageButton(page).click());
       await waitForAgent(request, f.project.id, story.id);
       runId = launch.runId;
       const provider = await providerEvidence(launch.runId);
@@ -520,7 +521,7 @@ featureSuite("multi-surface-journeys", { isolation: "case" }, () => {
       await page.goto("/");
       await moduleTab(page, module.name).click();
       await openWorkItem(page, story.name);
-      const launch = await observeConversationLaunch(page, () => page.getByRole("button", { name: "Run item", exact: true }).click());
+      const launch = await observeConversationLaunch(page, () => runStageButton(page).click());
       runId = launch.runId;
       await waitForAgent(request, f.project.id, story.id);
       const provider = await providerEvidence(launch.runId);

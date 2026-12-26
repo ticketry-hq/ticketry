@@ -34,7 +34,9 @@ export default function PatchViewer({ patch }: { patch: string }) {
       className="min-w-max [--diffs-overflow-override:visible]"
       data-testid="patch-viewer"
     >
+      {/* It keeps what it drew by the file's name, so a file that changed again starts anew. */}
       <PatchDiff
+        key={patch}
         patch={patch}
         options={{
           theme: "tokyo-night",

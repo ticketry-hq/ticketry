@@ -1,11 +1,14 @@
 import { getStatesSnapshot, stateById } from "../../../../../features/projects";
 import type { ScopedWorkflowSettings, State, WorkItem } from "../../../../../shared/api/types";
-import { compareStateOrder, stateColor, stateLabel } from "../../../../../shared/utilities/display";
+import {
+  offTrackStates,
+  workflowTrack,
+  type IdentifiedState,
+} from "../../../../../features/workflows";
+import { stateColor, stateLabel } from "../../../../../shared/utilities/display";
 import Popover, { PopoverOption } from "../../../../../shared/ui/Popover";
 import PopoverContent from "../../../../../shared/ui/PopoverContent";
 import PickerTrigger from "./fields/PickerTrigger";
-
-type TrackState = State & { id: string };
 
 interface WorkflowStatePickerProps {
   task: WorkItem;
@@ -13,24 +16,7 @@ interface WorkflowStatePickerProps {
   workflow: ScopedWorkflowSettings | undefined;
   permittedStateIds: ReadonlySet<string>;
   saving: boolean;
-  onStateChange: (state: TrackState) => void;
-}
-
-/** The item's workflow states in order, excluding off-track cancellation. */
-export function workflowTrack(
-  states: readonly State[],
-  workflow: ScopedWorkflowSettings | undefined,
-): TrackState[] {
-  const ids = new Set<string>();
-  if (workflow?.start_state_id) ids.add(workflow.start_state_id);
-  for (const transition of workflow?.transitions ?? []) {
-    ids.add(transition.from_state_id);
-    ids.add(transition.to_state_id);
-  }
-  return states
-    .filter((state): state is TrackState =>
-      state.id !== null && ids.has(state.id) && state.group !== "cancelled")
-    .sort(compareStateOrder);
+  onStateChange: (state: IdentifiedState) => void;
 }
 
 function Dot({ color }: { color: string }) {
@@ -52,12 +38,8 @@ export function WorkflowStatePicker({
 }: WorkflowStatePickerProps) {
   const selected = stateById([...states], task.state);
   const track = workflowTrack(states, workflow);
-  const trackIds = new Set(track.map((state) => state.id));
-  const offTrack = states
-    .filter((state): state is TrackState =>
-      state.id !== null && permittedStateIds.has(state.id) && !trackIds.has(state.id))
-    .sort(compareStateOrder);
-  const choose = (state: TrackState, close: () => void) => {
+  const offTrack = offTrackStates(states, track, permittedStateIds);
+  const choose = (state: IdentifiedState, close: () => void) => {
     // The catalog may have changed while the menu was open.
     if (getStatesSnapshot(task.project_id).some((candidate) => candidate.id === state.id)) {
       onStateChange(state);

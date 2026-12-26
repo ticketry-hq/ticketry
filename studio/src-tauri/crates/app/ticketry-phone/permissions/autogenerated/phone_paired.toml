@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-phone-paired"
+description = "Enables the phone_paired command without any pre-configured scope."
+commands.allow = ["phone_paired"]
+
+[[permission]]
+identifier = "deny-phone-paired"
+description = "Denies the phone_paired command without any pre-configured scope."
+commands.deny = ["phone_paired"]

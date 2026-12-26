@@ -37,14 +37,9 @@ impl AttachedHost {
         {
             return Err("The local My T3 Code environment could not be verified.".into());
         }
-        let project = ensure_project(
-            endpoint.origin(),
-            &endpoint.bearer_token(),
-            environment_id,
-            root,
-        )
-        .await
-        .map_err(|_| "The destination T3 Code project could not be prepared.")?;
+        let project = ensure_project(endpoint.origin(), &endpoint.bearer_token(), root)
+            .await
+            .map_err(|_| "The destination T3 Code project could not be prepared.")?;
         if !super::valid_project_id(&project) {
             return Err("T3 Code returned an invalid destination project identity.".into());
         }

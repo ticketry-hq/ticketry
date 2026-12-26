@@ -73,7 +73,7 @@ CODING-2685; this campaign adds structural checks only.
 
 ### Agents and terminals
 
-- [Agent launch](agent-launch.md): Run item, normal run, Run now, prompt launches and instant changes.
+- [Agent launch](agent-launch.md): the start box (model, Mac, host, note), Run now, prompt launches and instant changes.
 - [Agent lifecycle and status](agent-lifecycle-and-status.md): badges, delivery, retry, startup attention and status reconnection.
 - [Ticket terminals](ticket-terminals.md): native and browser renderers, retained viewers, reclaim and terminal durability.
 - [Module terminal panel](module-terminal-panel.md): shell tabs, lifecycle actions, panel sizing and keyboard cycling.
@@ -98,6 +98,7 @@ CODING-2685; this campaign adds structural checks only.
 - [Settings](settings.md): settings sections, model configuration, instant launch defaults and change ledger.
 - [Board sharing](board-sharing.md): classified board replication and isolated two-backend verification.
 - [Phone pairing](phone-pairing.md): pair the T3 phone app with the desktop chat host, check the route, list and revoke phones.
+- [Phone app](phone-app.md): Ticketry's own app for iPhone and iPad, and the Mac's setting that turns it on and pairs devices.
 - [Workflows and issue types](workflows-and-issue-types.md): type and state catalogs, transitions, agent permissions and launch policy.
 - [Stage pipelines](stage-pipelines.md): core pipeline snapshots and the system-owned Merge step.
 

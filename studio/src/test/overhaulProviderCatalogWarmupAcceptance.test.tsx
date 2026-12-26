@@ -8,6 +8,7 @@ import {
   terminalApi,
   workspaceView,
 } from "./taskAgentLaunchAcceptanceHarness";
+import { openTicketAgentPicker } from "./openTicketAgentPicker";
 
 const taskContext = {
   kind: "task" as const,
@@ -16,7 +17,7 @@ const taskContext = {
   moduleId: "module-1463",
 };
 
-const renderLauncher = () =>
+const renderWorkspace = () =>
   render(
     workspaceView({
       launchContext: taskContext,
@@ -31,29 +32,21 @@ describe("overhaul acceptance — provider catalog warm", () => {
     clearProviderHolding();
     // Nothing but the warm may fill the list: the query the picker issues for
     // itself never lands, so whatever the first open shows came from the
-    // launcher having warmed the catalog while it was still on screen.
+    // workspace having warmed the catalog when the ticket opened.
     providerApi.getLaunchProviderCapabilities.mockReturnValue(new Promise(() => {}));
     providerApi.prefetchProviderCatalog.mockImplementation(() => {
       setProviderCapabilities([providerCapability("codex")]);
       providerApi.getLaunchProviderCapabilities.mockReturnValue(new Promise(() => {}));
     });
 
-    renderLauncher();
+    renderWorkspace();
 
-    // The launcher is mounted long before the click, and warms from there, so
-    // every route into the picker — this trigger, the sidebar launch keys, a
-    // prompt-first chain — finds the catalog loaded.
-    const trigger = screen.getByRole("button", { name: "＋ Agent" });
+    // The ticket's workspace is open long before the picker, and warms from
+    // there, so every route into the picker — the launch keys, a prompt-first
+    // chain — finds the catalog loaded.
     expect(providerApi.prefetchProviderCatalog).toHaveBeenCalledTimes(1);
 
-    // Hover and focus retry the warm, so an attempt that failed while the
-    // workspace was opening still resolves before the run is started.
-    fireEvent.pointerEnter(trigger);
-    expect(providerApi.prefetchProviderCatalog).toHaveBeenCalledTimes(2);
-    fireEvent.focus(trigger);
-    expect(providerApi.prefetchProviderCatalog).toHaveBeenCalledTimes(3);
-
-    fireEvent.click(trigger);
+    openTicketAgentPicker(taskContext);
     const picker = await screen.findByRole("dialog", { name: "Select Agent" });
     expect(within(picker).queryByText("Loading providers…")).not.toBeInTheDocument();
     expect(within(picker).getByText("codex")).toBeVisible();

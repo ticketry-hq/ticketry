@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use sea_orm::ConnectionTrait;
-use ticketry_agent_execution::launch_run_item;
+use ticketry_agent_execution::{launch_run_item, RunItemRequest};
 use ticketry_launch::ChatHostSlot;
 use ticketry_runs::RunHostKind;
 use ticketry_terminal::{TerminalCleanupService, TerminalLaunchService};
@@ -38,9 +38,18 @@ async fn run_item(
             .with_chat_host(slot);
     let cleanup =
         TerminalCleanupService::new(fixture.database.clone(), Arc::new(SettlingCleanupRuntime));
-    launch_run_item(&fixture.database, &launch, &cleanup, TASK.to_owned(), host, None)
-        .await
-        .map(|launched| launched.agent_run_id)
+    launch_run_item(
+        &fixture.database,
+        &launch,
+        &cleanup,
+        RunItemRequest {
+            issue_id: TASK.to_owned(),
+            host,
+            ..Default::default()
+        },
+    )
+    .await
+    .map(|launched| launched.agent_run_id)
 }
 
 #[tokio::test]

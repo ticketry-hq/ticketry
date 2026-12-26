@@ -78,6 +78,7 @@ async fn initial_authored_agent_delivery_preserves_automation_identity_and_runs_
             idempotency_key: transition_id.into(),
             handoff: false,
             host: None,
+            pick: Default::default(),
         })
         .await
         .unwrap();

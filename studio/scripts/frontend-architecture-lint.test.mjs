@@ -79,3 +79,47 @@ test("task workspace callers use the rendered or navigation public entry", () =>
     source: 'import "./internal/useWorkspaceTabActions";',
   }]), []);
 });
+
+test("phone code imports a feature's own module, never its index", () => {
+  const index = { file: "features/agents/status/index.ts", source: "" };
+  const phone = (target) => architectureViolations([
+    index,
+    { file: "phone/data/board.ts", source: `import { value } from "../../${target}";` },
+  ]);
+  for (const target of [
+    "features/work-items/queries/issues",
+    "features/agents/status/statusStreamClient",
+    "shared/apollo/errorLink",
+    "runtime/graphQlTransport",
+  ]) {
+    assert.deepEqual(phone(target), [], target);
+  }
+  for (const target of [
+    "features/work-items",
+    "features/work-items/index",
+    "features/work-items/index.ts",
+    "features/agents/status",
+  ]) {
+    assert.deepEqual(phone(target), [
+      "phone/data/board.ts: phone code must import a feature's own module, not its index",
+    ], target);
+  }
+});
+
+test("the phone page and the desktop page do not import each other", () => {
+  assert.deepEqual(architectureViolations([
+    { file: "phone/screens/Home.tsx", source: 'import { ModalShell } from "../../app/modal/ModalShell";' },
+    { file: "phone/screens/Now.tsx", source: 'import "../../app/styles/tailwind.css";' },
+  ]), [
+    "phone/screens/Home.tsx: phone code may not depend on app",
+    "phone/screens/Now.tsx: phone code may not depend on app",
+  ]);
+  for (const file of ["app/Shell.tsx", "features/new/Thing.ts", "shared/ui/Row.tsx", "state/store.ts", "runtime/index.ts"]) {
+    assert.deepEqual(architectureViolations([{ file, source: 'import "@/phone/link/phoneLink";' }]), [
+      `${file}: only the phone page may import phone code`,
+    ]);
+  }
+  assert.deepEqual(architectureViolations([
+    { file: "phone/main.tsx", source: 'import "../app/styles/tailwind.css";\nimport { PhoneApp } from "./PhoneApp";' },
+  ]), []);
+});

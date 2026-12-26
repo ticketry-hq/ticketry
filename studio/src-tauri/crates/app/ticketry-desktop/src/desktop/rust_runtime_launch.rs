@@ -164,6 +164,20 @@ pub fn launch_rust_runtime(
         terminal_launch.clone(),
         composed.worktree_operations().cloned(),
     );
+    crate::desktop::phone_link_runtime::start_phone_link(
+        application,
+        data_directory.clone(),
+        ticketry_phone_link::PhoneLinkHost {
+            api: graphql_api.clone(),
+            database: database.clone(),
+            terminal_launch: terminal_launch.clone(),
+            cleanup: ticketry_terminal::TerminalCleanupService::with_tmux(database.clone()),
+            documents: composed.documents().clone(),
+            attachments: ticketry_work_management::AttachmentStorage::new(
+                data_directory.join("media"),
+            ),
+        },
+    );
     *state
         .configuration
         .lock()
@@ -243,9 +257,17 @@ impl RecoveryRuntimes {
             .await
             .map_err(|error| format!("provider hook ingestion startup failed: {error}"))?;
         startup_trace.record("provider-hook-ingestion-started");
+        let picked = ticketry_work_management::PickedLaunchSlot::default();
+        #[cfg(all(target_os = "macos", feature = "agent-chat"))]
+        picked.install(super::picked_launches::DesktopPickedLaunches::new(
+            self.handle.clone(),
+            self.database.clone(),
+            self.data_directory.clone(),
+        ));
         let execution_service = ticketry_agent_execution::ExecutionReconciliationService::new(
             self.database.clone(),
-            ticketry_work_management::LaunchPolicyResolver::new(self.database.clone()),
+            ticketry_work_management::LaunchPolicyResolver::new(self.database.clone())
+                .with_picked_launches(picked),
             self.terminal_launch.clone(),
         );
         let execution_runtime = ticketry_agent_execution::ExecutionReconciliationRuntime::start(

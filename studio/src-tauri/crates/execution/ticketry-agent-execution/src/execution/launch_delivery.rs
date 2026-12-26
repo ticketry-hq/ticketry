@@ -112,28 +112,7 @@ async fn execute_traced(
     }
     .record();
     let kind = TerminalLaunchKind::for_task(decision.caller_scope.requester());
-    let automation_attempt_id = match decision.caller_scope {
-        CallerScope::AutoStart => Some(
-            automation_attempt::Entity::find()
-                .filter(
-                    automation_attempt::Column::TransitionId
-                        .eq(decision.idempotency_key.replace('-', "")),
-                )
-                .filter(automation_attempt::Column::RetryOfId.is_null())
-                .one(database)
-                .await
-                .map_err(|error| error.to_string())?
-                .map(|attempt| attempt.id)
-                .ok_or_else(|| {
-                    format!(
-                        "launch decision {} has no root Automation Attempt",
-                        decision.decision_id
-                    )
-                })?,
-        ),
-        CallerScope::Retry => Some(decision.idempotency_key.clone()),
-        _ => None,
-    };
+    let automation_attempt_id = automation_attempt_id(database, decision).await?;
     let paths = LaunchPathsService::new(database.clone())
         .resolve(LaunchPathsRequest {
             version: 1,
@@ -155,7 +134,7 @@ async fn execute_traced(
             state_name: decision.state_name.as_deref(),
             workflow_prompt: &decision.prompt,
             stage_skills: &decision.stage_skills,
-            additional_user_input: None,
+            additional_user_input: decision.note.as_deref(),
             design_directory: paths.design_directory_relative.as_deref(),
             design_directory_root: paths.design_directory.as_deref(),
         },
@@ -265,6 +244,34 @@ async fn execute_traced(
     Ok(LaunchedRun::from_session(&session))
 }
 
+/// The Automation Attempt an automatic decision settles; other launches have
+/// none.
+pub(super) async fn automation_attempt_id(
+    database: &DatabaseConnection,
+    decision: &LaunchPolicyDecision,
+) -> Result<Option<String>, String> {
+    match decision.caller_scope {
+        CallerScope::AutoStart => automation_attempt::Entity::find()
+            .filter(
+                automation_attempt::Column::TransitionId
+                    .eq(decision.idempotency_key.replace('-', "")),
+            )
+            .filter(automation_attempt::Column::RetryOfId.is_null())
+            .one(database)
+            .await
+            .map_err(|error| error.to_string())?
+            .map(|attempt| Some(attempt.id))
+            .ok_or_else(|| {
+                format!(
+                    "launch decision {} has no root Automation Attempt",
+                    decision.decision_id
+                )
+            }),
+        CallerScope::Retry => Ok(Some(decision.idempotency_key.clone())),
+        _ => Ok(None),
+    }
+}
+
 /// The host this decision's run uses (D-9): the person's recorded choice,
 /// else the stored default while a chat host is installed, else a terminal.
 /// A Chat the host cannot take now is not refused here: chat delivery
@@ -279,7 +286,12 @@ pub(crate) async fn ticket_host(
         .await
         .map_err(|error| error.to_string())?;
     Ok(
-        match resolve_ticket_host(choice, &settings, service.chat_host(), decision.chat_environment_id.as_deref()) {
+        match resolve_ticket_host(
+            choice,
+            &settings,
+            service.chat_host(),
+            decision.chat_environment_id.as_deref(),
+        ) {
             Ok(host) => host,
             Err(_) => RunHostKind::T3Thread,
         },
@@ -394,7 +406,8 @@ pub(super) fn acts_on_workflow_chat(decision: &LaunchPolicyDecision) -> bool {
     decision.caller_scope.requester().acts_on_workflow_chat()
 }
 
-fn launch_attempt_id(decision: &LaunchPolicyDecision) -> &str {
+/// What this decision's run is named after.
+pub(super) fn launch_attempt_id(decision: &LaunchPolicyDecision) -> &str {
     match decision.caller_scope {
         CallerScope::RunNow => &decision.decision_id,
         _ => &decision.idempotency_key,
@@ -445,6 +458,10 @@ mod tests {
                 module_id: "module".to_owned(),
                 path: Some("/tmp/module".to_owned()),
             },
+            picked: false,
+            account: None,
+            note: None,
+            run_on_mac: None,
         }
     }
 

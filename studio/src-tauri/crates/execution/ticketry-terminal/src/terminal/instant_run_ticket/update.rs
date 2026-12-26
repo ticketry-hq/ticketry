@@ -1,9 +1,6 @@
 #![allow(non_snake_case)]
 
-use sea_orm::{
-    ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, QueryFilter,
-    Set, TransactionTrait,
-};
+use sea_orm::{DatabaseConnection, EntityTrait};
 use seaography::{
     async_graphql::{
         dynamic::{TypeRef, ValueAccessor},
@@ -11,11 +8,12 @@ use seaography::{
     },
     BuilderContext, CustomFields, CustomInputType, SeaResult,
 };
-use ticketry_entities::{agent_run, launch_material};
+use ticketry_entities::agent_run;
 
 use super::close::close_chat_run;
 use super::end::end_chat_run;
 use super::outside_activity::acknowledge_outside_activity;
+use super::rename::rename_conversation;
 
 /// One input field as the caller sent it: `omitted | null | value`.
 enum Sent<T> {
@@ -104,7 +102,7 @@ impl AgentRunMutations {
             input.acknowledgeOutsideActivity.0,
             input.close.0,
         ) {
-            (Sent::Value(title), _, _, _) => update(database, &id, &title).await,
+            (Sent::Value(title), _, _, _) => rename_conversation(database, &id, &title).await,
             (Sent::Null, _, _, _) => Err(invalid_input("conversationTitle cannot be null.")),
             (_, Sent::Value(true), _, _) => end_chat_run(database, &id).await,
             (_, Sent::Null | Sent::Value(false), _, _) => {
@@ -124,58 +122,6 @@ pub(crate) fn register(mut builder: seaography::Builder) -> seaography::Builder 
     builder.register_custom_input::<AgentRunUpdateInput>();
     builder.register_custom_mutation::<AgentRunMutations>();
     builder
-}
-
-async fn update(database: &DatabaseConnection, id: &str, title: &str) -> Result<agent_run::Model> {
-    let title = title.trim();
-    if title.is_empty() {
-        return Err(typed(
-            "conversation_title_invalid",
-            "Enter a conversation name.",
-        ));
-    }
-    let transaction = database.begin().await.map_err(storage)?;
-    let Some((material, Some(run))) = launch_material::Entity::find()
-        .find_also_related(agent_run::Entity)
-        .filter(launch_material::Column::AgentRunId.eq(id))
-        .filter(launch_material::Column::Scope.eq("instant"))
-        .filter(launch_material::Column::DocRelPath.is_null())
-        .filter(agent_run::Column::Scope.eq("instant"))
-        .filter(agent_run::Column::EndedAt.is_null())
-        .one(&transaction)
-        .await
-        .map_err(storage)?
-    else {
-        return Err(ineligible());
-    };
-    if material.issue_id != run.issue_id
-        || material.project_id.trim().is_empty()
-        || material.module_id.trim().is_empty()
-    {
-        return Err(ineligible());
-    }
-    // IntoActiveModel leaves existing columns Unchanged: the title is the only
-    // Set field. Provider, lifecycle and durable terminal identities stay owned
-    // by their existing writers.
-    let mut patch = run.into_active_model();
-    patch.conversation_title = Set(Some(title.to_owned()));
-    let run = patch.update(&transaction).await.map_err(storage)?;
-    transaction.commit().await.map_err(storage)?;
-    Ok(run)
-}
-
-fn ineligible() -> Error {
-    typed(
-        "conversation_title_ineligible",
-        "This Instant conversation cannot be renamed.",
-    )
-}
-
-fn storage(_: sea_orm::DbErr) -> Error {
-    typed(
-        "conversation_title_write_failed",
-        "The conversation name could not be saved.",
-    )
 }
 
 /// The chat run `id`; a run hosted in a terminal is refused with `code`.

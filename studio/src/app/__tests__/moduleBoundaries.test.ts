@@ -19,6 +19,7 @@ const PRODUCT_ROOTS = [
 // entrypoints because React.lazy() must name a literal, statically analyzable
 // module instead of pulling a broad barrel into the initial chunk.
 const PUBLIC_ENTRYPOINTS = new Set([
+  "features/agent-start",
   "features/agents/api/agentApi",
   "features/agents/actions/agentRunActions",
   "features/agents/launch-refusal",
@@ -58,6 +59,10 @@ const PUBLIC_ENTRYPOINTS = new Set([
   "features/studio/modals/StatusUpdate",
   "state/clientStore",
   "features/projects",
+  // The project read, without the projects barrel: the workflow catalog is
+  // shared with the phone page, which must not load the desktop's screens.
+  "features/projects/generated/projects.documents",
+  "features/projects/queries/readTransport",
   "features/sprints",
   "features/sprints/index",
   "features/planning-graph",
@@ -86,6 +91,71 @@ const PUBLIC_ENTRYPOINTS = new Set([
   // The panel's furniture (open state, height, shell focus) is what the edit
   // view's zone cycle needs; the panel's UI is deliberately not on that path.
   "features/terminal-panel/panelStore",
+]);
+
+// What the phone page shares with the desktop beyond those: leaf modules only.
+// A barrel would bring the desktop's screens along, which
+// `phone/importGraph.test.ts` refuses.
+const PHONE_ENTRYPOINTS = new Set([
+  "features/agent-start/modelNames",
+  "features/agents/status/holdingRunHost",
+  "features/agents/status/hooks",
+  "features/agents/status/runPresentation",
+  "features/agents/status/runScopes",
+  "features/agents/status/statusStreamClient",
+  "features/agents/status/statusStreamCursors",
+  "features/agents/status/stream/authoritativeReset",
+  "features/agents/status/stream/runFactHolding",
+  "features/agents/status/stream/statusFacts",
+  "features/agents/status/stream/statusHoldingAdapters",
+  "features/agents/status/types",
+  "features/agents/terminal/generated/acknowledgeOutsideActivity.documents",
+  "features/agents/terminal/generated/agentRunCreate.documents",
+  "features/agents/terminal/generated/closeChatConversation.documents",
+  "features/agents/terminal/generated/endChatConversation.documents",
+  "features/agents/terminal/generated/instantRunTicketTitle.documents",
+  "features/agents/terminal/generated/terminalSessions.documents",
+  "features/agents/terminal/generated/updateInstantConversationTitle.documents",
+  "features/agents/terminal/generated/workItemRunRestoration.documents",
+  "features/agents/worktrees/changes/FileDiffSurface",
+  "features/agents/worktrees/changes/PullRequestStatus",
+  "features/agents/worktrees/changes/RawPatch",
+  "features/agents/worktrees/changes/changedFileBadge",
+  "features/agents/worktrees/changes/changedFileTree",
+  "features/agents/worktrees/changes/mergeConflictPrompt",
+  "features/agents/worktrees/generated/currentWorktrees.documents",
+  "features/agents/worktrees/generated/moduleFileDiff.documents",
+  "features/agents/worktrees/generated/worktreeChanges.documents",
+  "features/agents/worktrees/generated/worktreeFileDiff.documents",
+  "features/agents/worktrees/generated/worktreeMergePreview.documents",
+  "features/agents/worktrees/generated/worktreeMergeRecovery.documents",
+  "features/agents/worktrees/generated/worktreeStatus.documents",
+  "features/agents/worktrees/internal/changesTransport",
+  "features/agents/worktrees/internal/createTransport",
+  "features/agents/worktrees/internal/discardTransport",
+  "features/agents/worktrees/internal/operationId",
+  "features/agents/worktrees/internal/types",
+  "features/documents/documentLabel",
+  "features/documents/documentRegistry",
+  "features/documents/documentSave",
+  "features/documents/generated/documentRegistry.documents",
+  "features/projects/modulePresentation",
+  "features/settings/generated/launchChoices.documents",
+  "features/settings/launch-choices/launchChoices",
+  "features/work-items/findingLocation",
+  "features/work-items/generated/ticketHistory.documents",
+  "features/work-items/generated/workItems.documents",
+  "features/work-items/internal/runNowTransport",
+  "features/work-items/issueAdapter",
+  "features/work-items/runNowEligibility",
+  "features/work-items/selectors/fuzzyMatch",
+  "features/workflows/internal/launchBindingUpsert",
+  "features/workflows/internal/resolveStageSkillSave",
+  "features/workflows/internal/workflowPolicyMutations",
+  "features/workflows/queries/scopedWorkflowSettings",
+  "features/workflows/selectors/workflowMoves",
+  "features/workflows/skillAvailability/transport",
+  "features/workflows/workflowMembership",
 ]);
 
 function walk(dir: string, out: string[] = []): string[] {
@@ -223,7 +293,8 @@ describe("module boundaries", () => {
         if (importerRoot === "features/sprints" && targetRoot === "features/agents"
           && !sprintAgentEntrypoints.has(target)) {
           violations.push(`${importer} imports unapproved agent entrypoint ${target}`);
-        } else if (!PUBLIC_ENTRYPOINTS.has(target)) {
+        } else if (!PUBLIC_ENTRYPOINTS.has(target)
+          && !(importer.startsWith("phone/") && PHONE_ENTRYPOINTS.has(target))) {
           violations.push(`${importer} imports private module ${target}`);
         }
       }

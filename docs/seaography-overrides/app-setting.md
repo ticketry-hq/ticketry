@@ -28,3 +28,17 @@
 - Protected fields: the caller cannot submit scope, key, raw JSON or timestamp. Unknown decisions are rejected before writing; unrelated rows remain untouched.
 - Drift/regression tests: `studio/src-tauri/tests/global_mcp_setup_settings_graphql.rs` checks the exact decision allowlist and mutation shape, accepted/skipped persistence and startup readback, undecided reads, and invalid-decision refusal. Desktop startup and installation tests verify accepted-only writes and development exclusion.
 - Registry entry: none; this remains a model-shaped update.
+
+## AppSetting launch choices
+
+- Generated capability attempted: generated create-one, create-batch, update and delete for `app_settings`.
+- Exact missing behavior: one Person's saved start choices (per ticket, per workflow stage, and starred models) live in the one fixed `launch_choices` preference. A write changes one entry of it and leaves the others as they are.
+- Why selection, aliases and adapters are insufficient: a client operation cannot bind the composite identity, and sending the whole document back would lose an entry another window or Mac saved in between.
+- Why skips, guards, filters and column codecs are insufficient: generated update permits a many-row optional filter, does not create the absent row and replaces the whole JSON value.
+- Why constraints, defaults and hooks are insufficient: they cannot choose the identity or merge one entry into the stored value.
+- Generated write audit: create-one, create-batch, update and delete stay private for the reasons given above for the other settings.
+- Smallest custom seam: `update_launch_choice_setting(target, value)` uses `RestrictedModelMutation` to merge one entry. `target` is `ticket:<id>`, `stage:<issue type>:<state>` or `favorites`; a `null` or empty value removes the entry. It returns the authoritative row. `launch_choice_setting` reads it.
+- Protected fields: the caller cannot submit scope, key or timestamp. Unknown targets, providers, hosts and fields are refused before writing.
+- Scope: a personal preference. Board sync carries it between one Person's Macs and to nobody else.
+- Drift/regression tests: `launch_choices_tests.rs` in `ticketry-settings` checks merging, removal, validation and resolution order; `tests/graphql_mutation_surface.rs` checks the exact SDL; `tests/board_sync_tracer/launch_choices.rs` checks which Macs receive it.
+- Registry entry: none; this remains a model-shaped update.

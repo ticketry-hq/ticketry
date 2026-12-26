@@ -34,6 +34,9 @@ pub async fn desktop_launch_default_coding_agent(
     issue_id: String,
     host: Option<String>,
     chat_environment_id: Option<String>,
+    choice: Option<ticketry_settings::LaunchChoice>,
+    note: Option<String>,
+    just_chat: Option<bool>,
     services: tauri::State<'_, DesktopServiceState>,
     launch: tauri::State<'_, DesktopLaunchRuntime>,
 ) -> Result<serde_json::Value, String> {
@@ -59,9 +62,18 @@ pub async fn desktop_launch_default_coding_agent(
         database,
         &terminal_launch,
         &cleanup,
-        issue_id,
-        host,
-        chat_environment_id,
+        ticketry_agent_execution::RunItemRequest {
+            issue_id,
+            host,
+            chat_environment_id,
+            pick: ticketry_work_management::LaunchPick {
+                choice,
+                note,
+                just_chat: just_chat.unwrap_or(false),
+                here: true,
+            },
+            ..Default::default()
+        },
     )
     .await?;
     Ok(serde_json::json!({ "agent_run_id": session.agent_run_id }))

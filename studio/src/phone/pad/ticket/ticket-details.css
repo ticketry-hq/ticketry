@@ -1,0 +1,160 @@
+/* The parts of a ticket's Details, all as wide as a line of text may be. */
+
+.pad .ticket-details section {
+  max-width: 780px;
+}
+
+.pad .section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.pad .section-head .mut {
+  white-space: nowrap;
+}
+
+.pad .section-head .h {
+  margin: 0;
+}
+
+.pad .section-head .inline {
+  margin: -6px 0;
+}
+
+.pad .section-head .inline:disabled {
+  opacity: 0.45;
+}
+
+.pad .agent-row {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  margin: 0;
+  padding: 8px 14px;
+  background: #0f1013;
+  border: 1px solid #333a48;
+  text-align: left;
+}
+
+.pad .start-box .agent-row {
+  margin-bottom: 8px;
+}
+
+.pad .agent-row b {
+  display: block;
+  font-weight: 550;
+}
+
+.pad .agent-row small {
+  display: block;
+  color: var(--quiet);
+  font-size: 12px;
+}
+
+.pad .linked-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.pad .screen.work .linked-row .column-row {
+  flex: 1;
+  min-width: 0;
+  margin-top: 0;
+}
+
+.pad .linked-row .tool {
+  height: auto;
+}
+
+.pad .linked-state {
+  align-self: center;
+  font-size: 13px;
+}
+
+.pad .run-group {
+  margin-top: 10px;
+}
+
+.pad .finding {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  margin-top: 8px;
+  padding: 8px 8px 8px 14px;
+  background: #0f1013;
+  border: 1px solid #333a48;
+}
+
+.pad .finding.settled {
+  background: none;
+  border-color: #1f2530;
+}
+
+.pad .finding-words {
+  flex: 1 1 280px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  background: none;
+  border: 0;
+  text-align: left;
+}
+
+.pad .finding-words b {
+  display: block;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+
+.pad .finding.settled b {
+  color: var(--quiet);
+}
+
+.pad .finding-words small {
+  display: block;
+  color: var(--quiet);
+  font-size: 12px;
+}
+
+.pad .finding-place {
+  overflow-wrap: anywhere;
+}
+
+.pad .finding-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.pad .history {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pad .history li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 16px;
+  padding: 9px 0;
+  border-bottom: 1px solid #161a22;
+  font-size: 14px;
+}
+
+.pad .history span {
+  overflow-wrap: anywhere;
+}
+
+.pad .history small {
+  font-size: 12px;
+}

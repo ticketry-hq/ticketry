@@ -18,12 +18,13 @@ function passingReport() {
         { key: "⌘→", posted: true, chords: chord("workspace-tab-next") },
         { key: "⌘←", posted: true, chords: chord("workspace-tab-previous") },
         { key: "⌘W", posted: true, chords: chord("close-tab") },
-        { key: "⌘=", posted: true, chords: [] },
+        { key: "⌘=", posted: true, chords: chord("zoom-in"), chatKeptKeyboard: true },
         { key: "a", posted: true, chords: [] },
       ],
     },
     drift: [{ push: "in-app route", pushed: true, violations: [], unanswered: 0, lockHidden: 3, returnedLive: true, state: "live" }],
     newWindow: { asked: true, webviewsBefore: 3, webviewsAfter: 3, windowsBefore: 0, windowsAfter: 0 },
+    unusedView: { keptBeforeLimit: true, closed: true, pageEnded: true, selectedStayed: true, newView: true, sameThread: true, returnedLive: true, liveAfterMs: 800, readingPosition: "kept", savedDataKept: true },
   };
 }
 
@@ -46,10 +47,12 @@ test("a chat left visible under an overlay fails the case", () => {
 test("a swallowed page key and a missing tab chord both fail", () => {
   const report = passingReport();
   report.chords.presses[0].chords = [];
-  report.chords.presses[3].chords = chord("zoom-in");
+  report.chords.presses[3].chatKeptKeyboard = false;
+  report.chords.presses[4].chords = chord("close-tab");
   const failures = agentChatReportFailures(report).join("\n");
   assert.match(failures, /⌘→ should report workspace-tab-next/);
-  assert.match(failures, /⌘= should reach the page/);
+  assert.match(failures, /⌘= should leave the keyboard in the chat/);
+  assert.match(failures, /a should reach the page/);
 });
 
 test("a drifted page on screen or a new window fails the case", () => {
@@ -59,6 +62,16 @@ test("a drifted page on screen or a new window fails the case", () => {
   const failures = agentChatReportFailures(report).join("\n");
   assert.match(failures, /showed a page off the thread/);
   assert.match(failures, /window.open created/);
+});
+
+test("an unused chat that stays open, takes the selected one along or loses its data fails", () => {
+  const report = passingReport();
+  report.unusedView = { ...report.unusedView, closed: false, pageEnded: false, selectedStayed: false, readingPosition: "lost", savedDataKept: false };
+  const failures = agentChatReportFailures(report).join("\n");
+  assert.match(failures, /still open past the limit/);
+  assert.match(failures, /went on running after the close/);
+  assert.match(failures, /the selected chat was closed too/);
+  assert.match(failures, /had saved was lost/);
 });
 
 test("a shown chat that cannot be sampled fails rather than passing unseen", () => {

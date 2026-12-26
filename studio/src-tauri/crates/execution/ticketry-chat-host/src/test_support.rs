@@ -53,6 +53,7 @@ case "$1" in
       "pairing create") printf '{"id":"p","credential":"pair-secret+1","expiresAt":"x"}\n' ;;
       *) exit 2 ;;
     esac ;;
+  connect) printf '{"authenticated":false,"linked":false,"revoked":false}\n' ;;
   *) exit 2 ;;
 esac
 "#;
@@ -101,6 +102,7 @@ impl FakeT3 {
             ready_timeout: Duration::from_secs(5),
             descriptor_timeout: Duration::from_millis(500),
             session_reissue_after: Duration::from_secs(3600),
+            rest: None,
         };
         config
     }
@@ -206,12 +208,19 @@ pub(crate) struct FakeServer {
 
 impl FakeServer {
     pub(crate) async fn start() -> Self {
+        Self::start_on(0).await.expect("a free port")
+    }
+
+    /// A server on `port`, or `None` while another listener has it.
+    pub(crate) async fn start_on(port: u16) -> Option<Self> {
+        let listener = tokio::net::TcpListener::bind(("127.0.0.1", port)).await.ok()?;
         let state = Arc::new(FakeServerState::default());
         *state.version.lock().unwrap() = "0.1.14".to_owned();
         let router = Router::new()
             .route("/.well-known/t3/environment", get(environment))
             .route("/api/auth/websocket-ticket", post(ticket))
             .route("/api/orchestration/threads/{id}", get(thread))
+            .route("/api/orchestration/threads/{id}/bounded", get(thread))
             .route("/api/orchestration/shell", get(shell))
             .route("/api/projects", get(projects))
             .route("/api/projects/mutate", post(project_mutate))
@@ -219,12 +228,11 @@ impl FakeServer {
             .merge(crate::test_auth_fake::routes())
             .layer(axum::middleware::from_fn_with_state(state.clone(), record_seen))
             .with_state(state.clone());
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = listener.local_addr().unwrap().port();
         let task = tokio::spawn(async move {
             axum::serve(listener, router).await.unwrap();
         });
-        Self { port, state, task }
+        Some(Self { port, state, task })
     }
 
     pub(crate) fn port(&self) -> u16 {

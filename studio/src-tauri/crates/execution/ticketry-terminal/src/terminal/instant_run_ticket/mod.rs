@@ -18,6 +18,7 @@ mod graphql;
 mod operation_registry;
 mod outside_activity;
 mod query;
+mod rename;
 mod thread_title;
 mod title;
 mod update;
@@ -31,6 +32,11 @@ pub use thread_title::InstantRunTicketTitleService;
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, CustomOutputType)]
 pub struct InstantRunTicket {
     pub agent_run_id: String,
+    /// The module the Conversation belongs to, so a project-wide list can say
+    /// where each row lives.
+    pub module_id: String,
+    /// The provider's slug: an ended chat has no live run left to ask.
+    pub agent: Option<String>,
     pub title: String,
     pub user_title: Option<String>,
     pub started_at: String,

@@ -20,6 +20,7 @@ mod global_mcp_setup;
 mod host_boolean;
 mod instant_launch;
 mod keybindings;
+mod launch_choices;
 mod legacy_profile_files;
 mod ownership_manifest;
 mod provider_catalog;
@@ -64,6 +65,10 @@ pub use instant_launch::{
     InstantLaunchSettings, MAX_INITIAL_PROMPT_CHARACTERS,
 };
 pub use keybindings::read as read_keybindings;
+pub use launch_choices::{
+    load as load_launch_choices, FavoriteModel, LaunchAccount, LaunchChoice, LaunchChoices,
+    SavedLaunch,
+};
 pub use legacy_profile_files::read_profile_file;
 pub use legacy_profile_files::{ModuleLink, Profile, ProfileCatalog};
 pub use ownership_manifest::VERSION as OWNERSHIP_MANIFEST_VERSION;

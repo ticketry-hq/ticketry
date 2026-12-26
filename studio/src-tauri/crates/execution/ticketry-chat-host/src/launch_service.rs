@@ -3,7 +3,8 @@
 //! It supplies the participant that joins the Terminal Launch preparation
 //! transaction, sends and settles a launch that is already prepared and
 //! leased, delivers keyed follow-ups as journaled commands, stops a run's T3 work,
-//! and says whether a run is live, still ending, or ended. Recovery of launches and follow-ups with no recorded answer is
+//! and says whether a run is live, still ending, or ended. For a person it reads
+//! a run's chat, sends a reply and answers a request. Recovery of launches and follow-ups with no recorded answer is
 //! [`crate::ChatLaunchRecovery`].
 //!
 //! A ticket launch needs the injected [`TicketRunAuthority`] and reconciled
@@ -16,7 +17,9 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use ticketry_entities::agent_run;
-use ticketry_launch::{ChatStartRequest, Delivery, RunHost, RunHostError, RunStanding};
+use ticketry_launch::{
+    ChatStartRequest, ConversationRead, Delivery, PersonAnswer, RunHost, RunHostError, RunStanding,
+};
 use ticketry_runs::{LaunchPreparationParticipant, RunHostKind, RunsServices, work_item_id_forms};
 
 use crate::attached_host::AttachedHost;
@@ -307,6 +310,38 @@ impl RunHost for ChatRunHost {
         key: &str,
     ) -> Result<Delivery, RunHostError> {
         self.deliver_keyed(agent_run_id, text, key).await
+    }
+
+    async fn conversation(
+        &self,
+        agent_run_id: &str,
+        after: Option<i64>,
+    ) -> Result<ConversationRead, RunHostError> {
+        self.read_conversation(agent_run_id, after).await
+    }
+
+    async fn chat_name(&self, agent_run_id: &str) -> Result<Option<String>, RunHostError> {
+        self.read_chat_name(agent_run_id).await
+    }
+
+    async fn reply(
+        &self,
+        agent_run_id: &str,
+        text: &str,
+        key: &str,
+    ) -> Result<Delivery, RunHostError> {
+        self.reply_keyed(agent_run_id, text, key).await
+    }
+
+    async fn answer(
+        &self,
+        agent_run_id: &str,
+        request_id: &str,
+        answer: PersonAnswer,
+        key: &str,
+    ) -> Result<(), RunHostError> {
+        self.answer_request(agent_run_id, request_id, answer, key)
+            .await
     }
 }
 

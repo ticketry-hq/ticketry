@@ -48,8 +48,10 @@ ticketry-agent-execution|LocalProviderSignIn|trait|
 ticketry-agent-execution|MERGE_MIGRATION_ID|const|
 ticketry-agent-execution|PIPELINE_MIGRATION_ID|const|
 ticketry-agent-execution|RECOVERY_MIGRATION_ID|const|
+ticketry-agent-execution|REMOTE_LAUNCH_BEHIND|const|
 ticketry-agent-execution|ResetGraphRunResult|struct|
 ticketry-agent-execution|RootReconciliation|struct|
+ticketry-agent-execution|RunItemRequest|struct|
 ticketry-agent-execution|RunNowCaller|enum|
 ticketry-agent-execution|RunNowIssueType|struct|
 ticketry-agent-execution|RunNowLauncher|trait|
@@ -168,7 +170,10 @@ ticketry-chat-host|InstallFailureReason|enum|
 ticketry-chat-host|InstallRefusal|enum|
 ticketry-chat-host|InstallSource|enum|
 ticketry-chat-host|InstallSupervision|trait|
+ticketry-chat-host|LaunchAccountOptions|struct|
 ticketry-chat-host|LaunchCheck|enum|
+ticketry-chat-host|LaunchEffortOption|struct|
+ticketry-chat-host|LaunchModelOption|struct|
 ticketry-chat-host|LinkedPeer|struct|
 ticketry-chat-host|LinkedPeerError|enum|
 ticketry-chat-host|LinkedPeerReadiness|struct|
@@ -299,6 +304,7 @@ ticketry-desktop|__cmd__desktop_file_logging_enabled|macro|
 ticketry-desktop|__cmd__desktop_latest_crash_collection_outcome|macro|
 ticketry-desktop|__cmd__desktop_launch_default_coding_agent|macro|
 ticketry-desktop|__cmd__desktop_launch_on_board_mac|macro|
+ticketry-desktop|__cmd__desktop_launch_options|macro|
 ticketry-desktop|__cmd__desktop_leave_board|macro|
 ticketry-desktop|__cmd__desktop_move_board_chat|macro|
 ticketry-desktop|__cmd__desktop_pick_folder|macro|
@@ -315,6 +321,7 @@ ticketry-desktop|__cmd__desktop_update_check|macro|
 ticketry-desktop|__cmd__desktop_update_download_and_install|macro|
 ticketry-desktop|__cmd__desktop_update_restart|macro|
 ticketry-desktop|__cmd__desktop_validate_module_folder|macro|
+ticketry-desktop|__cmd__desktop_waiting_launch|macro|
 ticketry-desktop|__cmd__native_terminal_attach|macro|cfg (all (target_os = "macos" , feature = "native-libghostty"))
 ticketry-desktop|__cmd__native_terminal_attach|macro|cfg (not (all (target_os = "macos" , feature = "native-libghostty")))
 ticketry-desktop|__cmd__native_terminal_available|macro|cfg (all (target_os = "macos" , feature = "native-libghostty"))
@@ -343,6 +350,10 @@ ticketry-desktop|__cmd__phone_access_save_route|macro|cfg (all (target_os = "mac
 ticketry-desktop|__cmd__phone_access_save_route|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
 ticketry-desktop|__cmd__phone_device_revoke|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
 ticketry-desktop|__cmd__phone_device_revoke|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
+ticketry-desktop|__cmd__phone_link_create_code|macro|
+ticketry-desktop|__cmd__phone_link_remove_device|macro|
+ticketry-desktop|__cmd__phone_link_set_enabled|macro|
+ticketry-desktop|__cmd__phone_link_status|macro|
 ticketry-desktop|__cmd__phone_pairing_check|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
 ticketry-desktop|__cmd__phone_pairing_check|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
 ticketry-desktop|__cmd__phone_pairing_create|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
@@ -407,6 +418,7 @@ ticketry-desktop|__tauri_command_name_desktop_file_logging_enabled|macro|
 ticketry-desktop|__tauri_command_name_desktop_latest_crash_collection_outcome|macro|
 ticketry-desktop|__tauri_command_name_desktop_launch_default_coding_agent|macro|
 ticketry-desktop|__tauri_command_name_desktop_launch_on_board_mac|macro|
+ticketry-desktop|__tauri_command_name_desktop_launch_options|macro|
 ticketry-desktop|__tauri_command_name_desktop_leave_board|macro|
 ticketry-desktop|__tauri_command_name_desktop_move_board_chat|macro|
 ticketry-desktop|__tauri_command_name_desktop_pick_folder|macro|
@@ -423,6 +435,7 @@ ticketry-desktop|__tauri_command_name_desktop_update_check|macro|
 ticketry-desktop|__tauri_command_name_desktop_update_download_and_install|macro|
 ticketry-desktop|__tauri_command_name_desktop_update_restart|macro|
 ticketry-desktop|__tauri_command_name_desktop_validate_module_folder|macro|
+ticketry-desktop|__tauri_command_name_desktop_waiting_launch|macro|
 ticketry-desktop|__tauri_command_name_native_terminal_attach|macro|cfg (all (target_os = "macos" , feature = "native-libghostty"))
 ticketry-desktop|__tauri_command_name_native_terminal_attach|macro|cfg (not (all (target_os = "macos" , feature = "native-libghostty")))
 ticketry-desktop|__tauri_command_name_native_terminal_available|macro|cfg (all (target_os = "macos" , feature = "native-libghostty"))
@@ -451,6 +464,10 @@ ticketry-desktop|__tauri_command_name_phone_access_save_route|macro|cfg (all (ta
 ticketry-desktop|__tauri_command_name_phone_access_save_route|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
 ticketry-desktop|__tauri_command_name_phone_device_revoke|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
 ticketry-desktop|__tauri_command_name_phone_device_revoke|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
+ticketry-desktop|__tauri_command_name_phone_link_create_code|macro|
+ticketry-desktop|__tauri_command_name_phone_link_remove_device|macro|
+ticketry-desktop|__tauri_command_name_phone_link_set_enabled|macro|
+ticketry-desktop|__tauri_command_name_phone_link_status|macro|
 ticketry-desktop|__tauri_command_name_phone_pairing_check|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
 ticketry-desktop|__tauri_command_name_phone_pairing_check|macro|cfg (not (all (target_os = "macos" , feature = "agent-chat")))
 ticketry-desktop|__tauri_command_name_phone_pairing_create|macro|cfg (all (target_os = "macos" , feature = "agent-chat"))
@@ -642,6 +659,7 @@ ticketry-entities|app_settings|generated-namespace|
 ticketry-entities|append_ship_receipt|fn|
 ticketry-entities|attachment|generated-namespace|
 ticketry-entities|automation_attempt|generated-namespace|
+ticketry-entities|bound_sqlite_connection_memory|fn|
 ticketry-entities|cleanup_effect|generated-namespace|
 ticketry-entities|design_document|generated-namespace|
 ticketry-entities|graph_run|generated-namespace|
@@ -773,6 +791,10 @@ ticketry-launch|ChatCheckout|struct|
 ticketry-launch|ChatHostSlot|struct|
 ticketry-launch|ChatStartRequest|struct|
 ticketry-launch|ChatTicket|struct|
+ticketry-launch|ConversationEntry|struct|
+ticketry-launch|ConversationEntryKind|enum|
+ticketry-launch|ConversationEntryStatus|enum|
+ticketry-launch|ConversationRead|enum|
 ticketry-launch|CreateTerminalSession|struct|
 ticketry-launch|Delivery|enum|
 ticketry-launch|DocumentChatPrompt|struct|
@@ -795,11 +817,18 @@ ticketry-launch|LaunchScope|enum|
 ticketry-launch|MaterializedLaunch|struct|
 ticketry-launch|McpServerSpec|struct|
 ticketry-launch|ModulePromptFacts|struct|
+ticketry-launch|PermissionDecision|enum|
+ticketry-launch|PersonAnswer|enum|
+ticketry-launch|PersonQuestion|struct|
+ticketry-launch|PersonRequest|struct|
+ticketry-launch|PersonRequestKind|enum|
 ticketry-launch|PlanningPrompt|struct|
 ticketry-launch|Provider|enum|
 ticketry-launch|ProviderContract|struct|
 ticketry-launch|ProviderOptions|struct|
+ticketry-launch|QuestionOption|struct|
 ticketry-launch|ResolvedLaunchMaterial|struct|
+ticketry-launch|RunConversation|struct|
 ticketry-launch|RunHost|trait|
 ticketry-launch|RunHostError|enum|
 ticketry-launch|RunHosts|struct|
@@ -824,6 +853,7 @@ ticketry-launch|build_planning_prompt|fn|
 ticketry-launch|build_task_prompt|fn|
 ticketry-launch|chat_ticket_checkout|fn|
 ticketry-launch|compose_task_prompt|fn|
+ticketry-launch|instant_request|fn|
 ticketry-launch|materialize|fn|
 ticketry-launch|mcp_server_spec|fn|
 ticketry-launch|planning_reason|fn|
@@ -840,6 +870,29 @@ ticketry-mcp|RunPrincipal|struct|
 ticketry-mcp|SocketClient|struct|cfg (any (test , feature = "test-support"))
 ticketry-mcp|allowed_provider_operations|fn|
 ticketry-mcp|mcp_socket_path|fn|
+ticketry-phone|__cmd__phone_call|macro|
+ticketry-phone|__cmd__phone_forget|macro|
+ticketry-phone|__cmd__phone_graphql_execute|macro|
+ticketry-phone|__cmd__phone_graphql_subscribe|macro|
+ticketry-phone|__cmd__phone_graphql_unsubscribe|macro|
+ticketry-phone|__cmd__phone_pair|macro|
+ticketry-phone|__cmd__phone_paired|macro|
+ticketry-phone|__tauri_command_name_phone_call|macro|
+ticketry-phone|__tauri_command_name_phone_forget|macro|
+ticketry-phone|__tauri_command_name_phone_graphql_execute|macro|
+ticketry-phone|__tauri_command_name_phone_graphql_subscribe|macro|
+ticketry-phone|__tauri_command_name_phone_graphql_unsubscribe|macro|
+ticketry-phone|__tauri_command_name_phone_pair|macro|
+ticketry-phone|__tauri_command_name_phone_paired|macro|
+ticketry-phone|run|fn|
+ticketry-phone|start_app|fn|cfg (not (target_os = "android"));cfg(mobile)
+ticketry-phone-link|PHONE_LINK_PORT|const|
+ticketry-phone-link|PairedPhone|struct|
+ticketry-phone-link|PairingCode|struct|
+ticketry-phone-link|PhoneLinkConfig|struct|
+ticketry-phone-link|PhoneLinkHost|struct|
+ticketry-phone-link|PhoneLinkService|struct|
+ticketry-phone-link|PhoneLinkStatus|struct|
 ticketry-planner|PlannerEndpoint|struct|
 ticketry-planner|PlannerFrontendOrigin|struct|
 ticketry-planner|PlannerService|struct|
@@ -1073,6 +1126,7 @@ ticketry-settings|BOARD_MEMBERSHIP_MIGRATION_ID|const|
 ticketry-settings|BoardActor|struct|
 ticketry-settings|BoardPersonChoice|enum|
 ticketry-settings|DJANGO_COMPATIBILITY_PORTS|const|
+ticketry-settings|FavoriteModel|struct|
 ticketry-settings|GlobalLaunchDefault|struct|
 ticketry-settings|GlobalMcpSetupDecision|enum|
 ticketry-settings|InstantLaunchSettings|struct|
@@ -1080,6 +1134,9 @@ ticketry-settings|JsonSourceClassification|enum|
 ticketry-settings|LAUNCH_BINDING_ENTRY_SKILL_LEDGER|const|
 ticketry-settings|LAUNCH_BINDING_PROFILE_LEDGER|const|
 ticketry-settings|LAUNCH_BINDING_STAGE_SKILLS_LEDGER|const|
+ticketry-settings|LaunchAccount|struct|
+ticketry-settings|LaunchChoice|struct|
+ticketry-settings|LaunchChoices|struct|
 ticketry-settings|MAX_INITIAL_PROMPT_CHARACTERS|const|
 ticketry-settings|ModuleLink|struct|
 ticketry-settings|OWNED_ASSETS|const|
@@ -1095,6 +1152,7 @@ ticketry-settings|ProviderCatalogMigration|struct|
 ticketry-settings|ProviderCatalogService|struct|
 ticketry-settings|ProviderCatalogUpdate|struct|
 ticketry-settings|RemoteLaunchRefusal|enum|
+ticketry-settings|SavedLaunch|struct|
 ticketry-settings|SettingKey|struct|
 ticketry-settings|SettingScope|struct|
 ticketry-settings|SettingsPersistenceError|enum|
@@ -1119,6 +1177,7 @@ ticketry-settings|load_background_setting|fn|
 ticketry-settings|load_global_mcp_setup|fn|
 ticketry-settings|load_instant_launch_settings|fn|
 ticketry-settings|load_instant_launch_settings_for_person|fn|
+ticketry-settings|load_launch_choices|fn|
 ticketry-settings|local_board_actor|fn|
 ticketry-settings|local_board_mac_id|fn|
 ticketry-settings|notify_background_preference_changed|fn|
@@ -1394,6 +1453,7 @@ ticketry-work-management|LAUNCH_BINDING_STAGE_SKILLS_MIGRATION_LEDGER_TABLE|cons
 ticketry-work-management|LAUNCH_BINDING_STAGE_SKILLS_MIGRATION_MIGRATION_ID|const|
 ticketry-work-management|LAUNCH_BINDING_STAGE_SKILLS_MIGRATION_VERSION|const|
 ticketry-work-management|LaunchBinding|struct|
+ticketry-work-management|LaunchPick|struct|
 ticketry-work-management|LaunchPolicyDecision|struct|
 ticketry-work-management|LaunchPolicyError|enum|
 ticketry-work-management|LaunchPolicyRejection|struct|
@@ -1420,6 +1480,7 @@ ticketry-work-management|ModuleLinkStore|struct|
 ticketry-work-management|NOT_LINKED|const|
 ticketry-work-management|NUMBER_REFILL_MIGRATION_ID|const|
 ticketry-work-management|NewTransition|struct|
+ticketry-work-management|NotStartedOnMac|enum|
 ticketry-work-management|PRESERVED_PROFILES|const|
 ticketry-work-management|PROJECT_ONBOARDING_MIGRATION_LEDGER_TABLE|const|
 ticketry-work-management|PROJECT_ONBOARDING_MIGRATION_MIGRATION_ID|const|
@@ -1428,6 +1489,9 @@ ticketry-work-management|PROJECT_ONBOARDING_MIGRATION_VERSION|const|
 ticketry-work-management|PatchLaunchBinding|struct|
 ticketry-work-management|PatchValue|enum|
 ticketry-work-management|PendingWorkCheck|type|
+ticketry-work-management|PickUnavailable|enum|
+ticketry-work-management|PickedLaunchSlot|struct|
+ticketry-work-management|PickedLaunches|trait|
 ticketry-work-management|PreparedModuleLink|enum|
 ticketry-work-management|Project|struct|
 ticketry-work-management|Provider|struct|
@@ -1459,6 +1523,7 @@ ticketry-work-management|SprintStorySuggestion|enum|
 ticketry-work-management|StagePipelineDefinition|struct|
 ticketry-work-management|StagePipelineStep|struct|
 ticketry-work-management|StagePipelineStepKind|enum|
+ticketry-work-management|StartedOnMac|struct|
 ticketry-work-management|State|struct|
 ticketry-work-management|TAG_MIGRATION_LEDGER_TABLE|const|
 ticketry-work-management|TAG_MIGRATION_MIGRATION_ID|const|

@@ -9,9 +9,10 @@ import {
   workspaceView,
 } from "./taskAgentLaunchAcceptanceHarness";
 import type { WorkspaceLauncherContext } from "./taskAgentLaunchAcceptanceHarness";
+import { openTicketAgentPicker } from "./openTicketAgentPicker";
 
 describe("overhaul acceptance — task agent launch interaction", () => {
-  it("[overhaul-251] opens the shared provider picker from the workspace launcher", async () => {
+  it("[overhaul-251] leaves starting an agent to the start box, not the ticket tab strip", async () => {
     setProviderCapabilities([providerCapability("codex")]);
     render(
       workspaceView({
@@ -27,13 +28,10 @@ describe("overhaul acceptance — task agent launch interaction", () => {
       }),
     );
 
-    const launcher = screen.getByRole("button", { name: "＋ Agent" });
-    const tabScroller = screen.getByTestId("workspace-tab-scroll");
-    expect(tabScroller).toHaveClass("overflow-x-auto");
-    expect(tabScroller).toContainElement(launcher);
-    expect(tabScroller.lastElementChild).toBe(launcher.parentElement);
+    expect(screen.getByTestId("workspace-tab-scroll")).toHaveClass("overflow-x-auto");
+    expect(screen.queryByRole("button", { name: "＋ Agent" })).toBeNull();
 
-    fireEvent.click(launcher);
+    openTicketAgentPicker({ taskId: "task-1417", projectId: "project-1417", moduleId: "module-1417" });
 
     const picker = await screen.findByRole("dialog", { name: "Select Agent" });
     expect(picker).toHaveTextContent("codex");
@@ -57,20 +55,21 @@ describe("overhaul acceptance — task agent launch interaction", () => {
         bucket: "task-572",
         projectId: "project-572",
         moduleId: "module-572",
+        children: <button type="button">Origin</button>,
       }),
     );
 
-    const launcher = screen.getByRole("button", { name: "＋ Agent" });
-    launcher.focus();
-    fireEvent.click(launcher);
+    const origin = screen.getByRole("button", { name: "Origin" });
+    origin.focus();
+    openTicketAgentPicker({ taskId: "task-572", projectId: "project-572", moduleId: "module-572" });
     let picker = await screen.findByRole("dialog", { name: "Select Agent" });
     expect(within(picker).getByRole("button", { name: "Close dialog" }))
       .toHaveFocus();
     fireEvent.keyDown(picker, { key: "Escape" });
-    await waitFor(() => expect(launcher).toHaveFocus());
+    await waitFor(() => expect(origin).toHaveFocus());
     expect(terminalApi.createTerminalRun).not.toHaveBeenCalled();
 
-    fireEvent.click(launcher);
+    openTicketAgentPicker({ taskId: "task-572", projectId: "project-572", moduleId: "module-572" });
     picker = await screen.findByRole("dialog", { name: "Select Agent" });
     expect(within(picker).getByText("claude")).toBeVisible();
     expect(within(picker).getByText("codex")).toBeVisible();
@@ -116,7 +115,7 @@ describe("overhaul acceptance — task agent launch interaction", () => {
         moduleId: "module-572",
       });
     const mounted = render(view(context));
-    fireEvent.click(screen.getByRole("button", { name: "＋ Agent" }));
+    openTicketAgentPicker(context);
     const picker = await screen.findByRole("dialog", { name: "Select Agent" });
     mounted.rerender(
       view({ ...context, taskId: "replacement-task" }),
@@ -133,7 +132,7 @@ describe("overhaul acceptance — task agent launch interaction", () => {
     );
 
     mounted.rerender(view(context));
-    fireEvent.click(screen.getByRole("button", { name: "＋ Agent" }));
+    openTicketAgentPicker(context);
     const secondPicker = await screen.findByRole("dialog", { name: "Select Agent" });
     fireEvent.click(within(secondPicker).getByText("codex"));
     await waitFor(() => expect(terminalApi.createTerminalRun).toHaveBeenCalledTimes(2));

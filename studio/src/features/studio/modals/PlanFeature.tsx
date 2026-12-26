@@ -25,6 +25,8 @@ import { openConversationComposer } from "../../conversations/composer/conversat
 import { readDefaultHost } from "../../settings";
 import { useStudioStore } from "../../projects";
 import { useClientStore } from "../../../state/clientStore";
+import { openTerminalPanel } from "../../terminal-panel";
+import { beginTaskLaunch } from "../../workspace-state/taskLaunchIntent";
 import { getWorkItemSnapshot } from "../../work-items";
 
 function selectScratchWorkspace(): void {
@@ -225,6 +227,16 @@ function selectedTaskLaunchContext(): {
   };
 }
 
+/** The agent picker for one ticket; the workspace showing it records the launch. */
+export function ticketAgentPicker(context: { projectId: string; moduleId: string; taskId: string }) {
+  return {
+    mode: "open" as const,
+    ...context,
+    onTerminal: openTerminalPanel,
+    onLaunching: () => beginTaskLaunch(context.taskId),
+  };
+}
+
 /** Equivalent entry for `o` (open agent on selected task). */
 export function startOpenFlow(): void {
   const modal = useModalStore.getState();
@@ -237,14 +249,14 @@ export function startOpenFlow(): void {
       payload: {
         moduleId: context.moduleId,
         next: "agent-picker",
-        nextPayload: { mode: "open", ...context },
+        nextPayload: ticketAgentPicker(context),
       },
     });
     return;
   }
   modal.pushModal({
     type: "agent-picker",
-    payload: { mode: "open", ...context },
+    payload: ticketAgentPicker(context),
   });
 }
 

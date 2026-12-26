@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 
 use sea_orm::{ConnectionTrait, DbBackend, Statement};
+use ticketry_runs::RunHostKind;
 
 use super::adoption::SourceClassification;
 use super::schema::{self, DJANGO_MIGRATIONS, EMPTY_DJANGO_LEAF};
@@ -305,6 +306,32 @@ async fn validate_runtime_evidence(
     } else {
         ""
     };
+    // A settled chat claim is bound to a T3 environment and thread. It has
+    // no tmux session, including between turns or after a failed turn.
+    // Pre-chat ledgers only know terminal sessions.
+    let invalid_terminal = "terminal.agent_run_id IS NULL \
+        OR terminal.terminated_at IS NOT NULL \
+        OR replace(terminal.task_id,'-','')<>replace(claim.task_id,'-','')";
+    let invalid_runtime = if crash_safe
+        && schema::columns(database, "agent_runs")
+            .await?
+            .contains("host")
+        && schema::columns(database, "runs_launch_effects")
+            .await?
+            .contains("host")
+    {
+        format!(
+            "run.host IS NOT effect.host OR CASE run.host \
+             WHEN '{}' THEN terminal.agent_run_id IS NOT NULL \
+                 OR NULLIF(trim(run.t3_environment_id),'') IS NULL \
+                 OR NULLIF(trim(run.t3_thread_id),'') IS NULL \
+             WHEN '{}' THEN {invalid_terminal} ELSE 1 END",
+            RunHostKind::T3_THREAD,
+            RunHostKind::TERMINAL,
+        )
+    } else {
+        invalid_terminal.to_owned()
+    };
     require_zero(
         database,
         "ambiguous active launch",
@@ -312,9 +339,7 @@ async fn validate_runtime_evidence(
             "SELECT COUNT(*) AS count FROM launched_tasks claim \
              JOIN agent_runs run ON run.id=claim.agent_run_id \
              LEFT JOIN agent_terminal_sessions terminal ON terminal.agent_run_id=run.id{effect_join} \
-             WHERE (run.ended_at IS NULL{settled} AND (terminal.agent_run_id IS NULL \
-             OR terminal.terminated_at IS NOT NULL \
-             OR replace(terminal.task_id,'-','')<>replace(claim.task_id,'-',''))) \
+             WHERE (run.ended_at IS NULL{settled} AND ({invalid_runtime})) \
              OR (run.ended_at IS NOT NULL AND terminal.agent_run_id IS NOT NULL \
              AND terminal.terminated_at IS NULL)"
         ),

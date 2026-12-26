@@ -54,6 +54,7 @@ impl ChatViews {
             Some(index) => {
                 let view = &mut self.views[index];
                 view.last_selected = self.uses;
+                view.unused_since = None;
                 view.checking = false;
                 if !view.shown {
                     // The last selection's rectangle may be stale: the view
@@ -117,6 +118,7 @@ impl ChatViews {
             state: ChatTabState::Loading,
             shown: false,
             last_selected: self.uses,
+            unused_since: None,
             loading_since: None,
             sign_in_attempts: 0,
             sign_in_until: None,

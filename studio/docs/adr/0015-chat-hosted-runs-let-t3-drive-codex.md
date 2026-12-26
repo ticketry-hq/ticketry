@@ -12,6 +12,11 @@ reads and renames thread titles only and never sends `thread/start`,
 of its conversation. The two do not meet: a terminal run's thread belongs to
 its CLI, a chat run's thread belongs to T3.
 
+A Codex Conversation launch asks T3 to title the thread (`generateTitle`), as
+T3's own clients do for a new thread. T3 makes the title from the first message
+with the model its settings name for short texts. Ticketry shows that title
+until a person names the conversation, and shows no title it launched with.
+
 Which host a ticket run uses is decided in Rust when the run is delivered: a
 person's choice ("Run in terminal") wins; with no chat host installed the run
 is Terminal; otherwise the stored default (`default_host`) applies, and an

@@ -199,7 +199,7 @@ async fn two_turns_between_polls_are_both_recorded_and_a_repeat_adds_nothing() {
 }
 
 #[tokio::test]
-async fn an_approval_then_resume_is_accepted_after_awaiting_input() {
+async fn an_approval_then_resume_is_accepted_after_permission_required() {
     let fixture = ChatFixture::start().await;
     let (run, thread) = launched(&fixture, "req-1").await;
     let watcher = Watcher::new(fixture.host.clone());
@@ -213,7 +213,7 @@ async fn an_approval_then_resume_is_accepted_after_awaiting_input() {
     watcher.reconcile_once().await;
     assert_eq!(
         column(&fixture, &run, "lifecycle_state").await.as_deref(),
-        Some("needs_input")
+        Some("permission_required")
     );
     let resolved = request("resolved", &t3(1, 10, 0), Some(t3(1, 20, 0).as_str()));
     set(
@@ -254,7 +254,7 @@ async fn a_sidecar_stop_during_an_approval_ends_nothing_and_the_lost_approval_co
     assert_eq!((pass.facts, pass.ended), (0, 0));
     assert_eq!(
         column(&fixture, &run, "lifecycle_state").await.as_deref(),
-        Some("needs_input")
+        Some("permission_required")
     );
     assert_eq!(column(&fixture, &run, "ended_at").await, None);
 

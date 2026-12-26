@@ -28,6 +28,7 @@ mod chat_checkout;
 mod chat_ticket;
 mod paths;
 mod planning;
+mod run_conversation;
 mod run_host;
 mod run_host_types;
 mod stage_skill_warning;
@@ -47,11 +48,16 @@ pub use paths::{
 };
 pub use planning::{
     build_document_chat_prompt, build_instant_prompt, build_planning_prompt, build_task_prompt,
-    materialize, mcp_server_spec, provider_contract, DocumentChatPrompt, DurableLaunchMaterial,
-    ExecutionAuthority, InstantPrompt, LaunchKind, LaunchPlanningError, LaunchPlanningErrorCode,
-    MaterializedLaunch, McpServerSpec, ModulePromptFacts, PlanningPrompt, Provider,
-    ProviderContract, ProviderOptions, RuntimeSettings, StartupScreen, TaskPromptFacts,
+    instant_request, materialize, mcp_server_spec, provider_contract, DocumentChatPrompt,
+    DurableLaunchMaterial, ExecutionAuthority, InstantPrompt, LaunchKind, LaunchPlanningError,
+    LaunchPlanningErrorCode, MaterializedLaunch, McpServerSpec, ModulePromptFacts, PlanningPrompt,
+    Provider, ProviderContract, ProviderOptions, RuntimeSettings, StartupScreen, TaskPromptFacts,
     TaskPromptInput, TaskSummary, TimeoutUnit, WorkspaceIdentity,
+};
+pub use run_conversation::{
+    ConversationEntry, ConversationEntryKind, ConversationEntryStatus, ConversationRead,
+    PermissionDecision, PersonAnswer, PersonQuestion, PersonRequest, PersonRequestKind,
+    QuestionOption, RunConversation,
 };
 pub use run_host::{ChatHostSlot, ChatStartRequest, RunHost, RunHostError, RunHosts};
 pub use run_host_types::{Delivery, RunStanding};

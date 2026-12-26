@@ -6,8 +6,11 @@ import {
   publicWorktrackerTimestamp,
   stringList,
 } from "../../../shared/api/generatedWorktracker";
-import type { WorkTrackerProjectOpenQuery } from "../../projects";
-import { readProjectOpen, WorkTrackerProjectOpenDocument } from "../../projects";
+import {
+  WorkTrackerProjectOpenDocument,
+  type WorkTrackerProjectOpenQuery,
+} from "../../projects/generated/projects.documents";
+import { readProjectOpen } from "../../projects/queries/readTransport";
 import { studioApolloClient } from "../../../shared/apollo/client";
 
 type IssueTypeRow = WorkTrackerProjectOpenQuery["issue_types"]["nodes"][number];

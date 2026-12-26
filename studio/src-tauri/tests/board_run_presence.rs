@@ -1,7 +1,7 @@
 //! Two adopted backends see one safe observation per owned run.
 
 #[path = "common/board_backend/mod.rs"]
-mod board_backend;
+pub(crate) mod board_backend;
 
 use board_backend::{BoardBackend, BoardLink};
 use sea_orm::{ConnectionTrait, DbBackend, Statement};
@@ -11,13 +11,18 @@ use ticketry_runs::{LaunchIntent, PrepareLaunchRequest, RunHostKind, RunSnapshot
 const LEFT_RUN: &str = "20bcafa1c0164cf4a4f197a16641ca01";
 const RIGHT_RUN: &str = "20bcafa1c0164cf4a4f197a16641ca02";
 
-async fn field(board: &BoardBackend, query: &str, variables: Value, name: &str) -> Value {
+pub(crate) async fn field(
+    board: &BoardBackend,
+    query: &str,
+    variables: Value,
+    name: &str,
+) -> Value {
     let response = board.graphql(query, variables).await;
     assert!(response["errors"].is_null(), "{response}");
     response["data"][name].clone()
 }
 
-async fn exchange(left: &BoardBackend, right: &BoardBackend) {
+pub(crate) async fn exchange(left: &BoardBackend, right: &BoardBackend) {
     let mut link = BoardLink::new();
     let (mut a, mut b) = link.restore();
     let left_events = left.events();
@@ -30,11 +35,11 @@ async fn exchange(left: &BoardBackend, right: &BoardBackend) {
     link.cut().await;
 }
 
-async fn holdings(board: &BoardBackend, project: &Value) -> Vec<Value> {
+pub(crate) async fn holdings(board: &BoardBackend, project: &Value) -> Vec<Value> {
     field(
         board,
         "query($id:String!){agent_run_holdings(project_id:$id){
-            agent_run_id task_id state agent launch_model launch_state workflow_chat
+            agent_run_id task_id module_id scope state agent launch_model launch_state workflow_chat
             provider_session_id host board_location{mac_id person_id person_name mac_name
                 source_run_id remote last_known t3_environment_id t3_thread_id}
         }}",
@@ -91,8 +96,16 @@ async fn prepare_added_chat(board: &BoardBackend, project: &str, task: &str) {
         .unwrap();
 }
 
-#[tokio::test]
-async fn observes_the_owner_and_pushes_a_freshness_change_without_copying_run_rows() {
+/// Mina's Mini and Jo's Book on one Board, with a module and a ticket in it.
+pub(crate) struct PairedBoards {
+    pub left: BoardBackend,
+    pub right: BoardBackend,
+    pub project: Value,
+    pub module: String,
+    pub task: String,
+}
+
+pub(crate) async fn paired_boards() -> PairedBoards {
     let left = BoardBackend::start(1000).await;
     let catalogue = left
         .graphql(
@@ -101,7 +114,7 @@ async fn observes_the_owner_and_pushes_a_freshness_change_without_copying_run_ro
         )
         .await;
     assert!(catalogue["errors"].is_null(), "{catalogue}");
-    let project = &catalogue["data"]["worktrackerProject"]["nodes"][0]["id"];
+    let project = catalogue["data"]["worktrackerProject"]["nodes"][0]["id"].clone();
     let kinds = catalogue["data"]["worktrackerIssuetype"]["nodes"]
         .as_array()
         .unwrap();
@@ -119,9 +132,9 @@ async fn observes_the_owner_and_pushes_a_freshness_change_without_copying_run_ro
         json!({"p":project,"m":module,"kind":task_kind}), "create_work_item",
     ).await["id"].as_str().unwrap().replace('-', "");
 
-    let mut right = BoardBackend::joined_from(&left, 2000).await;
+    let right = BoardBackend::joined_from(&left, 2000).await;
     left.install_sync(&[&right]).await;
-    let mina = ticketry_settings::assign_board_person(
+    ticketry_settings::assign_board_person(
         left.database(),
         "Mini",
         ticketry_settings::BoardPersonChoice::new_person("Mina"),
@@ -135,12 +148,35 @@ async fn observes_the_owner_and_pushes_a_freshness_change_without_copying_run_ro
     )
     .await
     .unwrap();
+    PairedBoards {
+        left,
+        right,
+        project,
+        module: module.as_str().unwrap().replace('-', ""),
+        task,
+    }
+}
+
+#[tokio::test]
+async fn observes_the_owner_and_pushes_a_freshness_change_without_copying_run_rows() {
+    let PairedBoards {
+        left,
+        mut right,
+        project,
+        task,
+        ..
+    } = paired_boards().await;
+    let project = &project;
 
     seed_run(&left, &task, LEFT_RUN, true).await;
     exchange(&left, &right).await;
     let [remote]: [Value; 1] = holdings(&right, project).await.try_into().unwrap();
     assert_eq!(remote["board_location"]["source_run_id"], LEFT_RUN);
     assert_eq!(remote["board_location"]["person_name"], "Mina");
+    let mina = ticketry_settings::local_board_actor(left.database())
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(remote["board_location"]["person_id"], mina.person_id);
     assert_eq!(remote["board_location"]["mac_name"], "Mini");
     assert_eq!(remote["board_location"]["last_known"], false);

@@ -53,6 +53,7 @@ pub(crate) async fn chat_preflight(
         decision.model.as_deref(),
         decision.reasoning.as_deref(),
         decision.profile.as_deref(),
+        decision.picked,
     )
     .await
     .map_err(|error| match error.code {

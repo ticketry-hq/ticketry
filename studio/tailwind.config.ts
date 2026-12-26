@@ -4,7 +4,7 @@ import typography from "@tailwindcss/typography";
 // Shared dark palette + JetBrains Mono stack for Studio's tracker and coding
 // surfaces.
 const config: Config = {
-  content: ["./index.html", "./src/**/*.{ts,tsx}"],
+  content: ["./index.html", "./phone.html", "./src/**/*.{ts,tsx}"],
   darkMode: "class",
   theme: {
     extend: {

@@ -64,6 +64,12 @@ export {
   updateState,
 } from "./mutationTransport";
 export { deriveWorkflowImpact, workflowMemberStateIds } from "./selectors";
+export {
+  offTrackStates,
+  permittedStateIds,
+  workflowTrack,
+} from "./selectors/workflowMoves";
+export type { IdentifiedState } from "./selectors/workflowMoves";
 export type { WorkflowEditorResources } from "./queries";
 export { useWorkflowEditorStore } from "./workflowEditorStore";
 export { setIssueTypeMetadata } from "./queries/issueTypeMetadata";

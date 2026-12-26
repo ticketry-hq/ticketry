@@ -1,0 +1,278 @@
+/* The review of a checkout: files on the left, one diff, Git's actions below. */
+
+.pad .changes-head small.mono {
+  margin-top: 2px;
+}
+
+.pad .file-review {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.pad .file-review.folded {
+  flex-direction: column;
+}
+
+.pad .file-column {
+  width: 292px;
+  flex: none;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--line);
+}
+
+.pad .folded .file-column {
+  width: auto;
+  max-height: 60%;
+  border-right: 0;
+}
+
+.pad .standing {
+  padding: 10px 14px 0 var(--edge-left);
+  color: var(--quiet);
+  font-size: 13px;
+}
+
+.pad .standing small {
+  display: block;
+  font-size: 12px;
+}
+
+.pad .standing.problem {
+  margin: 0;
+  color: var(--amber);
+}
+
+.pad .file-total {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px 0 var(--edge-left);
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  color: #d6deeb;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.pad .file-total[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+
+.pad .line-counts {
+  flex: none;
+  margin-left: auto;
+  font: 12px ui-monospace, Menlo, monospace;
+  white-space: nowrap;
+}
+
+.pad .added {
+  color: #9ece6a;
+}
+
+.pad .removed {
+  color: var(--red);
+}
+
+.pad .changed-files {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+
+.pad .changed-files button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 50px;
+  padding: 6px 14px 6px var(--edge-left);
+  background: none;
+  border: 0;
+  border-bottom: 1px solid #161a22;
+  text-align: left;
+}
+
+.pad .changed-files button[aria-current="true"] {
+  background: #1d2740;
+  box-shadow: inset 3px 0 var(--accent);
+}
+
+.pad .changed-files b,
+.pad .changed-files small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pad .changed-files b {
+  font-weight: 500;
+}
+
+.pad .changed-files small {
+  color: var(--quiet);
+  font-size: 12px;
+}
+
+.pad .letter {
+  flex: none;
+  width: 12px;
+  color: var(--amber);
+  font: 600 12px ui-monospace, Menlo, monospace;
+}
+
+.pad .letter.added,
+.pad .letter.untracked {
+  color: #9ece6a;
+}
+
+.pad .letter.deleted,
+.pad .letter.conflicted {
+  color: var(--red);
+}
+
+.pad .letter.renamed,
+.pad .letter.copied {
+  color: var(--quiet);
+}
+
+.pad .diff-pane {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.pad .diff-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 5px var(--edge-right) 5px 16px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.pad .folded .diff-head {
+  padding-left: var(--edge-left);
+}
+
+.pad .diff-head h2 {
+  font-size: 13px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.pad .diff-head small {
+  display: block;
+  color: var(--quiet);
+}
+
+.pad .diff-head .line-counts {
+  margin-left: 0;
+}
+
+.pad .tool[aria-pressed="true"] {
+  background: #1d2740;
+  border-color: var(--accent);
+}
+
+/* Long lines scroll sideways under the finger, with the page staying put. */
+.pad .screen.diff {
+  background: #1a1b26;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.pad .screen.diff > .p {
+  padding: 12px 16px 0;
+}
+
+.pad .screen.diff pre {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.75;
+}
+
+.pad .git-actions > p {
+  margin-bottom: 8px;
+  color: var(--quiet);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.pad .git-actions b {
+  color: #d6deeb;
+  font-weight: 600;
+}
+
+.pad .action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pad .conflict {
+  max-height: 45%;
+  padding: 0 var(--edge-right) 12px var(--edge-left);
+  overflow-y: auto;
+  background: #1c1810;
+  border-bottom: 1px solid var(--line);
+}
+
+.pad .conflict ul {
+  margin: 0 0 12px;
+  padding-left: 18px;
+  color: var(--red);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.pad .merge-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 14px;
+  align-items: baseline;
+  margin: 4px 0 12px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.pad .merge-facts dt {
+  color: var(--quiet);
+}
+
+.pad .merge-facts dd {
+  min-width: 0;
+  margin: 0;
+}
+
+.pad .merge-facts b {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.pad .merge-facts select {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0 10px;
+  background: #0a0a0a;
+  border: 1px solid #333a48;
+  color: #d6deeb;
+  font: 16px ui-monospace, Menlo, monospace;
+}

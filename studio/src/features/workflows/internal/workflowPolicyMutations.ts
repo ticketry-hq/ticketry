@@ -8,7 +8,7 @@ import {
   SetWorkTrackerSubtreeRunDocument,
   UpdateWorkTrackerTransitionDocument,
 } from "../generated/workflows.documents";
-import { workflowCatalog } from "./stateMutations";
+import { workflowCatalog } from "./workflowCatalog";
 
 /**
  * Per-type workflow writes. Each one applies at the editor's workflow revision

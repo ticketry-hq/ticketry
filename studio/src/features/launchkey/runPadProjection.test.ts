@@ -72,6 +72,19 @@ describe("Launchkey run pad projection", () => {
     });
   });
 
+  it("lights nothing for a conversation on another Mac, which no pad can open", () => {
+    const transport = new RecordingMidiTransport();
+    projectionOn(transport).update(holding([run({
+      task_id: null,
+      host: "t3_thread",
+      board_location: {
+        mac_id: "mac-2", mac_name: "Mini", source_run_id: "talk", remote: true, last_known: false,
+        person_id: null, person_name: null, t3_environment_id: null, t3_thread_id: null,
+      },
+    })]));
+    expect(transport.sent.filter(({ data }) => data[2] > 0)).toEqual([]);
+  });
+
   it("projects every run presentation as its specified pad light", () => {
     const transport = new RecordingMidiTransport();
     const projection = projectionOn(transport);

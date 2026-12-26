@@ -5,6 +5,8 @@ use ticketry_terminal::TerminalLaunchService;
 use ticketry_work_management::LaunchPolicyDecision;
 
 use super::RunNowRun;
+use crate::execution::launch_delivery::{self, launch_attempt_id};
+use crate::execution::recorded_launch::{another_call_holds_the_launch, recorded_launch};
 
 #[async_trait]
 pub trait RunNowLauncher: Send + Sync {
@@ -29,13 +31,22 @@ impl TerminalRunNowLauncher {
 impl RunNowLauncher for TerminalRunNowLauncher {
     async fn launch(&self, decision: &LaunchPolicyDecision) -> Result<RunNowRun, String> {
         let cleanup = ticketry_terminal::TerminalCleanupService::with_tmux(self.database.clone());
-        let launched = Box::pin(crate::execution::launch_delivery::execute(
+        let launched = match Box::pin(launch_delivery::execute(
             &self.database,
             &self.terminals,
             &cleanup,
             decision,
         ))
-        .await?;
+        .await
+        {
+            // The same decision again, after an answer that was lost.
+            Err(code) if another_call_holds_the_launch(&code) => {
+                recorded_launch(&self.database, launch_attempt_id(decision))
+                    .await?
+                    .ok_or(code)?
+            }
+            outcome => outcome?,
+        };
         Ok(RunNowRun {
             target_id: decision.task_id.clone(),
             agent: launched.provider.unwrap_or_else(|| decision.provider.clone()),

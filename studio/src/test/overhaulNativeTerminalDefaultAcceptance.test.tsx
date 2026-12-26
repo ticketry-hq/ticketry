@@ -82,6 +82,7 @@ describe("native terminal default renderer acceptance", () => {
     // silently renders with the xterm fallback.
     expect(buildScript).toContain("stage_unbundled_ghostty_resources");
     expect(buildScript).toContain('println!("cargo:rerun-if-changed={}", configuration.display())');
-    expect(buildScript).toContain('fs::copy(&configuration, profile.join("ticketry-ghostty.conf"))');
+    // The staging helper owns the copy and verifies the staged contents.
+    expect(buildScript).toContain("ghostty_resource_stamp::stage_resources(vendor, &configuration, profile)");
   });
 });

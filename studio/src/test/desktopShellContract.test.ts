@@ -606,7 +606,7 @@ describe("desktop shell security contract", () => {
     expect(configuration.build).toEqual({
       beforeDevCommand: "bun run dev -- --host 127.0.0.1",
       devUrl: "http://127.0.0.1:5174",
-      beforeBuildCommand: "bun run build",
+      beforeBuildCommand: "bun run local:build",
       frontendDist: "../dist",
     });
     expect(configuration.bundle).toEqual({

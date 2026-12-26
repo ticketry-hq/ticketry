@@ -4,6 +4,96 @@ This directory owns the reproducible setup for frontend and portable Rust work.
 The supporting Rust GraphQL/browser adapter uses Ticketry's services and an
 isolated SQLite profile. Native macOS checks remain in `.github/workflows/ci.yml`.
 
+## Build from an enrolled Mac
+
+Run from a Ticketry checkout. The installed command also works in older worktrees.
+
+```bash
+ticketry-cloud build . both
+ticketry-cloud rust-test . core
+ticketry-cloud features . pocock --selector projects
+ticketry-cloud typecheck main core
+bun run cloud build . both --dry-run
+```
+
+`build` runs the frontend and portable Rust binaries. Use `web` or `rust` for
+just one. `check` runs the full Linux check script. See `ticketry-cloud --help`
+for other suites. The launcher defaults to the current checkout and both
+editions unless `TICKETRY_EDITION` selects one. A branch name selects the
+published tip in ticketry-hq/ticketry and ignores local changes.
+
+On an enrolled Mac, normal package scripts route frontend builds, typechecks,
+full Vitest suites, acceptance, GraphQL drift and browser E2E through the
+launcher. They keep the existing edition defaults. Pass a feature ID, a comma
+list of IDs or one Playwright spec path for a narrower browser run. Unsupported
+options stop before dispatch. Named Vitest files, feature listing and drift
+inspection run locally. CI, Linux and unenrolled machines keep local behavior.
+
+Cloud output is a verification report. Artifacts stay in Cloud. Tauri uses
+`local:build` to populate its own dist. For an explicit local build use
+`TICKETRY_LOCAL=1 bun run build`. Raw Cargo and direct tool invocations are
+outside the package router. Use the launcher for portable Rust. A failed
+request never triggers automatic local compilation.
+
+### Snapshot and cache
+
+With `.`, review tracked edits and stage intended new files before submitting.
+The launcher uses a temporary index and sends the diff (including unstaged
+tracked edits) as private task input via stdin. It never pushes a ref. It
+rejects untracked files, conflicts, binary changes, non-UTF-8 input, diffs
+over 24,000 bytes and common secret patterns. This filter cannot identify
+every secret. Inspect your diff first. Ignored files are excluded unless
+tracked. For a large change, use an already reviewed published ref or an
+explicit local run.
+
+The Cloud agent checks the detached base and Git tree before running commands.
+The launcher requires a successful CLI exit and a final success line from the
+agent. This is an agent report, not a replacement for required CI. Matching
+requests share a host lock. Results under `~/Library/Caches/ticketry-cloud`
+are reused for ten minutes after success or thirty seconds after failure.
+The cache key includes the environment, Git inputs, edition and commands.
+
+### Enroll machines
+
+Use Python 3.9+ and Git. On the host, verify that the signed-in Codex CLI can
+use `codex exec --cloud --env "$ENV_ID"` in the intended private environment.
+Install with the same CLI environment ID.
+
+```bash
+python3 -B scripts/codex-cloud/coordinator/install.py --env-id "$ENV_ID"
+```
+
+For a second Mac, create a dedicated Ed25519 key under
+`~/.config/ticketry-cloud/build_ed25519` and pin the verified host key in
+`~/.config/ticketry-cloud/known_hosts`. Keep the directory private. On the
+host, authorize only the client public key in `~/.ssh/authorized_keys` using
+this prefix with the absolute installed path and a space before the key.
+
+```text
+restrict,command="/absolute/home/.local/bin/ticketry-cloud --serve"
+```
+
+On the client run the following with the pinned SSH hostname.
+
+```bash
+python3 -B scripts/codex-cloud/coordinator/install.py --host user@host
+ticketry-cloud typecheck main core
+```
+
+The host must be reachable and awake. The client can submit build requests
+including source patches, so authorize only trusted machines. No Codex login
+is copied. Remove the dedicated authorized key to revoke access. Reinstall
+on both machines after updating coordinator code. The installer updates
+a marked block in existing Codex, Claude and Gemini configuration directories.
+Restart existing agent sessions to pick up new instructions.
+
+Run focused checks without contacting Cloud with these commands.
+
+```bash
+python3 -B -m unittest discover -s scripts/codex-cloud/coordinator
+node --test scripts/codex-cloud/route.test.mjs
+```
+
 ## Create the environment
 
 Make these files available on the GitHub branch used for environment setup.
@@ -89,46 +179,20 @@ and boundary tests; those remain in macOS CI along with native terminal tests,
 desktop E2E, release packaging, signing, and notarization. A passing cloud suite
 does not replace those checks.
 
-When lockfiles change, rerun `install.sh` in the affected task. Update and
-republish the environment for future tasks. Published preparation and task
+When bun.lock changes, run `bun install --frozen-lockfile` in the affected task.
+Use `cargo --locked` with the checked-out Rust lockfile. Only run the OS
+installer during environment setup. Update and republish the environment
+when the toolchain or system dependencies change. Published preparation and task
 state are distinct; repository refresh preserves caches but does not rerun
 installation/startup. [Environment lifecycle](https://learn.chatgpt.com/docs/environments/cloud-environments)
 
 ## Run implementation tasks
 
-Tasks are submitted with the Codex CLI. The environment fixes the repository
-(`ticketry-hq/ticketry`), setup, variables, and secrets; each task supplies the
-branch and prompt. The environment ID is shown in the `codex cloud` browser
-and in **Settings > Codex Cloud > Environments**; `codex cloud list --json`
-does not report it.
-
-```bash
-# 1. Submit. The branch must already be pushed; the task starts from GitHub.
-codex cloud exec --env <ENV_ID> --branch <branch> --attempts 2 \
-  "Implement CODING-XXXX: … Validate with bash scripts/codex-cloud/check.sh frontend"
-
-# 2. Poll until the task is ready. Use the URL or task ID printed by exec.
-codex cloud status <TASK_ID>
-codex cloud list --json
-
-# 3. Review, then apply one attempt into the work item's worktree (uncommitted).
-codex cloud diff <TASK_ID>
-codex cloud apply <TASK_ID> --attempt 1
-
-# 4. Commit and push from that worktree as usual.
-```
-
-Known limits:
-
-- Submission is fire-and-poll. Cloud tasks send no hooks or callbacks, and
-  `ticketry-hook`/`mcp.sock` are unreachable from the cloud. The Codex
-  app-server exposes no cloud-task methods; its "environments" are
-  self-hosted exec-servers, not Codex Cloud environments.
-- Model, reasoning effort, and speed are chosen by Codex Cloud. Neither the
-  environment nor `codex cloud exec` sets them.
-- A task never commits to the chosen branch. It produces a diff: apply it
-  locally as above, or use **Create PR** in the ChatGPT UI to open a pull
-  request from a new branch.
+On a signed-in host, use `codex exec --cloud --env "$ENV_ID" -` and provide
+the instructions on stdin. Include the repository, exact published ref,
+scope and checks. Hosts upgraded from the original launcher can still use
+`ticketry-cloud task "instructions" main`. The build-only SSH key does not
+offer arbitrary task submission.
 
 ## Reproduce on Linux locally
 

@@ -46,6 +46,7 @@
     "verify:slice6-copy": "cargo run --locked --manifest-path studio/src-tauri/Cargo.toml -p ticketry-dev-tools --bin verify_slice6_copy --",
     "typecheck": "npm --prefix studio run typecheck",
     "build": "bun run --cwd studio build",
+    "cloud": "python3 -B scripts/codex-cloud/coordinator/cli.py",
     "perf:prepare": "bun run --cwd studio perf:prepare",
     "perf:run": "bun run --cwd studio perf:run",
     "perf:desktop": "bun run --cwd studio perf:desktop",

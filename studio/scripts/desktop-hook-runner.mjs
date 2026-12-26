@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { buildWebHookRunnerCommand } from "../../scripts/web-dev.mjs";
 
@@ -13,7 +13,12 @@ export function prepareDesktopHookRunner({ root, execute = execFileSync, environ
     cwd: root, env: environment, stdio: "inherit",
   });
   const output = path.join(root, "studio", "src-tauri", "binaries", `ticketry-hook-${target}`);
+  const built = path.join(targetDirectory, target, "debug", path.basename(build.output));
   mkdirSync(path.dirname(output), { recursive: true });
-  copyFileSync(path.join(targetDirectory, target, "debug", path.basename(build.output)), output);
+  // tauri-build watches this file, so copying the same bytes again would
+  // relink the application on every launch.
+  if (!existsSync(output) || !readFileSync(built).equals(readFileSync(output))) {
+    copyFileSync(built, output);
+  }
   return output;
 }

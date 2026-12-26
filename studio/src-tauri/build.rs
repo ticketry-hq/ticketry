@@ -5,6 +5,7 @@ use std::process::Command;
 
 mod agent_chat_page_match;
 mod build_provenance;
+mod ghostty_resource_stamp;
 
 const GHOSTTY_REVISION: &str = "332b2aefc6e72d363aa93ab6ecfc86eeeeb5ed28";
 
@@ -233,6 +234,22 @@ fn stage_unbundled_ghostty_resources(manifest: &Path, vendor: &Path) {
         println!("cargo:warning=could not stage ticketry-ghostty.conf: {error}");
         return;
     }
+    // The stamp records what the last complete copy staged. Without one, or
+    // when it cannot be computed, everything is copied again.
+    let stamp_file = profile.join("ticketry-ghostty.stamp");
+    let stamp = ghostty_resource_stamp::resource_stamp(vendor, &configuration);
+    let is_staged = ["ghostty", "terminfo"]
+        .iter()
+        .all(|resource| profile.join(resource).is_dir());
+    if is_staged
+        && stamp
+            .as_ref()
+            .is_ok_and(|stamp| fs::read_to_string(&stamp_file).is_ok_and(|last| last == *stamp))
+    {
+        return;
+    }
+    // Removed first, so an interrupted copy leaves no stamp behind.
+    let _ = fs::remove_file(&stamp_file);
     for resource in ["ghostty", "terminfo"] {
         let destination = profile.join(resource);
         let _ = fs::remove_dir_all(&destination);
@@ -240,6 +257,9 @@ fn stage_unbundled_ghostty_resources(manifest: &Path, vendor: &Path) {
             println!("cargo:warning=could not stage libghostty {resource} resources: {error}");
             return;
         }
+    }
+    if let Ok(stamp) = stamp {
+        let _ = fs::write(&stamp_file, stamp);
     }
 }
 

@@ -128,7 +128,9 @@ impl IsolatedTmux {
             .current_dir(&self.socket_dir)
             .args(["-L", SOCKET, "-f", "/dev/null", "new-session", "-d", "-s"])
             .arg(&session)
-            .arg("while :; do sleep 1; done");
+            .arg("while :; do sleep 1; done")
+            // tmux 3.8a turns mouse handling on by default.
+            .args([";", "set-option", "-g", "mouse", "off"]);
         for (key, value) in [
             ("remain-on-exit", "on"),
             ("window-size", "manual"),

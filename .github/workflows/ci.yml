@@ -5,6 +5,12 @@ on:
     branches: [main]
   pull_request:
 
+# A new push to a pull request cancels the checks still running for the old one.
+# A run in progress on main always finishes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   desktop:
     name: Desktop acceptance
@@ -40,6 +46,9 @@ jobs:
           workspaces: studio/src-tauri
           prefix-key: desktop
           shared-key: desktop
+          cache-on-failure: true
+          # "Cache Cargo CLI tools" below owns ~/.cargo/bin.
+          cache-bin: false
 
       - name: Cache Bun packages
         uses: actions/cache@v4
@@ -101,7 +110,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/ticketry/libghostty/prebuilt
-          key: libghostty-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('studio/scripts/prepare-libghostty.sh', 'studio/scripts/libghostty-macos-static.patch') }}
+          key: libghostty-${{ runner.os }}-${{ runner.arch }}-xcode-26.1.1-${{ hashFiles('studio/scripts/prepare-libghostty.sh', 'studio/scripts/libghostty-macos-static.patch') }}
 
       # The desktop app links the prepared libghostty, so preparation must
       # come before the acceptance build.
@@ -174,6 +183,7 @@ jobs:
           workspaces: studio/src-tauri
           prefix-key: editions-${{ matrix.edition }}
           shared-key: editions-${{ matrix.edition }}
+          cache-on-failure: true
 
       - name: Cache Bun packages
         uses: actions/cache@v4
@@ -196,7 +206,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/ticketry/libghostty/prebuilt
-          key: libghostty-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('studio/scripts/prepare-libghostty.sh', 'studio/scripts/libghostty-macos-static.patch') }}
+          key: libghostty-${{ runner.os }}-${{ runner.arch }}-xcode-26.1.1-${{ hashFiles('studio/scripts/prepare-libghostty.sh', 'studio/scripts/libghostty-macos-static.patch') }}
 
       # Studio tests and the Rust host compile native code against the
       # prepared libghostty headers, so preparation must come first.
@@ -275,6 +285,7 @@ jobs:
           workspaces: studio/src-tauri
           prefix-key: desktop-subtree-${{ matrix.edition }}
           shared-key: desktop-subtree-${{ matrix.edition }}
+          cache-on-failure: true
 
       - name: Cache Bun packages
         uses: actions/cache@v4
@@ -309,7 +320,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/ticketry/libghostty/prebuilt
-          key: libghostty-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('studio/scripts/prepare-libghostty.sh', 'studio/scripts/libghostty-macos-static.patch') }}
+          key: libghostty-${{ runner.os }}-${{ runner.arch }}-xcode-26.1.1-${{ hashFiles('studio/scripts/prepare-libghostty.sh', 'studio/scripts/libghostty-macos-static.patch') }}
 
       # Builds this leg's edition (with libghostty preparation), proves the
       # running app is that edition, then runs its fixed case list.

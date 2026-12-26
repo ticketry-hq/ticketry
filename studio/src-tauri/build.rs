@@ -230,49 +230,11 @@ fn stage_unbundled_ghostty_resources(manifest: &Path, vendor: &Path) {
 
     let configuration = manifest.join("native/ticketry-ghostty.conf");
     println!("cargo:rerun-if-changed={}", configuration.display());
-    if let Err(error) = fs::copy(&configuration, profile.join("ticketry-ghostty.conf")) {
-        println!("cargo:warning=could not stage ticketry-ghostty.conf: {error}");
-        return;
+    println!(
+        "cargo:rerun-if-changed={}",
+        vendor.join("resources").display()
+    );
+    if let Err(error) = ghostty_resource_stamp::stage_resources(vendor, &configuration, profile) {
+        println!("cargo:warning=could not stage the libghostty resources: {error}");
     }
-    // The stamp records what the last complete copy staged. Without one, or
-    // when it cannot be computed, everything is copied again.
-    let stamp_file = profile.join("ticketry-ghostty.stamp");
-    let stamp = ghostty_resource_stamp::resource_stamp(vendor, &configuration);
-    let is_staged = ["ghostty", "terminfo"]
-        .iter()
-        .all(|resource| profile.join(resource).is_dir());
-    if is_staged
-        && stamp
-            .as_ref()
-            .is_ok_and(|stamp| fs::read_to_string(&stamp_file).is_ok_and(|last| last == *stamp))
-    {
-        return;
-    }
-    // Removed first, so an interrupted copy leaves no stamp behind.
-    let _ = fs::remove_file(&stamp_file);
-    for resource in ["ghostty", "terminfo"] {
-        let destination = profile.join(resource);
-        let _ = fs::remove_dir_all(&destination);
-        if let Err(error) = copy_directory(&vendor.join("resources").join(resource), &destination) {
-            println!("cargo:warning=could not stage libghostty {resource} resources: {error}");
-            return;
-        }
-    }
-    if let Ok(stamp) = stamp {
-        let _ = fs::write(&stamp_file, stamp);
-    }
-}
-
-fn copy_directory(source: &Path, destination: &Path) -> std::io::Result<()> {
-    fs::create_dir_all(destination)?;
-    for entry in fs::read_dir(source)? {
-        let entry = entry?;
-        let target = destination.join(entry.file_name());
-        if entry.file_type()?.is_dir() {
-            copy_directory(&entry.path(), &target)?;
-        } else {
-            fs::copy(entry.path(), target)?;
-        }
-    }
-    Ok(())
 }

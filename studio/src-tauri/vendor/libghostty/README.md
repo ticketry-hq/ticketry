@@ -14,7 +14,7 @@ instead of building it.
 
 Build with `-Dsentry=false`. Ticketry collects macOS crash reports; Ghostty's
 embedded handler would intercept native faults and prevent those reports.
-Preparation rejects a library containing Sentry or Breakpad handler symbols,
-and any library it cannot check with `nm` and `lipo`.
+Preparation rejects a library containing Sentry or Breakpad handler symbols, one
+that lacks a function the native host calls, and any library it cannot check.
 
 Generated library artifacts are intentionally ignored.

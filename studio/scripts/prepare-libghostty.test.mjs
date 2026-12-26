@@ -1,28 +1,33 @@
 import assert from "node:assert/strict";
-import { execFile, spawnSync } from "node:child_process";
+import { execFile, execFileSync, spawnSync } from "node:child_process";
 import {
   appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync,
-  symlinkSync, writeFileSync,
+  statSync, symlinkSync, writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test, { after } from "node:test";
 import { promisify } from "node:util";
+import { fileURLToPath } from "node:url";
 
 const execFileAsync = promisify(execFile);
 
 // The script's PATH is the fakes below, these tools and `/bin`. It leaves out
 // the rest of `/usr/bin`, so a check cannot fall back to the machine's own `nm`.
-const SYSTEM_TOOLS = ["awk", "basename", "dirname", "grep", "sed", "shasum", "touch", "tr"];
+const SYSTEM_TOOLS = ["awk", "basename", "dirname", "grep", "sed", "shasum", "stat", "touch", "tr"];
 
-// A fake library is a text file: `arch:`, `symbol:` and `unreadable` lines say
-// what the fake `nm` and `lipo` report for it.
-const GOOD_LIBRARY = "arch:arm64\nsymbol:_ghostty_app_new\nsymbol:_ghostty_init\n";
+const script = readFileSync(new URL("prepare-libghostty.sh", import.meta.url), "utf8");
+const REQUIRED_SYMBOLS = script.match(/^REQUIRED_SYMBOLS="([^"]+)"/m)[1].split(/[\s\\]+/);
+
+// A fake library is a text file: `arch:`, `symbol:`, `unreadable` and
+// `not-an-archive` lines say what the fake `nm`, `ar` and `lipo` report for it.
+const GOOD_LIBRARY = `arch:arm64\n${REQUIRED_SYMBOLS.map((name) => `symbol:_${name}\n`).join("")}`;
 
 const FAKES = {
   uname: 'case "$1" in -s) echo Darwin;; -m) echo arm64;; esac',
   nm: `grep -q '^unreadable' "$1" && { echo "nm: $1: not an object file" >&2; exit 1; }
 sed -n 's/^symbol:/0000000000000000 T /p' "$1"`,
+  ar: `! grep -q '^not-an-archive' "$2"`,
   lipo: `sed -n 's/^arch://p' "$2"`,
   xcrun: `case "$1" in
   --find) echo "/fake/$2";;
@@ -67,6 +72,18 @@ for (const [name, body] of Object.entries(FAKES)) {
 }
 writeFileSync(path.join(tools, "fake-zig"), FAKE_ZIG, { mode: 0o755 });
 
+/** The shared tools, with some replaced or, given null, missing. */
+function toolsWith(directory, changes) {
+  mkdirSync(directory);
+  for (const tool of readdirSync(tools).filter((name) => !(name in changes))) {
+    symlinkSync(path.join(tools, tool), path.join(directory, tool));
+  }
+  for (const [name, body] of Object.entries(changes)) {
+    if (body) writeFileSync(path.join(directory, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+  }
+  return `${directory}:/bin`;
+}
+
 function workspace(t) {
   const root = mkdtempSync(path.join(tmpdir(), "ticketry-ghostty-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -102,7 +119,7 @@ function workspace(t) {
       mkdirSync(vendor, { recursive: true });
       writeFileSync(path.join(vendor, "README.md"), "tracked");
       writeFileSync(path.join(vendor, ".gitignore"), "/*\n");
-      for (const file of ["prepare-libghostty.sh", "libghostty-macos-static.patch"]) {
+      for (const file of ["prepare-libghostty.sh", "process-lock.sh", "libghostty-macos-static.patch"]) {
         cpSync(new URL(file, import.meta.url), path.join(scripts, file));
       }
       const script = path.join(scripts, "prepare-libghostty.sh");
@@ -159,12 +176,7 @@ test("a library is refused when nm is missing", (t) => {
   const tree = space.worktree("tree");
   assertPrepared(tree.run(), /Prepared/);
   space.calls();
-  const withoutNm = path.join(space.root, "tools-without-nm");
-  mkdirSync(withoutNm);
-  for (const tool of readdirSync(tools).filter((name) => name !== "nm")) {
-    symlinkSync(path.join(tools, tool), path.join(withoutNm, tool));
-  }
-  const PATH = `${withoutNm}:/bin`;
+  const PATH = toolsWith(path.join(space.root, "tools-without-nm"), { nm: null });
 
   const staged = tree.run({ PATH });
   assert.notEqual(staged.status, 0);
@@ -178,9 +190,33 @@ test("a library is refused when nm is missing", (t) => {
   assert.deepEqual(space.calls(), []);
 });
 
+test("a library is refused when the search for a crash handler fails", (t) => {
+  const space = workspace(t);
+  const PATH = toolsWith(path.join(space.root, "tools-with-broken-grep"), {
+    grep: 'case "$*" in *sentry_init*) exit 2;; esac\nexec /usr/bin/grep "$@"',
+  });
+  const tree = space.worktree("tree");
+  const refused = tree.run({ PATH });
+  assert.notEqual(refused.status, 0);
+  assert.match(refused.stderr, /grep exited 2/);
+  assert.ok(!existsSync(tree.library));
+  assert.deepEqual(space.prebuilt(), []);
+});
+
+test("every required symbol is one the native host calls", () => {
+  const native = fileURLToPath(new URL("../src-tauri/native", import.meta.url));
+  const sources = readdirSync(native).filter((name) => name.endsWith(".m"))
+    .map((name) => readFileSync(path.join(native, name), "utf8")).join("\n");
+  assert.ok(REQUIRED_SYMBOLS.length >= 30);
+  for (const name of REQUIRED_SYMBOLS) assert.ok(sources.includes(`${name}(`), name);
+});
+
 for (const [label, content, reason] of [
+  ["is not an archive", `${GOOD_LIBRARY}not-an-archive\n`, /not a readable archive/],
   ["nm cannot read", "unreadable\narch:arm64\n", /nm could not read/],
   ["has no symbols", "arch:arm64\n", /does not define the libghostty API/],
+  ["defines only ghostty_app_new", "arch:arm64\nsymbol:_ghostty_app_new\n", /missing: ghostty_app_free ghostty_app_set/],
+  ["lacks one function", GOOD_LIBRARY.replace("symbol:_ghostty_init\n", ""), /missing: ghostty_init\n/],
   ["contains Sentry", `${GOOD_LIBRARY}symbol:_sentry_init\n`, /embedded crash handler/],
   ["contains Breakpad", `${GOOD_LIBRARY}symbol:_google_breakpad_handler\n`, /embedded crash handler/],
   ["is built for another architecture", GOOD_LIBRARY.replace("arm64", "x86_64"), /not arm64/],
@@ -277,12 +313,60 @@ test("worktrees with different patches build at once in separate checkouts", asy
   }
 });
 
-test("a lock left by a dead process does not block preparation", (t) => {
+test("replacing the library leaves the tracked files where they are", (t) => {
   const space = workspace(t);
+  const tree = space.worktree("tree");
+  const tracked = ["", "README.md", ".gitignore"].map((name) => path.join(tree.vendor, name));
+  const inodes = () => tracked.map((file) => statSync(file).ino);
+  const before = inodes();
+  assertPrepared(tree.run(), /Prepared/);
+  writeFileSync(path.join(tree.vendor, "include/stale.h"), "from another build");
+  appendFileSync(tree.library, "symbol:_sentry_init\n");
+  assertPrepared(tree.run(), /from prebuilt cache/);
+  assert.deepEqual(inodes(), before);
+  assert.ok(!existsSync(path.join(tree.vendor, "include/stale.h")));
+});
+
+for (const entry of ["include", "resources", "SDK", "BUILD_RECIPE", "REVISION"]) {
+  test(`a preparation killed before it stages ${entry} is repaired by the next one`, (t) => {
+    const space = workspace(t);
+    const tree = space.worktree("tree");
+    assertPrepared(tree.run(), /Prepared/);
+    appendFileSync(tree.library, "symbol:_sentry_init\n");
+    const PATH = toolsWith(path.join(space.root, "tools-that-kill"), {
+      mv: `case "$2" in */vendor/libghostty/${entry}) kill -9 $PPID; exit 1;; esac\nexec /bin/mv "$@"`,
+    });
+    assert.equal(tree.run({ PATH }).signal, "SIGKILL");
+    assert.ok(!existsSync(path.join(tree.vendor, "REVISION")), "build.rs would accept this library");
+    assert.equal(readFileSync(path.join(tree.vendor, "README.md"), "utf8"), "tracked");
+    assert.equal(readFileSync(path.join(tree.vendor, ".gitignore"), "utf8"), "/*\n");
+
+    assertPrepared(tree.run(), /from prebuilt cache/);
+    assert.deepEqual(readdirSync(path.dirname(tree.vendor)), ["libghostty"]);
+    assertPrepared(tree.run(), /is current/);
+  });
+}
+
+test("two preparations of one worktree replace its library once", async (t) => {
+  const space = workspace(t);
+  const tree = space.worktree("tree");
+  assertPrepared(tree.run(), /Prepared/);
+  appendFileSync(tree.library, "symbol:_sentry_init\n");
+
+  // Held by this test until both have found the library damaged.
   const lock = path.join(space.cache, ".lock");
-  const dead = spawnSync("/bin/sh", ["-c", "echo $$"], { encoding: "utf8" }).stdout;
-  mkdirSync(lock, { recursive: true });
-  writeFileSync(path.join(lock, "pid"), dead);
-  assertPrepared(space.worktree("tree").run(), /Prepared/);
-  assert.ok(!existsSync(lock));
+  const start = execFileSync("ps", ["-p", String(process.pid), "-o", "lstart="], {
+    env: { ...process.env, TZ: "UTC0", LC_ALL: "C" }, encoding: "utf8",
+  }).trim().replace(/\s+/g, " ");
+  mkdirSync(lock);
+  writeFileSync(path.join(lock, "owner"), `${process.pid} ${start}\n`);
+  const runs = [tree.start(), tree.start()];
+  await Promise.all(runs.map(({ child }) => new Promise((resolve) => {
+    child.stdout.on("data", (text) => { if (text.includes("Waiting")) resolve(); });
+  })));
+  rmSync(lock, { recursive: true });
+
+  const output = (await Promise.all(runs)).map(({ stdout }) => stdout).join("");
+  assert.equal(output.match(/from prebuilt cache/g)?.length, 1, output);
+  assert.equal(output.match(/is current/g)?.length, 1, output);
 });

@@ -80,12 +80,9 @@ impl RuntimeLayout {
     }
 }
 
-/// Eight random bytes from `arc4random_buf`, as hex.
+/// Eight random bytes as a fixed-width lowercase hex suffix.
 fn random_hex() -> String {
-    let mut bytes = [0u8; 8];
-    // SAFETY: the buffer is writable for its whole length.
-    unsafe { libc::arc4random_buf(bytes.as_mut_ptr().cast(), bytes.len()) };
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
+    format!("{:016x}", rand::random::<u64>())
 }
 
 /// Removes staging and trash folders, imports, downloads of any other asset,
@@ -231,10 +228,22 @@ mod tests {
         assert_eq!(layout.record_path("0.1.14"), Path::new("/data/chat-host/runtime/versions/0.1.14.json"));
         let asset = &t3_release_pin().asset;
         assert_eq!(layout.import_path(asset), layout.downloads().join(format!("{}.import", asset.name)));
-        let staging = layout.new_staging_dir();
-        let name = staging.file_name().unwrap().to_str().unwrap();
-        assert!(name.starts_with("staging-") && name.len() == "staging-".len() + 16, "{name}");
-        assert_ne!(staging, layout.new_staging_dir());
+    }
+
+    #[test]
+    fn temporary_directories_use_fresh_lowercase_hex_suffixes() {
+        let layout = RuntimeLayout::for_data_dir(Path::new("/data"));
+        for (prefix, first, second) in [
+            ("staging-", layout.new_staging_dir(), layout.new_staging_dir()),
+            ("trash-", layout.new_trash_dir(), layout.new_trash_dir()),
+        ] {
+            assert_ne!(first, second);
+            assert_eq!(first.parent(), Some(layout.root()));
+            let name = first.file_name().unwrap().to_str().unwrap();
+            let suffix = name.strip_prefix(prefix).unwrap();
+            assert_eq!(suffix.len(), 16);
+            assert!(suffix.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')), "{name}");
+        }
     }
 
     #[test]

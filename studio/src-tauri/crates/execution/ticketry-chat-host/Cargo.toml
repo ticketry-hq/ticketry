@@ -17,6 +17,7 @@ futures-util.workspace = true
 libc.workspace = true
 percent-encoding = "2"
 qrcodegen.workspace = true
+rand.workspace = true
 reqwest.workspace = true
 rustls.workspace = true
 rustls-platform-verifier.workspace = true

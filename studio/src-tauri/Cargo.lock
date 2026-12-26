@@ -7050,6 +7050,7 @@ dependencies = [
  "libc",
  "percent-encoding",
  "qrcodegen",
+ "rand 0.8.7",
  "reqwest",
  "rustls",
  "rustls-platform-verifier",

@@ -128,7 +128,9 @@ impl IsolatedTmux {
             .current_dir(&self.socket_dir)
             .args(["-L", SOCKET, "-f", "/dev/null", "new-session", "-d", "-s"])
             .arg(&session)
-            .arg("while :; do sleep 1; done");
+            .arg("while :; do sleep 1; done")
+            // tmux 3.8a turns mouse handling on by default.
+            .args([";", "set-option", "-g", "mouse", "off"]);
         for (key, value) in [
             ("remain-on-exit", "on"),
             ("window-size", "manual"),
@@ -241,6 +243,10 @@ impl IsolatedTmux {
         self.command(["set-option", "-t", &session, key, value]);
     }
 
+    pub fn set_global_option(&self, key: &str, value: &str) {
+        self.command(["set-option", "-g", key, value]);
+    }
+
     pub fn add_window(&self, agent_run_id: &str) {
         let session = format!("pt-{agent_run_id}");
         self.command(["split-window", "-d", "-t", &session]);
@@ -351,10 +357,20 @@ impl IsolatedTmux {
     }
 
     pub fn global_option(&self, option: &str) -> String {
+        self.read_option(&["-g", "-v", option])
+    }
+
+    /// Empty when the session itself does not set the option.
+    pub fn session_option(&self, agent_run_id: &str, option: &str) -> String {
+        self.read_option(&["-t", &format!("pt-{agent_run_id}"), "-v", option])
+    }
+
+    fn read_option(&self, arguments: &[&str]) -> String {
         let output = Command::new(&self.executable)
             .env("TMUX_TMPDIR", &self.socket_dir)
             .env_remove("TMUX")
-            .args(["-L", SOCKET, "show-options", "-g", "-v", option])
+            .args(["-L", SOCKET, "show-options"])
+            .args(arguments)
             .stdin(Stdio::null())
             .output()
             .expect("query isolated tmux session option");

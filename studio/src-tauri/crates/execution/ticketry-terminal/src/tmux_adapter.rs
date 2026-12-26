@@ -107,6 +107,9 @@ impl TmuxAdapter {
             ("remain-on-exit", "on"),
             ("window-size", "manual"),
             ("status", "off"),
+            // `wheel_scroll` delivers wheel gestures itself. tmux 3.8a turns
+            // its own mouse handling on by default.
+            ("mouse", "off"),
             (OWNER_KEY, OWNER_VALUE),
             (RUN_KEY, request.identity.agent_run_id()),
             (NAMESPACE_KEY, request.identity.runtime_namespace()),

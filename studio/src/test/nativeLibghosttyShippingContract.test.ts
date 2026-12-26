@@ -20,7 +20,7 @@ describe("native libghostty shipping contract", () => {
   it("leaves native crash reporting to macOS and invalidates old build recipes", async () => {
     const prepare = await text("../../scripts/prepare-libghostty.sh");
     expect(prepare).toContain("-Dsentry=false");
-    expect(prepare).toContain('"$VENDOR_DIR/BUILD_RECIPE"');
+    expect(prepare).toContain('records "$1/BUILD_RECIPE" "$BUILD_RECIPE"');
     expect(prepare).toContain('"$SCRIPT_DIR/libghostty-macos-static.patch" | shasum -a 256');
     expect(prepare).toContain("sentry_init|sentry_backend|google_breakpad");
     expect(prepare.indexOf("refusing to stage it")).toBeLessThan(
@@ -83,6 +83,7 @@ describe("native libghostty shipping contract", () => {
 
   it("stages the native runtime resources beside unbundled binaries", async () => {
     const buildScript = await text("../../src-tauri/build.rs");
+    const staging = await text("../../src-tauri/ghostty_resource_stamp.rs");
 
     // Native libghostty resolves its configuration and pinned resources
     // through NSBundle. A packaged .app gets them from bundle.resources, but
@@ -90,8 +91,9 @@ describe("native libghostty shipping contract", () => {
     // bundle is its own directory. Without this staging, unbundled desktop
     // builds fail native initialization and fall back to xterm.
     expect(buildScript).toContain("stage_unbundled_ghostty_resources");
-    expect(buildScript).toContain('profile.join("ticketry-ghostty.conf")');
-    expect(buildScript).toContain('for resource in ["ghostty", "terminfo"]');
+    expect(buildScript).toContain("ghostty_resource_stamp::stage_resources(");
+    expect(staging).toContain('const CONFIGURATION: &str = "ticketry-ghostty.conf"');
+    expect(staging).toContain('const RESOURCES: [&str; 2] = ["ghostty", "terminfo"]');
   });
 
   it("keeps the release manifest on the default feature set", async () => {

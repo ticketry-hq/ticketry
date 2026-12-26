@@ -5,6 +5,12 @@ on:
     branches: [main]
   pull_request:
 
+# A new push to a pull request cancels the checks still running for the old one.
+# Each push to main has its own group, so every commit's run finishes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   desktop:
     name: Desktop acceptance
@@ -40,6 +46,8 @@ jobs:
           workspaces: studio/src-tauri
           prefix-key: desktop
           shared-key: desktop
+          # "Cache Cargo CLI tools" below owns ~/.cargo/bin.
+          cache-bin: false
 
       - name: Cache Bun packages
         uses: actions/cache@v4
@@ -97,11 +105,19 @@ jobs:
           command -v tmux || brew install tmux
           tmux -V
 
+      - name: Identify the macOS SDK
+        id: xcode-sdk
+        run: |
+          sdk=$(xcrun --show-sdk-version)
+          build=$(xcrun --show-sdk-build-version)
+          xcode=$(xcodebuild -version)
+          echo "key=sdk-$sdk-$build-xcode-$(awk '{ print $NF }' <<< "$xcode" | paste -sd- -)" >> "$GITHUB_OUTPUT"
+
       - name: Cache prebuilt libghostty
         uses: actions/cache@v4
         with:
           path: ~/.cache/ticketry/libghostty/prebuilt
-          key: libghostty-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('studio/scripts/prepare-libghostty.sh', 'studio/scripts/libghostty-macos-static.patch') }}
+          key: libghostty-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode-sdk.outputs.key }}-${{ hashFiles('studio/scripts/prepare-libghostty.sh', 'studio/scripts/libghostty-macos-static.patch') }}
 
       # The desktop app links the prepared libghostty, so preparation must
       # come before the acceptance build.
@@ -117,8 +133,15 @@ jobs:
           prepareDesktopHookRunner({ root: process.cwd() });'
 
       - name: Frontend-to-agent desktop acceptance
+        id: desktop-acceptance
         timeout-minutes: 30
         run: bun run --cwd studio test:e2e:desktop
+
+      # Only a run that got as far as compiling and then failed is worth
+      # caching. A cancelled one would leave an incomplete cache under this key.
+      - name: Keep the Rust cache of a failed run
+        if: failure() && steps.desktop-acceptance.outcome == 'failure'
+        run: echo "CACHE_ON_FAILURE=true" >> "$GITHUB_ENV"
 
       - name: Preserve desktop acceptance diagnostics
         if: failure()
@@ -192,11 +215,19 @@ jobs:
           command -v tmux || brew install tmux
           tmux -V
 
+      - name: Identify the macOS SDK
+        id: xcode-sdk
+        run: |
+          sdk=$(xcrun --show-sdk-version)
+          build=$(xcrun --show-sdk-build-version)
+          xcode=$(xcodebuild -version)
+          echo "key=sdk-$sdk-$build-xcode-$(awk '{ print $NF }' <<< "$xcode" | paste -sd- -)" >> "$GITHUB_OUTPUT"
+
       - name: Cache prebuilt libghostty
         uses: actions/cache@v4
         with:
           path: ~/.cache/ticketry/libghostty/prebuilt
-          key: libghostty-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('studio/scripts/prepare-libghostty.sh', 'studio/scripts/libghostty-macos-static.patch') }}
+          key: libghostty-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode-sdk.outputs.key }}-${{ hashFiles('studio/scripts/prepare-libghostty.sh', 'studio/scripts/libghostty-macos-static.patch') }}
 
       # Studio tests and the Rust host compile native code against the
       # prepared libghostty headers, so preparation must come first.
@@ -227,13 +258,20 @@ jobs:
       # suites have no other runner; unqualified features reach each selected
       # package that declares them and unify across the one build.
       - name: Rust tests (${{ matrix.edition }})
+        id: rust-tests
         run: >-
           cargo test --manifest-path studio/src-tauri/Cargo.toml
           -p ticketry -p ticketry-edition -p ticketry-mcp -p ticketry-desktop
           -p ticketry-dev-tools -p ticketry-agent-execution -p ticketry-chat-host
           --features ${{ matrix.cargo-features }} --no-fail-fast
 
+      - name: Keep the Rust cache of a failed run
+        if: failure() && steps.rust-tests.outcome == 'failure'
+        run: echo "CACHE_ON_FAILURE=true" >> "$GITHUB_ENV"
+
+      # These cover the build scripts, whatever the Rust tests found.
       - name: Release contract tests (${{ matrix.edition }})
+        if: ${{ !cancelled() }}
         run: |
           bun run --cwd studio release:test
           bun run --cwd studio release:validate
@@ -305,16 +343,29 @@ jobs:
           bun run --cwd studio test:e2e:desktop:subtree:checks
           bun run --cwd studio test:e2e:desktop:providers
 
+      - name: Identify the macOS SDK
+        id: xcode-sdk
+        run: |
+          sdk=$(xcrun --show-sdk-version)
+          build=$(xcrun --show-sdk-build-version)
+          xcode=$(xcodebuild -version)
+          echo "key=sdk-$sdk-$build-xcode-$(awk '{ print $NF }' <<< "$xcode" | paste -sd- -)" >> "$GITHUB_OUTPUT"
+
       - name: Cache prebuilt libghostty
         uses: actions/cache@v4
         with:
           path: ~/.cache/ticketry/libghostty/prebuilt
-          key: libghostty-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('studio/scripts/prepare-libghostty.sh', 'studio/scripts/libghostty-macos-static.patch') }}
+          key: libghostty-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode-sdk.outputs.key }}-${{ hashFiles('studio/scripts/prepare-libghostty.sh', 'studio/scripts/libghostty-macos-static.patch') }}
 
       # Builds this leg's edition (with libghostty preparation), proves the
       # running app is that edition, then runs its fixed case list.
       - name: Desktop subtree journey
+        id: desktop-subtree
         run: bun run --cwd studio test:e2e:desktop:subtree
+
+      - name: Keep the Rust cache of a failed run
+        if: failure() && steps.desktop-subtree.outcome == 'failure'
+        run: echo "CACHE_ON_FAILURE=true" >> "$GITHUB_ENV"
 
       - name: Preserve desktop subtree diagnostics
         if: failure()

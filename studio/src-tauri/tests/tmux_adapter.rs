@@ -81,6 +81,24 @@ async fn creates_verifies_inventories_observes_and_kills_owned_sessions() {
     );
 }
 
+/// tmux 3.8a turns mouse handling on by default, and Ticketry delivers wheel
+/// gestures itself.
+#[tokio::test]
+async fn owned_sessions_leave_tmuxs_own_mouse_handling_off() {
+    let harness = TerminalLifecycleHarness::start().await;
+    harness
+        .tmux
+        .create_hosted("sentinel", "while :; do sleep 1; done");
+    harness.tmux.set_global_option("mouse", "on");
+    let adapter = TmuxAdapter::discover().unwrap();
+    let create = request(&harness, "adapter-mouse");
+
+    assert_eq!(adapter.create(&create).unwrap(), CreateOutcome::Created);
+
+    assert_eq!(harness.tmux.global_option("mouse"), "on");
+    assert_eq!(harness.tmux.session_option("adapter-mouse", "mouse"), "off");
+}
+
 #[tokio::test]
 async fn creates_a_provider_command_larger_than_tmuxs_control_message_limit() {
     let harness = TerminalLifecycleHarness::start().await;

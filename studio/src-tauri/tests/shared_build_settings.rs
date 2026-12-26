@@ -24,7 +24,9 @@ type Features = BTreeMap<String, BTreeSet<String>>;
 fn features(package: &str, edges: &str) -> Features {
     let output = Command::new(env!("CARGO"))
         .current_dir(env!("CARGO_MANIFEST_DIR"))
-        .args(["tree", "--locked", "--offline", "--target", TARGET])
+        // CI sets CARGO_TERM_COLOR=always, which would colour the ` (*)` below.
+        .args(["tree", "--locked", "--offline", "--color", "never"])
+        .args(["--target", TARGET])
         .args(["--package", package, "--edges", edges])
         .args(["--prefix", "none", "--format", "{p}|{f}"])
         .output()

@@ -108,3 +108,32 @@ test("the edition job keeps the desktop job's repository-only guard and owns the
   assert.doesNotMatch(desktop, /cargo test|bun run typecheck|release:test/);
   assert.match(desktop, /run: bun run --cwd studio test:e2e:desktop\n/);
 });
+
+test("the release contract tests run even when the Rust tests fail", () => {
+  const release = steps(editionJob()).find((step) => step.includes("release:test"));
+  assert.match(release, /\n {8}if: \$\{\{ !cancelled\(\) \}\}\n/);
+});
+
+// `cache-on-failure` would also save what a cancelled run had compiled so far,
+// under a key that later runs restore but never replace.
+test("a failed run saves its Rust cache only after its Rust step ran", () => {
+  assert.doesNotMatch(workflow, /cache-on-failure/);
+  for (const [name, id] of [
+    ["desktop", "desktop-acceptance"], ["editions", "rust-tests"], ["desktop-subtree", "desktop-subtree"],
+  ]) {
+    const job = steps(jobBlock(name));
+    const index = job.findIndex((step) => step.includes(`\n        id: ${id}\n`));
+    assert.notEqual(index, -1, `${name} has no ${id} step`);
+    assert.ok(job[index + 1].includes(`if: failure() && steps.${id}.outcome == 'failure'`), name);
+    assert.ok(job[index + 1].includes('echo "CACHE_ON_FAILURE=true" >> "$GITHUB_ENV"'), name);
+  }
+});
+
+test("each job's libghostty cache is keyed by the SDK it finds", () => {
+  for (const name of ["desktop", "editions", "desktop-subtree"]) {
+    const job = steps(jobBlock(name));
+    const cache = job.findIndex((step) => step.includes("name: Cache prebuilt libghostty"));
+    assert.match(job[cache - 1], /id: xcode-sdk\n/, name);
+    assert.match(job[cache], /key: libghostty-.*steps\.xcode-sdk\.outputs\.key/, name);
+  }
+});

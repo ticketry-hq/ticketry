@@ -5,7 +5,8 @@
     // scripts (see performance/report/*.mjs). `allowJs` lets TypeScript infer
     // their types instead of forcing a duplicated declaration file.
     "allowJs": true,
-    "noEmit": true
+    "noEmit": true,
+    "tsBuildInfoFile": "./tsconfig.performance.tsbuildinfo"
   },
   "include": [
     "performance",

@@ -5,6 +5,7 @@ use std::process::Command;
 
 mod agent_chat_page_match;
 mod build_provenance;
+mod ghostty_resource_stamp;
 
 const GHOSTTY_REVISION: &str = "332b2aefc6e72d363aa93ab6ecfc86eeeeb5ed28";
 
@@ -229,30 +230,11 @@ fn stage_unbundled_ghostty_resources(manifest: &Path, vendor: &Path) {
 
     let configuration = manifest.join("native/ticketry-ghostty.conf");
     println!("cargo:rerun-if-changed={}", configuration.display());
-    if let Err(error) = fs::copy(&configuration, profile.join("ticketry-ghostty.conf")) {
-        println!("cargo:warning=could not stage ticketry-ghostty.conf: {error}");
-        return;
+    println!(
+        "cargo:rerun-if-changed={}",
+        vendor.join("resources").display()
+    );
+    if let Err(error) = ghostty_resource_stamp::stage_resources(vendor, &configuration, profile) {
+        println!("cargo:warning=could not stage the libghostty resources: {error}");
     }
-    for resource in ["ghostty", "terminfo"] {
-        let destination = profile.join(resource);
-        let _ = fs::remove_dir_all(&destination);
-        if let Err(error) = copy_directory(&vendor.join("resources").join(resource), &destination) {
-            println!("cargo:warning=could not stage libghostty {resource} resources: {error}");
-            return;
-        }
-    }
-}
-
-fn copy_directory(source: &Path, destination: &Path) -> std::io::Result<()> {
-    fs::create_dir_all(destination)?;
-    for entry in fs::read_dir(source)? {
-        let entry = entry?;
-        let target = destination.join(entry.file_name());
-        if entry.file_type()?.is_dir() {
-            copy_directory(&entry.path(), &target)?;
-        } else {
-            fs::copy(entry.path(), target)?;
-        }
-    }
-    Ok(())
 }
